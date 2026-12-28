@@ -28,7 +28,7 @@ pub(crate) fn parent_of<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent
         return None;
     }
     app.agent(agent.parent.as_deref()?)
-        .filter(|p| app.shown(p) && app.hangs(agent, p))
+        .filter(|p| app.stands(p) && app.hangs(agent, p))
 }
 
 /// The top of the tree `agent` is in.
@@ -50,7 +50,7 @@ pub(crate) fn children<'a>(app: &'a App, agent: &UiAgent) -> Vec<&'a UiAgent> {
         .snapshot
         .agents
         .iter()
-        .filter(|a| app.hangs(a, agent) && app.shown(a) && !apart(app, a))
+        .filter(|a| app.hangs(a, agent) && app.stands(a) && !apart(app, a))
         .collect();
     children.sort_by_key(|a| (a.place, App::name(a), a.session_id.clone()));
     children
@@ -68,7 +68,7 @@ fn alone(app: &App, agent: &UiAgent) -> bool {
 /// The roots on screen: the tree of the selection, or every session on its
 /// own when the selection is one of them, or all that a closed mission left.
 pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
-    let selected = app.selected_agent().filter(|a| app.shown(a));
+    let selected = app.selected_agent().filter(|a| app.stands(a));
     let urgent = || {
         let urgent = app.urgent();
         let here = urgent.iter().find(|a| !app.to_close(a));
@@ -81,14 +81,26 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     if let Some(from) = app.left_under(root) {
         let left = app.closed_missions();
         let of = left.into_iter().find(|m| m.from == from);
-        let mut agents = of.map_or_else(|| vec![root], |m| m.agents);
-        // One under another of them is drawn there.
-        agents.retain(|a| parent_of(app, a).is_none());
-        return agents;
+        let agents = of.map_or_else(|| vec![root], |m| m.agents);
+        // One under another of them is drawn there, even when the filter leaves that
+        // other out.
+        let mut tops: Vec<&UiAgent> = Vec::new();
+        for agent in agents {
+            let top = root_of(app, agent);
+            let top = if app.left_under(top) == Some(from) {
+                top
+            } else {
+                agent
+            };
+            if tops.iter().all(|had| had.session_id != top.session_id) {
+                tops.push(top);
+            }
+        }
+        return tops;
     }
     let agents = app.snapshot.agents.iter();
     if apart(app, root) {
-        let mut over: Vec<&UiAgent> = agents.filter(|a| app.shown(a) && apart(app, a)).collect();
+        let mut over: Vec<&UiAgent> = agents.filter(|a| app.stands(a) && apart(app, a)).collect();
         over.sort_by_key(|a| (App::name(a), a.session_id.clone()));
         return over;
     }
@@ -99,7 +111,7 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         .snapshot
         .agents
         .iter()
-        .filter(|a| app.shown(a) && alone(app, a) && !apart(app, a))
+        .filter(|a| app.stands(a) && alone(app, a) && !apart(app, a))
         .collect();
     // Missions with nobody above them, workers of before the missions, or
     // sessions on their own.
@@ -107,6 +119,21 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     own.retain(|a| kind(a) == kind(root));
     own.sort_by_key(|a| (a.background, App::name(a), a.session_id.clone()));
     own
+}
+
+/// How many agents the filter shows that are in another tree than the one on
+/// screen: the tree has one at a time, the list has them all.
+pub(crate) fn elsewhere(app: &App) -> usize {
+    if app.filter.is_empty() {
+        return 0;
+    }
+    let here: std::collections::HashSet<&str> = roots(app)
+        .into_iter()
+        .flat_map(|root| subtree(app, root))
+        .map(|agent| agent.session_id.as_str())
+        .collect();
+    app.count_of(&app.filter)
+        .saturating_sub(here.iter().filter(|id| app.shows(id)).count())
 }
 
 /// How many ended drones stay listed under one agent.

@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
-{4c4f69/eff1f5}  {8839ef/eff1f5}VOLEE   {7287fd/eff1f5}[1 Tree]  {6c6f85/eff1f5}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{4c4f69/eff1f5} {d20f39/eff1f5}◉ 1 waits for you {40a02b/eff1f5}· 1 to read   {8839ef/eff1f5}◇ 2 without a role  ·  L links them     {6c6f85/eff1f5}leads 1  ·  missions 2     
-{acb0be/eff1f5}────────────────────────────────────────────────────────────────────────────────────────────────────
-{acb0be/eff1f5}╭─ {8839ef/eff1f5}RAIL {acb0be/eff1f5}─────────────────╮ {7287fd/eff1f5}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-{acb0be/eff1f5}│ {8839ef/eff1f5}▾ LEADS {acb0be/eff1f5}────────────── │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}lead-shop        {d20f39/eff1f5}◉ {acb0be/eff1f5}│ {7287fd/eff1f5}┃   {8839ef/eff1f5}◆ {4c4f69/eff1f5}lead-shop                        {6c6f85/eff1f5}lead        {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃   {acb0be/eff1f5}├─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}auth-refactor                 {6c6f85/eff1f5}mission     {1e66f5/eff1f5}● working       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│ {8839ef/eff1f5}▾ MISSIONS {acb0be/eff1f5}─────────── │ {7287fd/eff1f5}┃   {acb0be/eff1f5}╰─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout                      {6c6f85/eff1f5}mission     {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}auth-refactor    {1e66f5/eff1f5}● {acb0be/eff1f5}│ {7287fd/eff1f5}┃ ▸    {acb0be/eff1f5}├─ {d20f39/eff1f5}● {7287fd/eff1f5}api-orders                 {6c6f85/eff1f5}worker      {d20f39/eff1f5}◉ permission    {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout         {d20f39/eff1f5}◉ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◇ {6c6f85/eff1f5}Explore: cart totals                           {1e66f5/eff1f5}● 2 min   {7287fd/eff1f5}┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◎ {6c6f85/eff1f5}monitor: watch the build                       {1e66f5/eff1f5}● 4 min   {7287fd/eff1f5}┃
-{acb0be/eff1f5}│ {8839ef/eff1f5}▾ ON THEIR OWN {acb0be/eff1f5}─────── │ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}▷ {6c6f85/eff1f5}bash: cargo test --workspace                   {1e66f5/eff1f5}● 5 min   {7287fd/eff1f5}┃
-{acb0be/eff1f5}│   {1e66f5/eff1f5}● {4c4f69/eff1f5}nightly-deps     {1e66f5/eff1f5}● {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}▫ {6c6f85/eff1f5}gate.sh                                        {1e66f5/eff1f5}● 30 min  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│   {6c6f85/eff1f5}○ {4c4f69/eff1f5}try-ratatui      {6c6f85/eff1f5}○ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ╰─ {40a02b/eff1f5}◇ {6c6f85/eff1f5}run tests: pytest orders                       {40a02b/eff1f5}✓ 3 min   {7287fd/eff1f5}┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃      {acb0be/eff1f5}├─ {40a02b/eff1f5}● {4c4f69/eff1f5}docs-api                   {6c6f85/eff1f5}worker      {40a02b/eff1f5}✓ finished      {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃      {acb0be/eff1f5}╰─ {1e66f5/eff1f5}● {4c4f69/eff1f5}web-checkout               {6c6f85/eff1f5}worker      {1e66f5/eff1f5}● working       {6c6f85/eff1f5}22%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}╰─ {6c6f85/eff1f5}? keys {acb0be/eff1f5}───────────────╯ {7287fd/eff1f5}┗━ {6c6f85/eff1f5}+ zoom · o answer · ↵ open · - overview {7287fd/eff1f5}━━━━━━━━━ {6c6f85/eff1f5}4 hidden · . show {7287fd/eff1f5}━┛
-{d20f39/eff1f5}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-{d20f39/eff1f5}│ {4c4f69/eff1f5}Bash  pytest tests/orders -q                                                                     {d20f39/eff1f5}│
-{d20f39/eff1f5}│       {6c6f85/eff1f5}Run the order tests                                                                        {d20f39/eff1f5}│
-{d20f39/eff1f5}│ {7287fd/eff1f5}y allow once  n deny  r reason  t terminal  o whole                                              {d20f39/eff1f5}│
-{d20f39/eff1f5}│ {6c6f85/eff1f5}repo shop-api · branch feat/orders · worker of checkout                                          {d20f39/eff1f5}│
-{d20f39/eff1f5}│ {7287fd/eff1f5}↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             {d20f39/eff1f5}│
-{d20f39/eff1f5}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-{4c4f69/eff1f5} {4c4f69/7287fd} {eff1f5/7287fd}TREE {eff1f5/eff1f5}  {4c4f69/eff1f5}api-orders             {6c6f85/eff1f5}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+{eff1f5/7287fd} VOLEE {eff1f5/eff1f5}  {d20f39/eff1f5}◉ 1 waits for you  {df8e1d/eff1f5}api-orders                                                 {40a02b/eff1f5}✓ 1 to read  
+{4c4f69/eff1f5} {8839ef/eff1f5}◇ 2 without a role · L links them                                                                  
+{acb0be/eff1f5}╭─ {8839ef/eff1f5}RAIL {acb0be/eff1f5}───────────────────╮{7287fd/eff1f5}┏{7287fd/7287fd} {eff1f5/7287fd}Tree {eff1f5/eff1f5} {6c6f85/eff1f5}List  {7287fd/eff1f5}v ━{7287fd/7287fd} {eff1f5/7287fd}all 8 {eff1f5/eff1f5} {d20f39/eff1f5}waits for you 1  {1e66f5/eff1f5}at work 3  {40a02b/eff1f5}to read 1  {7287fd/eff1f5}/ ━━━━━┓
+{acb0be/eff1f5}│ {8839ef/eff1f5}▾ LEADS {acb0be/eff1f5}──────────────── │{7287fd/eff1f5}┃                                                                      ┃
+{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}lead-shop          {d20f39/eff1f5}◉ {acb0be/eff1f5}│{7287fd/eff1f5}┃   {8839ef/eff1f5}◆ {4c4f69/eff1f5}lead-shop                       {6c6f85/eff1f5}lead        {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│                          │{7287fd/eff1f5}┃   {acb0be/eff1f5}├─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}auth-refactor                {6c6f85/eff1f5}mission     {1e66f5/eff1f5}● working       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│ {8839ef/eff1f5}▾ MISSIONS {acb0be/eff1f5}───────────── │{7287fd/eff1f5}┃   {acb0be/eff1f5}╰─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout                     {6c6f85/eff1f5}mission     {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}auth-refactor      {1e66f5/eff1f5}● {acb0be/eff1f5}│{7287fd/eff1f5}┃ ▸    {acb0be/eff1f5}├─ {d20f39/eff1f5}● {7287fd/eff1f5}api-orders                {6c6f85/eff1f5}worker      {d20f39/eff1f5}◉ permission    {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout           {d20f39/eff1f5}◉ {acb0be/eff1f5}│{7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◇ {6c6f85/eff1f5}Explore: cart totals                          {1e66f5/eff1f5}● 2 min   {7287fd/eff1f5}┃
+{acb0be/eff1f5}│                          │{7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◎ {6c6f85/eff1f5}monitor: watch the build                      {1e66f5/eff1f5}● 4 min   {7287fd/eff1f5}┃
+{acb0be/eff1f5}│ {8839ef/eff1f5}▾ ON THEIR OWN {acb0be/eff1f5}───────── │{7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}▷ {6c6f85/eff1f5}bash: cargo test --workspace                  {1e66f5/eff1f5}● 5 min   {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {1e66f5/eff1f5}● {4c4f69/eff1f5}nightly-deps       {1e66f5/eff1f5}● {acb0be/eff1f5}│{7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}▫ {6c6f85/eff1f5}gate.sh                                       {1e66f5/eff1f5}● 30 min  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {6c6f85/eff1f5}○ {4c4f69/eff1f5}try-ratatui        {6c6f85/eff1f5}○ {acb0be/eff1f5}│{7287fd/eff1f5}┃      {acb0be/eff1f5}│  ╰─ {40a02b/eff1f5}◇ {6c6f85/eff1f5}run tests: pytest orders                      {40a02b/eff1f5}✓ 3 min   {7287fd/eff1f5}┃
+{acb0be/eff1f5}│                          │{7287fd/eff1f5}┃      {acb0be/eff1f5}├─ {40a02b/eff1f5}● {4c4f69/eff1f5}docs-api                  {6c6f85/eff1f5}worker      {40a02b/eff1f5}✓ finished      {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│                          │{7287fd/eff1f5}┃      {acb0be/eff1f5}╰─ {1e66f5/eff1f5}● {4c4f69/eff1f5}web-checkout              {6c6f85/eff1f5}worker      {1e66f5/eff1f5}● working       {6c6f85/eff1f5}22%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}╰─ {6c6f85/eff1f5}? keys {acb0be/eff1f5}─────────────────╯{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}╭─ api-orders ─────────────╮{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ ◉ permission · 12 min    │{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}Bash  pytest             {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}tests/orders -q          {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {6c6f85/eff1f5}Run the order tests      {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}repo     shop-api        {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}branch   feat/orders     {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}changes  +212 −18 ↑3     {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}mission  checkout        {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}role     worker          {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}model    Opus 5.5        {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}│ {4c4f69/eff1f5}ctx      38%             {d20f39/eff1f5}│{7287fd/eff1f5}┃                                                                      ┃
+{d20f39/eff1f5}╰ {7287fd/eff1f5}M {6c6f85/eff1f5}answer  {7287fd/eff1f5}↵ {6c6f85/eff1f5}open  {7287fd/eff1f5}d {6c6f85/eff1f5}diff {d20f39/eff1f5}╯{7287fd/eff1f5}┗━ {6c6f85/eff1f5}+ zoom · M answer · ↵ open · - overview {7287fd/eff1f5}━━━━━━━━ {6c6f85/eff1f5}4 hidden · . show {7287fd/eff1f5}━┛
+{eff1f5/7287fd} TREE {eff1f5/eff1f5}  {7287fd/eff1f5}↵ {4c4f69/eff1f5}open  {acb0be/eff1f5}│ {7287fd/eff1f5}M {4c4f69/eff1f5}Messages {d20f39/eff1f5}2  {7287fd/eff1f5}J {4c4f69/eff1f5}Journal  {7287fd/eff1f5}W {4c4f69/eff1f5}Worktrees  {acb0be/eff1f5}│ {7287fd/eff1f5}, {4c4f69/eff1f5}settings  {7287fd/eff1f5}␣ {4c4f69/eff1f5}menu  {7287fd/eff1f5}? {4c4f69/eff1f5}keys  {7287fd/eff1f5}q {4c4f69/eff1f5}quit

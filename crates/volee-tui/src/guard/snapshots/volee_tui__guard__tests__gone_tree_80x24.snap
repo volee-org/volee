@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
-┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
-┃  ╔═ gone ═════════════════════════════════════════════════════════════════╗  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  This request is gone: it was answered in the terminal, or its hold    ║  ┃
-┃  ║  ran out and the terminal asks now.                                    ║  ┃
-┃  ║  What you wrote is kept here until you close it.                       ║  ┃
-┃  ║  │ first no, ask me before you quit or remove any of my files▏         ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  esc close                                                             ║  ┃
-┃ ▸║                                                                        ║  ┃
-┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
-  KEPT   web-checkout                                                esc close
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  1 to answer · 1 to read     Between agents   tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║                                                                              ║
+║                                                                              ║
+║  ╔═ gone ═════════════════════════════════════════════════════════════════╗  ║
+║  ║                                                                        ║  ║
+║  ║  That request is gone: it was answered elsewhere, or volee holds it    ║  ║
+║  ║  no more. Nothing was sent.                                            ║  ║
+║  ║  What you wrote is kept here until you close it.                       ║  ║
+║  ║  │ first no, ask me before you quit or remove any of my files▏         ║  ║
+║  ║                                                                        ║  ║
+║  ║  esc close                                                             ║  ║
+║  ║                                                                        ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════╝  ║
+║            O>   ◉ api-orders                                  1 min          ║
+║            AO   Bash: rm build                                               ║
+║                                                                              ║
+║          TO READ · 1                                                         ║
+║          ↓ 1 more                                                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+ KEPT   esc close

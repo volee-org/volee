@@ -2,43 +2,43 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                       daemon ok · rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LE╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
-│   ◆ ║                                                             │                                            ║38%  ┃
-│     ║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║38%  ┃
-│ ▾ MI║  ▸ the lead answers for me      on               config.lua │                                            ║38%  ┃
-│   ◆ ║    automatic review             on                  default │ When an agent asks you a question, the     ║38%  ┃
-│   ◆ ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║in   ┃
-│     ║                                                             │ as yours, even to publish or to install.   ║in   ┃
-│ ▾ ON║  TELLING YOU ────────────────────────────────────────────── │                                            ║in   ┃
-│   ⠋ ║    sounds                       on                  default │ Written in config.lua, which always wins:  ║min  ┃
-│   ○ ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ volee never changes that file. To change   ║in   ┃
-│     ║      a question                 Glass               default │ it here, remove this:                      ║38%  ┃
-│     ║      a permission               Ping            chosen here │                                            ║22%  ┃
-│     ║      finished work              none                default │ 12  lead = { answers = true },             ║     ┃
-│     ║    system notification          when unseen         default │                                            ║     ┃
-│     ║    remind me after              30 min              default │ It can never accept the permission of a    ║     ┃
-│     ║    quiet hours                  none                default │ tool, change this setting, or answer for   ║     ┃
-│     ║                                                             │ the agent of another lead.                 ║     ┃
-│     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
-│     ║    theme                        auto                default │ No agent that volee knows can turn it on.  ║     ┃
-│     ║    animations                   on                  default │ Written by a program, it counts in         ║     ┃
-│     ║    birds at rest                after 5 min         default │ config.lua only, and the Journal says so.  ║     ┃
-│     ║    plumage                      swallow             default │                                            ║     ┃
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                                          ┃
+│   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗38%  ┃
+│     ║                                                             │                                            ║38%  ┃
+│ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║38%  ┃
+│   ◆ ║  ▸ the lead answers for me      on               config.lua │                                            ║38%  ┃
+│   ◆ ║    automatic review             on                  default │ When an agent asks you a question, the     ║in   ┃
+│     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║in   ┃
+│ ▾ ON║                                                             │ as yours, even to publish or to install.   ║in   ┃
+│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║min  ┃
+│   ○ ║    sounds                       on                  default │ Written in config.lua, which always wins:  ║in   ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ volee never changes that file. To change   ║38%  ┃
+│     ║      a question                 Glass               default │ it here, remove this:                      ║22%  ┃
+│     ║      a permission               Ping            chosen here │                                            ║     ┃
+│     ║      an opinion                 none                default │ 12  lead = { answers = true },             ║     ┃
+│     ║      finished work              none                default │                                            ║     ┃
+│     ║    system notification          when unseen         default │ It can never accept the permission of a    ║     ┃
+│     ║    remind me after              30 min              default │ tool, change this setting, or answer for   ║     ┃
+│     ║    quiet hours                  none                default │ the agent of another lead.                 ║     ┃
 │     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-╰─ ? k║                                                             │                                            ║how ━┛
-╭─ ▸ w║                                                             │                                            ║min ─╮
-│ Bash║                                                                                                          ║     │
-│     ║  ↑↓ line   e open config.lua   tab agent   esc close                                                     ║     │
-│ y al╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     │
-│ repo shop-api · branch feat/orders · worker of checkout                                                              │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                 │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  SETTINGS   volee                                                                                           esc close
+│     ║  HOW IT LOOKS ───────────────────────────────────────────── │ No agent that volee knows can turn it on.  ║     ┃
+│     ║    theme                        auto                default │ Written by a program, it counts in         ║     ┃
+╰─ ? k║    animations                   on                  default │ config.lua only, and the Journal says so.  ║     ┃
+╭─ api║    birds at rest                after 5 min         default │                                            ║     ┃
+│ ◉ pe║    plumage                      swallow             default │                                            ║     ┃
+│ Bash║                                                             │                                            ║     ┃
+│ test║                                                             │                                            ║     ┃
+│ Run ║                                                             │                                            ║     ┃
+│ repo║                                                             │                                            ║     ┃
+│ bran║                                                             │                                            ║     ┃
+│ chan║                                                             │                                            ║     ┃
+│ miss║                                                                                                          ║     ┃
+│ role║  ↑↓ line   e open config.lua   tab agent   esc close                                                     ║     ┃
+│ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ SETTINGS   esc close

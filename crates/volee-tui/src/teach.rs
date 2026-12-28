@@ -65,13 +65,19 @@ fn start(width: usize) -> Vec<String> {
         ),
         width.min(84),
     ));
+    lines.push(String::new());
+    // On one line at 80 columns: the box has no room for two there.
+    lines.extend(windows::wrap(
+        "M, J, W open Messages, Journal, Worktrees over this screen; esc closes.",
+        width.min(84),
+    ));
     lines
 }
 
 /// The box of the Tree while no session is open.
 pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     let mut art: Vec<String> = DRAWING.iter().map(|&line| line.to_owned()).collect();
-    let fixed = 9; // blanks, the text, the keys and the frame
+    let fixed = 11; // blanks, the text, the keys and the frame
     if body.width < DRAWING_WIDTH + 4 || body.height < 13 + fixed {
         art = outline();
     }
@@ -139,7 +145,7 @@ pub(crate) fn first_sessions(width: usize) -> Vec<String> {
     let link = gestures::LINK.label();
     let mut lines = windows::wrap(
         "These are your Claude Code sessions, started as usual. When one needs you it turns \
-         red: answer in the panel below, or ↵ to see its screen.",
+         red: M answers it, ↵ shows its screen.",
         width,
     );
     lines.extend(windows::wrap(

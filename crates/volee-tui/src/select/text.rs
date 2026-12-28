@@ -1,11 +1,10 @@
 //! What the cells of a panel say: the text of a selection, the word or the
 //! line under the pointer, the web address there.
 
-use std::fmt::Write as _;
-
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use unicode_width::UnicodeWidthStr;
+use volee_proto::web::NotOpened;
 
 use super::map::{Joint, Map, Panel};
 
@@ -312,46 +311,10 @@ pub(super) fn address(line: &[Glyph<'_>], here: usize) -> Option<Found> {
     None
 }
 
-/// `text` as a web address safe to hand to a browser, or why it is not one.
-/// It comes from an agent: only `http` and `https`, a plain host, nothing
-/// that hides where it leads.
-pub(super) fn checked(text: &str) -> Result<String, &'static str> {
-    let (scheme, rest) = text.split_once("://").ok_or("not a web address")?;
-    if !["http", "https"]
-        .iter()
-        .any(|s| scheme.eq_ignore_ascii_case(s))
-    {
-        return Err("not a web address");
-    }
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (host, path) = rest.split_at(end);
-    if host.contains('@') {
-        return Err("this address hides a name before its host: not opened");
-    }
-    let plain = |c: char| c.is_ascii_alphanumeric() || "-._:[]".contains(c);
-    if !host.chars().any(|c| c.is_ascii_alphanumeric()) || !host.chars().all(plain) {
-        return Err("the host of this address is not plain letters: not opened");
-    }
-    let safe = format!("{}://{host}{}", scheme.to_ascii_lowercase(), encoded(path));
-    if safe.len() > 4_096 {
-        return Err("this address is too long: not opened");
-    }
-    Ok(safe)
-}
-
-/// `text` with everything that is not a plain character written as its bytes:
-/// nothing in it can pass for something else.
-pub(super) fn encoded(text: &str) -> String {
-    let mut safe = String::new();
-    for c in text.chars() {
-        if c.is_ascii_graphic() {
-            safe.push(c);
-        } else {
-            let mut bytes = [0; 4];
-            for byte in c.encode_utf8(&mut bytes).bytes() {
-                let _ = write!(safe, "%{byte:02X}");
-            }
-        }
-    }
-    safe
+/// `text` as a web address safe to hand to a browser, or why it is not opened.
+pub(crate) fn checked(text: &str) -> Result<String, String> {
+    volee_proto::web::address(text).map_err(|why| match why {
+        NotOpened::Scheme => why.to_string(),
+        why => format!("{why}: not opened"),
+    })
 }

@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 1  ·  workers 8  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-│   ◆ lead             ◉ │ ┃ ┃ ◉ 1 waits · 4 min                                                 ┃ ┃
-│                        │ ┃ ┃ Make the cart of 0.27.0 fast on a slow network.                   ┃ ┃
-│ ▾ MISSIONS ─────────── │ ┃ ┃ Last said: The two halves work together. The page of the orders   ┃ ┃
-│▸  ◆ cart             ◉ │ ┃ ┃ comes next, once cart-tests knows the currency.                   ┃ ┃
-│                        │ ┃ ┃ cart-tests waits for you: Which currency do the refunds use? 7    ┃ ┃
-│                        │ ┃ ┃ others: 3 work, 4 rest.                                           ┃ ┃
-│                        │ ┃ ┃ Not published yet.                                                ┃ ┃
-│                        │ ┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│                        │ ┃ ┌─────────────────────────────────┤                                   ┃
-│                        │ ┃ │ ╭─ cart-api ──────────────────────────────────────────────────────╮ ┃
-│                        │ ┃ │ │ ● working · 12 min                                              │ ┃
-│                        │ ┃ │ │ Does its part: cart-api                                         │ ┃
-│                        │ ┃ │ │ Last said: The cart reads its products in one query, which      │ ┃
-│                        │ ┃ │ │ takes 12 ms instead of 480 on the largest cart we have. The     │ ┃
-│                        │ ┃ │ │ page of the orders still reads them one by one.                 │ ┃
-│                        │ ┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.       │ ┃
-│                        │ ┃ │ │ ◇ subagent: reads the page of the orders                  2 min │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃ ├──────────────────────────────────┐                                  ┃
-│                        │ ┃ │ ╭─ cart-docs ─────────────────────────────────────────────────────╮ ┃
-│                        │ ┃ │ │ ○ idle · 12 min                                                 │ ┃
-│                        │ ┃ │ │ Writes the guide of the cart                                    │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━ ▾ 6 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   cart                   . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ◉ 1 waits for you  cart-tests
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 0  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃  No action yet · a asks for one                                      ┃
+│   ◆ lead               ◉ │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│                          │┃ ┃ ◉ 1 waits · 4 min                                                ┃ ┃
+│ ▾ MISSIONS ───────────── │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
+│▸  ◆ cart               ◉ │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
+│                          │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
+│                          │┃ ┃ cart-tests waits for you: Which currency do the refunds use? 7   ┃ ┃
+│                          │┃ ┃ others: 3 work, 4 rest.                                          ┃ ┃
+│                          │┃ ┃ Not published yet.                                               ┃ ┃
+│                          │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│                          │┃ ┌─────────────────────────────────┤                                  ┃
+│                          │┃ │ ╭─ cart-api ─────────────────────────────────────────────────────╮ ┃
+╰─ ? keys ─────────────────╯┃ │ │ ● working · 12 min                                             │ ┃
+╭─ cart ───────────────────╮┃ │ │ Does its part: cart-api                                        │ ┃
+│ ◉ 1 waits · 4 min        │┃ │ │ Last said: The cart reads its products in one query, which     │ ┃
+│ repo     shop-api        │┃ │ │ takes 12 ms instead of 480 on the largest cart we have. The    │ ┃
+│ branch   main            │┃ │ │ page of the orders still reads them one by one.                │ ┃
+│ mission  cart            │┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.      │ ┃
+│ role     mission         │┃ │ │ ◇ subagent: reads the page of the orders                 2 min │ ┃
+│ model    Opus 5.5        │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+│ ctx      38%             │┃ ├──────────────────────────────────┐                                 ┃
+│ where    a terminal      │┃ │ ╭─ cart-docs ────────────────────────────────────────────────────╮ ┃
+│                          │┃ │ │ ○ idle · 12 min                                                │ ┃
+│                          │┃ │ │ Writes the guide of the cart                                   │ ┃
+│                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+│                          │┃ ├──────────────────────────────────┐                                 ┃
+╰ ↵ open  o detail ────────╯┗━ esc back · 0 auto ━━ ▾ 6 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

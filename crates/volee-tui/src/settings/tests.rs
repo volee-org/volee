@@ -325,7 +325,7 @@ fn the_comma_is_a_letter_where_text_is_typed() {
     let mut app = with(rows());
     key(&mut app, KeyCode::Char('/'));
     key(&mut app, KeyCode::Char(','));
-    assert_eq!((app.overlay.is_none(), app.filter.as_str()), (true, ","));
+    assert_eq!((app.overlay.is_none(), &app.filter), (true, &",".into()));
     // A daemon too old to say its settings: said, and no empty window.
     let mut old = app_without();
     key(&mut old, KeyCode::Char(','));

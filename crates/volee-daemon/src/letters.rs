@@ -437,6 +437,20 @@ impl Post {
         self.ui.look_again();
     }
 
+    /// Says in the Journal what volee did by itself with an action of `mission`.
+    pub(crate) fn note_action(&self, mission: &str, said: &str) {
+        self.actions.note(&NewJournalEntry {
+            at: now_ms(),
+            repo: "",
+            branch: mission,
+            tip: "",
+            kind: "action",
+            ok: true,
+            automatic: true,
+            message: said,
+        });
+    }
+
     fn lost(&self, letter: &StoredLetter, why: &str) -> Result<(), StoreError> {
         let session = &letter.session_id;
         if self
@@ -542,7 +556,9 @@ impl Post {
         if let Some(folder) = &taken.folder {
             subject.cwd.clone_from(folder);
         }
-        let text = words_of(&snapshot, letter);
+        let ends = self.store().taken_for(letter.id)?;
+        let ends = ends.map(|(one, others)| crate::questions::feedback::taken_text(&one, others));
+        let text = words_of(&snapshot, letter, ends.as_deref());
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
         let handed = self.actions.hand(&subject, (&text, !is_reminder), || {
@@ -670,9 +686,14 @@ impl Post {
 }
 
 /// The text the agent reads, which says who writes to it.
-fn words_of(snapshot: &Snapshot, letter: &StoredLetter) -> String {
+fn words_of(snapshot: &Snapshot, letter: &StoredLetter, note: Option<&str>) -> String {
     let (session, name) = match &letter.sender {
-        None => return fix::message_text(&letter.text, &letter.nonce),
+        None => {
+            return match note {
+                Some(note) => fix::noted_text(&letter.text, note, &letter.nonce),
+                None => fix::message_text(&letter.text, &letter.nonce),
+            };
+        }
         Some((session, _)) if session == VOLEE || session == REMINDER => {
             return fix::volee_text(&letter.text, &letter.nonce);
         }
@@ -754,6 +775,75 @@ pub(crate) fn cleaned(text: &str) -> String {
         .to_owned()
 }
 
+/// Why no message can reach `agent`, whoever writes it.
+async fn unreachable(
+    post: &Arc<Post>,
+    snapshot: &Arc<Snapshot>,
+    agent: &UiAgent,
+    name: &str,
+) -> Result<Option<String>, DaemonError> {
+    if let Some(view) = &agent.preparation {
+        let why = crate::prepare::cards::unstarted(view, name);
+        return Ok(Some(format!("{name} {why}")));
+    }
+    if mission_closed(snapshot, agent.mission.as_deref()) {
+        return Ok(Some(format!(
+            "the mission of {name} is closed: volee does not start it again. Open its \
+             conversation to go on with it"
+        )));
+    }
+    if agent.alive {
+        return Ok(None);
+    }
+    let (launches, session) = (post.ui.launch_store(), agent.session_id.clone());
+    let now = Arc::clone(snapshot);
+    let why = blocking(move || places::why_not(&launches, &now, &session)).await?;
+    if why.is_none() && !agent.cwd.is_dir() {
+        return Ok(Some(format!(
+            "{name} is stopped, and its directory {} no longer exists: it cannot be started again",
+            agent.cwd.display()
+        )));
+    }
+    Ok(why)
+}
+
+/// The message of the person that answers what `session` asked, for the store to
+/// write with the end of what it answers; or why it cannot reach its agent.
+pub(crate) async fn answer_to(
+    shared: &Arc<Shared>,
+    snapshot: &Arc<Snapshot>,
+    session: &str,
+    text: String,
+) -> Result<Result<NewLetter, String>, DaemonError> {
+    let post = post(shared)?;
+    let ways = crate::follow::Ways::read(&post.store());
+    let agent = match addressee(snapshot, ways.end(session)) {
+        Ok(agent) => agent,
+        Err(why) => return Ok(Err(why)),
+    };
+    let name = display_name(agent);
+    if let Some(why) = unreachable(&post, snapshot, agent, &name).await? {
+        return Ok(Err(why));
+    }
+    Ok(Ok(NewLetter {
+        key: post.actions.nonce(),
+        session_id: agent.session_id.clone(),
+        name,
+        sender: None,
+        text,
+        nonce: post.actions.nonce(),
+        at: now_ms(),
+    }))
+}
+
+/// Says that a message was stored: it is handed over, and shown.
+pub(crate) fn knock(shared: &Shared) -> Result<(), DaemonError> {
+    let post = post(shared)?;
+    post.knock.notify_one();
+    post.ui.look_again();
+    Ok(())
+}
+
 /// `letters.send`.
 pub(crate) async fn send(
     shared: &Arc<Shared>,
@@ -791,29 +881,8 @@ pub(crate) async fn send(
         }
     };
     let name = display_name(agent);
-    if let Some(view) = &agent.preparation {
-        let why = crate::prepare::cards::unstarted(view, &name);
-        return Ok(refused(format!("{name} {why}")));
-    }
-    if mission_closed(&snapshot, agent.mission.as_deref()) {
-        return Ok(refused(format!(
-            "the mission of {name} is closed: volee does not start it again. Open its \
-             conversation to go on with it"
-        )));
-    }
-    if !agent.alive {
-        let (launches, session) = (post.ui.launch_store(), agent.session_id.clone());
-        let now = Arc::clone(&snapshot);
-        let why = blocking(move || places::why_not(&launches, &now, &session)).await?;
-        if let Some(why) = why {
-            return Ok(refused(why));
-        }
-    }
-    if !agent.alive && !agent.cwd.is_dir() {
-        return Ok(refused(format!(
-            "{name} is stopped, and its directory {} no longer exists: it cannot be started again",
-            agent.cwd.display()
-        )));
+    if let Some(why) = unreachable(&post, &snapshot, agent, &name).await? {
+        return Ok(refused(why));
     }
     let key = if params.key.trim().is_empty() {
         post.actions.nonce()
@@ -832,9 +901,19 @@ pub(crate) async fn send(
         nonce: post.actions.nonce(),
         at: now_ms(),
     };
+    // The answer to a question it waits on speaks of nothing else.
+    let free = new.sender.is_none() && !new.key.starts_with(crate::waits::CARD_PREFIX);
     let kept = {
         let post = Arc::clone(&post);
-        blocking(move || post.store().put_letter(&new)).await?
+        let put = move || {
+            let store = post.store();
+            if free {
+                store.put_letter_of_the_person(&new)
+            } else {
+                store.put_letter(&new)
+            }
+        };
+        blocking(put).await?
     };
     let letter = stored(kept)?;
     post.knock.notify_one();

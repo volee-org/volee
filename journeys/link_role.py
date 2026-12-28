@@ -13,6 +13,7 @@ import json
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -28,15 +29,12 @@ def run(j, nomux=False):
     one = j.agent("one")
     two = j.agent("two")
     ui = N.interface(j, cwd=j.sandbox.path) if nomux else j.interface(cols=200, rows=45)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     j.require("volee lists the three", ui.sees(boss.name, one.name, two.name, timeout=60))
 
     def pick(agent):
         ui.keys("Escape")
-        ui.keys("/")
-        ui.keys(*(["BSpace"] * 40))
-        ui.type(agent.name)
-        ui.keys("Enter")
+        j.require(agent.name + " is selected", C.find(ui, agent.name), ui.screen())
         time.sleep(1)
 
     def choose(label_re):
@@ -71,16 +69,16 @@ def run(j, nomux=False):
     time.sleep(25)
     j.check("nothing woke it: no new turn in its transcript", len(one.prompts()) == before and not notified(one))
     j.check("the Journal says the notice waits for its next turn",
-            (ui.keys("4") or True) and ui.sees("role told: waiting", timeout=10))
-    ui.keys("1")
+            (C.show(ui, "Journal") or True) and ui.sees("role told: waiting", timeout=10))
+    C.back(ui)
     one.pane.type("Reply OK only, no tools.")
     one.pane.keys("Enter")
     j.require("at its next turn the transcript carries the notice signed From volee",
               j.wait(lambda: notified(one), 90, 3))
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal says delivered (hook ...)", ui.sees("role told: delivered (hook", timeout=30))
     ui.show("the Journal")
-    ui.keys("1")
+    C.back(ui)
 
     # ---- two: tell it now --------------------------------------------------------------------------------
     before = len(two.prompts())
@@ -101,9 +99,9 @@ def run(j, nomux=False):
     j.require("tell it now starts a turn by itself and delivers the notice (its transcript)",
               j.wait(lambda: notified(two), 120, 3))
     j.check("a turn ran: it was not typed into by the journey", len(two.prompts()) >= before)
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal says delivered for it too", ui.sees("role told: delivered (hook", timeout=30))
-    ui.keys("1")
+    C.back(ui)
 
     # ---- the space menu --------------------------------------------------------------------------------------
     ui.keys("Escape")

@@ -1361,6 +1361,7 @@ mod tests {
                 "sound.volume",
                 "sound.question",
                 "sound.permission",
+                "sound.opinion",
                 "sound.finished",
                 "theme",
                 "animations",

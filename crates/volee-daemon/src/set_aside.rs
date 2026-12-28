@@ -59,7 +59,11 @@ pub(crate) async fn set_aside(
     peer: Option<u32>,
     params: SetAside,
 ) -> Result<Aside, DaemonError> {
-    let (caller, snapshot) = acts::caller_of(shared, peer, params.by.clone()).await;
+    let (caller, snapshot) = match acts::caller_now(shared, peer, params.by.clone()).await {
+        Ok(now) => now,
+        // Its worktree goes: never on what git said before.
+        Err(why) => return Ok(no(why)),
+    };
     let refused = |message: String| Aside {
         message,
         ..Aside::default()
@@ -113,6 +117,10 @@ pub(crate) async fn set_aside(
         .into_iter()
         .find(|row| acts::same(&row.path, &path) && acts::same(&row.repo, &repo));
     let Some(row) = row else {
+        if !list.silent.is_empty() {
+            let repo = repo.display();
+            return Ok(no(format!("{repo} does not answer (git), try again")));
+        }
         return Ok(no("volee does not list this worktree"));
     };
     let entire = match row.mission.clone() {
@@ -229,6 +237,12 @@ async fn whole_mission(
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
+    // Somebody may coordinate it since it was opened.
+    let launches = match &snapshot {
+        Some(snapshot) => crate::trees::with_links(launches, snapshot),
+        None => launches,
+    };
     let record = crate::missions::record_of(&launches, &name);
     let whole = record.is_some_and(|r| crate::missions::is_all_of(r, &launches, folder));
     Ok(whole.then_some(name))

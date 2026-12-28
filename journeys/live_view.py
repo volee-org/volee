@@ -17,6 +17,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import livekit as K
 import mousekit as M
@@ -53,12 +54,13 @@ def run(j, rex=False):
     # ---- opening ----------------------------------------------------------------------
     j.require("Enter opens its live view", K.open_view(j, ui, agent))
     j.check("in NORMAL, and it says how to write and how to go",
-            ui.sees("i writes to " + agent.name, "esc back to volee"))
+            ui.sees("i write", "esc back to volee", "your keys are volee's"), ui.screen())
     # A Rex window is 80 columns wide here: the title has no room for it.
     j.check("the title says where the agent runs", rex or ui.sees("·  in tmux"), ui.screen()[:400])
     j.check("it shows the agent's own screen", ui.sees("Claude Code", "❯"))
     j.require("i goes to INSERT, and the keys go to the agent",
-              N.write(ui, agent.name) and ui.sees("keys go to " + agent.name, "ctrl+q back to NORMAL"))
+              N.write(ui, agent.name) and ui.sees("every key goes to it", "ctrl+q stop writing",
+                                                   "ctrl+q again closes"), ui.screen())
 
     # ---- text, Enter -----------------------------------------------------------------
     first = "Reply OK only, no tools. Tag alpha"
@@ -101,7 +103,7 @@ def run(j, rex=False):
     ui.keys("ctrl+c")
     j.check("Ctrl+C clears it in the agent (agent's pane), and volee stays in the view",
             j.wait(lambda: "discard me" not in agent_screen(agent), 10)
-            and ui.sees("keys go to " + agent.name))
+            and ui.sees("every key goes to it"))
     third = "Reply OK only, no tools. Tag kept"
     ui.type(third)
     ui.keys("Enter")
@@ -170,7 +172,7 @@ def run(j, rex=False):
     j.check("Esc interrupts it: the tool's result in the transcript says the person did "
             "({} press)".format(presses),
             j.wait(interrupted, 30), (sleeping() or {}).get("result"))
-    j.check("the view is still open: Esc went to the agent", ui.sees("keys go to " + agent.name))
+    j.check("the view is still open: Esc went to the agent", ui.sees("every key goes to it"))
     j.require("the agent rests", K.rest(j, agent))
     if presses == 2:
         # Vim mode: the first Esc left INSERT and the agent stays in NORMAL after the
@@ -184,7 +186,7 @@ def run(j, rex=False):
     j.check("Ctrl+Q goes back to NORMAL", N.opened(ui, agent.name, 5))
     ui.keys("ctrl+q")
     j.check("once more, it comes back to volee",
-            N.closed(ui, agent.name) and ui.sees("1 Tree", agent.name[:12]))
+            N.closed(ui, agent.name) and C.up(ui) and ui.sees(agent.name[:12]))
     j.check("and the agent was not ended by it", agent.listed() is not None)
     ui.keys("Enter")
     j.check("Enter opens the view again, in NORMAL", N.opened(ui, agent.name))
@@ -197,7 +199,7 @@ def run(j, rex=False):
     leaves(j, rex, ui, shell=False)
     leaves(j, rex, ui, shell=True)
     leaves(j, rex, ui, shell=False, written=False)
-    ui.keys("q")
+    j.check("q quits", C.quits(ui))
 
 
 def sizes(j, rex, ui, agent):
@@ -206,7 +208,8 @@ def sizes(j, rex, ui, agent):
         # A Rex session with no client attached is laid out at 80x24 whatever is split:
         # the panes cannot be made larger or smaller than the view, so tmux covers this.
         return
-    for cols, rows in ((260, 70), (100, 30)):
+    for cols, rows, said in ((260, 70, "part of its screen"),
+                             (100, 30, "its pane is smaller: volee does not resize a tmux pane")):
         K.tmux_window_size(j, agent.pane, cols, rows)
         j.require("the agent's pane is {}x{}".format(cols, rows),
                   j.wait(lambda: j.tmux("display-message", "-p", "-t", agent.pane.window,
@@ -214,8 +217,8 @@ def sizes(j, rex, ui, agent):
                          == "{}x{}".format(cols, rows), 10))
         ui.keys("Enter")
         word = "size{}".format(cols)
-        j.check("the view says the pane is {}x{}".format(cols, rows),
-                ui.sees("{}x{}".format(cols, rows), timeout=15))
+        j.check("the view says what a pane of {}x{} changes".format(cols, rows),
+                ui.sees(said, timeout=15), ui.screen())
         j.require("i writes to it", N.write(ui, agent.name))
         text = "Reply OK only, no tools. Tag " + word
         ui.type(text)
@@ -274,7 +277,7 @@ def leaves(j, rex, ui, shell, written=True):
     j.check("the letters and Enter are a text in sight, that is not sent",
             ui.sees("Not sent, select it to copy it:", line[-20:], REST, word), ui.screen())
     j.check("and none of it acted: the same conversation, and volee behind it",
-            ui.sees(agent.name, "1 Tree") and "volee-ended" not in ui.screen(), ui.screen())
+            ui.sees(agent.name, " VOLEE ") and "volee-ended" not in ui.screen(), ui.screen())
     ui.show("what was not sent, " + word)
     x, y = M.find(ui, REST)
     J.write_text(j.copied, "(nothing)")

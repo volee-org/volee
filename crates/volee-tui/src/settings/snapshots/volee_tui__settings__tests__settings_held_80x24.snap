@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗1
-─║                                                                            ║─
-┏║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+┏║                                                                            ║┓
+┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
 ┃║  ▸ the lead answers for me      on                             config.lua  ║┃
 ┃║    automatic review             on                                default  ║┃
 ┃║    reports                      wake                              default  ║┃
@@ -14,15 +14,15 @@ expression: "screen(app, width, height)"
 ┃║      volume                     70%                               default  ║┃
 ┃║      a question                 Glass                             default  ║┃
 ┃║      a permission               Ping                          chosen here  ║┃
-┃║      finished work              none                              default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 7 more ──║┃
+┃║      an opinion                 none                              default  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 8 more ──║┃
 ┃║  Written in config.lua, which wins. To change it here, remove this:        ║┃
-┗║  12  lead = { answers = true },                                            ║┛
-╭║  It can never accept the permission of a tool, change this setting, or     ║╮
-│║  answer for the agent of another lead.                                     ║│
-│║  No agent that volee knows can turn it on. Written by a program, it        ║│
-│║  counts in config.lua only, and the Journal says so.                       ║│
-│║                                                                            ║│
-│║  ↑↓ line   e open config.lua   tab agent   esc close                       ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  SETTINGS   volee                                                   esc close
+┃║  12  lead = { answers = true },                                            ║┃
+┃║  It can never accept the permission of a tool, change this setting, or     ║┃
+┃║  answer for the agent of another lead.                                     ║┃
+┃║  No agent that volee knows can turn it on. Written by a program, it        ║┃
+┃║  counts in config.lua only, and the Journal says so.                       ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   e open config.lua   tab agent   esc close                       ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

@@ -12,6 +12,7 @@ shows, the block that has the focus), never by an agent's words.
 """
 import os
 
+import common as C
 import journey as J
 import livekit as K
 
@@ -110,8 +111,7 @@ def run(j):
             K.rex_focused(j, rex_ui.session))
     rex_ui.keys("Escape")
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

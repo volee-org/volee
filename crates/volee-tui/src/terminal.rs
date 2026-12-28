@@ -43,6 +43,8 @@ pub fn attach_background(
             // What belongs to the session volee itself runs in is not this one's.
             unset: client_session_variables(),
             at_once: false,
+            // Told when it opens.
+            colours: volee_live::Colours::default(),
         },
         name: name.to_owned(),
         session,

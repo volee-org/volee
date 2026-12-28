@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/popup.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
 ┃                                                                              ┃
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
 ┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
 ┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃ ▸╔═ diff · web-checkout ══════════════════════════════════════════════════╗  ┃
+┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
+┃  ╔═ diff · web-checkout ══════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  ▸ volee      the whole change against main                            ║  ┃
-┃  ║    lazygit    what is not committed, and the commits one by one        ║  ┃
+┃  ║    lazygit    only what is not committed                               ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↵ open   ↑↓ choose   esc close                                        ║  ┃
 ┃  ║                                                                        ║  ┃
-┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                 │
-│       Run the order tests                                                    │
-│ y allow once  n deny  r reason  t terminal  o whole                          │
-│ repo shop-api · branch feat/orders · worker of checkout                      │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  DIFF   api-orders                                                  esc close
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ DIFF   esc close

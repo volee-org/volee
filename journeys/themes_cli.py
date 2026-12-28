@@ -16,6 +16,7 @@ import re
 import subprocess
 import time
 
+import common as C
 import journey as J
 
 THEMES = ["auto", "classic", "catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato",
@@ -79,7 +80,7 @@ def run(j):
 
     # ---- each theme: set it, start the interface in it ------------------------------------------------------
     j.require("the journey's daemon starts", j.start_daemon())
-    printed = {}
+    printed, whole = {}, {}
     for name in usable:
         done = j.volee("theme", "set", name)
         j.check("`theme set {}` keeps it in tui.json".format(name),
@@ -88,20 +89,25 @@ def run(j):
         j.check("`theme ls` marks {} and only it".format(name),
                 len(marked) == 1 and marked[0].lstrip("* ").split()[0] == name, marked)
         ui = j.interface(cols=120, rows=30)
-        if not ui.sees("no agent yet", "daemon ok", timeout=30):
+        if not (C.joined(ui) and ui.sees("no agent yet")):
             j.check("the interface starts in {}".format(name), False, ui.screen()[-300:])
             continue
         printed[name] = colours(ui)
         j.say("colours {:22} {}".format(name, printed[name][:150]))
-        ui.keys("q")
-        ui.sees("volee-ended 0")
+        # Classic is Mocha but for its secondary text, which the empty screen has nowhere: the
+        # list of the keys has it.
+        ui.keys("?")
+        ui.sees("EVERYWHERE", "esc close", timeout=10)
+        whole[name] = printed[name] + " " + colours(ui)
+        ui.keys("Escape")
+        C.quits(ui)
         j.check("the interface starts in {} and ends cleanly".format(name), bool(printed[name]))
 
     j.check("every theme paints the screen in colours of its own, but for `auto` (which follows "
             "the terminal and so equals Classic or Latte)",
-            len({v for k, v in printed.items() if k != "auto"}) == len(printed) - 1
-            and printed.get("auto") in (printed.get("classic"), printed.get("catppuccin-latte")),
-            {k: v[:40] for k, v in printed.items()})
+            len({v for k, v in whole.items() if k != "auto"}) == len(usable) - 1
+            and whole.get("auto") in (whole.get("classic"), whole.get("catppuccin-latte")),
+            {k: v[-150:] for k, v in whole.items()})
 
     # ---- the picker keeps a theme ------------------------------------------------------------------------------
     j.volee("theme", "set", "auto")
@@ -117,8 +123,7 @@ def run(j):
     j.check("↵ keeps it in tui.json", j.wait(lambda: chosen() == "dracula", 10), chosen())
     j.check("and the screen is in it", j.wait(lambda: colours(ui) == printed["dracula"], 10),
             colours(ui)[:100])
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
 
     # ---- config.lua wins ---------------------------------------------------------------------------------------------
     j.config('theme = "nord",\n')
@@ -143,8 +148,7 @@ def run(j):
     ui.keys("Enter")
     time.sleep(1)
     j.check("↵ in the picker changes nothing in tui.json", chosen() == "dracula", chosen())
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
     rex_cases(j, printed)
 
 
@@ -227,9 +231,7 @@ def rex_cases(j, printed):
             shown[-700:])
     j.check("the cursor never rests on it: it walks the 12 themes and comes round",
             walk(ui) == 12, "")
-    ui.keys("Escape")
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
 
     os.remove(j.config_file)
     ui = j.interface(cols=120, rows=34)
@@ -243,10 +245,7 @@ def rex_cases(j, printed):
             and "Rex: dark" not in ui.screen(), ui.screen()[-600:])
     j.check("the cursor never rests on it there either: it walks the 12 themes and comes round",
             walk(ui) == 12, "")
-    ui.keys("Escape")
-    ui.keys("Escape")
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
     j.config()
 
     # ---- a Rex is found: its three entries stay -------------------------------------------------------
@@ -278,9 +277,7 @@ def rex_cases(j, printed):
     j.check("the picker lists the three Rex entries, and no greyed line",
             ui.sees("Rex: follow the terminal", "Rex: Fixture Night", "Rex: Fixture Day")
             and NOT_FOUND not in ui.screen(), ui.screen()[-700:])
-    ui.keys("Escape")
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
     j.volee("theme", "set", "auto")
 
 

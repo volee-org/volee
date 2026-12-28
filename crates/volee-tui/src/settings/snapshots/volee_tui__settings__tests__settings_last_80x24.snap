@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗1
-─║                                                                            ║─
-┏║      a permission               Ping                          chosen here  ║┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+┏║                                                                            ║┓
+┃║      an opinion                 none                              default  ║┃
 ┃║      finished work              none                              default  ║┃
 ┃║    system notification          when unseen                       default  ║┃
 ┃║    remind me after              30 min                            default  ║┃
@@ -17,12 +17,12 @@ expression: "screen(app, width, height)"
 ┃║  ▸ plumage                    ‹ swallow ›                         default  ║┃
 ┃║─────────────────────────────────────────────────────────────────────── ▴ ──║┃
 ┃║  How the birds are drawn, the same everywhere.                             ║┃
-┗║                                                                            ║┛
-╭║                                                                            ║╮
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║  ↑↓ line   ←→ change   tab agent   esc close                               ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  SETTINGS   volee                                                   esc close
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ←→ change   tab agent   esc close                               ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

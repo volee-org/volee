@@ -2,7 +2,7 @@
 
 A real haiku session is started with `claude --bg`, in a worktree of its own. volee lists it
 among the background sessions. X opens a window that says the session is stopped by
-`claude stop <id>`; `n` closes it and the session lives; X then `y` stops it, and its
+`claude stop <id>`; `n` answers nothing, `esc` closes it and the session lives; X then `y` stops it, and its
 worktree, its branch and its conversation stay. Proved by process ids, `claude agents`,
 git and the transcript, never by what the agent says.
 
@@ -51,12 +51,7 @@ def run(j):
     j.require("volee lists it", ui.sees(name, timeout=40))
     j.check("under the background sessions", ui.sees("ON THEIR OWN"))
     j.check("the process is alive", J.alive(pid))
-    ui.keys("2")
-    ui.keys("Escape")
-    ui.keys("/")
-    ui.type(name)
-    ui.keys("Enter")
-    j.require("it is selected", ui.sees(name))
+    j.require("it is selected", C.find(ui, name), ui.screen())
 
     ui.keys("Space", "a", "k")
     j.require("X opens the window", ui.sees("claude stop", timeout=20))
@@ -66,9 +61,12 @@ def run(j):
             ui.sees("worktree and branch stay", "Nothing is merged or removed"))
     time.sleep(1.2)
     ui.keys("n")
-    j.check("n closes the window", ui.lacks("claude stop " + short))
+    j.check("n answers nothing: the window stays, and says which keys do",
+            ui.sees("y confirms, esc cancels", "claude stop " + short), ui.screen())
+    ui.keys("Escape")
+    j.check("esc closes the window", ui.lacks("claude stop " + short), ui.screen())
     time.sleep(3)
-    j.check("n: the process is alive and Claude Code lists it as before",
+    j.check("n and esc: the process is alive and Claude Code lists it as before",
             J.alive(pid) and (entry() or {}).get("pid") == pid
             and (entry() or {}).get("status") == "idle", entry())
 
@@ -88,8 +86,7 @@ def run(j):
     j.check("its conversation stays: the transcript has the one prompt and its answer",
             len([p for p in Agent(j, name, session_id).prompts() if p.strip()]) == 1)
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 class Agent(J.Agent):

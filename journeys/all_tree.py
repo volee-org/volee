@@ -1,7 +1,7 @@
-"""All as a tree: who works for whom, folded and unfolded by keyboard, and remembered.
+"""The list as a tree: who works for whom, folded and unfolded by keyboard, and remembered.
 
 Five real Claude Code sessions run in the sandbox: a lead, the coordinator of a mission, its
-two workers and one on its own (roles given with `volee link`). In All, each is under the one
+two workers and one on its own (roles given with `volee link`). In the list, each is under the one
 that leads it. A person folds the mission with the left arrow while a worker asks for a
 permission: the folded row says how many agents it hides and that one waits. The fold is
 still there after volee is closed and opened again, `/` finds a worker inside it, and the
@@ -14,6 +14,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 
 
@@ -37,7 +38,7 @@ def team(j, workers):
 
 
 def column(ui, name):
-    """Where the row of `name` starts in the list of All or of the overview, or None."""
+    """Where the row of `name` starts in the list or in the overview, or None."""
     for line in ui.screen().splitlines():
         found = re.search(r"┃.*?[◆●○✓◉◌✗] " + re.escape(name), line)
         if found:
@@ -59,11 +60,11 @@ def run(j):
             return []
 
     ui = j.interface(cols=190, rows=45)
-    j.require("the Tree is up", ui.sees("1 Tree", timeout=30))
-    ui.keys("2")
-    j.require("All lists the five", ui.sees("ALL · 5", boss.name, coord.name, one.name, two.name,
-                                            solo.name, "ON THEIR OWN", timeout=60), ui.screen())
-    ui.show("All")
+    j.require("the Tree is up", C.up(ui, timeout=30))
+    C.to_list(ui)
+    j.require("the list has the five", ui.sees("all 5", boss.name, coord.name, one.name, two.name,
+                                               solo.name, "ON THEIR OWN", timeout=60), ui.screen())
+    ui.show("the list")
     at = [column(ui, a.name) for a in (boss, coord, one, two)]
     j.require("the mission is under the lead, its workers under it",
               None not in at and at[0] < at[1] < at[2] == at[3], at)
@@ -81,13 +82,10 @@ def run(j):
     ui.show("folded, one waits")
 
     # ---- closed and opened again --------------------------------------------------------
-    ui.keys("Space", "q")
-    if not ui.sees("volee-ended", timeout=3):
-        ui.keys("Escape", "q")
-    j.require("volee quits", ui.sees("volee-ended 0", timeout=10), ui.screen()[-600:])
+    j.require("volee quits", C.quits(ui), ui.screen()[-600:])
     ui = j.interface(cols=190, rows=45)
-    j.require("volee opens again", ui.sees("1 Tree", coord.name, timeout=30))
-    ui.keys("2")
+    j.require("volee opens again", C.up(ui) and ui.sees(coord.name, timeout=30))
+    C.to_list(ui)
     # It opens on what waits, which a fold never hides.
     j.check("the worker that waits is selected, so it is shown",
             j.wait(lambda: column(ui, one.name), 10), ui.screen())
@@ -112,12 +110,15 @@ def run(j):
 
     # ---- the keys still act on the agent selected ----------------------------------------
     ui.keys("Down")
-    selected = next((n for n in (one, two) if "· " + n.name + " ·" in ui.screen()), None)
     j.check("what waits comes first among its neighbours, and is selected next",
-            selected is one, ui.screen())
-    time.sleep(1)
+            j.wait(lambda: C.selected(ui) == one.name, 5), ui.screen())
     ui.keys("n")
-    j.check("n answers it", ui.lacks("1 waits", timeout=30), ui.screen())
+    j.require("n opens what it asks in Messages, and answers nothing",
+              ui.sees("touch asked.txt", "Deny", timeout=10) and C.window(ui) == "Messages", ui.screen())
+    j.require("2 then enter denies it", C.answer(ui, "2"), ui.screen())
+    j.check("it does not wait any more", C.nobody_waits(ui, timeout=30), ui.screen())
+    C.to_list(ui)
+    j.check("and the list is where it was, on it", C.selected(ui) == one.name, ui.screen())
     j.check("the command did not run",
             not os.path.exists(os.path.join(j.sandbox.path, "asked.txt")))
 

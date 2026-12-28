@@ -2,43 +2,43 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                                             daemon ok
-▌ For you  3 wait for you · 2 to read     Between agents
-
-  3 requests wait for you                      ╭──────────────────────────────────────────────────────────────────────╮
-                                               │                                                                      │
- ▌ ! git push origin mission/volee-0-25-0      │     O>     actions-daemon                                            │
- ▌   actions-daemon · 4 min                    │     AD     worker, mission volee-0-25-0 · volee                      │
-                                               │            ! permission · 4 min   its terminal asks in 5 min         │
-   ? Do I keep "The great oak" for the…        │                                                                      │
-     birds-nests · 21 min                      │  It wants to run a command.                                          │
-                                               │                                                                      │
-   ? Do I publish 0.25.0?                      │  The tests on Linux only run there.                                  │
-     volee-0-25-0 · 12 min                     │                                                                      │
-                                               │   $ git push origin mission/volee-0-25-0                             │
-  2 to read, when you want                     │  ▲ Risk: medium. It sends commits to "origin": whoever can read it   │
-                                               │    will see them.                                                    │
-   ✓ A stopped lead leaves the tree at last    │                                                                      │
-     absent-birds · 6 h                        │  Your answer                                                         │
-                                               │                                                                      │
-   ✓ The design to take over is written…       │   1   Allow, this time only                                          │
-     take-over · 9 d                           │       → The command runs at once, then it goes on.                   │
-                                               │                                                                      │
-   ▸ Settled in the last day · 2               │   2   Deny                                                           │
-                                               │       → Nothing runs. It is told no, and goes on without it.         │
-                                               │                                                                      │
-                                               │   3   Allow, and do not ask again                                    │
-                                               │       → Always allow git push in this repository                     │
-                                               │                                                                      │
-                                               │   i   Deny, and say why in your own words                            │
-                                               │                                                                      │
-                                               ╰──────────────────────────────────────────────────────────────────────╯
-
-                                                Next
-                                               ╭──────────────────────────────────────────────────────────────────────╮
-                                               │    O>     birds-nests  question · 21 min                             │
-                                               │    BN     Do I keep "The great oak" for the screen of the birds?     │
-                                               │           It is the only staging that holds in every size of…        │
-                                               ╰──────────────────────────────────────────────────────────────────────╯
-
-  MESSAGES                                 1-3 answer   i write   ↵ view   l between agents   ␣ menu   ? help   q tree
+ VOLEE   ◉ 2 wait for you  actions-daemon 4 min   +1                ◐ 1 opinion   ✓ 2 to read   1 at work · 3 missions
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  opinion 1  repo…  / ━━━━━━━┓
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
+│   ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents                       tab the other part  ║%  ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║%  ┃
+│ ▾ ║   TO ANSWER · 2                     │    O>     actions-daemon · worker of volee-0-25-0                      ║%  ┃
+│   ║  ▌  O>   ◉ actions-daemon    4 min  │    AD     ◉ asks you a permission · 4 min                              ║%  ┃
+│   ║  ▌  AD   git push origin…           │           its terminal asks too: the first answer wins                 ║%  ┃
+│   ║                                     │                                                                        ║%  ┃
+│   ║     O>   ◉ birds-nests      21 min  │ It wants to run this command:                                          ║%  ┃
+│   ║     BN   Do I keep "The great…      │                                                                        ║%  ┃
+│   ║                                     │  $ git push origin mission/volee-0-25-0                                ║   ┃
+│   ║   YOUR OPINION · 1                  │                                                                        ║   ┃
+│   ║     ->   ◐ shop-design      10 min  │ The tests on Linux only run there.                                     ║   ┃
+│   ║     SD   The cover of the page      │                                                                        ║   ┃
+│   ║                                     │ It sends commits to "origin": whoever can read it will see them.       ║   ┃
+│   ║   TO READ · 2                       │                                                                        ║   ┃
+│   ║     ^>   ✓ absent-birds        6 h  │    1 Allow, this time only                                             ║   ┃
+│   ║     AB   +32 −5 · 2 files · 1…      │                                                                        ║   ┃
+│   ║                                     │    2 Deny                                                              ║   ┃
+│   ║     ^>   ✓ take-over           9 d  │                                                                        ║   ┃
+│   ║     TO   +128 −0 · 1 file · 1…      │    3 Allow, and do not ask again                                       ║   ┃
+│   ║                                     │      Always allow git push in this repository                          ║   ┃
+│   ║   ANSWERED                          │                                                                        ║   ┃
+╰─ ?║     O>   ◷ volee-0-25-0        5 s  │    4 Answer it in its own terminal                                     ║   ┃
+╭─ a║     V0   Yes, publish. The 7 go…    │      Its terminal asks it already. volee sends nothing, and holds it   ║   ┃
+│ ◉ ║                                     │      no more.                                                          ║   ┃
+│ Ba║                                     │                                                                        ║   ┃
+│ mi║                                     │    i deny it, and say why in your own words                            ║   ┃
+│ Th║                                     │                                                                        ║   ┃
+│ ru║                                     │                                                                        ║   ┃
+│ re║                                     │                                                                        ║   ┃
+│ br║                                     │                                                                        ║   ┃
+│ mi║                                     │                                                                        ║   ┃
+│ ro║                                     │                                                                        ║   ┃
+│ mo║                                     │                                                                        ║   ┃
+│ ct║                                     │ Choose with ↓ or a digit: nothing leaves without ↵.                    ║   ┃
+│ wh╚═ ↑↓ 1-4 choose   i write   u undo   n next, it comes back   o its conversation   tab between agents ═════════╝   ┃
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

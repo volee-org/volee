@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/act/lists/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  40 entries                                                            ▾ 26  ║
+║    ✓ <1 m    merge    feat/checkout-wit… Entry 0: the work was read whole,…  ║
+║  ╔═ tidy feat/checkout-with-a-rather-long-name-2 ═════════════════════════╗  ║
+║  ║                                                                        ║  ║
+║  ║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14  ║  ║
+║  ║  min ago                                                               ║  ║
+║  ║                                                                        ║  ║
+║  ║  Entry 2: the work was read whole, then its commits went into main,    ║  ║
+║  ║  one after the other, and the branch stays until the mission is        ║  ║
+║  ║  closed.                                                               ║  ║
+║  ║  Second line of 2.                                                     ║  ║
+║  ║                                                                        ║  ║
+║  ║  ↑↓ scroll   esc back to the list                                      ║  ║
+║  ║                                                                        ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════╝  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min …  ║
+║  Entry 2: the work was read whole, then its commits went into main, one      ║
+║  after the other, and the branch stays until the mission is closed. …        ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+ READ   esc back

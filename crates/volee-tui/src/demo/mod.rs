@@ -80,6 +80,14 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
     }
 }
 
+/// The daemon took what the person sent.
+fn taken() -> Acted {
+    Acted {
+        ok: true,
+        message: String::new(),
+    }
+}
+
 impl App {
     /// The demo closes a mission as the plan says, and writes nothing.
     fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> String {
@@ -197,6 +205,10 @@ impl App {
                             Open::Editor(_) => "Here volee opens your editor on the file.",
                         }],
                     );
+                    None
+                }
+                Effect::Look(_) => {
+                    self.says("open", &["Here volee opens the page or the file it shows."]);
                     None
                 }
                 // Changed on screen, and nowhere else.
@@ -325,8 +337,22 @@ impl App {
     #[allow(clippy::too_many_lines)] // One arm per call.
     fn answer(&mut self, call: Call) -> Option<Effect> {
         match call {
-            Call::Decide(id, decision) => self.decided(&id, decision),
-            // Nothing runs out in the demo, and a change of settings is made at once.
+            Call::Decide(id, decision) => {
+                let next = self.decided(&id, decision);
+                self.answer_said(&id, &taken());
+                next
+            }
+            Call::Opinion(answer) => {
+                let gone = answer.id;
+                let next = self.changed(|now, _| now.opinions.retain(|card| card.id != gone));
+                let line = crate::messages::opinion_numbered(gone);
+                self.answer_said(&line, &taken());
+                next
+            }
+            Call::OpinionAside(id) => {
+                self.changed(|now, _| now.opinions.retain(|card| card.id != id))
+            }
+            // Nothing runs out in the demo.
             Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
             Call::TuneCancel(session) => {
                 let moved = self.changed(|snapshot, _| {

@@ -54,6 +54,7 @@ pub(super) fn words(key: &str) -> Option<Words> {
         "sound.volume" => ("volume", "From 0 to 100."),
         "sound.question" => ("a question", "The sound of a question that waits for you."),
         "sound.permission" => ("a permission", "The sound of a tool that waits for your yes."),
+        "sound.opinion" => ("an opinion", "The sound of an agent that would like to know what you think, and goes on. It is heard once, with no reminder."),
         "sound.finished" => ("finished work", "The sound of work to read."),
         "sound.remind_after" => ("remind me after", "What still waits for you is heard once more after this time, and only once. Other times: volee config set sound.remind_after 45"),
         "sound.quiet_hours" => ("quiet hours", "Neither sound nor notification in these hours. What waits stays on screen, and calls you once at their end. Other hours: volee config set sound.quiet_hours 21:30-07:45"),
@@ -136,12 +137,11 @@ impl App {
             };
         }
         match code {
-            KeyCode::Esc | KeyCode::Char(',') => {
+            KeyCode::Esc | KeyCode::Char(',' | 'q') => {
                 self.overlay = None;
                 return None;
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
-            KeyCode::Tab if self.live.is_some() || self.selected_agent().is_some() => {
+            KeyCode::Tab if self.live.is_some() || self.acted_on().is_some() => {
                 return self.open_agent_settings();
             }
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,

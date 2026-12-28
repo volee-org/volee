@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ VOLEE   ✓ 1 to read
  ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
-─║  ○ idle  ·  mission checkout                                  context 38%  ║─
-┏║                                                                            ║┓
+┏║  ○ idle  ·  mission checkout                                  context 38%  ║┓
+┃║                                                                            ║┃
 ┃║                          today                to apply                     ║┃
 ┃║  ▸ model                 Opus 5.5           ‹ sonnet ›                     ║┃
 ┃║    effort                high                 high                         ║┃
@@ -25,4 +25,4 @@ expression: "screen(&mut app, 80, 24)"
 ┃║                                                                            ║┃
 ┃║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close        ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
-  SETTINGS   api-orders                                              esc close
+ SETTINGS   esc close

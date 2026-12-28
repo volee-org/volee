@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 7  ·  launched 11
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-│   ◆ lead-shop        ● │ ┃ ┃ ○ idle · 9 min                                                    ┃ ┃
-│                        │ ┃ ┃ Coordinates search                                                ┃ ┃
-│ ▾ MISSIONS ─────────── │ ┃ ┃ index works, results-page finished, typo-tolerance works.         ┃ ┃
-│   ◆ mission-billing  ○ │ ┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ mission-docs     ○ │ ┃ ┌─────────────────────────────────┤                                   ┃
-│   ◆ mission-mobile   ○ │ ┃ │ ╭─ index ─────────────────────────────────────────────────────────╮ ┃
-│▸  ◆ mission-search   ○ │ ┃ │ │ ● working · 2 min                                               │ ┃
-│                        │ ┃ │ │ Builds the index of search                                      │ ┃
-│                        │ ┃ │ │ 2 commits, not in main yet.                                     │ ┃
-│                        │ ┃ │ │ ◇ subagent: reads part 0 of index                         2 min │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃ ├──────────────────────────────────┐                                  ┃
-│                        │ ┃ │ ╭─ results-page ──────────────────────────────────────────────────╮ ┃
-│                        │ ┃ │ │ ✓ finished · 6 min                                              │ ┃
-│                        │ ┃ │ │ Builds the results-page of search                               │ ┃
-│                        │ ┃ │ │ 2 commits, not in main yet.                                     │ ┃
-│                        │ ┃ │ │ ◇ subagent: reads part 0 of results-page                  2 min │ ┃
-│                        │ ┃ │ │ ◇ subagent: reads part 2 of results-page                  4 min │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃ └──────────────────────────────────┐                                  ┃
-│                        │ ┃   ╭─ typo-tolerance ────────────────────────────────────────────────╮ ┃
-│                        │ ┃   │ ● working · 10 min                                              │ ┃
-│                        │ ┃   │ Builds the typo-tolerance of search                             │ ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   mission-search                      ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃ ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│   ◆ lead-shop          ● │┃ ┃ ○ idle · 9 min                                                   ┃ ┃
+│                          │┃ ┃ Coordinates search                                               ┃ ┃
+│ ▾ MISSIONS ───────────── │┃ ┃ index works, results-page finished, typo-tolerance works.        ┃ ┃
+│   ◆ mission-billing    ○ │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ◆ mission-docs       ○ │┃ ┌─────────────────────────────────┤                                  ┃
+│   ◆ mission-mobile     ○ │┃ │ ╭─ index ────────────────────────────────────────────────────────╮ ┃
+│▸  ◆ mission-search     ○ │┃ │ │ ● working · 2 min                                              │ ┃
+│                          │┃ │ │ Builds the index of search                                     │ ┃
+│                          │┃ │ │ 2 commits, not in main yet.                                    │ ┃
+│                          │┃ │ │ ◇ subagent: reads part 0 of index                        2 min │ ┃
+│                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+╰─ ? keys ─────────────────╯┃ ├──────────────────────────────────┐                                 ┃
+╭─ mission-search ─────────╮┃ │ ╭─ results-page ─────────────────────────────────────────────────╮ ┃
+│ ○ idle · 9 min           │┃ │ │ ✓ finished · 6 min                                             │ ┃
+│ repo     shop            │┃ │ │ Builds the results-page of search                              │ ┃
+│ branch   main            │┃ │ │ 2 commits, not in main yet.                                    │ ┃
+│ mission  search          │┃ │ │ ◇ subagent: reads part 0 of results-page                 2 min │ ┃
+│ role     mission         │┃ │ │ ◇ subagent: reads part 2 of results-page                 4 min │ ┃
+│ model    Opus 5.5        │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+│ ctx      38%             │┃ └──────────────────────────────────┐                                 ┃
+│ where    a terminal      │┃   ╭─ typo-tolerance ───────────────────────────────────────────────╮ ┃
+│                          │┃   │ ● working · 10 min                                             │ ┃
+│                          │┃   │ Builds the typo-tolerance of search                            │ ┃
+│                          │┃   │ 2 commits, not in main yet.                                    │ ┃
+│                          │┃   │ ◇ subagent: reads part 0 of typo-tolerance               2 min │ ┃
+╰ ↵ open  o detail ────────╯┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

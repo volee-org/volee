@@ -14,6 +14,7 @@ import os
 import threading
 import time
 
+import common as C
 import journey as J
 from common import REST, listed, say_done, state
 
@@ -27,7 +28,7 @@ def run(j):
         j.volee("repos", "add", repo)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface(cwd=quick, cols=190, rows=50)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     def agents(name):
         """The live sessions called `name`, as Claude Code lists them."""
@@ -121,11 +122,8 @@ def run(j):
         holds(name, folder, done.stdout + done.stderr)
 
     def select(name):
-        ui.keys("Escape", "2", "/")
-        ui.keys(*(["BSpace"] * 40))
-        ui.type(name)
-        ui.keys("Enter")
-        return ui.sees("mission · " + name, timeout=30)
+        ui.keys("Escape")
+        return C.find(ui, name, timeout=30)
 
     for delay in (0, 1):
         name = "{}-win{}".format(j.prefix, delay)
@@ -150,7 +148,7 @@ def run(j):
         ui.keys("o")
         time.sleep(1)
         ui.keys("Escape")
-    ui.keys("Escape", "1")
+    ui.keys("Escape")
     j.require("one of them is selected", select(names[0]), ui.screen())
     ui.keys("Space", "a", "z")
     j.require("the window closes all of them", ui.sees("CLOSES · ", "y close", timeout=60), ui.screen())

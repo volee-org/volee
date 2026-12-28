@@ -2,7 +2,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::facts::is_node;
 use crate::act::{Call, Mode};
-use crate::app::{App, Effect, Section, Status, View};
+use crate::app::{App, Effect, Section, Status};
+use crate::drawer::Shape;
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
 use volee_proto::ui::MissionCard;
@@ -16,7 +17,7 @@ fn app(on: &str) -> App {
     app.now = NOW;
     app.take(missions());
     app.now += crate::act::GUARD_MS;
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     app.selected = Some(on.to_owned());
     app
 }
@@ -43,9 +44,9 @@ fn look(app: &mut App, what: &str) {
 fn a_mission_with_one_agent_is_one_line_everywhere() {
     let mut app = app("checkout-slow");
     look(&mut app, "tree");
-    app.view = View::All;
+    app.put_shape(Shape::List);
     look(&mut app, "all");
-    app.view = View::Messages;
+    press(&mut app, "M");
     look(&mut app, "messages");
     let rail = app.section(Section::Missions);
     let titles: Vec<String> = rail.iter().map(|a| app.title(a)).collect();
@@ -145,6 +146,18 @@ fn zoomed(on: &str) -> App {
     let mut app = app(on);
     app.zoom.on = vec![on.to_owned()];
     app
+}
+
+/// To the release of the version, in its window, by the keys of the person.
+fn to_release(app: &mut App) {
+    press(app, "V");
+    key(app, KeyCode::Down);
+}
+
+/// The same, up to what confirms it.
+fn asks_release(app: &mut App) {
+    to_release(app);
+    assert_eq!(key(app, KeyCode::Enter), None, "it asks first");
 }
 
 fn change(app: &mut App, change: impl FnOnce(&mut volee_proto::ui::Snapshot)) {
@@ -260,7 +273,7 @@ fn tests_nobody_saw_are_said_instead_of_ready_and_again_before_the_yes() {
     look(&mut app, "version_untested");
     let shown = screen(&mut app, 80, 24);
     assert!(!shown.contains("ready"), "{shown}");
-    press(&mut app, "1");
+    asks_release(&mut app);
     look(&mut app, "version_untested_release");
     let shown = screen(&mut app, 80, 24);
     assert!(shown.contains("Tests not known: no run seen."), "{shown}");
@@ -275,10 +288,10 @@ fn tests_nobody_saw_are_said_instead_of_ready_and_again_before_the_yes() {
     assert!(yes(&mut app.clone()));
     let mut seen = zoomed("jumps");
     of(&mut seen, None);
-    press(&mut seen, "1");
+    asks_release(&mut seen);
     assert!(!yes(&mut seen));
     // Tests that ran out of date while the window was open are read first.
-    press(&mut seen, "1");
+    asks_release(&mut seen);
     seen.by_itself(|app| of(app, Some("no run seen since the last change")));
     assert_eq!(key(&mut seen, KeyCode::Char('y')), None, "held");
 }
@@ -290,10 +303,11 @@ fn tests_that_failed_hold_a_release() {
         let version = card.version.as_mut().expect("a version");
         version.waits_for = vec!["tests failed".to_owned()];
     });
-    press(&mut app, "1");
-    assert_eq!(app.act.mode, Mode::None);
-    let why = format!("{:?} {:?}", app.note, app.overlay);
-    assert!(why.contains("tests failed"), "{why}");
+    to_release(&mut app);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("not ready: tests failed"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(matches!(app.act.mode, Mode::Ask(_)), "nothing is asked");
 }
 
 #[test]
@@ -306,7 +320,21 @@ fn a_release_no_agent_got_starts_again() {
         card.version.as_mut().expect("a version").frozen = true;
     });
     look(&mut app, "version_missed");
-    press(&mut app, "1y");
+    // The window opens on the number, which does not change any more.
+    press(&mut app, "V");
+    look(&mut app, "version_missed_window");
+    press(&mut app, "9");
+    key(&mut app, KeyCode::Backspace);
+    app.paste("9.9.9");
+    assert_eq!(key(&mut app, KeyCode::Enter), None, "nor is it sent");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("number 0.25.1"), "{shown}");
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Enter);
+    look(&mut app, "version_missed_again");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("its agent did not get it"), "{shown}");
+    press(&mut app, "y");
     assert_eq!(app.act.busy, Some("starting the release…"));
 }
 
@@ -331,16 +359,20 @@ fn a_mission_with_several_agents_keeps_their_cards_under_its_actions() {
 fn a_version_says_what_it_waits_for_then_offers_its_release() {
     let mut app = zoomed("jumps");
     look(&mut app, "version");
-    // A digit pressed by habit says why, and nothing starts.
-    press(&mut app, "1");
-    assert_eq!(app.act.mode, Mode::None);
-    let why = format!("{:?} {:?}", app.note, app.overlay);
-    assert!(why.contains("1 in progress"), "{why}");
-    app.overlay = None;
-    app.note = None;
+    to_release(&mut app);
+    look(&mut app, "version_waits");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("1 in progress"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(matches!(app.act.mode, Mode::Ask(_)), "nothing is asked");
+    key(&mut app, KeyCode::Esc);
     version(&mut app, false);
     look(&mut app, "version_ready");
+    // A digit pressed by habit opens nothing.
     press(&mut app, "1");
+    assert_eq!(app.act.mode, Mode::None);
+    app.note = None;
+    asks_release(&mut app);
     look(&mut app, "version_release");
     let started = key(&mut app, KeyCode::Char('y'));
     let Some(Effect::Call(Call::Act(asked))) = started else {
@@ -357,16 +389,140 @@ fn a_version_says_what_it_waits_for_then_offers_its_release() {
 }
 
 #[test]
+fn what_nothing_undoes_waits_for_the_answer_to_its_agent() {
+    // A `y` meant for that request closes no mission, and releases no version.
+    for tagged in [false, true] {
+        let mut app = zoomed("jumps");
+        version(&mut app, tagged);
+        let mut asks = crate::fixture::snapshot().decisions.remove(0);
+        asks.session_id = "jumps".to_owned();
+        app.snapshot.decisions = vec![asks];
+        screen(&mut app, 200, 56);
+        app.now += 5_000;
+        if tagged {
+            assert_eq!(key(&mut app, KeyCode::Char('y')), None);
+            assert_eq!(app.act.mode, Mode::None);
+            let why = format!("{:?} {:?}", app.note, app.overlay);
+            assert!(why.contains("your answer first"), "{why}");
+        } else {
+            to_release(&mut app);
+            let shown = screen(&mut app, 80, 24);
+            assert!(shown.contains("your answer first"), "{shown}");
+            assert_eq!(key(&mut app, KeyCode::Enter), None);
+            assert!(matches!(app.act.mode, Mode::Ask(_)), "nothing is asked");
+            key(&mut app, KeyCode::Esc);
+        }
+        // Another action may be written there all the same.
+        app.overlay = None;
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char('a')), None);
+        assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    }
+}
+
+#[test]
 fn the_yes_to_a_release_does_not_answer_a_list_that_changed() {
     let mut app = zoomed("jumps");
     version(&mut app, false);
-    press(&mut app, "1");
+    asks_release(&mut app);
     app.by_itself(|app| app.take(missions()));
     assert_eq!(key(&mut app, KeyCode::Char('y')), None, "held");
     app.now += 4_000;
     assert_eq!(key(&mut app, KeyCode::Char('y')), None, "refused");
     let why = format!("{:?} {:?}", app.note, app.overlay);
     assert!(why.contains("not ready"), "{why}");
+}
+
+#[test]
+fn the_window_of_a_version_opens_on_its_number_and_two_enters_never_release() {
+    let mut app = zoomed("jumps");
+    version(&mut app, false);
+    press(&mut app, "V");
+    look(&mut app, "version_window");
+    // On the number, Enter is about the number.
+    let first = key(&mut app, KeyCode::Enter);
+    let Some(Effect::Call(Call::Act(asked))) = &first else {
+        panic!("{first:?}")
+    };
+    assert!(matches!(asked.what, Change::Version { .. }), "{asked:?}");
+    app.act.asking = false;
+    app.act.busy = None;
+    // On its release, a second one confirms nothing.
+    asks_release(&mut app);
+    for _ in 0..3 {
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+    }
+    assert_eq!(app.act.mode, Mode::Release("volee-0.25.1".to_owned()));
+    assert_eq!(app.act.busy, None);
+    // Waiting is one key, and the window opens on the number again.
+    key(&mut app, KeyCode::Esc);
+    press(&mut app, "V");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("▸ number"), "{shown}");
+}
+
+#[test]
+fn a_number_that_was_not_saved_releases_nothing() {
+    let mut app = zoomed("jumps");
+    version(&mut app, false);
+    press(&mut app, "V");
+    key(&mut app, KeyCode::Backspace);
+    press(&mut app, "2");
+    key(&mut app, KeyCode::Tab);
+    look(&mut app, "version_unsaved");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Save the number first"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(matches!(app.act.mode, Mode::Ask(_)), "nothing is asked");
+    // What is typed or pasted there changes no number.
+    press(&mut app, "7");
+    app.paste("7");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("number 0.25.2"), "{shown}");
+    // Typed back as it was, there is nothing to save.
+    key(&mut app, KeyCode::Up);
+    key(&mut app, KeyCode::Backspace);
+    press(&mut app, "1");
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Enter);
+    assert!(matches!(app.act.mode, Mode::Release(_)));
+}
+
+#[test]
+fn the_last_line_says_what_enter_does_on_each_line_of_a_version() {
+    let last = |app: &mut App| {
+        let shown = screen(app, 80, 24);
+        shown.lines().last().unwrap().to_owned()
+    };
+    let mut app = zoomed("jumps");
+    version(&mut app, false);
+    press(&mut app, "V");
+    assert!(
+        last(&mut app).contains("INSERT   ↵ send"),
+        "a number is typed"
+    );
+    key(&mut app, KeyCode::Down);
+    let line = last(&mut app);
+    assert!(line.contains("VERSION   ↵ release...   esc back"), "{line}");
+    assert!(!line.contains("INSERT") && !line.contains("send"), "{line}");
+    // Nothing leaves before the number is saved: `↵` does nothing there.
+    key(&mut app, KeyCode::Up);
+    key(&mut app, KeyCode::Backspace);
+    press(&mut app, "2");
+    key(&mut app, KeyCode::Down);
+    let line = last(&mut app);
+    assert!(line.contains("VERSION   ↑ number   esc back"), "{line}");
+    assert!(!line.contains('↵'), "{line}");
+}
+
+#[test]
+fn n_answers_nothing_to_a_release() {
+    let mut app = zoomed("jumps");
+    version(&mut app, false);
+    asks_release(&mut app);
+    press(&mut app, "nN");
+    assert!(matches!(app.act.mode, Mode::Release(_)), "it stays");
+    assert_eq!(app.act.busy, None);
 }
 
 // ---- the end of an action ---------------------------------------------------
@@ -386,7 +542,7 @@ fn the_end_of_an_action_offers_what_comes_next() {
     assert!(shown.contains("new agent · haiku low"), "{shown}");
     // What is shown is what is sent.
     let mut other = app.clone();
-    let Some(Effect::Call(Call::Act(asked))) = key(&mut other, KeyCode::Char('3')) else {
+    let Some(Effect::Call(Call::Act(asked))) = starts(&mut other, '3') else {
         panic!("nothing started")
     };
     assert_eq!(
@@ -401,7 +557,7 @@ fn the_end_of_an_action_offers_what_comes_next() {
     );
     // The same agent is named nothing.
     let mut other = app.clone();
-    let Some(Effect::Call(Call::Act(asked))) = key(&mut other, KeyCode::Char('2')) else {
+    let Some(Effect::Call(Call::Act(asked))) = starts(&mut other, '2') else {
         panic!("nothing started")
     };
     assert!(matches!(
@@ -418,7 +574,13 @@ fn the_end_of_an_action_offers_what_comes_next() {
     key(&mut app, KeyCode::Tab);
     key(&mut app, KeyCode::Right);
     look(&mut app, "result_edit");
-    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('1')) else {
+    // The first Enter ends the change: its line is chosen, and says who it is.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    look(&mut app, "result_changed");
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("new agent · opus high"), "{shown}");
+    assert!(shown.contains("↵ start 1"), "{shown}");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
         panic!("nothing started")
     };
     let Change::Start {
@@ -431,6 +593,105 @@ fn the_end_of_an_action_offers_what_comes_next() {
         panic!("{asked:?}")
     };
     assert_eq!((model.as_str(), effort.as_str()), ("opus", "high"));
+}
+
+/// The person chooses a step, reads it, and starts it.
+fn starts(app: &mut App, digit: char) -> Option<Effect> {
+    assert_eq!(key(app, KeyCode::Char(digit)), None, "it only chooses");
+    assert!(matches!(app.act.mode, Mode::Next(_)));
+    screen(app, 190, 50);
+    key(app, KeyCode::Enter)
+}
+
+#[test]
+fn a_digit_chooses_a_step_and_enter_starts_it() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    screen(&mut app, 80, 24);
+    // Nothing is chosen: Enter starts nothing, and says what opens the agent.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let said = app.note.take().unwrap_or_default();
+    assert!(said.contains("o opens its conversation"), "{said}");
+    // A digit alone starts nothing, however often; the last one counts.
+    assert_eq!(key(&mut app, KeyCode::Char('1')), None);
+    assert_eq!(key(&mut app, KeyCode::Char('1')), None);
+    assert_eq!(key(&mut app, KeyCode::Char('2')), None);
+    assert_eq!(app.act.busy, None);
+    look(&mut app, "result_chosen");
+    assert_eq!(key(&mut app, KeyCode::Char('9')), None, "no such line");
+    let started = key(&mut app, KeyCode::Enter);
+    let Some(Effect::Call(Call::Act(asked))) = &started else {
+        panic!("{started:?}")
+    };
+    assert!(
+        matches!(asked.what, Change::Start { id: 3, .. }),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn with_nothing_proposed_enter_starts_nothing_and_o_opens_the_conversation() {
+    let mut app = app("login-times");
+    change(&mut app, |machine| {
+        machine.missions[1].actions.truncate(1);
+    });
+    key(&mut app, KeyCode::Char('o'));
+    look(&mut app, "result_alone");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let said = app.note.take().unwrap_or_default();
+    assert!(said.contains("Nothing is proposed here"), "{said}");
+    assert!(said.contains("o opens its conversation"), "{said}");
+    assert!(matches!(app.act.mode, Mode::Next(_)), "it stays");
+    let mut same = app.clone();
+    let opened = key(&mut app, KeyCode::Char('o'));
+    let session = "login-times".to_owned();
+    let expected = same.view_agent(session, crate::live::ViewMode::Normal);
+    assert!(opened.is_some());
+    assert_eq!(opened, expected);
+}
+
+#[test]
+fn in_a_result_a_asks_for_something_else_and_n_goes_to_who_waits() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    let mut other = app.clone();
+    press(&mut other, "a");
+    assert!(matches!(other.act.mode, Mode::Ask(_)));
+    press(&mut app, "n");
+    assert!(!matches!(app.act.mode, Mode::Next(_) | Mode::Ask(_)));
+}
+
+#[test]
+fn a_choice_follows_its_step_and_goes_with_it() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    screen(&mut app, 190, 50);
+    press(&mut app, "2");
+    // The first line goes: what was chosen is on the first line now.
+    let without = |app: &mut App, at: usize| {
+        app.by_itself(|app| {
+            let mut machine = missions();
+            machine.missions[1].actions.remove(at);
+            app.take(machine)
+        });
+        app.now += 4_000;
+        screen(app, 190, 50);
+    };
+    let mut other = app.clone();
+    without(&mut other, 1);
+    let started = key(&mut other, KeyCode::Enter);
+    let Some(Effect::Call(Call::Act(asked))) = &started else {
+        panic!("{started:?}")
+    };
+    assert!(
+        matches!(asked.what, Change::Start { id: 3, .. }),
+        "{asked:?}"
+    );
+    // It goes itself: what took its line is not chosen.
+    without(&mut app, 2);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let said = app.note.take().unwrap_or_default();
+    assert!(said.contains("Nothing is chosen"), "{said}");
 }
 
 #[test]
@@ -482,7 +743,7 @@ fn a_mission_that_wrote_nothing_closes_at_once_and_only_then() {
 #[test]
 fn one_more_action_is_asked_with_who_would_do_it() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "n");
+    press(&mut app, "a");
     app.paste("Rename the two config files");
     look(&mut app, "ask");
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
@@ -505,7 +766,7 @@ fn one_more_action_is_asked_with_who_would_do_it() {
 #[test]
 fn the_number_of_a_version_is_changed_from_its_zoom() {
     let mut app = zoomed("jumps");
-    press(&mut app, "v");
+    press(&mut app, "V");
     key(&mut app, KeyCode::Backspace);
     press(&mut app, "2");
     look(&mut app, "number");
@@ -569,10 +830,10 @@ fn what_comes_next_is_whole_on_screen_and_the_result_is_cut() {
         for needle in [
             "1  ",
             "3  ",
-            "n  Something else",
+            "a  Something else",
             "c  Close",
             "more lines (j)",
-            "1-3 start",
+            "1-3 choose",
         ] {
             assert!(shown.contains(needle), "{needle} {width}x{height}\n{shown}");
         }
@@ -745,6 +1006,24 @@ fn an_action_that_is_held_says_by_what_and_how_it_ends() {
 }
 
 #[test]
+fn an_action_that_waits_for_its_agent_says_which() {
+    for (width, height) in [(280, 84), (200, 56), (120, 40), (80, 24)] {
+        let mut app = zoomed("login-times");
+        change(&mut app, |machine| {
+            let mut agents = machine.agents.iter_mut();
+            let agent = agents.find(|a| a.session_id == "login-times").unwrap();
+            agent.launch = Some("l-login".to_owned());
+            let action = &mut machine.missions[1].actions[1];
+            action.started_by = Some(volee_proto::work::Asker::person());
+            action.named = Some("l-login".to_owned());
+        });
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("waits for login-times"), "{shown}");
+        assert!(!shown.contains("once its agent is free"), "{shown}");
+    }
+}
+
+#[test]
 fn the_zoom_stays_on_the_mission_when_another_agent_goes_on() {
     let mut app = zoomed("login-times");
     assert!(app.sheet().is_some());
@@ -791,7 +1070,7 @@ fn the_band_counts_the_missions_listed() {
 #[test]
 fn who_does_it_never_changes_under_the_enter_of_an_ask() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     app.now += 2_000;
     app.by_itself(|app| {
@@ -815,7 +1094,7 @@ fn nothing_goes_while_a_request_is_on_its_way() {
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('s')) else {
         panic!("asked");
     };
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     assert_eq!(key(&mut app, KeyCode::Enter), None, "one at a time");
     assert!(matches!(&app.act.mode, Mode::Ask(ask) if ask.text == "Fix the names"));
@@ -854,7 +1133,7 @@ fn an_action_never_reads_default() {
         let agent = agent.expect("there");
         (agent.model, agent.effort) = (None, None);
     });
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     let shown = screen(&mut app, 100, 30);
     assert!(
@@ -899,11 +1178,11 @@ fn one_that_hands_its_work_over_says_where_it_is() {
 #[test]
 fn the_panel_says_a_result_is_cut_only_when_it_is() {
     let mut app = app("login-times");
-    let more = "opens the whole of it";
+    let more = "M shows the whole of it";
     for (result, cut) in [
         ("One line.".to_owned(), false),
         ("1\n2\n3\n4".to_owned(), true),
-        ("wide ".repeat(60), true),
+        ("wide ".repeat(120), true),
     ] {
         change(&mut app, |m| {
             let mut cards = m.missions.iter_mut();
@@ -914,7 +1193,7 @@ fn the_panel_says_a_result_is_cut_only_when_it_is() {
                 }
             }
         });
-        for (width, height) in [(80, 24), (190, 50)] {
+        for (width, height) in [(190, 50), (280, 84)] {
             let shown = screen(&mut app, width, height);
             assert_eq!(shown.matches(more).count(), usize::from(cut), "{shown}");
         }
@@ -1123,6 +1402,104 @@ fn one_yes_closes_every_mission_that_is_over_and_loses_nothing() {
 }
 
 #[test]
+fn a_renamed_mission_that_does_not_close_is_said_with_its_new_name() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    key(&mut app, KeyCode::Char('c'));
+    let kept = crate::close::Plan {
+        mission: "login-times".to_owned(),
+        untouched: vec![crate::close::Note::default()],
+        ..crate::close::Plan::default()
+    };
+    assert_eq!(app.can_close("login-times", Ok(kept)), None);
+    // Its agent went on while the line was typed.
+    change(&mut app, |machine| {
+        machine.missions[1].shown = Some("faster-login".to_owned());
+        let of = |a: &&mut volee_proto::ui::UiAgent| a.mission.as_deref() == Some("login-times");
+        for agent in machine.agents.iter_mut().filter(of) {
+            agent.state = Some(volee_core::AgentState::Working);
+        }
+    });
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let Mode::Gone { title, .. } = &app.act.mode else {
+        panic!("it did not close: {:?}", app.act.mode)
+    };
+    assert_eq!(title, "close mission faster-login");
+}
+
+#[test]
+fn an_opinion_nobody_gave_is_said_where_a_renamed_mission_closes() {
+    let plan = crate::close::Plan {
+        mission: "login-times".to_owned(),
+        called: Some("faster-login".to_owned()),
+        unanswered: 1,
+        ..crate::close::Plan::default()
+    };
+    let renamed = |machine: &mut volee_proto::ui::Snapshot| {
+        machine.missions[1].shown = Some("faster-login".to_owned());
+    };
+    // From its result: the window comes first.
+    let mut app = app("login-times");
+    change(&mut app, renamed);
+    key(&mut app, KeyCode::Char('o'));
+    key(&mut app, KeyCode::Char('c'));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Looking at what closing"), "{shown}");
+    assert!(
+        !shown.contains("↵ close"),
+        "nothing to agree to yet: {shown}"
+    );
+    assert_eq!(app.can_close("login-times", Ok(plan.clone())), None);
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("close mission faster-login?"), "{shown}");
+        assert!(shown.contains("1 opinion asked, not answered"), "{shown}");
+    }
+    // With all those that are over, it stays open.
+    let mut app = ended("login-times");
+    end_two(&mut app, renamed);
+    read_all(&mut app);
+    press(&mut app, " a");
+    key(&mut app, KeyCode::Char('z'));
+    let look = app.act.look;
+    let found = vec![("login-times".to_owned(), Ok(plan))];
+    app.by_itself(|app| app.can_close_over(look, found));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("STAYS OPEN · 1"), "{shown}");
+    assert!(shown.contains("faster-login"), "{shown}");
+    assert!(shown.contains("1 opinion asked, not answered"), "{shown}");
+}
+
+#[test]
+fn a_renamed_mission_that_went_on_is_said_with_its_new_name() {
+    let mut app = ended("login-times");
+    read_all(&mut app);
+    let plan = crate::close::Plan {
+        mission: "search-cart".to_owned(),
+        called: Some("faster-search".to_owned()),
+        ..crate::close::Plan::default()
+    };
+    press(&mut app, " a");
+    key(&mut app, KeyCode::Char('z'));
+    let look = app.act.look;
+    let found = vec![("search-cart".to_owned(), Ok(plan))];
+    app.by_itself(|app| app.can_close_over(look, found));
+    end_two(&mut app, |machine| {
+        let mut cards = machine.missions.iter_mut();
+        let card = cards.find(|c| c.name == "search-cart").unwrap();
+        card.shown = Some("faster-search".to_owned());
+        card.actions[1].state = Step::Doing;
+    });
+    app.now += 1_000;
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("faster-search"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("faster-search stays open:"), "{shown}");
+    assert!(!shown.contains("search-cart stays open"), "{shown}");
+}
+
+#[test]
 fn a_mission_is_judged_again_right_before_the_grouped_close() {
     use crate::act::over::again;
     let plan = |name: &str| crate::close::Plan {
@@ -1210,7 +1587,9 @@ fn the_window_says_which_agent_runs_and_takes_only_its_own_look() {
     };
     let (old, new) = (found(false), found(true));
     app.by_itself(|app| app.can_close_over(1, old));
-    assert!(screen(&mut app, 80, 24).contains("Looking at what closing"));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Looking at what closing"));
+    assert!(!shown.contains("y yes"), "nothing to agree to yet: {shown}");
     app.by_itself(|app| app.can_close_over(2, new));
     let shown = screen(&mut app, 80, 24);
     assert!(
@@ -1326,6 +1705,13 @@ fn a_mission_is_given_another_name() {
     let mut app = app("checkout-slow");
     press(&mut app, " an");
     look(&mut app, "name");
+    // The bottom line says what the window does.
+    let shown = screen(&mut app, 100, 30);
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("↵ rename") && !last.contains("send"),
+        "{last}"
+    );
     app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
     app.paste("slow checkout");
     // What is wrong with it is said, and it goes nowhere.
@@ -1357,6 +1743,17 @@ fn a_mission_is_given_another_name() {
     assert!(screen(&mut app, 100, 30).contains("renamed from checkout-slow"));
 }
 
+/// The window calls a mission that prepares a version as its field and the
+/// commands do.
+#[test]
+fn the_window_of_another_name_says_one_name() {
+    let mut app = app("jumps");
+    press(&mut app, " an");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("another name for volee-0.25.1 "), "{shown}");
+    assert!(shown.contains("│ volee-0.25.1▏"), "{shown}");
+}
+
 #[test]
 fn the_name_the_person_gave_is_shown_with_the_version_beside() {
     let mut app = app("checkout-slow");
@@ -1376,7 +1773,7 @@ fn the_name_the_person_gave_is_shown_with_the_version_beside() {
     assert_eq!(app.mission_called("checkout-slow"), "my-checkout-slow");
     // Both names find it.
     for wanted in ["my-checkout", "checkout-slow"] {
-        wanted.clone_into(&mut app.filter);
+        app.filter = wanted.into();
         assert!(titles(&app).contains(&"my-checkout-slow".to_owned()));
     }
 }
@@ -1384,7 +1781,7 @@ fn the_name_the_person_gave_is_shown_with_the_version_beside() {
 #[test]
 fn a_mission_without_a_version_is_given_one_from_its_zoom() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "v0.4.0");
+    press(&mut app, "V0.4.0");
     look(&mut app, "first_number");
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
         panic!("nothing asked")

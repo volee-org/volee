@@ -116,8 +116,46 @@ fn a_report_says_that_the_worker_waits_for_the_person() {
     };
     assert!(!of(None, false).contains("the person"));
     assert!(of(None, true).contains("nobody answered yet"));
-    assert!(of(Some(true), false).contains("It says that it waits for the person"));
-    assert!(of(Some(false), false).contains("volee thinks that it waits for the person"));
+    let said = of(Some(true), false);
+    assert!(said.contains("says that it waits for the person: \"I wait for your go.\". It ended"));
+    let guess = of(Some(false), false);
+    let words = "waits for the person, in words: \"I wait for your go.\". It ended its turn";
+    assert!(guess.contains(words), "{guess}");
+    assert!(guess.contains("volee thinks that it waits for the person"));
+}
+
+/// The one above has the question: its report says so first, and at once, though the
+/// action has no result yet.
+#[test]
+fn a_report_asks_the_one_above_what_its_worker_asked() {
+    let mut worker = rested("api", "coord", 10_000);
+    worker.asks_above = Some(volee_proto::ui::AsksAbove {
+        since: NOW - 10_000,
+        why: "Shall I start with the header?".to_owned(),
+        offer: false,
+    });
+    let tree = mission_tree(worker);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].summary, "api asks you something");
+    let says = "asks you, in words: \"Shall I start with the header?\"";
+    assert!(found[0].text.contains(says), "{}", found[0].text);
+}
+
+/// Its state shows before git is read for it: the report says what it did, so it waits.
+#[test]
+fn nothing_is_reported_of_a_rest_until_git_was_read_for_it() {
+    let mut tree = coordinator_tree(10_000, 30_000);
+    let told = |tree: &Snapshot| -> Vec<String> {
+        let found = events(tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        found.into_iter().map(|event| event.parent).collect()
+    };
+    assert_eq!(told(&tree).len(), 2, "to the coordinator, and to the lead");
+    tree.agents[2].unread = true;
+    assert_eq!(told(&tree), Vec::<String>::new());
+    // What it asks does not wait.
+    tree.decisions = vec![card("q", "api", DecisionKind::Permission)];
+    assert_eq!(told(&tree), ["coord"]);
 }
 
 #[test]
@@ -561,6 +599,21 @@ fn a_task_left_running_delays_the_report_and_never_hides_it() {
     let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
     assert_eq!(found.len(), 1);
     assert!(found[0].text.contains("1 background task(s) running"));
+    // What it asks is told at once.
+    let mut asking = rested("api", "coord", 10_000);
+    let early = |worker: &UiAgent| {
+        events(
+            &mission_tree(worker.clone()),
+            &stops,
+            &HashSet::new(),
+            "volee",
+            NOW,
+        )
+        .len()
+    };
+    assert_eq!(early(&asking), 0);
+    asking.asks_above = Some(volee_proto::ui::AsksAbove::default());
+    assert_eq!(early(&asking), 1);
 }
 
 #[test]
@@ -727,6 +780,11 @@ fn a_worker_of_a_lead_that_left_the_list_is_still_followed() {
         delisted(&records, &tree, last("PreToolUse", 1000), NOW),
         Vec::new()
     );
+    // git was not read since the daemon started: its report would miss what it did.
+    tree.unread = true;
+    let early = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
+    assert_eq!(early, Vec::new());
+    tree.unread = false;
     let found = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].parent.as_deref(), Some("lead"));

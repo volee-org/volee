@@ -99,6 +99,10 @@
   - [0068. A mission is shown with another name, and keeps its own](adr/0068-a-mission-has-another-name.md)
   - [0069. Messages is a box to answer in, and a story to read](adr/0069-messages-is-a-box-and-a-story.md)
   - [0070. Agents work at the same time, in small deliveries, unless the person says otherwise](adr/0070-agents-share-the-work.md)
+  - [0071. The tree is the only screen, the rest opens over it](adr/0071-the-tree-is-the-only-screen.md)
+  - [0072. An agent can ask what you think, and go on](adr/0072-an-agent-asks-what-you-think.md)
+  - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
+  - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
   - [Template](adr/template.md)
 
 # Project

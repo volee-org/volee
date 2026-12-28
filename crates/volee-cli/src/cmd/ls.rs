@@ -8,7 +8,7 @@ use crate::connect::snapshot;
 pub(crate) async fn run(json: bool) -> Result<()> {
     let snapshot = snapshot().await?;
     if json {
-        let agents = volee_tui::list::listed(&snapshot);
+        let agents = volee_tui::list::listed_json(&snapshot)?;
         println!("{}", serde_json::to_string_pretty(&agents)?);
     } else {
         print!("{}", volee_tui::list::agents(&snapshot, &super::name()));

@@ -36,7 +36,7 @@ comes or leaves. In a mission of more than six workers the same colors come agai
 
 A lead with work under it, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
 stops a session that rested for some hours, and the mission is still there. Once a mission is [over](interface.md#the-missions-that-are-over) and you read what came of it, its birds leave, as it leaves the Tree. Any other session that
-ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
+ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in the list`), and [the list](interface.md#all-as-a-tree) has it (`v`).
 
 A name is there when it can be read. A long one loses what its mission already says
 (`login-tests` in the mission `login` is `tests`), and one with no room is left out,
@@ -98,7 +98,7 @@ half. Under 100 columns it takes the whole width, at the top or at the bottom.
 It stays six seconds at least and fifteen at most, as long as its text takes to read; only the last
 words of a mission may go earlier, once read, when its birds take off. The other messages
 wait for their turn, and the frame says how many (`+2`). After half a minute it would no longer be news:
-the bottom line counts it (`+3 in Messages`), and it is in Messages (`3`).
+the bottom line counts it (`+3 in Messages`), and it is in Messages (`M`).
 
 `m` opens the whole message of the bubble; with no bubble, the last one of the bird you chose. What
 the bird you chose says stays on screen until you choose another.
@@ -118,13 +118,14 @@ who it is and why until you choose again.
 | `↵` | [Open its conversation](interface.md#the-live-view) in NORMAL, `i` in INSERT; closing it returns to the tree |
 | `m` | The [whole message](#what-they-say) of the bubble, or the last one of the bird |
 | `p`, `shift+enter` | Its pane, in your multiplexer |
-| `n`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree. When there is nothing to open there, the bottom line says who waits and where: in its terminal, for its lead |
+| `n`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent) and who would like your opinion, over the tree. Once nobody is blocked, the bottom line names who would like one (`◐`). When there is nothing to open there, it says who waits and where: in its terminal, for its lead |
 | `f` | The feathers: swallow, pompon, nightingale |
 | `x` | What it is drawn with: chosen by volee, octants, half blocks, words |
 | `r` | [The film](#the-film) |
 | `,` | [The settings](interface.md#settings) of volee, over the tree; closing them shows the birds as they are, and plays nothing again |
 | `?` | These keys, and what a bird says |
-| `b`, `q`, `esc` | Back to the views |
+| `u` | Takes back the last answer you gave, while it did not leave: the bottom line says for how long |
+| `b`, `q`, `esc` | Back to what was there: a window they were opened over is as you left it |
 
 The feathers and the pixels are remembered
 in [`tui.json`](configuration.md#tuijson). The feathers are also the line `plumage` of the settings: it is
@@ -180,7 +181,7 @@ Birds shrink so that everybody stays in the window: nothing scrolls sideways.
 Then the teams fold: the workers of a mission are little ones in the nest of their coordinator, each in
 its own color, and the one that waits for you still turns red. The arrows and the click still
 reach each of them. When the tree is full, the
-bottom line says how many agents are left out: they are in All (`2`).
+bottom line says how many agents are left out: they are in the list (`v`).
 
 ## Your terminal
 

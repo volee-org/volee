@@ -13,6 +13,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
+use crate::act::shades::Shades;
 use crate::app::{App, Effect, Overlay};
 use crate::draw::{put, windows};
 use crate::popup::Tool;
@@ -53,12 +54,32 @@ impl Shown {
     }
 }
 
-/// The programs of this machine a diff may use.
-#[derive(Clone, Copy, Debug, Default)]
+/// The programs of this machine a diff may use, and the colors the person chose.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Installed {
     pub(crate) lazygit: bool,
+    /// What lazygit would show, when it is there.
+    pub(crate) uncommitted: Uncommitted,
     pub(crate) delta: bool,
+    /// Whether the person chose colors for what shows volee's own diff: delta, or
+    /// git without it.
+    pub(crate) own_colors: bool,
+    /// The syntax themes delta has.
+    pub(crate) syntaxes: Vec<String>,
 }
+
+/// Whether a worktree has changes that are not committed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Uncommitted {
+    /// git did not answer, or was not asked.
+    #[default]
+    Unknown,
+    Nothing,
+    Something,
+}
+
+/// Said while volee's own diff is open in the place of lazygit.
+const NOT_LAZYGIT: &str = "nothing uncommitted for lazygit: this is the whole change";
 
 /// What is compared.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,7 +95,7 @@ pub(crate) struct Compared {
 pub struct Choice {
     at: Shown,
     compared: Compared,
-    delta: bool,
+    installed: Installed,
 }
 
 impl App {
@@ -93,21 +114,32 @@ impl App {
             .map(str::to_owned)
             .collect();
         if set && !words.is_empty() {
-            return self.open_diff(&words, &compared, installed.delta);
+            return self.open_diff(&words, &compared, &installed);
         }
         if installed.lazygit {
             self.overlay = Some(Overlay::Diff(Box::new(Choice {
                 at: self.act.shown,
                 compared,
-                delta: installed.delta,
+                installed,
             })));
             return None;
         }
-        self.open_diff(&[], &compared, installed.delta)
+        self.open_diff(&[], &compared, &installed)
     }
 
-    fn open_diff(&mut self, tool: &[String], what: &Compared, delta: bool) -> Option<Effect> {
-        let built = command(tool, &what.dir, &what.base, what.branch.as_deref(), delta);
+    fn open_diff(
+        &mut self,
+        tool: &[String],
+        what: &Compared,
+        installed: &Installed,
+    ) -> Option<Effect> {
+        // It shows only what is not committed: with nothing, its screen says nothing of
+        // the work. A command line of the person's is run as they wrote it.
+        let empty = matches!(tool, [one] if one == "lazygit")
+            && installed.uncommitted == Uncommitted::Nothing;
+        let tool = if empty { &[] } else { tool };
+        let shades = Shades::of(&self.look, installed);
+        let built = command(tool, &what.dir, &what.base, what.branch.as_deref(), &shades);
         let argv = match built {
             Ok(argv) => argv,
             Err(why) => {
@@ -133,7 +165,10 @@ impl App {
             title,
             name: name.to_owned(),
             quit,
+            themed: own && shades.themed,
+            why: empty.then_some(NOT_LAZYGIT),
             program: volee_live::Program {
+                colours: self.look.colours(own && shades.themed),
                 argv,
                 cwd: what.dir.clone(),
                 at_once: true,
@@ -158,7 +193,7 @@ impl App {
                     Shown::Volee => &[],
                     Shown::Lazygit => &["lazygit".to_owned()],
                 };
-                self.open_diff(tool, &choice.compared, choice.delta)
+                self.open_diff(tool, &choice.compared, &choice.installed)
             }
             KeyCode::Esc | KeyCode::Char('q' | 'd') => {
                 self.overlay = None;
@@ -181,10 +216,7 @@ pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
     let whole = format!("the whole change against {}{too}", choice.compared.base);
     let lines = [
         (Shown::Volee, whole.as_str()),
-        (
-            Shown::Lazygit,
-            "what is not committed, and the commits one by one",
-        ),
+        (Shown::Lazygit, "only what is not committed"),
     ];
     for ((shown, says), y) in lines.into_iter().zip(inside.y..) {
         let here = shown == choice.at;
@@ -209,8 +241,9 @@ pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
     windows::foot(buffer, inside, "↵ open   ↑↓ choose   esc close");
 }
 
-/// What the pager's bottom line says.
-const BACK: &str = "q returns to volee";
+/// What the pager's bottom line says, in the words of `less`: the frame around it
+/// gives the key that closes it.
+const PLACE: &str = "?eend of the diff:more below.";
 
 /// The arguments that show the changes of `dir` against `base`: `base...branch`
 /// for finished work, and with what is not committed when `branch` is `None`.
@@ -222,7 +255,7 @@ pub(crate) fn command(
     dir: &Path,
     base: &str,
     branch: Option<&str>,
-    has_delta: bool,
+    shades: &Shades,
 ) -> Result<Vec<String>, String> {
     let dir = dir.to_string_lossy().into_owned();
     // A name git would read as an option is refused.
@@ -235,18 +268,16 @@ pub(crate) fn command(
     let words = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
     match tool.first().map(String::as_str) {
         None | Some("delta") if tool.len() <= 1 => {
-            let pager = if has_delta {
-                "GIT_PAGER=delta --paging=always"
-            } else {
-                "GIT_PAGER=less -R"
-            };
+            let pager = shades.delta.as_deref().unwrap_or("less -R");
+            let pager = format!("GIT_PAGER={pager}");
             // git would give less `-F`: a diff that fits on one screen
             // would leave before it is read. `c` and `~`: a short one starts at
             // the top, with nothing under it.
-            // The pager's own bottom line says how to come back to volee
-            // (`$` ends the prompt text).
-            let less = format!("LESS=Rc~ -Ps{BACK}$ -Pm{BACK}$ -PM{BACK}$");
-            let mut argv = words(&["/usr/bin/env", &less, pager, "git", "-C", &dir, "diff"]);
+            // `$` ends the text of the pager's own bottom line.
+            let less = format!("LESS=Rc~ -Ps{PLACE}$ -Pm{PLACE}$ -PM{PLACE}$");
+            let mut argv = words(&["/usr/bin/env", &less, &pager, "git", "-C", &dir]);
+            argv.extend(shades.git.iter().cloned());
+            argv.push("diff".to_owned());
             match &range {
                 Some(range) => argv.push(range.clone()),
                 None => argv.extend(words(&["--merge-base", base])),
@@ -298,9 +329,16 @@ pub(crate) fn command(
 mod tests {
     use super::*;
 
+    fn shades() -> Shades {
+        Shades {
+            delta: Some("delta --paging=always".to_owned()),
+            ..Shades::default()
+        }
+    }
+
     fn run(tool: &[&str], branch: Option<&str>) -> Vec<String> {
         let tool: Vec<String> = tool.iter().map(|w| (*w).to_owned()).collect();
-        command(&tool, Path::new("/w/a b"), "main", branch, true).unwrap()
+        command(&tool, Path::new("/w/a b"), "main", branch, &shades()).unwrap()
     }
 
     #[test]
@@ -309,7 +347,7 @@ mod tests {
         assert_eq!(
             finished[1..],
             [
-                "LESS=Rc~ -Psq returns to volee$ -Pmq returns to volee$ -PMq returns to volee$",
+                &format!("LESS=Rc~ -Ps{PLACE}$ -Pm{PLACE}$ -PM{PLACE}$"),
                 "GIT_PAGER=delta --paging=always",
                 "git",
                 "-C",
@@ -338,8 +376,8 @@ mod tests {
     #[test]
     fn a_branch_name_is_never_a_second_command() {
         let nvim = ["nvim".to_owned()];
-        assert!(command(&nvim, Path::new("/w"), "main", Some("x|!rm"), true).is_err());
-        assert!(command(&[], Path::new("/w"), "--output=/tmp/x", None, true).is_err());
+        assert!(command(&nvim, Path::new("/w"), "main", Some("x|!rm"), &shades()).is_err());
+        assert!(command(&[], Path::new("/w"), "--output=/tmp/x", None, &shades()).is_err());
         let held = run(&["tool", "{branch}"], Some("{dir}"));
         assert_eq!(held, ["tool", "{dir}"]);
     }

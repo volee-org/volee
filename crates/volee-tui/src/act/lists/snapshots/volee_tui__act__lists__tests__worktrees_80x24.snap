@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/act/lists/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════ esc close ═╗
+║  12 worktrees · 8 can go                                                ▾ 2  ║
+║    ▾ checkout                                                                ║
+║      shop                                                                    ║
+║      work-0                                can go: merged into main          ║
+║      work-2                                can go: merged into main          ║
+║    ▸ work-4                                uncommitted changes in 3 files    ║
+║      work-6                                can go: merged into main          ║
+║      work-8                                can go: merged into main          ║
+║      work-10                               uncommitted changes in 3 files    ║
+║    ▾ agents on their own                                                     ║
+║      shop                                                                    ║
+║      work-1                   ↑1           uncommitted changes in 3 files    ║
+║      work-3                                can go: merged into main          ║
+║      work-5                                can go: merged into main          ║
+║      work-7                                uncommitted changes in 3 files    ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║  /w/shop-work-4                                                              ║
+║  against main · in it: agent-4                                               ║
+║  uncommitted changes in 3 files                                              ║
+╚═ ↵ all of it   p prepare   C remove the 8 that can go   / filter ════════════╝
+ WORKTREES   esc back to the tree  │ M Messages 2  J Journal  │ ? keys

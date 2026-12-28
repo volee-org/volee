@@ -203,8 +203,8 @@ fn who_ended_outside_a_mission_has_no_bird_and_all_still_lists_it() {
             words || !has(&alone) && !has(&left) && has(&kept),
             "{screen}"
         );
-        assert!(screen.contains("+2 in All"), "{size:?}\n{screen}");
-        // Everybody All lists has a bird, or is counted: also under « closed ».
+        assert!(screen.contains("+2 in the list"), "{size:?}\n{screen}");
+        // Everybody in the list has a bird, or is counted: also under « closed ».
         for hidden in [false, true] {
             app.show_hidden = hidden;
             for id in app.snapshot.agents.iter().filter(|a| app.listed(a)) {
@@ -447,6 +447,169 @@ fn a_question_is_said_and_its_key_answers_it_here() {
     }
 }
 
+/// The birds opened over a window choose, open and write as they do over the tree, and the window
+/// comes back as it was left (ADR 0071).
+#[test]
+fn over_a_window_the_birds_have_their_keys_and_give_it_back() {
+    use crate::drawer::Drawer;
+    let windows = [
+        (Drawer::Messages, false),
+        (Drawer::Messages, true),
+        (Drawer::Journal, false),
+        (Drawer::Worktrees, false),
+    ];
+    for (drawer, between) in windows {
+        let on = format!("{drawer:?} {between}");
+        let mut app = app(snapshot());
+        press(&mut app, KeyCode::Esc);
+        app.now += 1_000;
+        draw_at(&mut app, (190, 50));
+        press(&mut app, KeyCode::Char(drawer.key()));
+        app.turn_to(between);
+        draw_at(&mut app, (190, 50));
+        app.now += 1_000;
+        let left = app.selected.clone();
+        press(&mut app, KeyCode::Char('b'));
+        assert!(app.birds_shown(), "{on}");
+        draw_at(&mut app, (190, 50));
+        app.selected = Some(worker(&app.snapshot).0);
+        press(&mut app, KeyCode::Up);
+        let chosen = app.selected.clone().expect("a bird");
+        assert_ne!(Some(&chosen), left.as_ref(), "{on}");
+        // Time and the news of the daemon leave the choice where it is.
+        app.now += 1_000;
+        draw_at(&mut app, (190, 50));
+        app.take(snapshot());
+        draw_at(&mut app, (190, 50));
+        assert_eq!(app.selected.as_ref(), Some(&chosen), "{on}");
+        let opened = press(&mut app, KeyCode::Enter);
+        assert_eq!(opened, Some(Effect::View(chosen.clone())), "{on}");
+        app.live = None;
+        assert_eq!(app.can_press(crate::can::Do::View), Ok(()), "{on}");
+        app.now += 1_000;
+        press(&mut app, KeyCode::Esc);
+        assert!(!app.birds_shown(), "{on}");
+        assert!(app.drawn(drawer), "{on}");
+        assert_eq!(app.selected, left, "{on}");
+    }
+}
+
+/// An opinion that the agent `id` would like.
+fn opinion_for(id: &str) -> volee_proto::questions::FeedbackCard {
+    volee_proto::questions::FeedbackCard {
+        id: 1,
+        session_id: Some(id.to_owned()),
+        asked_by: "a worker".to_owned(),
+        text: "Is this wording clear?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: NOW - 60_000,
+        lost: None,
+        typed: None,
+    }
+}
+
+/// An opinion waits for nobody, and `n` opens it all the same, by the birds as in Messages.
+#[test]
+fn n_opens_an_opinion_when_nothing_else_waits() {
+    let mut facts = nobody_asks();
+    let (id, _) = worker(&facts);
+    facts.opinions = vec![opinion_for(&id)];
+    for size in SIZES {
+        for key in ['n', 'N'] {
+            let mut app = app(facts.clone());
+            draw_at(&mut app, size);
+            assert_eq!(app.asks_waiting().len(), 0);
+            press(&mut app, KeyCode::Char(key));
+            assert!(app.asks.is_some(), "{size:?} {key}");
+            let screen = seen(&mut app, size);
+            assert!(screen.contains("Is this wording clear?"), "{screen}");
+            assert!(!screen.contains(NOTHING), "{screen}");
+        }
+    }
+}
+
+/// The bottom line says who would like an opinion, drawn or in words, once nobody is blocked: the
+/// red goes before the yellow.
+#[test]
+fn an_opinion_is_said_on_the_bottom_line_once_nobody_is_blocked() {
+    let mut quiet = nobody_asks();
+    let (id, _) = worker(&quiet);
+    quiet.opinions = vec![opinion_for(&id)];
+    let mut blocked = quiet.clone();
+    agent(&mut blocked, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    for size in SIZES {
+        for words in [false, true] {
+            let mut app = app(quiet.clone());
+            if words {
+                app.aviary.taste.pixels = Pixels::Text;
+            }
+            let last = |app: &mut App| {
+                let screen = seen(app, size);
+                screen.lines().last().unwrap_or_default().to_owned()
+            };
+            let line = last(&mut app);
+            let said = if size.0 >= 100 {
+                "◐ a worker: your opinion · n"
+            } else {
+                "◐ 1 opinion · n"
+            };
+            assert!(line.contains(said), "{size:?} {words}: {line}");
+            app.now += 1_000;
+            app.take(blocked.clone());
+            let line = last(&mut app);
+            assert!(line.contains("1 FOR YOU · n"), "{size:?} {words}: {line}");
+            assert!(!line.contains('◐'), "{size:?} {words}: {line}");
+        }
+    }
+}
+
+/// Once its window is closed, an answer that did not leave is not one that waits, and `u` takes it
+/// back from the birds.
+#[test]
+fn u_takes_an_answer_back_from_the_birds_and_its_agent_is_not_counted() {
+    let mut facts = nobody_asks();
+    let (id, _) = worker(&facts);
+    agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut card = which_color(&id);
+    card.expires_at = NOW + 3_600_000;
+    facts.decisions.push(card);
+    for size in SIZES {
+        let mut app = app(facts.clone());
+        draw_at(&mut app, size);
+        app.now += 1_000;
+        press(&mut app, KeyCode::Char('n'));
+        draw_at(&mut app, size);
+        app.now += crate::messages::READ_MS;
+        press(&mut app, KeyCode::Char('1'));
+        press(&mut app, KeyCode::Enter);
+        app.now += 400;
+        if app.asks.is_some() {
+            press(&mut app, KeyCode::Esc);
+        }
+        assert!(app.asks.is_none() && app.birds_shown(), "{size:?}");
+        assert!(app.can_undo(), "{size:?}");
+        let last = |app: &mut App| {
+            let screen = seen(app, size);
+            screen.lines().last().unwrap_or_default().to_owned()
+        };
+        let line = last(&mut app);
+        assert!(!line.contains("1 waits"), "{size:?}: {line}");
+        assert!(line.contains("u undo"), "{size:?}: {line}");
+        app.now += 1_000;
+        press(&mut app, KeyCode::Char('u'));
+        assert!(!app.can_undo(), "{size:?}");
+        assert!(app.asks.is_some() && app.birds_shown(), "{size:?}");
+        let screen = seen(&mut app, size);
+        assert!(screen.contains("Which color?"), "{screen}");
+    }
+}
+
 /// The same facts, and nobody waits for the person.
 fn nobody_asks() -> Snapshot {
     let mut quiet = snapshot();
@@ -491,24 +654,14 @@ fn nothing_waits_is_not_said_beside_somebody_who_asks() {
     }
 }
 
-/// Who is counted and has no request here is named, with where to go: a dialog in its terminal, an
-/// agent that stopped, a question its lead has first.
+/// Who is counted and has no request here is named, with where to go: an agent that stopped, a
+/// question its lead has first. What waits in a terminal has its line in the window.
 #[test]
 fn n_names_who_waits_when_it_has_nothing_to_open() {
     type Waits = fn(&mut Snapshot, &str);
     let quiet = nobody_asks();
     let (id, _) = worker(&quiet);
-    let changes: [(Waits, &str); 3] = [
-        (
-            |facts, id| {
-                let one = agent(facts, id);
-                one.waiting_for = Some("a dialog to be answered".to_owned());
-                one.state = Some(AgentState::NeedsInput {
-                    request: InputRequest::Dialog,
-                });
-            },
-            ", in its terminal, waits for you: a dialog to be answered.",
-        ),
+    let changes: [(Waits, &str); 2] = [
         (
             |facts, id| agent(facts, id).state = Some(AgentState::Failed),
             " stopped",
@@ -547,6 +700,18 @@ fn n_names_who_waits_when_it_has_nothing_to_open() {
         app.take(facts);
         assert!(!line(&mut app).contains(NOTHING), "{words}");
     }
+    let mut facts = quiet;
+    let one = agent(&mut facts, &id);
+    one.waiting_for = Some("a dialog to be answered".to_owned());
+    one.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Dialog,
+    });
+    let mut app = app(facts);
+    draw_at(&mut app, (190, 50));
+    press(&mut app, KeyCode::Char('n'));
+    assert!(app.asks.is_some());
+    let screen = seen(&mut app, (190, 50));
+    assert!(screen.contains("a dialog to be answered"), "{screen}");
 }
 
 #[test]
@@ -1447,7 +1612,7 @@ fn a_mission_nobody_coordinates_has_one_bird_for_each_agent_and_no_other() {
         (None, vec!["box".to_owned(), "index".to_owned()])
     );
     assert_eq!(flock.missions.len(), 4);
-    // Its line above them is no agent: nobody looks for it in All.
+    // Its line above them is no agent: nobody looks for it in the list.
     assert_eq!(app.grounded(), 0);
     app.aviary.terminal = Terminal::default();
     for (width, height) in SIZES {

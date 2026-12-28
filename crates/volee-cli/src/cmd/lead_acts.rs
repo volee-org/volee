@@ -291,7 +291,7 @@ pub(crate) async fn release(worker: String, dry_run: bool, taken_by: Option<Stri
     Ok(())
 }
 
-fn said(ok: bool, message: &str) -> Result<()> {
+pub(super) fn said(ok: bool, message: &str) -> Result<()> {
     if !ok {
         bail!("{}", printable(message));
     }

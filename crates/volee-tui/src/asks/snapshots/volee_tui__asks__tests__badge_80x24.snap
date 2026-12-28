@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━ INSERT  ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ━━ every key goes to it ━━
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -25,4 +25,4 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-  INSERT    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question    ctrl+q back
+  INSERT   ctrl+q stop writing    ● 1 FOR YOU  ctrl+q n opens  web-checkout: …

@@ -2,10 +2,9 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
-────────────────────────────────────────────────────────────────────────────────
-┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
 ┃      NAME                  STATE        SINCE  REPO     CTX  CHANGES         ┃
 ┃                                                                              ┃
 ┃  ▾ ◆ lead-shop             working      12 min shop     38%                  ┃
@@ -24,5 +23,6 @@ expression: "screen(&mut app, width, height)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   mission-search              ↵ view   o open   ␣ menu   ? help   q quit
+ LIST   M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

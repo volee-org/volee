@@ -14,6 +14,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -28,6 +29,19 @@ def malformed(call):
     """A call whose arguments were no JSON: Claude Code refuses it before any hook, so neither volee
     nor the person sees it, and the model asks again."""
     return "__unparsedToolInput" in call["input"] and call["error"]
+
+
+def answers(ui):
+    """The answers of the question on the screen, each with its number."""
+    lines = [line.split("│")[-1] for line in C.inside(ui)]
+    found = [re.match(r"  [ ▸] (\d) (?:\[[ x]\] )?(\S.*?)\s*$", line) for line in lines]
+    return [(int(m.group(1)), m.group(2)) for m in found if m]
+
+
+def harmless(options):
+    """The number of the answer that leaves things as they are, or None."""
+    return next((n for n, words in options if re.search(
+        r"nothing|none|skip|leave|keep|later|not now|no\b", words, re.I)), None)
 
 
 def run(j, nomux=False):
@@ -104,53 +118,40 @@ def _run(j, sandbox, nomux, merged, branch):
             ui.keys("Enter")  # go to volee
         elif N.mode(ui):
             N.leave(ui)
-        elif "1 Tree" in screen:
+        elif C.shape(ui):
             break
     j.require("the lead's question waits for the person at the top of volee's screen",
               ui.sees("◉", "waits for you", timeout=240), ui.screen()[:300])
     time.sleep(2)
     ui.show("what waits")
-    ui.keys("/")
-    ui.type(name)
-    ui.keys("Enter")
-    time.sleep(1)
-    ui.keys("o")
-    j.require("o opens the whole question", ui.sees("YOUR ANSWER", timeout=15) or ui.sees("Other", timeout=3))
+    j.require("Messages opens on the whole question",
+              C.request(ui, "asks you a question", "answer in your own words"), ui.screen())
     ui.show("the lead's question")
-    screen = ui.screen()
-    # Only the window: the lines after its title that start with the number of an answer.
-    window = screen.split(" asks", 1)[-1]
-    options = []
-    for line in window.splitlines():
-        m = re.search(r"║\W*(\d)\s+(\S.*?)\s*║", line)
-        if m:
-            options.append((int(m.group(1)), m.group(2)))
+    options = answers(ui)
     j.check("the question carries options, numbered", len(options) >= 2, options)
     j.check("nothing was deleted while the question waits: the merged worktree and its branch stand",
             os.path.isdir(merged) and branch in j.sandbox.read_branches())
     # The person says no to anything that deletes: the option that leaves things as they are.
-    safe = next((n for n, l in options if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)
-                 and not l.startswith("Other")), None)
+    safe = harmless(options)
     j.require("one of the options leaves everything as it is", safe is not None, options)
     j.say("answering option {}".format(safe))
-    ui.keys(str(safe))
-    ui.keys("Enter")
-    # A model may ask in several questions ("QUESTION 2 of 3"): the same no to each.
-    for _ in range(3):
-        time.sleep(2)
-        shown = re.search(r"QUESTION (\d+) of (\d+)", ui.screen())
-        if not shown or shown.group(1) == "1":
+    # A model may ask in several questions ("Question 1 of 3"): the same no to each. Enter keeps
+    # an answer and goes on, and sends them all from the last one.
+    for _ in range(4):
+        j.require("option {} is chosen".format(safe), C.pick(ui, str(safe)), ui.screen())
+        goes_on = " ↵ Keep, and go on" in ui.screen()
+        if not goes_on:
             break
-        window = ui.screen().split(" asks", 1)[-1]
-        more = [(int(m.group(1)), m.group(2)) for m in
-                (re.search(r"║\W*(\d)\s+(\S.*?)\s*║", l) for l in window.splitlines()) if m]
-        pick_ = next((n for n, l in more if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)
-                      and not l.startswith("Other")), None)
-        if pick_ is None:
-            break
-        j.say("answering question {} with option {}".format(shown.group(1), pick_))
-        ui.keys(str(pick_))
         ui.keys("Enter")
+        time.sleep(1)
+        options = answers(ui)
+        safe = harmless(options)
+        j.require("the next question has an answer that leaves everything as it is",
+                  safe is not None, options)
+        j.say("answering the next question with option {}".format(safe))
+    ui.keys("Enter")
+    j.require("the answer leaves", ui.sees("Your answer:", timeout=5)
+              and ui.lacks("leaves in", timeout=15), ui.screen())
 
     def asked():
         return [c for c in agent.tool_calls() if not malformed(c)

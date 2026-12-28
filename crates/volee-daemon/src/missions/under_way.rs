@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError};
 use volee_proto::methods::Empty;
 use volee_proto::prepare::Preparation;
 use volee_proto::records::{CloseParams, LaunchRecord};
-use volee_proto::ui::{Place, Snapshot};
+use volee_proto::ui::{MayBe, Place, Snapshot, UiAgent};
 
 use super::{is_open, not_closing};
 use crate::error::DaemonError;
@@ -40,7 +40,8 @@ impl Launches<'_> {
     /// asks again ([`starts`]).
     pub(crate) fn why(&self, launch: &LaunchRecord) -> Result<Option<String>, String> {
         let no_agent = launch.kind == Place::Mission && launch.no_session;
-        let session = launch.session_id.as_deref();
+        let said = launch.as_said();
+        let session = said.session_id.as_deref();
         if no_agent
             || launch.done_at.is_some()
             || is_seen(self.snapshot, launch)
@@ -70,15 +71,22 @@ impl Launches<'_> {
             ));
         }
         // One of its name runs, and nothing says whether it is the one.
-        let mut may_be = self.snapshot.agents.iter().filter(|agent| {
-            let its = agent.may_be.as_ref();
-            agent.alive && its.is_some_and(|its| its.launch == launch.id)
-        });
-        if let Some(agent) = may_be.next() {
-            let session: String = agent.session_id.chars().take(8).collect();
-            let its = agent.may_be.as_ref();
-            let how = if its.is_some_and(|its| its.went_from.is_some()) {
+        // What the person said may be newer than this snapshot.
+        let is_said = |agent: &UiAgent| self.store.is_linked_session(&agent.session_id);
+        let running = || self.snapshot.agents.iter().filter(|agent| agent.alive);
+        let mut may_be = running()
+            .filter(|agent| !is_said(agent))
+            .filter_map(|agent| {
+                let mut its = agent.may_be.iter().flat_map(MayBe::all);
+                Some((agent, its.find(|its| its.launch == launch.id)?))
+            });
+        let short = |session: &str| session.chars().take(8).collect::<String>();
+        if let Some((agent, its)) = may_be.next() {
+            let session = short(&agent.session_id);
+            let how = if its.went_from.is_some() {
                 "may be where it went on"
+            } else if said.is_of(&agent.session_id) {
+                "was named as its own"
             } else {
                 "has its name and its folder"
             };
@@ -87,12 +95,23 @@ impl Launches<'_> {
                  one. The person says what it is with L in volee, or to nothing, then this can be done again"
             )));
         }
-        Ok(runs(launch)?.map(|pid| {
-            format!(
-                "runs (pid {pid}), and Claude Code does not list it yet: look at its terminal, \
-                 where it may ask something"
-            )
-        }))
+        let Some(pid) = runs(launch)? else {
+            return Ok(None);
+        };
+        if let Some(agent) = running().find(|agent| agent.pid == Some(pid)) {
+            // It is something else once the person said so.
+            return Ok((!is_said(agent)).then(|| {
+                format!(
+                    "runs (pid {pid}), in the session {}. The person says what it is with L in \
+                     volee, or to nothing, then this can be done again",
+                    short(&agent.session_id)
+                )
+            }));
+        }
+        Ok(Some(format!(
+            "runs (pid {pid}), and Claude Code does not list it yet: look at its terminal, where \
+             it may ask something"
+        )))
     }
 }
 
@@ -121,12 +140,22 @@ fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
 /// Whether `command` starts the agent of the launch `id`: its session has that
 /// id, or its settings are in a file of that name.
 fn is_of(command: &str, id: &str) -> bool {
-    let words: Vec<&str> = command.split_whitespace().collect();
-    words.windows(2).any(|two| match two[0] {
-        "--session-id" => two[1] == id,
-        "--settings" => two[1].ends_with(&format!("-{id}.json")),
-        _ => false,
-    })
+    has_settings_of(command, id) || option(command, "session-id").any(|session| session == id)
+}
+
+/// Whether `command` was started with the settings of the launch `id` alone.
+pub(crate) fn has_settings_of(command: &str, id: &str) -> bool {
+    let own = format!("-{id}.json");
+    option(command, "settings").any(|file| file.ends_with(&own))
+}
+
+/// What `command` gives the option `--name`. The system writes the words of a program
+/// in one line, where a folder may have spaces. What comes after ` -- ` is what the
+/// agent was told, not how it was started.
+fn option<'a>(command: &'a str, name: &str) -> impl Iterator<Item = &'a str> {
+    let command = command.split(" -- ").next().unwrap_or_default();
+    let of = move |option: &'a str| option.strip_prefix(name)?.strip_prefix(' ');
+    command.split(" --").skip(1).filter_map(of).map(str::trim)
 }
 
 /// `launch.starts`: asked by a client right before it starts the agent.
@@ -171,9 +200,16 @@ mod tests {
         let id = "0c1d";
         assert!(is_of("claude -w cart --session-id 0c1d -- Do it", id));
         assert!(is_of("claude --settings /b/cart-0c1d.json --bg", id));
+        assert!(is_of(
+            "claude --settings /my own folder/cart-0c1d.json -- Do it",
+            id
+        ));
         // Whoever speaks of it is not it.
         assert!(!is_of("volee release 0c1d", id));
         assert!(!is_of("claude --resume 0c1d", id));
         assert!(!is_of("claude --session-id 0c1de", id));
+        assert!(!is_of("claude --settings /b/a.json --name x-0c1d.json", id));
+        assert!(!is_of("claude -- Read --settings /b/cart-0c1d.json", id));
+        assert!(!is_of("claude", id));
     }
 }

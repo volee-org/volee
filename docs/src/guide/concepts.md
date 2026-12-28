@@ -17,7 +17,7 @@ launched the agent). These are the agent's **drones**: each says what it is
 (`◇` subagent, `▷` command, `◎` monitor, `▫` program), how long it has run, how
 it ended (`✓` or `✗`) and, for a monitor, its last line. The last few that
 ended stay listed for five minutes, then fold into `N finished`. Drones are
-listed in the tree (`1`) and in the agent's sheet (`o`).
+listed in the tree and in the agent's sheet (`o`).
 
 ## Who works for whom
 
@@ -40,7 +40,9 @@ report from volee, and is woken if it rests: a coordinator never waits on
 nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
 A worker launched by volee commits on its branch, ends its turn with a short
 report, and asks the agent above it by message. When only your word unblocks an
-agent, it asks you with the question tool, so that volee shows it to you.
+agent, it asks you with the question tool, so that volee shows it to you. When it would like
+to know what you think and can go on without, it asks for
+[an opinion](decisions.md#an-opinion).
 
 ### How agents share the work
 
@@ -116,7 +118,7 @@ instead.
   agents proposed does not.
 - The name you gave the mission is shown first, its number beside (`space a n`,
   [Another name](interface.md#another-name-for-a-mission)).
-- A mission opened for something else can become the one of a version: `v` in its
+- A mission opened for something else can become the one of a version: `V` in its
   zoom, or `volee mission version <name> <x.y.z>`. What `volee fix` finds goes there
   from then on.
 - The number may change until the release (`volee mission version`), to one that
@@ -174,6 +176,7 @@ lead, its mission goes under that lead with it.
 | `question` | It asked you something |
 | `waits for you` | It says that only your word unblocks it, or something else in its terminal waits for you |
 | `seems to wait` | It ended its turn with words that wait for you and asked nothing: volee's guess ([more](interface.md#an-agent-that-waits-in-its-words)) |
+| `asked <who>` | It ended its turn with a question that the agent above it has first; it waits for you when nobody answers in five minutes |
 | `failed` | It stopped on an error, such as a rate limit, and needs you |
 | `working` | Running a turn |
 | `1 wait`, `2 wait` | Idle itself while agents under it wait for you |

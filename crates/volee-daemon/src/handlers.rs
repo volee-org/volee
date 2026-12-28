@@ -15,7 +15,7 @@ use volee_proto::methods::{
 use volee_proto::prepare;
 use volee_proto::questions::{Answers, Ask};
 use volee_proto::records::{
-    LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
+    LaunchCame, LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::tune;
@@ -56,6 +56,9 @@ pub(crate) async fn dispatch(
                 .questions
                 .answers(&parse::<Answers>(params)?, shared.now()),
         ),
+        _ if method.starts_with(volee_proto::questions::FEEDBACK) => {
+            crate::questions::feedback::dispatch(shared, peer, method, params).await
+        }
         ViewAgents::NAME => respond(view_agents(shared, parse::<ViewAgents>(params)?).await),
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {
@@ -124,6 +127,12 @@ pub(crate) async fn dispatch(
         LaunchStarts::NAME => {
             respond(missions::starts(shared, parse::<LaunchStarts>(params)?).await)
         }
+        LaunchCame::NAME => respond(Ok(crate::ui::came(
+            shared,
+            peer,
+            parse::<LaunchCame>(params)?,
+        )
+        .await)),
         act::Decide::NAME => {
             respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
         }
@@ -264,11 +273,13 @@ pub(crate) async fn dispatch(
             let params = parse::<waits::WaitsSetAside>(params)?;
             respond(crate::waits::set_aside(shared, peer, params).await)
         }
-        other => Err(RpcError::new(
-            rpc::METHOD_NOT_FOUND,
-            format!("unknown method `{other}`"),
-        )),
+        other => Err(unknown(other)),
     }
+}
+
+/// The error for a method this daemon does not have.
+pub(crate) fn unknown(method: &str) -> RpcError {
+    RpcError::new(rpc::METHOD_NOT_FOUND, format!("unknown method `{method}`"))
 }
 
 /// Parses parameters; `null` counts as an empty object, so methods without

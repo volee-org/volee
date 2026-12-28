@@ -27,6 +27,13 @@ volee offers to update it when it starts (`Enter`); if you said `n`, run
 the update the question shows in the terminal and in volee at the same time,
 and the first answer wins.
 
+## volee says "too late", but the question is still in the terminal
+
+A known limit. When you send a message in the terminal of an agent while its
+question is on the screen, volee may take the question for answered: it leaves
+Messages, and an answer from volee is refused. Your message is not lost, and
+the agent still waits. Answer in its own terminal.
+
 ## The second line says `STALE`
 
 This window is older than the daemon or the installed program: volee was

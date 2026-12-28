@@ -11,6 +11,7 @@ keep coming. Proved by bytes and CPU seconds, not by what is on screen.
 import os
 import re
 
+import common as C
 import journey as J
 import livekit as K
 
@@ -83,8 +84,7 @@ def run(j):
     j.tmux("pipe-pane", "-t", ui.window)
     agent.pane.keys("Escape")
     agent.pane.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

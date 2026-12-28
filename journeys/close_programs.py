@@ -25,6 +25,7 @@ import signal
 import subprocess
 import time
 
+import common as C
 import journey as J
 import ours
 from common import launch, listed, new_lead, pid_of, rest_for_good
@@ -90,7 +91,7 @@ def _run(j, program, pids, shells):
     tree = os.path.join(sandbox, ".claude", "worktrees", mission)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     # One file to run: a model can drop an argument of a longer command.
     both = os.path.join(j.workdir, "start.sh")
     J.write_text(both, "{0} {1} && {0} {2} /\n".format(program, pids["agent"], pids["service"]))
@@ -171,7 +172,7 @@ def _run(j, program, pids, shells):
     # ---- its work landed: the agent leaves the list, Worktrees says why the rest stayed ----
     j.check("the worker leaves the list", j.wait(lambda: worker not in listed(j), 30), listed(j).get(worker))
     named = "sh (pid {}) runs in it".format(shell.pid)
-    ui.keys("5")
+    C.show(ui, "Worktrees")
     j.require("Worktrees lists its worktree, and names the shell that keeps it",
               j.wait(lambda: unfold(ui) or named in row_of(ui, branch), 30), ui.screen()[:3000])
     ui.show("Worktrees, with the shell inside")
@@ -193,12 +194,10 @@ def _run(j, program, pids, shells):
     ready = j.volee("tidy", mission, "--dry-run")
     j.check("and `volee tidy --dry-run` that it would remove it",
             ready.returncode == 0 and os.path.isdir(tree), ready.stdout + ready.stderr)
-    ui.keys("Escape", "1", ".")
-    ui.keys("/")
-    ui.type(worker)
-    ui.keys("Enter")
+    C.back(ui)
+    ui.keys(".")
     j.require("`.` brings back the worker that stands for what the mission left, and it is selected",
-              ui.sees("─ worker · " + worker), ui.screen()[:3000])
+              C.find(ui, worker), ui.screen())
     ui.keys("Space", "a", "c")
     j.require("`space a c` on it offers to tidy what the mission left",
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + mission, timeout=60),
@@ -213,8 +212,7 @@ def _run(j, program, pids, shells):
     j.check("somebody else's program still runs after it", bool(row(other)))
     j.check("the worktree goes, with the branch volee created",
             not os.path.isdir(tree) and branch not in j.sandbox.read_branches(), sorted(j.sandbox.read_branches()))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

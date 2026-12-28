@@ -642,18 +642,6 @@ impl App {
             || action.agent.is_some() && action.agent == agent.launch
     }
 
-    /// Who does a mission nobody coordinates: `one agent`, `one worker`, or how
-    /// many they are.
-    pub(crate) fn who_works(&self, agent: &UiAgent) -> String {
-        if !is_node(agent) {
-            return format!("one {}", crate::draw::role(agent));
-        }
-        match self.under(&agent.session_id).len() {
-            1 => "1 agent".to_owned(),
-            n => format!("{n} agents"),
-        }
-    }
-
     /// What a line of what is to read says under the name.
     pub(crate) fn left_to_read(&self, agent: &UiAgent) -> String {
         let card = self.mission_of(agent).filter(|_| !agent.finished);

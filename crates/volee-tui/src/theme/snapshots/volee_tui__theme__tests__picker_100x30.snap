@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 100, 30))"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────╔═ theme ══════════════════════════════════════════════╗                     ┃
-│   ◆ lead-shop       ║                                                      ║◉ 1 waits       38%  ┃
-│                     ║  ▸ Follow the terminal ✓                             ║● working       38%  ┃
-│ ▾ MISSIONS ─────────║    Classic                                           ║◉ 1 waits       38%  ┃
-│   ◆ auth-refactor   ║    Catppuccin Latte                                  ║◉ permission    38%  ┃
-│   ◆ checkout        ║    Catppuccin Frappé                                 ║           ● 2 min   ┃
-│                     ║    Catppuccin Macchiato                              ║           ● 4 min   ┃
-│ ▾ ON THEIR OWN ─────║    Catppuccin Mocha                                  ║           ● 5 min   ┃
-│   ● nightly-deps    ║    Tokyo Night                                       ║           ● 30 min  ┃
-│   ○ try-ratatui     ║    Tokyo Night Light                                 ║           ✓ 3 min   ┃
-│                     ║    Gruvbox Dark                                      ║✓ finished      38%  ┃
-│                     ║    Gruvbox Light                                     ║● working       22%  ┃
-│                     ║    Nord                                              ║                     ┃
-│                     ║    Dracula                                           ║                     ┃
-│                     ║                                                      ║                     ┃
-│                     ║  b  background: the terminal's · b if the text is    ║                     ┃
-│                     ║  hard to read                                        ║                     ┃
-╰─ ? keys ────────────║                                                      ║━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orde║  ↑↓ look   ↵ keep   esc back                         ║──────────── 12 min ─╮
-│ Bash  pytest tests/o║                                                      ║                     │
-│       Run the order ╚══════════════════════════════════════════════════════╝                     │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  THEME   api-orders                                                             ↵ keep   esc back
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop       ╔═ theme ══════════════════════════════════════════════╗◉ 1 waits       38%  ┃
+│                     ║                                                      ║● working       38%  ┃
+│ ▾ MISSIONS ─────────║  ▸ Follow the terminal ✓                             ║◉ 1 waits       38%  ┃
+│   ◆ auth-refactor   ║    Classic                                           ║◉ permission    38%  ┃
+│   ◆ checkout        ║    Catppuccin Latte                                  ║           ● 2 min   ┃
+│                     ║    Catppuccin Frappé                                 ║           ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────║    Catppuccin Macchiato                              ║           ● 5 min   ┃
+│   ● nightly-deps    ║    Catppuccin Mocha                                  ║           ● 30 min  ┃
+│   ○ try-ratatui     ║    Tokyo Night                                       ║           ✓ 3 min   ┃
+│                     ║    Tokyo Night Light                                 ║✓ finished      38%  ┃
+│                     ║    Gruvbox Dark                                      ║● working       22%  ┃
+╰─ ? keys ────────────║    Gruvbox Light                                     ║                     ┃
+╭─ api-orders ────────║    Nord                                              ║                     ┃
+│ ◉ permission · 12 mi║    Dracula                                           ║                     ┃
+│ Bash  pytest        ║                                                      ║                     ┃
+│ tests/orders -q     ║  b  background: the terminal's · b if the text is    ║                     ┃
+│ Run the order tests ║  hard to read                                        ║                     ┃
+│ repo     shop-api   ║                                                      ║                     ┃
+│ branch   feat/orders║  ↑↓ look   ↵ keep   esc back                         ║                     ┃
+│ changes  +212 −18 ↑3║                                                      ║                     ┃
+│ mission  checkout   ╚══════════════════════════════════════════════════════╝                     ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ THEME   ↵ keep   esc back

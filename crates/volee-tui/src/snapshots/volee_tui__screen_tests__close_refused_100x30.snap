@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ○ idle          38%  ┃
-│   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ● working       38%  ┃
-│   ◆ checkout         ○ │ ┃ ▸    ├─ ● docs-api                   worker      ✓ finished      38%  ┃
-│   ▸ closed (2)         │ ┃      ╰─ ● web-checkout               worker      ◌ ended         22%  ┃
-│    ╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗    ┃
-│ ▾ O║                                                                                        ║    ┃
-│   ●║  Not closed, nothing changed:                                                          ║    ┃
-│   ○║  api-orders is working.                                                                ║    ┃
-│    ║                                                                                        ║    ┃
-│    ║  esc close                                                                             ║    ┃
-│    ║                                                                                        ║    ┃
-│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · o read · ↵ open · - overview ━━━━━━━━━━━ 1 hidden · . show ━┛
-╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
-│ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
-│ repo shop-docs · branch docs/orders · worker of checkout                                         │
-│ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  SEE   docs-api                                                                         esc close
+ VOLEE   ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ○ │┃   ◆ lead-shop                       lead        ○ idle          38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ○ idle          38%  ┃
+│   ◆ auth-refactor      ● │┃      ├─ ● api-orders                worker      ● working       38%  ┃
+│   ◆ checkout           ○ │┃ ▸    ├─ ● docs-api                  worker      ✓ finished      38%  ┃
+│   ▸ closed (2)           │┃      ╰─ ● web-checkout              worker      ◌ ended         22%  ┃
+│                          │┃                                                                      ┃
+│ ▾ O╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗    ┃
+│   ●║                                                                                        ║    ┃
+│   ○║  Not closed, nothing changed:                                                          ║    ┃
+│    ║  api-orders is working.                                                                ║    ┃
+╰─ ? ║                                                                                        ║    ┃
+╭─ do║  esc close                                                                             ║    ┃
+│ ✓ f║                                                                                        ║    ┃
+│ 2 f╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│ repo     shop-docs       │┃                                                                      ┃
+│ branch   docs/orders     │┃                                                                      ┃
+│ changes  +40 −0 ↑1       │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Haiku 4.5       │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ M read  ↵ open  d diff ──╯┗━ + zoom · o read · ↵ open · - overview ━━━━━━━━━━ 1 hidden · . show ━┛
+ SEE   esc close

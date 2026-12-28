@@ -17,6 +17,7 @@ import json
 import os
 import subprocess
 
+import common as C
 import journey as J
 
 TITLE = "settings of volee"
@@ -70,7 +71,7 @@ def run(j):
     for ui, cols, rows in ((two, 120, 40), (small, 80, 24)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
     for ui in (one, two, small):
-        j.require("an interface is up", ui.sees("Tree"))
+        j.require("an interface is up", C.joined(ui))
         ui.keys(",")
         j.require("`,` opens the settings", ui.sees(TITLE, "WHO DECIDES", "the lead answers for me"),
                   ui.screen())
@@ -163,7 +164,7 @@ def run(j):
     J.write_text(settings, good)
 
     # ---- 6. the Journal ----------------------------------------------------------------------------
-    one.keys("Escape", "4")
+    one.keys("Escape", "J")
     one.show("the Journal")
     j.check("the Journal says who changed what",
             one.sees("lead.answers: off → on, in volee", timeout=20), one.screen())
@@ -171,8 +172,7 @@ def run(j):
     two.keys("Escape")
     small.keys("Escape")
     for ui in (one, two, small):
-        ui.keys("q")
-        j.check("q quits", ui.sees("volee-ended 0"))
+        j.check("q quits", C.quits(ui), ui.screen())
 
     # ---- 7. the demo --------------------------------------------------------------------------------
     kept = files(j)
@@ -183,8 +183,8 @@ def run(j):
     j.require("the arrows go to the reports", down_to(demo, "reports"))
     demo.keys("Right")
     j.check("a line changes there", demo.sees("✓ reports: wait"), demo.screen())
-    demo.keys("Escape", "q")
-    j.check("and nothing is written", demo.sees("volee-ended 0") and files(j) == kept, files(j))
+    j.check("q quits it", C.quits(demo), demo.screen())
+    j.check("and nothing is written", files(j) == kept, files(j))
 
 
 if __name__ == "__main__":

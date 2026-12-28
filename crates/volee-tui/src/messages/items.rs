@@ -1,21 +1,36 @@
-//! The lines of « For you » and what each one asks, as data: nothing here
-//! draws, and nothing here decides.
+//! The lines of « For you » and what each one asks, as data, with what the person
+//! chose already: nothing here draws, and nothing here decides.
+//!
+//! Only facts are said (ADR 0071): the words of the agent, what volee read, and
+//! what an answer does in volee itself. Not what the agent will do next.
 
 use serde_json::Value;
+use volee_proto::act::Decision;
 use volee_proto::prepare::CARD_PREFIX;
+use volee_proto::questions::FeedbackCard;
 use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
 
 use super::effect::{self, Effect};
-use crate::act::asked;
+use super::pick::Pick;
 use crate::act::draw::{honest, request_text};
+use crate::act::{Asked, asked};
 use crate::app::{App, Status};
 use crate::draw::panel;
 
-/// The line that folds what was settled.
-pub(crate) const SETTLED: &str = "\u{1}settled";
-/// How far back what was settled goes.
-const SETTLED_MS: i64 = 24 * 3_600_000;
+/// How the line of an opinion starts: its agent may ask something else too, so
+/// it has a line of its own, by its number.
+const OPINION: &str = "\u{1}opinion ";
+
+/// The line of an opinion.
+pub(crate) fn opinion_line(card: &FeedbackCard) -> String {
+    opinion_numbered(card.id)
+}
+
+/// The line of the opinion that has this number.
+pub(crate) fn opinion_numbered(id: i64) -> String {
+    format!("{OPINION}{id}")
+}
 
 /// Why a line is there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,12 +43,16 @@ pub(crate) enum Kind {
     InWords {
         declared: bool,
     },
+    /// The agent above has its question first.
+    AsksAbove,
     /// Its own terminal asks, and only it can take the answer.
     Elsewhere,
     Failed,
     /// What prepares its worktree asks, or failed: it did not start.
     Unstarted,
     ToRead,
+    /// It would like an opinion, and goes on without it (ADR 0072).
+    Opinion,
 }
 
 /// What a choice does.
@@ -42,6 +61,8 @@ pub(crate) enum Go {
     Allow,
     Always,
     Deny,
+    /// Its own terminal asks, now.
+    Terminal,
     /// An option of the question on screen.
     Option(usize),
     Merge,
@@ -52,7 +73,7 @@ pub(crate) enum Go {
     NotWaiting(i64),
 }
 
-/// An answer that can be given with a digit.
+/// An answer that a digit chooses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Choice {
     pub(crate) label: String,
@@ -75,9 +96,21 @@ fn choice(label: &str, effect: impl Into<String>, go: Go) -> Choice {
     }
 }
 
+/// One of several questions asked together.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Tab {
+    pub(crate) title: String,
+    pub(crate) question: String,
+    /// The answer that was kept for it.
+    pub(crate) answer: Option<String>,
+}
+
 /// One line of « For you », and the whole of what it asks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Item {
+    /// Its line in the list: the session, but for an opinion.
+    pub(crate) line: String,
+    /// Its agent; empty when an opinion does not say which one asks.
     pub(crate) session: String,
     pub(crate) name: String,
     pub(crate) kind: Kind,
@@ -92,20 +125,118 @@ pub(crate) struct Item {
     /// The digit of the first choice: the others keep theirs when one is gone.
     pub(crate) first: usize,
     pub(crate) since: Option<i64>,
-    /// When its terminal asks instead.
+    /// When volee holds it no more: only its terminal asks then.
     pub(crate) ends: Option<i64>,
     /// Lines added, lines removed, and the rest in words.
     pub(crate) delta: Option<(String, String, String)>,
-    /// Which question of how many.
-    pub(crate) step: Option<(usize, usize)>,
-    /// The request, when a digit answers it.
+    /// What to look at, for an opinion.
+    pub(crate) look: Option<String>,
+    /// The questions, when there are several, and the one on screen: past the
+    /// last one, all the answers are read again.
+    pub(crate) tabs: Vec<Tab>,
+    pub(crate) step: usize,
+    /// The request, when volee sends the answer.
     pub(crate) card: Option<String>,
+    /// The choice under the cursor.
+    pub(crate) at: Option<usize>,
+    /// What the person wrote, and whether it is their answer.
+    pub(crate) words: String,
+    pub(crate) own: bool,
+    /// The words were left behind with the window: no answer beside the ticks.
+    pub(crate) aside: bool,
+}
+
+/// What `Enter` does now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Chosen {
+    /// Nothing is chosen: it sends nothing.
+    Nothing,
+    /// The choice at this place.
+    One(usize),
+    /// What is ticked, with what the person wrote beside.
+    Several(Vec<usize>),
+    /// The person's own words.
+    Words(String),
+    /// All the answers, read again.
+    All,
 }
 
 impl Item {
     /// Whether an answer goes to an agent that is held by it.
     pub(crate) fn waits(&self) -> bool {
-        self.kind != Kind::ToRead
+        !matches!(self.kind, Kind::ToRead | Kind::Opinion | Kind::AsksAbove)
+    }
+
+    /// Why `x` does not put it away.
+    pub(crate) fn not_aside(&self) -> &'static str {
+        if self.kind == Kind::AsksAbove {
+            "Another agent has it first: it leaves this list once that one answers."
+        } else if self.waits() {
+            "It is stopped until you answer: a question is not set aside."
+        } else {
+            "It does not wait for you: it leaves this list once it is read."
+        }
+    }
+
+    /// Whether several answers can be given to the question on screen.
+    pub(crate) fn several(&self) -> bool {
+        self.choices.iter().any(|choice| choice.ticked.is_some())
+    }
+
+    /// Whether all the answers are on screen, to be read again.
+    pub(crate) fn recap(&self) -> bool {
+        self.tabs.len() > 1 && self.step >= self.tabs.len()
+    }
+
+    /// What is chosen.
+    pub(crate) fn chosen(&self) -> Chosen {
+        if self.recap() {
+            return Chosen::All;
+        }
+        let words = self.words.trim();
+        if self.own && !words.is_empty() && !self.several() {
+            return Chosen::Words(words.to_owned());
+        }
+        if self.several() {
+            let ticked = self.choices.iter().enumerate();
+            let ticked = ticked.filter(|(_, choice)| choice.ticked == Some(true));
+            let ticked: Vec<usize> = ticked.map(|(at, _)| at).collect();
+            return if ticked.is_empty() && self.beside().is_none() {
+                Chosen::Nothing
+            } else {
+                Chosen::Several(ticked)
+            };
+        }
+        match self.at.filter(|at| *at < self.choices.len()) {
+            Some(at) => Chosen::One(at),
+            None => Chosen::Nothing,
+        }
+    }
+
+    /// The words that are one more answer, beside what is ticked.
+    pub(crate) fn beside(&self) -> Option<&str> {
+        let words = self.words.trim();
+        (self.several() && !self.aside && !words.is_empty()).then_some(words)
+    }
+
+    /// The answer in words, as the screen repeats it.
+    pub(crate) fn said(&self) -> String {
+        match self.chosen() {
+            Chosen::Nothing => String::new(),
+            Chosen::One(at) => self.choices[at].label.clone(),
+            Chosen::Several(ticked) => {
+                let labels = ticked.iter().map(|at| self.choices[*at].label.as_str());
+                labels.chain(self.beside()).collect::<Vec<_>>().join(", ")
+            }
+            Chosen::Words(words) if self.kind == Kind::Permission => {
+                format!("Deny: {words}")
+            }
+            Chosen::Words(words) => words,
+            Chosen::All => {
+                let answers = self.tabs.iter().filter_map(|tab| tab.answer.as_deref());
+                answers.collect::<Vec<_>>().join(" · ")
+            }
+        }
     }
 
     /// Whether `i` writes: here, or in the conversation when only its own
@@ -123,8 +254,17 @@ impl Item {
         }
     }
 
-    /// What a key answers on this line: another one starts the wait again.
+    /// What is on screen: another request, or another question of the same one,
+    /// is read before it takes an answer.
+    pub(crate) fn page(&self) -> String {
+        format!("{} {}", self.subject(), self.step)
+    }
+
+    /// What this line asks: another request on the same line is another one.
     pub(crate) fn subject(&self) -> String {
+        if self.kind == Kind::Opinion {
+            return self.line.clone();
+        }
         self.card.clone().unwrap_or_else(|| {
             let since = self.since.unwrap_or_default();
             let does: Vec<Go> = self.choices.iter().map(|choice| choice.go).collect();
@@ -185,40 +325,100 @@ impl App {
     /// The card a digit answers for `session`: held by volee, or whose time ran
     /// out while volee can still hand the answer over.
     pub(crate) fn inbox_card(&self, session: &str) -> Option<&DecisionCard> {
-        let held = self.snapshot.decisions.iter();
+        // Over a conversation, not a question its lead has first (ADR 0031).
+        let lead_has = |card: &&DecisionCard| {
+            let until = self.snapshot.lead_first.get(&card.id);
+            self.asks.is_some() && until.is_some_and(|until| *until > self.now)
+        };
+        let held = self
+            .snapshot
+            .decisions
+            .iter()
+            .filter(|card| !lead_has(card));
         let late = self.snapshot.lapsed.iter();
         held.chain(
             late.filter(|late| late.only_there.is_none())
                 .map(|late| &late.card),
         )
-        .find(|card| card.session_id == session && !self.inbox.answered(&card.id))
+        .find(|card| card.session_id == session && !self.inbox.out.answered(&card.id))
     }
 
-    /// What the line of `session` is about; `None` when it asks nothing.
+    /// The opinion on the line `line`.
+    pub(crate) fn opinion_on(&self, line: &str) -> Option<&FeedbackCard> {
+        let id: i64 = line.strip_prefix(OPINION)?.parse().ok()?;
+        self.opinions.iter().find(|card| card.id == id)
+    }
+
+    /// What the line `line` is about, with what was chosen for it; `None` when it
+    /// asks nothing.
+    pub(crate) fn item(&self, line: &str) -> Option<Item> {
+        let mut item = match self.opinion_on(line) {
+            Some(card) => self.opinion_item(card),
+            None => self.asked_on(line)?,
+        };
+        if let Some(pick) = self.inbox.picks.get(&item.subject())
+            && let Some(part) = pick.part(item.step)
+        {
+            item.at = part.at.filter(|at| *at < item.choices.len());
+            item.words.clone_from(&part.words);
+            item.own = part.own;
+            item.aside = part.aside;
+        }
+        Some(item)
+    }
+
+    fn opinion_item(&self, card: &FeedbackCard) -> Item {
+        let session = card.session_id.clone().unwrap_or_default();
+        let name = match self.agent(&session) {
+            Some(agent) => self.title(agent),
+            None => honest(&card.asked_by),
+        };
+        let (ask, mut why) = split_ask(&honest(&card.text));
+        if let Some(lost) = &card.lost {
+            // Without the words of an answer, it was a message to its agent.
+            let what = match &card.typed {
+                Some(_) => "answer",
+                None => "message",
+            };
+            if !why.is_empty() {
+                why.push('\n');
+            }
+            let lost = honest(&lost.why);
+            why.extend(["Your ", what, " did not arrive: ", &lost]);
+        }
+        let about = card.about.as_deref().map(honest);
+        let answers = card.answers.iter().enumerate();
+        Item {
+            title: about.unwrap_or_else(|| asks(&ask).to_owned()),
+            ask,
+            why,
+            choices: answers
+                .map(|(at, label)| choice(&honest(label).replace('\n', " "), "", Go::Option(at)))
+                .collect(),
+            since: Some(card.since),
+            look: card.look.as_deref().map(honest),
+            ..Item::on(opinion_line(card), session, name, Kind::Opinion)
+        }
+    }
+
+    /// What the agent of `session` asks, or left to read.
     #[allow(clippy::too_many_lines)] // One block per kind.
-    pub(crate) fn item(&self, session: &str) -> Option<Item> {
+    fn asked_on(&self, session: &str) -> Option<Item> {
         let agent = self.agent(session);
         let late = self
             .snapshot
             .lapsed
             .iter()
             .find(|late| late.card.session_id == session);
+        let name = agent.map(|a| self.title(a)).unwrap_or_default();
         let mut item = Item {
-            session: session.to_owned(),
-            name: agent.map(|a| self.title(a)).unwrap_or_default(),
-            kind: Kind::Elsewhere,
-            title: String::new(),
-            ask: String::new(),
-            why: String::new(),
-            command: None,
-            effect: None,
-            choices: Vec::new(),
-            first: 1,
             since: agent.and_then(|a| a.since),
-            ends: None,
-            delta: None,
-            step: None,
-            card: None,
+            ..Item::on(
+                session.to_owned(),
+                session.to_owned(),
+                name,
+                Kind::Elsewhere,
+            )
         };
         if let Some(card) = self.inbox_card(session) {
             if agent.is_none() {
@@ -230,7 +430,7 @@ impl App {
                 item.kind = Kind::Unstarted;
                 item.title = honest(&card.summary);
                 item.ask = honest(&card.summary);
-                let does = "You see why, and choose what becomes of it.";
+                let does = "Its window says why, and what can be done.";
                 item.choices = vec![choice("Open it", does, Go::Open)];
                 return Some(item);
             }
@@ -238,14 +438,16 @@ impl App {
             let held = self.snapshot.decisions.iter().any(|d| d.id == card.id);
             item.ends = (held && card.expires_at > 0).then_some(card.expires_at);
             match card.kind {
-                DecisionKind::Permission => permission(&mut item, card),
+                DecisionKind::Permission => permission(&mut item, card, held),
                 DecisionKind::Question => {
                     self.question_item(&mut item, card);
                     if !held {
                         item.kind = Kind::Lapsed;
                         let mut late = self.snapshot.lapsed.iter();
                         let late = late.find(|late| late.card.id == card.id);
-                        if let Some(lost) = late.and_then(|late| late.lost.as_ref()) {
+                        if let Some(lost) = late.and_then(|late| late.lost.as_ref())
+                            && !item.recap()
+                        {
                             if !item.why.is_empty() {
                                 item.why.push('\n');
                             }
@@ -263,9 +465,11 @@ impl App {
             let open = choice(label, does, Go::Open);
             screen.then_some(open).into_iter().collect()
         };
-        if let Some(late) = late.filter(|late| !self.inbox.answered(&late.card.id)) {
+        if let Some(late) = late.filter(|late| !self.inbox.out.answered(&late.card.id)) {
             self.question_item(&mut item, &late.card);
             item.kind = Kind::Elsewhere;
+            item.tabs.clear();
+            item.step = 0;
             item.since = Some(late.card.created_at);
             item.why = late.only_there.clone().unwrap_or_default();
             let does = "Its own terminal takes the answer.";
@@ -283,8 +487,7 @@ impl App {
                 item.since = Some(wait.since);
                 item.title = honest(sentence(&wait.why));
                 item.ask = honest(&wait.why);
-                let does = "You read what it did, and you answer there.";
-                item.choices = open("Open its conversation", does);
+                item.choices = open("Open its conversation", "");
                 // One that may go on elsewhere says itself that nothing proves it.
                 if agent.doubt.is_some() {
                     item.ask = commands_alone(&item.ask);
@@ -294,12 +497,28 @@ impl App {
                 }
                 self.aside(&mut item, agent);
             }
+            _ if self.own_status(agent) == Status::AsksAbove => {
+                let asked = agent.asks_above.as_ref()?;
+                let who = self.above_it(agent);
+                item.kind = Kind::AsksAbove;
+                item.since = Some(asked.since);
+                item.title = format!("asked {who}: {}", honest(sentence(&asked.why)));
+                item.ask = honest(&asked.why);
+                item.why = format!(
+                    "{who} has it first. Without an answer in five minutes, it waits for you."
+                );
+                if asked.offer {
+                    item.why = format!("{who} has it first. Its work is done: it offers more.");
+                }
+                item.choices = open("Open its conversation", "");
+                self.aside(&mut item, agent);
+            }
             Status::Failed => {
                 item.kind = Kind::Failed;
                 "It stopped on an error".clone_into(&mut item.title);
                 "It stopped on an error.".clone_into(&mut item.ask);
                 item.why = honest(&agent.waiting_for.clone().unwrap_or_default());
-                item.choices = open("Open it", "You see what happened.");
+                item.choices = open("Open it", "");
             }
             Status::Finished | Status::Result => self.finished_item(&mut item, agent),
             Status::Waiting if agent.change.as_ref().is_some_and(Change::is_lost) => {
@@ -312,7 +531,11 @@ impl App {
                 item.title = honest(&what);
                 item.ask = format!("It waits for {}.", honest(&what));
                 "Its own terminal asks, and only it can take the answer.".clone_into(&mut item.why);
-                item.choices = open("Open it", "You answer there.");
+                // Why volee cannot hold this one, when it knows.
+                if let Some(lead) = &agent.hooks_lead {
+                    item.why = format!("{} {}", item.why, honest(lead));
+                }
+                item.choices = open("Open it", "");
             }
             _ if self.own_status(agent).is_to_read() => self.finished_item(&mut item, agent),
             _ => return None,
@@ -325,8 +548,12 @@ impl App {
     fn aside(&self, item: &mut Item, agent: &UiAgent) {
         if let Some(since) = self.may_set_aside(agent) {
             item.first = 2 - item.choices.len();
+            let words = match item.kind {
+                Kind::AsksAbove => "Set it aside",
+                _ => "It does not wait for me",
+            };
             item.choices.push(choice(
-                "It does not wait for me",
+                words,
                 "This line goes, until its next turn ends.",
                 Go::NotWaiting(since),
             ));
@@ -335,15 +562,42 @@ impl App {
 
     fn question_item(&self, item: &mut Item, card: &DecisionCard) {
         let questions = asked(card);
-        let form = self.act.form.as_ref().filter(|form| form.id == card.id);
-        let step = form.map_or(0, |form| form.step);
-        let ticked = form.map(|form| form.ticked.clone()).unwrap_or_default();
+        let pick = self.inbox.picks.get(&card.id);
+        let step = pick.map_or(0, |pick| pick.step.min(questions.len()));
         item.kind = Kind::Question;
+        item.step = step;
+        if questions.len() > 1 {
+            let title = |asked: &Asked| {
+                let header = honest(&asked.header).replace('\n', " ");
+                if header.trim().is_empty() {
+                    sentence(&honest(&asked.question)).to_owned()
+                } else {
+                    header
+                }
+            };
+            let tabs = questions.iter().enumerate();
+            item.tabs = tabs
+                .map(|(at, asked)| Tab {
+                    title: title(asked),
+                    question: split_ask(&honest(&asked.question)).0,
+                    answer: pick
+                        .filter(|pick| pick.kept(at))
+                        .and_then(|pick| answer_to(asked, pick, at))
+                        .map(|answer| honest(&answer)),
+                })
+                .collect();
+        }
+        if item.recap() {
+            item.title = honest(&card.summary);
+            "Read your answers again, then send them together.".clone_into(&mut item.ask);
+            return;
+        }
         let Some(question) = questions.get(step) else {
             item.title = honest(&card.summary);
             item.ask = honest(&card.summary);
             return;
         };
+        let part = pick.and_then(|pick| pick.part(step));
         let (ask, why) = split_ask(&honest(&question.question));
         item.title = if questions.len() > 1 || question.question.trim().is_empty() {
             honest(&card.summary)
@@ -352,7 +606,6 @@ impl App {
         };
         item.ask = ask;
         item.why = why;
-        item.step = (questions.len() > 1).then_some((step + 1, questions.len()));
         item.choices = question
             .options
             .iter()
@@ -360,15 +613,21 @@ impl App {
             .map(|(at, (label, effect))| {
                 let label = honest(label).replace('\n', " ");
                 let plain = label.trim_end().strip_suffix("(Recommended)");
+                let ticked = || part.is_some_and(|part| part.ticked.contains(&at));
                 Choice {
                     label: plain.unwrap_or(&label).trim_end().to_owned(),
                     effect: honest(effect),
                     go: Go::Option(at),
                     advised: plain.is_some(),
-                    ticked: question.multi.then(|| ticked.contains(&at)),
+                    ticked: question.multi.then(ticked),
                 }
             })
             .collect();
+        // One question with one answer: beside ticks, it would be another kind
+        // of line.
+        if card.expires_at > self.now && questions.len() == 1 && !question.multi {
+            item.choices.push(terminal());
+        }
     }
 
     fn finished_item(&self, item: &mut Item, agent: &UiAgent) {
@@ -405,7 +664,7 @@ impl App {
         item.choices = vec![
             choice(
                 "Merge it",
-                format!("Its commits go into {base}. You confirm it on the next screen."),
+                format!("Its work opens first: there, m asks, then merges into {base}."),
                 Go::Merge,
             ),
             choice(
@@ -415,51 +674,89 @@ impl App {
             ),
             choice(
                 "Ask for a correction",
-                "You write what is wrong, and it goes on from where it was.",
+                "You write what is wrong, on the next screen.",
                 Go::Fix,
             ),
         ];
     }
+}
 
-    /// What the person settled in the last day, the newest first.
-    pub(crate) fn settled(&self) -> Vec<&volee_proto::act::JournalLine> {
-        let journal = self.act.journal.iter();
-        journal
-            .filter(|line| {
-                matches!(line.kind.as_str(), "allow" | "deny" | "answer" | "merge")
-                    && line.ok
-                    && !line.automatic
-                    && self.now - line.at < SETTLED_MS
-            })
-            .collect()
+impl Item {
+    /// A line that asks nothing yet.
+    fn on(line: String, session: String, name: String, kind: Kind) -> Self {
+        Self {
+            line,
+            session,
+            name,
+            kind,
+            title: String::new(),
+            ask: String::new(),
+            why: String::new(),
+            command: None,
+            effect: None,
+            choices: Vec::new(),
+            first: 1,
+            since: None,
+            ends: None,
+            delta: None,
+            look: None,
+            tabs: Vec::new(),
+            step: 0,
+            card: None,
+            at: None,
+            words: String::new(),
+            own: false,
+            aside: false,
+        }
     }
 }
 
-fn permission(item: &mut Item, card: &DecisionCard) {
-    let runs = card.tool_name == "Bash";
+/// The answer chosen for the question `asked`, the one at `step` of a request.
+pub(super) fn answer_to(asked: &Asked, pick: &Pick, step: usize) -> Option<String> {
+    let part = pick.part(step)?;
+    let words = part.said(asked.multi).map(str::to_owned);
+    let label = |at: &usize| asked.options.get(*at).map(|(label, _)| label.clone());
+    if !asked.multi {
+        return words.or_else(|| label(&part.at?));
+    }
+    let labels = part.ticked.iter().filter_map(label);
+    let answers: Vec<String> = labels.chain(words).collect();
+    (!answers.is_empty()).then(|| answers.join(", "))
+}
+
+/// What the answer `go` to a permission is, with the words of a refusal.
+pub(super) fn verdict(go: Go, card: &DecisionCard) -> Option<Decision> {
+    Some(match go {
+        Go::Allow => Decision::Allow { suggestion: None },
+        Go::Always => Decision::Allow {
+            suggestion: Some(card.suggestions.first()?.index),
+        },
+        Go::Deny => Decision::Deny { message: None },
+        Go::Terminal => Decision::Terminal,
+        _ => return None,
+    })
+}
+
+fn terminal() -> Choice {
+    let does = "Its terminal asks it already. volee sends nothing, and holds it no more.";
+    choice("Answer it in its own terminal", does, Go::Terminal)
+}
+
+fn permission(item: &mut Item, card: &DecisionCard, held: bool) {
     item.kind = Kind::Permission;
     item.title = honest(&card.summary).replace('\n', " ");
-    item.ask = if runs {
-        "It wants to run a command.".to_owned()
+    item.ask = if card.tool_name == "Bash" {
+        "It wants to run this command:".to_owned()
     } else {
-        format!("It wants to use {}.", honest(&card.tool_name))
+        format!("It wants to use {}:", honest(&card.tool_name))
     };
     let why = card.tool_input.get("description").and_then(Value::as_str);
     item.why = honest(why.unwrap_or_default());
     item.command = Some(honest(&request_text(card)));
     item.effect = effect::of(card);
-    let at_once = if runs {
-        "The command runs at once, then it goes on."
-    } else {
-        "It does this at once, then it goes on."
-    };
     item.choices = vec![
-        choice("Allow, this time only", at_once, Go::Allow),
-        choice(
-            "Deny",
-            "Nothing runs. It is told no, and goes on without it.",
-            Go::Deny,
-        ),
+        choice("Allow, this time only", "", Go::Allow),
+        choice("Deny", "", Go::Deny),
     ];
     if let Some(rule) = card.suggestions.first() {
         item.choices.push(choice(
@@ -467,6 +764,9 @@ fn permission(item: &mut Item, card: &DecisionCard) {
             honest(&rule.label),
             Go::Always,
         ));
+    }
+    if held {
+        item.choices.push(terminal());
     }
 }
 

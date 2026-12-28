@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/asks/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                                                                                                 ✓ 1 to read   2 at work · 2 missions
+ ◇ 2 ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+╭─ RA║                                                                                                                                                                                            ║━━━━┓
+│ ▾ L║                                                                                                                                                                                            ║    ┃
+│▸  ◆║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│ ▾ M║                                                                                                                                                                                            ║    ┃
+│   ◆║                                                                                                                                                                                            ║    ┃
+│   ◆║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│ ▾ O║                                                                                                                                                                                            ║    ┃
+│   ●║                                                                                                                                                                                            ║    ┃
+│   ○║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                     ╭────────────────────────────────────────────────────────────────────────────────╮                                                     ║    ┃
+│    ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║    ┃
+│    ║                                ╔═ Your answer to web-checkout leaves ═════════════════════════════════════════════════════════════════════════════════════╗                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║     O>     web-checkout · worker of checkout                                                                             ║                                ║    ┃
+│    ║                                ║     WC     ◷ your answer leaves                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║  Your answer: “red”                                                                                                      ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║  ██████████████████████████████  leaves in 5 s   u undo                                                                  ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║   ↵ Next   api-orders  Bash: rm build/cache                                                                              ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║  ↵ go on   u undo   o its conversation   esc back to lead-shop                                                           ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                                ║    ┃
+╰─ ? ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║    ┃
+╭─ le║                                                     ╰────────────────────────────────────────────────────────────────────────────────╯                                                     ║    ┃
+│ ◉ 2║                                                      its terminal is smaller: its new size is on its way                                                                                   ║    ┃
+│ rep║                                                                                                                                                                                            ║    ┃
+│ bra║                                                                                                                                                                                            ║    ┃
+│ rol║                                                                                                                                                                                            ║    ┃
+│ mod║                                                                                                                                                                                            ║    ┃
+│ ctx║                                                                                                                                                                                            ║    ┃
+│ whe║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+  FOR YOU   keys answer here, none goes to lead-shop

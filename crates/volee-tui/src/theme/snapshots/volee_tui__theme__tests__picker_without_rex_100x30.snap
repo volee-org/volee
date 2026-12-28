@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 100, 30))"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-──────────────────────╔═ theme ══════════════════════════════════════════════╗──────────────────────
-╭─ RAIL ──────────────║                                                      ║━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────║  ▸ Follow the terminal                               ║                     ┃
-│   ◆ lead-shop       ║    Classic                                           ║◉ 1 waits       38%  ┃
-│                     ║    Catppuccin Latte                                  ║● working       38%  ┃
-│ ▾ MISSIONS ─────────║    Catppuccin Frappé                                 ║◉ 1 waits       38%  ┃
-│   ◆ auth-refactor   ║    Catppuccin Macchiato                              ║◉ permission    38%  ┃
-│   ◆ checkout        ║    Catppuccin Mocha                                  ║           ● 2 min   ┃
-│                     ║    Tokyo Night                                       ║           ● 4 min   ┃
-│ ▾ ON THEIR OWN ─────║    Tokyo Night Light                                 ║           ● 5 min   ┃
-│   ● nightly-deps    ║    Gruvbox Dark                                      ║           ● 30 min  ┃
-│   ○ try-ratatui     ║    Gruvbox Light                                     ║           ✓ 3 min   ┃
-│                     ║    Nord                                              ║✓ finished      38%  ┃
-│                     ║    Dracula                                           ║● working       22%  ┃
-│                     ║    Rex themes · Rex.app not found                    ║                     ┃
-│                     ║                                                      ║                     ┃
-│                     ║  b  background: the terminal's · b if the text is    ║                     ┃
-│                     ║  hard to read                                        ║                     ┃
-│                     ║  theme "rex": Rex not found, following the terminal  ║                     ┃
-╰─ ? keys ────────────║  config.lua sets theme = "rex": it wins, ↵ will not  ║━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orde║  keep yours.                                         ║──────────── 12 min ─╮
-│ Bash  pytest tests/o║                                                      ║                     │
-│       Run the order ║  ↑↓ look   ↵ keep   esc back                         ║                     │
-│ y allow once  n deny║                                                      ║                     │
-│ repo shop-api · bran╚══════════════════════════════════════════════════════╝                     │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  THEME   api-orders                                                             ↵ keep   esc back
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ──────────────╔═ theme ══════════════════════════════════════════════╗3  to read 1  / ━━━━━┓
+│ ▾ LEADS ────────────║                                                      ║                     ┃
+│   ◆ lead-shop       ║  ▸ Follow the terminal                               ║◉ 1 waits       38%  ┃
+│                     ║    Classic                                           ║● working       38%  ┃
+│ ▾ MISSIONS ─────────║    Catppuccin Latte                                  ║◉ 1 waits       38%  ┃
+│   ◆ auth-refactor   ║    Catppuccin Frappé                                 ║◉ permission    38%  ┃
+│   ◆ checkout        ║    Catppuccin Macchiato                              ║           ● 2 min   ┃
+│                     ║    Catppuccin Mocha                                  ║           ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────║    Tokyo Night                                       ║           ● 5 min   ┃
+│   ● nightly-deps    ║    Tokyo Night Light                                 ║           ● 30 min  ┃
+│   ○ try-ratatui     ║    Gruvbox Dark                                      ║           ✓ 3 min   ┃
+│                     ║    Gruvbox Light                                     ║✓ finished      38%  ┃
+│                     ║    Nord                                              ║● working       22%  ┃
+╰─ ? keys ────────────║    Dracula                                           ║                     ┃
+╭─ api-orders ────────║    Rex themes · Rex.app not found                    ║                     ┃
+│ ◉ permission · 12 mi║                                                      ║                     ┃
+│ Bash  pytest        ║  b  background: the terminal's · b if the text is    ║                     ┃
+│ tests/orders -q     ║  hard to read                                        ║                     ┃
+│ Run the order tests ║  theme "rex": Rex not found, following the terminal  ║                     ┃
+│ repo     shop-api   ║  config.lua sets theme = "rex": it wins, ↵ will not  ║                     ┃
+│ branch   feat/orders║  keep yours.                                         ║                     ┃
+│ changes  +212 −18 ↑3║                                                      ║                     ┃
+│ mission  checkout   ║  ↑↓ look   ↵ keep   esc back                         ║                     ┃
+│ role     worker     ║                                                      ║                     ┃
+│ model    Opus 5.5   ╚══════════════════════════════════════════════════════╝                     ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ THEME   ↵ keep   esc back

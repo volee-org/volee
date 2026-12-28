@@ -138,6 +138,26 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
             agent.parent = parent;
         }
     }
+    // Who was linked to a mission since it was opened leads those launched there.
+    for card in missions.iter_mut().filter(|m| m.closed_on.is_none()) {
+        let linked = crate::missions::linked_coordinator(agents, &card.name);
+        let Some(id) = linked.map(|agent| agent.session_id.clone()) else {
+            continue;
+        };
+        card.no_session = false;
+        // Linked under nobody, it is under who asked for the mission.
+        let lead = card
+            .parent
+            .as_deref()
+            .and_then(|lead| lead_of(lead, agents));
+        for agent in agents.iter_mut() {
+            if agent.session_id == id {
+                agent.parent = agent.parent.take().or_else(|| lead.clone());
+            } else if agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) {
+                agent.parent = Some(id.clone());
+            }
+        }
+    }
     // The launch alone said that it is in no mission.
     for agent in agents.iter_mut() {
         agent.before_missions = agent.outside_missions();

@@ -19,6 +19,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
+use volee_live::Colours;
 use volee_proto::plumage::Hue;
 
 pub use settings::Background;
@@ -389,6 +390,8 @@ pub struct Look {
     pub background: Background,
     /// What the terminal said of its own background.
     pub terminal: Appearance,
+    /// The colors it said, when it did.
+    pub told: Option<Colours>,
     /// Whether the terminal is told to show no color (`NO_COLOR`).
     pub colorless: bool,
 }
@@ -401,6 +404,7 @@ impl Default for Look {
             config: None,
             background: Background::default(),
             terminal: Appearance::default(),
+            told: None,
             colorless: false,
         }
     }
@@ -424,6 +428,7 @@ impl Look {
             config,
             background: saved.background,
             terminal,
+            told: None,
             colorless: false,
         }
     }
@@ -450,6 +455,28 @@ impl Look {
             all(&[])[0].palette(self.terminal)
         } else {
             self.palette()
+        }
+    }
+
+    /// The text and the ground another program's screen is drawn with where it chooses
+    /// none: the terminal's own, and the theme's for a `themed` one while the theme
+    /// paints its ground.
+    pub(crate) fn colours(&self, themed: bool) -> Colours {
+        let palette = if themed && self.painted() {
+            self.palette()
+        } else if let Some(told) = self.told {
+            return told;
+        } else {
+            // Close to the terminal's: it did not say.
+            self.on_terminal()
+        };
+        let bytes = |color| match color {
+            Color::Rgb(r, g, b) => Some((r, g, b)),
+            _ => None,
+        };
+        match (bytes(palette.text), bytes(palette.base)) {
+            (Some(text), Some(ground)) => Colours { text, ground },
+            _ => Colours::default(),
         }
     }
 
@@ -529,17 +556,26 @@ impl Look {
 }
 
 /// Asks the terminal whether its background is dark (OSC 11, then
-/// `COLORFGBG`, then dark). Call it before the terminal is read for keys.
-pub fn detect(colorfgbg: Option<&str>) -> Appearance {
+/// `COLORFGBG`, then dark), and its text and its ground when it says them. Call it
+/// before the terminal is read for keys.
+pub fn detect(colorfgbg: Option<&str>) -> (Appearance, Option<Colours>) {
     let mut options = terminal_colorsaurus::QueryOptions::default();
     // A terminal that does not know the question still answers at once the
-    // one sent with it; this bounds a slow link.
-    options.timeout = Duration::from_millis(200);
-    match terminal_colorsaurus::theme_mode(options) {
-        Ok(terminal_colorsaurus::ThemeMode::Light) => Appearance::Light,
-        Ok(terminal_colorsaurus::ThemeMode::Dark) => Appearance::Dark,
-        Err(_) => from_colorfgbg(colorfgbg),
-    }
+    // one sent with it; this bounds a slow link. An answer that comes later is read as
+    // keys, so a loaded machine gets time.
+    options.timeout = Duration::from_secs(1);
+    let Ok(said) = terminal_colorsaurus::color_palette(options) else {
+        return (from_colorfgbg(colorfgbg), None);
+    };
+    let appearance = match said.theme_mode() {
+        terminal_colorsaurus::ThemeMode::Light => Appearance::Light,
+        terminal_colorsaurus::ThemeMode::Dark => Appearance::Dark,
+    };
+    let colours = Colours {
+        text: said.foreground.scale_to_8bit(),
+        ground: said.background.scale_to_8bit(),
+    };
+    (appearance, Some(colours))
 }
 
 /// `COLORFGBG` is `fg;bg` in ANSI numbers; 7 and 15 are the light

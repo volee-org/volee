@@ -4,7 +4,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::AgentState;
 use volee_proto::ui::{MissionCard, Place, Snapshot};
 
-use crate::app::{App, CLOSED, Left, Section, View, Zone};
+use crate::app::{App, CLOSED, Left, Section, Zone};
+use crate::drawer::Shape;
 use crate::screen_tests::{app, screen};
 
 const LEFT: &str = "web-checkout";
@@ -74,7 +75,7 @@ fn a_stopped_worker_is_folded_under_the_mission_that_left_it() {
     let tree = crate::tree::roots(&app);
     assert!(tree.iter().all(|a| a.session_id != LEFT), "{tree:?}");
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        app.view = View::All;
+        app.put_shape(Shape::List);
         let shown = screen(&mut app, width, height);
         assert!(!shown.contains(LEFT), "{shown}");
         insta::assert_snapshot!(format!("left_folded_{width}x{height}"), shown);
@@ -85,7 +86,7 @@ fn a_stopped_worker_is_folded_under_the_mission_that_left_it() {
 fn it_is_found_again_by_the_line_the_keys_and_the_filter() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let mut app = with(|_| {});
-        app.view = View::All;
+        app.put_shape(Shape::List);
         screen(&mut app, width, height);
         app.selected = Some(CLOSED.to_owned());
         press(&mut app, &[KeyCode::Enter]);
@@ -125,9 +126,9 @@ fn the_tree_shows_all_that_one_mission_left() {
         s.agents.push(other);
     });
     app.selected = Some(LEFT.to_owned());
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("TREE · left by checkout"), "{shown}");
+    assert!(shown.contains("left by  the mission checkout"), "{shown}");
     assert_eq!(crate::tree::roots(&app).len(), 2);
     // By the name it was given since, in the Tree and where the closed ones are.
     for card in &mut app.snapshot.missions {
@@ -136,10 +137,10 @@ fn the_tree_shows_all_that_one_mission_left() {
         }
     }
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("TREE · left by faster-cart"), "{shown}");
+    assert!(shown.contains("left by  the mission faster-c"), "{shown}");
     app.selected = Some(CLOSED.to_owned());
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("faster-cart  "), "{shown}");
+    assert!(shown.contains(" faster-cart "), "{shown}");
 }
 
 #[test]
@@ -207,6 +208,15 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     let tree = crate::tree::rows(&app);
     let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
     assert_eq!(ids, ["boss", LEFT]);
+    // A filter that keeps the worker alone still shows it, with who is above it.
+    let name = worker(&mut app.snapshot).name.clone().unwrap();
+    app.filter = crate::sift::Filter::Word(name);
+    app.selected = Some(LEFT.to_owned());
+    let tree = crate::tree::rows(&app);
+    let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
+    assert_eq!(ids, ["boss", LEFT]);
+    assert_eq!(crate::tree::elsewhere(&app), 0);
+    app.filter = crate::sift::Filter::default();
     app.selected = Some("try-ratatui".to_owned());
     assert_eq!(all(&app).last().unwrap(), "CLOSED+2");
     assert!(
@@ -227,7 +237,7 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     app.selected = Some("boss".to_owned());
     assert!(app.closable().is_err());
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("▸ mission · checkout · finished"), "{shown}");
+    assert!(shown.contains("role     mission"), "{shown}");
     for branch in ["feat/checkout", "mission/other"] {
         let app = with(|s| coordinator(s, branch));
         assert!(
@@ -249,7 +259,7 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
     let mut app = with(of_a_lead);
     assert!(!own(&app));
     assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
-    app.view = View::All;
+    app.put_shape(Shape::List);
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         app.selected = Some("try-ratatui".to_owned());
         app.closed_open = false;
@@ -267,10 +277,10 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
     other.session_id = "web-other".to_owned();
     two.agents.push(other);
     app.take(two);
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     let shown = screen(&mut app, 190, 50);
-    let title = "TREE · left by lead-developer (gone)";
-    assert!(shown.contains(title), "{shown}");
+    let left = "left by  the former lead";
+    assert!(shown.contains(left), "{shown}");
     // Alone, without any closed mission.
     app.take({
         let mut snapshot = closed();
@@ -304,7 +314,7 @@ fn a_lead_at_work_does_not_hold_what_a_closed_mission_left() {
     let under = crate::tree::children(&app, lead);
     assert!(under.iter().all(|a| a.session_id != LEFT));
     app.selected = Some("lead-shop".to_owned());
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     assert!(!screen(&mut app, 190, 50).contains(LEFT));
     app.selected = Some(LEFT.to_owned());
     assert_eq!(crate::tree::roots(&app)[0].session_id, LEFT);
@@ -340,6 +350,9 @@ fn work_to_read_still_waits_for_the_person() {
     let (_, finished) = app.column();
     assert!(finished.iter().any(|a| a.session_id == LEFT));
     assert!(!own(&app));
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("1 to read"), "{shown}");
+    press(&mut app, &[KeyCode::Char('M')]);
     assert!(screen(&mut app, 190, 50).contains(LEFT));
 }
 
@@ -448,7 +461,7 @@ fn who_went_on_with_the_work_is_said_with_how_it_is_known() {
     let shown = |change: &dyn Fn(&mut volee_proto::ui::UiAgent)| {
         let mut app = with(|snapshot| change(worker(snapshot)));
         app.selected = Some(LEFT.to_owned());
-        app.view = View::All;
+        app.put_shape(Shape::List);
         screen(&mut app, 100, 30);
         press(&mut app, &[KeyCode::Char('o')]);
         screen(&mut app, 100, 30)
@@ -689,7 +702,7 @@ fn a_former_lead_is_found_by_its_name_and_counted_whole() {
     let mut app = app();
     app.take(snapshot);
     app.selected = Some(CLOSED.to_owned());
-    app.view = View::All;
+    app.put_shape(Shape::List);
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains("CLOSED MISSIONS, FORMER LEADS"), "{shown}");

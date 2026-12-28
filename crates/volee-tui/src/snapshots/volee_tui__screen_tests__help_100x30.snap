@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for ╔═ keys ═════════════════════════════════════════════════════════════╗missions 2
-───────────────║  EVERYWHERE                                                        ║───────────────
-╭─ RAIL ───────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║━━━━━━━━━━━━━━┓
-│ ▾ LEADS ─────║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║              ┃
-│   ◆ lead-shop║    i            write to it here (? there: its own keys)           ║ts       38%  ┃
-│              ║    o  b         open: all volee knows of the agent; b: the birds   ║ng       38%  ┃
-│ ▾ MISSIONS ──║    1-5          Tree, All, Messages, Journal, Worktrees            ║ts       38%  ┃
-│   ◆ auth-refa║    tab esc      next zone, rail   ← →  fold, tabs of Messages      ║ssion    38%  ┃
-│   ◆ checkout ║    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ║    ● 2 min   ┃
-│              ║    mouse        drag: copy a text   ctrl+click: open an address    ║    ● 4 min   ┃
-│ ▾ ON THEIR OW║    w  L  A  x   write; link; resume the cut; not waiting for me    ║    ● 5 min   ┃
-│   ● nightly-d║    Z  P  z      ignore a project, list projects, take back         ║    ● 30 min  ┃
-│   ○ try-ratat║    space  ,     the menu: agents, git, interface; the settings     ║    ✓ 3 min   ┃
-│              ║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║hed      38%  ┃
-│              ║    ␣ a c        close the mission of the agent selected            ║ng       22%  ┃
-│              ║    ␣ a k        end the agent selected (asks first)                ║              ┃
-│              ║    ␣ u t        theme; u s: setup                                  ║              ┃
-│              ║    q  ctrl+c    quit (the daemon keeps running)                    ║              ┃
-│              ║  A PERMISSION OR A QUESTION                                        ║              ┃
-│              ║    o            read the whole of it, answer it                    ║              ┃
-╰─ ? keys ─────║    y a n        allow once, always, deny                           ║den · . show ━┛
-╭─ ▸ worker · a║    r t          deny with a reason, leave it to the terminal       ║───── 12 min ─╮
-│ Bash  pytest ║  FINISHED WORK                                                     ║              │
-│       Run the║    o d r        read it, open the diff, ask for a review           ║              │
-│ y allow once ║    f m R        ask for a fix, merge, set the risk                 ║              │
-│ repo shop-api║    e E          editor: the file, the worktree                     ║              │
-│ ↵ View    w W║  ↑↓ jk more keys   esc close                                       ║              │
-╰──────────────╚════════════════════════════════════════════════════════════════════╝──────────────╯
-  TREE   api-orders                                                                      esc close
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a ╔═ keys ═════════════════════════════════════════════════════════════╗
+╭─ RAIL ───────║  EVERYWHERE                                                        ║ead 1  / ━━━━━┓
+│ ▾ LEADS ─────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║              ┃
+│   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║ts       38%  ┃
+│              ║    i            write to it here (? there: its own keys)           ║ng       38%  ┃
+│ ▾ MISSIONS ──║    o  b         open: its request, work or card; b: the birds      ║ts       38%  ┃
+│   ◆ auth-refa║    M  J  W      Messages, Journal, Worktrees: open, close          ║ssion    38%  ┃
+│   ◆ checkout ║    n  N         who waits for you: the next, the one before        ║    ● 2 min   ┃
+│              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║    ● 4 min   ┃
+│ ▾ ON THEIR OW║    + - 0  . /   tree: closer, whole, auto; show ended; filter      ║    ● 5 min   ┃
+│   ● nightly-d║    mouse        drag: copy a text   ctrl+click: open an address    ║    ● 30 min  ┃
+│   ○ try-ratat║    w  L  A  x   write; link; resume the cut; not waiting for me    ║    ✓ 3 min   ┃
+│              ║    Z  P  z      ignore a project, list projects, take back         ║hed      38%  ┃
+│              ║    space  ,     the menu: agents, git, interface; the settings     ║ng       22%  ┃
+╰─ ? keys ─────║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║              ┃
+╭─ api-orders ─║    ␣ a c        close the mission of the agent selected            ║              ┃
+│ ◉ permission ║    ␣ a k        end the agent selected (asks first)                ║              ┃
+│ Bash  pytest ║    ␣ u t        theme; u s: setup                                  ║              ┃
+│ tests/orders ║    q  ctrl+c    quit (the daemon keeps running)                    ║              ┃
+│ Run the order║  A PERMISSION OR A QUESTION                                        ║              ┃
+│ repo     shop║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║              ┃
+│ branch   feat║    ↵  i         send what is chosen; answer in your own words      ║              ┃
+│ changes  +212║    u            take the last answer back, for 5 seconds           ║              ┃
+│ mission  chec║    ctrl-d -u    scroll what is long   h l  its questions           ║              ┃
+│ role     work║    e  x  c      an opinion: see it, set it aside; the context      ║              ┃
+│ model    Opus║  FINISHED WORK                                                     ║              ┃
+│ ctx      38% ║  ↑↓ jk more keys   esc close                                       ║              ┃
+╰ M answer  ↵ o╚════════════════════════════════════════════════════════════════════╝den · . show ━┛
+ KEYS   esc close

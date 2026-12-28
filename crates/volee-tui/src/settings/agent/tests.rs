@@ -411,6 +411,26 @@ fn how_it_looks() {
 }
 
 #[test]
+fn a_model_no_turn_said_is_the_one_its_card_says() {
+    let (mut app, session) = open(|tuning| {
+        tuning.settings[0] = Setting {
+            field: Field::Model,
+            value: None,
+            source: Source::Unknown,
+            fixed: None,
+        };
+    });
+    for (model, said) in [(Some("Haiku 4.5"), "Haiku 4.5"), (None, "unknown")] {
+        let mut agents = app.snapshot.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == session).unwrap();
+        agent.model = model.map(str::to_owned);
+        let text = screen(&mut app, 120, 40);
+        assert!(text.contains(said), "{text}");
+        assert_eq!(text.contains("unknown"), model.is_none(), "{text}");
+    }
+}
+
+#[test]
 fn its_mission_is_called_as_the_person_renamed_it() {
     let (mut app, _) = open(|_| {});
     let mut next = snapshot();

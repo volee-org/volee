@@ -168,6 +168,18 @@ pub(crate) fn alone(buffer: &mut Buffer, area: Rect, width: u16, height: u16, ti
     boxed(buffer, middle(area, width, height), title, Frame::Focused)
 }
 
+/// Where the keys end in `j k choose`: after the first word, and after the words of
+/// one sign that follow it, as long as something says what they do.
+fn keys_end(one: &str) -> usize {
+    let mut end = one.find(' ').unwrap_or(one.len());
+    while let Some((next, _)) = one.get(end + 1..).and_then(|rest| rest.split_once(' '))
+        && next.chars().count() == 1
+    {
+        end += 1 + next.len();
+    }
+    end
+}
+
 /// Writes the keys of a window, `y remove   esc cancel`: each key stands out,
 /// what it does does not.
 pub(crate) fn keys(buffer: &mut Buffer, x: u16, y: u16, width: u16, keys: &str) {
@@ -179,7 +191,7 @@ pub(crate) fn keys(buffer: &mut Buffer, x: u16, y: u16, width: u16, keys: &str) 
         let (blank, words) = rest.split_at(gap);
         let one = words.find("  ").unwrap_or(words.len());
         let (one, after) = words.split_at(one);
-        let (key, does) = one.split_at(one.find(' ').unwrap_or(one.len()));
+        let (key, does) = one.split_at(keys_end(one));
         at = put(buffer, at, y, end - at, blank, Style::new());
         at = put(buffer, at, y, end - at, key, bold(theme::LAVENDER));
         at = put(buffer, at, y, end - at, does, fg(theme::DIM));
@@ -342,7 +354,7 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
 fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     let (head, text) = (bold(theme::MAUVE), fg(theme::TEXT));
     let asks = format!(
-        "  {:<12} what waits for you, while its badge shows",
+        "  {:<12} what waits for you, an opinion too, while shown",
         app.asks_opener()
     );
     let lines: Vec<(String, Style)> = [
@@ -352,6 +364,10 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  p  ⇧↵        go to it in your multiplexer", text),
         ("  m            the whole message of the bubble", text),
         (asks.as_str(), text),
+        (
+            "  u            take the last answer back, for 5 seconds",
+            text,
+        ),
         (
             "  f            feathers: swallow, pompon, nightingale",
             text,
@@ -365,7 +381,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  ,            the settings of volee", text),
-        ("  b  q  esc    back to the views", text),
+        ("  b  q  esc    back to what was there", text),
         ("THE FILM", head),
         ("  space  0     pause, from the start", text),
         ("  ←  →         the moment before, the next one", text),
@@ -406,7 +422,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
     let lines = vec![
         title("NORMAL: THE KEYS ARE VOLEE'S"),
         key("i", "write to the agent (INSERT)"),
-        key("j k  ↓ ↑", "move in what it wrote before, line by line"),
+        key("j k  ↓ ↑", "scroll back in what it wrote, line by line"),
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
@@ -415,8 +431,9 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("f", "the whole screen, or a window: it is remembered"),
         key("q  esc", "close: the agent goes on"),
         title("INSERT: EVERY KEY GOES TO THE AGENT"),
-        key(&back, "back to NORMAL; once more: close"),
-        key("esc ctrl+c", "the agent's, as in its own terminal"),
+        key(&back, "stop writing (NORMAL); again: close"),
+        key("esc", "no way out: the agent's, it interrupts its turn"),
+        key("ctrl+c", "the agent's too, as in its own terminal"),
         title("IN BOTH"),
         key("wheel", "move in what it wrote before"),
         key("mouse", "drag: copy a text   ctrl+click: open an address"),
@@ -459,19 +476,23 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  o  b         open: all volee knows of the agent; b: the birds",
+            "  o  b         open: its request, work or card; b: the birds",
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  M  J  W      Messages, Journal, Worktrees: open, close",
             text,
         ),
         (
-            "  tab esc      next zone, rail   ← →  fold, tabs of Messages",
+            "  n  N         who waits for you: the next, the one before",
             text,
         ),
         (
-            "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
+            "  v tab ← →    tree or list; the rail, other part; fold, unfold",
+            text,
+        ),
+        (
+            "  + - 0  . /   tree: closer, whole, auto; show ended; filter",
             text,
         ),
         (
@@ -496,10 +517,24 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         (theme_line.as_str(), text),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("A PERMISSION OR A QUESTION", head),
-        ("  o            read the whole of it, answer it", text),
-        ("  y a n        allow once, always, deny", text),
         (
-            "  r t          deny with a reason, leave it to the terminal",
+            "  ↑↓ 1-9       in Messages: choose an answer; space ticks",
+            text,
+        ),
+        (
+            "  ↵  i         send what is chosen; answer in your own words",
+            text,
+        ),
+        (
+            "  u            take the last answer back, for 5 seconds",
+            text,
+        ),
+        (
+            "  ctrl-d -u    scroll what is long   h l  its questions",
+            text,
+        ),
+        (
+            "  e  x  c      an opinion: see it, set it aside; the context",
             text,
         ),
         ("FINISHED WORK", head),
@@ -514,24 +549,24 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  s            Worktrees: set aside work nobody took", text),
+        (
+            "  z Z  p       Worktrees: free its builds, all; its setup",
+            text,
+        ),
         ("ACTIONS (+ on a mission)", head),
         (
             "  ↑↓  o  s     one action; its whole result; start it",
             text,
         ),
         (
-            "  n  v  1      one more; a version: its number, its release",
-            text,
-        ),
-        (
-            "  f F  p       Worktrees: free its builds, all; its setup",
+            "  a  V         one more, or the first; its version, its release",
             text,
         ),
     ]
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
-    let note = "No key decides in the first half second.";
+    let note = "What just came takes no key for a moment.";
     listed(buffer, area, "keys", scroll, note, lines);
 }
 

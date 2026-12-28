@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/shell_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   web-checkout ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  / ━━━━━━┓
+┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
+┃                                                                              ┃
+┃  ▾ ON THEIR OWN                                                              ┃
+┃      ◉ try-ratatui     permission   52 min  sandbox    ?                     ┃
+┃      ● nightly-deps    working      1 h     shop       38%                   ┃
+┃  ▾ ◆ lead-shop         2 wait       41 min  shop       38%                   ┃
+┃    ▾ ◆ checkout        2 wait       12 min  shop       38%                   ┃
+┃▸       ◉ api-orders    permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
+┃        ◉ web-checkout  permission   3 min   shop-web   22%   +96 −4 ↑1       ┃
+┃        ✓ docs-api      finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
+┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

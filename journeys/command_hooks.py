@@ -25,6 +25,7 @@ import subprocess
 import time
 import uuid
 
+import common as C
 import journey as J
 
 EVENTS = ["SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",
@@ -143,23 +144,24 @@ def run(j):
     held = j.prefix + "-held.txt"
     agent = j.agent("held", TOUCH.format(held), hooks=False, extra=("--settings", settings))
     ui = j.interface()
-    j.require("the permission shows as a card", ui.card("y allow once", "touch trials/" + held))
+    j.require("the permission shows in Messages",
+              C.request(ui, "touch trials/" + held, "1 Allow"), ui.screen())
     asked = time.time()
     time.sleep(HOLD_SECONDS)
     call = next((c for c in agent.tool_calls("Bash") if held in c["input"].get("command", "")),
                 None)
-    j.check("after {} s the card is still there, and the command has not run".format(HOLD_SECONDS),
-            ui.sees("y allow once", timeout=2) and call and call["result"] is None
+    j.check("after {} s the request is still there, and the command has not run".format(HOLD_SECONDS),
+            ui.sees("touch trials/" + held, "1 Allow", timeout=2) and call and call["result"] is None
             and not os.path.exists(os.path.join(j.sandbox.trials, held)))
-    ui.keys("y")
+    j.require("Allow is chosen, then sent", C.answer(ui, "1"), ui.screen())
     result = j.wait(lambda: next((c for c in agent.tool_calls("Bash")
                                   if held in c["input"].get("command", "")
                                   and c["result"] is not None), None), 30)
-    j.check("y allowed it after {:.0f} s: the transcript has the result, not a refusal"
+    j.check("it was allowed after {:.0f} s: the transcript has the result, not a refusal"
             .format(time.time() - asked), result and not result["error"],
             result and result["result"][:100])
     j.check("and the command ran", os.path.exists(os.path.join(j.sandbox.trials, held)))
-    ui.keys("q")
+    C.quits(ui)
 
     # c. No daemon.
     j.require("the daemon stops", j.stop_daemon())

@@ -15,7 +15,7 @@ use volee_proto::work::{Origin, Step, frozen};
 use super::rights::open_one;
 use super::under_way::{Launches, STARTS_MS};
 use super::{
-    add, asker, begin, is_only, is_open, is_taken, may_lead, new, next, opened_by, shown_by,
+    add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
 };
 use super::{put_back, record_of};
 use crate::delegation::{Caller, Doubt};
@@ -77,9 +77,10 @@ pub(crate) fn asked_again(
 fn is_the_same(store: &LaunchStore, known: &LaunchRecord, asked: &LaunchRecord) -> bool {
     let what = |l: &LaunchRecord| {
         let words = (l.name.clone(), l.task.clone(), l.options.clone());
-        (l.kind, l.session_id.clone(), l.cwd.clone(), words)
+        (l.kind, l.as_said().session_id, l.cwd.clone(), words)
     };
-    let heard = known.session_id.as_deref();
+    let said = known.as_said();
+    let heard = said.session_id.as_deref();
     what(known) == what(asked)
         && (asked.mission.is_none() || asked.mission == known.mission)
         && !heard.is_some_and(|session| store.was_heard(session))
@@ -103,7 +104,8 @@ fn cleared(
         return Ok(false);
     }
     if let Some(launch) = first {
-        let heard = launch.session_id.as_deref();
+        let said = launch.as_said();
+        let heard = said.session_id.as_deref();
         if next::agent_of(all.snapshot, launch).is_some()
             || heard.is_some_and(|session| store.was_heard(session))
             || all.why(launch)?.is_some()
@@ -311,6 +313,7 @@ pub(crate) fn joined<'a>(
     if release && !frozen(&mission.actions) {
         return Err("the release did not start: volee mission start starts it".to_owned());
     }
+    let led = led(mission, snapshot);
     // Whoever asked for something starts the first agent of the mission, and
     // only that: the one of who opened it may never have come.
     let opens = never_had_one(mission, launches)
@@ -320,7 +323,7 @@ pub(crate) fn joined<'a>(
                 && action.by == asker(snapshot, caller)
         });
     if !is_new && !opens {
-        may_lead(snapshot, caller, mission, release, STARTS).map_err(|why| {
+        may_lead(snapshot, caller, &led, release, STARTS).map_err(|why| {
             let script = if *caller == Caller::Unknown(Doubt::NoTerminal) {
                 ". A script with no terminal (cron, launchd) may open a mission, and adds nothing \
                  to one that is open"
@@ -332,7 +335,7 @@ pub(crate) fn joined<'a>(
             )
         })?;
     }
-    if mission.no_session && worker.parent != mission.parent {
+    if led.no_session && worker.parent != mission.parent {
         worker.launched_by = worker.parent.take();
         worker.parent.clone_from(&mission.parent);
     }
@@ -371,9 +374,10 @@ fn may_add(
 pub(crate) async fn told(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    record: LaunchRecord,
+    mut record: LaunchRecord,
 ) -> Result<bool, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::launches::from_client(&mut record, caller == Caller::Person);
     let store = crate::ui::launch_store(shared)?;
     let told = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);

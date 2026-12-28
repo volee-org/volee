@@ -7,6 +7,7 @@ The sandbox is reached by a link in a temporary folder; the path stays as typed.
 import os
 import tempfile
 
+import common as C
 import journey as J
 from common import to_field
 
@@ -17,7 +18,7 @@ def run(j):
     os.symlink(j.sandbox.path, link)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     ui.keys("Space", "a", "w")
     j.require("the dialog opens on what is wanted", ui.sees("new mission", "▸ what"))
     ui.type("Say what this repository is")

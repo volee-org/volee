@@ -159,8 +159,8 @@ the setup's first screen shows the mode it found). Then ask for something that
 needs a permission, such as running a shell command. In volee:
 
 - the agent appears within seconds, **working**, then waiting;
-- select it: the panel at the bottom shows the request. `y` allows it once,
-  `n` denies it, `o` reads all of it;
+- `M` opens Messages on its request: `1` chooses to allow it once, `2` to deny
+  it, `↵` sends your choice, and `u` takes it back for five seconds;
 - the agent goes on, and you did not touch its terminal. `↵` shows you its
   screen if you want to see.
 

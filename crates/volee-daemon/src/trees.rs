@@ -225,12 +225,22 @@ impl Bases {
     /// The sessions that worked on the branches led by `session`, the released
     /// ones too: they ran the tests of the mission, not its coordinator.
     pub(crate) fn crew(&self, session: &str) -> Vec<String> {
+        let crew = self.crew_of(session);
+        crew.filter_map(|(record, _)| record.session_id.clone())
+            .collect()
+    }
+
+    /// Where they work: one may go on there under another id.
+    pub(crate) fn crew_folders(&self, session: &str) -> Vec<PathBuf> {
+        let crew = self.crew_of(session);
+        crew.map(|(_, seat)| seat.folder.clone()).collect()
+    }
+
+    fn crew_of(&self, session: &str) -> impl Iterator<Item = &(LaunchRecord, Seat)> {
         let led = self.led_by(session);
         self.workers
             .iter()
-            .filter(|(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
-            .filter_map(|(record, _)| record.session_id.clone())
-            .collect()
+            .filter(move |(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
     }
 
     /// The place given to `session`, by its last launch.
@@ -621,7 +631,7 @@ pub(crate) async fn give_seat(
     let known = blocking(move || missions::asked_again(&store, &asked)).await?;
     if let Some(known) = known.map_err(DaemonError::Unavailable)? {
         copy_into(shared, &known, None).await?;
-        return Ok(known);
+        return Ok(known.as_said());
     }
     crate::ui::may_put_record(shared, peer, &record).await?;
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
@@ -629,6 +639,7 @@ pub(crate) async fn give_seat(
     (record.trees, record.seat, record.done_at) = (None, None, None);
     (record.taken_by, record.left_by) = (None, None);
     crate::launches::not_said(&mut record);
+    crate::launches::from_client(&mut record, caller == Caller::Person);
     let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);
@@ -702,7 +713,8 @@ pub(crate) async fn give_seat(
     .map_err(DaemonError::InvalidParams)?;
     crate::ui::launches_changed(shared);
     copy_into(shared, &given, made).await?;
-    Ok(given)
+    // Its client goes on with the session it chose, proven or not.
+    Ok(given.as_said())
 }
 
 /// Copies what `.worktreeinclude` names into the worktree of the mission, for
@@ -768,7 +780,7 @@ pub(crate) async fn tidied(shared: &Arc<Shared>, folder: PathBuf) -> Result<(), 
 }
 
 /// Whether the person, or a lead, linked `agent` to what it is.
-fn is_linked(agent: &UiAgent) -> bool {
+pub(crate) fn is_linked(agent: &UiAgent) -> bool {
     matches!(
         agent.role_source,
         Some(RoleSource::Linked | RoleSource::Proposed)
@@ -778,9 +790,13 @@ fn is_linked(agent: &UiAgent) -> bool {
 /// The open launches and, after them, that of each agent launched for something
 /// else and linked since as a worker of a mission: it counts as that worker,
 /// with the place its worktree has there. `snapshot` has the roles as they are
-/// recorded: what an agent says of itself links nothing.
+/// recorded: what an agent says of itself links nothing. Each mission is as it is led
+/// now ([`missions::led`]).
 pub(crate) fn with_links(launches: Vec<LaunchRecord>, snapshot: &Snapshot) -> Vec<LaunchRecord> {
     let mut all = launches;
+    for record in all.iter_mut().filter(|l| l.kind == Place::Mission) {
+        *record = missions::led(record, snapshot);
+    }
     let linked = snapshot
         .agents
         .iter()
@@ -924,6 +940,53 @@ pub(crate) fn launch_of<'a>(
     // Another launch that names the session takes no place from it.
     let mut placed = launches.iter().rev().filter(|record| record.seat.is_some());
     placed.find(is).or_else(|| launches.iter().rev().find(is))
+}
+
+/// The launch `session` works by: [`launch_of`], when it is a worker's. One that was
+/// linked since as the coordinator of its mission still does what it was launched for.
+pub(crate) fn work_of<'a>(
+    launches: &'a [LaunchRecord],
+    snapshot: &Snapshot,
+    session: &str,
+) -> Option<&'a LaunchRecord> {
+    let works = |record: &&LaunchRecord| record.kind == Place::Worker;
+    let coordinates = || {
+        let mut agents = snapshot.agents.iter();
+        let agent = agents.find(|agent| agent.session_id == session)?;
+        launches.iter().rev().filter(works).find(|record| {
+            agent.place == Place::Mission
+                && record.mission.is_some()
+                && record.mission == agent.mission
+                && record.session_id.as_deref() == Some(session)
+        })
+    };
+    launch_of(launches, snapshot, session)
+        .filter(works)
+        .or_else(coordinates)
+}
+
+/// Why the coordinator of a mission does not deliver from a worktree of its own
+/// (ADR 0050), though it was launched as the worker of `record`. What it left there has
+/// a way out, which it is told.
+fn delivers(record: &LaunchRecord, snapshot: &Snapshot, session: &str) -> Result<(), String> {
+    let mut agents = snapshot.agents.iter();
+    let coordinates = agents.find(|a| a.session_id == session && a.place == Place::Mission);
+    let seat = record.seat.as_ref().filter(|seat| seat.own);
+    let (Some(agent), Some(seat)) = (coordinates, seat) else {
+        return Ok(());
+    };
+    let refused = "refused: only a worker of a mission delivers, and you coordinate this one";
+    if crate::release::undelivered(&GitCli::new(), seat, false).is_ok() {
+        return Err(refused.to_owned());
+    }
+    let who = missions::called(agent, &snapshot.agents);
+    let mission = volee_mux::shell::quote(record.mission.as_deref().unwrap_or_default());
+    Err(format!(
+        "{refused}. What you did in your worktree is not all in {}. For that, the person, or the \
+         lead above, makes you a worker again: `volee link {who} worker --mission {mission}`. \
+         Commit, deliver, then they link you back: `volee link {who} mission {mission}`",
+        seat.branch
+    ))
 }
 
 /// A delivery that moved the branch.
@@ -1089,9 +1152,10 @@ pub(crate) async fn deliver(
     let done = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = with_caller(store.open()?, &snapshot, &session);
-        let record = launch_of(&launches, &snapshot, &session)
-            .filter(|record| record.kind == Place::Worker && record.mission.is_some())
+        let record = work_of(&launches, &snapshot, &session)
+            .filter(|record| record.mission.is_some())
             .ok_or("refused: only a worker of a mission delivers")?;
+        delivers(record, &snapshot, &session)?;
         let moved = deliver_from(&GitCli::new(), record, &launches)?;
         Ok::<_, String>((record.clone(), moved))
     })

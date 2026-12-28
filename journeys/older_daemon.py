@@ -14,6 +14,7 @@ it knows every method, so what an older one does not know is not checked, and th
 """
 import os
 
+import common as C
 import journey as J
 from common import REST, listed, state
 from resume import running
@@ -96,7 +97,7 @@ def run(j):
     done = j.volee("resume")
     j.check("and volee resume can say that nobody was cut", done.returncode == 0
             and "no agent was cut" in done.stdout, done.stdout + done.stderr)
-    ui.keys("q")
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
