@@ -940,9 +940,9 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     assert!(card.contains("merged → main e632641"), "{card}");
     press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('v')]);
+    // A narrow list keeps the word, in the state: where it went is on the card.
     let narrow = screen(&mut app, 80, 24);
-    assert!(narrow.contains("merged → main"), "{narrow}");
-    assert!(!narrow.contains("merged → mai…"), "{narrow}");
+    assert!(narrow.contains("✓ merged "), "{narrow}");
 }
 
 #[test]

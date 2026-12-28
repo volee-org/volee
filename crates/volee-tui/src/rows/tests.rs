@@ -90,8 +90,7 @@ fn left_folds_then_goes_up_and_right_unfolds() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains("checkout +3 ◉1"), "{shown}");
-        let words = shown.contains("1 under it waits for you");
-        assert_eq!(words, width > 80, "{shown}");
+        assert!(shown.contains("1 under it waits for you"), "{shown}");
     }
     key(&mut app, KeyCode::Left);
     key(&mut app, KeyCode::Left);
@@ -323,7 +322,13 @@ fn a_name_is_the_last_thing_a_narrow_screen_drops() {
             }
             app.selected = Some("lead-shop".to_owned());
             let shown = screen(&mut app, width, 40);
-            for name in ["lead-shop", "mission-b", "invoic", "typo-t"] {
+            // The list cuts a name in its middle, and keeps its state whole.
+            let mission = if view == "list" {
+                "missio"
+            } else {
+                "mission-b"
+            };
+            for name in ["lead-shop", mission, "invoic", "typo-t"] {
                 assert!(shown.contains(name), "{width} {view} {name}\n{shown}");
             }
             // Nothing is written over the border.
@@ -740,7 +745,10 @@ fn a_question_for_the_agent_above_does_not_wait_for_the_person() {
     app.kept.folded.insert("checkout".to_owned());
     let rows = all(&app);
     let mission = rows.iter().find(|row| row.id == "checkout").unwrap();
-    assert_eq!((mission.hidden, mission.waiting, mission.opinions), (3, 1, 1));
+    assert_eq!(
+        (mission.hidden, mission.waiting, mission.opinions),
+        (3, 1, 1)
+    );
 }
 
 /// The list and the panel on the left say the same of who wants the person first.
@@ -823,7 +831,10 @@ fn a_fold_a_filter_and_an_order_go_together() {
     for sort in Sort::ALL {
         app.kept.sort = sort;
         let rows = read(&app);
-        assert!(rows.contains(&"  mission-billing +3".to_owned()), "{rows:?}");
+        assert!(
+            rows.contains(&"  mission-billing +3".to_owned()),
+            "{rows:?}"
+        );
         app.filter = "shop-web".into();
         app.selected = Some("results-page".to_owned());
         let rows = read(&app);
@@ -846,15 +857,26 @@ fn left_under_a_filter_goes_to_a_parent_never_to_a_cousin() {
     let mut machine = snapshot();
     set(&mut machine, "auth-refactor", "zz-auth", 90);
     set(&mut machine, "docs-api", "zz-docs", 3);
+    // The filter moves no row: who waits is the first one without it too.
+    machine.decisions.clear();
     for agent in &mut machine.agents {
-        if agent.session_id == "auth-refactor" {
-            let request = InputRequest::Question;
-            agent.state = Some(AgentState::NeedsInput { request });
+        match agent.session_id.as_str() {
+            "auth-refactor" => {
+                let request = InputRequest::Question;
+                agent.state = Some(AgentState::NeedsInput { request });
+            }
+            "api-orders" => agent.state = Some(AgentState::Working),
+            _ => {}
         }
     }
     let mut app = on("docs-api", machine.clone());
     app.filter = "zz-".into();
-    let rows = ["lead-shop?", "  auth-refactor", "  checkout?", "    docs-api"];
+    let rows = [
+        "lead-shop?",
+        "  auth-refactor",
+        "  checkout?",
+        "    docs-api",
+    ];
     assert_eq!(read(&app), rows);
     key(&mut app, KeyCode::Left);
     assert_eq!(app.selected.as_deref(), Some("docs-api"));

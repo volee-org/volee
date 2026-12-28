@@ -401,7 +401,14 @@ impl<'a> Name<'a> {
         let left = room.saturating_sub(guide + taken);
         let faint = fg(theme::FAINT);
         let end = x + width.saturating_sub(1);
-        let mut at = put(buffer, x, y, columns(guide), &ending(self.guide, guide), faint);
+        let mut at = put(
+            buffer,
+            x,
+            y,
+            columns(guide),
+            &ending(self.guide, guide),
+            faint,
+        );
         let folds = at;
         let hue = if self.mark == "─ " {
             faint
@@ -444,6 +451,9 @@ fn ending(guide: &str, width: usize) -> String {
 /// its end tell it apart from the others. No character is cut in two, whatever
 /// number of columns the terminal gives it.
 fn middle(text: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
     let clean: String = text
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
@@ -462,7 +472,11 @@ fn middle(text: &str, width: usize) -> String {
         }
     };
     let head: String = clean.graphemes(true).take_while(within(start)).collect();
-    let tail: Vec<&str> = clean.graphemes(true).rev().take_while(within(end)).collect();
+    let tail: Vec<&str> = clean
+        .graphemes(true)
+        .rev()
+        .take_while(within(end))
+        .collect();
     let tail: String = tail.into_iter().rev().collect();
     format!("{head}…{tail}")
 }
@@ -539,11 +553,32 @@ struct Clicks {
 fn titles(buffer: &mut Buffer, left: u16, y: u16, columns: &Columns) {
     let style = bold(theme::MAUVE);
     let mut x = left;
-    put(buffer, x + 2, y, columns.name.saturating_sub(3), "NAME", style);
+    put(
+        buffer,
+        x + 2,
+        y,
+        columns.name.saturating_sub(3),
+        "NAME",
+        style,
+    );
     x += columns.name;
-    put(buffer, x, y, columns.state.saturating_sub(1), "STATE", style);
+    put(
+        buffer,
+        x,
+        y,
+        columns.state.saturating_sub(1),
+        "STATE",
+        style,
+    );
     x += columns.state;
-    put(buffer, x, y, columns.since.saturating_sub(1), "SINCE", style);
+    put(
+        buffer,
+        x,
+        y,
+        columns.since.saturating_sub(1),
+        "SINCE",
+        style,
+    );
     x += columns.since;
     for (column, width) in &columns.more {
         put(buffer, x, y, width.saturating_sub(1), column.title(), style);
@@ -620,8 +655,9 @@ fn row(
         put(buffer, x, y, end - x, &words, style);
         folds
     };
-    // A parent shown for the filter is not one of its matches.
-    if !item.context {
+    // The keys pass over a parent kept for who the filter shows; a click chooses it,
+    // as in the tree. A heading is nobody then.
+    if agent.is_some() || !item.context {
         let whole = Rect::new(inside.x, y, inside.width, 1);
         clicks.rows.push((whole, item.id.clone()));
     }
@@ -754,7 +790,14 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
         for (y, line) in (inside.y + 1..).zip(shown) {
             match &line.shows {
                 Shows::Row(item) => {
-                    row(app, buffer, (inside, y), (line, item), &columns, &mut clicks);
+                    row(
+                        app,
+                        buffer,
+                        (inside, y),
+                        (line, item),
+                        &columns,
+                        &mut clicks,
+                    );
                 }
                 Shows::Run { of, drone, nth } => {
                     run(app, buffer, (inside, y), line, (drone, *nth), &columns);
@@ -805,7 +848,14 @@ fn bare_edges(buffer: &mut Buffer, area: Rect, left: u16, more: (bool, bool), ou
         put(buffer, area.right() - 5, area.y, 3, " ▴ ", style);
     }
     if more.1 && out.below.agents == 0 && area.width > left + 6 {
-        put(buffer, area.x + left + 2, area.bottom() - 1, 3, " ▾ ", style);
+        put(
+            buffer,
+            area.x + left + 2,
+            area.bottom() - 1,
+            3,
+            " ▾ ",
+            style,
+        );
     }
 }
 

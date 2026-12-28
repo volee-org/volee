@@ -440,7 +440,7 @@ impl App {
             Do::Sort => match (self.shape, self.drawer()) {
                 (Shape::Tree, _) => no("Only the list sorts: v turns the tree into it."),
                 // Behind a window, the rows would move unseen.
-                (Shape::List, None) if self.act.mode == crate::act::Mode::None => Ok(()),
+                (Shape::List, None) if self.act.mode == Mode::None => Ok(()),
                 (Shape::List, _) => no("The list sorts, not this window: esc goes back."),
             },
         }

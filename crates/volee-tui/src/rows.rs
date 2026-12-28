@@ -254,7 +254,11 @@ impl<'a> Walk<'a> {
             hidden: hidden.agents,
             waiting: hidden.waiting,
             opinions: hidden.opinions,
-            runs: if folded && hidden.agents == 0 { runs } else { 0 },
+            runs: if folded && hidden.agents == 0 {
+                runs
+            } else {
+                0
+            },
             context: !self.app.shown(agent),
         });
         if folded {

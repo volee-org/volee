@@ -85,8 +85,7 @@ fn deep() -> Snapshot {
         let mut agent = model.clone();
         agent.session_id = format!("deep-{at}");
         agent.name = Some((*name).to_owned());
-        agent.parent = Some(above);
-        above.clone_from(&agent.session_id);
+        agent.parent = Some(std::mem::replace(&mut above, agent.session_id.clone()));
         machine.agents.push(agent);
     }
     machine
@@ -110,10 +109,20 @@ fn every_column_is_at_the_same_place_at_every_depth_and_width() {
         for agent in &agents {
             let y = row_of(&app, &agent.session_id);
             let sign = glyph(&app, app.status(agent));
-            assert_eq!(buffer[(state, y)].symbol(), sign, "{width}\n{}", whole(&buffer));
+            assert_eq!(
+                buffer[(state, y)].symbol(),
+                sign,
+                "{width}\n{}",
+                whole(&buffer)
+            );
             // A column never runs into the next one.
             for x in [state, since].iter().chain(&more) {
-                assert_eq!(buffer[(x - 1, y)].symbol(), " ", "{width} {x}\n{}", whole(&buffer));
+                assert_eq!(
+                    buffer[(x - 1, y)].symbol(),
+                    " ",
+                    "{width} {x}\n{}",
+                    whole(&buffer)
+                );
             }
             let age = super::since(&app, agent);
             let text: String = line(&buffer, y);
@@ -246,7 +255,11 @@ fn the_opinion_is_beside_the_state_never_in_its_place() {
         let buffer = drawn(&mut app, width, height);
         let text = line(&buffer, row_of(&app, "web-checkout"));
         assert!(text.contains("● working ◐ "), "{text}");
-        assert_eq!(text.contains("◐ The wording of the page"), width > 80, "{text}");
+        assert_eq!(
+            text.contains("◐ The wording of the page"),
+            width > 80,
+            "{text}"
+        );
         // What blocks it is said first, and its opinion is still there.
         let text = line(&buffer, row_of(&app, "api-orders"));
         assert!(text.contains("◉ permission ◐ "), "{text}");
@@ -254,25 +267,51 @@ fn the_opinion_is_beside_the_state_never_in_its_place() {
     }
 }
 
+fn click(app: &mut App, column: u16, row: u16) {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let down = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+    app.pressed(down);
+    app.mouse(down);
+}
+
+/// It is there for one under it, and is an agent as the others: what can be done with
+/// it is done from the list too.
+#[test]
+fn a_click_chooses_a_parent_the_filter_keeps() {
+    for id in ["lead-shop", "checkout"] {
+        let mut app = on("docs-api", snapshot());
+        app.filter = "docs-api".into();
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 200, 56));
+        crate::draw::draw(&mut app, &mut buffer);
+        let agent = app.agent(id).unwrap();
+        assert!(app.stands(agent) && !app.shown(agent));
+        let on_it = app.hits.iter().find(|(_, hit)| hit == id).unwrap().0;
+        click(&mut app, on_it.right() - 2, on_it.y);
+        assert_eq!(app.selected.as_deref(), Some(id));
+        // The next picture keeps it.
+        crate::draw::draw(&mut app, &mut buffer);
+        assert_eq!(app.selected.as_deref(), Some(id));
+        assert!(app.can(Do::Link).is_ok());
+    }
+}
+
 #[test]
 fn a_click_on_the_sign_folds_and_a_click_elsewhere_selects() {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
-    let click = |app: &mut App, column: u16, row: u16| {
-        let down = MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        };
-        app.pressed(down);
-        app.mouse(down);
-    };
     let mut app = on("lead-shop", snapshot());
     let mut buffer = Buffer::empty(Rect::new(0, 0, 200, 56));
     crate::draw::draw(&mut app, &mut buffer);
     let sign = |app: &App, id: &str| {
         let wanted = |press: &Press| matches!(press, Press::Fold(on) if on == id);
-        app.presses.iter().find(|(_, press)| wanted(press)).unwrap().0
+        app.presses
+            .iter()
+            .find(|(_, press)| wanted(press))
+            .unwrap()
+            .0
     };
     let on_it = sign(&app, "checkout");
     assert_eq!(buffer[(on_it.x, on_it.y)].symbol(), "▾");
@@ -282,7 +321,11 @@ fn a_click_on_the_sign_folds_and_a_click_elsewhere_selects() {
     app.selected = Some("docs-api".to_owned());
     click(&mut app, on_it.x, on_it.y);
     assert!(app.kept.folded.contains("checkout"));
-    assert_eq!(app.selected.as_deref(), Some("checkout"), "never out of sight");
+    assert_eq!(
+        app.selected.as_deref(),
+        Some("checkout"),
+        "never out of sight"
+    );
     crate::draw::draw(&mut app, &mut buffer);
     let on_it = sign(&app, "checkout");
     assert_eq!(buffer[(on_it.x, on_it.y)].symbol(), "▸");
@@ -323,7 +366,10 @@ fn what_is_out_of_sight_is_said_on_the_frame_and_the_selection_is_not() {
             let buffer = drawn(&mut app, width, 10);
             let shown = whole(&buffer);
             row_of(&app, &id);
-            let mut ids: Vec<&String> = app.hits.iter().map(|(_, id)| id).collect();
+            // What an agent runs is no agent, and is seen without it.
+            let runs = |y: u16| line(&buffer, y).contains(" runs ");
+            let own = app.hits.iter().filter(|(at, _)| !runs(at.y));
+            let mut ids: Vec<&String> = own.map(|(_, id)| id).collect();
             ids.retain(|id| app.agent(id).is_some());
             ids.sort();
             ids.dedup();
@@ -334,8 +380,12 @@ fn what_is_out_of_sight_is_said_on_the_frame_and_the_selection_is_not() {
             };
             let (top, low) = (line(&buffer, 0), line(&buffer, 9));
             let hidden = count(&top, '▴') + count(&low, '▾');
-            assert_eq!(hidden + ids.len(), app.urgent().len(), "{width} {id}\n{shown}");
-            let waits = app.hits.iter().any(|(_, id)| id == "try-ratatui");
+            assert_eq!(
+                hidden + ids.len(),
+                app.urgent().len(),
+                "{width} {id}\n{shown}"
+            );
+            let waits = ids.iter().any(|id| *id == "try-ratatui");
             assert_eq!(format!("{top}{low}").contains("1 waits"), !waits, "{shown}");
         }
     }
@@ -401,11 +451,17 @@ fn what_failed_says_its_exit_code_and_no_command_is_shown_as_typed() {
     for (width, height) in SIZES {
         let buffer = drawn(&mut app, width, height);
         let text = whole(&buffer);
-        assert!(!text.contains("secret") && !text.contains("private"), "{text}");
+        assert!(
+            !text.contains("secret") && !text.contains("private"),
+            "{text}"
+        );
         let row = text.lines().find(|row| row.contains("cargo test"));
         assert!(row.unwrap().contains("✗ failed, exit 101 "), "{text}");
         // Only a failure is worth a look once it is over.
-        assert!(!text.contains("stopped-one") && !text.contains("unknown-one"), "{text}");
+        assert!(
+            !text.contains("stopped-one") && !text.contains("unknown-one"),
+            "{text}"
+        );
     }
     let buffer = drawn(&mut app, 40, 24);
     let text = whole(&buffer);
@@ -601,7 +657,10 @@ fn what_volee_waits_for_about_the_settings_of_an_agent_is_said_on_its_row() {
     assert!(row.contains("Change its model to opus?"), "{row}");
     let row = line(&buffer, row_of(&app, "web-checkout"));
     assert!(row.contains("◉ waits for you"), "{row}");
-    assert!(row.contains("Stopped for a change of its settings"), "{row}");
+    assert!(
+        row.contains("Stopped for a change of its settings"),
+        "{row}"
+    );
 }
 
 /// ADR 0068: the name the person gave to a mission, wherever a row says it.
