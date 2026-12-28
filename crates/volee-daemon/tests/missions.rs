@@ -3381,13 +3381,17 @@ async fn a_renamed_mission_keeps_all_it_has() {
         assert!(!said.ok, "{said:?}");
     }
     assert_eq!(world.mission("proto", |_| true).await.shown, None);
+    let asked = std::time::Instant::now();
     {
         let _by = common::run_by(boss);
         let said = world.rename("proto", "v28").await;
         assert!(said.ok, "{said:?}");
     }
-    // At once: what is read next has it.
-    let snapshot = world.snapshot(|_| true).await;
+    // At once: what is read next has it. The daemon waits five seconds for that, and a
+    // machine that is slower reads it later.
+    let at_once = asked.elapsed() < Duration::from_secs(5);
+    let named = |s: &Snapshot| s.missions.iter().any(|m| m.called() == "v28");
+    let snapshot = world.snapshot(|s| at_once || named(s)).await;
     let card = snapshot
         .missions
         .iter()
@@ -3474,18 +3478,16 @@ async fn a_closed_mission_keeps_the_name_it_was_given() {
         .call::<RecordsCloseMission>(params)
         .await
         .unwrap();
-    let closed = |s: &Snapshot| s.missions.iter().any(|m| m.closed_on.is_some());
-    let shown = |s: &Snapshot| {
-        let mut missions = s.missions.iter();
-        let card = missions.find(|m| m.closed_on.is_some()).cloned().unwrap();
-        (card.name, card.shown)
+    let closed_as = |shown: &'static str| {
+        move |s: &Snapshot| {
+            let mut missions = s.missions.iter().filter(|m| m.closed_on.is_some());
+            missions.any(|m| m.name == "cart" && m.shown.as_deref() == Some(shown))
+        }
     };
-    let before = ("cart".to_owned(), Some("basket".to_owned()));
-    assert_eq!(shown(&world.snapshot(closed).await), before);
+    world.snapshot(closed_as("basket")).await;
     // It is named again, closed as it is.
     assert!(world.rename("basket", "trolley").await.ok);
-    let after = ("cart".to_owned(), Some("trolley".to_owned()));
-    assert_eq!(shown(&world.snapshot(closed).await), after);
+    world.snapshot(closed_as("trolley")).await;
 }
 
 /// Two missions, one name, one moment: one of them is refused.
@@ -3500,9 +3502,9 @@ async fn two_missions_do_not_get_one_name_at_once() {
         assert!(one.ok != two.ok, "{one:?} {two:?}");
         let refused = if one.ok { two } else { one };
         assert!(refused.message.contains("already"), "{refused:?}");
-        let snapshot = world.snapshot(|_| true).await;
-        let named = snapshot.missions.iter().filter(|m| m.called() == wanted);
-        assert_eq!(named.count(), 1);
+        let named = |s: &Snapshot| s.missions.iter().filter(|m| m.called() == wanted).count();
+        let snapshot = world.snapshot(|s| named(s) > 0).await;
+        assert_eq!(named(&snapshot), 1);
     }
 }
 

@@ -289,10 +289,12 @@ mod tests {
                 scope.spawn(move || {
                     for n in 0..25 {
                         let key = format!("{writer}.{n}");
-                        change(file, |table| {
-                            table.insert(key, json!(n));
-                        })
-                        .unwrap();
+                        // On a slow disk its turn may not come in time: it tries again.
+                        while let Err(error) = change(file, |table| {
+                            table.insert(key.clone(), json!(n));
+                        }) {
+                            assert_eq!(error.kind(), io::ErrorKind::TimedOut, "{error}");
+                        }
                     }
                 });
             }

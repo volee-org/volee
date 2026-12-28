@@ -42,6 +42,24 @@ A worker launched by volee commits on its branch, ends its turn with a short
 report, and asks the agent above it by message. When only your word unblocks an
 agent, it asks you with the question tool, so that volee shows it to you.
 
+### How agents share the work
+
+Say how you want the work done, and your agents do that. When you say nothing, a lead and a
+coordinator are told to work this way
+([ADR 0070](../adr/0070-agents-share-the-work.md)):
+
+- **Parts that do not block each other start together.** A part that needs another one
+  starts when that one is delivered, not when all are.
+- **One part stays one part**: no agent is added to make up a number, and never more than
+  three at once without your yes.
+- **Small deliveries**, each as soon as it stands on its own.
+- **One owner at a time** for a file that several need.
+- **Checks run at the same time too**, unless they hinder each other.
+
+A worker is told to deliver in small parts, and to say when a part of its task could go
+to another agent. These are instructions, not a lock: volee does not count your agents. An agent
+that runs already keeps the instructions it started with.
+
 ### Actions
 
 An action is one thing asked of a mission: a goal in one line, who asked and

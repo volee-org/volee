@@ -38,7 +38,12 @@ fn a_setting_changed_without_a_daemon_or_a_terminal_is_kept() {
     // As a script of the person's does, from cron or an installer.
     for (args, file, kept) in [
         (["theme", "set", "nord"].as_slice(), "tui.json", "nord"),
-        (&["sound", "set", "name", "Hero"], "sound.json", "Hero"),
+        // Not the name of a sound: each system has its own.
+        (
+            &["sound", "set", "volume", "35"],
+            "sound.json",
+            "\"volume\": 35",
+        ),
     ] {
         let done = volee(home, args);
         assert!(done.status.success(), "{done:?}");

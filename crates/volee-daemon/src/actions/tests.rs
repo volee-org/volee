@@ -205,12 +205,12 @@ fn a_session_whose_terminal_just_ended_is_not_started_again_at_once() {
     assert_eq!(just_ended(Some("clear"), FOLLOWED_MS), None);
 }
 
-fn since(session: &str, what: For) -> Handing {
+/// A claim whose client said nothing for too long.
+fn out_of_time(session: &str, what: For) -> Handing {
     let handing = Handing::default();
     handing.claim(session, what).unwrap();
     let mut held = handing.held.lock().unwrap();
-    let long_ago = Instant::now().checked_sub(CLAIM * 2).unwrap();
-    held.claimed.get_mut(session).unwrap().since = long_ago;
+    held.claimed.get_mut(session).unwrap().until = Instant::now();
     drop(held);
     handing
 }
@@ -218,10 +218,10 @@ fn since(session: &str, what: For) -> Handing {
 #[test]
 fn a_change_of_settings_holds_its_agent_until_it_is_over() {
     assert!(
-        !since("a", For::Start).claimed("a"),
+        !out_of_time("a", For::Start).claimed("a"),
         "a client that is gone"
     );
-    let handing = since("a", For::Change);
+    let handing = out_of_time("a", For::Change);
     assert!(handing.claimed("a") && handing.comes_back("a").is_some());
     assert!(handing.claim("a", For::Start).is_err());
     assert!(handing.keep("a").is_err(), "nor is it released meanwhile");

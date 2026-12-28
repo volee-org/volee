@@ -14,6 +14,7 @@ pub mod prepare;
 mod run;
 mod seat;
 mod setup;
+mod together;
 mod view;
 
 use std::fmt::Write as _;
@@ -30,6 +31,7 @@ pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
 use seat::{action_words, seat_words};
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
+use together::SHARING;
 pub(crate) use view::draw;
 
 /// The models the dialog offers; the first is the default of a worker.
@@ -642,6 +644,11 @@ fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
             .to_owned(),
         Above::Nobody => "volee shows the person that message".to_owned(),
     };
+    let tells = match above {
+        Above::Named(parent) => Some(format!("\"{parent}\"")),
+        Above::Perhaps => Some("the agent above you, when the mission has one,".to_owned()),
+        Above::Nobody => None,
+    };
     format!(
         "{who}\n\
          Do your task in this worktree and commit it on your branch. {OWN_BRANCH} {WORKER_MOVES}\n\
@@ -651,7 +658,9 @@ fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
          commits, the tests you ran and their result, and what is left. Run the last tests once \
          everything is committed, as a plain command without a pipe, so that volee sees their \
          result. {reads}: you need not announce it, and you never wait for an answer in a loop.\n\
+         {}\n\
          {}",
+        together::in_small_parts(tells.as_deref()),
         where_to_ask(above, volee, lead_answers)
     )
 }
@@ -826,8 +835,9 @@ fn brief(request: &Request, setup: &Setup) -> String {
              says why, when something would be lost.\n\
              - When two workers want the same file, or a conflict lasts, you decide, never the \
              person.\n\
-             The mission is a list of actions, and an agent does one at a time. Each launch adds \
-             one. So:\n\
+             {SHARING}\
+             The mission is a list of actions. One agent does one at a time, and several agents \
+             work at the same time. Each launch adds one. So:\n\
              \x20 {volee} mission show {name}            what is done, in progress and next\n\
              \x20 {volee} mission ask {name} \"<task>\"   one more: the first free worker gets it\n\
              \x20 {volee} mission start {name} <number>  one that somebody else asked for\n\

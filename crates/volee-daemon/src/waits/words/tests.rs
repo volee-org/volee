@@ -266,6 +266,7 @@ const VOLEE_WRITES: &[&str] = &[
     include_str!("../../../../volee-tui/src/launch/mod.rs"),
     include_str!("../../../../volee-tui/src/launch/seat.rs"),
     include_str!("../../../../volee-tui/src/launch/lead.rs"),
+    include_str!("../../../../volee-tui/src/launch/together.rs"),
     include_str!("../../../../volee-proto/src/mission.rs"),
     include_str!("../../missions/names.rs"),
     include_str!("../../missions/next.rs"),
