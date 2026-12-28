@@ -1,6 +1,6 @@
 ---
 title: Les hébergeurs de code
-description: Ce que volee fait avec votre projet, où qu'il soit hébergé, et ce qu'il vous reste à faire.
+description: Ce que volee fait selon l'endroit où votre projet est hébergé, et ce qu'il vous reste à faire.
 ---
 
 Vos agents, leurs questions, vos messages et vos missions marchent partout de la même façon. Seul ce qui suit dépend de
@@ -24,44 +24,44 @@ l'hébergeur, le site qui garde votre code en ligne :
 
 ### Lire le travail
 
-Rien à installer. Avec `gh`, la commande de GitHub, volee montre aussi le numéro de la pull request.
+Il n'y a rien à installer. Avec `gh`, la commande de GitHub, volee montre aussi le numéro de la pull request.
 
-**Déconnecté d'un seul hébergeur, `gh` compte comme déconnecté de tous.** La liste des agents ne montre alors aucune
-pull request, quel que soit le projet. `volee daemon status` le dit, sur sa ligne *forge*. Vous pouvez quand même
+**Si `gh` est déconnecté d'un seul hébergeur, volee le considère comme déconnecté de tous.** La liste des agents ne
+montre alors aucune pull request, quel que soit le projet. `volee daemon status` le dit, sur sa ligne *forge*. Vous pouvez quand même
 fusionner là où `gh` est connecté.
 
 ### Fusionner
 
-volee fusionne une pull request, et ne fusionne pas autrement. Il lui faut :
+volee ne fusionne que par une pull request. Il lui faut :
 
 - `gh`, connecté : `gh auth login`.
-- Une pull request ouverte, qui contient le commit que vous avez lu. Un agent lancé depuis volee ne pousse pas de
-  lui-même : demandez-lui « pousse ta branche et ouvre une pull request ».
+- Une pull request ouverte, qui contient le commit que vous avez lu. Un agent lancé depuis volee ne pousse rien
+  de lui-même : demandez-lui « pousse ta branche et ouvre une pull request ».
 
-Un brouillon est d'abord marqué prêt. volee fusionne avec la méthode que vous avez [choisie pour ce
-projet](settings.md), ou sinon avec la première que GitHub y permet. La branche principale sur votre machine ne bouge
-pas : `git pull` quand vous la voulez.
+Si la pull request est un brouillon, volee la marque d'abord prête. Il fusionne avec la méthode que vous avez [choisie pour ce
+projet](settings.md), ou sinon avec la première que GitHub y permet. Votre branche principale, sur votre
+machine, ne bouge pas : lancez `git pull` quand vous voulez la mettre à jour.
 
 **Sans `gh`**, volee refuse de fusionner. Fusionnez sur le site, puis faites comme pour un projet [chez un autre
 hébergeur](#chez-un-autre-hébergeur).
 
-**GitHub Enterprise.** volee ne regarde pas le nom de l'hébergeur, il demande à `gh`. Il est donc fait pour marcher une
+**GitHub Enterprise.** volee ne regarde pas le nom de l'hébergeur, il interroge `gh`. La fusion devrait donc marcher une
 fois `gh` connecté là-bas : `gh auth login --hostname <votre hébergeur>`. Nous ne l'avons pas essayé.
 
 ### État des vérifications
 
 volee ne le montre pas : regardez la pull request avant de fusionner. Votre propre fusion, et une [fusion
-automatique](../guides/read-and-merge.md), n'attendent pas les vérifications. Ce que GitHub exige lui-même compte
-toujours. Un [lead](../guides/work-with-a-lead.md) est refusé tant qu'elles échouent ou tournent encore. Quand GitHub
-n'en montre aucune à volee, le lead n'est pas refusé.
+automatique](../guides/read-and-merge.md), n'attendent pas les vérifications, sauf si GitHub lui-même les
+exige. Un [lead](../guides/work-with-a-lead.md), lui, ne peut pas fusionner tant qu'elles échouent ou tournent encore.
+Mais si volee n'en voit aucune, le lead peut fusionner.
 
 **Avant d'activer la fusion automatique**, rendez ces vérifications obligatoires sur GitHub, pour la branche de base.
-Rien n'y entre alors sans elles.
+Rien ne pourra alors y entrer sans elles.
 
 ### Ranger
 
-volee demande à GitHub si la pull request est fusionnée. Cela suffit, que ses commits aient été réunis en un seul ou
-non : il n'y a rien à récupérer.
+volee demande à GitHub si la pull request est fusionnée. Cela suffit, même si ses commits ont été réunis en un seul :
+vous n'avez rien à récupérer.
 
 ## Chez un autre hébergeur
 
@@ -69,47 +69,47 @@ GitLab, Bitbucket, Codeberg, un serveur à vous.
 
 ### Lire le travail
 
-Comme partout. Le numéro de la demande de fusion (*merge request*) n'est pas montré.
+C'est comme partout, sauf que volee ne montre pas le numéro de la demande de fusion (*merge request*).
 
 ### Fusionner
 
-**volee ne sait pas le faire.** `m` ouvre sa fenêtre, qui dit *a merge commit on this machine* (un commit de fusion sur
-cette machine). Ensuite `y` refuse, et rien n'a changé. La raison affichée vient de `gh`, et vous dit de vous connecter.
-Se connecter n'y change rien : `gh` ne connaît que GitHub.
+**volee ne sait pas le faire.** `m` ouvre une fenêtre qui annonce *a merge commit on this machine* (un commit de fusion
+sur cette machine), mais après `y`, volee refuse et rien ne change. Le message affiché vient de `gh` et vous dit de vous
+connecter. C'est inutile : `gh` ne connaît que GitHub. À la place :
 
-1. Tapez `w` et demandez à l'agent : « pousse ta branche ». Il ne pousse pas de lui-même.
-2. Ouvrez la demande de fusion, et fusionnez-la chez votre hébergeur.
-3. Dans votre projet, lancez `git fetch`. volee ne le fait qu'avant d'y lancer un worker.
+1. Tapez `w` et demandez à l'agent : « pousse ta branche ». Il ne pousse rien de lui-même.
+2. Ouvrez la demande de fusion et fusionnez-la chez votre hébergeur.
+3. Dans votre projet, lancez `git fetch`. volee ne le fait lui-même qu'avant de lancer un worker.
 
 volee lit alors dans git que le travail est fusionné. Si votre hébergeur a réuni ou réécrit les commits (*squash*,
 *rebase*), la ligne de l'agent ne le dit qu'une fois sa session terminée.
 
-**Pas de page où fusionner ?** Fusionnez avec git dans votre dossier principal, puis poussez : il n'y a rien à
-récupérer.
+**Votre hébergeur n'a pas de page pour fusionner ?** Fusionnez avec git dans votre dossier principal, puis poussez :
+vous n'avez rien à récupérer.
 
 ### État des vérifications
 
-volee n'en sait rien. Regardez chez votre hébergeur.
+volee ne les connaît pas. Regardez-les chez votre hébergeur.
 
 ### Ranger
 
-Après le `git fetch`, `W` liste les copies dont le travail est dans la branche de base, et elles [peuvent
-partir](../guides/tidy-up.md). Des commits réunis ou réécrits comptent aussi : volee compare les changements, pas les
+Après le `git fetch`, `W` liste les copies dont le travail est dans la branche de base, et vous pouvez [les
+supprimer](../guides/tidy-up.md). Des commits réunis ou réécrits comptent aussi : volee compare les changements, pas les
 commits.
 
-Un cas reste sans preuve : les commits ont été réunis ou réécrits, et quelqu'un a changé les mêmes lignes depuis. La
-copie reste alors. Une fois sa mission close, `s` la range, et la branche est gardée.
+Dans un cas, volee n'a pas de preuve : les commits ont été réunis ou réécrits, et quelqu'un a modifié les mêmes lignes
+depuis. La copie reste alors. Une fois sa mission close, mettez-la de côté avec `s` : la branche est gardée.
 
 ## Seulement sur votre machine
 
 ### Lire le travail
 
-Comme partout.
+C'est comme partout.
 
 ### Fusionner
 
-`y` fait un commit de fusion dans votre dossier principal. Ce dossier doit être sur la branche de base, sans changement
-hors d'un commit. Il ne faut pas de pull request.
+`y` fait un commit de fusion dans votre dossier principal. Ce dossier doit être sur la branche de base, et
+tous vos changements dans un commit. Aucune pull request n'est nécessaire.
 
 volee ne pousse rien. Si votre `origin` est un dossier ou un petit serveur, poussez quand vous voulez.
 
@@ -119,8 +119,8 @@ Il n'y en a pas. Le travail d'un agent montre [les derniers tests qu'il a lancé
 
 ### Ranger
 
-Tout de suite : la fusion est dans votre branche principale.
+Vous pouvez le faire tout de suite : le travail est déjà dans votre branche principale.
 
 ## Ensuite
 
-[Lire son travail et le fusionner](../guides/read-and-merge.md). Puis [ranger](../guides/tidy-up.md).
+[Lire un travail et le fusionner](../guides/read-and-merge.md), puis [ranger](../guides/tidy-up.md).

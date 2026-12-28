@@ -11,10 +11,10 @@ A capital letter below means `shift`: `W` is `shift` and `w`.
 ## Close a mission
 
 1. Select it, then press `space`, `a`, `c`.
-2. Read the window: what stops, what goes, what stays and why.
+2. Read the window: what is stopped, what is removed, what stays and why.
 3. `↵` closes, `esc` changes nothing.
 
-Closing stops its agents and the programs they left running, and removes the copies whose work is
+Closing stops its agents, all at rest by then, and the programs they left running, and removes the copies whose work is
 merged. **What is not proven merged stays**, with the reason.
 
 It is refused while one of its agents works, or waits for your answer. An agent can never close its
@@ -52,12 +52,12 @@ volee checks each one again right before it removes it.
 | Files that git ignores | Move them if you want them, delete them if you do not |
 | *Can go if you say so* | volee did not make this copy. It may be yours: you decide |
 
-What a build makes again, such as `node_modules`, goes with the copy without a word. **A file of
-yours inside such a folder goes with it.**
+What a build makes again, such as `node_modules`, is removed with the copy, without a warning. **A file
+of yours inside such a folder is removed too.**
 
 ## Put away work you do not want now
 
-In `W`, `s` then `y` sets it aside. **The copy goes, the branch stays**, with every commit. The
+In `W`, `s` then `y` sets a work aside. **The copy goes, the branch stays**, with every commit. The
 Journal (`J`) keeps the command that brings the copy back. Its mission must be closed first, and
 everything committed.
 
@@ -72,8 +72,8 @@ The work stays. The next build takes longer.
 
 ## Stop one agent
 
-Select it, `space`, `a`, `k`, then `y`. volee asks it to quit, and types nothing. What it was
-doing stops there.
+Select it, `space`, `a`, `k`, then `y`. volee asks its program to quit. What the agent was
+doing is cut there.
 
 Its copy and its branch stay, with what is not committed. One exception: an agent that has
 delivered all its work to the branch of its mission. Its own copy and branch go, since that work
@@ -108,13 +108,13 @@ volee never deletes a branch on your code host.
 <details><summary>Give up files that keep a copy</summary>
 
 When you close a mission, files that git ignores keep their copy, and the window says how many
-there are, and where. To lose them on purpose, name that copy:
+there are, and where. To lose them on purpose, name that copy. The
+first command only says what would happen:
 
 ```sh
+volee mission close <name> --remove <copy> --dry-run
 volee mission close <name> --remove <copy>
 ```
-
-Add `--dry-run` instead to read what would happen, and change nothing.
 
 </details>
 

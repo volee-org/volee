@@ -83,7 +83,7 @@ pourquoi :
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee mission ls` | Liste les missions ouvertes |
-| `volee mission show <name>` | Montre ses étapes, appelées actions, avec leurs résultats |
+| `volee mission show <name>` | Montre ses actions, c'est-à-dire ce qu'elle a à faire, avec leurs résultats |
 | `volee mission ask <name> "<what>"` | Ajoute une action |
 | `volee mission start <name> <number>` | Lance une action qui attend |
 | `volee mission drop <name> <number>` | En retire une |
@@ -102,12 +102,13 @@ pourquoi :
 | `--untested` | `start` | Publie une version dont volee n'a pas vu les tests réussir |
 | `--before <number>` | `move` | L'action devant laquelle elle passe |
 | `--summary <line>` | `close` | La ligne gardée avec elle |
-| `--dry-run` | `close` | Dit ce qui s'arrêterait, partirait et resterait. Ne change rien |
+| `--dry-run` | `close` | Dit ce qui serait arrêté, supprimé et gardé. Ne change rien |
 | `--remove <copy>` | `close` | Supprime cette copie même avec des fichiers que git ignore, qui sont perdus. Répétez-la pour une autre |
 | `--undone <numbers>` | `close` | Clôt sans ces actions, demandées et pas faites : `--undone 2,3` |
-| `--frozen` | `close` | Clôt même si son coordinateur est donné au travail, quand volee a vu qu'il s'est arrêté |
+| `--frozen` | `close` | Clôt même si Claude Code dit son coordinateur au travail, quand volee a vu qu'il a fini son tour |
 
-Une mission est close, renommée ou publiée par vous ou par le lead au-dessus d'elle, jamais par son coordinateur.
+C'est vous, ou le lead qui dirige la mission, qui pouvez la clore, la renommer ou publier sa version. Son coordinateur
+ne le peut pas.
 
 ## Répondre et écrire
 
@@ -158,8 +159,8 @@ répondre à votre place, sauf un lead à qui vous [l'avez permis](../guides/wor
 | --- | --- |
 | `volee merge <agent>` | [Fusionne son travail](../guides/read-and-merge.md#fusionner) |
 | `volee tidy <copy>` | Supprime une copie dont le travail est fusionné. Sa branche reste |
-| `volee set-aside <agent or copy>…` | [Range un travail](../guides/tidy-up.md#ranger-un-travail-dont-vous-ne-voulez-pas-maintenant) dont personne ne veut maintenant. Sa branche reste |
-| `volee release <worker>` | Met fin à un worker qui a tout livré, et supprime sa copie |
+| `volee set-aside <agent or copy>…` | [Met un travail de côté](../guides/tidy-up.md#mettre-un-travail-de-côté) dont personne ne veut maintenant. Sa branche reste |
+| `volee release <worker>` | Met fin à un worker qui a tout livré et supprime sa copie |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
@@ -175,7 +176,7 @@ Ces commandes sont à vous. Un agent est refusé, sauf un lead pour le travail s
 | --- | --- |
 | `volee demo` | Le vrai écran, avec des agents inventés. N'écrit rien, ne coûte rien |
 | `volee setup` | Trouve vos projets avec l'aide d'une IA, ou sans. N'écrit que ce que vous acceptez |
-| `volee doctor` | Dit ce qui manque, et ce qui le répare. N'écrit rien |
+| `volee doctor` | Dit ce qui manque et ce qui le répare. N'écrit rien |
 | `volee agents setup` | Ajoute les lignes de volee aux [réglages de votre agent](agents.md#ce-que-volee-écrit-dans-ses-réglages) |
 | `volee agents status` | Dit si elles sont là |
 | `volee agents remove` | Les retire, et rien d'autre |
@@ -228,7 +229,7 @@ paquets. [Où le choisir](../guides/give-work.md#savoir-où-il-travaille)
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee prepare show [<project>]` | Montre ce qui serait lancé. Ne lance rien |
-| `volee prepare agree [<project>]` | Le montre, avec la commande qui accepte exactement cela |
+| `volee prepare agree [<project>]` | Le montre, avec la commande à lancer pour l'accepter |
 | `volee prepare never [<project>]` | Ne prépare jamais ce projet |
 | `volee prepare retry <agent>` | Réessaie, pour un agent qui n'a pas démarré |
 | `volee prepare skip <agent>` | Le lance sans préparation |
@@ -248,7 +249,7 @@ paquets. [Où le choisir](../guides/give-work.md#savoir-où-il-travaille)
 
 | Commande | Ce qu'elle fait |
 | --- | --- |
-| `volee daemon status` | Dit s'il tourne, et ce qu'il a trouvé |
+| `volee daemon status` | Dit s'il tourne et ce qu'il a trouvé |
 | `volee daemon start` | Le lance, s'il ne tourne pas |
 | `volee daemon stop` | L'arrête. Vos agents continuent, et demandent dans leur propre terminal |
 | `volee daemon run` | Le fait tourner dans ce terminal, avec ses journaux |
@@ -264,15 +265,15 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee done "<result>"` | Son action est faite, et ce que cela a donné |
-| `volee waits "<why>"` | Il ne peut pas continuer sans votre mot, et n'a pas d'autre façon de demander |
+| `volee waits "<why>"` | Il ne peut pas continuer sans vous, et n'a pas d'autre façon de le demander |
 | `volee feedback "<text>"` | Vous montre quelque chose, demande ce que vous en pensez, et continue |
 | `volee deliver` | Amène le travail d'un worker dans la branche de sa mission |
-| `volee propose <command>` | Tape une commande dans un panneau à côté de lui, et ne la lance pas : vous appuyez sur Entrée |
+| `volee propose <command>` | Tape une commande dans un panneau à côté de lui et ne la lance pas : vous appuyez sur Entrée |
 | `volee mcp --join <name>` | Donne les [outils MCP](mcp.md) à une autre IA |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
-| `--next <goal>` | `volee done` | Une étape qu'il propose. Il la répète pour une autre. Aucune ne démarre sans vous, ou sans le lead au-dessus |
+| `--next <goal>` | `volee done` | Une action qu'il propose. Il répète l'option pour une autre. Aucune ne démarre toute seule : c'est vous qui choisissez, ou l'agent qui le dirige |
 | `--action <mission>/<number>` | `volee done` | Quelle action, quand il en avait plusieurs |
 | `--over` | `volee waits`, `volee feedback` | Il n'attend plus, ou reprend ce qu'il a demandé |
 | `--look <address or file>` | `volee feedback` | Ce que vous êtes invité à regarder |

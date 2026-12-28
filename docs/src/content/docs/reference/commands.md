@@ -83,7 +83,7 @@ says why:
 | Command | What it does |
 | --- | --- |
 | `volee mission ls` | Lists the open missions |
-| `volee mission show <name>` | Shows its steps, called actions, with their results |
+| `volee mission show <name>` | Shows its actions, which are what it has to do, with their results |
 | `volee mission ask <name> "<what>"` | Adds an action |
 | `volee mission start <name> <number>` | Starts an action that waits |
 | `volee mission drop <name> <number>` | Takes one out |
@@ -105,7 +105,7 @@ says why:
 | `--dry-run` | `close` | Says what would stop, go and stay. Changes nothing |
 | `--remove <copy>` | `close` | Removes this copy even with files that git ignores, which are lost. Repeat it for another |
 | `--undone <numbers>` | `close` | Closes without these actions, asked and not done: `--undone 2,3` |
-| `--frozen` | `close` | Closes even if its coordinator is said to work, when volee saw that it stopped |
+| `--frozen` | `close` | Closes even if its coordinator is said to work, when volee saw that it ended its turn |
 
 A mission is closed, renamed or released by you or by the lead above it, never by its coordinator.
 
@@ -272,7 +272,7 @@ volee tells an agent about these when it starts it. You do not need them.
 
 | Option | For | What it does |
 | --- | --- | --- |
-| `--next <goal>` | `volee done` | A step it proposes. Repeat it for another. None starts without you, or the lead above |
+| `--next <goal>` | `volee done` | An action it proposes. Repeat it for another. None starts by itself: you choose, or the agent in charge of it does |
 | `--action <mission>/<number>` | `volee done` | Which action, when it had several |
 | `--over` | `volee waits`, `volee feedback` | It no longer waits, or takes back what it asked |
 | `--look <address or file>` | `volee feedback` | What you are to look at |

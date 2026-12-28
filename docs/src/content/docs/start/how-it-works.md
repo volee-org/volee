@@ -29,7 +29,7 @@ asked something or not. For everything about the code, volee asks git, and
 ## Five words
 
 **Agent.** An AI at work on your code, in a session of its own. One you opened
-yourself counts as much as one volee started. The agent volee supports today is
+yourself counts as much as one volee started. Here, it is
 [Claude Code](../reference/agents.md#claude-code).
 
 **Daemon.** The small program that listens, in the background, on your machine
@@ -44,8 +44,9 @@ While it is stopped, your agents work, and ask you in their own terminals.
 
 **Decision.** Something that waits for you: a permission ("may I run this
 command?"), a question ("which of these two?") or finished work to read. volee
-gathers them in one place, and keeps them there until they have an answer. You can answer there, or in the
-agent's own conversation: the first answer counts. An agent can also ask for your
+gathers them in one place, and shows them there until they have an answer. You can answer there, or in the
+agent's own conversation: the first answer counts. From volee, a permission can be answered for an hour, and a
+question for a day. After that, only the agent's conversation takes the answer: in Messages, `o` opens it. An agent can also ask for your
 opinion, and go on without waiting.
 
 **Mission.** Something you want done: a goal, and the agents that work on it, each
@@ -62,14 +63,11 @@ That is all you need. When several agents work together, [the roles](../guides/r
 2. It wants to install a package, and asks for a permission. volee holds the
    request and shows it to you. The agent waits.
 3. You allow it, once. The agent goes on.
-4. It stops, with three commits. volee reads git and shows you the work: what
+4. It finishes, with three commits. volee reads git and shows you the work: what
    changed, how risky it looks by simple rules, what is not done.
 5. You ask for a correction. It comes. You merge the commit you read.
 
-At step 2, had you been at lunch, nothing would have been decided: the agent would still be waiting.
-For an hour, you can answer a permission from volee. After that, the request stays on volee's list, but
-only the agent's own conversation takes the answer: `o` opens it. A question can be answered from
-volee for a day.
+Were you at lunch at step 2? Nothing was decided: the agent is still waiting.
 
 ## Two ideas behind it
 

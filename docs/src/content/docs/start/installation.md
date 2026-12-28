@@ -16,8 +16,8 @@ steps](first-steps.md): they connect your agent too. The rest of this page is th
 
 | Program | Version | To check |
 | --- | --- | --- |
-| macOS, or Linux with glibc 2.35 | Apple Silicon, Intel, x86_64 or ARM64 | Ubuntu 22.04, Debian 12 and Fedora 36 are recent enough |
-| [Claude Code](https://code.claude.com), the agent volee supports today | 2.1.330 or later | `claude --version` |
+| macOS, or Linux | On Linux, the system library glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36. Apple Silicon, Intel, x86_64 and ARM64 | On Linux, `ldd --version` |
+| [Claude Code](https://code.claude.com) | 2.1.330 or later | `claude --version` |
 | git | 2.40 or later | `git --version` |
 
 On Windows, volee does not run.

@@ -83,7 +83,7 @@ volee sound test
 
 Nothing? `volee doctor` names the player it found: on Linux, install `paplay`, `pw-play` or
 `canberra-gtk-play`. Look at *sounds* and *volume* in the settings (`,`) too. Only a question
-rings at first, and one you answer at once rings nothing.
+rings at first, and one you answer at once, within about a second, does not.
 
 ## My `config.lua` changes nothing
 
@@ -91,8 +91,8 @@ rings at first, and one you answer at once rings nothing.
 volee config check
 ```
 
-It shows the file and the line that is wrong. Until you correct it, volee uses its defaults for
-everything in that file. Then run `volee daemon stop && volee daemon start`.
+It shows the file and the line that is wrong. Until you correct it, volee keeps what
+the file said before, or its defaults if it has just started. Then run `volee daemon stop && volee daemon start`.
 
 A broken `rules.lua` shows in `volee doctor`. Meanwhile every change is rated high, and nothing
 is merged by itself.
@@ -107,7 +107,7 @@ tail ~/.local/state/volee/daemon/logs/daemon.log
 
 | It says | What to do |
 | --- | --- |
-| *the database schema is version …, newer than …* | A newer volee was used here. Install that version again |
+| *the database schema is version …, newer than …* | A newer volee has already run on this machine. [Install the latest version](../start/installation.md) |
 | *cannot listen for hooks on 127.0.0.1:…* | Another program uses the port you chose. Change `hooks.port` in `config.lua` |
 | *another volee daemon is already running* | The one before still finishes something. `volee daemon stop` waits for it, two minutes at most |
 
@@ -129,7 +129,8 @@ The volee window is not concerned.
 
 *may be the worker of …, not proven* means that volee started an agent, and cannot tell whether this
 session is that one, after a `/clear` for example. Until you say so, it hands it no message from another
-agent. Press `L` (`shift` and `l`) and choose what it is.
+agent. Press `L` (`shift` and `l`) and choose its place: worker of that mission, or *on its own* if it is
+something else.
 
 </details>
 

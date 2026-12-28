@@ -3,9 +3,9 @@ title: Les règles
 description: Comment volee décide de l'attention qu'un changement demande, et comment le changer avec un fichier.
 ---
 
-Quand un agent finit, volee dit si son changement est risqué : faible, moyen ou élevé. De là viennent le modèle et le nombre
-de relecteurs, et la possibilité d'une fusion sans vous. Des règles d'origine en décident. Vous pouvez les changer avec un
-fichier en Lua, un petit langage fait pour les réglages.
+Quand un agent finit, volee dit si son changement est risqué : faible, moyen ou élevé. De ce risque dépendent le modèle et
+le nombre de relecteurs, et si une fusion peut se faire sans vous. volee a ses propres règles pour en décider. Vous pouvez
+les changer avec un fichier en Lua, un petit langage souvent utilisé pour les réglages.
 
 En voici un pour une boutique, où les paiements et la connexion demandent toujours de l'attention :
 
@@ -23,7 +23,7 @@ return {
 | `<project>/.volee/rules.lua` | Tous ceux qui travaillent sur ce projet. Il fait partie de ses commits |
 | `~/.config/volee/rules.lua` | Vous, sur tous vos projets |
 
-On peut se passer des deux, et volee les relit quand ils changent. Les règles d'origine viennent en premier, puis le fichier
+Les deux sont facultatifs, et volee les relit quand ils changent. Il applique d'abord ses règles d'origine, puis le fichier
 du projet, puis le vôtre :
 
 - une valeur remplace la précédente ;
@@ -89,7 +89,7 @@ Si [`config.lua`](settings.md#editors) a une liste d'éditeurs, c'est elle qui s
 
 ## Écrire une règle à vous
 
-Quand un tableau ne suffit pas, écrivez une fonction. Aucune n'est obligatoire.
+Quand ces réglages ne suffisent pas, écrivez une fonction. Aucune n'est obligatoire.
 
 | Fonction | Ce qu'elle rend |
 | --- | --- |
@@ -98,7 +98,7 @@ Quand un tableau ne suffit pas, écrivez une fonction. Aucune n'est obligatoire.
 | `auto_merge(change, risk, reasons)` | `true` ou `false`, puis une raison |
 | `finished(facts)` | `true` quand le travail est fini |
 
-Celle-ci laisse la documentation à faible risque, et demande de l'attention quand une base de données change sans test :
+Celle-ci laisse la documentation à faible risque et demande de l'attention quand une base de données change sans test :
 
 ```lua
 return {
@@ -135,13 +135,13 @@ return {
 
 | Champ | Ce que c'est |
 | --- | --- |
-| `stopped_last` | L'agent s'est arrêté après la dernière chose qu'il a faite |
+| `stopped_last` | L'agent a fini son tour et n'a rien fait depuis |
 | `busy` | Il travaille, ou attend une réponse |
 | `commits` | Le nombre de commits que la base n'a pas |
 | `unique_commits` | Parmi eux, combien apportent quelque chose que la base n'a pas |
 | `merged` | Le travail est déjà dans la base |
 
-Sans fonction de votre part, un travail est fini quand l'agent n'est pas occupé, qu'il s'est arrêté en dernier et qu'il a au
+Sans fonction de votre part, un travail est fini quand l'agent n'est pas occupé, qu'il a fini son tour et qu'il a au
 moins un commit qui apporte quelque chose que la base n'a pas.
 
 ### Ce que vous pouvez appeler
@@ -208,7 +208,7 @@ s'ajouter lui-même à `auto_merge_repos`.
 ## Quand un fichier est faux
 
 volee choisit la prudence : tous les changements sont à haut risque, rien n'est fusionné tout seul et deux relecteurs au moins
-lisent. L'écran donne le fichier et la ligne. Une fonction qui échoue fait de même pour sa seule réponse, sauf `finished`, où
-c'est la règle d'origine qui répond.
+lisent. L'écran donne le fichier et la ligne. Si une seule fonction échoue, seule sa réponse est remplacée ainsi, sauf pour
+`finished`, où c'est la règle d'origine qui répond.
 
 Un nom que volee ne connaît pas est un avertissement.

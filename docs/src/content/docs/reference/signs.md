@@ -12,12 +12,12 @@ You see a sign or a word beside an agent, and you wonder what it means. Look for
 | `◉` red | *permission* | It asks to run something: you allow or refuse |
 | `◉` red | *question* | It asked you something |
 | `◉` red | *waits for you* | It said that only your word lets it go on, or something else in its terminal waits for you |
-| `◉` red | *seems to wait* | It stopped on words that seem to wait for you. [It is a guess](../guides/answer-an-agent.md) |
+| `◉` red | *seems to wait* | It ended its turn on words that seem to wait for you. [It is a guess](../guides/answer-an-agent.md) |
 | `◉` yellow | *asked*, and a name | It asked the agent above it. After five minutes with no answer, it is for you |
 | `◉` red | *1 waits*, *2 wait* | It rests, and agents under it wait for you |
-| `✗` red | *failed* | It stopped on an error, such as the limit of your quota. It needs you |
+| `✗` red | *failed* | An error cut its turn, such as the limit of your quota. It needs you |
 | `●` | *working* | It is at work |
-| `✓` | *finished* | It stopped, and left commits to read |
+| `✓` | *finished* | It ended its turn, and left commits to read |
 | `✓` | *to read* | It said what came of its task, and you have not read it |
 | `✓` | *merged* | It rests, and its work is merged |
 | `○` | *idle* | It is there, with nothing to do |
@@ -75,4 +75,4 @@ One that failed has a `✗`.
 
 On a narrow screen, `↵` opens the line, which says it too.
 
-The signs of a step are in [Run a mission](../guides/run-a-mission.md#see-where-it-is).
+The signs of the actions of a mission are in [Run a mission](../guides/run-a-mission.md#see-where-it-is).

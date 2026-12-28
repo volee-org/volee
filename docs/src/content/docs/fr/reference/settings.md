@@ -45,7 +45,7 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | --- | --- | --- |
 | `lead.answers` | [Le lead répond pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Dans la fenêtre ou `config.lua` seulement | désactivé |
 | `review.auto` | Un travail fini est relu sans que vous le demandiez | activé |
-| `reports` | Un agent qui finit réveille celui au-dessus de lui (`wake`), attend son prochain tour (`wait`) ou ne dit rien (`none`) | `wake` |
+| `reports` | Quand un agent finit, celui qui le dirige est réveillé (`wake`), l'apprend à son prochain tour (`wait`) ou n'en sait rien (`none`) | `wake` |
 | `sound.enabled` | Les sons | activé |
 | `sound.volume` | Le volume, de 0 à 100 | 70 |
 | `sound.question` | Le son d'une question, ou `none` | un son |
@@ -84,7 +84,7 @@ sous `review`, s'écrit `review = { auto = false }`.
 | `mouse.copy` | celle du système | La commande qui reçoit un texte que vous sélectionnez. `"terminal"` laisse votre terminal copier |
 | `mouse.open` | celle du système | La commande qui ouvre une adresse web |
 
-Par SSH, volee copie à travers votre terminal, et copie une adresse au lieu de l'ouvrir.
+Par SSH, volee copie à travers votre terminal et copie une adresse au lieu de l'ouvrir.
 
 ### repos
 
@@ -103,8 +103,8 @@ nom et des réglages. Les projets ajoutés avec `volee repos add` n'ont besoin d
 La branche de base est celle où votre travail revient, `main` le plus souvent. volee prend la première de cette liste :
 
 1. `repos.<name>.base` ;
-2. une autre branche, que celle-ci suit ;
-3. la branche dont git se souvient qu'elle est partie ;
+2. la branche que suit celle de l'agent ;
+3. la branche d'où elle est partie, si git s'en souvient ;
 4. la branche ouverte dans votre propre dossier, si elle contient le commit de départ ;
 5. la branche par défaut de `origin` ;
 6. une supposition.
@@ -131,14 +131,14 @@ Le modèle et le nombre de relecteurs sont dans les [règles](rules.md).
 | --- | --- | --- |
 | `answers` | `false` | `true` : un lead peut répondre, à votre place, aux questions des agents sous ses ordres |
 
-**Son oui vaut alors le vôtre, même pour publier ou installer.** Le Journal dit qui a répondu. Les autorisations restent à
-vous : volee les refuse à tous les agents.
+**Son oui vaut alors le vôtre, même pour publier ou installer.** Le Journal dit qui a répondu. C'est
+toujours vous qui répondez aux demandes d'autorisation : volee n'accepte cette réponse d'aucun agent.
 
 ### reports
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `enabled` | `true` | Quand un agent finit, échoue ou demande quelque chose, celui au-dessus de lui l'apprend |
+| `enabled` | `true` | Quand un agent finit, échoue ou demande quelque chose, celui qui le dirige l'apprend |
 | `wake` | `true` | `false` : il l'apprend à son prochain tour, sans être réveillé |
 
 ### claude
@@ -172,7 +172,7 @@ Chaque agent a une ligne qui dit à quoi il sert. Un petit modèle l'écrit une 
 | `name` | un pour chaque cas | Le même son pour tous les cas : un nom de `volee sound ls`, ou un fichier |
 | `question` | activé | Une question, ou un agent dont les mots disent qu'il vous attend |
 | `permission` | désactivé | Une demande d'autorisation |
-| `opinion` | désactivé | Un agent aimerait votre avis et continue. Sonne une fois, sans rappel |
+| `opinion` | désactivé | Un agent aimerait votre avis, mais continue. Sonne une fois, sans rappel |
 | `finished` | désactivé | Un travail fini et pas fusionné |
 | `remind_after` | `30` | Au bout de combien de minutes il sonne de nouveau, une seule fois, pour ce qui attend encore. `0` pour jamais |
 | `quiet_hours` | aucune | `"22:00-08:00"` : ni son ni notification. À la fin, un seul son pour tout ce qui attend |
@@ -279,4 +279,4 @@ Après un changement, relancez `volee agents setup`.
 `background`, dans `tui.json`, est ce que change `b` dans la fenêtre des thèmes : `"terminal"` ou `"theme"`.
 
 Si volee ne peut pas lire un de ses fichiers, il le dit, le laisse tel quel et choisit la prudence : aucun son, pas de
-relecture automatique sauf s'il se souvient que vous l'avez choisie, et un lead qui ne répond pas pour vous.
+relecture automatique (sauf s'il se souvient que vous l'avez choisie), et le lead ne répond pas pour vous.

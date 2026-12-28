@@ -4,7 +4,7 @@ description: What volee reads, writes and sends, what it never does, and what it
 ---
 
 In a hurry? Read the table. And you can always [remove everything](#remove-everything).
-This page is about volee with Claude Code, the agent it supports today.
+This page is about volee with Claude Code.
 
 ## In short
 
@@ -109,7 +109,8 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
   for the model and the effort (how long the agent thinks). And it runs `claude` for a moment, without its editing tools, to write a
   description or a review.
 - **It never types into an agent.** Except your own keys, once you have chosen to
-  write in its conversation. Opening it only reads.
+  write in its conversation. Opening it only reads. A message you send it, or the report of another agent,
+  is not typed: volee hands it to Claude Code, and a text you had begun at the agent's prompt stays as it is.
 - **It never runs a command it suggests.** It writes it; you press Enter.
 - **It never prepares a project without your yes**, to install its packages for
   example. You agree to exact commands, not to all they may do.
@@ -132,9 +133,9 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
 volee looks at which program is asking. In doubt, it does not take it for you.
 
 - **You alone** allow a command, change what an agent may do, and give an opinion.
-- **A lead too**, for the agents under it, may merge, close a mission, and change a model or an effort.
-  It may answer their questions only if you turned that on. Its yes then counts as yours, even to
-  publish.
+- **A lead**, for the agents under it, may merge, close a mission, and change a model or an effort. It
+  never allows a command. It may answer their questions only if you turned that on. Its yes then counts
+  as yours, even to publish.
 - **Any agent** can start another one.
 
 You need no lead. The whole table: [Work with a
@@ -142,20 +143,29 @@ lead](../guides/work-with-a-lead.md#what-a-lead-may-do-in-your-place).
 
 ## Remove everything
 
-In this order: the first command needs volee to still be there. If `command -v volee` shows another
-place than `~/.local/bin/volee`, put that one after `rm`.
+First, take volee's lines out of your agent's settings, while volee is still there, and check that they
+are gone:
 
 ```sh
-volee agents remove          # its lines in your agent's settings
+volee agents remove
+volee agents status
+```
+
+The second command says `claude: found, missing`. *Found*: Claude Code is there. *Missing*: volee's lines
+are no longer in its settings. If you had connected a single project, also run
+`volee agents remove --project <its folder>`.
+
+Then stop volee and delete it. If `command -v volee` shows another place than `~/.local/bin/volee`, put
+that one after the first `rm`.
+
+```sh
 volee daemon uninstall       # only if you had it start with your computer
 volee daemon stop
 rm ~/.local/bin/volee
 rm -r ~/.config/volee ~/.local/state/volee/daemon
 ```
 
-If you connected a single project, run first
-`volee agents remove --project <its folder>`. The installer also leaves a line in
-your shell files, and a few small files, and you may have added the file that completes commands with
+The installer also leaves a line in your shell files, and a few small files, and you may have added the file that completes commands with
 tab:
 
 <details><summary>Remove what the installer and tab completion left</summary>
@@ -181,6 +191,3 @@ rm -f "${fpath[1]}/_volee"   # in zsh only
 
 **What stays, because it is yours:** your projects, the copies agents worked in and
 their branches, your agents' sessions, and agents still running.
-
-**How to check, before `rm`:** `volee agents status` says `claude: found, missing`.
-*Found*: Claude Code is there. *Missing*: volee's lines are no longer in its settings.

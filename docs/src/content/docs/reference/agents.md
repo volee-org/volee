@@ -14,7 +14,7 @@ The agent volee supports today is Claude Code.
 ### What volee writes in its settings
 
 With your yes, volee adds its own lines to `~/.claude/settings.json`. Through them,
-Claude Code tells volee what happens in a session: it starts, it asks, it stops. The rest
+Claude Code tells volee what happens in a session: it starts, it asks, it ends its turn. The rest
 of the file is kept. A session that is already open takes them at its next turn.
 
 | Command | What it does |

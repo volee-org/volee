@@ -8,7 +8,7 @@ description: Answer what an agent asks, from where you are, and what happens whe
 **In its conversation.** You can open any agent and [talk to it when you
 like](give-work.md#talk-to-it-when-you-like). When it waits for you, its question is there, as the
 agent itself shows it: `↵` opens, `i` lets you answer. Your answer leaves at once. Then `ctrl+q`
-stops writing, and `esc` goes back.
+stops writing, and once more closes the conversation.
 
 **In Messages.** `M` (`shift` and `m`) gathers all that the agents want from you, so that nothing gets lost. You see
 in one place who waits and for what, and you can answer there without opening them one by one. It
@@ -41,7 +41,7 @@ read the command.
 | *Allow, this time only* | This command, once |
 | *Deny* | The agent is told no, and may try something else |
 | *Allow, and do not ask again* | Your agent writes a rule and stops asking for what the rule covers. The rule is under the answer: read how wide it is |
-| *Answer it in its own terminal* | volee lets go of it. The agent goes on asking there |
+| *Answer it in its own terminal* | volee no longer handles it. The agent goes on asking there |
 
 To refuse and say why from Messages, press `i` and write. Your words are the reason it gets.
 

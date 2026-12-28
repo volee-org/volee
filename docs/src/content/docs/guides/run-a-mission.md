@@ -1,15 +1,15 @@
 ---
 title: Run a mission
-description: Follow one goal from its first step to its end, with one agent or several.
+description: Follow one goal from its first action to its end, with one agent or several.
 ---
 
-A **mission** is something you want done: a goal, the agents that work on it, and the list of what
+A **mission** is a goal, the agents that work on it, and the list of what
 they have to do. volee opens one each time you give work, even to a single agent.
 
 With several agents, one of them is the **coordinator**: it splits the goal between the others, the
 **workers**, and follows them. [Roles](roles.md) says when that is worth it.
 
-## Start one with a coordinator
+## Start a mission with a coordinator
 
 1. In volee, press `space`, `a`, `m`, one after the other.
 2. In `what`, write the goal. The coordinator makes the parts itself.
@@ -30,7 +30,7 @@ also told not to go over three workers at once without your yes. Each one uses y
 
 ## See where it is
 
-`+` on the mission shows its steps. volee calls them **actions**.
+`+` on the mission shows what it has to do: its **actions**.
 
 | Mark | The action |
 | --- | --- |
@@ -50,8 +50,8 @@ also told not to go over three workers at once without your yes. Each one uses y
 | --- | --- |
 | Add something | `a` in the mission, and say what. It waits its turn |
 | Start what an agent proposed | `s` on that action |
-| Say something to its coordinator | Select it, `w`, and write |
-| Give it a clearer name | `space`, `a`, `n`. Its branch keeps the first name |
+| Say something to its coordinator | Select the coordinator, `w`, and write |
+| Give the mission a clearer name | Select the mission, then `space`, `a`, `n`. Its branch keeps the first name |
 
 The same can be typed:
 
@@ -90,23 +90,25 @@ left to do and no test failed. If volee did not see the tests pass, it says so b
 
 **It says *tests not known*?** volee believes only a plain command that runs all the tests, such as
 `npm test`, after the last change. With `npm test | tail`, or a part of the tests, it cannot tell. Ask
-the agent to run them again that way.
+the agent to run them all again, with the plain command.
 
 The agent then pushes, tags and publishes. It is told to ask for your yes before each of these steps.
-**volee checks who started the release, not that the agent asked.** A lead may start one too.
+**volee checks who started the release, not that the agent asked.** A lead may start one too, and
+if you [let it answer for you](work-with-a-lead.md#let-it-answer-questions-for-you), its yes to the agent
+counts as yours.
 
-## End it
+## Close the mission
 
-`space`, `a`, `c` closes the mission. The window says first what stops, what goes and what stays.
+`space`, `a`, `c` closes it. The window says first what stops, what goes and what stays.
 Its coordinator cannot close it, and a lead does it only when you ask.
 [Tidy up](tidy-up.md#close-a-mission)
 
 ## When something does not go as planned
 
 **The coordinator says nothing.** It rests while its workers work: volee wakes it when one of them
-stops. Open it with `↵` to read what it said last.
+finishes. Open it with `↵` to read what it said last.
 
-**An action says `no result yet`.** Its agent stopped without a report. Its commits are there: read
+**An action says `no result yet`.** Its agent finished its turn without a report. Its commits are there: read
 them, or write to it with `w`.
 
 **An action says `not received`.** The agent did not get it. `s` on that action sends it again.

@@ -3,20 +3,20 @@ title: Give work to an agent
 description: Start an agent from volee, talk to it when you like, and give it the next step.
 ---
 
-## Start one
+## Start an agent
 
 1. In volee, press `space`, `a`, `w`, one after the other.
 2. Say what you want, in your own words. `repository` is the project it works in.
 3. Read the command under **WILL RUN**. `ctrl+o` shows all of it.
 4. `↵` starts the agent. Its conversation opens inside volee.
 
-volee calls this a **mission**: something you want done, and the agent that does it. `tab` and
+volee calls this a **mission**: a goal, and the agent that works on it. `tab` and
 the arrows change the rest: its name, its model, its effort (how long it thinks).
 
-The first time in a project, your agent may ask whether you trust the folder. Answer it there.
+The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation.
 
 **You do not have to start agents this way.** One you open yourself in a terminal shows up in
-volee too. What a mission adds is a separate copy, a branch, and a list of steps.
+volee too. What a mission adds is a separate copy, a branch, and a list of actions.
 
 <!-- PICTURE: the window "new mission", filled, with WILL RUN.
      Recorded screen: screen_tests__launch_100x30. -->
@@ -28,8 +28,8 @@ The agent sees your project, and not what you have in mind. Three things help:
 - **What you want to see at the end**, not only what to change: "the total leaves out refunded
   lines, and a test shows it".
 - **What it must not touch.**
-- **"Commit your work"**, if your project has its own habits about it. volee calls work finished
-  once it is committed.
+- **"Commit your work"**, if the instructions of your project tell agents not to. For volee, work is
+  finished only once it is committed.
 
 ## Know where it works
 
@@ -56,8 +56,8 @@ type reaches it. `i` lets you write there, `ctrl+q` stops writing, and once more
 | --- | --- |
 | Works | It reads it at its next step. Nothing is interrupted |
 | Rests | It starts working again |
-| Waits for your answer | Your message waits until it has it: [answer first](answer-an-agent.md) |
-| Has stopped | volee starts it again, on the same conversation |
+| Waits for your answer | Your message waits until you have answered: [answer first](answer-an-agent.md) |
+| Is stopped | volee starts it again, on the same conversation |
 
 A `✉` stays beside its name until the message has arrived. If you leave before sending, your
 text is kept.
@@ -68,9 +68,9 @@ What you ask an agent is an **action**: one item on the list of its mission. Whe
 says `1 to read`, even if there is nothing to merge, such as an answer to a question. `o` opens the result
 and what could come next.
 
-- A digit chooses a step the agent proposes, `↵` starts it. **Nothing it proposes starts without
-  you**, or the lead above it.
-- `a` asks for something else. While the agent works, `+` on its card shows its steps, and `a`
+- A digit chooses an action the agent proposes, `↵` starts it. **Nothing it proposes starts by itself**:
+  you choose it, or the agent in charge of this one does.
+- `a` asks for something else. While the agent works, `+` on its card shows its actions, and `a`
   there adds one: it starts by itself when the agent is free.
 
 The same agent goes on, so it remembers what it did.
@@ -81,7 +81,7 @@ The same agent goes on, so it remembers what it did.
 
 Select it, then `,` and `tab`: its model, its effort, its permission mode. volee waits until the
 agent rests, stops it, and starts it again on the same conversation. The window says first what
-would be lost: words typed at its prompt, a server it left running.
+would be lost: words typed at its prompt and not sent, a server it left running, which stops.
 
 Claude Code may then list the agent twice in `claude agents`, the old session being stopped. **Leave the
 old one there**: both share one folder, and removing the old one can remove that folder.

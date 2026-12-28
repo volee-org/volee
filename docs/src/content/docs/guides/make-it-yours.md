@@ -19,7 +19,7 @@ What a line does is written beside it, with its default. `r` goes back to that d
 ## Choose when it calls you
 
 At first, **only a question makes a sound**: one sound, and one more after half an hour if it
-still waits.
+still waits. A question you answer at once, within about a second, makes none.
 
 | You would like | The line to change |
 | --- | --- |
@@ -67,7 +67,7 @@ These lines change more than the look, under **who decides**:
 | --- | --- | --- |
 | *the lead answers for me* | off | [Its yes then counts as yours](work-with-a-lead.md#let-it-answer-questions-for-you) |
 | *automatic review* | on | A second AI reads each finished work, on your quota. Off, you ask with `r` |
-| *reports* | wake | A lead is woken when an agent under it stops |
+| *reports* | wake | A lead is woken when an agent under it finishes, fails or asks. On *wait*, it learns it at its next turn; on *none*, volee does not tell it |
 
 **No agent can change them through volee.** An agent that can run any command could still edit
 the file below: volee shows, on the top line, when the lead answers for you.
@@ -90,7 +90,7 @@ For each agent it starts, volee first writes the instructions in a text file:
 ~/.local/state/volee/daemon/briefs/<name>-<id>.md
 ```
 
-It says its role, who is above it, where to ask, what it must not do, and the commands it may use.
+It says its role, the name of the agent in charge of it, where to ask, what it must not do, and the commands it may use.
 No setting changes this text. An agent you opened yourself has no such file.
 
 </details>
@@ -114,5 +114,5 @@ shows them as a list in words. If you see empty boxes, press `x` until the drawi
 
 ## Next
 
-You know how to do everything volee is for. Keep [When something is
+You now know the most of volee. Keep [When something is
 wrong](troubleshooting.md) for the day you need it.

@@ -3,7 +3,7 @@ title: Les thèmes
 description: Les thèmes de volee, comment en choisir un, et d'où viennent leurs couleurs.
 ---
 
-Tapez `espace`, `u`, `t`. Chaque thème s'affiche à mesure que vous avancez, `↵` le garde, `esc` revient au précédent.
+Tapez `espace`, `u`, `t`. Chaque thème s'affiche quand vous passez dessus. `↵` le garde, `esc` revient au précédent.
 Depuis un terminal :
 
 ```sh
@@ -34,7 +34,7 @@ Un thème écrit dans [`config.lua`](settings.md#en-haut-du-fichier) l'emporte s
 ## Avec Rex sur votre Mac
 
 Si l'application Rex est installée, trois thèmes de plus suivent ce que vous y avez choisi : `rex`, `rex-dark` et
-`rex-light`. volee les lit dans l'application à chaque démarrage, et n'en garde pas de copie.
+`rex-light`. volee les lit dans l'application à chaque démarrage et n'en garde pas de copie.
 
 ## D'où viennent les couleurs
 

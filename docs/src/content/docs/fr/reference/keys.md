@@ -78,7 +78,7 @@ posées que dans leur propre terminal. Cela vaut aussi pour les copies du projet
 | `espace a p` | Ce qui [prépare les copies](#préparer-un-projet) de son projet |
 | `espace a n` | Donne un autre nom à la mission |
 | `espace a c` | Clôt la mission |
-| `espace a z` | Range le travail que personne n'a pris, ou toutes les missions finies |
+| `espace a z` | Met de côté le travail que personne n'a pris, ou range toutes les missions finies |
 | `espace a k` | Met fin à l'agent, après une question |
 | `espace g d` `espace g r` `espace g f` `espace g m` | Les changements, une relecture, une correction, la fusion |
 | `espace o` | Tout ce que volee sait de l'agent |
@@ -149,7 +149,7 @@ dans le terminal), là où ces choix sont proposés. Elles n'envoient rien : c'e
 | `↑` `↓`, ou `k` `j` | Se déplacer |
 | `g` `G` | Le premier, le dernier |
 | `ctrl+d` `ctrl+u` | Se déplacer plus vite |
-| `↵` | Déplie une étape. Sur un message, ouvre toute la conversation |
+| `↵` | Déplie une action. Sur un message, ouvre toute la conversation |
 | `i` | Écrit à celui qui a écrit le message |
 | `←` `→`, ou `h` `l` | Dans une conversation : écrit à l'autre |
 | `/` | Montre une seule mission, un seul agent, ou ce qui n'est pas arrivé |
@@ -189,7 +189,7 @@ Les touches sont ensuite celles de l'outil, et `q` en sort. S'il ne répond pas,
 
 ## Les actions d'une mission
 
-Sur une mission, `+` montre ses étapes, appelées actions.
+Sur une mission, `+` montre ses actions : ce qu'elle a à faire.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
@@ -204,7 +204,7 @@ Dans la fenêtre d'un résultat :
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
-| `1` à `9` | Choisit une étape proposée |
+| `1` à `9` | Choisit une action proposée |
 | `↵` | La lance |
 | `e` | Change son modèle et son niveau d'effort |
 | `←` `→`, ou `h` `l` | Après `e` : une autre valeur. `tab` passe à l'autre ligne |
@@ -234,7 +234,7 @@ Un worktree est la copie d'un projet où travaille un agent.
 | `e`, ou `E` | L'ouvre dans votre éditeur |
 | `c`, puis `y` | La supprime |
 | `C`, puis `y` | Supprime toutes celles qui peuvent partir |
-| `s`, puis `y` | Range un travail que personne n'a pris. Sa branche reste |
+| `s`, puis `y` | Met de côté un travail que personne n'a pris. Sa branche reste |
 | `z`, puis `y` | Supprime ce que ses compilations ont fabriqué |
 | `Z`, puis `y` | Supprime les compilations de toutes celles où il n'y a pas d'agent |
 | `p` | Ce qui [prépare](#préparer-un-projet) son projet |
@@ -309,7 +309,7 @@ La fenêtre de `A`.
 | `g` `G` | Son début, sa fin |
 | `y` | Accepte, une fois que tout a été affiché |
 | `i` | Ajoute les scripts que les paquets lancent quand on les installe, ou les enlève |
-| `e` | Écrit les commandes vous-même |
+| `e` | Vous laisse écrire les commandes vous-même |
 | `1` à `9` | Copie ce fichier, ou non |
 | `tab` `maj+tab`, puis `espace` | Pareil, pour les fichiers après le neuvième |
 | `N` | Ne prépare jamais ce projet |
@@ -406,7 +406,7 @@ message du moment.
 | `D` | Essaie volee avec des agents inventés |
 | `c` | Regarde de nouveau votre machine |
 | `o` | Sur les choix : montre le fichier entier |
-| `m` | Choisissez vos projets vous-même, sans IA |
+| `m` | Vous laisse choisir vos projets vous-même, sans IA |
 | `Z` | Sur un projet : l'ignore |
 | `←` `→` | Sur une session : son rôle |
 | `tab` | Sur une session : pour quoi elle travaille |
@@ -429,7 +429,7 @@ Plus tard, sur le même écran :
 | --- | --- |
 | Clic | Sélectionne. Un deuxième sur la même ligne l'ouvre |
 | Molette | Se déplace, ou parcourt ce qu'un agent a écrit |
-| Glisser | Sélectionne un texte, et le copie |
+| Glisser | Sélectionne un texte et le copie |
 | Double clic | Copie le mot. Un chemin ou une adresse web compte pour un mot |
 | Triple clic | Copie toute la ligne |
 | `ctrl`+clic, ou `alt`+clic | Ouvre l'adresse web sous le pointeur |

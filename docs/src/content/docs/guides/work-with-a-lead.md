@@ -6,7 +6,7 @@ description: Let one agent hand out the work to others, and know what it may do 
 A **lead** is an agent that starts others for you, follows them, and tells you where things are. You
 need none to use volee: [Roles](roles.md) says when it helps, and when a single agent is enough.
 
-## Start one
+## Start a lead
 
 1. In volee, press `space`, `a`, `l`, one after the other.
 2. Give it a name, and say what you would like. You can leave that empty.
@@ -44,22 +44,22 @@ The tree shows who works for whom: the lead, its missions, their agents.
 
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
   agent works for. Messages gathers them all: [answer there, or in the conversation](answer-an-agent.md).
-- **One case goes to the lead first**: an agent that stops on a question in its own words, such as
-  "shall I go on?", without really asking it. The one above it has five minutes to answer. After that,
+- **One case goes to the lead first**: an agent that ends its turn on a question in its own words, such as
+  "shall I go on?", without really asking it. The agent in charge of it has five minutes to answer. After that,
   it waits for you.
 - **The lead hears the rest.** When an agent under it ends, fails or asks, volee tells the lead,
   and wakes it if it rests. To keep the reports for its next turn, change *reports* in the
   settings (`,`).
-- `+` on a mission shows its steps and what each one gave.
+- `+` on a mission shows its actions and what each one gave.
 
 `M` (`shift` and `m`), then `tab`, shows what the agents wrote to one another. You do not have to read it.
 
 ## Take the result
 
 One mission makes one branch in each project, however many agents worked on it. You read it once
-everybody has finished, and [merge it](read-and-merge.md) yourself.
+everybody has finished, and you [merge it](read-and-merge.md).
 
-You can also tell the lead: "merge the refunds mission", then "close it".
+Or you tell the lead to: "merge the refunds mission", then "close it".
 
 ## What a lead may do in your place
 
@@ -68,7 +68,7 @@ You can also tell the lead: "merge the refunds mission", then "close it".
 | Allow a command | Yes | No | No |
 | Answer another agent's question | Yes | Only if you turn it on, and only for agents under it | No |
 | Give an opinion | Yes | No | No |
-| Merge | Yes | Work under it. Not if its last tests failed, nor while the checks of its pull request fail or still run. If GitHub shows volee no check, it is not refused | No |
+| Merge | Yes | Work under it. Not if its last tests failed, nor while the checks of its pull request fail or still run. With no check for volee to see, it may | No |
 | Change an agent's model or effort | Yes | Agents under it | No |
 | Change what an agent may do without asking | Yes | No | No |
 | End an agent whose work is delivered, and put its copy away | Yes | One under it | Only the coordinator of its mission |
@@ -76,8 +76,8 @@ You can also tell the lead: "merge the refunds mission", then "close it".
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
 
-**A lead is told to merge, or to close, only when you ask it to.** volee cannot check
-that you did: it writes down who merged.
+**A lead is told to merge, or to close, only when you ask it to.** volee does not check
+that you did, so a lead could merge without being asked. It writes down who merged.
 
 **Any agent can start another one**, and that spends your quota. No setting prevents it
 today. A lead is told not to go over three at once without your yes; volee does not check it.
@@ -109,8 +109,8 @@ conversation.
    missions.
 3. `↵`.
 
-From then on, volee tells the lead when that agent stops, fails or asks something, and the lead can
-give it the next step.
+From then on, volee tells the lead when that agent finishes, fails or asks something, and the lead can
+give it the next action.
 
 Nothing is typed into the agent. It learns its new place in one sentence, at its next turn. To tell
 it now, press `t` in the same window.
@@ -120,7 +120,7 @@ own*, which takes the role away. A session you make a lead keeps its editing too
 
 <details><summary>End a lead</summary>
 
-`space`, `a`, `k`, like any agent. Its missions stay, and so do their agents. Start another lead
+Select it, then `space`, `a`, `k` and `y`, like any agent. Its missions stay, and so do their agents. Start another lead
 when you like, and link them to it with `L`.
 
 </details>

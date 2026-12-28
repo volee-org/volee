@@ -13,8 +13,8 @@ The top line says `1 to read`. Two ways in:
   its result comes first, with [what could come next](give-work.md#give-the-next-step): `m` then
   opens the work.
 
-Work counts as finished when the agent has committed and stopped. It stays there until you
-merge it or put it away, even once the agent is gone.
+Work counts as finished when the agent has committed and finished its turn. It stays there until you
+merge it or put it away, even once the session of the agent is over.
 
 <!-- PICTURE: a finished work, whole: summary, risk, review, left open, files.
      Recorded screen: act__tests__work_100x30, or the work of docs-fix in the demo. -->
@@ -41,18 +41,22 @@ rule matched, not that the change is right. You think it is higher? `R` changes 
 `r` asks. A second AI reads the change, and what it finds is listed under **AI review**, in the
 same place. It is an opinion: it blocks nothing, and it may miss something.
 
-It sends the change to Anthropic and uses your Claude quota. It can also run by itself on each
-finished work: [the *automatic review* setting](../start/security.md#what-leaves-your-machine).
+It sends the change to Anthropic and uses your Claude quota. **It also runs by itself on each finished
+work, until you choose otherwise**: at the first start, or later with [the *automatic review* setting](../start/security.md#what-leaves-your-machine).
 
 ## Ask for a fix
 
 `f`, write what is wrong, `↵`. volee does not send the AI review to the agent: if
-you agree with a point of it, write it there. The agent takes up your text in the same conversation, even if it had
-stopped. Its work comes back under **TO READ** once it has committed again.
+you agree with a point of it, write it there. The agent takes up your text in the same conversation, even if it
+was stopped. Its work comes back under **TO READ** once it has committed again.
 
 If the screen says *not delivered*, nothing was sent, and your text is there to copy.
 
 ## Merge
+
+**Is your project on a code host?** It takes an open pull request first. An agent started from volee is
+told not to push: press `w` and ask it "push your branch and open a pull request". Without one, volee
+refuses to merge, even if the window says *a merge commit on this machine*.
 
 `m` shows where the work goes and the exact commit. `y` merges. `esc` changes nothing.
 
@@ -65,10 +69,6 @@ What happens then depends on your project:
 
 volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
 before you merge.
-
-**No pull request yet?** Then volee refuses, even if the window said *a merge commit on this
-machine* just before. An agent started from volee is told not to push. Press `w` and ask it:
-"push your branch and open a pull request". Then `m` again.
 
 No branch is deleted, and nothing is ever forced. The Journal (`J`) keeps the trace.
 
@@ -84,7 +84,7 @@ It says why, and has changed nothing. The usual reasons:
 | The branch moved since you read it | The agent committed again: read it, then `m` |
 | No open pull request at its tip | The last commit is not pushed: ask the agent for it |
 | No "known GitHub host" | Your project is on another code host: [merge it there](../reference/code-hosts.md#hosted-elsewhere) |
-| A step of the mission did not start | Start it, or drop it: a mission is merged once, whole |
+| An action of the mission did not start | `+` on the mission, then `s` starts it, or `volee mission drop` takes it off: a mission is merged once, whole |
 | This is a version | Its release merges it: `V` [on the mission](run-a-mission.md#prepare-a-version) |
 | A conflict | Ask the agent to bring the base branch into its own, and to settle it |
 | Nothing says which branch it goes into | [Set `base`](../reference/settings.md) for this project |

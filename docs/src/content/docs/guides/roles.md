@@ -42,12 +42,13 @@ Four things to know before you choose:
   at work use it up sooner than one.
 - **To merge** is to bring finished work into the main branch of your project. Until then,
   that branch has not changed.
-- **"volee refuses"** means that volee does not do it for that agent, whatever it asks.
+- **"volee refuses"** means that volee does not do it for that agent, whatever it asks. Where a
+  setting of yours can allow it, this page says so.
 - **"It is told not to"** means an instruction that the agent reads. volee does not check that it
   follows it.
 
-The keys on this page are pressed in volee, one after the other. A window opens: write your
-sentence on the line `what`, then press `↵`.
+The keys on this page are pressed in volee, one after the other. Those that
+start an agent open a window: write your sentence on the line `what`, then press `↵`.
 
 ## One task: just talk to an agent
 
@@ -76,7 +77,7 @@ A worker works in one project only.
 
 **How to start it.** `space`, `a`, `w`, once for each worker. [Give work to an agent](give-work.md)
 
-**What it does.** It writes the code in its copy, runs the tests, commits, and stops with a short
+**What it does.** It writes the code in its copy, runs the tests, commits, and finishes with a short
 report.
 
 **Do you have to start each step?** Not those you asked for. Write them all in your first sentence, or
@@ -108,12 +109,14 @@ today, three workers are enough. One lead is enough for all your projects.
 lead, then `↵`. It goes on where it is.
 
 **What it does.** It starts the workers, and tells you where things are. volee tells it when one of
-them stops, and wakes it if it rests. For a big goal, it starts a coordinator by itself.
+them finishes, and wakes it if it rests. For a big goal, it starts a coordinator by itself.
 
 **What it does not do.** volee refuses to take a **permission** from it, which is the answer to an agent
 that asks to run a command: you answer. volee also refuses to let it answer a question for you, unless
 you [turn that on](work-with-a-lead.md#let-it-answer-questions-for-you), and to merge for it when the
-last tests failed. It is told not to write code, and to merge or close only when you ask.
+last tests failed. It is told not to write code.
+
+It is also told to merge or close only when you ask, but **volee does not check that you did**.
 
 **What you write to it.** Everything you want, as it comes:
 
@@ -140,8 +143,8 @@ several. If each part has to wait for the one before, take one worker.
 instead. [Run a mission](run-a-mission.md)
 
 **What it does.** It makes the parts, starts a worker for each, checks what they deliver, and decides
-when two of them want the same file. The workers bring their work together in one change for each
-project.
+when two of them want the same file. Each worker delivers into the branch of the mission, so there is
+one change for each project.
 
 **What it does not do.** volee refuses to merge for it, and to close its mission for it. You do both, or your lead when you ask it to. Like a lead, it is told not to write code.
 
@@ -155,14 +158,15 @@ for each project, however many workers there were.
 
 ## At the end of a mission
 
-It is the same with a worker, a lead or a coordinator:
+The three steps are the same, whoever did the work:
 
 1. **Read.** `M` (`shift` and `m`) opens Messages: finished work is under **TO READ**.
 2. **Merge.** In the open work, `m`, then `y`. [Read and merge its work](read-and-merge.md)
-3. **Close.** Select the mission, then `space`, `a`, `c`. Closing stops its agents and puts away the
-   copies whose work is merged. [Tidy up](tidy-up.md#close-a-mission)
+3. **Close.** Select the mission, then `space`, `a`, `c`. Its agents at rest are stopped, and the
+   copies whose work is merged are removed. [Tidy up](tidy-up.md#close-a-mission)
 
 With a lead, you can ask it for the last two: "merge the refunds, then close the mission".
+The lead itself stays for your next goals. To end it, select it, then `space`, `a`, `k`, and `y`.
 
 ## Lead or coordinator?
 

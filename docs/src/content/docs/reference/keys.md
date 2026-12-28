@@ -190,7 +190,7 @@ The keys are then those of the tool, and `q` leaves it. If it does not answer, `
 
 ## Actions of a mission
 
-On a mission, `+` shows its steps, called actions.
+On a mission, `+` shows its actions: what it has to do.
 
 | Key | What it does |
 | --- | --- |
@@ -205,7 +205,7 @@ In the window of a result:
 
 | Key | What it does |
 | --- | --- |
-| `1` to `9` | Chooses a step that is proposed |
+| `1` to `9` | Chooses an action that is proposed |
 | `↵` | Starts it |
 | `e` | Changes its model and its effort |
 | `←` `→`, or `h` `l` | After `e`: another value. `tab` goes to the other line |

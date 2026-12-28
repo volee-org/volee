@@ -3,11 +3,11 @@ title: Les variables d'environnement
 description: Les variables que volee lit, et celles qu'il met dans vos agents.
 ---
 
-Vous n'avez besoin d'aucune d'elles. La partie de volee qui tourne en arrière-plan, le daemon, garde les variables de la
-commande qui l'a lancée : après un changement, lancez `volee daemon stop`. Le `volee` suivant le relance, avec la
-nouvelle valeur.
+Vous pouvez vous passer de toutes ces variables. La partie de volee qui tourne en arrière-plan, le daemon, garde les variables de la
+commande qui l'a lancée : après un changement, lancez `volee daemon stop`. La commande `volee` le relance ensuite, avec
+la nouvelle valeur.
 
-Par exemple, un deuxième volee qui ne partage rien avec le premier :
+Par exemple, voici comment lancer un deuxième volee, qui ne partage rien avec le premier :
 
 ```sh
 export VOLEE_CONFIG_DIR=~/volee-trial/config
@@ -15,17 +15,17 @@ export VOLEE_STATE_DIR=~/volee-trial/state
 volee
 ```
 
-Si ses réglages ne lui donnent pas de [port](settings.md#hooks) à lui, il en trouve un libre.
+Il trouve lui-même un [port](settings.md#hooks) libre, sauf si ses réglages en fixent un.
 
 ## Où volee range ses fichiers
 
 | Variable | Au départ | Ce que c'est |
 | --- | --- | --- |
 | `VOLEE_CONFIG_DIR` | `~/.config/volee` | Vos réglages |
-| `VOLEE_STATE_DIR` | `~/.local/state/volee/daemon` | Ce que volee retient, et ses journaux |
+| `VOLEE_STATE_DIR` | `~/.local/state/volee/daemon` | La mémoire de volee et ses journaux |
 | `VOLEE_SOCKET` | `volee.sock`, dans le dossier ci-dessus | Par où l'écran et le daemon se parlent |
 
-`XDG_CONFIG_HOME` et `XDG_STATE_HOME` sont suivies aussi.
+volee tient compte aussi de `XDG_CONFIG_HOME` et de `XDG_STATE_HOME`.
 
 ## Comment il se comporte
 

@@ -5,7 +5,7 @@ description: Install volee, answer an agent, give it something to do, and merge 
 
 ## What you need
 
-- Claude Code, the agent volee supports today, already signed in.
+- Claude Code, already signed in.
 - A project in git. **You have none?** Make one to practice on:
 
   ```sh
@@ -67,7 +67,11 @@ If sessions are running, or if you have no lead yet, one more screen follows: **
 sessions**. The line *Create your lead* is ticked. A lead is an agent that hands out work to
 others, and starting one uses your quota. You do not need it today: `space` unticks it.
 
-**You will see** the main screen, with your agents if some are open.
+**You will see** the main screen, with your agents. If none is open, the screen says so, and how to
+start one.
+
+**Is Claude Code connected?** In another terminal, run `volee doctor`: the line `hooks` says `the
+account's hooks cover every session`.
 
 `esc` leaves at any step, and `space`, `u`, `s` brings these screens back. **If you leave before Your
 choices are written, the automatic review is on**: the changes of each finished work go to Anthropic,
@@ -123,12 +127,13 @@ the file is there. It was only a trial, so delete it: `rm ~/practice/try.txt`.
 
 Messages is a shortcut, not the only way. The agent asks in its conversation at the same time:
 here, in the terminal where you started it. Answer where you like: the first answer wins. With an
-agent started from volee, `↵` opens that conversation, and `i` lets you answer there.
+agent started from volee, `o` in Messages, or `↵` on the main screen, opens that conversation, and `i`
+lets you answer there.
 
 ## Give an agent something to do
 
-Press `space`, `a`, `w`, one after the other. Say what you want, in your own words, and check the project. volee
-finds a name, and shows the command under **WILL RUN**. `↵` runs it.
+Press `space`, `a`, `w`, one after the other. Say what you want, in your own words, and check the project: `←` `→`
+change it, and if yours is not there, type its folder, such as `~/practice`. volee finds a name, and shows the command under **WILL RUN**. `↵` runs it.
 
 Start small: "add a line about installation to the README, and commit it".
 
@@ -143,10 +148,11 @@ One agent is enough to start. For the day you want several: [Roles](../guides/ro
 
 ## Read its work, then merge
 
-To merge is to bring its work into your main branch. **Nothing is merged until you press `m`, then
-`y`.** The first choice below is called *Merge it*, and it only opens the work.
+To merge is to bring its work into your main branch. **Here, nothing is merged until you press
+`m`, then `y`.** (Once you set one up, a [rule or a lead](security.md#who-can-say-yes) can merge too.) The
+first choice below is called *Merge it*, and it only opens the work.
 
-When the agent has committed and stops, the top line says `1 to read`. `M` lists it under
+When the agent has committed and finished its turn, the top line says `1 to read`. `M` lists it under
 **TO READ**. `1`, then `↵`, opens it. **You will see:**
 
 - The summary, how risky the change looks, the files.

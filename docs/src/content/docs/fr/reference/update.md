@@ -14,21 +14,21 @@ volee daemon stop && volee daemon start
 
 Vos agents continuent. Pendant que le daemon est arrêté, un agent qui a besoin de vous le demande dans son propre terminal.
 
-Quittez ensuite chaque volee ouvert avec `q`, et rouvrez-le. Tant que vous ne l'avez pas fait, il tourne avec l'ancienne
-version, et affiche `STALE` (périmé) en haut.
+Quittez ensuite chaque volee ouvert avec `q`, puis rouvrez-le. Tant que vous ne l'avez pas fait, il tourne avec
+l'ancienne version et affiche `STALE` (périmé) en haut.
 
-Lisez d'abord [Les nouveautés](../../project/whats-new.md) : certaines versions changent une touche, ou la façon de ranger la
+Lisez d'abord [Les nouveautés](../../project/whats-new.md) : certaines versions changent une touche, ou le format de la
 mémoire de volee.
 
 :::note
-Depuis volee 0.22.0 ou une version d'avant, `volee daemon stop` rend la main avant que le daemon soit arrêté. Attendez
+Si votre volee est en 0.22.0 ou plus ancien, `volee daemon stop` rend la main avant que le daemon soit arrêté. Attendez
 quelques secondes avant de le relancer.
 :::
 
 ## Avant de mettre à jour, si vous risquez de vouloir revenir
 
 Certaines versions changent la base de données la première fois qu'elles l'ouvrent. Un volee plus ancien refuse ensuite de
-démarrer, et dit que la base est plus récente que ce qu'il sait lire. Copiez donc la mémoire de volee **avant** de mettre à
+démarrer et dit que la base est plus récente que ce qu'il sait lire. Copiez donc la mémoire de volee **avant** de mettre à
 jour, tous les volee fermés. `volee --version` dit la version que vous avez : mettez son numéro dans les noms, ici
 `0.29.0`.
 
@@ -38,10 +38,10 @@ cp -Rp ~/.local/state/volee/daemon ~/volee-state-0.29.0
 cp -Rp ~/.config/volee ~/volee-config-0.29.0
 ```
 
-**Ne copiez jamais vers un nom qui existe déjà** : la nouvelle copie irait à l'intérieur de l'ancienne, sans un mot, et le
-retour vous rendrait l'ancienne.
+**Ne copiez jamais vers un nom qui existe déjà** : la nouvelle copie irait à l'intérieur de l'ancienne sans
+avertissement, et c'est l'ancienne que vous retrouveriez en revenant en arrière.
 
-Les versions qui la changent sont 0.22.0, 0.23.0, 0.24.0, 0.26.0 et 0.30.0.
+Les versions qui changent la base sont 0.22.0, 0.23.0, 0.24.0, 0.26.0 et 0.30.0.
 
 ## Revenir à une version plus ancienne
 
@@ -66,14 +66,14 @@ Les versions qui la changent sont 0.22.0, 0.23.0, 0.24.0, 0.26.0 et 0.30.0.
 
 Ce que volee a noté depuis la copie est perdu. Vos agents, vos projets et vos branches ne sont pas touchés.
 
-Un volee plus ancien refuse un `config.lua` qui contient un réglage qu'il ne connaît pas, et tourne alors avec les valeurs de
-départ. `volee config check` nomme la ligne à enlever.
+Si votre `config.lua` contient un réglage que l'ancienne version ne connaît pas, elle refuse le fichier et tourne avec les
+valeurs de départ. `volee config check` donne la ligne à enlever.
 
 :::caution
-Ne revenez pas à une version d'avant la 0.25.0 tant que des missions sont ouvertes : elles peuvent perdre leur liste
+Ne revenez pas à une version plus ancienne que la 0.25.0 tant que des missions sont ouvertes : elles peuvent perdre leur liste
 d'actions.
 :::
 
 ## Enlever volee
 
-[Tout ce que volee a écrit](../start/security.md#tout-enlever), et comment l'enlever.
+La marche à suivre pour enlever [tout ce que volee a écrit](../start/security.md#tout-enlever).
