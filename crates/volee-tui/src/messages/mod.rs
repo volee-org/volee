@@ -47,9 +47,9 @@ use crate::drawer::Drawer;
 pub(crate) use answer::READ_MS;
 pub(crate) use items::opinion_numbered;
 use items::{Chosen, Go, Item, Kind};
+use outbox::Outbox;
 #[cfg(test)]
 pub(crate) use outbox::UNDO_MS;
-use outbox::{Outbox, Way};
 use pick::Pick;
 
 /// What a click does.

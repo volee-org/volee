@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
+use volee_proto::ui::{DecisionCard, UiAgent};
 
 use super::{Mode, asked};
 use crate::app::{App, Status};

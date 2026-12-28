@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use unicode_width::UnicodeWidthStr;
@@ -28,6 +28,8 @@ use crate::theme::{self, badge, bold, fg, mix};
 const WIDEST: u16 = 150;
 /// Up to this width, a screen has no room for whole words around the title.
 const THIN: u16 = 60;
+/// How many lines `ctrl-d` and `ctrl-u` move by.
+const TURN: isize = 4;
 
 /// How many lines a step takes: a bust and who took part, a head and what the
 /// message says, or one line.
