@@ -300,6 +300,25 @@ and the code say `z` and `Z`. The page follows the code.
 | | No agent changes them; it can edit the file; the top line says it | same section; ADR 0066 |
 | Folded | The commands, what wins, `e` | guide/configuration.md; guide/interface.md "Settings" |
 
+## When something is wrong
+
+[Its text](../texts/en/when-something-is-wrong.md), read at `ddc9a6935`. Nothing here was run: each
+line comes from the guide or the code.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Top | Agents go on without volee, and ask in their terminal | guide/troubleshooting.md "What happens if volee is not running?"; section 6 of [facts.md](../facts.md) |
+| Start here | `volee doctor` writes nothing and names the command | `cli/cmd/doctor.rs:1` (`--remove` is the exception, asked for by name) |
+| I do not see it | `claude agents --json`, `-p`, `.` | guide/troubleshooting.md "An agent does not appear" |
+| Its questions | `volee agents setup`, at its next turn | same, "An agent appears, but..." |
+| Too late | A known limit | same, "volee says too late" |
+| `STALE` | `q` then `volee`; else the two commands | same; `tui/snapshots/volee_tui__screen_tests__stale_window_100x30.snap` |
+| `↵` | A plain terminal: `←` on its empty prompt | guide/interface.md "The live view" |
+| Sound, `config.lua`, rules | The commands and the players | guide/troubleshooting.md, same titles |
+| Does not start | The log, the three messages | same, "The daemon does not start" |
+| Folded | Taken for an agent; copy; the old hook | same; ADR 0059 |
+| Still wrong? | Private report | SECURITY.md |
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence

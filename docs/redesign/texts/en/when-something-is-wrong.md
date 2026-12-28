@@ -1,0 +1,141 @@
+<!-- Page 13 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
+     "When something is wrong". PICTURE: a note for the design says which screen to show. -->
+
+# When something is wrong
+
+Find what you see, and do what is beside it. **Your agents do not stop because volee has a
+problem**: they go on in Claude Code, and ask you in their terminal.
+
+## Start here
+
+```sh
+volee doctor
+```
+
+It says what is missing, and which command puts it right. It changes nothing.
+
+`volee daemon status` says whether the part of volee that runs in the background is there.
+
+## I do not see my agent
+
+- **Has it ended?** `.` shows the agents that ended.
+- **Was it started with `claude -p`?** Those runs are not shown.
+- **Does Claude Code know it?** volee shows what `claude agents --json` lists. If it is not
+  there, volee cannot see it.
+
+## Its questions stay in its terminal
+
+Run this. The agent follows at its next turn, and you do not have to restart it.
+
+```sh
+volee agents setup
+```
+
+It writes [volee's lines in your agent's settings](security.md#what-it-reads-and-writes), and
+`volee agents status` says whether they are there.
+
+## volee says "too late", but the question is still there
+
+Answer in the agent's own terminal. This happens when you write to an agent there while it is
+asking something: volee takes the question for answered. Your message is not lost.
+
+## The second line says `STALE`
+
+volee was updated while this window stayed open. Press `q`, then run `volee` again.
+
+If the line gives a command instead, run it in another terminal. Your agents keep running, and
+the window comes back by itself:
+
+```sh
+volee daemon stop && volee daemon start
+```
+
+<!-- PICTURE: the second line with STALE.
+     Recorded screen: screen_tests__stale_window_100x30. -->
+
+## `↵` does not show the conversation
+
+The agent runs in a plain terminal window, where volee cannot show it. Go to that terminal and
+press `←` on its empty prompt: Claude Code moves it to the background, and `↵` then opens it.
+
+## A merge is refused
+
+The message says why, and [Read and merge its work](read-and-merge.md#when-volee-refuses-to-merge)
+says what to do. Most often, the project is on GitHub and no pull request is open.
+
+## A copy cannot be removed
+
+`W` says what keeps it. [What you can do](tidy-up.md#when-a-copy-stays) for each reason.
+
+## There is no sound
+
+```sh
+volee sound test
+```
+
+Nothing? `volee doctor` names the player it found: on Linux, install `paplay`, `pw-play` or
+`canberra-gtk-play`. Look at *sounds* and *volume* in the settings (`,`) too. Only a question
+rings at first, and one you answer at once rings nothing.
+
+## My `config.lua` changes nothing
+
+```sh
+volee config check
+```
+
+It shows the file and the line that is wrong. Until you correct it, volee uses its defaults for
+everything in that file. Then run `volee daemon stop && volee daemon start`.
+
+A broken `rules.lua` shows in `volee doctor`. Meanwhile every change is rated high, and nothing
+is merged by itself.
+
+## volee does not start
+
+The end of this file says why:
+
+```sh
+tail ~/.local/state/volee/daemon/logs/daemon.log
+```
+
+| It says | What to do |
+| --- | --- |
+| *the database schema is version …, newer than …* | A newer volee was used here. Install that version again |
+| *cannot listen for hooks on 127.0.0.1:…* | Another program uses the port you chose. Change `hooks.port` in `config.lua` |
+| *another volee daemon is already running* | The one before still finishes something. `volee daemon stop` waits for it, two minutes at most |
+
+<details><summary>volee takes me for an agent</summary>
+
+When it is not sure that a command comes from you, volee refuses it, and the message says why.
+
+- You typed it with `!` in Claude Code: there, it is the agent's. Run it in a terminal.
+- A program ran it, such as a scheduled job: run it in a terminal yourself.
+- An agent just started: wait a few seconds, then try again.
+- Your terminal was opened by an agent, and kept its name. Put this before the command:
+  `env -u CLAUDE_CODE_SESSION_ID`.
+
+The volee window is not concerned.
+
+</details>
+
+<details><summary>I copied, and there is nothing to paste</summary>
+
+*copied (by the terminal)* means that volee asked your terminal to copy. Some refuse, and none
+answers. `mouse.copy` in `config.lua` names another program to copy with.
+
+*not copied* names the program that failed.
+
+</details>
+
+<details><summary>The terminal only says "running PreToolUse hooks"</summary>
+
+The connection was written by volee 0.19.1 or before. Run `volee agents setup`.
+
+</details>
+
+## Still wrong?
+
+[Open an issue](https://github.com/volee-org/volee/issues) with what `volee doctor` says and what
+you did. **Read it before you paste it**: it can name your folders and your projects.
+
+A way to get around a safety rule is not for a public issue: [report it in
+private](https://github.com/volee-org/volee/security/advisories/new).
