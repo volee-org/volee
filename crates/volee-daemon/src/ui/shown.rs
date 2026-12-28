@@ -1,6 +1,8 @@
 //! When a snapshot is worth sending, and what it says of the work of an agent git
 //! was not read for since it moved (ADR 0003).
 
+use std::collections::HashSet;
+
 use volee_core::state::AgentState;
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 
@@ -44,17 +46,18 @@ fn same_beside_agents(a: &Snapshot, b: &Snapshot) -> bool {
 
 /// Only git says that work is finished. The work of a mission is on its
 /// coordinator, and there to be read once its workers rest: one that moved takes it
-/// away until git is read.
-pub(super) fn unfinish(agents: &mut [UiAgent]) {
+/// away until git is read. One of `rested` only ended: it takes nothing away.
+pub(super) fn unfinish(agents: &mut [UiAgent], rested: &HashSet<String>) {
+    let moved = |agent: &UiAgent| agent.unread && !rested.contains(&agent.session_id);
     let open: Vec<String> = agents
         .iter()
         .filter(|agent| agent.place == Place::Worker)
-        .filter(|agent| agent.unread || works(agent.state.as_ref()))
+        .filter(|agent| moved(agent) || works(agent.state.as_ref()))
         .filter_map(|agent| agent.mission.clone())
         .collect();
     for agent in agents {
         let leads = |mission: &String| agent.place == Place::Mission && open.contains(mission);
-        if agent.unread || agent.mission.as_ref().is_some_and(leads) {
+        if moved(agent) || agent.mission.as_ref().is_some_and(leads) {
             agent.finished = false;
         }
     }
@@ -96,10 +99,19 @@ mod tests {
                 unread: true,
                 ..rests("y", Place::Worker, "end")
             },
+            rests("f", Place::Mission, "files"),
+            UiAgent {
+                unread: true,
+                ..rests("z", Place::Worker, "files")
+            },
         ];
-        unfinish(&mut agents);
+        unfinish(&mut agents, &HashSet::from(["z".to_owned()]));
         let finished: Vec<bool> = agents.iter().map(|agent| agent.finished).collect();
-        assert_eq!(finished, [false, true, true, true, false, false]);
+        // "z" only ended: what it left is as it was read.
+        assert_eq!(
+            finished,
+            [false, true, true, true, false, false, true, true]
+        );
     }
 
     #[test]

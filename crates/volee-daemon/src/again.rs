@@ -554,6 +554,15 @@ fn person_only(caller: &Caller) -> Result<(), String> {
     )
 }
 
+/// Why there is nothing to start again of the agent the screen shows as `seen`.
+fn not_startable(seen: Option<&UiAgent>) -> &'static str {
+    match seen {
+        Some(agent) if agent.unread => "git is still read for it: try again in a moment",
+        Some(agent) if agent.alive => "it runs already",
+        _ => "it has nothing left to do",
+    }
+}
+
 /// `again.claim`.
 pub(crate) async fn claim(
     shared: &Arc<Shared>,
@@ -564,7 +573,7 @@ pub(crate) async fn claim(
         start: None,
         refused: Some(why),
     };
-    let (caller, _) = caller_of(shared, peer, params.by).await;
+    let (caller, seen) = caller_of(shared, peer, params.by).await;
     if let Err(why) = person_only(&caller) {
         return Ok(refused(why));
     }
@@ -581,7 +590,11 @@ pub(crate) async fn claim(
     };
     let answer = match start {
         Some(_) if closing.is_some() => refused(closing.unwrap_or_default()),
-        None => refused("it runs already, or it has nothing left to do".to_owned()),
+        None => {
+            let mut agents = seen.agents.iter();
+            let seen = agents.find(|agent| agent.session_id == params.session_id);
+            refused(not_startable(seen).to_owned())
+        }
         Some(start) => match &start.agent.hold {
             Some(Hold::Cannot(why)) => refused(why.clone()),
             Some(Hold::Ask(why)) if params.all => refused(why.clone()),

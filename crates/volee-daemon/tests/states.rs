@@ -503,6 +503,108 @@ async fn nothing_is_merged_once_git_was_stopped_for_being_silent() {
     world.let_git_go();
 }
 
+/// How long git is given in the tests where it is given up on.
+const SHORT: Duration = Duration::from_secs(2);
+
+fn silent_since(agent: &UiAgent) -> bool {
+    agent.git_silence.is_some()
+}
+
+#[tokio::test]
+async fn finished_work_stays_to_read_while_git_is_silent_and_nothing_merges_it() {
+    let world = start_with(LONG, SHORT, false);
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    let shown = until(&mut updates, silent_since).await;
+    let agent = one(&shown);
+    let silence = agent.git_silence.clone().unwrap();
+    assert_eq!(silence.repo, "alpha");
+    assert!(silence.known && !silence.fails, "{silence:?}");
+    assert!(agent.finished, "it is still there to be read");
+    assert_eq!(agent.changes.map(|c| c.ahead), Some(1));
+
+    let merged = world.merge().await;
+    assert!(!merged.ok);
+    assert!(merged.message.contains("git could not read"), "{merged:?}");
+    assert!(!world.has_landed());
+
+    // It does more, which nobody can read.
+    world.starts_again(AFTER + 200);
+    until(&mut updates, works).await;
+    world.stops(AFTER + 300, "Done.");
+    let shown = until(&mut updates, |agent| rests(agent) && silent_since(agent)).await;
+    assert!(!one(&shown).finished, "that work was not read");
+
+    world.let_git_go();
+    until(&mut updates, |a| !silent_since(a) && a.finished).await;
+    assert!(world.merge().await.ok);
+}
+
+#[tokio::test]
+async fn a_repository_git_never_read_says_so() {
+    let world = start_with(LONG, SHORT, true);
+    let mut client = common::client(&world.socket).await;
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let shown = until(&mut updates, silent_since).await;
+    let agent = one(&shown);
+    assert!(!agent.git_silence.as_ref().unwrap().known);
+    assert!(agent.changes.is_none() && !agent.finished);
+    world.let_git_go();
+    until(&mut updates, |a| !silent_since(a) && a.branch.is_some()).await;
+}
+
+/// git is only given up on after half a minute: nobody waits that long to be told.
+#[tokio::test]
+async fn a_question_git_leaves_open_is_said_before_it_is_given_up_on() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    let shown = until(&mut updates, silent_since).await;
+    assert!(one(&shown).finished && one(&shown).git_silence.as_ref().unwrap().known);
+    world.let_git_go();
+    until(&mut updates, |agent| !silent_since(agent)).await;
+}
+
+/// A merge that failed is not tried again: none is tried while git is silent.
+#[tokio::test]
+async fn the_rules_wait_for_a_silent_repository() {
+    const OTHER: &str = "33333333-2222-4333-8444-555555555555";
+    let rules = "return { auto_merge_repos = { '{REPO}' }, \
+                 auto_merge = function() return true, 'any' end }";
+    let world = start_ruled(LONG, SHORT, false, Some(rules));
+    let both = |mine, other| {
+        let sessions = vec![world.session(ID, mine), world.session(OTHER, other)];
+        world.harness.set(sessions);
+    };
+    let (_client, mut updates) = world.interface().await;
+    both(AgentState::Working, AgentState::Working);
+    let joined = async { while read(updates.recv().await.unwrap()).agents.len() < 2 {} };
+    let joined = tokio::time::timeout(Duration::from_secs(60), joined).await;
+    joined.expect("the other one shows");
+    world.says("Stop", AFTER + 100, "Done.");
+    both(AgentState::Idle, AgentState::Working);
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    until(&mut updates, silent_since).await;
+    both(AgentState::Idle, AgentState::Idle);
+    // Long enough for git to be given up on for both.
+    tokio::time::sleep(SHORT * 6).await;
+    assert!(!world.has_landed());
+    world.let_git_go();
+    for _ in 0..TRIES {
+        if world.has_landed() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("never merged once git answers");
+}
+
 /// Claude Code does not say which sessions run: the daemon says no before whoever
 /// asked gives up waiting.
 #[tokio::test]

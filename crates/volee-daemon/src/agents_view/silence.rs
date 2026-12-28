@@ -225,3 +225,115 @@ pub(super) fn mark(now: &mut Now, asked: &Asked) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use volee_core::state::AgentState;
+
+    use super::*;
+
+    fn card(id: &str, state: AgentState, stopped_at: i64) -> AgentCard {
+        let sources = super::super::tests::no_sources(None);
+        let session = volee_core::reconcile::ListedSession {
+            alive: true,
+            ..volee_core::reconcile::ListedSession::new(
+                volee_core::harness::SessionKey::claude(id),
+                "/nowhere/shop",
+                state,
+            )
+        };
+        let mut card = super::super::card(&session, &sources, &mut super::super::Memory::default());
+        card.hooks.activity.last_stop_at = Some(stopped_at);
+        card
+    }
+
+    fn read(mut card: AgentCard) -> AgentCard {
+        card.git = Some(super::super::tests::ahead_by(3));
+        card.repo = Some(RepoFacts {
+            name: "shop".to_owned(),
+            root: "/nowhere/shop".into(),
+            worktree: None,
+            branch: Some("cart".to_owned()),
+            base: Some("main".to_owned()),
+            base_source: None,
+        });
+        card.finished_work = true;
+        card
+    }
+
+    fn failure(since: i64) -> Failure {
+        Failure {
+            why: "git did not finish".to_owned(),
+            silence: GitSilence {
+                repo: "shop".to_owned(),
+                since,
+                ..GitSilence::default()
+            },
+        }
+    }
+
+    #[test]
+    fn the_last_numbers_stay_and_the_work_is_to_read_until_somebody_does_more() {
+        let folder = Path::new("/nowhere/shop");
+        let mut last = Last::default();
+        last.keep(&read(card("a", AgentState::Idle, 5)), folder, Work::Own);
+        let mut silent = |state: AgentState, stopped_at: i64, folder: &Path| {
+            let mut card = card("a", state, stopped_at);
+            last.put(&mut card, folder, failure(7), Work::Own);
+            card
+        };
+
+        let same = silent(AgentState::Idle, 5, folder);
+        assert_eq!(same.git.as_ref().map(|git| git.ahead), Some(3));
+        assert!(same.finished_work && same.git_error.is_some());
+        let silence = same.git_silence.unwrap();
+        assert_eq!((silence.since, silence.known), (7, true));
+
+        let more = silent(AgentState::Idle, 6, folder);
+        assert!(more.git.is_some() && !more.finished_work, "it did more");
+        assert!(!silent(AgentState::Working, 5, folder).finished_work);
+        let elsewhere = silent(AgentState::Idle, 5, Path::new("/nowhere/docs"));
+        assert!(elsewhere.git.is_none() && !elsewhere.finished_work);
+        assert!(!elsewhere.git_silence.unwrap().known);
+    }
+
+    #[test]
+    fn the_work_of_a_mission_stays_to_read_while_none_of_its_workers_does_more() {
+        let folder = Path::new("/nowhere/mission");
+        let did = |at: i64| {
+            let done = Activity {
+                last_activity_at: None,
+                last_stop_at: Some(at),
+            };
+            vec![("w".to_owned(), Some(done))]
+        };
+        let mut last = Last::default();
+        let lead = || card("lead", AgentState::Idle, 5);
+        last.keep(&read(lead()), folder, Work::Mission(Some(&did(3))));
+        let mut finished = |crew: Option<&Did>| {
+            let mut card = lead();
+            last.put(&mut card, folder, failure(7), Work::Mission(crew));
+            card.finished_work
+        };
+        assert!(finished(Some(&did(3))));
+        assert!(!finished(Some(&did(4))), "a worker did more");
+        assert!(!finished(Some(&Vec::new())), "a worker is no more there");
+        assert!(!finished(None), "a worker is at work");
+    }
+
+    #[test]
+    fn a_silence_that_lasts_starts_once_and_one_answer_ends_it() {
+        let top = Path::new("/nowhere/shop");
+        let mut last = Last::default();
+        let mut since = |at: i64| {
+            let mut silence = failure(at).silence;
+            last.note(top, Some(&mut silence));
+            silence.since
+        };
+        assert_eq!((since(7), since(9)), (7, 7));
+        last.note(top, None);
+        let mut silence = failure(11).silence;
+        last.note(top, Some(&mut silence));
+        assert_eq!(silence.since, 11);
+    }
+}

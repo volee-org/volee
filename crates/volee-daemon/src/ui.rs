@@ -2191,7 +2191,7 @@ impl Sources {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
             agent.last_said = digest.last_said();
         }
-        shown::unfinish(&mut agents);
+        shown::unfinish(&mut agents, &now.rested);
         self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,

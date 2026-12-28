@@ -202,6 +202,8 @@ pub(crate) struct Now {
     pub(crate) living: HashSet<String>,
     /// The sessions that moved since git was read: their numbers are of before.
     pub(crate) unread: HashSet<String>,
+    /// Those among them that only ended: they did nothing since git was read.
+    pub(crate) rested: HashSet<String>,
     /// Whether git was read once: before that, no work is known.
     pub(crate) whole: bool,
     /// The first reading that says what this one says.
@@ -216,6 +218,7 @@ impl From<AgentsView> for Now {
         Self {
             living: living.map(|card| card.session_id.clone()).collect(),
             unread: HashSet::new(),
+            rested: HashSet::new(),
             whole: true,
             reading: 1,
             view,
@@ -2046,8 +2049,16 @@ mod tests {
         // Two repositories, and git fails in the first.
         let holds = read("3.db", &[&docs, &shop], &shop, 1);
         assert!(!holds.finished_work, "its worker did not deliver");
-        let done = read("4.db", &[&docs, &shop], &shop, 0);
-        assert!(done.finished_work && done.git_error.is_none());
+        // Whatever the order, and the silent one is said: the rules wait for it.
+        for (name, trees) in [("4.db", [&*docs, &*shop]), ("5.db", [&*shop, &*docs])] {
+            let done = read(name, &trees, &shop, 0);
+            assert!(done.finished_work && done.git_error.is_none());
+            assert_eq!(
+                done.git_silence.map(|silence| silence.repo).as_deref(),
+                Some("docs")
+            );
+        }
+        let done = read("6.db", &[&docs, &shop], &shop, 0);
         assert_eq!(done.repo.unwrap().root, shop);
     }
 
@@ -2090,6 +2101,7 @@ mod tests {
         let body = serde_json::to_string(&worker).unwrap();
         store.put_launch("w", &body, 1).unwrap();
         let bases = Bases::read(&store);
+        // Its last numbers may be kept beside the error: they are of before.
         let rests = |git: Option<u32>, error: Option<&str>| {
             let mut one = session("a", AgentState::Idle, true);
             one.cwd.clone_from(&own);
@@ -2103,6 +2115,7 @@ mod tests {
         assert!(rests(Some(0), None), "read, and all delivered");
         assert!(!rests(Some(1), None), "read, and one commit is not");
         assert!(!rests(None, silent), "it could not be read");
+        assert!(!rests(Some(0), silent), "nor can it now");
         // Not read, and nothing failed: git is asked.
         assert!(rests(None, None), "all delivered");
         std::fs::write(own.join("refund.rs"), "pub fn refund() {}\n").unwrap();
@@ -2114,7 +2127,7 @@ mod tests {
         assert!(rests(None, silent) && rests(None, None), "nothing is left");
     }
 
-    fn ahead_by(ahead: u32) -> GitFacts {
+    pub(super) fn ahead_by(ahead: u32) -> GitFacts {
         GitFacts {
             ahead,
             unique: ahead,

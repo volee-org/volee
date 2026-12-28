@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet};
 use volee_core::state::AgentState;
 
 use super::{
-    AgentCard, Arc, HookFacts, ListedSession, Listing, Memory, Now, Published, Sources, Timestamp,
-    cards, sort, waiting_for,
+    AgentCard, Arc, Digest, HookFacts, ListedSession, Listing, Memory, Now, Published, Sources,
+    Timestamp, busy, cards, sort, waiting_for,
 };
 
 /// The last listing that was read, and what moved since each reading of git.
@@ -26,6 +26,10 @@ pub(super) struct Newest {
     pub(super) listing: Option<Arc<Listing>>,
     /// Why the last try failed; what was listed before it stays.
     pub(super) error: Option<String>,
+    /// The last listing that was complete: whoever it left out is over.
+    complete: u64,
+    /// The sessions it had, or a later listing.
+    seen: HashSet<String>,
     /// The folder git was silent about at the last listing.
     silent: Option<std::path::PathBuf>,
 }
@@ -58,6 +62,11 @@ impl Newest {
             };
             moved.insert(id.to_owned(), at);
         }
+        if listing.complete {
+            self.complete = self.count;
+            self.seen.clear();
+        }
+        self.seen.extend(moved.keys().cloned());
         self.moved = moved;
         self.listing = Some(Arc::new(listing));
         self.asked_at = Some(asked_at);
@@ -78,6 +87,12 @@ impl Newest {
     /// not know.
     pub(super) fn is_ahead_of(&self, count: u64) -> bool {
         self.changed > count
+    }
+
+    /// Whether a complete listing after the listing `count` left the session out, and
+    /// none has had it since: one that is not complete takes nothing of that back.
+    fn left_out(&self, session: &str, count: u64) -> bool {
+        self.is_ahead_of(count) && self.complete > count && !self.seen.contains(session)
     }
 
     /// Whether the session moved since the listing `count`: it changed, or it
@@ -101,7 +116,8 @@ fn by_id(sessions: &[ListedSession]) -> HashMap<&str, &ListedSession> {
 ///   finished: only git says that.
 /// - One that came has a card without numbers.
 /// - One that ended is over at once, whatever an older reading still says, and keeps
-///   its numbers: what became of its work is not known yet. A listing that is not
+///   its numbers: what became of its work is not known yet. Work that was there to be
+///   read still is when it did nothing since. A listing that is not
 ///   complete does not prove an end by leaving a session out, nor does any for a
 ///   session whose question is still open ([`crate::waits::unlisted`]).
 /// - A session is over beside another one of its own program: the one it went on in
@@ -112,6 +128,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
     let mut now = Now {
         living: HashSet::new(),
         unread: HashSet::new(),
+        rested: HashSet::new(),
         whole: last.whole,
         reading: last.since,
         view,
@@ -140,8 +157,12 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         now.unread.insert(id.clone());
     }
     let listed = by_id(&listing.sessions);
-    // It may leave out one that this reading had.
-    let left_out = listing.complete && newest.is_ahead_of(last.count);
+    // It ended, and that is all it did.
+    let rested = |card: &AgentCard| {
+        let digest = without_git.digest(&card.session_id);
+        let same = |digest: &Digest| digest.facts().activity == card.hooks.activity;
+        last.whole && !busy(&card.state) && digest.as_deref().is_some_and(same)
+    };
     let asks = |id: &str| {
         let digest = without_git.digest(id);
         digest.is_some_and(|digest| {
@@ -155,10 +176,17 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         }
         now.unread.insert(id.clone());
         let went_on = card.pid.is_some() && living.iter().any(|one| one.pid == card.pid);
-        match listed.get(id.as_str()) {
-            Some(session) => end(card, session.state.clone()),
-            None if went_on || left_out && !asks(id) => end(card, AgentState::Stopped),
-            None => {}
+        let state = match listed.get(id.as_str()) {
+            Some(session) => session.state.clone(),
+            None if went_on || newest.left_out(id, last.count) && !asks(id) => AgentState::Stopped,
+            None => continue,
+        };
+        let finished = card.finished_work;
+        let rested = !went_on && rested(card);
+        end(card, state);
+        if rested {
+            now.rested.insert(card.session_id.clone());
+            card.finished_work = finished;
         }
     }
     // One that came and ended before git was read for it.
@@ -546,6 +574,86 @@ mod tests {
         let alive = ids.map(|id| one(&view, id).alive);
         assert_eq!(alive, [true, false, false], "{ids:?}");
         assert!(view.unread.contains("asks"));
+    }
+
+    /// Claude Code left it out of a complete listing, and the next one says nothing of
+    /// those it lacks.
+    #[test]
+    fn a_listing_that_is_not_complete_brings_nobody_back() {
+        let mut newest = Newest::default();
+        let (lead, a) = (
+            session("lead", AgentState::Idle),
+            session("a", AgentState::Idle),
+        );
+        let part = |sessions: &[ListedSession]| Listing {
+            complete: false,
+            ..listing(sessions)
+        };
+        let at = Timestamp::from_millis(9);
+        take(&mut newest, &[lead.clone(), a.clone()]);
+        let read = whole(&[lead.clone(), a.clone()]);
+        newest.take(part(std::slice::from_ref(&lead)), at);
+        assert!(
+            one(&on_screen(&read, &newest), "a").alive,
+            "nothing proves it"
+        );
+        take(&mut newest, std::slice::from_ref(&lead));
+        assert!(!one(&on_screen(&read, &newest), "a").alive);
+        newest.take(part(std::slice::from_ref(&lead)), at);
+        assert!(!one(&on_screen(&read, &newest), "a").alive);
+        // It is there again, then left out by a listing that proves nothing.
+        newest.take(part(&[lead.clone(), a]), at);
+        assert!(one(&on_screen(&read, &newest), "a").alive);
+        newest.take(part(&[lead]), at);
+        assert!(one(&on_screen(&read, &newest), "a").alive);
+    }
+
+    /// Its work is there to be read as before: only its session is over.
+    #[test]
+    fn finished_work_stays_to_read_when_its_agent_only_ends() {
+        let store = volee_store::Store::open_in_memory().unwrap();
+        let says = |id: &str, name: &str, at: i64| {
+            let event = volee_store::NewHookEvent {
+                received_at: at,
+                event: name.to_owned(),
+                session_id: Some(id.to_owned()),
+                cwd: None,
+                payload: "{}".to_owned(),
+            };
+            store.append_hook_event(&event).unwrap();
+        };
+        for id in ["rests", "worked"] {
+            says(id, "UserPromptSubmit", 1);
+            says(id, "Stop", 2);
+        }
+        let before = ["rests", "worked"].map(|id| session(id, AgentState::Idle));
+        let mut read = whole(&before);
+        let done = volee_core::finished::Activity {
+            last_activity_at: Some(1),
+            last_stop_at: Some(2),
+        };
+        for card in &mut read.view.agents {
+            card.hooks.activity = done;
+        }
+        // Git was not read for that turn.
+        says("worked", "UserPromptSubmit", 3);
+        says("worked", "Stop", 4);
+        for id in ["rests", "worked"] {
+            says(id, "SessionEnd", 5);
+        }
+        let sources = Sources {
+            store: Some(Arc::new(std::sync::Mutex::new(store))),
+            ..no_sources(None)
+        };
+        let mut newest = Newest::default();
+        take(&mut newest, &before);
+        take(&mut newest, &[]);
+        let view = now(&read, &newest, &sources);
+        let said = |id: &str| (one(&view, id).alive, one(&view, id).finished_work);
+        assert_eq!(said("rests"), (false, true));
+        assert_eq!(said("worked"), (false, false));
+        assert!(view.unread.contains("rests"), "no act rests on its numbers");
+        assert!(view.rested.contains("rests") && !view.rested.contains("worked"));
     }
 
     #[test]
