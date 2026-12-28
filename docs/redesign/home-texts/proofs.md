@@ -184,6 +184,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | | No key for a moment (0.7 s); read to its end | guide/decisions.md; `tui/messages/answer.rs:122` |
 | | At once when the request would end, and when volee is left | `tui/messages/outbox.rs:4`, `:26` |
 | | "Too late" | guide/troubleshooting.md, same title |
+| | The badge, `n`, `ctrl+q`; whose the keys are, on the last line | guide/interface.md "What waits for you while you are in an agent"; `tui/live/snapshots/volee_tui__live__tests__foot.snap`. The keys on the bottom edge and the sentence under it are new in 0.30.0: First steps says so too |
 
 ## Read and merge its work
 
@@ -196,7 +197,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | Read it | What each part holds; git for the changes | guide/decisions.md, table of sections; `daemon/acts.rs:568` (tests) |
 | | The levels of risk | `rules/defaults.rs:31`; `rules/settings.rs:131`. Defaults: 200 lines or 10 files medium, 800 or 30 high, 50 with no test medium |
 | An AI | `r`, its cost, by itself | `daemon/review.rs:112`; "Is it safe?" above |
-| A fix | The same conversation, started again if it had stopped; *not delivered* | `daemon/actions/fix.rs:1`. **The guide says that the text is prefilled with the findings of the review: it starts empty** (`tui/act/mod.rs:1208`) |
+| A fix | The same conversation, started again if it had stopped; *not delivered* | `daemon/actions/fix.rs:1`. The text starts empty (`tui/act/mod.rs:1208`); the guide of `ddc9a6935` says that it is prefilled, and is being corrected |
 | Merge | A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
 | | On the machine: base checked out, no change to a tracked file | `git/cli.rs:991` |
 | | An agent started by volee is told not to push | `tui/launch/mod.rs:617`, `WORKER_MOVES` |
@@ -205,13 +206,15 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | | *Not confirmed* | `daemon/actions/merge.rs:40`, `NotMerged::Unconfirmed` |
 | By itself | Off, by project, never high | `rules/settings.rs:125`; `rules/engine.rs:320` |
 
-**Two sentences to read again if the program changes.** Both were told to the project on 28
-December 2026.
+**A sentence that goes with 0.31.0.** Told to the project on 28 December 2026: 0.30.0 keeps this,
+and 0.31.0 is to correct it.
 
 | What the program does today | The sentence that depends on it |
 | --- | --- |
 | With a remote and no open pull request, the merge window says "a merge commit on this machine" (`tui/act/draw.rs:326`), and `y` is then refused | "No pull request yet?" under "Merge", and its row under "When volee refuses to merge"; "Is the project on GitHub?" in First steps |
-| `f` opens an empty text (`tui/act/mod.rs:1208`), when the guide says that it holds the findings of the review | "`f`, write what is wrong, `↵`" under "Ask for a fix" |
+
+In it, only "even if the window said *a merge commit on this machine* just before" goes. The need
+for a pull request stays.
 
 **The rule of the merge is the same everywhere**: a project with a remote is merged through an
 open pull request, by `gh`; one on the machine only, by a merge commit; one hosted elsewhere, not
@@ -237,6 +240,26 @@ at all. It is said in "Install" (home), "What you need" (First steps), "What lea
 | | Three at once: told, not checked | `tui/launch/together.rs:13` |
 | Folded | A name is never used twice, a free one is offered | guide/interface.md "New mission or lead"; `daemon/trees.rs:419` |
 | | The two commands | guide/cli.md "Launching", "Writing, resuming, tidying". Not run |
+
+## Work with a lead
+
+[Its text](../texts/en/work-with-a-lead.md), read at `ddc9a6935`. The table "in your place" is
+proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Start one | `space a l`; with nothing to do it takes stock, read-only, and ends with a question | `tui/launch/lead.rs:38`, `FIRST_MESSAGE`, and its brief. It is an instruction: nothing checks it |
+| | Without its editing tools | `tui/launch/mod.rs:51`, `:964`. It keeps its shell |
+| Ask it | One mission for each thing; parts that do not block each other at the same time | `tui/launch/lead.rs`, brief; `tui/launch/together.rs`. Instructions too |
+| Follow | Reports to the lead, woken if it rests; the *reports* setting | ADR 0030; `config/settings.rs`, `ROWS`, `reports.wake` |
+| | `+`, `M` then `tab` | guide/interface.md "The actions of a mission", "Between agents" |
+| Take the result | One branch by repository, read once all rest | ADR 0050; guide/concepts.md "One branch for a mission" |
+| In your place | Model and effort: yes. Permission mode, opinion: no | `daemon/tune.rs`, `may_change`; `daemon/questions/feedback.rs:456` |
+| Let it answer | Off, `y`, its yes counts, never a permission | `tui/settings/snapshots/volee_tui__settings__tests__settings_asks_120x40.snap`; `daemon/delegation.rs:258`, `:539` |
+| | Two minutes, or half of the hold | `daemon/delegation.rs:29` |
+| | Told to leave a loss to the person | `tui/launch/mod.rs:500`, `asking` |
+| | For one agent | guide/interface.md "The settings of an agent" |
+| Your sessions | `L`, nothing typed, told at its next turn | guide/interface.md "Roles and linking" |
 
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 

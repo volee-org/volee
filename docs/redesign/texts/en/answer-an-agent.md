@@ -73,6 +73,14 @@ says so: `o` takes you to it.
 One exception, off until you turn it on: [a lead may answer questions](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
 for the agents under it. Never permissions.
 
+<details><summary>You are in the conversation of another agent</summary>
+
+A red badge, `FOR YOU`, shows in the last line with how many wait. `n` opens the request over the
+conversation. If you are writing to the agent, press `ctrl+q` first: until then every key goes to
+it, and the last line says so. `esc` gives the conversation back as it was.
+
+</details>
+
 <details><summary>An agent waits, but asked nothing</summary>
 
 Some agents end with "tell me when I can go on" and no real question. volee reads it in their

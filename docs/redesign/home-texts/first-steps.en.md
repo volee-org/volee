@@ -90,7 +90,9 @@ Three signs to know: a red `◉` waits for you, a yellow `◐` would like your o
 on, a green `✓` has finished.
 
 `↵` opens the conversation of the selected agent. You read it, and nothing you type reaches
-the agent. `i` lets you write to it, `ctrl+q` stops writing, and once more closes it.
+the agent. `i` lets you write to it, `ctrl+q` stops writing, and once more closes it. The
+bottom edge of the window lists its keys, and the last line of the screen says in words who
+receives what you type: volee, or the agent.
 
 ## Answer your first request
 

@@ -37,15 +37,15 @@ rule matched, not that the change is right. You think it is higher? `R` changes 
 
 ## Ask an AI to read it too
 
-`r` asks. A second AI reads the change and lists what it finds. It is an opinion: it blocks
-nothing, and it may miss something.
+`r` asks. A second AI reads the change, and what it finds is listed under **AI review**, in the
+same place. It is an opinion: it blocks nothing, and it may miss something.
 
 It sends the change to Anthropic and uses your Claude quota. It can also run by itself on each
 finished work: [the *automatic review* setting](security.md#what-leaves-your-machine).
 
 ## Ask for a fix
 
-`f`, write what is wrong, `↵`. The agent takes it up in the same conversation, even if it had
+`f`, write what is wrong, `↵`. Copy there what you keep of the AI review: the text starts empty. The agent takes it up in the same conversation, even if it had
 stopped. Its work comes back under **TO READ** once it has committed again.
 
 If the screen says *not delivered*, nothing was sent, and your text is there to copy.
@@ -62,7 +62,8 @@ What happens then depends on your project:
 | **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, with nothing uncommitted |
 | **Hosted elsewhere**, such as GitLab | Refuses | Merge it there |
 
-**No pull request yet?** An agent started from volee is told not to push. Press `w` and ask it:
+**No pull request yet?** Then volee refuses, even if the window said *a merge commit on this
+machine* just before. An agent started from volee is told not to push. Press `w` and ask it:
 "push your branch and open a pull request". Then `m` again.
 
 No branch is deleted, and nothing is ever forced. `J`, the Journal, keeps the trace.
