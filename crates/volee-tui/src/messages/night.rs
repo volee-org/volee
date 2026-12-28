@@ -271,6 +271,9 @@ pub(crate) fn nobody_came() -> Snapshot {
         started_by: Some(Asker::person()),
         started_at: Some(minutes(9)),
         missed: Some(NEVER_CAME.to_owned()),
+        lost_at: Some(minutes(9)),
+        // Its coordinator was told, and did nothing.
+        nobody_at: Some(minutes(6)),
         ..Action::default()
     };
     let named = Action {

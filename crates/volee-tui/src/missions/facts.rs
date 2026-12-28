@@ -4,6 +4,7 @@
 use unicode_width::UnicodeWidthStr;
 use volee_proto::roles::RoleSource;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::waits::ABOVE_FIRST_MS;
 use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
 use crate::app::{App, Status, TO_CLOSE};
@@ -438,6 +439,36 @@ impl App {
         self.line_of(mission).or_else(|| {
             agents.find(|a| a.place == Place::Mission && a.mission.as_deref() == Some(mission))
         })
+    }
+
+    /// The agent that volee tells when an action of `card` has nobody, while it is there:
+    /// its coordinator, else the lead that asked for the mission.
+    fn told_first(&self, card: &MissionCard) -> Option<&UiAgent> {
+        let above = if card.no_session {
+            self.agent(card.parent.as_deref()?)
+        } else {
+            self.line_or_coordinator_of(&card.name)
+        };
+        above.filter(|agent| {
+            let gone = matches!(
+                agent.state,
+                Some(volee_core::AgentState::Stopped | volee_core::AgentState::Lost)
+            );
+            agent.alive && agent.ended.is_none() && !gone
+        })
+    }
+
+    /// The actions of `card` that nobody has, once they are for the person: whoever is
+    /// above has them first, as a question that ends a turn (ADR 0065).
+    pub(crate) fn unassigned_in(&self, card: &MissionCard) -> Vec<u32> {
+        let above = self.told_first(card).is_some();
+        // Without the time, who is above was not told yet.
+        let had_time = |at: i64| self.now - at >= ABOVE_FIRST_MS;
+        let lost = card.actions.iter();
+        lost.filter(|action| action.nobody_has_it().is_some())
+            .filter(|action| !above || action.nobody_at.is_some_and(had_time))
+            .map(|action| action.id)
+            .collect()
     }
 
     /// Whether it was all of an open mission, wrote something, stopped, and has
