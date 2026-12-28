@@ -137,12 +137,13 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
                 let pr = found
                     .pull_request
                     .map_or_else(String::new, |n| format!(" · PR #{n}"));
+                // The size of the change is one of the facts under it.
+                let of = |n: u32, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
                 lines.push((
                     format!(
-                        "{} in {} files · {} commits{pr}",
-                        app.work_of(agent, u16::MAX),
-                        found.files,
-                        found.ahead
+                        "{} · {}{pr}",
+                        of(found.files, "file"),
+                        of(found.ahead, "commit")
                     ),
                     theme::GREEN.into(),
                 ));

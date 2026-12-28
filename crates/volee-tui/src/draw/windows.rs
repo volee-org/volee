@@ -457,7 +457,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  M  J  W      Messages, Journal, Worktrees: open, close (also esc)",
+            "  M  J  W      Messages, Journal, Worktrees: open, close",
             text,
         ),
         (
@@ -465,7 +465,11 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  v  tab       tree or list; the rail   ← →  fold, tabs of Messages",
+            "  v  tab       tree or list; the rail, the parts of Messages",
+            text,
+        ),
+        (
+            "  ← →          fold, unfold: in the tree and in the list",
             text,
         ),
         (

@@ -203,6 +203,39 @@ fn a_q_on_what_volee_tells_closes_it_and_stays() {
     assert_eq!(letter(&mut app, 'q'), None, "the same q");
 }
 
+#[test]
+fn the_bottom_line_always_names_the_windows_the_menu_the_keys_and_q() {
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = three_wait();
+            app.put_shape(shape);
+            let shown = screen(&mut app, width, height);
+            let last = shown.lines().last().unwrap();
+            for named in [
+                "M Messages 4",
+                "J Journal",
+                "W Worktrees",
+                "menu",
+                "? keys",
+                "q quit",
+            ] {
+                assert!(last.contains(named), "{width}x{height} {named}: {last}");
+            }
+        }
+    }
+}
+
+#[test]
+fn as_many_are_at_work_on_the_top_line_as_on_the_filter() {
+    let mut app = three_wait();
+    app.take(snapshot());
+    let shown = screen(&mut app, 200, 56);
+    let working = app.count_of(&Filter::Working);
+    let top = shown.lines().next().unwrap();
+    assert!(top.contains(&format!("{working} at work")), "{top}");
+    assert!(shown.contains(&format!(" at work {working} ")), "{shown}");
+}
+
 /// How a test comes to a screen.
 type Start = (&'static str, fn(&mut App));
 

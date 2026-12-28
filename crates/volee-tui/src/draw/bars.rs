@@ -7,11 +7,10 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::Place;
 
 use super::{NARROW, age, put, size};
 use crate::act;
-use crate::app::{App, Connection, Overlay, Section, Status};
+use crate::app::{App, Connection, Overlay, Section};
 use crate::can::Do;
 use crate::drawer::{Drawer, Press, Shape};
 use crate::theme::{self, badge, bold, fg};
@@ -191,12 +190,9 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     }
     let from = if waiting > 2 { NAMES } else { AGES };
     if width >= from && !app.snapshot.agents.is_empty() {
-        let working = app
-            .snapshot
-            .agents
-            .iter()
-            .filter(|a| a.place != Place::Mission && app.own_status(a) == Status::Working);
-        let mut words = format!("{} at work", working.count());
+        // The same number as on the filter of that name.
+        let working = app.count_of(&crate::sift::Filter::Working);
+        let mut words = format!("{working} at work");
         let missions = app.snapshot.agents.iter().filter(|a| app.listed(a));
         let missions = missions.filter(|a| app.section_of(a) == Some(Section::Missions));
         match missions.count() {
@@ -466,13 +462,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     while x + across(&groups) > end + 4 {
         // What is least useful first: the windows never leave.
-        if groups[0].len() > 1 {
-            groups[0].pop();
-        } else if groups[2].len() > 1 {
-            groups[2].pop();
-        } else if !groups[0].is_empty() {
-            groups[0].clear();
-        } else {
+        if groups[0].pop().is_none() && (groups[2].len() < 2 || groups[2].pop().is_none()) {
             break;
         }
     }

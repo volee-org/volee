@@ -410,48 +410,41 @@ pub(crate) fn border(app: &mut App, buffer: &mut Buffer, area: Rect) {
         .collect();
     chips.push(key_chip('v'));
     let shapes = chips.len();
-    if area.width >= 88 {
-        for filter in Filter::FIXED {
-            let count = app.count_of(&filter);
-            let on = app.filter == filter;
-            if filter == Filter::Opinion && count == 0 && !on {
-                continue;
-            }
-            let words = format!("{} {count}", filter.words());
-            chips.push((words, on, filter.color(), Press::Sift(filter)));
+    for filter in Filter::FIXED {
+        let count = app.count_of(&filter);
+        let on = app.filter == filter;
+        if filter == Filter::Opinion && count == 0 && !on {
+            continue;
         }
-        let dim = ratatui::style::Color::from(theme::DIM);
-        let named = match &app.filter {
-            Filter::Repository(_) => Some(Named::Repositories),
-            Filter::Mission(_) => Some(Named::Missions),
-            _ => None,
+        let words = format!("{} {count}", filter.words());
+        chips.push((words, on, filter.color(), Press::Sift(filter)));
+    }
+    let dim = ratatui::style::Color::from(theme::DIM);
+    let named = match &app.filter {
+        Filter::Repository(_) => Some(Named::Repositories),
+        Filter::Mission(_) => Some(Named::Missions),
+        _ => None,
+    };
+    let word = matches!(&app.filter, Filter::Word(_));
+    for (kind, words) in [
+        (Named::Repositories, "repo…"),
+        (Named::Missions, "mission…"),
+    ] {
+        let on = named == Some(kind);
+        let words = if on {
+            app.filter.words()
+        } else {
+            words.to_owned()
         };
-        let word = matches!(&app.filter, Filter::Word(_));
-        for (kind, words) in [
-            (Named::Repositories, "repo…"),
-            (Named::Missions, "mission…"),
-        ] {
-            let on = named == Some(kind);
-            let words = if on {
-                app.filter.words()
-            } else {
-                words.to_owned()
-            };
-            chips.push((words, on, dim, Press::Names(kind)));
-        }
-        if word {
-            chips.push((
-                app.filter.words(),
-                true,
-                dim,
-                Press::Key(KeyCode::Char('/')),
-            ));
-        }
-    } else {
-        let count = app.count_of(&app.filter);
-        let words = format!("{} {count}", app.filter.words());
-        let on = !app.filter.is_empty();
-        chips.push((words, on, theme::DIM.into(), Press::Key(KeyCode::Char('/'))));
+        chips.push((words, on, dim, Press::Names(kind)));
+    }
+    if word {
+        chips.push((
+            app.filter.words(),
+            true,
+            dim,
+            Press::Key(KeyCode::Char('/')),
+        ));
     }
     chips.push(key_chip('/'));
     // What is on and how to change it stay; the rest leaves whole, from the end.
