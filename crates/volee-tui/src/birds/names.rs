@@ -187,15 +187,26 @@ fn beside_wood(
     };
     let inside = |&(x, row): &(i32, i32)| x >= 0 && x + wide <= plan.w && row < scene.rows();
     let on = plan.on_wood(x, t.name.row, wide).0;
-    let cost = |&(at, row): &(i32, i32)| {
+    let places =
+        rows.flat_map(|down| (-back..=out).map(move |n| (x + away * n, t.name.row + down)));
+    // What a place must be under: at first, better than where it is.
+    let (mut least, mut best) = ((on, 0, i32::MIN, i32::MIN), None);
+    for (at, row) in places.filter(inside) {
         let (all, _) = plan.on_wood(at, row, wide);
         let (_, touched) = plan.on_wood(at - 1, row, wide + 2);
         let far = (at - x).abs() + (row - t.name.row) * 2;
-        (all + 3 * near(&(at, row)), touched, far, at)
-    };
-    rows.flat_map(|down| (-back..=out).map(move |n| (x + away * n, t.name.row + down)))
-        .filter(|p| inside(p) && !named(p) && near(p) < 2 && cost(p).0 < on)
-        .min_by_key(cost)
+        // This is done for each frame. Who is near takes the longest to know, and only makes a place
+        // worse: it is not asked where a better one is known.
+        if (all, touched, far, at) >= least || named(&(at, row)) {
+            continue;
+        }
+        let near = near(&(at, row));
+        let cost = (all + 3 * near, touched, far, at);
+        if near < 2 && cost < least {
+            (least, best) = (cost, Some((at, row)));
+        }
+    }
+    best
 }
 
 /// How near a bird is: 0 out of its reach, 1 where only a crest, a wing or what its nest holds may come, 2
