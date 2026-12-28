@@ -63,11 +63,12 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Level::Overview | Level::Zoom => upright(app, buffer, inside, level),
     };
     let left = levels(app, buffer, area, level, out);
-    // A zoom hides nothing.
+    // A zoom hides nothing. What an agent launched and is over has no line in the
+    // tree, with `.` or without: only the sessions are counted.
     let hidden = if level == Level::Zoom {
         0
     } else {
-        app.hidden()
+        app.hidden_parts().0
     };
     let brief = format!(" {hidden} hidden · . show ");
     let brief_width = u16::try_from(brief.width()).unwrap_or(0);
@@ -75,8 +76,8 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let left = left + edges(buffer, area, left, kept, out);
     crate::demo::notes(app, buffer, inside);
     if hidden > 0 {
-        let words = app.hidden_words();
-        let mut text = format!(" {words} hidden · . show ");
+        let sessions = if hidden == 1 { "session" } else { "sessions" };
+        let mut text = format!(" {hidden} ended {sessions} hidden · . show ");
         if area.width <= u16::try_from(text.width()).unwrap_or(0) + 4 + left {
             text = brief;
         }

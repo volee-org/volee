@@ -7,6 +7,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneSource, Place, UiAgent};
 
+use super::cards::coat::coat;
 use super::cards::{Window, border, leads_what, offer, subagent_line, subagent_mark};
 use super::{Frame, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
@@ -48,13 +49,19 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     let kept = u16::try_from(kept).unwrap_or(0);
     // The mark of the selection is before it.
     let mut own = Buffer::empty(Rect::new(0, 0, width + 1, 1));
-    let name = if selected {
+    if selected {
         put(&mut own, 0, 0, 1, "▸", bold(theme::LAVENDER));
-        bold(theme::LAVENDER)
-    } else if status.waits_for_you() {
-        bold(color(status))
-    } else {
-        fg(theme::TEXT)
+    }
+    // On the overview a name has the color of its agent, but for one that waits
+    // (ADR 0055).
+    let overview = app.zoom.on.is_empty();
+    let name = match (status.waits_for_you(), selected) {
+        (true, false) => bold(color(status)),
+        (true, true) if overview => bold(color(status)),
+        (_, true) if overview => bold(coat(agent)),
+        (_, true) => bold(theme::LAVENDER),
+        (false, false) if overview => fg(coat(agent)),
+        (false, false) => fg(theme::TEXT),
     };
     put(&mut own, 1, 0, 1, mark.0, mark.1);
     let room = width.saturating_sub(2 + kept);

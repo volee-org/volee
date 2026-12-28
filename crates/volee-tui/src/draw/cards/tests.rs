@@ -375,6 +375,100 @@ fn an_agent_has_its_color_until_a_state_speaks_on_its_frame() {
     assert_eq!((frame, name), (theme::FAINT.into(), theme::DIM.into()));
 }
 
+#[test]
+fn the_lower_edge_counts_the_ended_sessions_and_not_what_they_launched() {
+    let mut machine = busy(1);
+    for agent in &mut machine.agents {
+        agent.drones = vec![
+            Drone {
+                id: "1".to_owned(),
+                kind: "bash".to_owned(),
+                started_at: minutes(90),
+                ended_at: Some(minutes(80)),
+                ..Drone::default()
+            };
+            3
+        ];
+    }
+    let said = |app: &mut App| {
+        let buffer = draws(app, (200, 56));
+        let tree = app.zoom.area;
+        row(&buffer, tree, tree.bottom() - 1)
+    };
+    let mut app = on("lead", machine.clone());
+    assert!(!said(&mut app).contains(". show"));
+    let own = machine.agents.last_mut().unwrap();
+    (own.alive, own.state) = (false, Some(AgentState::Stopped));
+    let mut app = on("lead", machine);
+    let words = "1 ended session hidden · . show";
+    assert!(said(&mut app).contains(words), "{}", said(&mut app));
+}
+
+#[test]
+fn a_name_on_the_overview_has_the_color_of_its_agent_unless_it_waits() {
+    let mut machine = busy(1);
+    let asks = AgentState::NeedsInput {
+        request: InputRequest::Question,
+    };
+    let worker = |a: &&mut UiAgent| a.session_id == "alone-a";
+    machine.agents.iter_mut().find(worker).unwrap().state = Some(asks);
+    for selected in ["lead", "hand-00-0", "alone-a"] {
+        let mut app = on(selected, machine.clone());
+        key(&mut app, KeyCode::Char('-'));
+        let buffer = draws(&mut app, (200, 56));
+        for id in ["hand-00-0", "alone-a"] {
+            let at = card(&app, id).unwrap();
+            let name = (at.x + 1..at.right()).find(|x| buffer[(*x, at.y)].symbol() == &id[..1]);
+            let expected = if id == "alone-a" {
+                theme::RED.into()
+            } else {
+                coat(app.agent(id).unwrap())
+            };
+            assert_eq!(buffer[(name.unwrap(), at.y)].fg, expected, "{selected} {id}");
+        }
+    }
+}
+
+/// `cargo nextest run -p volee-tui draw::cards::tests::beside_a_red --run-ignored only
+/// --no-capture` prints the cards in color: a peach agent that rests beside one that
+/// waits, in the themes where peach is too close to red, and in one where it is not.
+#[test]
+#[ignore = "a picture, to be looked at"]
+fn beside_a_red_one_a_peach_agent_is_gray_where_they_are_too_close() {
+    let mut machine = busy(3);
+    machine.agents.retain(|a| a.place != Place::Own);
+    let [first, second] = ["hand-02-0", "hand-02-1"];
+    for agent in &mut machine.agents {
+        if agent.session_id == first {
+            agent.state = Some(Idle);
+            agent.plumage.as_mut().unwrap().coat = volee_proto::plumage::Hue::Peach;
+        } else if agent.session_id == second {
+            agent.state = Some(AgentState::NeedsInput {
+                request: InputRequest::Question,
+            });
+        }
+    }
+    for id in ["catppuccin-mocha", "catppuccin-frappe", "gruvbox-dark"] {
+        let mut app = on("lead", machine.clone());
+        id.clone_into(&mut app.look.theme);
+        app.look.background = crate::theme::Background::Theme;
+        let buffer = draws(&mut app, (150, 40));
+        println!("{id}");
+        for y in 0..40 {
+            for x in 0..150 {
+                let cell = &buffer[(x, y)];
+                for (layer, color) in [(38, cell.fg), (48, cell.bg)] {
+                    if let Color::Rgb(red, green, blue) = color {
+                        print!("\x1b[{layer};2;{red};{green};{blue}m");
+                    }
+                }
+                print!("{}", cell.symbol());
+            }
+            println!("\x1b[0m");
+        }
+    }
+}
+
 /// `cargo nextest run --release -p volee-tui draw::cards::tests::the_cost --run-ignored
 /// only --no-capture` says what a frame costs.
 #[test]
