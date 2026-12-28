@@ -342,7 +342,7 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
 fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     let (head, text) = (bold(theme::MAUVE), fg(theme::TEXT));
     let asks = format!(
-        "  {:<12} what waits for you, while its badge shows",
+        "  {:<12} what waits for you, an opinion too, while shown",
         app.asks_opener()
     );
     let lines: Vec<(String, Style)> = [
@@ -352,6 +352,10 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  p  ⇧↵        go to it in your multiplexer", text),
         ("  m            the whole message of the bubble", text),
         (asks.as_str(), text),
+        (
+            "  u            take the last answer back, for 5 seconds",
+            text,
+        ),
         (
             "  f            feathers: swallow, pompon, nightingale",
             text,
@@ -532,17 +536,17 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  s            Worktrees: set aside work nobody took", text),
+        (
+            "  z Z  p       Worktrees: free its builds, all; its setup",
+            text,
+        ),
         ("ACTIONS (+ on a mission)", head),
         (
             "  ↑↓  o  s     one action; its whole result; start it",
             text,
         ),
         (
-            "  a  V         ask for one, the first too; its version, its release",
-            text,
-        ),
-        (
-            "  z Z  p       Worktrees: free its builds, all; its setup",
+            "  a  V         one more, or the first; its version, its release",
             text,
         ),
     ]

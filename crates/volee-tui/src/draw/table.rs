@@ -7,7 +7,7 @@ use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::UiAgent;
 
-use super::{Frame, boxed, color, fit, glyph, percent, place_of, put, role_in, since};
+use super::{Frame, boxed, color, fit, glyph, nobody, percent, place_of, put, role_in, since};
 use crate::app::{App, Status, Zone};
 use crate::rows::{self, Item};
 use crate::theme::{self, bold, fg};
@@ -101,10 +101,16 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
         (Column::Branch, 20),
         (Column::Model, 11),
         (Column::Context, 6),
-        (Column::Changes, 15),
+        (Column::Changes, 22),
         (Column::Where, 20),
     ];
     let in_words = name_width(app, items, fold_words).clamp(32, 56);
+    // Large numbers whole where there is room, else `+212 −118 ↑3 dirty`.
+    if width(&columns) + in_words > room {
+        for changes in columns.iter_mut().filter(|c| c.0 == Column::Changes) {
+            changes.1 = 19;
+        }
+    }
     // The mission is above the row, already: its column goes first, for words.
     if width(&columns) + in_words > room {
         columns.retain(|c| c.0 != Column::Where);
@@ -398,6 +404,16 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let items = rows::all(app);
     let (width, columns) = columns(app, &items, inside.width.saturating_sub(3));
     let drawn = table(app, buffer, list, &items, (width, &columns));
+    if items.is_empty() && !app.filter.is_empty() {
+        let top = (inside.y + 2).min(inside.bottom());
+        let height = inside.bottom() - top;
+        let rows = Rect {
+            y: top,
+            height,
+            ..inside
+        };
+        nobody(app, buffer, rows);
+    }
     if teaches {
         let width = inside.width.saturating_sub(2);
         for (y, line) in (inside.y + 3 + drawn..).zip(&taught) {

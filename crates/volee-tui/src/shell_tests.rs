@@ -905,6 +905,86 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
     }
 }
 
+/// The tree drawn as lines has the mark too, on the left of the state, and a name
+/// too long for its room does not touch what comes after it.
+#[test]
+fn the_lines_of_the_tree_mark_an_opinion_and_keep_the_name_apart() {
+    let long = "a-name-longer-than-its-room-".repeat(4);
+    for size in [(120, 40), (80, 24)] {
+        for name in ["nightly-deps", long.as_str()] {
+            let mut app = one_opinion(name);
+            app.selected = Some("nightly-deps".to_owned());
+            screen(&mut app, size.0, size.1);
+            // The tree is drawn after the rail.
+            let line = app.hits.iter().rfind(|hit| hit.1 == "nightly-deps");
+            let columns = line.unwrap().0.x..size.0;
+            let asks = row(&mut app, size, columns.clone(), &name[..8]);
+            let text = words(&asks);
+            let mark = sign(&asks, "◐", crate::theme::YELLOW);
+            let mark = mark.unwrap_or_else(|| panic!("{size:?}: {text}"));
+            assert_ne!(asks[mark + 1].0, " ", "{size:?}: {text}");
+            assert!(text.contains(" on its own"), "{size:?}: {text}");
+            assert_eq!(text.contains("… "), name == long, "{size:?}: {text}");
+            app.opinions.clear();
+            let quiet = words(&row(&mut app, size, columns, &name[..8]));
+            assert_eq!(text.replace('◐', " "), quiet, "{size:?}");
+        }
+    }
+}
+
+#[test]
+fn the_list_has_the_changes_whole() {
+    for size in SIZES {
+        let mut app = app();
+        let mut agents = app.snapshot.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == "web-checkout").unwrap();
+        let mut changes = crate::fixture::changes(9, 212, 118, 3);
+        changes.dirty = true;
+        agent.changes = Some(changes);
+        app.put_shape(Shape::List);
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("+212 −118 ↑3 dirty"), "{size:?}\n{text}");
+    }
+}
+
+#[test]
+fn the_bottom_line_names_the_keys_and_the_detail() {
+    let mut app = app();
+    letter(&mut app, '?');
+    let line = last_line(&mut app, (120, 40));
+    assert!(line.starts_with(" KEYS "), "{line}");
+    key(&mut app, KeyCode::Esc);
+    app.overlay = Some(Overlay::Card);
+    let line = last_line(&mut app, (120, 40));
+    assert!(line.starts_with(" DETAIL "), "{line}");
+}
+
+#[test]
+fn the_menu_names_an_agent_only_where_it_acts_on_one() {
+    let mut app = app();
+    for (group, named) in [('a', true), ('u', false)] {
+        app.overlay = Some(Overlay::Leader(vec![group]));
+        let text = screen(&mut app, 120, 40);
+        assert_eq!(text.contains("applies to"), named, "{group}\n{text}");
+    }
+}
+
+/// Every line of the keys is whole at the least width.
+#[test]
+fn no_line_of_the_keys_is_cut() {
+    let mut app = app();
+    app.overlay = Some(Overlay::Help);
+    let text = screen(&mut app, 80, 84);
+    for said in [
+        "its version, its release",
+        "free its builds, all; its setup",
+    ] {
+        assert!(text.contains(said), "{said}\n{text}");
+    }
+    let at = |words: &str| text.find(words).unwrap();
+    assert!(at("free its builds") < at("ACTIONS (+"), "{text}");
+}
+
 /// After what is blocked, before what is to read, in the list and for `n`.
 #[test]
 fn an_opinion_comes_after_what_is_blocked_and_before_what_is_to_read() {

@@ -71,7 +71,7 @@ pub(super) fn has<'a>(word: &str, texts: impl IntoIterator<Item = &'a str>) -> b
 }
 
 /// `text` in a column of `width`, cut with an ellipsis or filled with blanks.
-pub(super) fn column(text: &str, width: usize) -> String {
+pub(crate) fn column(text: &str, width: usize) -> String {
     let mut text = fit(text, width);
     let blanks = width.saturating_sub(text.width());
     text.extend(std::iter::repeat_n(' ', blanks));

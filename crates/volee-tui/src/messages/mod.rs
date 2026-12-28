@@ -29,7 +29,7 @@ mod items;
 pub(crate) mod night;
 #[cfg(test)]
 pub(crate) mod night_talk;
-mod outbox;
+pub(crate) mod outbox;
 mod pick;
 pub(crate) mod request;
 pub(crate) mod spans;

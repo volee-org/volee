@@ -23,7 +23,7 @@ use crate::act::{Act, Kept, Mode};
 use crate::app::{App, Effect, Overlay, Status};
 use crate::draw::{put, windows};
 use crate::live::{LiveView, ViewMode, is};
-use crate::messages::{fitted, for_you, request};
+use crate::messages::{fitted, for_you, outbox::Way, request};
 use crate::theme::{self, fg};
 
 /// How long the name of who just asked stays beside the badge.
@@ -571,7 +571,12 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, body: Rect) {
 
 fn title(app: &App) -> String {
     if let Some(given) = app.flown() {
-        return format!("{} has your answer", given.name);
+        let name = &given.name;
+        return match given.way {
+            Way::Waits(_) | Way::Left => format!("Your answer to {name} leaves"),
+            Way::Arrived(_) => format!("{name} has your answer"),
+            Way::Aside(_) => format!("{name} goes on without an answer"),
+        };
     }
     match app.inbox_item() {
         Some(item) if !item.waits() => format!("What {} shows you", item.name),
