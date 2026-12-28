@@ -1,0 +1,375 @@
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use volee_core::state::{AgentState, InputRequest};
+use volee_proto::questions::FeedbackCard;
+use volee_proto::ui::Snapshot;
+
+use super::*;
+use crate::drawer::Shape;
+use crate::fixture::{NOW, big, minutes, snapshot};
+
+/// The four sizes of the trials.
+const SIZES: [(u16, u16); 4] = [(280, 84), (200, 56), (120, 40), (80, 24)];
+
+fn on(selected: &str, machine: Snapshot) -> App {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(machine);
+    app.shape = Shape::List;
+    app.selected = Some(selected.to_owned());
+    app
+}
+
+fn drawn(app: &mut App, width: u16, height: u16) -> Buffer {
+    let area = Rect::new(0, 0, width, height);
+    let mut buffer = Buffer::empty(area);
+    app.hits.clear();
+    app.presses.clear();
+    all(app, &mut buffer, area);
+    buffer
+}
+
+fn line(buffer: &Buffer, y: u16) -> String {
+    let cells = (0..buffer.area.width).map(|x| buffer[(x, y)].symbol());
+    cells.collect()
+}
+
+fn whole(buffer: &Buffer) -> String {
+    let lines: Vec<String> = (0..buffer.area.height).map(|y| line(buffer, y)).collect();
+    lines.join("\n")
+}
+
+/// The column where `title` starts, in the first row of the list.
+fn title(buffer: &Buffer, title: &str) -> Option<u16> {
+    let long = u16::try_from(title.len()).unwrap();
+    (0..buffer.area.width.saturating_sub(long)).find(|x| {
+        let cells = (0..long).map(|at| buffer[(x + at, 1)].symbol());
+        cells.collect::<String>() == title
+    })
+}
+
+/// The row of an agent, by the click that selects it.
+fn row_of(app: &App, id: &str) -> u16 {
+    let hit = app.hits.iter().find(|(_, hit)| hit == id);
+    hit.unwrap_or_else(|| panic!("{id} is not drawn")).0.y
+}
+
+fn opinion(session: &str) -> FeedbackCard {
+    FeedbackCard {
+        id: 1,
+        session_id: Some(session.to_owned()),
+        asked_by: session.to_owned(),
+        text: "Is this wording clear?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: Some("The wording of the page".to_owned()),
+        since: minutes(3),
+    }
+}
+
+/// Agents down to nine levels, with names of every length and of every width.
+fn deep() -> Snapshot {
+    let mut machine = snapshot();
+    let model = machine.agents[3].clone();
+    let names = [
+        "the-second-half-of-the-orders-api-with-its-tests",
+        "エージェントの一覧を読みやすくする作業",
+        "réécriture-des-pages-de-commande-été",
+        "🚀🚀🚀-launch-of-the-new-page-👩‍👩‍👧",
+        "x",
+        "one-more-worker-under-all-the-others",
+    ];
+    let mut above = "web-checkout".to_owned();
+    for (at, name) in names.iter().enumerate() {
+        let mut agent = model.clone();
+        agent.session_id = format!("deep-{at}");
+        agent.name = Some((*name).to_owned());
+        agent.parent = Some(above);
+        above.clone_from(&agent.session_id);
+        machine.agents.push(agent);
+    }
+    machine
+}
+
+#[test]
+fn every_column_is_at_the_same_place_at_every_depth_and_width() {
+    let mut app = on("deep-5", deep());
+    app.opinions = vec![opinion("deep-1"), opinion("api-orders")];
+    let agents: Vec<UiAgent> = app.urgent().into_iter().cloned().collect();
+    for width in 40..=300 {
+        let buffer = drawn(&mut app, width, 40);
+        let state = title(&buffer, "STATE").unwrap();
+        let since = title(&buffer, "SINCE").unwrap();
+        assert!(title(&buffer, "NAME").unwrap() < state && state < since);
+        let more: Vec<u16> = MORE
+            .iter()
+            .filter_map(|column| title(&buffer, column.title()))
+            .collect();
+        assert!(more.is_sorted(), "{width}");
+        for agent in &agents {
+            let y = row_of(&app, &agent.session_id);
+            let sign = glyph(&app, app.status(agent));
+            assert_eq!(buffer[(state, y)].symbol(), sign, "{width}\n{}", whole(&buffer));
+            // A column never runs into the next one.
+            for x in [state, since].iter().chain(&more) {
+                assert_eq!(buffer[(x - 1, y)].symbol(), " ", "{width} {x}\n{}", whole(&buffer));
+            }
+            let age = super::since(&app, agent);
+            let text: String = line(&buffer, y);
+            assert!(text.contains(&age), "{width}: {text}");
+        }
+    }
+}
+
+#[test]
+fn the_columns_leave_from_the_last_one() {
+    let mut app = on("lead-shop", big());
+    let mut shown = 0;
+    for width in 40..=300 {
+        let buffer = drawn(&mut app, width, 40);
+        let there = |column: &Column| title(&buffer, column.title()).is_some();
+        let kinds: Vec<&Column> = MORE.iter().filter(|c| **c != Column::Curve).collect();
+        let first = kinds.iter().take_while(|c| there(c)).count();
+        assert!(!kinds[first..].iter().any(|c| there(c)), "{width}");
+        // A wider screen never says less.
+        assert!(first >= shown, "{width}\n{}", whole(&buffer));
+        shown = first;
+    }
+    assert_eq!(shown, MORE.len() - 1);
+}
+
+/// What the person has to know is never cut: the name gives its middle first.
+#[test]
+fn no_state_and_no_count_is_ever_cut() {
+    let mut machine = deep();
+    for agent in &mut machine.agents {
+        if agent.session_id == "deep-5" {
+            agent.finished = false;
+            let request = InputRequest::Permission { tool: None };
+            agent.state = Some(AgentState::NeedsInput { request });
+        }
+    }
+    let mut app = on("lead-shop", machine);
+    app.opinions = vec![opinion("deep-4")];
+    app.kept.folded.insert("deep-3".to_owned());
+    for width in 40..=300 {
+        let buffer = drawn(&mut app, width, 40);
+        let text = line(&buffer, row_of(&app, "deep-3"));
+        let close: String = text.split_whitespace().collect();
+        assert!(close.contains("+2◉1◐1"), "{width}: {text}");
+        let text = line(&buffer, row_of(&app, "api-orders"));
+        assert!(text.contains("◉ permission "), "{width}: {text}");
+        let name = text.split('◉').next().unwrap();
+        let letters = name.chars().filter(|c| c.is_alphanumeric()).count();
+        assert!(letters >= 3, "{width}: {text}");
+    }
+}
+
+#[test]
+fn a_long_name_loses_its_middle_and_no_character_is_cut() {
+    assert_eq!(middle("api-orders", 10), "api-orders");
+    assert_eq!(middle("the-orders-api-tests", 11), "the-or…ests");
+    let family = "👩‍👩‍👧";
+    let names = [
+        "réécriture-des-pages-de-commande-été".to_owned(),
+        "re\u{301}e\u{301}criture-des-pages-de-commande-e\u{301}te\u{301}".to_owned(),
+        "エージェントの一覧を読みやすくする作業".to_owned(),
+        format!("{family}{family}-launch-{family}{family}{family}"),
+    ];
+    for name in &names {
+        let parts: Vec<&str> = name.graphemes(true).collect();
+        for width in 0..=name.width() + 2 {
+            let cut = middle(name, width);
+            assert!(cut.width() <= width, "{width}: {cut}");
+            if name.width() <= width {
+                assert_eq!(&cut, name);
+            } else if width >= 5 {
+                let (start, end) = cut.split_once('…').unwrap();
+                assert!(name.starts_with(start) && name.ends_with(end), "{cut}");
+                // Each side is made of whole characters of the name.
+                let (head, tail) = (start.graphemes(true), end.graphemes(true));
+                assert!(head.zip(&parts).all(|(a, b)| a == *b), "{cut}");
+                let last = parts.iter().rev();
+                assert!(tail.rev().zip(last).all(|(a, b)| a == *b), "{cut}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_opinion_is_beside_the_state_never_in_its_place() {
+    let mut app = on("lead-shop", snapshot());
+    app.opinions = vec![opinion("web-checkout"), opinion("api-orders")];
+    for (width, height) in SIZES {
+        let buffer = drawn(&mut app, width, height);
+        let text = line(&buffer, row_of(&app, "web-checkout"));
+        assert!(text.contains("● working ◐ "), "{text}");
+        assert_eq!(text.contains("◐ The wording of the page"), width > 80, "{text}");
+        // What blocks it is said first, and its opinion is still there.
+        let text = line(&buffer, row_of(&app, "api-orders"));
+        assert!(text.contains("◉ permission ◐ "), "{text}");
+        assert!(!text.contains("The wording"), "{text}");
+    }
+}
+
+#[test]
+fn a_click_on_the_sign_folds_and_a_click_elsewhere_selects() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let click = |app: &mut App, column: u16, row: u16| {
+        let down = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        app.pressed(down);
+        app.mouse(down);
+    };
+    let mut app = on("lead-shop", snapshot());
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 200, 56));
+    crate::draw::draw(&mut app, &mut buffer);
+    let sign = |app: &App, id: &str| {
+        let wanted = |press: &Press| matches!(press, Press::Fold(on) if on == id);
+        app.presses.iter().find(|(_, press)| wanted(press)).unwrap().0
+    };
+    let on_it = sign(&app, "checkout");
+    assert_eq!(buffer[(on_it.x, on_it.y)].symbol(), "▾");
+    click(&mut app, on_it.x + 6, on_it.y);
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+    assert!(app.kept.folded.is_empty());
+    app.selected = Some("docs-api".to_owned());
+    click(&mut app, on_it.x, on_it.y);
+    assert!(app.kept.folded.contains("checkout"));
+    assert_eq!(app.selected.as_deref(), Some("checkout"), "never out of sight");
+    crate::draw::draw(&mut app, &mut buffer);
+    let on_it = sign(&app, "checkout");
+    assert_eq!(buffer[(on_it.x, on_it.y)].symbol(), "▸");
+    click(&mut app, on_it.x, on_it.y);
+    assert!(app.kept.folded.is_empty());
+}
+
+#[test]
+fn the_frame_says_the_order_and_a_click_there_changes_it() {
+    let mut app = on("lead-shop", big());
+    for words in ["most urgent first", "latest first", "by name"] {
+        for (width, height) in SIZES {
+            let buffer = drawn(&mut app, width, height);
+            let low = line(&buffer, height - 1);
+            assert!(low.contains(&format!(" s {words} ")), "{low}");
+            let key = |press: &Press| matches!(press, Press::Key(KeyCode::Char('s')));
+            assert!(app.presses.iter().any(|(_, press)| key(press)));
+        }
+        app.key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE));
+    }
+}
+
+#[test]
+fn what_is_out_of_sight_is_said_on_the_frame_and_the_selection_is_not() {
+    let mut machine = big();
+    for agent in &mut machine.agents {
+        if agent.session_id == "try-ratatui" {
+            agent.state = Some(AgentState::NeedsInput {
+                request: InputRequest::Question,
+            });
+        }
+    }
+    for width in [40, 80, 200] {
+        let mut app = on("offline-cart", machine.clone());
+        let ids: Vec<String> = rows::all(&app).into_iter().map(|i| i.id).collect();
+        for id in ids {
+            app.selected = Some(id.clone());
+            let buffer = drawn(&mut app, width, 10);
+            let shown = whole(&buffer);
+            row_of(&app, &id);
+            let mut ids: Vec<&String> = app.hits.iter().map(|(_, id)| id).collect();
+            ids.retain(|id| app.agent(id).is_some());
+            ids.sort();
+            ids.dedup();
+            let count = |edge: &str, mark: char| -> usize {
+                let after = edge.split(mark).nth(1).unwrap_or_default();
+                let digits = after.trim_start().split(|c: char| !c.is_ascii_digit());
+                digits.into_iter().next().unwrap().parse().unwrap_or(0)
+            };
+            let (top, low) = (line(&buffer, 0), line(&buffer, 9));
+            let hidden = count(&top, '▴') + count(&low, '▾');
+            assert_eq!(hidden + ids.len(), app.urgent().len(), "{width} {id}\n{shown}");
+            let waits = app.hits.iter().any(|(_, id)| id == "try-ratatui");
+            assert_eq!(format!("{top}{low}").contains("1 waits"), !waits, "{shown}");
+        }
+    }
+}
+
+#[test]
+fn what_an_agent_runs_is_read_in_the_same_columns_and_chooses_it() {
+    let mut app = on("lead-shop", snapshot());
+    for (width, height) in SIZES {
+        let buffer = drawn(&mut app, width, height);
+        let (state, since) = (
+            title(&buffer, "STATE").unwrap(),
+            title(&buffer, "SINCE").unwrap(),
+        );
+        let rows: Vec<u16> = app
+            .hits
+            .iter()
+            .filter(|(_, id)| id == "api-orders")
+            .map(|(rect, _)| rect.y)
+            .collect();
+        assert_eq!(rows.len(), 5, "{}", whole(&buffer));
+        for y in &rows[1..] {
+            let words: String = (state..since).map(|x| buffer[(x, *y)].symbol()).collect();
+            assert!(words.trim_end().ends_with(" runs"), "{words}");
+        }
+        let monitor = line(&buffer, rows[2]);
+        assert!(monitor.contains("watch the build"), "{monitor}");
+        let last = monitor.contains("monitor: compiling volee-daemon");
+        assert_eq!(last, width > 80, "{monitor}");
+    }
+}
+
+#[test]
+fn the_curve_leaves_with_the_animations() {
+    let mut app = on("lead-shop", big());
+    app.act.settings.animations = true;
+    app.connection = crate::app::Connection::Online;
+    let live = drawn(&mut app, 280, 40);
+    assert!(title(&live, "ACTIVITY").is_some());
+    app.act.settings.animations = false;
+    let still = drawn(&mut app, 280, 40);
+    assert_eq!(title(&still, "ACTIVITY"), None);
+    assert!(title(&still, "MODEL").is_some());
+}
+
+#[test]
+fn nothing_leaves_the_frame_and_no_line_in_it_is_empty() {
+    for machine in [snapshot(), big(), deep()] {
+        let mut app = on("lead-shop", machine);
+        for width in 40..=300 {
+            for height in [24, 40] {
+                let buffer = drawn(&mut app, width, height);
+                let shown = whole(&buffer);
+                let lines = rows::lines(&app).len();
+                let full = usize::from(height - 3).min(lines);
+                for y in 1..height - 1 {
+                    let side = buffer[(width - 1, y)].symbol();
+                    assert_eq!(side, buffer[(0, y)].symbol(), "{width}\n{shown}");
+                    let inside = (1..width - 1).map(|x| buffer[(x, y)].symbol());
+                    let empty = inside.collect::<String>().trim().is_empty();
+                    assert_eq!(empty, usize::from(y) > full + 1, "{width} {y}\n{shown}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_list_at_the_four_sizes() {
+    for (width, height) in SIZES {
+        let mut app = on("api-orders", deep());
+        app.opinions = vec![opinion("web-checkout")];
+        let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+        crate::draw::draw(&mut app, &mut buffer);
+        let lines: Vec<String> = (0..height)
+            .map(|y| line(&buffer, y).trim_end().to_owned())
+            .collect();
+        insta::assert_snapshot!(format!("list_{width}x{height}"), lines.join("\n"));
+    }
+}
