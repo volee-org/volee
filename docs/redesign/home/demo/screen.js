@@ -216,7 +216,7 @@ const Screen = (() => {
     /* Always at the bottom, as in the session itself: the prompt between two thin lines, the
        name of the session on the first one, and a quiet line under them. */
     const asks = E.field ? wrap(E.field.text, r.w - 3) : [''], low = r.y + r.h - 3 - asks.length, tag = ` ${name(a)} `; for (const yy of [low, r.y + r.h - 2]) G.put(r.x, yy, '─'.repeat(r.w), 'faint'); G.put(r.x + r.w - len(tag) - 1, low, tag, 'dim');
-    G.put(r.x, low + 1, '❯', E.field ? 'text' : 'dim', { b: E.field ? 1 : 0 }); asks.forEach((s, i, all) => { const end = G.put(r.x + 2, low + 1 + i, s, 'text'); if (E.field && i === all.length - 1) G.put(end + (E.field.text.endsWith(' ') && s ? 1 : 0), low + 1 + i, ' ', 'base', { g: 'text' }); });
+    G.put(r.x, low + 1, '❯', E.field ? 'text' : 'dim', { b: E.field ? 1 : 0 }); asks.forEach((s, i, all) => { const end = G.put(r.x + 2, low + 1 + i, s, 'text'); if (E.field && i === all.length - 1) G.put(end, low + 1 + i, ' ', 'base', { g: 'text' }); });
     G.put(r.x + 2, r.y + r.h - 1, fill(X.under, a), 'dim', { w: r.w - 3 });
     const now = doing(a); if (now) { G.put(r.x, low - 2, SPARK[V.moves ? V.beat % SPARK.length : 0], 'peach'); rich(now, r.w - 3, 'peach')[0].forEach(([at, s, c, b]) => G.put(r.x + 2 + at, low - 2, s, c, { b })); }
     const L = talk(a, r.w), room = low - r.y - (now ? 3 : 1); E.scroll = Math.min(E.scroll, Math.max(0, L.length - room)); const from = Math.max(0, L.length - room - E.scroll);
