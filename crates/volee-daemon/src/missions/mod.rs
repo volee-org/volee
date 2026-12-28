@@ -18,7 +18,7 @@ use std::path::Path;
 
 use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
-use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
+use volee_proto::work::{Action, Asker, NEVER_CAME, Origin, Step, frozen, one_line, waiting};
 
 use crate::ui::LaunchStore;
 
@@ -231,10 +231,7 @@ pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
     format!("action:{mission}:{}:{at}", action.id)
 }
 
-/// Why an action has no agent when the one launched for it never came.
-pub(crate) const NEVER_CAME: &str = "the new agent asked for never came";
-
-/// The same, for one that had an agent.
+/// Why an action has no agent when it had one.
 const GONE: &str = "its agent is gone";
 
 /// Takes what the agent of `launch` had from it: that launch is closed. What was asked
