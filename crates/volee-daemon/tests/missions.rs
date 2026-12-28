@@ -3730,11 +3730,28 @@ async fn a_change_of_settings_goes_with_the_agent_it_waits_for() {
         let said = world.client.call::<TuneAsk>(params).await.unwrap();
         assert!(said.ok, "{said:?}");
         // The stop waits for the person, and so does nothing else of the agent.
-        let mut waits: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        waits["changes"][name]["change"]["progress"] =
-            serde_json::json!({"state": "ask-again", "why": "it started something"});
-        std::fs::write(&file, waits.to_string()).unwrap();
+        // The daemon has this file too: it never sees half of it, and when it wrote
+        // over this it is written again, before the agent rests.
+        let written = async || {
+            for _ in 0..TRIES {
+                let mut waits: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+                let progress = &mut waits["changes"][name]["change"]["progress"];
+                if progress["state"] == "ask-again" {
+                    return;
+                }
+                *progress =
+                    serde_json::json!({"state": "ask-again", "why": "it started something"});
+                let beside = file.with_extension("test");
+                std::fs::write(&beside, waits.to_string()).unwrap();
+                std::fs::rename(&beside, &file).unwrap();
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            panic!("{name}: never kept");
+        };
+        written().await;
+        world.snapshot(|s| asks(s, name)).await;
+        written().await;
         world.list(name, &folder, AgentState::Idle, pid);
         let rests = |a: &UiAgent| a.session_id == name && a.state == Some(AgentState::Idle);
         world
