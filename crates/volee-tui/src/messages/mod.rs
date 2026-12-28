@@ -29,7 +29,7 @@ mod items;
 pub(crate) mod night;
 #[cfg(test)]
 pub(crate) mod night_talk;
-mod outbox;
+pub(crate) mod outbox;
 mod pick;
 pub(crate) mod request;
 pub(crate) mod spans;
@@ -191,7 +191,9 @@ impl App {
     /// the person.
     pub(crate) fn settle_inbox(&mut self) {
         self.follow_answers();
-        if self.on_the_inbox() && self.act.mode == Mode::None && self.flown().is_none() {
+        // Over it, the birds choose among all of them.
+        let here = self.on_the_inbox() && !self.aviary.on;
+        if here && self.act.mode == Mode::None && self.flown().is_none() {
             let lines = self.requests();
             let on_a_line = self.selected.as_ref().is_some_and(|id| lines.contains(id));
             if let Some(first) = lines.into_iter().next().filter(|_| !on_a_line) {

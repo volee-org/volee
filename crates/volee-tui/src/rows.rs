@@ -72,9 +72,9 @@ fn ancestors(app: &App, session: &str) -> Vec<String> {
 /// The place of every listed agent among its brothers: the smallest comes first.
 struct Order<'a> {
     place: BTreeMap<&'a str, usize>,
-    /// The places under this one are those of who waits for the person, or holds
-    /// somebody who does. None in the other orders.
-    waits: usize,
+    /// The places under this one are those of who wants the person, or holds
+    /// somebody who does: blocked, or for an opinion. None in the other orders.
+    wants: usize,
 }
 
 impl Order<'_> {
@@ -96,7 +96,9 @@ fn order<'a>(app: &App, agents: &mut [&'a UiAgent]) -> Order<'a> {
     };
     match sort {
         // An opinion comes after what is blocked and before what is to read
-        // (ADR 0072), the one asked for the longest ago first.
+        // (ADR 0072), the one asked for the longest ago first. It is what
+        // [`App::wanted`] says, of the agent alone: the place of the first one goes
+        // up to those above it.
         Sort::Urgency => agents.sort_by_cached_key(|a| {
             let opinion = app.opinion_of(a).map(|card| card.since);
             let call = match opinion {
@@ -115,7 +117,7 @@ fn order<'a>(app: &App, agents: &mut [&'a UiAgent]) -> Order<'a> {
     for (at, agent) in agents.iter().enumerate() {
         place.insert(&agent.session_id, at);
     }
-    let mut waits = 0;
+    let mut wants = 0;
     if sort != Sort::Name {
         for (at, agent) in agents.iter().enumerate() {
             for above in ancestors(app, &agent.session_id) {
@@ -126,12 +128,12 @@ fn order<'a>(app: &App, agents: &mut [&'a UiAgent]) -> Order<'a> {
         }
     }
     if sort == Sort::Urgency {
-        let waiting = agents.iter();
-        waits = waiting
-            .take_while(|a| app.own_status(a).waits_for_you())
+        let first = agents.iter();
+        wants = first
+            .take_while(|a| app.own_status(a).waits_for_you() || app.opinion_of(a).is_some())
             .count();
     }
-    let order = Order { place, waits };
+    let order = Order { place, wants };
     agents.sort_by_key(|a| order.of(a));
     order
 }
@@ -150,7 +152,7 @@ struct Walk<'a> {
     /// The listed agents, in the order of the list.
     agents: Vec<&'a UiAgent>,
     order: Order<'a>,
-    /// The rows the filter keeps, `None` without one.
+    /// The rows the filter keeps, who is above them included, `None` without one.
     kept: Option<BTreeSet<String>>,
     /// What holds the selection is shown open, whatever its fold says: the
     /// selection never goes out of sight.
@@ -170,15 +172,8 @@ impl<'a> Walk<'a> {
             .collect();
         let order = order(app, &mut agents);
         let kept = (!app.filter.is_empty()).then(|| {
-            agents
-                .iter()
-                .filter(|a| app.shown(a))
-                .flat_map(|a| {
-                    let mut ids = ancestors(app, &a.session_id);
-                    ids.push(a.session_id.clone());
-                    ids
-                })
-                .collect()
+            let stands = agents.iter().filter(|a| app.stands(a));
+            stands.map(|a| a.session_id.clone()).collect()
         });
         let mut open = BTreeSet::new();
         if let Some(on) = &app.selected {
@@ -279,12 +274,12 @@ impl<'a> Walk<'a> {
     }
 
     /// Before which of `others` the group goes: the first one less urgent than it
-    /// when one of the group calls the person, else after them all. In the other
+    /// when one of the group wants the person, else after them all. In the other
     /// orders a group is always after them.
     fn rank(&self, group: &[&UiAgent], others: &[&UiAgent]) -> usize {
         let first = group.iter().map(|a| self.order.of(a)).min();
         first
-            .filter(|first| *first < self.order.waits)
+            .filter(|first| *first < self.order.wants)
             .and_then(|first| others.iter().position(|a| first < self.order.of(a)))
             .unwrap_or(others.len())
     }

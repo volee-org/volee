@@ -21,7 +21,7 @@ expression: shown
 │                          │┃   ║    at work                                        3  ║rders ━━━━━ ▷2 ◉ permission ━┓ ┃
 │                          │┃   ║    to read                                        1  ║pytest tests/orders -q       ┃ ┃
 │                          │┃   ║    opinion                                        0  ║18 ↑3                    38% ┃ ┃
-│                          │┃   ║    repo sandbox                                   1  ║m · o answer · ↵ open ━━━━━━━┛ ┃
+│                          │┃   ║    repo sandbox                                   1  ║m · M answer · ↵ open ━━━━━━━┛ ┃
 │                          │┃   ║    repo shop                                      3  ║ totals                 2 min  ┃
 │                          │┃   ║    repo shop-api                                  2  ║h the build             4 min  ┃
 │                          │┃   ║    repo shop-docs                                 1  ║api ─── ✓ finished · 26 min ─╮ ┃

@@ -25,7 +25,7 @@ expression: shown
 │ Mission: Fixes after     │┃                                                                      ┃
 │ 0.25.0                   │┃                                                                      ┃
 │ 3 done                   │┃  volee 0.25.1 · ready · 3 fixes · tests passed 6 min ago             ┃
-│ repo     volee           │┃  1    Release 0.25.1                                                 ┃
+│ repo     volee           │┃  V    Release 0.25.1...                                              ┃
 │ branch   mission/volee-… │┃       freezes this list; it asks you before it pushes                ┃
 │ changes  +84 −12 ↑2      │┃  a    One more fix first...                                          ┃
 │ mission  volee-0.25.1    │┃  esc  Wait                    the next fix joins this version        ┃

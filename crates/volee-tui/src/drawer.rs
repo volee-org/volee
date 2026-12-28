@@ -328,6 +328,8 @@ impl App {
     /// Does what was clicked.
     pub(crate) fn do_press(&mut self, press: Press) -> Option<Effect> {
         let effect = match press {
+            // It would be typed in what is being written.
+            Press::Key(_) if self.writes() => None,
             Press::Key(code) => return self.key(KeyEvent::new(code, KeyModifiers::NONE)),
             Press::Shape(shape) => {
                 if self.shape != shape {

@@ -295,7 +295,7 @@ const CLAUDE_CODE: &[&str] = &["/share/claude/versions/", "/@anthropic-ai/claude
 /// Whether a program is an AI that runs commands: by its path, or by its
 /// command line, whose first word it may have chosen and whose second is the
 /// script of an interpreter.
-fn is_agent(path: &str, command: &str) -> bool {
+pub(crate) fn is_agent(path: &str, command: &str) -> bool {
     let named = |word: &str| {
         let base = word.rsplit('/').next().unwrap_or(word);
         let stem = [".js", ".mjs", ".cjs", ".py"]

@@ -23,7 +23,7 @@ expression: shown
 │                                │┃                                       │ Opus 5.5                         │     │ 1 waits · 1 finished · 1 working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
-│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
+│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
 │                                │┃                                                                                ╰──────────────────────────────────╯ ┊   ◇ cart totals             2 min  ┃
 │                                │┃                                                                                                                     ┊   ◎ watch the build         4 min  ┃
 │                                │┃                                                                                                                     ┊   ▷ cargo test --workspace  5 min  ┃

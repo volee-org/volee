@@ -11,7 +11,7 @@ def compared(loads, budget=perf.BUDGET):
     """`compare` on one size, with the memory each load of (before, this one) in turn gives."""
     given = iter(loads)
     with mock.patch.object(perf, "load", lambda *_: ({"daemon memory end": next(given)}, 0.0)):
-        runs, worse = perf.compare(("old", "new"), (4,), None, lambda _: None, budget)
+        runs, worse = perf.compare(("old", "new"), (4,), None, None, lambda _: None, budget)
     return len(runs[4]["daemon memory end"][0]), worse[4]
 
 
@@ -34,7 +34,7 @@ def main():
     ]
     with mock.patch.object(perf, "load", lambda *_: ({}, 0.9)):
         try:
-            perf.compare(("old", "new"), (4,), None, lambda _: None)
+            perf.compare(("old", "new"), (4,), None, None, lambda _: None)
             checks.append(("a busy machine concludes nothing", False))
         except perf.TooBusy:
             checks.append(("a busy machine concludes nothing", True))

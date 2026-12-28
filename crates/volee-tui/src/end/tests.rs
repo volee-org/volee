@@ -158,3 +158,65 @@ fn a_process_ps_says_nothing_of_is_not_a_dead_one() {
     over.wait().unwrap();
     assert_eq!(alive(over.id()), Ok(false));
 }
+
+#[test]
+fn an_end_the_daemon_did_not_hear_of_is_said() {
+    let said = "It quit.".to_owned();
+    assert_eq!(without_word(said.clone(), None), said);
+    let unheard = without_word(said, Some("no answer in time"));
+    assert!(unheard.starts_with("It quit.\n"), "{unheard}");
+    assert!(unheard.contains("no answer in time"), "{unheard}");
+}
+
+#[test]
+fn a_daemon_that_gives_no_word_is_said_with_the_command_that_brings_it_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("none.sock");
+    let wait = Duration::from_millis(200);
+    let off = allowed(&socket, EndingParams::ends("s"), wait).unwrap_err();
+    assert!(off.contains("not reachable"), "{off}");
+    assert!(off.contains("volee daemon start`, then try again"), "{off}");
+    assert!(!off.contains("daemon stop"), "{off}");
+
+    let _mute = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let mute = allowed(&socket, EndingParams::ends("s"), wait).unwrap_err();
+    assert!(mute.contains("did not answer in time"), "{mute}");
+    assert!(mute.contains(&volee_proto::rpc::restart()), "{mute}");
+
+    // To end one agent, the daemon first says where it runs: the same words.
+    let one = crate::run::look_to_end("s", "claude", &dir.path().join("off.sock"), dir.path());
+    let one = one.unwrap_err();
+    assert!(one.contains("volee daemon start`, then try again"), "{one}");
+}
+
+#[test]
+fn what_its_process_does_says_whether_a_session_is_in_a_turn() {
+    let of = |words: &str| {
+        let listed = format!(r#"[{{"sessionId":"s"{words}}}]"#);
+        is_in_a_turn("s", &listed)
+    };
+    for turn in [
+        r#","status":"busy""#,
+        r#","state":"working","status":"busy""#,
+        r#","state":"working""#,
+        r#","status":"waiting","waitingFor":"permission prompt""#,
+        r#","state":"blocked","waitingFor":"input needed""#,
+    ] {
+        assert!(of(turn), "{turn}");
+    }
+    for rest in [
+        "",
+        r#","status":"idle""#,
+        r#","state":"working","status":"idle""#,
+        r#","state":"blocked""#,
+        r#","status":"waiting""#,
+        r#","state":"done","status":"busy""#,
+    ] {
+        assert!(!of(rest), "{rest}");
+    }
+    assert!(!is_in_a_turn(
+        "another",
+        r#"[{"sessionId":"s","status":"busy"}]"#
+    ));
+    assert!(!is_in_a_turn("s", ""));
+}

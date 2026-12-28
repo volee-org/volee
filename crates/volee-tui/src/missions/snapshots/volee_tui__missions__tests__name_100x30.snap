@@ -31,4 +31,4 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  d diff ──────────╯┗━ + zoom · o result · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- INSERT   ↵ send   esc back
+ INSERT   ↵ rename   esc cancel

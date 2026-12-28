@@ -4,8 +4,9 @@
 use std::fmt::Write as _;
 
 use volee_core::AgentState;
+use volee_proto::questions::{feedback_command, when_you_show};
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
+use volee_proto::ui::{Ended, MayBe, Place, Snapshot, UiAgent};
 use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
@@ -188,6 +189,13 @@ pub(crate) struct Left {
     pub(crate) unseen: bool,
 }
 
+/// Whether a session that runs may be the agent of `launch`, which nothing proves.
+pub(crate) fn may_run(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+    let of = |its: &MayBe| its.launch == launch.id && its.went_from.is_none();
+    let agents = snapshot.agents.iter().filter(|a| a.alive);
+    agents.flat_map(|a| &a.may_be).flat_map(MayBe::all).any(of)
+}
+
 /// Whether the agent named for `action` cannot get it any more. `None` too when
 /// nobody is named.
 pub(crate) fn left(
@@ -221,8 +229,10 @@ pub(crate) fn left(
     }
     let agent = agent_of(snapshot, launch).filter(|a| a.state != Some(AgentState::Lost));
     let Some(agent) = agent else {
-        // One that starts now is not listed yet.
-        return (!does_one(mission, launch)).then(|| Left {
+        // One that starts now is not listed yet. One that may run is not lost: the person
+        // says what that session is, and nobody is started in its place meanwhile.
+        let comes = does_one(mission, launch) || may_run(snapshot, launch);
+        return (!comes).then(|| Left {
             unseen: true,
             ..gone(name, format!("volee does not see {name} any more"))
         });
@@ -232,7 +242,8 @@ pub(crate) fn left(
 
 /// Who does `action`. The agent named for it, while it can. Else the same agent
 /// goes on, unless the action names another model or effort, or cannot wait (`now`)
-/// while it works. With several, the one with the least to do before.
+/// while it works. With several, the one with the least to do before, and who
+/// proposed the action before the others that have as much.
 pub(crate) fn who<'a>(
     snapshot: &Snapshot,
     mission: &LaunchRecord,
@@ -249,9 +260,17 @@ pub(crate) fn who<'a>(
         .filter_map(|launch| Some((launch, agent_of(snapshot, launch)?)))
         .filter(|(_, agent)| agent.state != Some(AgentState::Lost))
         .collect();
+    let is_named = |launch: &LaunchRecord| action.named.as_ref() == Some(&launch.id);
     // One that starts now is not listed yet: it has the mission's folder.
-    let starting =
-        crew().find(|launch| agent_of(snapshot, launch).is_none() && does_one(mission, launch));
+    let starting: Vec<_> = crew()
+        .filter(|l| agent_of(snapshot, l).is_none() && does_one(mission, l))
+        .collect();
+    let may_be_there = |l: &&LaunchRecord| agent_of(snapshot, l).is_none() && may_run(snapshot, l);
+    let mut coming = starting.iter().copied().chain(crew().filter(may_be_there));
+    let named = coming.find(|launch| is_named(launch));
+    if let Some(launch) = named.filter(|_| !now) {
+        return Who::Busy(launch);
+    }
     let mut why = "the mission has no agent left".to_owned();
     let mut fit = Vec::new();
     for (launch, agent) in there {
@@ -260,12 +279,18 @@ pub(crate) fn who<'a>(
             None => fit.push((launch, agent)),
         }
     }
-    // The one in the worktree of the mission first: the others deliver there.
-    fit.sort_by_key(|(launch, _)| launch.seat.as_ref().is_none_or(|seat| seat.own));
+    // Who proposed it knows what it is about. Then the one in the worktree of the
+    // mission: the others deliver there.
+    let proposed = |agent: &UiAgent| {
+        action.origin == Origin::Proposed && action.by.session.as_ref() == Some(&agent.session_id)
+    };
+    fit.sort_by_key(|(launch, agent)| {
+        let elsewhere = launch.seat.as_ref().is_none_or(|seat| seat.own);
+        (!proposed(agent), elsewhere)
+    });
     let is_now = |(launch, agent): &(&LaunchRecord, &UiAgent)| {
         !does_one(mission, launch) && is_free(snapshot, agent, action)
     };
-    let is_named = |launch: &LaunchRecord| action.named.as_ref() == Some(&launch.id);
     if let Some(named) = fit
         .iter()
         .find(|(launch, _)| is_named(launch))
@@ -284,7 +309,7 @@ pub(crate) fn who<'a>(
         (Some((launch, _)), _) => Who::Free(launch),
         (None, Some(_)) if now => Who::New("it cannot wait".to_owned()),
         (None, Some((launch, _))) => Who::Busy(launch),
-        (None, None) => match starting.filter(|_| !now) {
+        (None, None) => match starting.first().copied().filter(|_| !now) {
             Some(launch) => Who::Busy(launch),
             None => Who::New(why),
         },
@@ -413,7 +438,7 @@ pub(crate) fn inline(words: &str) -> String {
 
 /// Words of somebody, apart from those of volee: each line says that it is a
 /// quote.
-fn quoted(words: &str) -> String {
+pub(crate) fn quoted(words: &str) -> String {
     let lines = words.lines().map(|line| format!("> {line}"));
     let lines: Vec<String> = lines.map(|line| line.trim_end().to_owned()).collect();
     lines.join("\n")
@@ -473,12 +498,13 @@ pub(crate) fn letter(mission: &LaunchRecord, action: &Action, program: &str) -> 
 pub(crate) fn reminder(mission: &LaunchRecord, action: &Action, program: &str) -> String {
     let id = action.id;
     let name = name_of(mission);
+    let shows = when_you_show(&feedback_command(program));
     format!(
         "From volee, said once: you rest, and action {id} of your mission \"{name}\" has no result \
          yet.\n\n{}\n\nIf it is done, say so: {program} done \"<what came of it>\" --action \
          {name}/{id}, with --next \"<goal>\" for each step you propose after it. If it is not, go \
          on. What only the person can decide, ask it with the question tool, never in your text; \
-         what you wait for from another agent, tell it by message, then end your turn.",
+         what you wait for from another agent, tell it by message, then end your turn. {shows}",
         quoted(&action.goal)
     )
 }
@@ -784,6 +810,26 @@ mod tests {
         assert_eq!(of(&volee), Who::Free(&crew[0]), "not an answer");
     }
 
+    /// It shows something and hopes for a word, while it goes on (ADR 0072): that holds
+    /// neither the next action nor the reminder, and calls nobody as what waits does.
+    #[test]
+    fn an_opinion_asked_for_holds_nothing_back() {
+        let opinion = serde_json::json!({
+            "id": 7, "session_id": "api", "asked_by": "api", "text": "Do you like it?", "since": 2
+        });
+        let snapshot = Snapshot {
+            agents: vec![agent("api", AgentState::Idle, "Opus 5.6")],
+            opinions: vec![serde_json::from_value(opinion).unwrap()],
+            ..Snapshot::default()
+        };
+        let (m, crew) = (mission(Vec::new()), [launch("api", false)]);
+        assert_eq!(unanswered(&snapshot, &snapshot.agents[0]), None);
+        assert!(rests(&snapshot, &snapshot.agents[0]), "it is reminded");
+        let found = who(&snapshot, &m, &named(None, None), &crew, false);
+        assert_eq!(found, Who::Free(&crew[0]));
+        assert_eq!(crate::calls::of(&snapshot), []);
+    }
+
     /// The words of an agent that end with the step it proposed, "it waits for your
     /// yes", have their answer when that step is started. Nothing else has.
     #[test]
@@ -900,6 +946,58 @@ mod tests {
         assert_eq!(m.actions[2].named, None);
     }
 
+    /// The step an agent proposed is its own to do, once somebody chose it: another one
+    /// that rests too, even in the worktree of the mission, does not get it.
+    #[test]
+    fn what_an_agent_proposed_goes_to_it_while_it_rests() {
+        let crew = [launch("api", false), launch("web", true)];
+        let by = |session: &str| Asker::agent(session, session);
+        let action = Action {
+            origin: Origin::Proposed,
+            by: by("web"),
+            started_by: Some(by("boss")),
+            chosen_at: Some(1),
+            ..named(None, None)
+        };
+        let seen = |api: AgentState, web: AgentState| Snapshot {
+            agents: vec![agent("api", api, "Opus 5.6"), agent("web", web, "Opus 5.6")],
+            ..Snapshot::default()
+        };
+        let m = mission(vec![action.clone()]);
+        let of =
+            |snapshot: &Snapshot, action: &Action| match who(snapshot, &m, action, &crew, false) {
+                Who::Free(launch) => format!("{} now", launch.name),
+                Who::Busy(launch) => format!("{} later", launch.name),
+                Who::New(why) => why,
+            };
+        let both = seen(AgentState::Idle, AgentState::Idle);
+        assert_eq!(of(&both, &action), "web now");
+        // Said, then written: it is the one that is announced.
+        let mut said = m.clone();
+        name_one(&both, &mut said, 2, &crew, false);
+        assert_eq!(said.actions[0].named.as_deref(), Some("l-web"));
+        // Stopped at rest, it starts again for it.
+        let stopped = seen(AgentState::Idle, AgentState::Stopped);
+        assert_eq!(of(&stopped, &action), "web now");
+        // It works: the one that is free does not wait for it.
+        let works = seen(AgentState::Idle, AgentState::Working);
+        assert_eq!(of(&works, &action), "api now");
+        // Both work: as much to do, and it is the one that proposed it.
+        let busy = seen(AgentState::Working, AgentState::Working);
+        assert_eq!(of(&busy, &action), "web later");
+        // What the agent asked for, or what somebody else proposed, is not kept for it.
+        let asked = Action {
+            origin: Origin::Asked,
+            ..action.clone()
+        };
+        assert_eq!(of(&both, &asked), "api now");
+        let others = Action {
+            by: by("gone"),
+            ..action
+        };
+        assert_eq!(of(&both, &others), "api now");
+    }
+
     /// One the person opened by hand gets nothing of volee's: it is not said to.
     #[test]
     fn an_agent_opened_by_hand_is_never_named() {
@@ -965,6 +1063,66 @@ mod tests {
         let why = "api is not in this mission any more";
         assert_eq!(of(idle(), &[moved]), said(why, false));
         assert_eq!(of(idle(), &[]), said("its launch is closed", false));
+    }
+
+    /// Launched for its first action and not listed yet, it is not passed over for one that
+    /// is free.
+    #[test]
+    fn a_named_agent_that_starts_is_not_passed_over() {
+        let first = Action {
+            agent: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let action = Action {
+            id: 3,
+            named: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let m = mission(vec![first, action.clone()]);
+        let crew = [launch("api", true), launch("web", true)];
+        let snapshot = Snapshot {
+            agents: vec![agent("web", AgentState::Idle, "Opus 5.6")],
+            ..Snapshot::default()
+        };
+        assert_eq!(left(&snapshot, &m, &action, &crew), None);
+        let found = who(&snapshot, &m, &action, &crew, false);
+        assert!(matches!(&found, Who::Busy(launch) if launch.name == "api"));
+        let found = who(&snapshot, &m, &action, &crew, true);
+        assert!(matches!(found, Who::Free(_)), "it cannot wait: {found:?}");
+    }
+
+    /// Its first action was said missed, while a session may be that agent: the next one
+    /// waits for the person to say what it is, and goes to nobody else.
+    #[test]
+    fn an_action_named_for_an_agent_that_may_run_waits_for_it() {
+        let action = Action {
+            id: 3,
+            named: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let m = mission(vec![action.clone()]);
+        let crew = [launch("api", true), launch("web", true)];
+        let alone = agent("alone", AgentState::Working, "Opus 5.6");
+        let mut snapshot = Snapshot {
+            agents: vec![agent("web", AgentState::Idle, "Opus 5.6"), alone],
+            ..Snapshot::default()
+        };
+        let gone = left(&snapshot, &m, &action, &crew);
+        assert!(gone.is_some_and(|left| left.unseen), "nothing shows it");
+        snapshot.agents[1].may_be = Some(MayBe {
+            launch: "l-api".to_owned(),
+            ..MayBe::default()
+        });
+        assert_eq!(left(&snapshot, &m, &action, &crew), None);
+        let found = who(&snapshot, &m, &action, &crew, false);
+        assert!(matches!(&found, Who::Busy(launch) if launch.name == "api"));
+        // Another one may still do what is not named for it.
+        let other = Action {
+            named: None,
+            ..action
+        };
+        let found = who(&snapshot, &m, &other, &crew, false);
+        assert!(matches!(&found, Who::Free(launch) if launch.name == "web"));
     }
 
     /// Its action keeps no result, and the next one does not wait for ever.

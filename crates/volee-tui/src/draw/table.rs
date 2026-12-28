@@ -12,7 +12,7 @@ use super::cards::coat::coat;
 use super::cards::face::{counts, doing, plain, purpose, question};
 use super::cards::{Out, edges, subagent_mark};
 use super::panel::left_by;
-use super::{Frame, age, boxed, color, fit, glyph, percent, place_of, put, since};
+use super::{Frame, age, boxed, color, fit, glyph, nobody, percent, place_of, put, since};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::drawer::Press;
@@ -170,13 +170,13 @@ fn state(app: &App, agent: &UiAgent, brief: bool) -> String {
     format!("{sign} {words}")
 }
 
-/// The columns the longest state takes.
+/// The columns the longest state takes, with the room of `◐` after it: no column
+/// moves when an opinion is asked for or given.
 fn state_width(app: &App, lines: &[Line], brief: bool) -> u16 {
     let long = |line: &Line| match &line.shows {
         Shows::Row(item) => {
             let agent = app.agent(&item.id)?;
-            let mark = if app.opinion_of(agent).is_some() { 2 } else { 0 };
-            Some(size(&state(app, agent, brief)) + mark)
+            Some(size(&state(app, agent, brief)) + 2)
         }
         Shows::Run { .. } => Some(size("✗ failed")),
     };
@@ -267,6 +267,9 @@ struct Name<'a> {
     label: String,
     style: Style,
     hides: Vec<(String, Style)>,
+    /// Whether the last of them is about opinions. It is in no width: the columns
+    /// would move when one is asked for.
+    asks: bool,
     /// What an agent runs loses its end, never its middle.
     run: bool,
 }
@@ -291,6 +294,7 @@ impl<'a> Name<'a> {
                     label: plain(drone.task.as_deref().unwrap_or(&drone.kind)),
                     style,
                     hides: Vec::new(),
+                    asks: false,
                     run: true,
                 });
             }
@@ -309,14 +313,25 @@ impl<'a> Name<'a> {
             label: app.title(agent),
             style,
             hides: hides(app, item),
+            asks: item.opinions > 0,
             run: false,
         })
     }
 
     /// The columns of what the fold hides; `gap` between its parts.
     fn hidden(&self, gap: usize) -> usize {
-        let long: usize = self.hides.iter().map(|(text, _)| text.width()).sum();
-        match self.hides.len() {
+        Self::long(&self.hides, gap)
+    }
+
+    /// The same without the opinions.
+    fn lasting(&self, gap: usize) -> usize {
+        let kept = self.hides.len().saturating_sub(usize::from(self.asks));
+        Self::long(&self.hides[..kept], gap)
+    }
+
+    fn long(parts: &[(String, Style)], gap: usize) -> usize {
+        let long: usize = parts.iter().map(|(text, _)| text.width()).sum();
+        match parts.len() {
             0 => 0,
             n => 1 + long + (n - 1) * gap,
         }
@@ -328,14 +343,14 @@ impl<'a> Name<'a> {
 
     /// The columns of all of it.
     fn whole(&self) -> u16 {
-        let long = self.guide.width() + 2 + self.sign() + self.label.width() + self.hidden(1);
+        let long = self.guide.width() + 2 + self.sign() + self.label.width() + self.lasting(1);
         u16::try_from(long).unwrap_or(u16::MAX)
     }
 
     /// The columns under which the name itself is hard to read.
     fn least(&self) -> u16 {
         let name = self.label.width().min(NAME);
-        let long = self.guide.width() + 2 + name + self.hidden(0);
+        let long = self.guide.width() + 2 + name + self.lasting(0);
         u16::try_from(long).unwrap_or(u16::MAX)
     }
 
@@ -474,7 +489,8 @@ fn heading(app: &App, id: &str) -> &'static str {
     }
 }
 
-/// What a folded heading says of what it hides: it has the whole line.
+/// What a folded heading says of what it hides: it has the whole line. The mark of
+/// an opinion is there only when nobody waits.
 fn fold_words(item: &Item) -> String {
     if item.hidden == 0 {
         return String::new();
@@ -484,10 +500,11 @@ fn fold_words(item: &Item) -> String {
     if item.waiting > 0 {
         words = format!("{words}, {}", Status::Waits(item.waiting).words());
     }
+    let mark = if item.waiting > 0 { "" } else { "◐ " };
     match item.opinions {
         0 => words,
-        1 => format!("{words}, 1 opinion"),
-        n => format!("{words}, {n} opinions"),
+        1 => format!("{words}, {mark}1 opinion"),
+        n => format!("{words}, {mark}{n} opinions"),
     }
 }
 
@@ -575,6 +592,8 @@ fn row(
         let x = put(buffer, x, y, room, heading(app, &item.id), style);
         let style = if item.waiting > 0 {
             bold(app.pulse(theme::RED.into(), 1_000))
+        } else if item.opinions > 0 {
+            fg(theme::YELLOW)
         } else {
             fg(theme::DIM)
         };
@@ -648,9 +667,11 @@ fn out(app: &App, lines: &[Line], from: usize, to: usize) -> Out {
         };
         side.agents += item.hidden;
         side.waits += item.waiting;
+        side.opinions += item.opinions;
         if let Some(agent) = app.agent(&item.id).filter(|_| !item.context) {
             side.agents += 1;
             side.waits += usize::from(app.own_status(agent).waits_for_you());
+            side.opinions += usize::from(app.opinion_of(agent).is_some());
         }
     }
     out
@@ -723,6 +744,16 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     clicks.rows.push((whole, (*of).to_owned()));
                 }
             }
+        }
+        if lines.is_empty() && !app.filter.is_empty() {
+            let top = inside.y + 1;
+            let height = inside.bottom() - top;
+            let rows = Rect {
+                y: top,
+                height,
+                ..inside
+            };
+            nobody(app, buffer, rows);
         }
         let to = lines.len().min(from + visible);
         let out = out(app, &lines, from, to);

@@ -213,7 +213,7 @@ impl App {
 
     /// How the agent of `view` is opened again once the view is closed, when it
     /// can be.
-    pub(super) fn opens_again(&self, view: &LiveView) -> Option<String> {
+    pub(super) fn opens_again(&self, view: &LiveView, most: usize) -> Option<String> {
         // Where there is no view, `↵` would only say so again.
         if self.setup.is_some() || matches!(view.phase, Phase::Elsewhere(_)) {
             return None;
@@ -231,7 +231,7 @@ impl App {
             if self.selected.as_deref() == Some(session) {
                 "↵ opens it again".to_owned()
             } else {
-                format!("↵ on {} opens it again", view.name)
+                format!("↵ on {} opens it again", crate::draw::fit(&view.name, most))
             }
         })
     }

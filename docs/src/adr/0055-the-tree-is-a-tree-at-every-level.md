@@ -1,6 +1,7 @@
 # 0055. The Tree is a tree at every level
 
-- Status: Accepted
+- Status: Accepted. The cards, and what gives way when room is short, are superseded by
+  [0071](0071-the-tree-is-the-only-screen.md); the overview and the zoom stand.
 - Date: 2026-12-25
 
 ## Context
@@ -83,6 +84,22 @@ and `13 done` for subagents, with three quarters of the screen empty.
   characters, and never logged.
 - **On few lines a mission is not reduced to a line any more**: it is what is read first, and
   its agents are one scroll away. A lead still is, for the room of its missions.
+
+## Amended by 0071
+
+[ADR 0071](0071-the-tree-is-the-only-screen.md) draws the cards around a trunk, and changes what is said
+here of them:
+
+- **The cards in the middle did change.** They have a plan of their own, in `trunk/`. The overview
+  and the zoom still share the one of `layout.rs`. At each level the drawing, the arrows, the
+  points and the scrolling read one plan, as decided here.
+- **The overview has every lead**, one under the other, with the sessions on their own below. It
+  is there only when it is asked for: no request, and no panel, turns cards into lines or back.
+- **An agent that would like an opinion** ([0072](0072-an-agent-asks-what-you-think.md)) has `◐` at the end
+  of its line. Its two columns are always kept, so that nothing moves when it comes or goes.
+- **On the overview a name has the colour of its agent**, but for one that waits for the person,
+  which stays red.
+- **`+` goes by steps**: the mission of the selected agent, then that agent.
 
 ## Alternatives considered
 

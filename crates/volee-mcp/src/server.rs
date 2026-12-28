@@ -13,12 +13,13 @@ use volee_proto::client::{Client, ClientError};
 use volee_proto::methods::Method;
 use volee_proto::questions::{
     Answers, Ask, AskFeedback, AskParams, Asker, FeedbackParams, WithdrawFeedback, WithdrawParams,
+    when_you_show,
 };
 
 /// What the server tells the model about itself when it connects.
 const INSTRUCTIONS: &str = "volee connects you with the person who supervises the coding agents on \
 this machine. When only they can decide, ask_human puts your question among their decisions, \
-with the answers they choose from. Nothing wakes you when they answer: call read_answers when \
+with the answers they choose from. Nothing wakes you when they answer it: call read_answers when \
 you start a task, after you asked, and before you finish.";
 
 /// The MCP server of one agent.
@@ -125,8 +126,9 @@ impl VoleeMcp {
                        your work: a page, a picture, a file, a choice you made. It stops \
                        nothing, and they may never answer. An opinion is never a permission: \
                        for a push, a release, a deletion, a cost, or anything you cannot go on \
-                       without, use ask_human. You have three subjects open at most. Read what \
-                       they say later with read_answers."
+                       without, use ask_human. You have three subjects open at most. It returns \
+                       at once, and says how their answer will come: as a message, or with \
+                       read_answers."
     )]
     pub async fn ask_feedback(
         &self,
@@ -140,7 +142,7 @@ impl VoleeMcp {
             about: args.about,
         };
         let done = self.call::<AskFeedback>(params).await;
-        Ok(told(done, " Read what they say with read_answers."))
+        Ok(told(done))
     }
 
     /// Takes back an opinion asked for.
@@ -156,7 +158,7 @@ impl VoleeMcp {
             asker: self.asker.clone(),
             about: args.about,
         };
-        Ok(told(self.call::<WithdrawFeedback>(params).await, ""))
+        Ok(told(self.call::<WithdrawFeedback>(params).await))
     }
 
     /// The answers not read yet.
@@ -183,7 +185,7 @@ impl ServerHandler for VoleeMcp {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("volee", volee_core::VERSION))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(format!("{INSTRUCTIONS} {}", when_you_show("ask_feedback")))
     }
 }
 
@@ -191,10 +193,10 @@ fn text(body: &str) -> CallToolResult {
     CallToolResult::success(vec![ContentBlock::text(body)])
 }
 
-/// What the daemon says it did, and `then` when it did it.
-fn told(done: Result<Acted, String>, then: &str) -> CallToolResult {
+/// What the daemon says it did.
+fn told(done: Result<Acted, String>) -> CallToolResult {
     match done {
-        Ok(done) if done.ok => text(&format!("{}{then}", done.message)),
+        Ok(done) if done.ok => text(&done.message),
         Ok(done) => refuse(&done.message),
         Err(why) => refuse(&why),
     }

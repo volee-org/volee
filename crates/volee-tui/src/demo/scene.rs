@@ -291,7 +291,9 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     }];
     missions.extend(alone);
     let mut machine = Snapshot {
+        unread: false,
         lapsed: Vec::new(),
+        opinions: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),
@@ -496,7 +498,7 @@ pub(super) fn between(now: i64) -> AgentMessages {
             "docs-fix",
             "lead",
             false,
-            "docs-fix has finished: +15 −6, one commit on docs-fix.",
+            "docs-fix has finished: +15 −12, one commit on docs-fix.",
         ),
         message(
             "m4",

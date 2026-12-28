@@ -9,15 +9,15 @@ expression: screen(&mut app)
 │   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
 │                          │┃   │ shop                                                         │   ┃
 │ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout    ╔═ sound ══════════════════════════════════════════════════════╗─── ◉ 1 waits ─╮ ┃
-│                 ║                                                              ║n one thing p… │ ┃
-│ ▾ ON THEIR OWN ─║  ▸ sound       on                                            ║inished · …    │ ┃
-│   ● nightly-deps║    volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                 ║───────────────╯ ┃
-│   ○ try-ratatui ║    question    on   Ping  (config.lua)                       ║ ◉ permission ━┓ ┃
-│                 ║    permission  off  Ping                                     ║st             ┃ ┃
+│   ◆ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗                 ┃
+│   ◆ checkout    ║                                                              ║─── ◉ 1 waits ─╮ ┃
+│                 ║  ▸ sound       on                                            ║n one thing p… │ ┃
+│ ▾ ON THEIR OWN ─║    volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                 ║inished · …    │ ┃
+│   ● nightly-deps║    question    on   Ping  (config.lua)                       ║───────────────╯ ┃
+│   ○ try-ratatui ║    permission  off  Ping                                     ║ ◉ permission ━┓ ┃
+│                 ║    opinion     off  Purr                                     ║st             ┃ ┃
 │                 ║    finished    off  Hero                                     ║rs -q          ┃ ┃
-╰─ ? keys ────────║                                                              ║o answer ━━━━━━┛ ┃
+╰─ ? keys ────────║                                                              ║M answer ━━━━━━┛ ┃
 ╭─ api-orders ────║  The daemon plays it, whether or not this window is open.    ║── ✓ finished ─╮ ┃
 │ ◉ permission · 1║                                                              ║           38% │ ┃
 │ Bash  pytest    ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║the orders en… │ ┃

@@ -26,7 +26,7 @@ use volee_harness::Harness;
 use volee_proto::client::{Client, ClientError};
 use volee_proto::methods::{AgentCard, AgentsView, Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
-use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_proto::ui::UiSubscribe;
 use volee_store::{NewHookEvent, Store};
 
 /// The real git, counting the two questions only the agents view asks: how
@@ -36,6 +36,8 @@ struct CountingGit {
     inner: GitCli,
     base_of: AtomicUsize,
     fingerprints: AtomicUsize,
+    /// The next question breaks the reading, as a defect of volee would.
+    breaks: std::sync::atomic::AtomicBool,
 }
 
 impl Git for CountingGit {
@@ -87,6 +89,7 @@ impl Git for CountingGit {
     }
     fn fingerprint(&self, dir: &Path) -> Result<Option<Fingerprint>, GitError> {
         self.fingerprints.fetch_add(1, Ordering::SeqCst);
+        assert!(!self.breaks.load(Ordering::SeqCst), "asked to break");
         self.inner.fingerprint(dir)
     }
 }
@@ -271,6 +274,7 @@ fn start_configured(
             .env("GIT_CONFIG_NOSYSTEM", "1"),
         base_of: AtomicUsize::new(0),
         fingerprints: AtomicUsize::new(0),
+        breaks: std::sync::atomic::AtomicBool::new(false),
     });
     let mut settings = volee_config::Config::default();
     if let Some(base) = base {
@@ -378,6 +382,43 @@ fn commit_in_worktree(daemon: &Running) {
 }
 
 const ID: &str = "11111111-2222-4333-8444-555555555555";
+
+/// A defect of volee, not of git: it is said, nothing that was read is lost, and the
+/// next reading goes on from there.
+#[tokio::test]
+async fn a_reading_that_breaks_is_said_and_forgets_nothing() {
+    let daemon = start(true);
+    commit_in_worktree(&daemon);
+    let of = |state| vec![session(ID, &daemon.worktree, state)];
+    daemon.harness.set(of(AgentState::Working));
+    assert_eq!(only_card(&daemon).await.git.unwrap().ahead, 1);
+    let based = daemon.counting.base_of.load(Ordering::SeqCst);
+
+    daemon.counting.breaks.store(true, Ordering::SeqCst);
+    daemon.harness.set(of(AgentState::Idle));
+    let broken = view(&daemon).await;
+    let why = broken.error.expect("it is said");
+    assert!(why.contains("reading the agents failed"), "{why}");
+    assert_eq!(broken.agents[0].git.as_ref().unwrap().ahead, 1);
+    // The screen says it too, on the state of now.
+    let mut shown = common::snapshot(&daemon.socket).await;
+    for _ in 0..common::TRIES {
+        if shown.error.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        shown = common::snapshot(&daemon.socket).await;
+    }
+    assert!(shown.error.is_some());
+    assert_eq!(shown.agents[0].state, Some(AgentState::Idle));
+
+    daemon.counting.breaks.store(false, Ordering::SeqCst);
+    let read = view(&daemon).await;
+    assert_eq!(read.error, None);
+    assert_eq!(read.agents[0].git.as_ref().unwrap().ahead, 1);
+    let again = daemon.counting.base_of.load(Ordering::SeqCst);
+    assert_eq!(again, based, "what it knew was lost");
+}
 
 #[tokio::test]
 async fn an_agent_that_stopped_after_committing_is_finished_work_with_its_diff_summary() {
@@ -1410,17 +1451,15 @@ async fn work_finished_before_the_daemon_started_does_not_ring_once_git_is_read(
         daemon.harness.fail(fails);
         let mut client = Client::connect(&daemon.socket).await.unwrap();
         let mut updates = client.take_notifications().unwrap();
-        client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        // What is there already is in the answer: only a change comes after it.
+        let mut snapshot = client.call::<UiSubscribe>(Empty {}).await.unwrap();
         daemon.harness.fail(false);
         view(&daemon).await;
         let mut finished = async |id: &str| {
-            loop {
+            let done = |a: &volee_proto::ui::UiAgent| a.session_id == id && a.finished;
+            while !snapshot.agents.iter().any(done) {
                 let update = updates.recv().await.unwrap();
-                let snapshot: Snapshot = serde_json::from_value(update.params).unwrap();
-                let done = |a: &volee_proto::ui::UiAgent| a.session_id == id && a.finished;
-                if snapshot.agents.iter().any(done) {
-                    break;
-                }
+                snapshot = serde_json::from_value(update.params).unwrap();
             }
         };
         finished(ID).await;

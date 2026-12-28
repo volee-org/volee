@@ -155,7 +155,7 @@ fn the_back_key_is_a_setting() {
         press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         key(Code::Char('q'), false, true)
     );
-    assert!(screen(&mut app, 100, 30).contains("f12 back to NORMAL"));
+    assert!(screen(&mut app, 100, 30).contains("f12 stop writing   esc goes to the agent"));
     for left in [false, true] {
         press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
         assert_eq!(app.live.is_none(), left);
@@ -1080,7 +1080,7 @@ fn an_agent_that_goes_away_under_a_window_is_said_once_it_closes() {
         // No letter opens it again: none is offered.
         let shown = screen(&mut app, 80, 24);
         let bottom = shown.lines().last().unwrap();
-        assert!(bottom.contains("FOR YOU") && bottom.contains("esc closes"));
+        assert!(bottom.contains("FOR YOU") && shown.contains("esc closes"));
         assert!(!bottom.contains(" n opens"), "{bottom}");
         // From the first letter, at once.
         assert_eq!(burst(&mut app, SENTENCE, 50), "");
@@ -1215,7 +1215,233 @@ fn the_terminal_of_the_agent_has_the_size_of_what_is_shown() {
             assert_eq!(view.pane(), room, "all of it, nothing cut nor framed");
             let small = width < 100 || height < 30;
             assert_eq!(view.window.is_none(), full || small, "{width}x{height}");
-            assert!(room.height >= height - 2 || view.window.is_some());
+            assert!(room.height == height - 2 || view.window.is_some());
+        }
+    }
+}
+
+/// The line that gives the keys of the conversation, and the one that says whose they
+/// are: the border of its window and the last line, or the last line and its title.
+fn foot(app: &mut App, width: u16, height: u16) -> (String, String) {
+    let shown = screen(app, width, height);
+    let row = |y: u16| shown.lines().nth(usize::from(y)).unwrap().to_owned();
+    match app.live.as_ref().unwrap().window {
+        Some(at) => (row(at.bottom() - 1), row(height - 1)),
+        None => (row(height - 1), row(0)),
+    }
+}
+
+const LONG: &str = "a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop";
+
+/// In NORMAL, on a small pane whose terminal kept some lines.
+fn scrolls() -> App {
+    let mut app = reading(60, 12);
+    if let Some(frame) = app.live.as_mut().and_then(|view| view.frame.as_mut()) {
+        frame.history = History::Kept {
+            above: 40,
+            below: 0,
+        };
+    }
+    app
+}
+
+/// `app` with a long name for the agent in front.
+fn renamed(mut app: App) -> App {
+    LONG.clone_into(&mut app.live.as_mut().unwrap().name);
+    app
+}
+
+/// The three lines that say where the person is, at three sizes, for `app`.
+fn told(app: &App) -> String {
+    let mut lines = Vec::new();
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let mut app = app.clone();
+        let shown = screen(&mut app, width, height);
+        let at = app.live.as_ref().unwrap().window;
+        let edges = at.map_or([0, height - 2], |at| [at.y, at.bottom() - 1]);
+        for y in edges.into_iter().chain([height - 1]) {
+            lines.push(shown.lines().nth(usize::from(y)).unwrap().to_owned());
+        }
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn a_conversation_says_its_keys_and_whose_they_are_at_every_size() {
+    let all = [
+        ("reading", told(&scrolls())),
+        ("writing", told(&viewing(60, 12))),
+        ("reading, a long name", told(&renamed(scrolls()))),
+        ("writing, a long name", told(&renamed(viewing(60, 12)))),
+    ]
+    .map(|(what, lines)| format!("{what}\n{lines}"));
+    insta::assert_snapshot!("foot", all.join("\n"));
+}
+
+#[test]
+fn a_long_name_is_cut_and_never_a_key() {
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        for full in [false, true] {
+            let mut app = renamed(scrolls());
+            app.kept.full = full;
+            let (keys, last) = foot(&mut app, width, height);
+            for key in ["i write", "esc back to volee", "? all keys"] {
+                assert!(keys.contains(key), "{key}: {keys}");
+            }
+            assert!(last.contains("a-very-long"), "{last}");
+            assert!(last.contains("your keys are volee's"), "{last}");
+            let mut app = renamed(viewing(60, 12));
+            app.kept.full = full;
+            let (keys, last) = foot(&mut app, width, height);
+            let out = "ctrl+q stop writing   esc goes to the agent   ctrl+q again closes";
+            assert!(keys.contains(out), "{keys}");
+            assert!(last.contains("every key goes to it"), "{last}");
+        }
+    }
+}
+
+#[test]
+fn in_a_narrow_window_the_way_out_and_the_way_to_write_stay() {
+    let shown = |width| foot(&mut scrolls(), width, 24).0;
+    let order = ["d diff", "j k scroll back", "? all keys"];
+    let there = |line: &str| order.map(|key| line.contains(key));
+    let mut before = [true; 3];
+    for width in (42..=80).rev() {
+        let line = shown(width);
+        assert!(line.contains("i write"), "{width}: {line}");
+        assert!(line.contains("esc back to volee"), "{width}: {line}");
+        let now = there(&line);
+        // One that left does not come back, and each leaves before the next one.
+        assert!((0..3).all(|at| before[at] || !now[at]), "{width}: {line}");
+        assert!(!now[0] || now[1] && now[2], "{width}: {line}");
+        assert!(!now[1] || now[2], "{width}: {line}");
+        before = now;
+    }
+    assert_eq!(there(&shown(80)), [true; 3]);
+    assert_eq!(before, [false; 3]);
+    // While the person writes: the way out, then that esc is none.
+    let (out, esc, again) = ("ctrl+q stop writing", "esc interrupts", "again closes");
+    for width in 34..=80 {
+        let mut app = viewing(80, 24);
+        app.snapshot.decisions.clear();
+        for agent in &mut app.snapshot.agents {
+            agent.state = Some(volee_core::state::AgentState::Working);
+        }
+        let line = foot(&mut app, width, 24).0;
+        assert!(line.contains(out), "{width}: {line}");
+        assert!(line.contains(esc) || !line.contains(again), "{line}");
+        assert_eq!(line.contains(esc), width >= 59, "{width}: {line}");
+    }
+}
+
+#[test]
+fn an_answer_typed_in_the_screen_of_an_agent_goes_alone_and_the_way_back_sends_nothing() {
+    for kind in ["Rex", "tmux", "tuios", "herdr", "volee"] {
+        let mut app = app();
+        if kind == "volee" {
+            own_terminal(&mut app);
+            app.live_said(Said::Own);
+            press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        } else {
+            press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+            app.live_said(Said::Found(kind));
+        }
+        app.live_said(Said::Update(Update::Frame(Box::new(frame(93, 25)))));
+        let mut sent = Vec::new();
+        for (code, held) in [
+            (KeyCode::Down, KeyModifiers::NONE),
+            (KeyCode::Enter, KeyModifiers::NONE),
+            (KeyCode::Char('q'), KeyModifiers::CONTROL),
+            (KeyCode::Char('q'), KeyModifiers::CONTROL),
+        ] {
+            app.now += 400;
+            sent.extend(press(&mut app, code, held));
+            screen(&mut app, 100, 30);
+        }
+        let answer = [
+            key(Code::Down, false, false),
+            key(Code::Enter, false, false),
+        ];
+        assert_eq!(sent, answer.map(Option::unwrap), "{kind}");
+        assert!(app.live.is_none(), "{kind}: closed");
+    }
+}
+
+#[test]
+fn only_the_keys_that_do_something_are_on_the_border() {
+    // An agent that changed nothing has no diff, and a program may keep no history.
+    let mut app = reading(80, 24);
+    for agent in &mut app.snapshot.agents {
+        agent.changes = None;
+    }
+    if let Some(frame) = app.live.as_mut().and_then(|view| view.frame.as_mut()) {
+        frame.history = History::None("it keeps none");
+    }
+    let keys = foot(&mut app, 190, 50).0;
+    assert!(!keys.contains("diff") && !keys.contains("j k"), "{keys}");
+    assert!(keys.contains("i write   esc back to volee   ? all keys"));
+    // A window over the conversation has the keys.
+    pause(&mut app);
+    press(&mut app, KeyCode::Char('?'), KeyModifiers::NONE);
+    let (keys, last) = foot(&mut app, 190, 50);
+    assert!(!keys.contains("i write"), "{keys}");
+    assert!(last.contains("a window over api-orders: it has your keys"));
+    // Once it ended, the way out, and one more key where it does something.
+    let mut app = reading(80, 24);
+    app.live_said(Said::Update(Update::Gone("closed".into())));
+    let (keys, last) = foot(&mut app, 80, 24);
+    assert_eq!(keys.trim(), "GONE   esc back to volee");
+    assert!(last.contains("nothing you type is sent · last screen"));
+    let (keys, last) = foot(&mut app, 100, 30);
+    assert!(keys.contains("═ esc back to volee ═"), "{keys}");
+    assert!(last.contains("GONE   nothing you type is sent to api-orders"));
+    let mut app = reading(80, 24);
+    app.live_said(Said::Update(Update::Unreachable("down".into())));
+    let keys = foot(&mut app, 80, 24).0;
+    assert!(keys.contains("r try again   esc back to volee"), "{keys}");
+    // Written to when it went: every letter is a text.
+    let mut app = viewing(80, 24);
+    app.live_said(Said::Update(Update::Gone("closed".into())));
+    let keys = foot(&mut app, 80, 24).0;
+    assert!(
+        keys.ends_with("GONE   esc closes, then ↵ opens it again"),
+        "{keys}"
+    );
+}
+
+#[test]
+fn a_screen_that_is_cut_says_which_key_shows_more_of_it_and_no_size() {
+    let first = |app: &mut App, width, height| {
+        let shown = screen(app, width, height);
+        let y = app.live.as_ref().unwrap().window.map_or(0, |at| at.y);
+        shown.lines().nth(usize::from(y)).unwrap().to_owned()
+    };
+    let words = "part of its screen · f shows more";
+    let line = first(&mut reading(200, 50), 100, 30);
+    assert!(line.contains(words), "{line}");
+    // There, `f` is a letter for the agent.
+    let line = first(&mut viewing(200, 50), 100, 30);
+    let words = "part of its screen · ctrl+q f shows more";
+    assert!(line.contains(words), "{line}");
+    // With the whole screen, nothing shows more.
+    for (width, height, full) in [(80, 24, false), (100, 30, true)] {
+        let mut app = reading(200, 50);
+        app.kept.full = full;
+        let line = first(&mut app, width, height);
+        let words = "part of its screen · no room for more";
+        assert!(line.contains(words), "{line}");
+        assert!(line.contains("api-orders"), "{line}");
+    }
+    // Said even beside a long name, which is cut for it.
+    let line = first(&mut renamed(reading(200, 50)), 80, 24);
+    assert!(line.contains("part of its screen"), "{line}");
+    assert!(line.contains('…'), "{line}");
+    // No size anywhere, whatever the pane is.
+    for (columns, rows) in [(200, 50), (60, 12), (93, 25)] {
+        for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+            let shown = screen(&mut reading(columns, rows), width, height);
+            let size = format!("{columns}x{rows}");
+            assert!(!shown.contains(&size), "{shown}");
         }
     }
 }
@@ -1858,7 +2084,10 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
         };
         early.push(input);
         let screen = screen(&mut app, 100, 30);
-        assert!(screen.contains("keys wait for api-orders"), "{screen}");
+        assert!(
+            screen.contains("opening api-orders: what you type waits"),
+            "{screen}"
+        );
         assert_eq!(early.ready(app.live.as_ref()), []);
         (app, early)
     };
@@ -2061,4 +2290,49 @@ fn no_conversation_opens_for_an_agent_that_did_not_come_back_or_was_left() {
     let next = changing(&app, "api-orders", back("api-orders"));
     assert_eq!(app.by_itself(|app| app.take(next)), None);
     assert!(app.live.is_none());
+}
+
+/// Every key goes to the diff: the last line gives none of the conversation's.
+#[test]
+fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
+    let compared = crate::act::diff::Compared {
+        dir: "/code/shop".into(),
+        base: "main".to_owned(),
+        branch: Some("feat/orders".to_owned()),
+        name: "api-orders".to_owned(),
+    };
+    for size in [(280, 84), (200, 56), (120, 40), (100, 30), (80, 24)] {
+        let mut app = app();
+        let mut machine = app.snapshot.clone();
+        let mut other = machine.decisions[0].clone();
+        "elsewhere".clone_into(&mut other.id);
+        "web-checkout".clone_into(&mut other.session_id);
+        machine.decisions.push(other);
+        app.take(machine);
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        app.live_said(Said::Found("Rex"));
+        app.live_said(Said::Update(Update::Frame(Box::new(frame(size.0, size.1)))));
+        let last = |app: &mut App| {
+            let shown = screen(app, size.0, size.1);
+            shown.lines().last().unwrap().to_owned()
+        };
+        let before = last(&mut app);
+        assert!(before.contains("FOR YOU"), "{size:?}: {before}");
+        assert!(app.watch.at.is_some(), "{size:?}");
+        app.diff_asked(compared.clone(), crate::act::diff::Installed::default());
+        assert!(app.popup.is_some());
+        let line = last(&mut app);
+        let covered = size.0 < 100;
+        assert_eq!(line.contains("q closes it"), covered, "{size:?}: {line}");
+        assert!(line.contains("every key goes to"), "{size:?}: {line}");
+        for other in ["FOR YOU", "NORMAL", "writes to", "back", "opens"] {
+            assert!(!line.contains(other), "{size:?}: {other}: {line}");
+        }
+        assert_eq!(app.watch.at, None, "{size:?}: nothing to click");
+        if size == (100, 30) {
+            insta::assert_snapshot!("live_diff_100x30", screen(&mut app, 100, 30));
+        }
+        app.popup = None;
+        assert_eq!(last(&mut app), before, "{size:?}");
+    }
 }

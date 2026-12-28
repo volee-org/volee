@@ -63,6 +63,8 @@ fn opinion(session: &str) -> FeedbackCard {
         answers: Vec::new(),
         about: Some("The wording of the page".to_owned()),
         since: minutes(3),
+        lost: None,
+        typed: None,
     }
 }
 
@@ -446,10 +448,10 @@ fn the_wheel_scrolls_the_list_and_a_key_shows_the_selected_agent_again() {
     let there = draws(&mut app, size);
     for opens in ['M', 'J', 'W', '?', ' '] {
         app.key(KeyEvent::new(KeyCode::Char(opens), KeyModifiers::NONE));
-        assert!(!app.bare(), "{opens}");
+        assert!(!app.nothing_over(), "{opens}");
         draws(&mut app, size);
         app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-        assert!(app.bare(), "{opens}");
+        assert!(app.nothing_over(), "{opens}");
         assert_eq!(draws(&mut app, size), there, "{opens}");
         assert_eq!(app.selected.as_deref(), Some("lead-shop"), "{opens}");
     }
@@ -580,5 +582,48 @@ fn the_other_shape_opens_on_the_selected_agent_after_the_wheel() {
         assert_eq!(app.shape, to);
         assert_eq!(app.selected.as_deref(), Some("lead-shop"));
         assert!(in_sight(&app, "lead-shop"), "{to:?}");
+    }
+}
+
+/// It comes and goes beside the state and in what a fold hides: every column stays.
+#[test]
+fn no_column_moves_for_an_opinion() {
+    let mut app = on("lead-shop", big());
+    app.kept.folded.insert("mission-billing".to_owned());
+    app.kept.sort = Sort::Name;
+    let mut quiet = Vec::new();
+    for width in 40..=300 {
+        quiet.push(line(&drawn(&mut app, width, 40), 1));
+    }
+    let agents = app.snapshot.agents.iter();
+    app.opinions = agents.map(|a| opinion(&a.session_id)).collect();
+    for (width, before) in (40..=300).zip(quiet) {
+        let buffer = drawn(&mut app, width, 40);
+        assert_eq!(line(&buffer, 1), before, "{width}");
+        let row = line(&buffer, row_of(&app, "mission-billing"));
+        assert!(row.contains("◐3"), "{width}: {row}");
+    }
+}
+
+#[test]
+fn a_heading_says_the_opinion_its_fold_hides_and_who_waits_first() {
+    let mut machine = snapshot();
+    machine.decisions.clear();
+    let mut app = on("lead-shop", machine);
+    app.kept.folded.insert(rows::OWN.to_owned());
+    app.opinions = vec![opinion("nightly-deps")];
+    let buffer = drawn(&mut app, 120, 40);
+    let row = line(&buffer, row_of(&app, rows::OWN));
+    assert!(row.contains(", ◐ 1 opinion"), "{row}");
+}
+
+#[test]
+fn the_list_says_that_the_filter_shows_nobody() {
+    let mut app = on("lead-shop", snapshot());
+    app.filter = "nobody-has-this-name".into();
+    for (width, height) in SIZES {
+        let text = whole(&drawn(&mut app, width, height));
+        assert!(text.contains("The filter shows nobody."), "{text}");
+        assert!(text.contains("esc shows everybody"), "{text}");
     }
 }

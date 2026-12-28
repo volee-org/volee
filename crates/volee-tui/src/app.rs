@@ -573,6 +573,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.opinions.clone_from(&self.snapshot.opinions);
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
@@ -1089,7 +1090,20 @@ impl App {
         agents
     }
 
-    /// The place of an agent among others: the smallest is the most urgent.
+    /// What the person is wanted for by the agent or one under it: 0 when one is
+    /// blocked, 1 for an opinion, 2 for neither (ADR 0072).
+    pub(crate) fn wanted(&self, agent: &UiAgent) -> u8 {
+        if self.calls(agent) {
+            0
+        } else if self.seeks_opinion(agent) {
+            1
+        } else {
+            2
+        }
+    }
+
+    /// The place of an agent among others: the smallest is the most urgent. An
+    /// opinion comes after what is blocked, before what is to read.
     pub(crate) fn urgency(&self, agent: &UiAgent) -> impl Ord + use<> {
         let status = self.status(agent);
         let since = agent.since.unwrap_or(0);
@@ -1098,7 +1112,10 @@ impl App {
         } else {
             -since
         };
+        let after = !status.waits_for_you();
         (
+            after,
+            after && self.opinion_of(agent).is_none(),
             status.rank(),
             order,
             Self::name(agent),
@@ -1122,7 +1139,6 @@ impl App {
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
 
-    /// The listed agents of a section of the rail, by name.
     /// The sessions with no role: on their own, and nobody said so.
     pub(crate) fn without_role(&self) -> Vec<&UiAgent> {
         self.snapshot
@@ -1132,12 +1148,14 @@ impl App {
             .collect()
     }
 
+    /// The listed agents of a section of the rail, by name. A filter keeps who is
+    /// above those it shows, as in the tree.
     pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
         let mut agents: Vec<&UiAgent> = self
             .snapshot
             .agents
             .iter()
-            .filter(|a| self.section_of(a) == Some(section) && self.shown(a))
+            .filter(|a| self.section_of(a) == Some(section) && self.stands(a))
             .collect();
         agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
         agents
@@ -1728,7 +1746,7 @@ impl App {
         if self.hasty(key) {
             return None;
         }
-        let bare = self.bare();
+        let bare = self.nothing_over();
         let told = std::mem::take(&mut self.act.leaving);
         // The second one leaves: it does not only close what the first one said.
         if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
@@ -1745,7 +1763,7 @@ impl App {
             effect = None;
         }
         // A window that opens or closes leaves the tree where the wheel put it.
-        if bare && self.bare() {
+        if bare && self.nothing_over() {
             self.zoom.turned = None;
         }
         self.note_confirm();
@@ -1814,11 +1832,15 @@ impl App {
             let there = key.code == KeyCode::Enter
                 && key.modifiers.contains(KeyModifiers::SHIFT)
                 && self.on_an_agent();
+            let under = self.under_a_window();
             let effect = self.press(if there {
                 KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
             } else {
                 key
             });
+            if key.code == KeyCode::Char('q') && under && !self.under_a_window() {
+                self.closed_by_a_key();
+            }
             self.settle_zoom();
             self.leave_words();
             self.arm();
@@ -1826,6 +1848,11 @@ impl App {
         };
         self.catch_up();
         effect
+    }
+
+    /// Whether something is over the tree and its windows, and has the keys.
+    fn under_a_window(&self) -> bool {
+        self.overlay.is_some() || self.act.mode != crate::act::Mode::None
     }
 
     /// Whether the keys are those of an agent: no window, no text to type.

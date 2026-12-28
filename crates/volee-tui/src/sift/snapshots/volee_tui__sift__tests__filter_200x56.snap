@@ -25,7 +25,7 @@ expression: shown
 │                                │┃                                     ║  / ▏ a word, or ↑↓                                   ║▰▱▱▱▱▱ 38%                   │ ┊ ┃ feat/orders                       ┃ ┃
 │                                │┃                                     ║                                                      ║.5                           │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
 │                                │┃                                     ║  ▌ everything                                     8  ║─────────────────────────────╯ ┊ ┃ Opus 5.5                          ┃ ┃
-│                                │┃                                     ║    waits for you                                  1  ║                               ┊ ┗━ + zoom · o answer · ↵ open ━━━━━━┛ ┃
+│                                │┃                                     ║    waits for you                                  1  ║                               ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━┛ ┃
 │                                │┃                                     ║    at work                                        3  ║                               ┊   ◇ cart totals                2 min  ┃
 │                                │┃                                     ║    to read                                        1  ║                               ┊   ◎ watch the build            4 min  ┃
 │                                │┃                                     ║    opinion                                        0  ║                               ┊   ▷ cargo test --workspace     5 min  ┃

@@ -14,7 +14,7 @@ expression: shown
 ┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
 ┃                                           ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
 ┃     ╭─ try-ratatui ─ ◉ permission ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
-┃     │ Bash: pytest tests/orders -q │      ┊ ┗━ + zoom · o answer · ↵ open ━┛ ┃
+┃     │ Bash: pytest tests/orders -q │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
 ┃     ╰──────────────────────────────╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
 ┃     ╭─ nightly-deps ─── ● working ─╮      •┈│ +40 −0 ↑1                38% │ ┃
 ┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃

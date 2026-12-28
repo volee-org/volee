@@ -41,7 +41,8 @@ when there is no room, and to see what is running in the tree, but not what has 
    exception: it answers without losing the conversation.
 3. **There is no menu at the top.** One line names who waits for the person, then says who would
    like their opinion ([0072](0072-an-agent-asks-what-you-think.md)) and counts what is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
-   and `W` with their names: that is where they are learned.
+   and `W` with their names: that is where they are learned. In a conversation it says whose
+   the keys are, and the keys are on the border of its window ([0064](0064-a-conversation-has-two-modes.md)).
 4. **The column « For you » goes away**: the top line and Messages said the same. The request
    of the selected agent is shown under the rail, in a place that is always there, so
    selecting an agent never changes the size of the tree. Without a rail, the card says it.
@@ -77,7 +78,10 @@ when there is no room, and to see what is running in the tree, but not what has 
 9. **A mission has the same side as in the oak**: the largest team first, each on the side with
    fewer agents, the right one first. The side is kept, in one place that both screens read. A
    new mission goes to the bottom of its side, so nobody moves. Only the side is shared:
-   birds and cards do not have the same height.
+   birds and cards do not have the same height. The sides, and the order on each one, are kept
+   from one start to the next. When the oak has no room for a mission on its side, it puts it on
+   the other one in its own drawing, for that moment: nothing is written, and the cards do not
+   move.
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.
@@ -87,10 +91,12 @@ when there is no room, and to see what is running in the tree, but not what has 
 11. **Nothing is off the screen while there is room, and nothing ever leaves by the sides.** All
     the places get shorter together, down to three rows. Then missions at rest for ten minutes
     become one card, the longest at rest first; one that waits, works, asks for an opinion or has
-    something to read never does. Then the tree scrolls, up and down only, and the frame says how many agents
-    are hidden on each side and how many of them wait. Selecting an agent of a mission shown as
-    one card opens it again, and it stays open while the selection is in that mission. Passing
-    on its card with the arrows does not.
+    something for the person to read never does. A letter on its way to an agent is not for the
+    person: it keeps no mission open. Then the tree scrolls, up and down only, and the frame
+    says how many agents are hidden on each side and how many of them wait. The wheel scrolls:
+    it does nothing while all is on the screen, and never moves the selection. Selecting an
+    agent of a mission shown as one card opens it again, and it stays open while the selection
+    is in that mission. Passing on its card with the arrows does not.
 12. The arrows follow the drawing, and the points still run along the branches to who works.
     volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
     gives the overview of ADR 0055, with every lead, one under the other: less detail never
@@ -151,7 +157,8 @@ when there is no room, and to see what is running in the tree, but not what has 
     at every depth. A name too long is cut in its middle. A filter keeps the parents of what
     it shows, dimmed. `s` sorts (urgency, latest, name) among brothers, so a family is never
     split, and an agent counts as urgent as the most urgent under it. `h` and `l` fold and
-    unfold; a folded row says how many it hides and whether one waits.
+    unfold; a folded row says how many it hides and whether one waits. The list moves only as
+    far as the selected row needs, as the tree does: a click never moves the rows under it.
 
 ### Only facts
 

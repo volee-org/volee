@@ -154,7 +154,7 @@ fn nothing_is_shown_and_the_key_is_the_agent_s_while_nothing_waits() {
     let mut app = viewing(Vec::new());
     let line = bottom(&mut app, 100);
     assert!(!line.contains("FOR YOU") && !line.contains("f2"), "{line}");
-    assert!(line.contains("keys go to lead-shop"), "{line}");
+    assert!(line.contains("ctrl+q stop writing   esc goes"), "{line}");
     assert!(relayed(press(&mut app, F2).as_ref()));
     assert!(app.asks.is_none());
 }
@@ -225,10 +225,8 @@ fn on_a_narrow_screen_the_badge_stays_and_the_words_go() {
         assert!(line.contains("● 1 FOR YOU"), "{width}: {line}");
     }
     let line = bottom(&mut app, 80);
-    assert!(
-        line.contains("ctrl+q n opens") && line.contains("ctrl+q back"),
-        "{line}"
-    );
+    assert!(line.contains("ctrl+q n opens"), "{line}");
+    assert!(screen(&mut app, 80, 24).contains("ctrl+q stop writing"));
     for (width, height) in SIZES {
         let shown = screen(&mut app, width, height);
         insta::assert_snapshot!(format!("badge_{width}x{height}"), shown);
@@ -236,7 +234,7 @@ fn on_a_narrow_screen_the_badge_stays_and_the_words_go() {
 }
 
 #[test]
-fn who_just_asked_is_said_before_the_way_back_where_both_do_not_hold() {
+fn who_just_asked_is_said_for_a_moment_on_a_small_screen() {
     let mut app = viewing(Vec::new());
     for agent in &mut app.snapshot.agents {
         if agent.session_id == "web-checkout" {
@@ -248,13 +246,14 @@ fn who_just_asked_is_said_before_the_way_back_where_both_do_not_hold() {
     for said in [
         "INSERT",
         "● 1 FOR YOU  ctrl+q n opens",
-        "vj-b5b876-asker: question",
+        "ctrl+q stop writing",
+        "vj-b5b876-as",
     ] {
         assert!(line.contains(said), "{said}: {line}");
     }
     app.now += NEWS_MS;
     let line = bottom(&mut app, 80);
-    assert!(line.contains("ctrl+q back to NORMAL"), "{line}");
+    assert!(!line.contains("vj-b5b876"), "{line}");
 }
 
 #[test]

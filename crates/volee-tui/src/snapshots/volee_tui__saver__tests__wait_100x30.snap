@@ -17,7 +17,7 @@ expression: shown
 │   ○ try-ratatui     ║    after 30 minutes                                  ║r… ━ ◉ permission ━┓ ┃
 │                     ║    never                                             ║pytest             ┃ ┃
 │                     ║                                                      ║orders -q          ┃ ┃
-╰─ ? keys ────────────║  With no key and no mouse for that long, the birds   ║m · o answer ━━━━━━┛ ┃
+╰─ ? keys ────────────║  With no key and no mouse for that long, the birds   ║m · M answer ━━━━━━┛ ┃
 ╭─ api-orders ────────║  come. Anything you do brings back what was there,   ║api ── ✓ finished ─╮ ┃
 │ ◉ permission · 12 mi║  and does nothing else.                              ║ ↑1            38% │ ┃
 │ Bash  pytest        ║                                                      ║nts the orders en… │ ┃

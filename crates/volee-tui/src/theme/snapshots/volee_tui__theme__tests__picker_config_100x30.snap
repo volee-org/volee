@@ -17,7 +17,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ○ try-ratatui     ║    Tokyo Night Light                                 ║r… ━ ◉ permission ━┓ ┃
 │                     ║    Gruvbox Dark                                      ║pytest             ┃ ┃
 │                     ║    Gruvbox Light                                     ║orders -q          ┃ ┃
-╰─ ? keys ────────────║  ▸ Nord ✓                                            ║m · o answer ━━━━━━┛ ┃
+╰─ ? keys ────────────║  ▸ Nord ✓                                            ║m · M answer ━━━━━━┛ ┃
 ╭─ api-orders ────────║    Dracula                                           ║api ── ✓ finished ─╮ ┃
 │ ◉ permission · 12 mi║                                                      ║ ↑1            38% │ ┃
 │ Bash  pytest        ║  b  background: the terminal's · b if the text is    ║nts the orders en… │ ┃

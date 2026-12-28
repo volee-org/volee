@@ -4,51 +4,51 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                       ╭─ lead · Opus 5.5 ────────────────────────╮                                                       ┃
-│   ◆ lead                     ○ │┃                                                       │ ○ idle · 5 min                           │                                                       ┃
-│                                │┃                                                       │ missions 4  workers 2                    │                                                       ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                       │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                       ┃
-│▸  ◆ checkout-slow     2 next ● │┃                                                       │ shop                                     │                                                       ┃
-│   ◆ volee 0.25.1      1 next ● │┃                                                       ╰──────────────────────────────────────────╯                                                       ┃
-│   ◆ login-times       3 next ○ │┃                                                                             ┊                                                                            ┃
-│   ◆ search-cart              ● │┃                             •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                 ┃
-│                                │┃                             ┊                                          ┊                               ┊                               ┊                 ┃
-│                                │┃             ╭─ search-cart ────────────────╮            ┏━ checkout-slow ━━━━━━━━━━━━┓  ╭─ volee 0.25.1 ─────────────╮  ╭─ login-times ──────────────╮   ┃
-│                                │┃             │ ● 1 working · 1 idle         │            ┃ ● working · 4 min          ┃  │ ● working · 12 min         │  │ ✓ result to read · 3 next  │   ┃
-│                                │┃             │ Search inside the cart       │            ┃ Why is the checkout slow?  ┃  │ Fixes after 0.25.0         │  │ How long does a login las… │   ┃
-│                                │┃             │ 2 doing                      │            ┃ 1 done · 1 doing · 2 next  ┃  │ 1 done · 1 doing · 1 next  │  │ 1 done · 3 next            │   ┃
-│                                │┃             ╰──────────────────────────────╯            ┃ mission/checkout-slow      ┃  │ mission/volee-0.25.1       │  │ shop-web                   │   ┃
-│                                │┃                             ┊                           ┃ Opus 5.5                   ┃  │ Opus 5.5                   │  │ Opus 5.5                   │   ┃
-│                                │┃               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%           │  │ ctx ▰▰▰▱▱▱▱▱ 38%           │   ┃
-│                                │┃               ┊                          ┊              ┃ +36 −8 ↑1                  ┃  │ +84 −12 ↑2                 │  │                            │   ┃
-│                                │┃   ╭─ box ─────────────────╮  ╭─ index ───────────────╮  ┃ Edit: src/cart/query.rs    ┃  │                            │  │                            │   ┃
-│                                │┃   │ ○ idle ╔═ another name for checkout-slow ═════════════════════════════════════════════════════════════╗──────────╯  ╰────────────────────────────╯   ┃
-│                                │┃   │ mission║                                                                                              ║                                              ┃
-│                                │┃   │ Opus 5.║  │ checkout-slow▏                                                                            ║                                              ┃
-│                                │┃   │ ctx ▰▰▰║                                                                                              ║                                              ┃
-│                                │┃   │ no comm║  Its agents, its journal, its folder and its branch mission/checkout-slow stay as they are.  ║                                              ┃
-│                                │┃   │        ║                                                                                              ║                                              ┃
-│                                │┃   │        ║  ↵ rename   ^u clear   esc cancel                                                            ║                                              ┃
-│                                │┃   ╰────────║                                                                                              ║                                              ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮                                             ┃
+│   ◆ lead                     ○ │┃                                             │ missions 4  workers 2                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│▸  ◆ checkout-slow     2 next ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ volee 0.25.1      1 next ● │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│   ◆ login-times       3 next ○ │┃                                                                             ┃                                                                            ┃
+│   ◆ search-cart              ● │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                       ┏━ ◆ checkout-slow ━━━━ ● working ━┓  ┃  ╭─ ◆ search-cart ────── ● working ─╮   ╭─ box ───────── ○ idle · 3 min ─╮ ┃
+│                                │┃                                       ┃ Why is the checkout slow?        ┃┈┈┃┈┈│ Search inside the cart           │┈•┈│ shop-web                       │ ┃
+│                                │┃                                       ┃ +36 −8 ↑1                        ┃  ┃  │ 2 doing                          │ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃                                       ┃ Edit: src/cart/query.rs          ┃  ┃  │ shop-api, shop-web               │ ┊ │ Opus 5.5                       │ ┃
+│                                │┃                                       ┃ 1 done · 1 doing · 2 next        ┃  ┃  ╰──────────────────────────────────╯ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃                                       ┃ shop-api                         ┃  ┃                                       ┊                                    ┃
+│                                │┃                                       ┃ ctx ▰▰▰▱▱▱▱▱ 38%                 ┃  ┃                                       ┊                                    ┃
+│                                │┃            ╔═ another name for checkout-slow ═════════════════════════════════════════════════════════════╗         ┊                                    ┃
+│                                │┃            ║                                                                                              ║         ┊                                    ┃
+│                                │┃            ║  │ checkout-slow▏                                                                            ║         ┊                                    ┃
+│                                │┃            ║                                                                                              ║         ┊ ╭─ index ─── ● working · 20 min ─╮ ┃
+│                                │┃            ║  Its agents, its journal, its folder and its branch mission/checkout-slow stay as they are.  ║         •┈│ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃            ║                                                                                              ║           │ Opus 5.5                       │ ┃
+│                                │┃            ║  ↵ rename   ^u clear   esc cancel                                                            ║           ╰────────────────────────────────╯ ┃
+│                                │┃            ║                                                                                              ║                                              ┃
 │                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                              ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
-╭─ checkout-slow ────────────────╮┃                                                                                                                                                          ┃
-│ ● working · 4 min              │┃                                                                                                                                                          ┃
-│ repo     shop-api              │┃                                                                                                                                                          ┃
-│ branch   mission/checkout-slow │┃                                                                                                                                                          ┃
-│ changes  +36 −8 ↑1             │┃                                                                                                                                                          ┃
-│ mission  checkout-slow         │┃                                                                                                                                                          ┃
-│ role     mission               │┃                                                                                                                                                          ┃
-│ model    Opus 5.5              │┃                                                                                                                                                          ┃
-│ ctx      38%                   │┃                                                                                                                                                          ┃
-│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │  ┃                                                                            ┃
+│                                │┃                                       │ Opus 5.5                         │  ┃                                                                            ┃
+╰─ ? keys ───────────────────────╯┃                                       ╰──────────────────────────────────╯  ┃                                                                            ┃
+╭─ checkout-slow ────────────────╮┃                                                                             ┃                                                                            ┃
+│ ● working · 4 min              │┃                                                                             ┃                                                                            ┃
+│ repo     shop-api              │┃                                                                             ┃                                                                            ┃
+│ branch   mission/checkout-slow │┃                                       ╭─ ◆ login-times ────── ✓ to read ─╮  ┃                                                                            ┃
+│ changes  +36 −8 ↑1             │┃                                       │ How long does a login last?      │┈┈┃                                                                            ┃
+│ mission  checkout-slow         │┃                                       │ 1 done · 3 next                  │                                                                               ┃
+│ role     mission               │┃                                       │ shop-web                         │                                                                               ┃
+│ model    Opus 5.5              │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │                                                                               ┃
+│ ctx      38%                   │┃                                       │ Opus 5.5                         │                                                                               ┃
+│ where    a terminal            │┃                                       ╰──────────────────────────────────╯                                                                               ┃
 │ ◇ product reads                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- INSERT   ↵ send   esc back
+╰ ↵ open  d diff  o result ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ INSERT   ↵ rename   esc cancel

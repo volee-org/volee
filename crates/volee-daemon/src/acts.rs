@@ -15,12 +15,13 @@ use volee_proto::act::{
     JournalParams, MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied,
     TidyWorktree, WorkView, WorktreeRow, short_id,
 };
-use volee_proto::methods::AgentCard;
+use volee_proto::methods::{AgentCard, AgentsView};
 use volee_proto::mission::display_name;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
 use crate::actions::{Actions, By, Made, MissionWorker};
+use crate::agents_view::Agents;
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -45,11 +46,51 @@ pub(crate) fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError>
 }
 
 async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let view = services(shared)?.agents.latest().await;
-    view.agents
-        .into_iter()
+    one_of(services(shared)?.agents.latest().await, session)
+}
+
+/// The same with the state listed last, git read for it or not: for words of the
+/// person, which merge and remove nothing and wait for no git.
+async fn agent_shown(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    one_shown(&services(shared)?.agents, session).await
+}
+
+/// The agent as the screen shows it.
+pub(crate) async fn one_shown(
+    agents: &Arc<Agents>,
+    session: &str,
+) -> Result<AgentCard, DaemonError> {
+    one_of(shown(agents).await, session)
+}
+
+/// The agents as the screen shows them.
+async fn shown(agents: &Arc<Agents>) -> AgentsView {
+    match agents.now().await {
+        Some(now) => now.view,
+        None => agents.latest().await,
+    }
+}
+
+fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
+    let mut agents = view.agents.into_iter();
+    agents
         .find(|agent| agent.session_id == session)
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
+}
+
+/// The same, once git was read for every state listed before the call: the person
+/// acts on the state they see, and nothing is done to an agent that went back to
+/// work. Refused when git does not answer in time.
+async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    let agent = one_of(services(shared)?.agents.settled().await?, session)?;
+    // Read, and git gave up on it: what its work is now is not known.
+    match &agent.git_error {
+        Some(why) => Err(DaemonError::Unavailable(format!(
+            "git could not read {}: {why}. Try again",
+            agent.cwd.display()
+        ))),
+        None => Ok(agent),
+    }
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -128,6 +169,23 @@ fn settled(
         .rev()
         .find(|s| which(s))
         .map(|s| s.how)
+}
+
+/// The same, for an act that the state of an agent allows or refuses: first waits
+/// until the snapshot knows every state listed before the call.
+///
+/// # Errors
+///
+/// git did not answer in time: the act is refused, and nothing is done.
+pub(crate) async fn caller_now(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    says: Option<String>,
+) -> Result<(Caller, Arc<Snapshot>), DaemonError> {
+    if let Some(ui) = shared.ui.get() {
+        ui.caught_up().await?;
+    }
+    Ok(caller_of(shared, peer, says).await)
 }
 
 /// Who calls, and what volee sees now. The process table is only read when
@@ -714,7 +772,13 @@ pub(crate) async fn merge(
             format!("refused: this agent is not under the lead {name}. {MERGE_KEY}"),
         ));
     }
-    let agent = agent(shared, &params.session_id).await?;
+    let agent = match agent_now(shared, &params.session_id).await {
+        Ok(agent) => agent,
+        Err(DaemonError::Unavailable(why)) => {
+            return Ok(acted(false, format!("Not merged, nothing changed: {why}")));
+        }
+        Err(error) => return Err(error),
+    };
     let actions = actions(shared)?;
     blocking(move || {
         if Target::of(&agent)
@@ -758,7 +822,7 @@ pub(crate) async fn fix(
     if let Err(why) = delegation::person_only(&caller, what) {
         return Ok(acted(false, why));
     }
-    let mut agent = agent(shared, &params.session_id).await?;
+    let mut agent = agent_shown(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
@@ -1058,13 +1122,17 @@ pub(crate) struct Facts {
 
 pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
     let services = services(shared)?;
-    let view = services.agents.latest().await;
-    let unseen = services.agents.unseen().await;
+    // Somebody may have come since git was read, and a worktree is not free then.
+    let view = shown(&services.agents).await;
+    let unseen = services.agents.unseen();
     let mut repos = BTreeMap::new();
     let mut live = Vec::new();
+    let mut unread = Vec::new();
     for agent in &view.agents {
         if let Some(repo) = &agent.repo {
             repos.entry(repo.root.clone()).or_insert(None);
+        } else {
+            unread.push(agent.cwd.clone());
         }
     }
     for agent in view.agents.iter().chain(&unseen) {
@@ -1106,6 +1174,9 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         )
     })
     .await?;
+    // A card has no repository while git is silent, nor has an agent that is gone.
+    unread.extend(missions.iter().map(|worker| worker.cwd.clone()));
+    let repos = blocking(move || with_unread(repos, &unread)).await?;
     Ok(Facts {
         repos,
         live,
@@ -1114,6 +1185,19 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         missions,
         bases,
     })
+}
+
+/// `repos`, and those of `folders` git did not name.
+fn with_unread(
+    mut repos: BTreeMap<PathBuf, Option<String>>,
+    folders: &[PathBuf],
+) -> BTreeMap<PathBuf, Option<String>> {
+    for root in folders.iter().filter_map(|at| volee_git::main_checkout(at)) {
+        if !repos.keys().any(|known| same(known, &root)) {
+            repos.insert(root, None);
+        }
+    }
+    repos
 }
 
 pub(crate) fn same(a: &Path, b: &Path) -> bool {
@@ -1623,7 +1707,7 @@ async fn may_tidy_after(
                 .to_owned(),
         ));
     }
-    let (caller, snapshot) = caller_of(shared, peer, asked.by.clone()).await;
+    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone()).await?;
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
@@ -1681,7 +1765,7 @@ pub(crate) async fn tidy(
         }
         None
     } else {
-        let (caller, snapshot) = caller_of(shared, peer, params.by.clone()).await;
+        let (caller, snapshot) = caller_now(shared, peer, params.by.clone()).await?;
         let lead = match delegation::acting_lead(&snapshot, &caller, TIDIES) {
             Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
             Err(why) => return Ok(acted(false, &why)),
@@ -1722,6 +1806,10 @@ pub(crate) async fn tidy(
         .into_iter()
         .find(|row| same(&row.path, &params.path) && same(&row.repo, &params.repo))
     else {
+        if !list.silent.is_empty() {
+            let repo = params.repo.display();
+            return Ok(kept(&format!("{repo} does not answer (git), try again")));
+        }
         return Ok(acted(false, "this worktree is gone"));
     };
     let agreed =
@@ -1871,6 +1959,19 @@ pub(crate) fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachi
     }
 }
 
+/// A branch git did not delete, whether it refused or did not answer.
+fn stays(fate: BranchFate, error: volee_git::GitError) -> BranchFate {
+    let why = match error {
+        volee_git::GitError::BranchKept { reason, .. } => reason,
+        error => error.to_string(),
+    };
+    BranchFate {
+        goes: false,
+        why,
+        ..fate
+    }
+}
+
 /// Deletes a branch whose fate says so, at the commit it was judged at, and
 /// writes in the journal how to bring it back. What git refuses stays.
 fn delete_branch(
@@ -1883,15 +1984,7 @@ fn delete_branch(
         return fate;
     }
     if let Err(error) = git.delete_branch(repo, &fate.name, &fate.tip) {
-        let why = match error {
-            volee_git::GitError::BranchKept { reason, .. } => reason,
-            error => error.to_string(),
-        };
-        return BranchFate {
-            goes: false,
-            why,
-            ..fate
-        };
+        return stays(fate, error);
     }
     actions.note(&NewJournalEntry {
         at: now(),
@@ -1921,6 +2014,24 @@ fn now() -> i64 {
 mod delivery_tests {
     use super::*;
     use crate::worktrees::worktree_rows;
+
+    /// git went silent once the agents of a mission were stopped.
+    #[test]
+    fn a_branch_git_did_not_answer_for_stays_and_says_why() {
+        let fate = BranchFate {
+            name: "worktree-api".to_owned(),
+            goes: true,
+            ..BranchFate::default()
+        };
+        let silent = volee_git::GitError::TimedOut {
+            command: "git worktree list".to_owned(),
+            timeout: std::time::Duration::from_secs(30),
+        };
+        let left = stays(fate, silent);
+        assert!(!left.goes);
+        assert_eq!(left.name, "worktree-api");
+        assert!(left.why.contains("did not finish"), "{}", left.why);
+    }
 
     fn git(dir: &Path, args: &[&str]) -> String {
         let out = std::process::Command::new("git")

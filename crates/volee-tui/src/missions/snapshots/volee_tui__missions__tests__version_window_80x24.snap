@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+ VOLEE   ✓ 2 to read
+┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  repo…  / ━━━━━━┓
+┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
+┃  mission/volee-0.25.1  Ready to merge.                         volee → main  ┃
+┃                                                                              ┃
+┃    ✓ 1  A triple click copies the word                 asked by lead, 03:00  ┃
+┃  ╔═ volee 0.25.1 ═════════════════════════════════════════════════════════╗  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ▸ number                                                              ║  ┃
+┃  ║  │ 0.25.1▏                                                             ║  ┃
+┃  ║  The name and the branch of the mission stay as they are.              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║    release 0.25.1                                                      ║  ┃
+┃  ║  It asks you to confirm first.                                         ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↵ change   ↓ release   ^u clear   esc cancel                          ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃       freezes this list; it asks you before it pushes                        ┃
+┃  a    One more fix first...                                                  ┃
+┃  esc  Wait                    the next fix joins this version                ┃
+┃  ↵ view the agent   w write to it   esc back                                 ┃
+┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ INSERT   ↵ send   esc back

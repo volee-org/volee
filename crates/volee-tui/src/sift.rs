@@ -162,6 +162,14 @@ impl App {
         opinions.find(|card| card.session_id.as_deref() == session)
     }
 
+    /// Whether the agent or one under it would like an opinion: a row stands
+    /// for those it holds, as it does for one that waits.
+    pub(crate) fn seeks_opinion(&self, agent: &UiAgent) -> bool {
+        let asks = |a: &UiAgent| self.opinion_of(a).is_some();
+        !self.opinions.is_empty()
+            && (asks(agent) || self.under(&agent.session_id).into_iter().any(asks))
+    }
+
     /// The mission an agent is of, or is, by the name it was opened with: a filter
     /// goes on when the mission is given another one.
     fn mission_kept(&self, agent: &UiAgent) -> Option<String> {
@@ -285,11 +293,19 @@ impl App {
         }
     }
 
+    /// Goes to the first line that shows somebody: a word no name has never empties
+    /// the screen while a choice below it has it.
+    fn first(&mut self) {
+        let lines = self.choices();
+        let at = lines.iter().position(|(_, count)| *count > 0);
+        self.picker.at = at.unwrap_or(0);
+        self.preview();
+    }
+
     /// Text for the list, typed or pasted.
     pub(crate) fn sift_text(&mut self, text: &str) {
         self.picker.word.push_str(text);
-        self.picker.at = 0;
-        self.preview();
+        self.first();
     }
 
     /// A key while the list is open.
@@ -313,8 +329,7 @@ impl App {
             }
             KeyCode::Backspace => {
                 self.picker.word.pop();
-                self.picker.at = 0;
-                self.preview();
+                self.first();
             }
             KeyCode::Char(c) => self.sift_text(c.encode_utf8(&mut [0; 4])),
             _ => {}

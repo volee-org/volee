@@ -20,9 +20,12 @@ import ours
 SCRIPT = """#!/bin/sh
 case "$*" in
   *--version*) echo "2.1.358 (Claude Code)";;
-  *agents*) cat "{listing}";;
+  *agents*) echo >> "{listing}.asked"; /bin/sleep {takes}; cat "{listing}";;
 esac
 """
+
+# How long the real one takes to list its sessions, in seconds: 0.10 to 0.14, measured five times.
+LISTING_TAKES = 0.14
 
 
 # ---- what an agent sends ------------------------------------------------------------------------
@@ -166,7 +169,7 @@ class Claude:
         self.listing = os.path.join(folder, "listing.json")
         path = os.path.join(programs, "claude")
         with open(path, "w") as file:
-            file.write(SCRIPT.format(listing=self.listing))
+            file.write(SCRIPT.format(listing=self.listing, takes=LISTING_TAKES))
         os.chmod(path, 0o755)
         self.list()
 
@@ -175,6 +178,11 @@ class Claude:
         with open(self.listing + ".new", "w") as file:
             json.dump([one.listed() for one in self.agents], file)
         os.replace(self.listing + ".new", self.listing)
+
+    def asked(self):
+        """How many times its sessions were listed since the start."""
+        path = self.listing + ".asked"
+        return os.path.getsize(path) if os.path.exists(path) else 0
 
     def add(self, cwd, name=None):
         """A session that is listed. Its `SessionStart` is still to be posted."""

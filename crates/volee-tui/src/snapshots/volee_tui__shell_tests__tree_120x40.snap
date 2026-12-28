@@ -21,7 +21,7 @@ expression: shown
 │                          │┃                                                 ┊ ┏━ api-orders ━━━━━ ▷2 ◉ permission ━┓ ┃
 │                          │┃     ╭─ try-ratatui ─────── ◉ permission ─╮      •┈┃ Bash: pytest tests/orders -q       ┃ ┃
 │                          │┃     │ Bash: pytest tests/orders -q       │      ┊ ┃ +212 −18 ↑3                    38% ┃ ┃
-│                          │┃     │ Try ratatui widgets on a scratch   │      ┊ ┗━ + zoom · o answer · ↵ open ━━━━━━━┛ ┃
+│                          │┃     │ Try ratatui widgets on a scratch   │      ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━━┛ ┃
 │                          │┃     │ project                            │      ┊   ◇ cart totals                 2 min  ┃
 │                          │┃     │ main                               │      ┊   ◎ watch the build             4 min  ┃
 │                          │┃     ╰────────────────────────────────────╯      ┊ ╭─ docs-api ─── ✓ finished · 26 min ─╮ ┃

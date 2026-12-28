@@ -17,7 +17,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ● nightly-deps       ● │┃                                       ┊ ┏━ api-or… ━ ◉ permission ━┓ ┃
 │   ○ try-ratatui        ○ │┃     ╭─ loose-worker ─ ● 3 min ─╮      •┈┃ Bash: pytest             ┃ ┃
 │                          │┃     │ Edit: src/cart/CartPage… │      ┊ ┃ tests/orders -q          ┃ ┃
-╰─ ? keys ─────────────────╯┃     │ +96 −4 ↑1            22% │      ┊ ┗━ + zoom · o answer ━━━━━━┛ ┃
+╰─ ? keys ─────────────────╯┃     │ +96 −4 ↑1            22% │      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
 ╭─ api-orders ─────────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
 │ ◉ permission · 12 min    │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +40 −0 ↑1            38% │ ┃
 │ Bash  pytest             │┃     │ Try ratatui widgets on … │      ┊ │ Documents the orders en… │ ┃

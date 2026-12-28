@@ -584,6 +584,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
         rows: vec![row("busy", Some("uncommitted changes")), row("done", None)],
         errors: vec![],
         reading: false,
+        silent: vec![],
     }));
     screen(&mut app);
     // Refused, and read again: the reason may be gone the next time.
@@ -764,6 +765,7 @@ fn worktree_list(names: &[&str]) -> Reply {
         rows: names.iter().map(|name| worktree_row(name)).collect(),
         errors: vec![],
         reading: false,
+        silent: vec![],
     })
 }
 
@@ -1073,6 +1075,31 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
         Some(Effect::Call(Call::Ignore("/w/shop".into())))
     );
     assert!(screen(&mut app).contains("projects"));
+}
+
+#[test]
+fn a_long_project_moves_no_column_and_one_session_is_said_as_one() {
+    use volee_proto::act::{ProjectList, ProjectRow};
+    let mut app = app();
+    key(&mut app, KeyCode::Esc);
+    keys(&mut app, "P");
+    let row = |name: &str, sessions| ProjectRow {
+        path: format!("/w/{name}").into(),
+        name: name.to_owned(),
+        ignored: false,
+        reason: None,
+        sessions,
+    };
+    app.reply(Reply::Projects(ProjectList {
+        projects: vec![row("shop", 1), row("a-project-with-a-long-name", 2)],
+    }));
+    let window = screen(&mut app);
+    let column = |words: &str| {
+        let mut lines = window.lines();
+        let before = lines.find_map(|line| Some(line.split_once(words)?.0));
+        before.unwrap_or_else(|| panic!("{window}")).chars().count()
+    };
+    assert_eq!(column("1 session "), column("2 sessions "), "{window}");
 }
 
 #[test]

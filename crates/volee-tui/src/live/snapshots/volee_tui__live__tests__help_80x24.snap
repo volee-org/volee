@@ -2,12 +2,11 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-━ NORMAL  ◉ permission  api-orders  ·  worker  ·  repo shop-api ━━━━━━━ 78x20 ━━
+━ NORMAL  ◉ permission  api-orders  ·  worker  ·  repo shop-api ━━━━━━━━━━━━━━━━
 ╭────╔═ conversation ═════════════════════════════════════════════════════╗────╮
-│line║                                                                    ║────│
 │line║  NORMAL: THE KEYS ARE VOLEE'S                                      ║────│
 │line║    i            write to the agent (INSERT)                        ║────│
-│line║    j k  ↓ ↑     move in what it wrote before, line by line         ║────│
+│line║    j k  ↓ ↑     scroll back in what it wrote, line by line         ║────│
 │line║    ctrl+u/d     the same, half a screen                            ║────│
 │line║    n            what waits for you elsewhere                       ║────│
 │line║    d            the diff of its work                               ║────│
@@ -16,8 +15,9 @@ expression: "screen(&mut app, width, height)"
 │line║    f            the whole screen, or a window: it is remembered    ║────│
 │line║    q  esc       close: the agent goes on                           ║────│
 │line║  INSERT: EVERY KEY GOES TO THE AGENT                               ║────│
-│line║    ctrl+q       back to NORMAL; once more: close                   ║────│
-│line║    esc ctrl+c   the agent's, as in its own terminal                ║────│
+│line║    ctrl+q       stop writing (NORMAL); again: close                ║────│
+│line║    esc          no way out: the agent's, it interrupts its turn    ║────│
+│line║    ctrl+c       the agent's too, as in its own terminal            ║────│
 │line║  IN BOTH                                                           ║────│
 │line║    wheel        move in what it wrote before                       ║────│
 │line║    mouse        drag: copy a text   ctrl+click: open an address    ║────│
@@ -25,4 +25,4 @@ expression: "screen(&mut app, width, height)"
 │line║                                                                    ║────│
 │line║  esc close                                                         ║────│
 ╰────╚════════════════════════════════════════════════════════════════════╝────╯
-  NORMAL   i writes to api-orders                   ? keys   esc back to volee
+  NORMAL   a window over api-orders: it has your keys

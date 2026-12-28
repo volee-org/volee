@@ -4,31 +4,31 @@ expression: shown
 ---
  VOLEE   ◉ 1 waits for you  cart-tests
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-│   ◆ lead               ◉ │┃ ┃ ◉ 1 waits · 4 min                                                ┃ ┃
-│                          │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
-│ ▾ MISSIONS ───────────── │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
-│▸  ◆ cart               ◉ │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
+│ ▾ LEADS ──────────────── │┃  No action yet · a asks for one                                      ┃
+│   ◆ lead               ◉ │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│                          │┃ ┃ ◉ 1 waits · 4 min                                                ┃ ┃
+│ ▾ MISSIONS ───────────── │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
+│▸  ◆ cart               ◉ │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
+│                          │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
 │                          │┃ ┃ cart-tests waits for you: Which currency do the refunds use?     ┃ ┃
 │                          │┃ ┃ cart-api works, cart-web works.                                  ┃ ┃
 │                          │┃ ┃ Not published yet.                                               ┃ ┃
 │                          │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │                          │┃ ┌─────────────────────────────────┤                                  ┃
 │                          │┃ │ ╭─ cart-api ─────────────────────────────────────────────────────╮ ┃
-│                          │┃ │ │ ● working · 12 min                                             │ ┃
-╰─ ? keys ─────────────────╯┃ │ │ Does its part: cart-api                                        │ ┃
-╭─ cart ───────────────────╮┃ │ │ Last said: The cart reads its products in one query, which     │ ┃
-│ ◉ 1 waits · 4 min        │┃ │ │ takes 12 ms instead of 480 on the largest cart we have. The    │ ┃
-│ repo     shop-api        │┃ │ │ page of the orders still reads them one by one.                │ ┃
-│ branch   main            │┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.      │ ┃
-│ mission  cart            │┃ │ │ ◇ subagent: reads the page of the orders                 2 min │ ┃
-│ role     mission         │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
-│ model    Opus 5.5        │┃ ├──────────────────────────────────┐                                 ┃
-│ ctx      38%             │┃ │ ╭─ cart-tests ───────────────────────────────────────────────────╮ ┃
-│ where    a terminal      │┃ │ │ ◉ waits for you · 12 min                                       │ ┃
+╰─ ? keys ─────────────────╯┃ │ │ ● working · 12 min                                             │ ┃
+╭─ cart ───────────────────╮┃ │ │ Does its part: cart-api                                        │ ┃
+│ ◉ 1 waits · 4 min        │┃ │ │ Last said: The cart reads its products in one query, which     │ ┃
+│ repo     shop-api        │┃ │ │ takes 12 ms instead of 480 on the largest cart we have. The    │ ┃
+│ branch   main            │┃ │ │ page of the orders still reads them one by one.                │ ┃
+│ mission  cart            │┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.      │ ┃
+│ role     mission         │┃ │ │ ◇ subagent: reads the page of the orders                 2 min │ ┃
+│ model    Opus 5.5        │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+│ ctx      38%             │┃ ├──────────────────────────────────┐                                 ┃
+│ where    a terminal      │┃ │ ╭─ cart-tests ───────────────────────────────────────────────────╮ ┃
+│                          │┃ │ │ ◉ waits for you · 12 min                                       │ ┃
 │                          │┃ │ │ Does its part: cart-tests                                      │ ┃
 │                          │┃ │ │ Last said: The refunds are tested in euros only.               │ ┃
 │                          │┃ │ │ Waits for you: Which currency do the refunds use?              │ ┃
-│                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
-╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 2 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

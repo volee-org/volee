@@ -10,25 +10,25 @@ expression: "screen(&mut app, columns, rows)"
 │ ║line 3 ─║                                                                          ║         ║  ┃
 │ ║line 4 ─║  Not sent, select it to copy it:   26 lines above, 0 below   ↑ ↓         ║         ║  ┃
 │ ║line 5 ─║  one more line                                                           ║         ║  ┃
-│ ║line 6 ─║  one more line                                                           ║         ║╮ ┃
-│ ║line 7 ─║  one more line                                                           ║         ║│ ┃
-│ ║line 8 ─║  one more line                                                           ║         ║│ ┃
-│ ║line 9 ─║  one more line                                                           ║         ║╯ ┃
-│ ║line 10 ║  one more line                                                           ║         ║┓ ┃
-│ ║line 11 ║  one more line                                                           ║         ║┃ ┃
-│ ║line 12 ║  one more line                                                           ║         ║┃ ┃
-╰─║line 13 ║  one more line                                                           ║         ║┛ ┃
-╭─║line 14 ║  one more line                                                           ║         ║╮ ┃
-│ ║line 15 ║  one more line                                                           ║         ║│ ┃
-│ ║line 16 ║  one more line                                                           ║         ║│ ┃
-│ ║line 17 ║  one more line                                                           ║         ║╯ ┃
-│ ║line 18 ║  one more line                                                           ║         ║╮ ┃
-│ ║line 19 ║                                                                          ║         ║│ ┃
-│ ║line 20 ║                                                                          ║         ║│ ┃
-│ ║line 21 ║  What you typed just before it went may be lost too: volee cannot tell.  ║         ║╯ ┃
+│ ║line 6 ─║  one more line                                                           ║         ║  ┃
+│ ║line 7 ─║  one more line                                                           ║         ║  ┃
+│ ║line 8 ─║  one more line                                                           ║         ║  ┃
+│ ║line 9 ─║  one more line                                                           ║         ║  ┃
+│ ║line 10 ║  one more line                                                           ║         ║  ┃
+│ ║line 11 ║  one more line                                                           ║         ║  ┃
+│ ║line 12 ║  one more line                                                           ║         ║  ┃
+╰─║line 13 ║  one more line                                                           ║         ║  ┃
+╭─║line 14 ║  one more line                                                           ║         ║  ┃
+│ ║line 15 ║  one more line                                                           ║         ║  ┃
+│ ║line 16 ║  one more line                                                           ║         ║  ┃
+│ ║line 17 ║  one more line                                                           ║         ║  ┃
+│ ║line 18 ║  one more line                                                           ║         ║  ┃
+│ ║line 19 ║                                                                          ║         ║  ┃
+│ ║line 20 ║                                                                          ║         ║  ┃
+│ ║line 21 ║  What you typed just before it went may be lost too: volee cannot tell.  ║         ║  ┃
 │ ║line 22 ║  esc closes, and this text goes with it                                  ║         ║  ┃
 │ ║line 23 ╚══════════════════════════════════════════════════════════════════════════╝         ║  ┃
 │ ║                                                                                             ║  ┃
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
-  LEFT   nothing you type is sent                                esc closes, then ↵ opens it again
+│ ╚═ esc closes, then ↵ opens it again ═════════════════════════════════════════════════════════╝  ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+  LEFT   nothing you type is sent to api-orders

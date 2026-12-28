@@ -17,7 +17,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ○ try-ratatui        ○ │┃                                       ┊ ┏━ api-or… ━ ◉ permission ━┓ ┃
 │                          │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈┃ Bash: pytest             ┃ ┃
 │                          │┃     │ Try ratatui widgets on … │      ┊ ┃ tests/orders -q          ┃ ┃
-╰─ ? keys ─────────────────╯┃     │ main                     │      ┊ ┗━ + zoom · o answer ━━━━━━┛ ┃
+╰─ ? keys ─────────────────╯┃     │ main                     │      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
 ╭─ api-orders ─────────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
 │ ◉ permission · 12 min    │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ +40 −0 ↑1            38% │ ┃
 │ Bash  pytest             │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃

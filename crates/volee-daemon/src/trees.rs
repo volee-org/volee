@@ -225,12 +225,22 @@ impl Bases {
     /// The sessions that worked on the branches led by `session`, the released
     /// ones too: they ran the tests of the mission, not its coordinator.
     pub(crate) fn crew(&self, session: &str) -> Vec<String> {
+        let crew = self.crew_of(session);
+        crew.filter_map(|(record, _)| record.session_id.clone())
+            .collect()
+    }
+
+    /// Where they work: one may go on there under another id.
+    pub(crate) fn crew_folders(&self, session: &str) -> Vec<PathBuf> {
+        let crew = self.crew_of(session);
+        crew.map(|(_, seat)| seat.folder.clone()).collect()
+    }
+
+    fn crew_of(&self, session: &str) -> impl Iterator<Item = &(LaunchRecord, Seat)> {
         let led = self.led_by(session);
         self.workers
             .iter()
-            .filter(|(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
-            .filter_map(|(record, _)| record.session_id.clone())
-            .collect()
+            .filter(move |(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
     }
 
     /// The place given to `session`, by its last launch.
@@ -621,7 +631,7 @@ pub(crate) async fn give_seat(
     let known = blocking(move || missions::asked_again(&store, &asked)).await?;
     if let Some(known) = known.map_err(DaemonError::Unavailable)? {
         copy_into(shared, &known, None).await?;
-        return Ok(known);
+        return Ok(known.as_said());
     }
     crate::ui::may_put_record(shared, peer, &record).await?;
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
@@ -629,6 +639,7 @@ pub(crate) async fn give_seat(
     (record.trees, record.seat, record.done_at) = (None, None, None);
     (record.taken_by, record.left_by) = (None, None);
     crate::launches::not_said(&mut record);
+    crate::launches::from_client(&mut record, caller == Caller::Person);
     let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);
@@ -702,7 +713,8 @@ pub(crate) async fn give_seat(
     .map_err(DaemonError::InvalidParams)?;
     crate::ui::launches_changed(shared);
     copy_into(shared, &given, made).await?;
-    Ok(given)
+    // Its client goes on with the session it chose, proven or not.
+    Ok(given.as_said())
 }
 
 /// Copies what `.worktreeinclude` names into the worktree of the mission, for

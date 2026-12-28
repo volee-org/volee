@@ -6,29 +6,29 @@ expression: shown
  ◇ 2 without a role · L links them
 ┏ Tre╔═ web-checkout ═════════════════════════════════════════════════════╗━━━━┓
 ┃    ║                                                                    ║    ┃
-┃    ║  about      Rebuilds the checkout page                             ║    ┃
-┃    ║  role       worker                                                 ║    ┃
-┃    ║  state      ◉ permission 3 min                                     ║    ┃
-┃    ║  mission    checkout                                               ║    ┃
-┃  ╭─║  repo       shop-web                                               ║ ─╮ ┃
-┃  │ ║  branch     feat/checkout                                          ║… │ ┃
-┃  │ ║  base       main                                                   ║  │ ┃
-┃  ╰─║  changes    +96 −4 ↑1                                              ║──╯ ┃
-┃    ║  model      Opus 5.5                                               ║ ─╮ ┃
-┃    ║  ctx        22%                                                    ║% │ ┃
-┃    ║  directory  /work/shop-web                                         ║… │ ┃
-┃    ║  process    48000                                                  ║──╯ ┃
-┃    ║  session    web-checkout                                           ║ ─╮ ┃
-┃    ║                                                                    ║% │ ┃
-┃    ║  Waits for permission, in its terminal.                            ║… │ ┃
-┃    ║  Edit: src/cart/CartPage.tsx                                       ║──╯ ┃
-┃    ║  Its hooks do not reach volee: they post to port 52116, the        ║ ━┓ ┃
-┃    ║  daemon listens on 52200.                                          ║  ┃ ┃
-┃    ║  Run volee agents setup: it joins at its next turn.                ║% ┃ ┃
-┃    ║                                                                    ║ ━┛ ┃
+┃   ◆║  about      Rebuilds the checkout page                             ║8%  ┃
+┃   ├║  role       worker                                                 ║8%  ┃
+┃   ╰║  state      ◉ permission 3 min                                     ║8%  ┃
+┃    ║  mission    checkout                                               ║8%  ┃
+┃    ║  repo       shop-web                                               ║8%  ┃
+┃ ▸  ║  branch     feat/checkout                                          ║2%  ┃
+┃    ║  base       main                                                   ║    ┃
+┃    ║  changes    +96 −4 ↑1                                              ║    ┃
+┃    ║  model      Opus 5.5                                               ║    ┃
+┃    ║  ctx        22%                                                    ║    ┃
+┃    ║  directory  /work/shop-web                                         ║    ┃
+┃    ║  process    48000                                                  ║    ┃
+┃    ║  session    web-checkout                                           ║    ┃
+┃    ║                                                                    ║    ┃
+┃    ║  Waits for permission, in its terminal.                            ║    ┃
+┃    ║  Edit: src/cart/CartPage.tsx                                       ║    ┃
+┃    ║  Its hooks do not reach volee: they post to port 52116, the        ║    ┃
+┃    ║  daemon listens on 52200.                                          ║    ┃
+┃    ║  Run volee agents setup: it joins at its next turn.                ║    ┃
+┃    ║                                                                    ║    ┃
 ┃    ║  esc close                                                         ║    ┃
 ┃    ║                                                                    ║    ┃
 ┃    ╚════════════════════════════════════════════════════════════════════╝    ┃
 ┃                                                                              ┃
-┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   esc close
+┗━ + zoom · M answer · o detail · ↵ open · - overview ━━━━━ 1 hidden · . show ━┛
+ DETAIL   esc close

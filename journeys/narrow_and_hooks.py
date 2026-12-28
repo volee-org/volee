@@ -12,6 +12,7 @@ settings file, never by what the agent says.
 """
 import json
 import os
+import re
 
 import common as C
 import journey as J
@@ -80,8 +81,9 @@ def run(j):
     j.check("its card says the session waits in its terminal",
             ui.sees("Waits for", "in its terminal", timeout=60))
     j.check("it says its hooks do not reach volee, with both ports",
-            ui.sees("hooks do not reach volee", "port {}".format(dead),
-                    "listens on {}".format(j.port), timeout=30))
+            j.wait(lambda: "hooks do not reach volee: they post to port {}, the daemon listens on {}."
+                   .format(dead, j.port) in " ".join(re.sub("[║┃]", " ", ui.screen()).split()), 30),
+            ui.screen())
     shown = ui.screen()
     j.check("and the command to run",
             "volee agents setup" in shown)

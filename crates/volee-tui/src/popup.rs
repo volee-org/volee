@@ -124,6 +124,14 @@ pub(crate) struct Popup {
 }
 
 impl Popup {
+    /// What the last line calls it: the tool, or what volee shows with its own.
+    pub(crate) fn mode(&self) -> String {
+        match self.name.as_str() {
+            "the diff" => "DIFF".to_owned(),
+            name => name.chars().take(9).collect::<String>().to_uppercase(),
+        }
+    }
+
     /// Where the tool's screen is on ours: what a theme must not color.
     pub(crate) fn pane(&self) -> Rect {
         let rows = u16::try_from(self.placed.rows.len()).unwrap_or(u16::MAX);
@@ -245,35 +253,70 @@ impl App {
     }
 }
 
+/// What closes the popup, for its frame.
+fn keys(app: &App, popup: &Popup) -> (String, Style) {
+    if popup.leaving {
+        let words = format!(
+            "{} again ends {} without saving · any other key stays",
+            app.back_key(),
+            popup.name
+        );
+        (words, bold(theme::YELLOW))
+    } else {
+        (popup.quit.clone(), fg(theme::DIM))
+    }
+}
+
+/// Where the person is while a popup is open, for the last line of the screen: none of
+/// its keys is volee's, and its frame gives the one that closes it.
+pub(crate) fn sentence(app: &App) -> Option<(String, Style)> {
+    let popup = app.popup.as_ref()?;
+    Some(if popup.leaving {
+        let words = format!("ending {} loses what is not saved in it", popup.name);
+        (words, bold(theme::YELLOW))
+    } else {
+        let words = format!("in {}: every key goes to it", popup.name);
+        (words, fg(theme::TEXT))
+    })
+}
+
 /// Draws the popup over what is on screen.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
-    let back = app.back_key();
-    let Some(popup) = &mut app.popup else {
+    let Some(popup) = &app.popup else {
         return;
     };
     let at = place(buffer.area);
-    let (foot, style) = if popup.leaving {
-        (
-            format!(
-                "{back} again ends {} without saving · any other key stays",
-                popup.name
-            ),
-            bold(theme::YELLOW),
-        )
-    } else {
-        (
-            format!("{} · keys go to {}", popup.quit, popup.name),
-            fg(theme::DIM),
-        )
-    };
-    // It may cover the bottom line, where this is said otherwise.
-    let foot = match &app.note {
-        Some(note) if app.now < app.note_until => note.clone(),
-        _ => foot,
+    let (mut foot, mut style) = keys(app, popup);
+    // The tool says itself how it is quit: only volee's own words start with a key.
+    let mut starts_with_key = !popup.leaving && !foot.starts_with("quit ");
+    if at.bottom() == buffer.area.bottom() {
+        // It covers the bottom line: its frame says what that line would.
+        match &app.note {
+            Some(note) if app.now < app.note_until => {
+                (foot, starts_with_key) = (note.clone(), false);
+                style = fg(theme::YELLOW);
+            }
+            _ if popup.leaving => {}
+            _ => foot = format!("{foot}   every key goes to {}", popup.name),
+        }
+    }
+    let Some(popup) = &mut app.popup else {
+        return;
     };
     // What was not saved in the tool is lost.
     let title = windows::Title::asks(&popup.title, popup.leaving);
     let room = frame(buffer, at, title, &foot, style);
+    if starts_with_key && at.width > 6 {
+        let key = foot.split(' ').next().unwrap_or_default();
+        put(
+            buffer,
+            at.x + 3,
+            at.bottom() - 1,
+            at.width - 6,
+            key,
+            bold(theme::LAVENDER),
+        );
+    }
     popup.cursor = None;
     if let Some(screen) = &popup.frame {
         (popup.placed, popup.cursor) = exact(buffer, screen, room);
@@ -446,6 +489,31 @@ mod tests {
                 screen(&mut app, width, height)
             );
         }
+    }
+
+    #[test]
+    fn the_frame_gives_the_keys_and_the_last_line_says_what_they_do_there() {
+        let mut app = app();
+        app.act.settings.diff = "nvim".to_owned();
+        app.act.settings.diff_set = true;
+        started(app.diff_asked(compared(), ALL));
+        let shown = |app: &mut App| {
+            let screen = screen(app, 100, 30);
+            let frame = screen.lines().find(|line| line.contains("╚═"));
+            let last = screen.lines().last();
+            (frame.unwrap().to_owned(), last.unwrap().to_owned())
+        };
+        let (frame, last) = shown(&mut app);
+        assert!(frame.contains("╚═ :qa closes it ═"), "{frame}");
+        assert!(last.ends_with("in nvim: every key goes to it"), "{last}");
+        assert_eq!(back(&mut app), None);
+        let (frame, last) = shown(&mut app);
+        assert!(
+            frame.contains("again ends nvim without saving · any other"),
+            "{frame}"
+        );
+        assert!(last.contains("ending nvim loses what is not"), "{last}");
+        assert!(!last.contains("again ends"), "{last}");
     }
 
     #[test]

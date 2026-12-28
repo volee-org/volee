@@ -577,6 +577,8 @@ fn opinion(session: &str) -> volee_proto::questions::FeedbackCard {
         answers: Vec::new(),
         about: None,
         since: NOW - 60_000,
+        lost: None,
+        typed: None,
     }
 }
 
@@ -702,12 +704,60 @@ fn an_opinion_is_between_what_is_blocked_and_what_is_to_read() {
         ["    api-orders", "    web-checkout", "    docs-api"]
     );
     // Its lead and its mission go up with it, as with who waits.
-    app.opinions = vec![opinion("auth-refactor")];
     let mut machine = snapshot();
+    machine.opinions = vec![opinion("auth-refactor")];
     machine.decisions.clear();
     machine.agents.retain(|a| a.session_id != "api-orders");
     app.take(machine);
     assert_eq!(read(&app)[1], "  auth-refactor");
+}
+
+/// The list and the panel on the left say the same of who wants the person first.
+#[test]
+fn brothers_are_in_the_order_the_person_is_wanted() {
+    for asks in ["web-checkout", "docs-api", "try-ratatui", "nightly-deps"] {
+        let mut app = on("nobody", before());
+        app.opinions = vec![opinion(asks)];
+        let rows = all(&app);
+        let above = parents(&rows);
+        let mut brothers: BTreeMap<&Option<String>, Vec<u8>> = BTreeMap::new();
+        for row in &rows {
+            let parent = &above[&row.id];
+            // What closed missions left is by mission first.
+            if let Some(agent) = app.agent(&row.id)
+                && parent.as_deref() != Some(CLOSED)
+            {
+                brothers.entry(parent).or_default().push(app.wanted(agent));
+            }
+        }
+        for (parent, wanted) in brothers {
+            assert!(wanted.is_sorted(), "{asks}, under {parent:?}: {wanted:?}");
+        }
+    }
+}
+
+/// The same who is above as in the tree and in the panel on the left.
+#[test]
+fn a_filter_keeps_those_who_stand_and_nobody_else() {
+    for words in ["web", "api", "ratatui", "nobody-has-this-name"] {
+        let mut app = on("nobody", snapshot());
+        app.filter = words.into();
+        let agents = app.snapshot.agents.iter();
+        let mut stand: Vec<&str> = agents
+            .filter(|a| app.stands(a))
+            .map(|a| a.session_id.as_str())
+            .collect();
+        let rows = all(&app);
+        let mut there: Vec<&str> = rows
+            .iter()
+            .map(|row| row.id.as_str())
+            .filter(|id| app.agent(id).is_some())
+            .collect();
+        stand.sort_unstable();
+        there.sort_unstable();
+        assert_eq!(there, stand, "{words}");
+        assert_eq!(rows.is_empty(), words == "nobody-has-this-name");
+    }
 }
 
 #[test]

@@ -131,7 +131,7 @@ def run(j):
     first(j, ui, "a paste of several lines", lambda: paste(j, ui, "1\ny\nq\nv\n"))
     quiet(j, 2)
     j.check("the permission still waits: nothing allowed it",
-            not os.path.exists(file) and ui.sees("FOR YOU", timeout=2), ui.screen())
+            not os.path.exists(file) and C.waiting(ui) == 1, ui.screen())
     j.require("the birds come back, with the request counted",
               ui.sees(BIRDS, "1 FOR YOU", timeout=WAIT + 15), ui.screen())
     ui.keys("n")

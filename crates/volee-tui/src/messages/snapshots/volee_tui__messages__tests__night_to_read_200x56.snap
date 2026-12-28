@@ -5,11 +5,11 @@ expression: "screen(&mut app, size)"
  VOLEE   ◉ 2 wait for you  actions-daemon 4 min   birds-nests 21 min                                                                ◐ shop-design: your opinion   ✓ 2 to read   1 at work · 3 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead ────────────────────────────────── ◉ 3 workers wait ─╮                                                  ┃
-│   ◆ lead                     ◉ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
+│   ◆ lead                   ◐ ◉ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
 │                                │┃                                                  │ work                                                         │                                                  ┃
 │ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
 │   ◆ birds-nests              ◉ │┃                                                  │ Opus 5.5                                                     │                                                  ┃
-│   ◆ shop-design              ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
+│   ◆ shop-design            ◐ ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
 │   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents                                                                   tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
@@ -20,7 +20,7 @@ expression: "screen(&mut app, size)"
 │                     ║     O>   ◉ birds-nests                21 min  │ It has finished: A stopped lead leaves the tree at last                                                  ║                     ┃
 │                     ║     BN   Do I keep "The great oak" for the…   │                                                                                                          ║ ━━━ ◉ permission ━┓ ┃
 │                     ║                                               │    1 Merge it                                                                                            ║                   ┃ ┃
-│                     ║   YOUR OPINION · 1                            │      Its commits go into main. You confirm it on the next screen.                                        ║-25-0              ┃ ┃
+│                     ║   YOUR OPINION · 1                            │      Its work opens first: there, m asks, then merges into main.                                         ║-25-0              ┃ ┃
 │                     ║     ->   ◐ shop-design                10 min  │                                                                                                          ║                   ┃ ┃
 │                     ║     SD   The cover of the page                │    2 Read the change                                                                                     ║%                  ┃ ┃
 │                     ║                                               │      It opens here. Nothing changes.                                                                     ║                   ┃ ┃
@@ -56,5 +56,5 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
-╰ M answer  ↵ open  o detail ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

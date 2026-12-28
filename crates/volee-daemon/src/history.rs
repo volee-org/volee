@@ -75,12 +75,12 @@ pub(crate) async fn keep_short(
 
 /// The sessions there are now, ignored projects included. `None` when they
 /// could not be listed: nothing says then which ones are gone.
-async fn living(agents: &Agents) -> Option<HashSet<String>> {
+async fn living(agents: &Arc<Agents>) -> Option<HashSet<String>> {
     let view = agents.latest().await;
     if view.error.is_some() || view.updated_at.is_none() {
         return None;
     }
-    let unseen = agents.unseen().await;
+    let unseen = agents.unseen();
     Some(
         view.agents
             .into_iter()

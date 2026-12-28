@@ -120,6 +120,22 @@ fn a_report_says_that_the_worker_waits_for_the_person() {
     assert!(of(Some(false), false).contains("volee thinks that it waits for the person"));
 }
 
+/// Its state shows before git is read for it: the report says what it did, so it waits.
+#[test]
+fn nothing_is_reported_of_a_rest_until_git_was_read_for_it() {
+    let mut tree = coordinator_tree(10_000, 30_000);
+    let told = |tree: &Snapshot| -> Vec<String> {
+        let found = events(tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        found.into_iter().map(|event| event.parent).collect()
+    };
+    assert_eq!(told(&tree).len(), 2, "to the coordinator, and to the lead");
+    tree.agents[2].unread = true;
+    assert_eq!(told(&tree), Vec::<String>::new());
+    // What it asks does not wait.
+    tree.decisions = vec![card("q", "api", DecisionKind::Permission)];
+    assert_eq!(told(&tree), ["coord"]);
+}
+
 #[test]
 fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
     let tree = mission_tree(rested("api", "coord", 10_000));
@@ -727,6 +743,11 @@ fn a_worker_of_a_lead_that_left_the_list_is_still_followed() {
         delisted(&records, &tree, last("PreToolUse", 1000), NOW),
         Vec::new()
     );
+    // git was not read since the daemon started: its report would miss what it did.
+    tree.unread = true;
+    let early = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
+    assert_eq!(early, Vec::new());
+    tree.unread = false;
     let found = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].parent.as_deref(), Some("lead"));

@@ -25,7 +25,7 @@ expression: shown
 │ Edit:                    │┃     ╰──────────────────────────╯      ┊ ┏━ web-ch… ━ ◉ permission ━┓ ┃
 │ src/cart/CartPage.tsx    │┃                                       •┈┃ Edit: src/cart/CartPage… ┃ ┃
 │ Its hooks do not reach   │┃                                         ┃ +96 −4 ↑1            22% ┃ ┃
-│ volee: they post to port │┃                                         ┗━ + zoom · o detail ━━━━━━┛ ┃
+│ volee: they post to port │┃                                         ┗━ + zoom · M answer ━━━━━━┛ ┃
 │ 52116, the daemon        │┃                                                                      ┃
 │ listens on 52200.        │┃                                                                      ┃
 │ Run volee agents setup:  │┃                                                                      ┃

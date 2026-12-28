@@ -3,6 +3,7 @@
 //! worktree to be removed by the rule of closing a mission.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use volee_core::AgentState;
@@ -111,6 +112,19 @@ fn waits(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
     Some(said.to_owned())
 }
 
+/// What it would like the person's opinion on, in words (ADR 0072). The answer goes
+/// to it, and would start it again.
+fn asks_an_opinion(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
+    let mut open = snapshot.opinions.iter();
+    let one = open.find(|one| one.session_id.as_ref() == Some(&agent.session_id))?;
+    let about = one.about.as_ref();
+    let about = about.map_or_else(String::new, |about| format!(" about `{about}`"));
+    Some(format!(
+        "it asked for an opinion{about} that the person did not give yet. They answer it or set it \
+         aside (`x` in Messages), or it takes it back (`volee feedback --over`)"
+    ))
+}
+
 /// Why the session must not be ended now, from what the interfaces show.
 fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
     let state = agent.state.as_ref();
@@ -214,7 +228,23 @@ pub(crate) async fn release(
     peer: Option<u32>,
     params: ReleaseParams,
 ) -> Result<Release, DaemonError> {
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    // Judged on the states of now until its session is ended. After, only on what
+    // git says of its worktree right there: refused for a slow reading, it would
+    // stay half released.
+    let (caller, snapshot) = match params.step {
+        ReleaseStep::Check | ReleaseStep::Ends => {
+            match crate::acts::caller_now(shared, peer, params.by.clone()).await {
+                Ok(now) => now,
+                Err(why) => {
+                    return Ok(Release {
+                        message: format!("it is not released, nothing was ended: {why}"),
+                        ..Release::default()
+                    });
+                }
+            }
+        }
+        _ => crate::acts::caller_of(shared, peer, params.by.clone()).await,
+    };
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
@@ -368,7 +398,8 @@ async fn holds(
         return Ok(Some(why));
     }
     let there = agent.filter(|_| step != ReleaseStep::Done);
-    if let Some(why) = there.and_then(|agent| waits(snapshot, agent)) {
+    let held = |agent| waits(snapshot, agent).or_else(|| asks_an_opinion(snapshot, agent));
+    if let Some(why) = there.and_then(held) {
         return Ok(Some(why));
     }
     let running = there.filter(|agent| agent.alive);
@@ -405,7 +436,52 @@ async fn holds(
         return Ok(None);
     };
     let taken = taken_by.is_some();
-    blocking(move || undelivered(&GitCli::new(), &seat, taken).err()).await
+    // One that ended is listed where it was launched: only a running one says where it is.
+    let works_in = running.map(|agent| agent.cwd.clone());
+    let (store, id) = (crate::ui::launch_store(shared)?, record.id.clone());
+    let why = blocking(move || {
+        let git = GitCli::new();
+        if let Err(why) = undelivered(&git, &seat, taken) {
+            return Ok(Some(why));
+        }
+        let Some(folder) = works_in else {
+            return Ok(None);
+        };
+        let launches = store.open()?;
+        let others = launches.iter().filter(|launch| launch.id != id);
+        let others: Vec<&Seat> = others.filter_map(|launch| launch.seat.as_ref()).collect();
+        Ok(elsewhere(&git, &seat, &others, &folder))
+    });
+    why.await?.map_err(DaemonError::Unavailable)
+}
+
+/// Whether `folder` is a worktree beside a main checkout, which has its `.git` in it. A
+/// submodule is none: git says in the worktree that has it when something changed there.
+fn is_worktree(folder: &Path) -> bool {
+    let link = std::fs::read_to_string(folder.join(".git")).unwrap_or_default();
+    let to = link.trim().strip_prefix("gitdir: ").map(Path::new);
+    let of = to.and_then(Path::parent).and_then(Path::file_name);
+    of.is_some_and(|name| name == "worktrees")
+}
+
+/// Why what it did would be lost, when it works in `folder` and not in its own. The
+/// main checkout is the person's, and the place of one of the `others` is that agent's:
+/// what is there is not its work, and going to look there keeps nobody.
+fn elsewhere(git: &GitCli, seat: &Seat, others: &[&Seat], folder: &Path) -> Option<String> {
+    let there = crate::agents_view::git_root(folder)?;
+    let is = |place: &Path| crate::acts::same(&there, place);
+    let is_taken = |other: &&Seat| is(&other.folder) || is(&other.mission_folder);
+    let is_its_place = is(&seat.folder) || is(&seat.mission_folder);
+    if is_its_place || !is_worktree(&there) || others.iter().any(is_taken) {
+        return None;
+    }
+    let seat = Seat {
+        folder: there.clone(),
+        own: true,
+        ..seat.clone()
+    };
+    let why = undelivered(git, &seat, false).err()?;
+    Some(format!("it works in {}: {why}", there.display()))
 }
 
 /// The session and the name of the agent that asks; `None`: the person.
@@ -555,6 +631,94 @@ mod tests {
                 .unwrap()
                 .contains("nobody answered")
         );
+    }
+
+    /// Its launch names one folder, and its session may work in another one.
+    #[test]
+    fn what_a_worker_did_is_looked_for_where_it_works() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let run = |folder: &Path, args: &[&str]| {
+            let git = std::process::Command::new("git")
+                .arg("-C")
+                .arg(folder)
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(git.status.success(), "{args:?}: {git:?}");
+        };
+        let repo = root.join("shop");
+        std::fs::create_dir(&repo).unwrap();
+        run(&repo, &["init", "-q", "-b", "main"]);
+        run(&repo, &["commit", "-q", "--allow-empty", "-m", "first"]);
+        let (own, other) = (root.join("own"), root.join("other"));
+        for (folder, branch) in [(&own, "mission/cart"), (&other, "other")] {
+            let folder = folder.to_str().unwrap();
+            run(&repo, &["worktree", "add", "-q", "-b", branch, folder]);
+        }
+        let seat = Seat {
+            branch: "mission/cart".to_owned(),
+            folder: own.clone(),
+            ..Seat::default()
+        };
+        let git = GitCli::new();
+        let at = |folder: &Path| elsewhere(&git, &seat, &[], folder);
+        assert_eq!(undelivered(&git, &seat, false), Ok(()));
+        std::fs::create_dir(own.join("src")).unwrap();
+        // What the person left in the main checkout is theirs.
+        std::fs::write(repo.join("draft.rs"), "1\n").unwrap();
+        for folder in [&own, &own.join("src"), &other, &repo, &root] {
+            assert_eq!(at(folder), None, "{}", folder.display());
+        }
+        // A submodule has its `.git` elsewhere too, and no branch of a mission.
+        let module = own.join("module");
+        std::fs::create_dir(&module).unwrap();
+        std::fs::write(module.join(".git"), "gitdir: ../../.git/modules/module\n").unwrap();
+        assert!(is_worktree(&other) && !is_worktree(&module) && !is_worktree(&repo));
+        assert_eq!(at(&module), None);
+        std::fs::remove_dir_all(&module).unwrap();
+        std::fs::write(other.join("new.rs"), "1\n").unwrap();
+        // Nor is the work of another agent, in whose place it went to look.
+        let theirs = Seat {
+            folder: other.clone(),
+            ..seat.clone()
+        };
+        assert_eq!(elsewhere(&git, &seat, &[&theirs], &other), None);
+        let why = at(&other).unwrap();
+        assert!(why.contains("other: not committed"), "{why}");
+        run(&other, &["add", "."]);
+        run(&other, &["commit", "-q", "-m", "new"]);
+        let why = at(&other).unwrap();
+        assert!(why.contains("not in mission/cart"), "{why}");
+        run(&own, &["merge", "-q", "other"]);
+        assert_eq!(at(&other), None);
+    }
+
+    /// Running or not: the answer would start it again.
+    #[test]
+    fn an_opinion_that_was_asked_for_holds_its_agent_back() {
+        let card = |about: Option<&str>| {
+            let card = serde_json::json!({
+                "id": 1, "session_id": "api", "asked_by": "api", "text": "Good?", "since": 1,
+                "about": about
+            });
+            serde_json::from_value(card).unwrap()
+        };
+        let agent = |session: &str| UiAgent {
+            session_id: session.to_owned(),
+            ..UiAgent::default()
+        };
+        let mut snapshot = Snapshot {
+            opinions: vec![card(None)],
+            ..Snapshot::default()
+        };
+        assert_eq!(asks_an_opinion(&snapshot, &agent("web")), None);
+        let why = asks_an_opinion(&snapshot, &agent("api")).unwrap();
+        assert!(why.contains("asked for an opinion that"), "{why}");
+        snapshot.opinions = vec![card(Some("home"))];
+        let why = asks_an_opinion(&snapshot, &agent("api")).unwrap();
+        assert!(why.contains("about `home`"), "{why}");
     }
 
     fn waits_of(agent: &UiAgent) -> Option<String> {

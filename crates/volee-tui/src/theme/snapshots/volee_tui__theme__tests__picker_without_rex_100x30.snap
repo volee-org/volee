@@ -17,7 +17,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ○ try-ratatui     ║    Gruvbox Dark                                      ║r… ━ ◉ permission ━┓ ┃
 │                     ║    Gruvbox Light                                     ║pytest             ┃ ┃
 │                     ║    Nord                                              ║orders -q          ┃ ┃
-╰─ ? keys ────────────║    Dracula                                           ║m · o answer ━━━━━━┛ ┃
+╰─ ? keys ────────────║    Dracula                                           ║m · M answer ━━━━━━┛ ┃
 ╭─ api-orders ────────║    Rex themes · Rex.app not found                    ║api ── ✓ finished ─╮ ┃
 │ ◉ permission · 12 mi║                                                      ║ ↑1            38% │ ┃
 │ Bash  pytest        ║  b  background: the terminal's · b if the text is    ║nts the orders en… │ ┃

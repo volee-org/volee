@@ -299,13 +299,16 @@ impl Kept {
     }
 
     /// What `session` waits for, whatever it does now. `above` is the name of
-    /// the agent above it.
+    /// the agent above it. `asked` is when it last asked for an opinion: in that
+    /// turn it said what it would like of the person, and that it goes on without
+    /// (ADR 0072), so its words are no guess to make.
     fn wait(
         &self,
         session: &str,
         has_parent: bool,
         above: Option<&str>,
         digest: &Digest,
+        asked: Option<i64>,
     ) -> Option<WaitsForPerson> {
         // The person spoke, or a turn the one above started since has ended
         // and it did not say it again.
@@ -321,6 +324,9 @@ impl Kept {
         });
         let deduced = || {
             let said = digest.waits.as_ref()?;
+            if asked.is_some_and(|asked| asked >= digest.turn_began()) {
+                return None;
+            }
             said.counts(has_parent).then(|| WaitsForPerson {
                 since: said.at,
                 why: said.why.clone(),
@@ -366,6 +372,8 @@ pub(crate) struct Scene<'a> {
     pub(crate) started: &'a dyn Fn(&str) -> Option<i64>,
     /// The message left with a key.
     pub(crate) letter: &'a dyn Fn(&str) -> Option<Letter>,
+    /// When a session last asked for an opinion, whatever became of it.
+    pub(crate) asked: &'a dyn Fn(&str) -> Option<i64>,
     pub(crate) now: i64,
 }
 
@@ -449,7 +457,13 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
         } else if rests(agent) && !answered(agent) {
             let above = agent.parent.as_ref();
             let name = above.and_then(|id| names.get(id)).map(String::as_str);
-            agent.waits_for_person = scene.kept.wait(session, above.is_some(), name, &digest);
+            agent.waits_for_person = (scene.kept).wait(
+                session,
+                above.is_some(),
+                name,
+                &digest,
+                (scene.asked)(session),
+            );
         }
     }
     lapsed.sort_by_key(|question| question.card.created_at);

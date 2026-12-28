@@ -369,7 +369,19 @@ impl App {
             Some(agent) => self.title(agent),
             None => honest(&card.asked_by),
         };
-        let (ask, why) = split_ask(&honest(&card.text));
+        let (ask, mut why) = split_ask(&honest(&card.text));
+        if let Some(lost) = &card.lost {
+            // Without the words of an answer, it was a message to its agent.
+            let what = match &card.typed {
+                Some(_) => "answer",
+                None => "message",
+            };
+            if !why.is_empty() {
+                why.push('\n');
+            }
+            let lost = honest(&lost.why);
+            why.extend(["Your ", what, " did not arrive: ", &lost]);
+        }
         let about = card.about.as_deref().map(honest);
         let answers = card.answers.iter().enumerate();
         Item {
@@ -628,7 +640,7 @@ impl App {
         item.choices = vec![
             choice(
                 "Merge it",
-                format!("Its commits go into {base}. You confirm it on the next screen."),
+                format!("Its work opens first: there, m asks, then merges into {base}."),
                 Go::Merge,
             ),
             choice(

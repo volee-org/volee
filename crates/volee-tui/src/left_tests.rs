@@ -251,6 +251,15 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     let tree = crate::tree::rows(&app);
     let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
     assert_eq!(ids, ["boss", LEFT]);
+    // A filter that keeps the worker alone still shows it, with who is above it.
+    let name = worker(&mut app.snapshot).name.clone().unwrap();
+    app.filter = crate::sift::Filter::Word(name);
+    app.selected = Some(LEFT.to_owned());
+    let tree = crate::tree::rows(&app);
+    let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
+    assert_eq!(ids, ["boss", LEFT]);
+    assert_eq!(crate::tree::elsewhere(&app), 0);
+    app.filter = crate::sift::Filter::default();
     app.selected = Some("try-ratatui".to_owned());
     assert_eq!(all(&app).last().unwrap(), "CLOSED+2");
     assert!(

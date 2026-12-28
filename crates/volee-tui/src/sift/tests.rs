@@ -55,7 +55,26 @@ fn opinion(session: &str) -> FeedbackCard {
         answers: Vec::new(),
         about: Some("The wording".to_owned()),
         since: minutes(3),
+        lost: None,
+        typed: None,
     }
+}
+
+/// The daemon says who would like an opinion, and who no longer does.
+#[test]
+fn a_snapshot_says_whose_opinion_is_wanted() {
+    let mut app = app();
+    let mut snapshot = app.snapshot.clone();
+    snapshot.opinions = vec![opinion("try-ratatui")];
+    app.take(snapshot.clone());
+    let of = |app: &App| {
+        let agent = app.agent("try-ratatui").unwrap();
+        app.opinion_of(agent).map(|card| card.id)
+    };
+    assert_eq!(of(&app), Some(1));
+    snapshot.opinions.clear();
+    app.take(snapshot);
+    assert_eq!(of(&app), None);
 }
 
 #[test]
@@ -97,6 +116,44 @@ fn a_filter_keeps_the_parents_of_what_it_shows_in_both_shapes() {
             let text = screen(&mut app, width, height);
             assert!(text.contains("api-orders"), "{shape:?} {width}\n{text}");
         }
+    }
+}
+
+/// A worker of a mission has no line of its own in the rail: without who is above
+/// it, a filter that shows it would leave the rail empty beside the tree.
+#[test]
+fn a_filter_on_a_worker_keeps_its_lead_and_its_mission_in_the_rail() {
+    let size = (200, 56);
+    let mut app = app();
+    app.sift(Filter::from("web-checkout"));
+    assert_eq!(shown(&app), ["web-checkout"]);
+    let ids = |app: &App, section| -> Vec<String> {
+        let agents = app.section(section).into_iter();
+        agents.map(|a| a.session_id.clone()).collect()
+    };
+    assert_eq!(ids(&app, Section::Leads), ["lead-shop"]);
+    assert_eq!(ids(&app, Section::Missions), ["checkout"]);
+    assert_eq!(ids(&app, Section::Own), [""; 0]);
+
+    // The arrows go through the same ones.
+    app.zone = crate::app::Zone::Rail;
+    app.selected = Some("lead-shop".to_owned());
+    let text = screen(&mut app, size.0, size.1);
+    assert!(text.contains("▾ LEADS"), "{text}");
+    press(&mut app, "↓");
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+    screen(&mut app, size.0, size.1);
+    app.take(app.snapshot.clone());
+    assert_eq!(app.selected.as_deref(), Some("checkout"), "it is let there");
+
+    // Folded, a section counts the lines it has once unfolded.
+    for section in [Section::Leads, Section::Missions] {
+        let lines = ids(&app, section).len();
+        app.folded.insert(section);
+        let text = screen(&mut app, size.0, size.1);
+        let head = format!("▸ {} {lines}", section.title());
+        assert!(text.contains(&head), "{head}\n{text}");
+        app.folded.remove(&section);
     }
 }
 
@@ -225,6 +282,50 @@ fn a_filter_shows_in_the_tree_all_that_it_shows_in_the_list() {
             assert!(text.contains("nightly-deps"), "{text}");
             assert!(text.contains("web-checkout"), "{text}");
             assert!(!text.contains("v lists all"), "{text}");
+        }
+    }
+}
+
+/// What a filter is called finds it: a word no name has does not empty the screen
+/// while a choice of the list has it.
+#[test]
+fn a_word_no_name_has_goes_to_the_choice_that_has_it() {
+    let mut app = app();
+    app.opinions = vec![opinion("web-checkout")];
+    for (word, filter) in [("waits", Filter::Waits), ("opin", Filter::Opinion)] {
+        press(&mut app, &format!("/{word}"));
+        assert_eq!(app.filter, filter);
+        assert_ne!(shown(&app), [""; 0]);
+        app.sift_key(KeyCode::Backspace);
+        assert_eq!(app.filter, filter, "{word}");
+        press(&mut app, "↵");
+        assert_eq!(app.filter, filter);
+        press(&mut app, "⎋");
+        assert_eq!(app.filter, Filter::All);
+    }
+    // A word a name has stays a word, and so does one that nothing has.
+    for word in ["web", "nowhere"] {
+        press(&mut app, &format!("/{word}↵"));
+        assert_eq!(app.filter, Filter::from(word));
+        press(&mut app, "⎋");
+    }
+}
+
+#[test]
+fn a_filter_that_shows_nobody_says_how_to_leave_it() {
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = app();
+            app.put_shape(shape);
+            app.sift(Filter::from("no such name"));
+            let text = screen(&mut app, width, height);
+            for said in ["The filter shows nobody.", "esc shows everybody"] {
+                assert!(text.contains(said), "{width} {shape:?}\n{text}");
+            }
+            press(&mut app, "⎋");
+            assert_eq!(app.filter, Filter::All);
+            let text = screen(&mut app, width, height);
+            assert!(!text.contains("shows nobody"), "{width} {shape:?}\n{text}");
         }
     }
 }

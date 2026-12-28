@@ -4,11 +4,12 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you                                                                                                                                                 1 at work · 1 mission
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
-│   ◆ lead                     ○ │┃                                ┃ ○ idle · 4 min                                                                                   ┃                                ┃
-│                                │┃                                ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃                                ┃
-│ ▾ MISSIONS ─────────────────── │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
-│▸  ◆ cart                     ○ │┃                                ┃ knows the currency.                                                                              ┃                                ┃
+│ ▾ LEADS ────────────────────── │┃  No action yet · a asks for one                                                                                                                                    ┃
+│   ◆ lead                     ○ │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
+│                                │┃                                ┃ ○ idle · 4 min                                                                                   ┃                                ┃
+│ ▾ MISSIONS ─────────────────── │┃                                ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃                                ┃
+│▸  ◆ cart                     ○ │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
+│                                │┃                                ┃ knows the currency.                                                                              ┃                                ┃
 │                                │┃                                ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                ┃
 │                                │┃                                                                                  │                                                                                 ┃
 │                                │┃                                            ╭─ cart-api ───────────────────────────────────────────────────────────────╮                                            ┃
@@ -20,7 +21,6 @@ expression: shown
 │                                │┃                                            │ 11 commits delivered to the mission, 2 not delivered yet.                │                                            ┃
 │                                │┃                                            │ ◇ subagent: reads the page of the orders                           2 min │                                            ┃
 │                                │┃                                            ╰──────────────────────────────────────────────────────────────────────────╯                                            ┃
-│                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃

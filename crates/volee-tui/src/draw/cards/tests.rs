@@ -398,10 +398,10 @@ fn a_window_leaves_the_tree_where_the_wheel_put_it_and_an_arrow_does_not() {
     assert!(card(&app, "lead").is_none());
     for opens in ['M', 'J', 'W', '?', ' '] {
         key(&mut app, KeyCode::Char(opens));
-        assert!(!app.bare(), "{opens}");
+        assert!(!app.nothing_over(), "{opens}");
         draws(&mut app, size);
         key(&mut app, KeyCode::Esc);
-        assert!(app.bare(), "{opens}");
+        assert!(app.nothing_over(), "{opens}");
         assert_eq!(draws(&mut app, size), there, "{opens}");
         assert_eq!(app.selected.as_deref(), Some("lead"), "{opens}");
     }
@@ -425,7 +425,7 @@ fn a_letter_keeps_no_mission_open_and_a_question_does() {
         reduced.map(|slot| slot.id.to_owned()).collect::<Vec<_>>()
     };
     let before = rests(&machine);
-    assert!(!before.is_empty());
+    assert_ne!(before, Vec::<String>::new());
     for agent in &mut machine.agents {
         agent.letter = Some(Letter {
             session_id: agent.session_id.clone(),
@@ -434,9 +434,14 @@ fn a_letter_keeps_no_mission_open_and_a_question_does() {
         });
     }
     assert_eq!(rests(&machine), before);
-    // What volee asks the person about one of its agents does, though the agent
-    // itself waits for nothing.
+    // An opinion one of its agents would like is for the person to read.
     let hand = format!("hand-{}-0", &before[0][6..]);
+    machine.opinions = vec![opinion(1, &hand, TOTAL)];
+    assert!(!rests(&machine).contains(&before[0]));
+    machine.opinions.clear();
+    assert_eq!(rests(&machine), before);
+    // What volee asks the person about one of its agents does too, though the agent
+    // itself waits for nothing.
     let mut card = asks(&hand, "Change its model?");
     card.id = format!("{}1", volee_proto::tune::CARD_PREFIX);
     machine.decisions = vec![card];
@@ -501,6 +506,136 @@ fn a_mission_keeps_its_side_when_others_come_and_go() {
 }
 
 /// A question of `session` that volee holds.
+fn opinion(id: i64, session: &str, text: &str) -> FeedbackCard {
+    FeedbackCard {
+        id,
+        session_id: Some(session.to_owned()),
+        asked_by: session.to_owned(),
+        text: text.to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: minutes(1),
+        lost: None,
+        typed: None,
+    }
+}
+
+/// How the card of `hand-00-0` shows it: the mark, its line, and whether the frame
+/// is yellow; then what the frame says of its state.
+fn seen_on_the_card(app: &mut App) -> (bool, bool, bool, bool) {
+    let buffer = draws(app, (200, 56));
+    let at = card(app, "hand-00-0").unwrap();
+    let rows: Vec<String> = (at.y..at.bottom()).map(|y| row(&buffer, at, y)).collect();
+    let line = |row: &String| row.contains("◐ Is the total");
+    (
+        rows[0].contains('◐'),
+        rows[1..].iter().any(line),
+        buffer[(at.x, at.y)].fg == Color::from(theme::YELLOW),
+        rows[0].contains("working"),
+    )
+}
+
+const TOTAL: &str = "Is the total easier to find at the top?";
+
+/// It is read in what the daemon says, and it is beside the state (ADR 0072).
+#[test]
+fn an_opinion_given_is_no_longer_on_the_card() {
+    let mut machine = busy(3);
+    let mut app = on("lead", machine.clone());
+    assert_eq!(seen_on_the_card(&mut app), (false, false, false, true));
+    machine.opinions = vec![opinion(1, "hand-00-0", TOTAL)];
+    app.take(machine.clone());
+    assert_eq!(seen_on_the_card(&mut app), (true, true, true, true));
+    // The answer is a letter that may still be on its way: the mark is gone.
+    machine.opinions.clear();
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    hand.unwrap().letter = Some(Letter {
+        session_id: "hand-00-0".to_owned(),
+        text: "Yes, keep it there.".to_owned(),
+        ..Letter::default()
+    });
+    app.take(machine);
+    assert_eq!(seen_on_the_card(&mut app), (false, false, false, true));
+}
+
+#[test]
+fn an_opinion_withdrawn_is_no_longer_on_the_card() {
+    let mut machine = busy(3);
+    machine.opinions = vec![
+        opinion(1, "hand-00-0", "Which of the two names is clearer?"),
+        opinion(2, "hand-00-0", TOTAL),
+    ];
+    let mut app = on("lead", machine.clone());
+    // The oldest one is said; without it, the other one is.
+    assert_eq!(seen_on_the_card(&mut app), (true, false, true, true));
+    machine.opinions.remove(0);
+    app.take(machine.clone());
+    assert_eq!(seen_on_the_card(&mut app), (true, true, true, true));
+    machine.opinions.clear();
+    app.take(machine);
+    assert_eq!(seen_on_the_card(&mut app), (false, false, false, true));
+}
+
+/// Out of sight, who waits is counted first, then who would like an opinion.
+#[test]
+fn an_opinion_out_of_sight_is_counted_after_who_waits() {
+    let gone = |waits, opinions| Gone {
+        agents: 4,
+        waits,
+        opinions,
+    };
+    let says = |waits, opinions, room| {
+        let gone = gone(waits, opinions);
+        let color = gone.style().fg;
+        (gone.words("▾", room).unwrap(), color)
+    };
+    let red = Some(Color::from(theme::RED));
+    let yellow = Some(Color::from(theme::YELLOW));
+    let (both, color) = says(1, 2, u16::MAX);
+    assert!(
+        both.starts_with(" ▾ 4 more · ") && both.ends_with(" · ◐ 2 "),
+        "{both}"
+    );
+    assert_eq!(color, red);
+    assert_eq!(
+        says(0, 1, u16::MAX),
+        (" ▾ 4 more · ◐ 1 ".to_owned(), yellow)
+    );
+    assert_eq!(says(0, 1, 11).0, " ▾ 4 · ◐ 1 ");
+    assert_eq!(says(0, 1, 6).0, " ▾ 4 ");
+}
+
+/// Closer and farther than the cards too.
+#[test]
+fn an_opinion_is_said_in_the_zoom_and_on_the_overview() {
+    let mut machine = busy(3);
+    machine.opinions = vec![opinion(1, "hand-00-0", TOTAL)];
+    for closer in [true, false] {
+        for asked in [true, false] {
+            let mut machine = machine.clone();
+            if !asked {
+                machine.opinions.clear();
+            }
+            let mut app = on("hand-00-0", machine);
+            draws(&mut app, (200, 56));
+            key(&mut app, KeyCode::Char(if closer { '+' } else { '-' }));
+            let buffer = draws(&mut app, (200, 56));
+            let tree = app.zoom.area;
+            let shown: Vec<String> = (tree.y..tree.bottom())
+                .map(|y| row(&buffer, tree, y))
+                .collect();
+            let said = shown
+                .iter()
+                .any(|row| row.contains('◐') && (closer || row.contains("hand-00-0")));
+            assert_eq!(said, asked, "{closer} {shown:#?}");
+        }
+    }
+}
+
 fn asks(session: &str, question: &str) -> DecisionCard {
     DecisionCard {
         id: "d1".to_owned(),
@@ -588,16 +723,7 @@ fn a_card_says_the_most_useful_at_every_height() {
     }
     machine.decisions = vec![asks(&id, "Which currency do the refunds use?")];
     let mut app = on("lead", machine);
-    app.opinions = vec![FeedbackCard {
-        id: 1,
-        session_id: Some(id.clone()),
-        asked_by: id.clone(),
-        text: "Which of the two names is clearer?".to_owned(),
-        look: None,
-        answers: Vec::new(),
-        about: None,
-        since: minutes(1),
-    }];
+    app.opinions = vec![opinion(1, &id, "Which of the two names is clearer?")];
     draws(&mut app, (200, 56));
     let (width, height) = app.room();
     let cards = app.trunk(width, height);
@@ -1147,16 +1273,8 @@ fn one_scene_with_the_gray_frames_and_without() {
     let mut app = on("shop-lead", afternoon());
     "catppuccin-mocha".clone_into(&mut app.look.theme);
     app.look.background = theme::Background::Theme;
-    app.opinions = vec![FeedbackCard {
-        id: 1,
-        session_id: Some("cart-layout".to_owned()),
-        asked_by: "cart-layout".to_owned(),
-        text: "Is the total easier to find at the top?".to_owned(),
-        look: None,
-        answers: Vec::new(),
-        about: None,
-        since: minutes(2),
-    }];
+    let words = "Is the total easier to find at the top?";
+    app.opinions = vec![opinion(1, "cart-layout", words)];
     let mut buffer = draws(&mut app, (200, 56));
     print("with-the-rule", &buffer);
     let gray = Color::from(theme::FAINT);

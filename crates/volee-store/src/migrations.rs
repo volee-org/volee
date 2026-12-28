@@ -263,6 +263,11 @@ const MIGRATIONS: &[&str] = &[
         WHERE answer IS NOT NULL;
     CREATE INDEX questions_open ON questions (blocks, id) WHERE ended IS NULL;
     ",
+    // 17: the message of the person that answers an opinion, or is taken for one.
+    "
+    ALTER TABLE questions ADD COLUMN letter INTEGER;
+    CREATE INDEX questions_letter ON questions (letter) WHERE letter IS NOT NULL;
+    ",
 ];
 
 /// The newest schema version this build understands.

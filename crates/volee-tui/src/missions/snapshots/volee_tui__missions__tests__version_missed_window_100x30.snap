@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+ VOLEE   ✓ 2 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃  volee 0.25.1 · Fixes after 0.25.0            opened by lead, 03:00  ┃
+│   ◆ lead               ○ │┃  mission/volee-0.25.1  Not published yet.              volee → main  ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃    ✓ 1  A triple click copies the word         asked by lead, 03:00  ┃
+│   ◆ checkout-slow      ● │┃         Fixed, with a test.                                          ┃
+│▸  ◆ volee 0.25.1       ○ │┃    ✓ 2  The tree jumps when a mission closes   asked by lead, 03:53  ┃
+│   ◆ login-times 3 next ○ │┃         Fixed, with a test.                                          ┃
+│  ╔═ volee 0.25.1 ═════════════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│  ║  ▸ number 0.25.1                                                                           ║  ┃
+│  ║  The release of 0.25.1 started: its list is closed. volee fix opens the next version.      ║  ┃
+│  ║                                                                                            ║  ┃
+╰─ ║    release again 0.25.1                                                                    ║  ┃
+╭─ ║  It asks you to confirm first.                                                             ║  ┃
+│ ✓║                                                                                            ║  ┃
+│ ✓║  ↓ release   esc cancel                                                                    ║  ┃
+│ b║                                                                                            ║  ┃
+│ F╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ Mission: Fixes after     │┃                                                                      ┃
+│ 0.25.0                   │┃                                                                      ┃
+│ 3 done                   │┃                                                                      ┃
+│ repo     volee           │┃                                                                      ┃
+│ branch   mission/volee-… │┃                                                                      ┃
+│ changes  +84 −12 ↑2      │┃  volee 0.25.1: its release was not received: its session ended       ┃
+│ mission  volee-0.25.1    │┃  V    Release it again...     then ↓: it asks you first              ┃
+│ role     mission         │┃  ↵ view the agent   w write to it   esc back                         ┃
+╰ M read  ↵ open  d diff ──╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ VERSION   ↓ release   esc back

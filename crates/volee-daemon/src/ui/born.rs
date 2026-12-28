@@ -1,18 +1,24 @@
-//! Whether a session was born of a launch: the start of an id names one only when
-//! a single session has it, and that session began since. In doubt it stays apart,
-//! and the person says what it is.
+//! Whether a session was born of a launch. The start of an id the person's client gave
+//! names one only when a single session has it, and that session began since. What an
+//! agent, or a program volee cannot tell, said of it needs one proof more: a hook of
+//! that launch that ran under the program of the session (ADR 0059). In doubt it stays
+//! apart, and the person says what it is.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::PoisonError;
+use std::sync::{MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use volee_mux::programs::{Program, ReadAgent};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::UiAgent;
 use volee_store::Store;
 
 use super::{NO_RECORDS, Sources, roles};
 use crate::delegation::Past;
+use crate::follow::Ways;
+use crate::launches::waits_for_a_hook;
+use crate::missions::has_settings_of;
 use crate::transcript;
 
 /// What was found of the sessions a launch may have started.
@@ -42,7 +48,55 @@ struct Signs {
 }
 
 /// How long what could not be read is left alone.
-const AGAIN: Duration = Duration::from_secs(30);
+pub(super) const AGAIN: Duration = Duration::from_secs(30);
+
+/// How long a program no listed session runs in is remembered. Claude Code lists a
+/// session after its first hooks.
+const UNLISTED: Duration = Duration::from_secs(120);
+
+/// How long a program that was read is known to be there. Older, it is read again
+/// before it proves anything: another one may have its number by then.
+const FRESH: Duration = Duration::from_secs(10);
+
+/// How many programs are remembered for one launch: with two, nothing is proven.
+const MOST: usize = 8;
+
+/// An AI that ran a hook of a launch.
+#[derive(Clone, Debug)]
+struct Came {
+    program: Program,
+    /// When its last hook ran.
+    at: Instant,
+    /// When it was last read among the programs that run.
+    read: Instant,
+    /// It would prove its session, once it is read again.
+    asks: bool,
+    /// When to read it again, after the programs could not be read.
+    later: Option<Instant>,
+}
+
+/// What came of reading programs again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Read {
+    /// Whether one of them is there, or is gone.
+    pub(super) known: bool,
+    /// Whether one could not be read: that is tried again after [`AGAIN`].
+    pub(super) unread: bool,
+}
+
+/// The programs that ran the hooks of one launch with no session yet.
+#[derive(Debug, Default)]
+struct Hooked {
+    came: Vec<Came>,
+    /// The sessions of two programs were listed: nothing tells which one it is, even
+    /// once one of them is gone.
+    several: bool,
+}
+
+/// What the hooks of each launch said. Nothing writes it down: after a restart of the
+/// daemon, the next hook says it again. Held for an instant only: a hook waits for it.
+#[derive(Debug, Default)]
+pub(super) struct Hooks(BTreeMap<String, Hooked>);
 
 /// The launches whose session is listed and not proven, with what was seen then, and
 /// when to look again at what could not be read.
@@ -89,7 +143,7 @@ impl Sources {
     }
 
     /// The sessions the person, or a lead, said something of.
-    fn linked(&self) -> BTreeSet<String> {
+    pub(super) fn linked(&self) -> BTreeSet<String> {
         let path = self.files.roles_file.as_deref();
         let file = path.map(roles::read).unwrap_or_default();
         file.roles.into_iter().map(|role| role.session_id).collect()
@@ -177,10 +231,209 @@ impl Sources {
         Ok(since && !found.taken && !found.several)
     }
 
+    fn hooks(&self) -> MutexGuard<'_, Hooks> {
+        self.hooks.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Notes that a hook of the launch `id` was run by the process `pid`, which says that
+    /// `parent` is above it. Whether that is new. The programs are read once for each:
+    /// not for a launch that has its session, which only a proven step moves (ADR 0063),
+    /// nor for a program that said it before.
+    pub(super) fn hook_came(
+        &self,
+        id: &str,
+        pid: u32,
+        parent: Option<u32>,
+        read: ReadAgent,
+    ) -> bool {
+        let launches = self.ask(crate::launches::open).unwrap_or_default();
+        let mut waiting = launches.iter().filter(|l| waits_for_a_hook(l));
+        if !waiting.any(|record| record.id == id) {
+            return false;
+        }
+        if let Some(hooked) = self.hooks().0.get_mut(id) {
+            let mut known = hooked.came.iter_mut();
+            if let Some(known) = known.find(|came| Some(came.program.pid) == parent) {
+                known.at = Instant::now();
+                return false;
+            }
+        }
+        // Before it is read: that much is sure of it.
+        let at = Instant::now();
+        // Tried twice while the hook waits: later, nothing says what ran it. Then its
+        // next hook does.
+        let program = match read(pid).or_else(|_| read(pid)) {
+            Ok(Some(program)) if !program.start.is_empty() => program,
+            Ok(_) => {
+                tracing::debug!(launch = id, pid, "no program of an AI runs this hook");
+                return false;
+            }
+            Err(why) => {
+                tracing::debug!(launch = id, pid, why, "cannot tell what runs this hook");
+                return false;
+            }
+        };
+        let mut hooks = self.hooks();
+        let hooked = hooks.0.entry(id.to_owned()).or_default();
+        if let Some(known) = hooked.came.iter_mut().find(|c| c.program.is(&program)) {
+            (known.at, known.read, known.later) = (at, at, None);
+            return false;
+        }
+        if hooked.came.len() >= MOST {
+            hooked.several = true;
+            return false;
+        }
+        hooked.came.push(Came {
+            program,
+            at,
+            read: at,
+            asks: false,
+            later: None,
+        });
+        true
+    }
+
+    /// Whether a hook said something of a launch that has no session yet.
+    pub(super) fn heard_a_hook(&self) -> bool {
+        !self.hooks().0.is_empty()
+    }
+
+    /// Whether a program is to be read again before it proves its session.
+    pub(super) fn asks_to_read(&self) -> bool {
+        let hooks = self.hooks();
+        let mut came = hooks.0.values().flat_map(|hooked| &hooked.came);
+        came.any(|came| came.asks)
+    }
+
+    /// Reads those programs again: this may take seconds, so nothing is held meanwhile.
+    /// One that is gone is forgotten until its next hook. When the programs could not be
+    /// read, nothing is known of it: it is read again later.
+    pub(super) fn read_again(&self, read: ReadAgent) -> Read {
+        let mut asked = Vec::new();
+        for (id, hooked) in &mut self.hooks().0 {
+            for came in hooked.came.iter_mut().filter(|came| came.asks) {
+                came.asks = false;
+                asked.push((id.clone(), came.program.clone()));
+            }
+        }
+        let mut done = Read::default();
+        for (id, program) in &asked {
+            let at = Instant::now();
+            let now = read(program.pid);
+            if let Some(hooked) = self.hooks().0.get_mut(id) {
+                hooked.came.retain_mut(|came| {
+                    if !came.program.is(program) {
+                        return true;
+                    }
+                    match &now {
+                        Ok(Some(now)) if now.is(program) => {
+                            (came.read, came.later) = (at, None);
+                            true
+                        }
+                        Ok(_) => false,
+                        Err(_) => {
+                            came.later = Some(Instant::now() + AGAIN);
+                            true
+                        }
+                    }
+                });
+            }
+            done.known |= now.is_ok();
+            done.unread |= now.is_err();
+        }
+        done
+    }
+
+    /// The listed session each launch may have by its hooks, with the program that ran
+    /// them: the only one that runs in such a program, called as the launch, and the one
+    /// its client said. It is judged as any other before it is given anything.
+    fn by_hook<'a>(
+        &self,
+        launches: &[LaunchRecord],
+        agents: &'a [UiAgent],
+        linked: &BTreeSet<String>,
+    ) -> BTreeMap<String, (&'a UiAgent, Came)> {
+        let mut found = BTreeMap::new();
+        if !self.heard_a_hook() {
+            return found;
+        }
+        let Ok(ways) = self.ask(|store| Ok(Ways::read(store))) else {
+            return found;
+        };
+        let waiting: Vec<&LaunchRecord> = launches.iter().filter(|l| waits_for_a_hook(l)).collect();
+        let mut hooks = self.hooks();
+        (hooks.0).retain(|id, _| waiting.iter().any(|record| record.id == *id));
+        for record in waiting {
+            let Some(hooked) = hooks.0.get_mut(&record.id) else {
+                continue;
+            };
+            let runs = |came: &Came| {
+                let its = |a: &&UiAgent| a.preparation.is_none() && a.pid == Some(came.program.pid);
+                agents.iter().filter(|a| a.alive).find(its)
+            };
+            hooked
+                .came
+                .retain(|came| runs(came).is_some() || came.at.elapsed() < UNLISTED);
+            // One that is something else already is never this one, and hides no other.
+            let is_known = |session: &str| {
+                linked.contains(session) || launches.iter().any(|l| l.is_of(session))
+            };
+            let listed: Vec<(&UiAgent, &Came)> = (hooked.came.iter())
+                .filter_map(|came| Some((runs(came)?, came)))
+                .filter(|(agent, _)| !is_known(&agent.session_id))
+                .collect();
+            hooked.several |= listed.len() > 1;
+            let [(agent, came)] = listed.as_slice() else {
+                continue;
+            };
+            // The id volee chose is for a tab, where the words of the program are its own.
+            let of_a_tab = record.as_said().session_id.as_ref() == Some(&record.id);
+            if !hooked.several
+                && agent.name.as_ref() == Some(&record.name)
+                && crate::launches::is_said(record, &ways, &agent.session_id)
+                && (!of_a_tab || has_settings_of(&came.program.command, &record.id))
+            {
+                found.insert(record.id.clone(), (*agent, (*came).clone()));
+            }
+        }
+        found
+    }
+
+    /// Asks for `program`, which ran a hook of the launch `id`, to be read again.
+    fn ask_to_read(&self, id: &str, program: &Program) {
+        if let Some(hooked) = self.hooks().0.get_mut(id) {
+            let its = hooked.came.iter_mut().filter(|c| c.program.is(program));
+            its.for_each(|came| came.asks = true);
+        }
+    }
+
+    /// Forgets what was said beside the tab of a launch, once that tab came: `agents` show
+    /// it, or volee heard of it. One volee cannot tell of is left as it is, and proves
+    /// nothing this time.
+    pub(super) fn tabs_came(&self, launches: &mut [LaunchRecord], agents: &[UiAgent]) {
+        let mut came = BTreeSet::new();
+        for record in launches.iter_mut().filter(|l| l.another_was_said()) {
+            let heard = self.heard(&record.id);
+            let is_listed = agents.iter().any(|a| a.session_id == record.id);
+            if is_listed || matches!(heard, Ok(Some(_))) {
+                came.insert(record.id.clone());
+            } else if heard.is_ok() {
+                continue;
+            }
+            record.said = None;
+        }
+        if came.is_empty() {
+            return;
+        }
+        if let Err(why) = self.ask(|store| crate::launches::tabs_came(store, &came)) {
+            tracing::warn!(why, "cannot write down that the tab of a launch came");
+        }
+    }
+
     /// The sessions of `agents` proven to be born of a launch that has the start of
-    /// their id, by launch. `linked` are those somebody said something of, and `started`
-    /// says when Claude Code started one. One in doubt is looked at again only when what
-    /// may prove it changed.
+    /// their id, or whose hooks they ran, by launch. `linked` are those somebody said
+    /// something of, and `started` says when Claude Code started one. One in doubt is
+    /// looked at again only when what may prove it changed.
     pub(super) fn proven(
         &self,
         launches: &[LaunchRecord],
@@ -191,11 +444,19 @@ impl Sources {
         let mut proven = BTreeMap::new();
         let mut doubts = self.doubts.lock().unwrap_or_else(PoisonError::into_inner);
         let mut before = std::mem::take(&mut doubts.seen);
+        let by_hook = self.by_hook(launches, agents, linked);
         for record in launches {
             let its = listed(record, agents);
-            // Two of them: neither is named.
-            let [agent] = its.as_slice() else {
-                continue;
+            let hooked = by_hook.get(&record.id);
+            let agent = match (hooked, its.as_slice()) {
+                (Some((agent, _)), _) | (None, [agent]) => *agent,
+                // Two of them: neither is named.
+                _ => continue,
+            };
+            // The whole id is judged as the start of one is.
+            let record = &LaunchRecord {
+                session_id: hooked.map(|(agent, _)| agent.session_id.clone()),
+                ..record.clone()
             };
             let session = agent.session_id.clone();
             let mut others = linked.clone();
@@ -225,14 +486,23 @@ impl Sources {
             {
                 doubts.looks += 1;
             }
-            match self.is_born_of(record, &signs) {
-                Ok(true) => {
+            match (self.is_born_of(record, &signs), hooked) {
+                (Ok(true), Some((_, came))) if came.read.elapsed() >= FRESH => {
+                    let later = came.later.filter(|later| Instant::now() < *later);
+                    if later.is_some() {
+                        doubts.seen.insert(record.id.clone(), (signs, later));
+                    } else {
+                        // Judged again right after.
+                        self.ask_to_read(&record.id, &came.program);
+                    }
+                }
+                (Ok(true), _) => {
                     proven.insert(record.id.clone(), signs.session);
                 }
-                Ok(false) => {
+                (Ok(false), _) => {
                     doubts.seen.insert(record.id.clone(), (signs, None));
                 }
-                Err(why) => {
+                (Err(why), _) => {
                     tracing::warn!(launch = record.id, why, "cannot prove its session");
                     let again = Instant::now() + AGAIN;
                     doubts.seen.insert(record.id.clone(), (signs, Some(again)));
@@ -259,6 +529,8 @@ mod tests {
     use volee_proto::ui::{Place, Snapshot, UiAgent};
 
     use super::*;
+    use crate::delegation::{Caller, is_under, may_answer};
+    use crate::launches::{from_client, told};
     use crate::ui::{Ui, UiFiles};
 
     const CAME: &str = "28ea197e-1111-4222-8333-444455556666";
@@ -277,7 +549,7 @@ mod tests {
             std::fs::write(project.join(format!("{session}.jsonl")), "{}\n").unwrap();
         }
         let store = Store::open_in_memory().unwrap();
-        crate::launches::told(&store, launch(None), None, opened).unwrap();
+        told(&store, launch(None), None, opened).unwrap();
         let files = UiFiles {
             projects: Some(projects),
             roles_file: Some(dir.path().join("roles.json")),
@@ -300,18 +572,27 @@ mod tests {
 
     fn says(ui: &Ui, short: &str) {
         let store = ui.sources.store().unwrap();
-        crate::launches::told(&store, launch(Some(short)), None, 2).unwrap();
+        told(&store, launch(Some(short)), None, 2).unwrap();
     }
 
     /// `session` as the interfaces show it, once listed.
     fn shown(ui: &Ui, session: &str, started: Option<i64>) -> UiAgent {
-        let card = AgentCard {
-            session_id: session.to_owned(),
-            name: Some("till".to_owned()),
+        let mut agents = seen(ui, &[(session, "till", None)], started)
+            .agents
+            .into_iter();
+        agents.find(|a| a.session_id == session).unwrap()
+    }
+
+    /// What the interfaces show with those sessions listed: their id, their name and
+    /// their process.
+    fn seen(ui: &Ui, listed: &[(&str, &str, Option<u32>)], started: Option<i64>) -> Snapshot {
+        let card = |(session, name, pid): &(&str, &str, Option<u32>)| AgentCard {
+            session_id: (*session).to_owned(),
+            name: Some((*name).to_owned()),
             background: true,
             handle: None,
             alive: true,
-            pid: None,
+            pid: *pid,
             cwd: "/work".into(),
             started_at: started.map(Timestamp::from_millis),
             state: AgentState::Idle,
@@ -324,12 +605,10 @@ mod tests {
             finished_work: false,
         };
         let view = AgentsView {
-            agents: vec![card],
+            agents: listed.iter().map(card).collect(),
             ..AgentsView::default()
         };
-        let now = (ui.sources).snapshot(&view, Vec::new(), Vec::new(), false, None);
-        let mut agents = now.agents.into_iter();
-        agents.find(|a| a.session_id == session).unwrap()
+        (ui.sources).snapshot(&view.into(), Vec::new(), Vec::new(), false, None)
     }
 
     fn is_apart(agent: &UiAgent) -> bool {
@@ -433,7 +712,7 @@ mod tests {
                 session_id: session.map(str::to_owned),
                 ..launch(short)
             };
-            crate::launches::told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
+            told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
         };
         let judged = || {
             let past = ui.sources.past(&launch(Some("28ea197e")), None).unwrap();
@@ -532,6 +811,423 @@ mod tests {
         assert!(is_its(&shown(&ui, CAME, Some(LATER))));
     }
 
+    // What an agent says of a session, and the hooks that prove it (ADR 0059).
+
+    /// The process of the agent that was launched, and one of somebody else.
+    const ITS: u32 = 5_000_010;
+    const THEIRS: u32 = 5_000_020;
+
+    /// A program started with the settings of the launch `till` alone, as in a tab.
+    fn with_settings(pid: u32) -> Result<Option<Program>, String> {
+        Ok(in_background(pid)?.map(|program| Program {
+            command: "claude --name till --settings /b/till-till.json".to_owned(),
+            ..program
+        }))
+    }
+
+    /// One in the background.
+    #[allow(clippy::unnecessary_wraps)] // What is asked of the machine.
+    fn in_background(pid: u32) -> Result<Option<Program>, String> {
+        Ok(Some(Program {
+            pid,
+            start: "1".to_owned(),
+            command: "claude bg-spare".to_owned(),
+            ..Program::default()
+        }))
+    }
+
+    /// The programs cannot be read.
+    fn unreadable(_: u32) -> Result<Option<Program>, String> {
+        Err("ps did not answer".to_owned())
+    }
+
+    /// Writes what the agent `boss` says of the session of the launch `till`.
+    fn an_agent_says(ui: &Ui, session: Option<&str>, short: Option<&str>) {
+        let mut said = LaunchRecord {
+            session_id: session.map(str::to_owned),
+            parent: Some("boss".to_owned()),
+            ..launch(short)
+        };
+        from_client(&mut said, false);
+        // Launched by the agent from the start.
+        let body = serde_json::to_string(&said).unwrap();
+        let store = ui.sources.store().unwrap();
+        store.put_launch("till", &body, LONG_AGO).unwrap();
+    }
+
+    fn find<'a>(now: &'a Snapshot, session: &str) -> &'a UiAgent {
+        let mut agents = now.agents.iter();
+        agents.find(|a| a.session_id == session).unwrap()
+    }
+
+    /// Nothing an agent has over those under it is had over `session`.
+    fn is_out_of_reach(ui: &Ui, now: &Snapshot, session: &str) {
+        let agent = find(now, session);
+        assert!(is_apart(agent), "{agent:?}");
+        // The close stops and tidies the agents of the mission only.
+        assert!(now.agents.iter().all(|a| a.mission.is_none()));
+        let boss = Caller::Agent("boss".to_owned());
+        assert!(!is_under(now, "boss", session, None));
+        // Its questions are for the person, even when they let the lead answer.
+        assert!(may_answer(now, &boss, session, true).is_err());
+        let launches = crate::launches::open(&ui.sources.store().unwrap()).unwrap();
+        // It is released, or its settings changed, by its launch only: it has none.
+        assert!(crate::trees::launch_of(&launches, now, session).is_none());
+        assert!(crate::letters::may_write(now, &boss, agent, "Stop").is_err());
+    }
+
+    #[test]
+    fn what_an_agent_says_of_a_session_gives_it_nothing() {
+        // The whole id, the start of it, and a launch that has the id of the session.
+        for said in [
+            (Some(CAME), None),
+            (None, Some("28ea197e")),
+            (Some("till"), None),
+        ] {
+            let (_dir, ui) = world(LONG_AGO, &[]);
+            link(&ui, "boss");
+            an_agent_says(&ui, said.0, said.1);
+            let session = said.0.unwrap_or(CAME);
+            for _ in 0..2 {
+                let listed = [("boss", "boss", None), (session, "till", Some(THEIRS))];
+                let now = seen(&ui, &listed, Some(LATER));
+                is_out_of_reach(&ui, &now, session);
+                assert_eq!(written(&ui), None, "{said:?}");
+            }
+            // The person says that it is this one.
+            let store = ui.sources.store().unwrap();
+            assert!(crate::launches::is_it(&store, "till", session).unwrap());
+        }
+    }
+
+    #[test]
+    fn the_hook_of_its_launch_proves_a_session_in_a_tab_and_in_the_background() {
+        let cases: [(&str, _, ReadAgent); 2] = [
+            ("till", (Some("till"), None), with_settings),
+            (CAME, (None, Some("28ea197e")), in_background),
+        ];
+        for (session, said, read) in cases {
+            let (_dir, ui) = world(LONG_AGO, &[]);
+            link(&ui, "boss");
+            an_agent_says(&ui, said.0, said.1);
+            // Its first hook comes before Claude Code lists it.
+            assert!(ui.sources.hook_came("till", ITS, None, read));
+            assert!(!ui.sources.hook_came("till", ITS, None, read), "said once");
+            seen(&ui, &[("boss", "boss", None)], Some(LATER));
+            assert_eq!(written(&ui), None);
+            let listed = [("boss", "boss", None), (session, "till", Some(ITS))];
+            let now = seen(&ui, &listed, Some(LATER));
+            assert!(is_its(find(&now, session)), "{:?}", now.agents);
+            assert_eq!(written(&ui).as_deref(), Some(session));
+            // What an agent has over those under it is there.
+            let boss = Caller::Agent("boss".to_owned());
+            assert!(is_under(&now, "boss", session, None));
+            assert!(may_answer(&now, &boss, session, true).is_ok());
+            // From then on a hook of that launch says nothing more, whoever runs it.
+            assert!(!ui.sources.hook_came("till", THEIRS, None, read));
+            let other = [(session, "till", Some(ITS)), (OTHER, "till", Some(THEIRS))];
+            let now = seen(&ui, &other, Some(LATER));
+            assert!(is_its(find(&now, session)) && is_apart(find(&now, OTHER)));
+            assert!(!ui.sources.heard_a_hook(), "nothing is kept of them");
+        }
+    }
+
+    #[test]
+    fn a_hook_proves_only_the_session_that_was_said_under_the_name_of_the_launch() {
+        // Nothing was said yet, then the start of the id.
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, None);
+        ui.sources.hook_came("till", ITS, None, in_background);
+        let till = [(CAME, "till", Some(ITS))];
+        assert!(is_apart(find(&seen(&ui, &till, Some(LATER)), CAME)));
+        let mut said = launch(Some("28ea197e"));
+        from_client(&mut said, false);
+        told(&ui.sources.store().unwrap(), said, None, 2).unwrap();
+        assert!(is_its(find(&seen(&ui, &till, Some(LATER)), CAME)));
+
+        // Another id, or another name: the session the person opened from the screen of
+        // the agent has its hook, and a name of its own.
+        for listed in [
+            ("38ea197e-1", "till", Some(ITS)),
+            (CAME, "28ea197e", Some(ITS)),
+        ] {
+            let (_dir, ui) = world(LONG_AGO, &[]);
+            an_agent_says(&ui, None, Some("28ea197e"));
+            ui.sources.hook_came("till", ITS, None, in_background);
+            let now = seen(&ui, &[listed], Some(LATER));
+            assert!(is_apart(find(&now, listed.0)), "{listed:?}");
+            assert_eq!(written(&ui), None);
+        }
+    }
+
+    /// The words of a program in a tab name the settings of its launch: a command that
+    /// calls the hook from another one proves nothing.
+    #[test]
+    fn a_hook_called_from_a_program_of_another_launch_proves_nothing_in_a_tab() {
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, Some("till"), None);
+        ui.sources.hook_came("till", THEIRS, None, in_background);
+        let now = seen(&ui, &[("till", "till", Some(THEIRS))], Some(LATER));
+        assert!(is_apart(find(&now, "till")));
+        assert_eq!(written(&ui), None);
+    }
+
+    #[test]
+    fn two_sessions_that_ran_the_hooks_of_a_launch_leave_it_in_doubt() {
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        ui.sources.hook_came("till", ITS, None, in_background);
+        ui.sources.hook_came("till", THEIRS, None, in_background);
+        let both = [
+            (CAME, "till", Some(ITS)),
+            ("38ea197e-1", "shop", Some(THEIRS)),
+        ];
+        assert!(is_apart(find(&seen(&ui, &both, Some(LATER)), CAME)));
+        // Not even once the other one is gone.
+        assert!(is_apart(find(&seen(&ui, &both[..1], Some(LATER)), CAME)));
+        let store = ui.sources.store().unwrap();
+        assert!(crate::launches::is_it(&store, "till", CAME).unwrap());
+        drop(store);
+        assert!(is_its(find(&seen(&ui, &both[..1], Some(LATER)), CAME)));
+    }
+
+    /// An agent that has a launch, or that the person linked, may call the hook of
+    /// another one: it changes nothing, for it nor for the one that comes.
+    #[test]
+    fn who_is_something_already_neither_takes_a_launch_nor_hides_its_agent() {
+        for is_linked in [false, true] {
+            let (_dir, ui) = world(LONG_AGO, &[]);
+            an_agent_says(&ui, None, Some("28ea197e"));
+            if is_linked {
+                link(&ui, "other");
+            } else {
+                let other = LaunchRecord {
+                    id: "other".to_owned(),
+                    name: "other".to_owned(),
+                    session_id: Some("other".to_owned()),
+                    mission: None,
+                    ..launch(None)
+                };
+                told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
+            }
+            ui.sources.hook_came("till", THEIRS, None, in_background);
+            let other = ("other", "till", Some(THEIRS));
+            let now = seen(&ui, &[other], Some(LATER));
+            assert_ne!(find(&now, "other").launch.as_deref(), Some("till"));
+            ui.sources.hook_came("till", ITS, None, in_background);
+            let now = seen(&ui, &[other, (CAME, "till", Some(ITS))], Some(LATER));
+            assert!(is_its(find(&now, CAME)), "{is_linked}");
+        }
+    }
+
+    /// Its session is listed long after its hook ran: another program may have its number.
+    #[test]
+    fn a_program_read_long_ago_is_read_again_before_it_proves_anything() {
+        fn another(pid: u32) -> Result<Option<Program>, String> {
+            Ok(in_background(pid)?.map(|program| Program {
+                start: "2".to_owned(),
+                ..program
+            }))
+        }
+        let till = [(CAME, "till", Some(ITS))];
+        let known = Read {
+            known: true,
+            ..Read::default()
+        };
+        let cases: [(ReadAgent, bool); 3] = [
+            (in_background, true),
+            (another, false),
+            (|_| Ok(None), false),
+        ];
+        for (read, is_there) in cases {
+            let (_dir, ui) = world(LONG_AGO, &[]);
+            an_agent_says(&ui, None, Some("28ea197e"));
+            ui.sources.hook_came("till", ITS, None, in_background);
+            for came in &mut ui.sources.hooks().0.get_mut("till").unwrap().came {
+                came.read = Instant::now().checked_sub(FRESH).unwrap();
+            }
+            assert!(!ui.sources.asks_to_read() && ui.sources.read_again(read) == Read::default());
+            // The snapshot reads no program itself.
+            assert!(is_apart(find(&seen(&ui, &till, Some(LATER)), CAME)));
+            assert!(ui.sources.asks_to_read());
+            assert_eq!(ui.sources.read_again(read), known);
+            assert!(!ui.sources.asks_to_read());
+            let now = seen(&ui, &till, Some(LATER));
+            assert_eq!(is_its(find(&now, CAME)), is_there);
+            assert!(!ui.sources.asks_to_read(), "asked once");
+            // Its next hook says it again.
+            ui.sources.hook_came("till", ITS, Some(ITS), in_background);
+            assert!(is_its(find(&seen(&ui, &till, Some(LATER)), CAME)));
+        }
+    }
+
+    /// Nothing says that a program is gone when the programs cannot be read.
+    #[test]
+    fn a_program_that_could_not_be_read_again_is_asked_for_later() {
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        ui.sources.hook_came("till", ITS, None, in_background);
+        let change = |change: &dyn Fn(&mut Came)| {
+            change(&mut ui.sources.hooks().0.get_mut("till").unwrap().came[0]);
+        };
+        change(&|came| came.read = Instant::now().checked_sub(FRESH).unwrap());
+        let till = [(CAME, "till", Some(ITS))];
+        seen(&ui, &till, Some(LATER));
+        let unread = Read {
+            unread: true,
+            ..Read::default()
+        };
+        assert_eq!(ui.sources.read_again(unreadable), unread);
+        // Not at each snapshot.
+        for _ in 0..3 {
+            assert!(is_apart(find(&seen(&ui, &till, Some(LATER)), CAME)));
+            assert!(!ui.sources.asks_to_read());
+        }
+        // Its time came. No hook has to say it again.
+        change(&|came| came.later = None);
+        ui.sources.doubts.lock().unwrap().seen.clear();
+        seen(&ui, &till, Some(LATER));
+        assert!(ui.sources.read_again(in_background).known);
+        assert!(is_its(find(&seen(&ui, &till, Some(LATER)), CAME)));
+    }
+
+    /// The person said the start of the id. Another word does not hide that session.
+    #[test]
+    fn the_start_the_person_gave_goes_before_the_word_of_anybody_else() {
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        says(&ui, "28ea197e");
+        let mut other = launch(Some("38ea197e"));
+        from_client(&mut other, false);
+        told(&ui.sources.store().unwrap(), other, None, 3).unwrap();
+        let both = [
+            ("38ea197e-1", "till", Some(THEIRS)),
+            (CAME, "till", Some(ITS)),
+        ];
+        let now = seen(&ui, &both, Some(LATER));
+        assert!(is_its(find(&now, CAME)) && is_apart(find(&now, "38ea197e-1")));
+        assert_eq!(written(&ui).as_deref(), Some(CAME));
+    }
+
+    /// The person launched in a tab, and it came. Whatever anybody says of another
+    /// session, before or after, the launch is of that tab.
+    #[test]
+    fn what_is_said_beside_a_tab_that_came_is_forgotten() {
+        for with_hooks in [false, true] {
+            let (_dir, ui) = world(LONG_AGO, &[]);
+            let mut chosen = launch(None);
+            chosen.session_id = Some("till".to_owned());
+            told(&ui.sources.store().unwrap(), chosen, None, 2).unwrap();
+            let mut beside = launch(Some("28ea197e"));
+            from_client(&mut beside, false);
+            told(&ui.sources.store().unwrap(), beside.clone(), None, 3).unwrap();
+            ui.sources.hook_came("till", ITS, None, in_background);
+            let its = (CAME, "till", Some(ITS));
+            if with_hooks {
+                // Heard of, and gone before Claude Code listed it.
+                let event = volee_store::NewHookEvent {
+                    received_at: 4,
+                    event: "SessionStart".to_owned(),
+                    session_id: Some("till".to_owned()),
+                    cwd: Some("/work".to_owned()),
+                    payload: "{}".to_owned(),
+                };
+                let store = ui.sources.store().unwrap();
+                store.append_hook_event(&event).unwrap();
+            } else {
+                // Listed, with the hooks of Claude Code switched off.
+                let now = seen(&ui, &[("till", "till", None), its], Some(LATER));
+                assert!(is_its(find(&now, "till")) && is_apart(find(&now, CAME)));
+            }
+            assert!(is_apart(find(&seen(&ui, &[its], Some(LATER)), CAME)));
+            assert_eq!(written(&ui).as_deref(), Some("till"), "{with_hooks}");
+            let kept = crate::launches::open(&ui.sources.store().unwrap()).unwrap();
+            assert_eq!(kept[0].said, None);
+        }
+    }
+
+    /// A hook runs at each prompt and at the end of each turn.
+    #[test]
+    fn the_programs_are_read_once_for_each_that_says_it() {
+        fn counted(pid: u32) -> Result<Option<Program>, String> {
+            READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            in_background(pid)
+        }
+        static READS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let reads = || READS.load(std::sync::atomic::Ordering::Relaxed);
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        assert!(ui.sources.hook_came("till", ITS, Some(ITS), counted));
+        for _ in 0..5 {
+            assert!(!ui.sources.hook_came("till", ITS, Some(ITS), counted));
+        }
+        assert_eq!(reads(), 1, "in doubt for ever, it is not read again");
+        // Whatever a hook says is above it, the program is the one the system shows.
+        assert!(ui.sources.hook_came("till", THEIRS, Some(7), counted));
+        assert_eq!(reads(), 2);
+        let pids: Vec<u32> = (ui.sources.hooks().0["till"].came.iter())
+            .map(|came| came.program.pid)
+            .collect();
+        assert_eq!(pids, [ITS, THEIRS]);
+        // Once it has its session, nothing is read.
+        let store = ui.sources.store().unwrap();
+        assert!(crate::launches::is_it(&store, "till", CAME).unwrap());
+        drop(store);
+        assert!(!ui.sources.hook_came("till", THEIRS + 1, None, counted));
+        assert_eq!(reads(), 2);
+        // One that could not be read, or whose start is not known, proves nothing.
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        let no_start: ReadAgent = |pid| {
+            Ok(Some(Program {
+                pid,
+                ..Program::default()
+            }))
+        };
+        for read in [unreadable, |_| Ok(None), no_start] {
+            assert!(!ui.sources.hook_came("till", THEIRS, None, read));
+        }
+    }
+
+    /// The hook says which session, never since when: the rest is asked all the same.
+    #[test]
+    fn a_hook_does_not_stand_for_what_is_asked_of_every_session() {
+        // Its conversation began before the launch.
+        let (_dir, ui) = world(LATER, &[CAME]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        ui.sources.hook_came("till", ITS, None, in_background);
+        let now = seen(&ui, &[(CAME, "till", Some(ITS))], Some(LATER));
+        assert!(is_apart(find(&now, CAME)));
+        assert_eq!(written(&ui), None);
+    }
+
+    #[test]
+    fn a_program_no_session_runs_in_is_forgotten() {
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        ui.sources.hook_came("till", ITS, None, in_background);
+        {
+            let mut hooks = ui.sources.hooks();
+            let came = &mut hooks.0.get_mut("till").unwrap().came[0];
+            came.at = Instant::now().checked_sub(UNLISTED).unwrap();
+        }
+        seen(&ui, &[], None);
+        let till = [(CAME, "till", Some(ITS))];
+        assert!(is_apart(find(&seen(&ui, &till, Some(LATER)), CAME)));
+        // Its next hook says it again, as after a restart of the daemon.
+        assert!(ui.sources.hook_came("till", ITS, None, in_background));
+        assert!(is_its(find(&seen(&ui, &till, Some(LATER)), CAME)));
+        // No more programs are kept than there can be.
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        an_agent_says(&ui, None, Some("28ea197e"));
+        for pid in 0..20 {
+            ui.sources
+                .hook_came("till", THEIRS + pid, None, in_background);
+        }
+        assert_eq!(ui.sources.hooks().0["till"].came.len(), MOST);
+        // One nobody launched is not noted.
+        assert!(!ui.sources.hook_came("nobody", ITS, None, in_background));
+    }
+
     #[test]
     fn a_start_said_of_another_launch_or_linked_is_taken() {
         let (_dir, ui) = world(LONG_AGO, &[]);
@@ -539,7 +1235,7 @@ mod tests {
             id: "other".to_owned(),
             ..launch(Some("28ea197e"))
         };
-        crate::launches::told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
+        told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
         let past = |short: &str| ui.sources.past(&launch(Some(short)), None).unwrap();
         assert!(past("28ea197e").taken && !past("38ea197e").taken);
         link(&ui, "38ea197e-1");

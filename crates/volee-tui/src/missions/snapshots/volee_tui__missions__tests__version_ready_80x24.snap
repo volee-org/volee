@@ -19,10 +19,10 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃  volee 0.25.1 · ready · 3 fixes · tests passed 6 min ago                     ┃
-┃  1    Release 0.25.1                                                         ┃
+┃  V    Release 0.25.1...                                                      ┃
 ┃       freezes this list; it asks you before it pushes                        ┃
 ┃  a    One more fix first...                                                  ┃
 ┃  esc  Wait                    the next fix joins this version                ┃
-┃  ↵ view the agent   o whole result   V change the number   esc back          ┃
+┃  ↵ view the agent   o whole result   w write to it   esc back                ┃
 ┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

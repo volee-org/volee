@@ -16,7 +16,7 @@ use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
 use self::branches::Branches;
 use self::face::Face;
-use super::{Frame, age, boxed, put};
+use super::{Frame, age, boxed, nobody, put};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::layout::{self, Look, Node};
@@ -43,6 +43,8 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     } else {
         Frame::Plain
     };
+    let empty =
+        !app.filter.is_empty() && app.count_of(&app.filter) == 0 && tree::roots(app).is_empty();
     app.zoom.area = area;
     let level = app.level();
     let title = match (level, app.zoom.on.last().and_then(|id| app.agent(id))) {
@@ -60,9 +62,20 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             Some(under) => upright(app, buffer, under, level),
             None => Out::default(),
         },
-        Level::Overview | Level::Zoom => upright(app, buffer, inside, level),
+        Level::Zoom => {
+            let under = app.draw_no_action(buffer, inside);
+            upright(app, buffer, under, level)
+        }
+        Level::Overview => upright(app, buffer, inside, level),
     };
-    let left = levels(app, buffer, area, level, out);
+    if empty {
+        let under = Rect {
+            y: inside.y + 1,
+            height: inside.height - 1,
+            ..inside
+        };
+        nobody(app, buffer, under);
+    }
     // Who the filter shows and is not here comes first, else the ended sessions `.`
     // would show, in full then in fewer words. What an agent launched and is over
     // has no line in the tree, with `.` or without. A zoom hides nothing.
@@ -89,6 +102,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let kept = missing.as_ref().map_or(0, |(_, brief)| {
         u16::try_from(brief.width()).unwrap_or(0) + 2
     });
+    let left = levels(app, buffer, area, level, (out.low(), kept));
     let left = left + edges(buffer, area, left, kept, out);
     crate::demo::notes(app, buffer, inside);
     if let Some((mut text, brief)) = missing {
@@ -109,18 +123,20 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-/// The agents not whole on screen on one side, and how many of them wait for
-/// the person.
+/// The agents not whole on screen on one side, how many of them wait for the
+/// person, and how many would like an opinion.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Gone {
     pub(super) agents: usize,
     pub(super) waits: usize,
+    pub(super) opinions: usize,
 }
 
 impl Gone {
     fn add(&mut self, app: &App, agent: &UiAgent) {
         self.agents += 1;
         self.waits += usize::from(app.status(agent).waits_for_you());
+        self.opinions += usize::from(app.opinion_of(agent).is_some());
     }
 
     /// What the frame says of it, in the first words that fit in `room`.
@@ -129,15 +145,21 @@ impl Gone {
             0 => String::new(),
             n => format!(" · {}", Status::Waits(n).words()),
         };
-        [" more", ""]
+        let opinions = match self.opinions {
+            0 => String::new(),
+            n => format!(" · ◐ {n}"),
+        };
+        [(" more", &*opinions), ("", &*opinions), ("", "")]
             .iter()
-            .map(|more| format!(" {mark} {}{more}{waits} ", self.agents))
+            .map(|(more, opinions)| format!(" {mark} {}{more}{waits}{opinions} ", self.agents))
             .find(|text| self.agents > 0 && text.width() <= usize::from(room))
     }
 
     fn style(self) -> Style {
         let color = if self.waits > 0 {
             theme::RED
+        } else if self.opinions > 0 {
+            theme::YELLOW
         } else {
             theme::LAVENDER
         };
@@ -203,8 +225,15 @@ pub(super) fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: 
 }
 
 /// The keys that show more or less, on the lower edge; returns their width.
-/// What is out of sight is said there too, and matters more: it keeps its room.
-fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) -> u16 {
+/// What is out of sight is said there too, and matters more: it keeps its room,
+/// `low`. `missing` is that of what is not in this tree.
+fn levels(
+    app: &App,
+    buffer: &mut Buffer,
+    area: Rect,
+    level: Level,
+    (low, missing): (u16, u16),
+) -> u16 {
     // A new person's screen teaches few keys.
     if app.newcomer() || app.demo.is_some() {
         return 0;
@@ -223,10 +252,13 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) ->
         Level::Cards | Level::Zoom => Vec::new(),
     };
     keys.push((less, Do::ZoomOut));
-    let text = format!(
-        " {} ",
-        app.key_line(&keys, " · ", area.width.saturating_sub(6 + out.low()))
-    );
+    let room = area.width.saturating_sub(6 + low);
+    // Beside `M`, what `o` opens is said where nothing is lost for it.
+    let all = app.offered(&keys).join(" · ").width();
+    if all > usize::from(room.saturating_sub(missing)) && keys.iter().any(|k| k.0 == ANSWER) {
+        keys.retain(|(key, _)| !key.starts_with("o "));
+    }
+    let text = format!(" {} ", app.key_line(&keys, " · ", room));
     let width = u16::try_from(text.width()).unwrap_or(0);
     if text.trim().is_empty() || area.width < width + 4 {
         return 0;
@@ -242,16 +274,28 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) ->
     width + 2
 }
 
+/// The one key said to answer, on a card.
+const ANSWER: &str = "M answer";
+
+/// What `o` opens of `agent`. A request opens in Messages, where `M` answers it:
+/// one key is said for that, and it is not this one.
+pub(super) fn opens(app: &App, agent: &UiAgent) -> Option<(&'static str, Do)> {
+    let words = match app.status(agent) {
+        _ if app.decision(&agent.session_id).is_some() => return None,
+        Status::Finished => "o read",
+        _ if app.has_result(agent) => "o result",
+        _ => "o detail",
+    };
+    Some((words, Do::Open))
+}
+
 /// What the person can do with the selected agent, the most useful first;
 /// `closer` is what `+` does here. A mission that is over is closed first.
 fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
     let agent = app.selected_agent();
-    let open = match agent.map(|agent| (agent, app.status(agent))) {
-        Some((agent, _)) if app.decision(&agent.session_id).is_some() => "o answer",
-        Some((_, Status::Finished)) => "o read",
-        Some((agent, _)) if app.has_result(agent) => "o result",
-        _ => "o detail",
-    };
+    let waits = agent.is_some_and(|agent| {
+        app.decision(&agent.session_id).is_some() || app.status(agent).waits_for_you()
+    });
     let mut keys = Vec::new();
     if app.on_one_over() && app.can_press(Do::SetAside).is_ok() {
         keys.push(("space a z close", Do::SetAside));
@@ -259,7 +303,10 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
         // On the line of the mission itself, that key has no agent to act on.
         keys.push(("space a c close", Do::CloseMission));
     }
-    keys.extend([(closer, Do::ZoomIn), (open, Do::Open), ("↵ open", Do::View)]);
+    keys.push((closer, Do::ZoomIn));
+    keys.extend(waits.then_some((ANSWER, Do::Open)));
+    keys.extend(agent.map_or(Some(("o detail", Do::Open)), |agent| opens(app, agent)));
+    keys.push(("↵ open", Do::View));
     keys
 }
 
@@ -544,8 +591,14 @@ fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], pac
 /// and the scrolling read the same one.
 fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let (width, height) = (i32::from(inside.width) - 2, i32::from(inside.height));
+    let mut cards = app.trunk(width, height);
+    let new = std::mem::take(&mut cards.new);
+    if !new.is_empty() {
+        drop(cards);
+        app.settle_sides(new);
+        cards = app.trunk(width, height);
+    }
     let here: &App = app;
-    let cards = here.trunk(width, height);
     let top = here.settled(&cards, height);
     let plan = &cards.plan;
     let window = window(inside, top);
@@ -611,9 +664,8 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
         }
         hits.push((rect, slot.id.to_owned()));
     }
-    let (sides, open) = here.remembers(&cards);
+    let open = cards.open;
     app.zoom.top = top;
-    app.zoom.sides = sides;
     app.zoom.open = open;
     app.hits.extend(hits);
     out

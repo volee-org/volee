@@ -29,8 +29,18 @@ pub(super) struct Speech {
     /// Who speaks to whom; written when it opens.
     pub(super) head: String,
     pub(super) text: String,
+    /// The key of the mission these are the last words of, when its name is the head.
+    pub(super) closes: Option<String>,
     /// It asks the person something.
     pub(super) call: bool,
+}
+
+impl Speech {
+    pub(super) fn rename(&mut self, mission: &str, name: &str) {
+        if self.closes.as_deref() == Some(mission) {
+            name.clone_into(&mut self.head);
+        }
+    }
 }
 
 /// Whose turn it is.
@@ -76,6 +86,14 @@ impl Talk {
         }
     }
 
+    /// The mission that was closed has another name: its last words are said under that one.
+    pub(super) fn rename(&mut self, mission: &str, name: &str) {
+        let said = self.waiting.iter_mut().chain(&mut self.open);
+        for (speech, _) in said {
+            speech.rename(mission, name);
+        }
+    }
+
     pub(super) fn open(&self) -> Option<&Speech> {
         self.open.as_ref().map(|(s, _)| s)
     }
@@ -87,6 +105,17 @@ impl Talk {
     /// Who speaks is not there: the next one.
     pub(super) fn skip(&mut self) {
         self.open = self.waiting.pop_front().map(|(s, _)| (s, self.now));
+    }
+
+    /// One of `team` speaks and they take off: its bubble would hide them. It closes as soon as its
+    /// words had the time to be read, without the margin the others have.
+    pub(super) fn take_off(&mut self, team: &[String]) {
+        if let Some((speech, since)) = &mut self.open
+            && team.contains(&speech.speaker)
+        {
+            let letters = i32::try_from(speech.text.chars().count()).unwrap_or(i32::MAX);
+            *since -= (reading(&speech.text) - letters / 2).max(0);
+        }
     }
 
     pub(super) fn waiting(&self) -> usize {
@@ -168,6 +197,7 @@ mod tests {
             reader: None,
             head: String::new(),
             text: text.to_owned(),
+            closes: None,
             call: false,
         }
     }

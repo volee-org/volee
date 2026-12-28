@@ -20,7 +20,7 @@ use volee_proto::records::LaunchRecord;
 use volee_rules::Risk;
 use volee_store::{JournalEntry, NewJournalEntry, Store};
 
-use crate::agents_view::Agents;
+use crate::agents_view::{Agents, Now};
 use crate::assess::Assessments;
 use crate::follow::proof;
 use crate::review::Target;
@@ -746,6 +746,16 @@ impl Actions {
             {
                 continue;
             }
+            // It, or one of its workers, went back to work since git was read: the
+            // next reading says what there is to merge.
+            let bases = crate::trees::Bases::read(&self.lock());
+            let mut sessions = bases.crew(&agent.session_id);
+            sessions.push(agent.session_id.clone());
+            let mut folders = bases.crew_folders(&agent.session_id);
+            folders.push(agent.cwd.clone());
+            if self.agents.may_work(&sessions, &folders) {
+                continue;
+            }
             let done = self.merge(agent, By::Rule(&view.auto_merge.reason), false);
             tracing::info!(branch = %target.branch, ok = done.ok, "automatic merge");
         }
@@ -794,10 +804,8 @@ impl Actions {
             // that was not working when the message was sent.
             if !was_working && last_state_check.elapsed() >= Duration::from_secs(1) {
                 last_state_check = Instant::now();
-                let view = handle.block_on(agents.get(Duration::from_millis(500)));
-                return view.agents.iter().any(|card| {
-                    card.session_id == id && matches!(card.state, AgentState::Working)
-                });
+                let state = handle.block_on(agents.state_of(&id, Duration::from_millis(500)));
+                return matches!(state, Some(AgentState::Working));
             }
             false
         }
@@ -1154,7 +1162,8 @@ pub(crate) async fn watch_auto_merge(
     // The rules changing (auto_merge turned on) is a reason to look again.
     let mut rules = actions.assessments.rules().subscribe();
     loop {
-        if let Some(view) = agents.peek()
+        // Work that moved since git was read is not finished in it.
+        if let Some(Now { view, .. }) = agents.now().await
             && view.agents.iter().any(|agent| agent.finished_work)
         {
             let actions = Arc::clone(&actions);

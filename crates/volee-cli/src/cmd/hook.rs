@@ -1,4 +1,4 @@
-//! `volee hook`: hidden. Two kinds of caller.
+//! `volee hook`: hidden. Three kinds of caller.
 //!
 //! - `volee hook <Event>` and `volee hook decide <Tool>` are the hooks that
 //!   `volee agents setup` writes into an agent's settings. The command reads
@@ -8,6 +8,9 @@
 //!   event and prints the daemon's answer when there is one to give (a
 //!   decision). It never starts a daemon, never waits for one that is not
 //!   there and always exits 0, so a hook never blocks a session (ADR 0022).
+//! - `volee hook came <launch>` is in the settings of one launch: it says to the
+//!   daemon, on its socket, that the agent of that launch came (ADR 0059). The
+//!   socket tells the daemon which program calls; the hook server cannot.
 //! - Anything else (`hook stop --agent x`) is a hook of an earlier volee that
 //!   a session still calls: the payload is read and the command succeeds in
 //!   silence, because an unknown command would exit 2, which Claude Code
@@ -19,11 +22,18 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use volee_proto::blocking;
 use volee_proto::paths::Paths;
+use volee_proto::records::{CameParams, LaunchCame};
 
 /// How long to wait for the daemon to accept the connection. It is on the
 /// loopback interface: a daemon that is there answers at once.
 const CONNECT: Duration = Duration::from_millis(300);
+
+/// The longest a hook waits for the daemon to read which program runs it: once for a
+/// program, the first time it says it. Later the daemon answers at once. When that is
+/// too short, the next hook says it again.
+const CAME: Duration = Duration::from_millis(1500);
 
 /// How often a hook that waits for an answer looks whether its agent is there.
 const PARENT: Duration = Duration::from_secs(1);
@@ -84,6 +94,12 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .lock()
         .take(MAX_PAYLOAD)
         .read_to_end(&mut payload);
+    if let [came, launch] = args
+        && came == "came"
+    {
+        say_it_came(launch, parent);
+        return ExitCode::SUCCESS;
+    }
     if let Some(target) = target(args)
         && let Some(answer) = relay(&target, &payload, parent)
         && target.prints
@@ -94,6 +110,21 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         let _ = out.flush();
     }
     ExitCode::SUCCESS
+}
+
+/// Says that the agent of `launch` came. With no daemon, or an older one, nothing: the
+/// next hook says it again.
+fn say_it_came(launch: &str, parent: u32) {
+    let Ok(paths) = Paths::from_env() else {
+        return;
+    };
+    let params = CameParams {
+        id: launch.to_owned(),
+        parent: Some(parent),
+    };
+    if let Err(error) = blocking::call::<LaunchCame>(&paths.socket, params, CAME) {
+        tracing::debug!(%error, "cannot say that the agent of a launch came");
+    }
 }
 
 /// The daemon's answer to the event, or `None` when there is no daemon or it

@@ -4,23 +4,23 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 1  to read 0  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-│   ◆ lead               ○ │┃ ┃ ○ idle · 4 min                                                   ┃ ┃
-│                          │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
-│ ▾ MISSIONS ───────────── │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
-│▸  ◆ cart               ○ │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
+│ ▾ LEADS ──────────────── │┃  No action yet · a asks for one                                      ┃
+│   ◆ lead               ○ │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│                          │┃ ┃ ○ idle · 4 min                                                   ┃ ┃
+│ ▾ MISSIONS ───────────── │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
+│▸  ◆ cart               ○ │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
+│                          │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
 │                          │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │                          │┃                                   │                                  ┃
 │                          │┃ ╭─ cart-api ───────────────────────────────────────────────────────╮ ┃
 │                          │┃ │ ● working · 12 min                                               │ ┃
 │                          │┃ │ Does its part: cart-api                                          │ ┃
 │                          │┃ │ Last said: The cart reads its products in one query, which takes │ ┃
-│                          │┃ │ 12 ms instead of 480 on the largest cart we have. The page of    │ ┃
-╰─ ? keys ─────────────────╯┃ │ the orders still reads them one by one.                          │ ┃
-╭─ cart ───────────────────╮┃ │ 11 commits delivered to the mission, 2 not delivered yet.        │ ┃
-│ ○ idle · 4 min           │┃ │ ◇ subagent: reads the page of the orders                   2 min │ ┃
-│ repo     shop-api        │┃ ╰──────────────────────────────────────────────────────────────────╯ ┃
-│ branch   main            │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃ │ 12 ms instead of 480 on the largest cart we have. The page of    │ ┃
+╭─ cart ───────────────────╮┃ │ the orders still reads them one by one.                          │ ┃
+│ ○ idle · 4 min           │┃ │ 11 commits delivered to the mission, 2 not delivered yet.        │ ┃
+│ repo     shop-api        │┃ │ ◇ subagent: reads the page of the orders                   2 min │ ┃
+│ branch   main            │┃ ╰──────────────────────────────────────────────────────────────────╯ ┃
 │ mission  cart            │┃                                                                      ┃
 │ role     mission         │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃

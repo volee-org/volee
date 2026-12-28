@@ -140,6 +140,8 @@ fn opinion(id: i64, session: Option<&str>) -> FeedbackCard {
         answers: vec!["The oak".to_owned(), "The birch".to_owned()],
         look: Some("https://example.com/covers".to_owned()),
         since: NOW - 600_000,
+        lost: None,
+        typed: None,
     }
 }
 
@@ -635,6 +637,50 @@ fn an_answer_that_did_not_arrive_is_typed_already() {
     assert!(shown.contains("did not arrive"), "{shown}");
     key(&mut app, KeyCode::Char('i'));
     assert_eq!(app.inbox_item().unwrap().words, "As a tree");
+}
+
+/// So does an opinion, long after its answer left: it is asked for again, says why,
+/// and no line says that the answer arrived.
+#[test]
+fn an_opinion_whose_answer_was_lost_is_asked_for_again() {
+    let with = |cards: Vec<FeedbackCard>| Snapshot {
+        opinions: cards,
+        ..night()
+    };
+    let line = opinion_numbered(7);
+    let mut app = inbox(with(vec![opinion(7, Some("shop-design"))]));
+    select(&mut app, &line);
+    answer(&mut app, '1');
+    app.now += UNDO_MS;
+    assert!(matches!(
+        app.answer_due(),
+        Some(Effect::Call(Call::Opinion(_)))
+    ));
+    let taken = Acted {
+        ok: true,
+        message: "Answered.".to_owned(),
+    };
+    app.answer_said(&line, &taken);
+    app.take(with(Vec::new()));
+    app.now += 60_000;
+    app.take(with(Vec::new()));
+    assert!(!app.requests().contains(&line));
+    let back = FeedbackCard {
+        lost: Some(Lost {
+            why: "its session ended".to_owned(),
+            at: app.now,
+        }),
+        typed: Some("The oak".to_owned()),
+        ..opinion(7, Some("shop-design"))
+    };
+    app.take(with(vec![back]));
+    assert!(app.requests().contains(&line));
+    assert_eq!(app.inbox.out.given(&line), None);
+    select(&mut app, &line);
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("did not arrive"), "{shown}");
+    key(&mut app, KeyCode::Char('i'));
+    assert_eq!(app.inbox_item().unwrap().words, "The oak");
 }
 
 #[test]
@@ -1835,6 +1881,29 @@ fn what_an_opinion_shows_is_checked_before_it_opens() {
     }
 }
 
+/// `e` and `E` open a folder elsewhere: on an opinion, only what it shows opens.
+#[test]
+fn an_opinion_opens_no_folder() {
+    for session in [Some("web-checkout"), None] {
+        for (look, code) in [(false, 'e'), (false, 'E'), (true, 'E')] {
+            let mut app = inbox(night());
+            let mut card = opinion(7, session);
+            card.look = card.look.filter(|_| look);
+            app.by_itself(|app| app.opinions = vec![card]);
+            select(&mut app, &opinion_numbered(7));
+            assert_eq!(
+                key(&mut app, KeyCode::Char(code)),
+                None,
+                "{code} {session:?}"
+            );
+            let said = app.note.clone().unwrap_or_default();
+            let words = format!("{code} opens nothing here");
+            assert!(said.starts_with(&words), "{said}");
+            assert!(app.drawn(Drawer::Messages), "{code} {session:?}");
+        }
+    }
+}
+
 /// Finished work, or a result, in the place of the request: nobody reads it there.
 #[test]
 fn nothing_answers_a_request_under_another_view() {
@@ -1930,4 +1999,35 @@ fn a_held_request_says_that_its_terminal_asks_too() {
         let shown = screen(&mut app, size);
         assert!(!shown.contains("asks too"), "{shown}");
     }
+}
+
+/// `tab` goes to the settings of the agent that asked, from the line of its
+/// opinion, which is not a session.
+#[test]
+fn from_an_opinion_the_settings_go_to_those_of_its_agent() {
+    let mut app = inbox(night());
+    app.snapshot.settings = crate::settings::invented();
+    app.by_itself(|app| app.opinions = vec![opinion(7, Some("volee-0-25-0"))]);
+    select(&mut app, &opinion_numbered(7));
+    let whose = app.whose_line(&opinion_numbered(7)).unwrap();
+    assert!(app.agent(&whose).is_some(), "{whose}");
+    assert_eq!(key(&mut app, KeyCode::Char(',')), None);
+    let text = screen(&mut app, USUAL);
+    assert!(text.contains("settings of volee-0-25-0"), "{text}");
+    let read = key(&mut app, KeyCode::Tab);
+    assert_eq!(read, Some(Effect::Call(Call::Tuning(whose))));
+    assert!(matches!(
+        app.overlay,
+        Some(crate::app::Overlay::AgentSettings(_))
+    ));
+    // Nobody is there to change.
+    key(&mut app, KeyCode::Esc);
+    app.by_itself(|app| app.opinions = vec![opinion(8, None)]);
+    select(&mut app, &opinion_numbered(8));
+    key(&mut app, KeyCode::Char(','));
+    assert_eq!(key(&mut app, KeyCode::Tab), None);
+    assert!(matches!(
+        app.overlay,
+        Some(crate::app::Overlay::Settings(_))
+    ));
 }
