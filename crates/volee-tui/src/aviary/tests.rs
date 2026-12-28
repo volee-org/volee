@@ -1779,15 +1779,15 @@ fn animations_switched_off_in_the_settings_stop_the_birds_and_the_film_at_once()
     assert!(!film(&app) && !playing(&app));
 }
 
-/// A refusal that comes once the daemon is gone does not bring back the first feathers: the file
-/// has those of the last press.
+/// An answer that comes once the daemon is gone, a refusal or not, does not bring back older
+/// feathers: the file has those of the last press.
 #[test]
-fn a_late_refusal_leaves_the_feathers_kept_without_the_daemon() {
+fn a_late_answer_leaves_the_feathers_kept_without_the_daemon() {
     let said = |ok: bool| volee_proto::act::Acted {
         ok,
         message: String::new(),
     };
-    for before in [1, 2] {
+    for (before, ok) in [(1, false), (2, false), (1, true), (2, true)] {
         let mut app = app(with_settings());
         draw_at(&mut app, (190, 50));
         for _ in 0..before {
@@ -1798,7 +1798,7 @@ fn a_late_refusal_leaves_the_feathers_kept_without_the_daemon() {
         let Some(Effect::KeepBirds(taste)) = effect else {
             panic!("the file has it: {effect:?}");
         };
-        assert!(app.setting_said(&said(false)).is_none(), "nothing older");
+        assert!(app.setting_said(&said(ok)).is_none(), "nothing older");
         assert_eq!(app.aviary.taste.plumage, taste.plumage, "{before}");
         let row = find(&app.snapshot.settings, FEATHERS).expect("a line");
         assert_eq!(row.value, taste.plumage.name());
