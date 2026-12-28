@@ -194,7 +194,7 @@ impl App {
         self.drawers.closed_at = Some(self.now);
     }
 
-    pub(crate) fn just_closed(&self) -> bool {
+    pub(crate) fn closed_a_moment_ago(&self) -> bool {
         let at = self.drawers.closed_at;
         at.is_some_and(|at| (0..TWICE_MS).contains(&(self.now - at)))
     }
@@ -275,7 +275,7 @@ impl App {
             .position(|id| Some(id) == self.selected.as_ref());
         let next = match (at, forward) {
             (Some(at), true) => (at + 1) % (last + 1),
-            (Some(0), false) | (None, false) => last,
+            (Some(0) | None, false) => last,
             (Some(at), false) => at - 1,
             (None, true) => 0,
         };
@@ -343,18 +343,6 @@ impl App {
         self.settle_zoom();
         self.arm();
         effect
-    }
-
-    /// Closes the drawer on `session`, which it shows: a filter that hides it is
-    /// taken away.
-    pub(crate) fn close_drawer_on(&mut self, session: String) {
-        self.close_drawer();
-        if self.agent(&session).is_some_and(|a| !self.shown(a)) {
-            self.filter.clear();
-        }
-        self.selected = Some(session);
-        self.zone = Zone::View;
-        self.settle_zoom();
     }
 
     /// Runs `act` on the tree or the list, as if no drawer were over it: the

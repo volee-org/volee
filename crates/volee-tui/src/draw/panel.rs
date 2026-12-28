@@ -41,7 +41,7 @@ pub(crate) fn expired_question(app: &App, agent: &UiAgent) -> Option<String> {
 /// What the selection waits for or does, one entry per line, and how each
 /// line is painted.
 #[allow(clippy::too_many_lines)] // One arm per state.
-pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
     if let Some(lines) = crate::prepare::panel(agent) {
         return lines;
     }
@@ -191,7 +191,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
 }
 
 /// The mission it works for, or is: its goal, and how far it is.
-fn mission_lines(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+fn mission_lines(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
     let mut lines = Vec::new();
     let card = app.mission_shown(agent);
     let objective = card.and_then(|card| card.objective.as_ref());

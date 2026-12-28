@@ -244,7 +244,7 @@ mod tests {
         filter.hear(report());
         assert!(filter.overlay.is_none() && filter.filtering);
         keys(&mut filter, "-o");
-        assert_eq!(filter.filter, "api-o");
+        assert_eq!(filter.filter, "api-o".into());
     }
 
     #[test]

@@ -172,9 +172,9 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     let mut parts = Vec::new();
     if let Some(first) = app.opinions.first() {
         let names: Vec<&str> = app.opinions.iter().map(|c| c.asked_by.as_str()).collect();
-        let named = format!("◐ {}: your opinion", names.join(", "));
-        let words = if width >= NAMES && named.width() <= usize::from(width / 4) {
-            named
+        let asked = format!("◐ {}: your opinion", names.join(", "));
+        let words = if width >= NAMES && asked.width() <= usize::from(width / 4) {
+            asked
         } else {
             let ends = if names.len() == 1 { "" } else { "s" };
             format!("◐ {} opinion{ends}", names.len())

@@ -479,7 +479,7 @@ fn across(room: i32) -> i32 {
 pub(crate) fn overflows(app: &App, on: &UiAgent, width: i32, above: usize) -> bool {
     let under = tree::zoomed(app, on).len() - 1;
     let rows = under.div_ceil(usize::try_from(across(width)).unwrap_or(1));
-    above + rows * USUAL > usize::from(app.zoom.lines().saturating_sub(2))
+    above + rows * USUAL > usize::from(app.zoom.area.height.saturating_sub(2))
 }
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
@@ -498,7 +498,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     };
     // On few lines, the room is for the missions of a lead. That of a mission is
     // read first: where it is, and what comes next.
-    let short = on.place == Place::Lead && (1..SHORT).contains(&app.zoom.lines());
+    let short = on.place == Place::Lead && (1..SHORT).contains(&app.zoom.area.height);
     // Its actions are above, with what it launched.
     let listed = app.sheet().is_some();
     let look = if listed || short && look == Look::Large && zoom::running(on) == 0 {

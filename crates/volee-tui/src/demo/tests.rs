@@ -105,7 +105,7 @@ fn a_permission_is_allowed_and_the_agent_works_on() {
     let mut demo = demo();
     keys(&mut demo, "o");
     screen(&mut demo, 100, 30);
-    demo.now += crate::act::GUARD_MS;
+    demo.now += GUARD_MS;
     keys(&mut demo, "y");
     assert!(demo.decision("refunds-api").is_none());
     // Nothing is asked any more: no panel, and its card says what it does.

@@ -346,7 +346,7 @@ fn an_agent_with_a_dialog_in_its_terminal_is_who_n_goes_to_from_a_conversation()
     app.now += 5_000;
     let waiting = app.asks_waiting();
     assert_eq!(waiting.len(), 1, "{waiting:?}");
-    assert_eq!(waiting[0].session, "web-checkout");
+    assert!(waiting[0].is_of("web-checkout"));
     letter(&mut app, 'n');
     assert!(app.asks.is_some());
     assert_eq!(app.note, None);

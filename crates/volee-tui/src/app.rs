@@ -573,7 +573,8 @@ impl App {
             self.beneath(|app| {
                 app.follow_selected(on);
                 let closed = app.selected.as_deref() == Some(CLOSED);
-                if !app.on_a_heading() && !(closed && !app.closed_missions().is_empty()) {
+                let on_closed = closed && !app.closed_missions().is_empty();
+                if !app.on_a_heading() && !on_closed {
                     app.keep_a_selection(&around);
                 }
             });
@@ -1977,7 +1978,7 @@ impl App {
         match key.code {
             KeyCode::Char('q') if self.drawer().is_some() => self.close_drawer(),
             // The `q` that closed a window, pressed twice, leaves nothing.
-            KeyCode::Char('q') if self.just_closed() => {}
+            KeyCode::Char('q') if self.closed_a_moment_ago() => {}
             KeyCode::Char('q') => return Some(Effect::Quit),
             code if crate::gestures::HELP.is(code) => {
                 self.help_scroll = 0;

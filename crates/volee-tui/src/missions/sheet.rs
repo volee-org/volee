@@ -733,7 +733,7 @@ impl App {
     /// few lines, the room is for the actions, which say who does them. With no
     /// action left to start, whoever coordinates says what comes next.
     fn where_it_is(&self, on: &UiAgent, card: &MissionCard, width: u16, above: usize) -> Vec<Row> {
-        let out = self.zoom.lines() >= crate::layout::SHORT
+        let out = self.zoom.area.height >= crate::layout::SHORT
             && crate::layout::overflows(self, on, i32::from(width) - 2, above);
         let mut said = Vec::from_iter(sentences::crew(self, on, out));
         let to_start = card.actions.iter().any(|action| action.state == Step::Next);
