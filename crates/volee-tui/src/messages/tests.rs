@@ -1931,3 +1931,34 @@ fn a_held_request_says_that_its_terminal_asks_too() {
         assert!(!shown.contains("asks too"), "{shown}");
     }
 }
+
+/// `tab` goes to the settings of the agent that asked, from the line of its
+/// opinion, which is not a session.
+#[test]
+fn from_an_opinion_the_settings_go_to_those_of_its_agent() {
+    let mut app = inbox(night());
+    app.snapshot.settings = crate::settings::invented();
+    app.by_itself(|app| app.opinions = vec![opinion(7, Some("volee-0-25-0"))]);
+    select(&mut app, &opinion_numbered(7));
+    let whose = app.whose_line(&opinion_numbered(7)).unwrap();
+    assert!(app.agent(&whose).is_some(), "{whose}");
+    assert_eq!(key(&mut app, KeyCode::Char(',')), None);
+    let text = screen(&mut app, USUAL);
+    assert!(text.contains("settings of volee-0-25-0"), "{text}");
+    let read = key(&mut app, KeyCode::Tab);
+    assert_eq!(read, Some(Effect::Call(Call::Tuning(whose))));
+    assert!(matches!(
+        app.overlay,
+        Some(crate::app::Overlay::AgentSettings(_))
+    ));
+    // Nobody is there to change.
+    key(&mut app, KeyCode::Esc);
+    app.by_itself(|app| app.opinions = vec![opinion(8, None)]);
+    select(&mut app, &opinion_numbered(8));
+    key(&mut app, KeyCode::Char(','));
+    assert_eq!(key(&mut app, KeyCode::Tab), None);
+    assert!(matches!(
+        app.overlay,
+        Some(crate::app::Overlay::Settings(_))
+    ));
+}

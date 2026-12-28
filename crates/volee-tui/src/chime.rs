@@ -110,11 +110,10 @@ impl App {
     pub(crate) fn sound_key(&mut self, mut window: Box<Window>, code: KeyCode) -> Option<Effect> {
         let row = ROWS[window.at];
         match code {
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.overlay = None;
                 return None;
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Enter => {
                 self.overlay = None;
                 return Some(Effect::KeepSound(Box::new(Kept {

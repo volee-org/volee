@@ -101,7 +101,7 @@ def run(j):
     j.require("a click on the badge, in INSERT, shows its choices",
               ui.sees("Which fruit?", "Apple", "Cherry"))
     ui.show("the question")
-    ui.keys("2")
+    j.require("read, then Banana is chosen", C.pick(ui, "2"), ui.screen())
     burst("Enter", "Enter", "Enter")
     result = answered("AskUserQuestion", "Which fruit?")
     j.check("the agent got the answer chosen, Banana", result and "Banana" in result["result"]

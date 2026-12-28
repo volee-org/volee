@@ -1,11 +1,13 @@
 //! One screen, three windows over it, and a key that means one thing (ADR 0071).
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use volee_proto::ui::DecisionCard;
 
 use crate::act::{GUARD_MS, Mode};
 use crate::app::{App, Effect, Overlay, Zone};
-use crate::drawer::{Drawer, Shape};
+use crate::drawer::{Drawer, Press, Shape};
 use crate::fixture::snapshot;
 use crate::screen_tests::{app, screen};
 use crate::sift::Filter;
@@ -132,6 +134,59 @@ fn a_q_pressed_twice_closes_a_window_and_does_not_leave_volee() {
         app.now += 1_000;
         assert_eq!(letter(&mut app, 'q'), Some(Effect::Quit), "{drawer:?}");
     }
+}
+
+#[test]
+fn q_closes_a_window_of_settings_and_never_leaves_volee() {
+    type Opens = fn(&mut App);
+    let opens: [(&str, Opens); 5] = [
+        ("settings", |app| app.open_settings()),
+        ("agent", |app| assert!(app.open_agent_settings().is_some())),
+        ("theme", |app| app.choose_theme()),
+        ("sound", |app| app.choose_sound()),
+        ("birds", |app| app.choose_wait()),
+    ];
+    for (what, open) in opens {
+        // An answer that can still be taken back is not sent by a `q`.
+        let mut app = answered(&["web-checkout"]);
+        app.snapshot.settings = crate::settings::invented();
+        let theme = app.look.theme.clone();
+        app.by_itself(open);
+        assert!(app.overlay.is_some(), "{what}");
+        app.now += GUARD_MS;
+        if what == "theme" {
+            key(&mut app, KeyCode::Down);
+        }
+        assert_eq!(letter(&mut app, 'q'), None, "{what}");
+        assert_eq!(app.overlay, None, "{what}");
+        assert_eq!(app.look.theme, theme, "{what}: as esc does");
+        app.now += 300;
+        assert_eq!(letter(&mut app, 'q'), None, "{what}: the same q");
+        assert!(app.can_undo(), "{what}");
+        app.now += 1_000;
+        assert_eq!(letter(&mut app, 'q'), Some(Effect::Quit), "{what}");
+    }
+}
+
+#[test]
+fn a_q_that_closes_what_was_asked_does_not_leave_volee_when_it_comes_again() {
+    let mut app = three_wait();
+    let end = Mode::End {
+        session: "web-checkout".to_owned(),
+        target: crate::end::Target::Background {
+            id: "bg1".to_owned(),
+            pid: None,
+        },
+        since: app.now,
+    };
+    app.by_itself(|app| app.act.mode = end);
+    app.now += GUARD_MS;
+    assert_eq!(letter(&mut app, 'q'), None);
+    assert_eq!(app.act.mode, Mode::None);
+    app.now += 300;
+    assert_eq!(letter(&mut app, 'q'), None, "the same q");
+    app.now += 1_000;
+    assert_eq!(letter(&mut app, 'q'), Some(Effect::Quit));
 }
 
 /// The work of `api-orders`, read from the tree or from a window.
@@ -478,5 +533,159 @@ fn the_screen_and_its_windows_at_every_size() {
             let shown = screen(&mut app, width, height);
             insta::assert_snapshot!(format!("{name}_{width}x{height}"), shown);
         }
+    }
+}
+
+/// An answer to each of `sessions`, chosen and sent in Messages, closed after.
+fn answered(sessions: &[&str]) -> App {
+    let mut app = three_wait();
+    for session in sessions {
+        letter(&mut app, 'M');
+        app.come_to(Some((*session).to_owned()));
+        screen(&mut app, 200, 56);
+        app.now += crate::messages::READ_MS;
+        letter(&mut app, '1');
+        assert_eq!(key(&mut app, KeyCode::Enter), None, "it can be taken back");
+        app.now += 400;
+        key(&mut app, KeyCode::Esc);
+        assert_eq!(app.drawer(), None);
+    }
+    assert_eq!(app.on_their_way(), sessions.len());
+    app.note = None;
+    app
+}
+
+fn last_line(app: &mut App, (width, height): (u16, u16)) -> String {
+    let text = screen(app, width, height);
+    text.lines().last().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn an_answer_that_did_not_leave_is_said_with_the_key_that_takes_it_back() {
+    for size in SIZES {
+        for over in [None, Some(Drawer::Journal), Some(Drawer::Worktrees)] {
+            let mut app = answered(&["web-checkout"]);
+            if let Some(drawer) = over {
+                app.open_drawer(drawer);
+            }
+            let line = last_line(&mut app, size);
+            let left = app.leaving().unwrap().1;
+            let says = format!("leaves in {left} s · u undo");
+            assert!(line.contains(&says), "{size:?} {over:?}: {line}");
+            let name = size.0 >= 200;
+            assert!(!name || line.contains("answer to web-checkout"), "{line}");
+            assert!(line.contains("M Messages"), "{size:?} {over:?}: {line}");
+            // Drawn again when the second it says is over, not before.
+            let wakes = app.inbox_pace().unwrap();
+            app.now += i64::try_from(wakes).unwrap();
+            assert_eq!(app.leaving().unwrap().1, left - 1, "{size:?}");
+            // In Messages it is said on the request itself.
+            app.open_drawer(Drawer::Messages);
+            let line = last_line(&mut app, size);
+            assert!(!line.contains("u undo"), "{size:?}: {line}");
+            app.close_drawer();
+            letter(&mut app, 'u');
+            assert!(!app.can_undo(), "{size:?} {over:?}");
+            app.note = None;
+            let line = last_line(&mut app, size);
+            assert!(!line.contains("u undo"), "{size:?} {over:?}: {line}");
+        }
+    }
+}
+
+#[test]
+fn with_several_answers_the_last_line_says_how_many_and_which_one_comes_back() {
+    for size in SIZES {
+        let mut app = answered(&["web-checkout", "try-ratatui"]);
+        let line = last_line(&mut app, size);
+        assert!(line.contains("◷ 2 "), "{size:?}: {line}");
+        assert!(line.contains("try-ratat"), "{size:?}: {line}");
+        assert!(!line.contains("web-checkout"), "{size:?}: {line}");
+        assert!(line.contains("u undo"), "{size:?}: {line}");
+        assert!(line.contains("W Worktrees"), "{size:?}: {line}");
+        letter(&mut app, 'u');
+        app.note = None;
+        let line = last_line(&mut app, size);
+        assert_eq!(app.leaving().unwrap().0, "web-checkout");
+        assert!(!line.contains("◷ 2 "), "{size:?}: {line}");
+        assert!(line.contains("u undo"), "{size:?}: {line}");
+    }
+}
+
+#[test]
+fn the_countdown_wakes_the_screen_for_the_next_second_of_any_answer() {
+    let mut app = answered(&["web-checkout", "try-ratatui"]);
+    // Each was sent 400 ms before Messages closed on it.
+    let last = 5_000 - 400;
+    let first = last - crate::messages::READ_MS - 400;
+    let [first, last] = [first, last].map(|left| (left - 1) % 1_000 + 1);
+    assert_ne!(first, last, "their seconds do not fall together");
+    let nearest = u64::try_from(first.min(last)).unwrap();
+    assert_eq!(app.inbox_pace(), Some(nearest));
+    // Messages draws the time that is left as a bar: more often.
+    letter(&mut app, 'M');
+    screen(&mut app, 200, 56);
+    app.now += crate::messages::READ_MS;
+    assert!(app.can_undo());
+    assert_eq!(app.inbox_pace(), Some(200));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.drawer(), None);
+    assert_ne!(app.inbox_pace(), Some(200), "closed again");
+}
+
+#[test]
+fn a_click_on_the_top_line_types_nothing_in_what_is_being_written() {
+    let press = |c: char| Press::Key(KeyCode::Char(c));
+    for size in SIZES {
+        let mut app = three_wait();
+        let mut machine = app.snapshot.clone();
+        machine.lead_answers = true;
+        machine.settings = crate::settings::invented();
+        app.take(machine);
+        // In the filter of the tree.
+        letter(&mut app, '/');
+        letter(&mut app, 'w');
+        screen(&mut app, size.0, size.1);
+        let at = app.presses.iter().find(|(_, on)| *on == press(','));
+        let at = at.expect("the line can be clicked").0;
+        let click = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        };
+        let word = app.picker.word.clone();
+        assert_eq!(app.mouse(click), None, "{size:?}");
+        for c in [',', 'A', '/', 'u'] {
+            assert_eq!(app.do_press(press(c)), None, "{size:?} {c}");
+        }
+        assert_eq!(app.picker.word, word, "{size:?}");
+        assert!(app.filtering && app.overlay.is_none(), "{size:?}");
+        key(&mut app, KeyCode::Esc);
+        // In an answer in the person's own words.
+        letter(&mut app, 'M');
+        screen(&mut app, size.0, size.1);
+        app.now += crate::messages::READ_MS;
+        letter(&mut app, 'i');
+        assert!(app.writes(), "{size:?}");
+        app.now += 1_000;
+        letter(&mut app, 'w');
+        let words = app.inbox_item().map(|item| item.words.clone());
+        for c in [',', 'A', '/', 'u'] {
+            assert_eq!(app.do_press(press(c)), None, "{size:?} {c}");
+        }
+        let after = app.inbox_item().map(|item| item.words.clone());
+        assert_eq!(after, words, "{size:?}");
+        assert!(app.writes() && app.overlay.is_none(), "{size:?}");
+        key(&mut app, KeyCode::Esc);
+        key(&mut app, KeyCode::Esc);
+        // On the tree it opens the settings.
+        app.now += 1_000;
+        screen(&mut app, size.0, size.1);
+        app.do_press(press(','));
+        assert!(
+            matches!(app.overlay, Some(Overlay::Settings(_))),
+            "{size:?}"
+        );
     }
 }

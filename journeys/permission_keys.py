@@ -108,9 +108,7 @@ def run(j):
     j.check("nothing was decided: the command has no result",
             (call(agent, left) or {}).get("result") is None)
     agent.pane.keys("Escape")
-    C.back(ui)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

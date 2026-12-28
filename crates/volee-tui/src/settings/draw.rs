@@ -178,7 +178,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     } else {
         (134, 34)
     };
-    let agent = (app.selected_agent())
+    let agent = (app.acted_on())
         .map(|agent| format!("settings of {}", volee_proto::mission::display_name(agent)));
     let tabs: Vec<&str> = (["settings of volee"].into_iter())
         .chain(agent.as_deref())

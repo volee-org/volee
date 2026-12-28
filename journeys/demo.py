@@ -60,6 +60,7 @@ def scenes(j, opened, label, back=None):
     def leave(ui, what="q leaves"):
         """q leaves the demo: the process ends, or the real screen it was opened from is back."""
         C.back(ui)
+        time.sleep(1)  # The q that closed a window, pressed twice, leaves nothing.
         ui.keys("q")
         if back:
             check(what + ", and the real (empty) tree is back", ui.sees(back), ui.screen()[-300:])
@@ -132,7 +133,8 @@ def scenes(j, opened, label, back=None):
     check("m asks before merging", ui.sees("merge docs-fix into main?", "y merge"))
     ui.keys("y")
     check("y merges (in the demo only)", ui.sees("Merged docs-fix into main."))
-    ui.keys("Escape")
+    ui.keys("Escape", "Escape", pause=1)  # What came of it, then the work.
+    check("esc, twice, goes back to the list", C.shape(ui) is not None, ui.screen())
     leave(ui)
 
     # ---- + : a new worker -----------------------------------------------------------------

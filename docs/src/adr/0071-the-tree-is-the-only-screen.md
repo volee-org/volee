@@ -87,10 +87,12 @@ when there is no room, and to see what is running in the tree, but not what has 
 11. **Nothing is off the screen while there is room, and nothing ever leaves by the sides.** All
     the places get shorter together, down to three rows. Then missions at rest for ten minutes
     become one card, the longest at rest first; one that waits, works, asks for an opinion or has
-    something to read never does. Then the tree scrolls, up and down only, and the frame says how many agents
-    are hidden on each side and how many of them wait. Selecting an agent of a mission shown as
-    one card opens it again, and it stays open while the selection is in that mission. Passing
-    on its card with the arrows does not.
+    something for the person to read never does. A letter on its way to an agent is not for the
+    person: it keeps no mission open. Then the tree scrolls, up and down only, and the frame
+    says how many agents are hidden on each side and how many of them wait. The wheel scrolls:
+    it does nothing while all is on the screen, and never moves the selection. Selecting an
+    agent of a mission shown as one card opens it again, and it stays open while the selection
+    is in that mission. Passing on its card with the arrows does not.
 12. The arrows follow the drawing, and the points still run along the branches to who works.
     volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
     gives the overview of ADR 0055, with every lead, one under the other: less detail never
