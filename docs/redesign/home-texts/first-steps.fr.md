@@ -96,7 +96,8 @@ continue, un `✓` vert a fini.
 
 `↵` ouvre la conversation de l'agent sélectionné. Vous la lisez, et rien de ce que vous tapez
 ne lui parvient. `i` permet de lui écrire, `ctrl+q` arrête d'écrire, et une seconde fois ferme
-la conversation.
+la conversation. Le bord du bas de la fenêtre donne ses touches, et la dernière ligne de l'écran
+dit en toutes lettres qui reçoit ce que vous tapez : volee, ou l'agent.
 
 ## Répondre à votre première demande
 
