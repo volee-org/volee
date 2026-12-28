@@ -83,7 +83,7 @@ volee sound test
 
 Nothing? `volee doctor` names the player it found: on Linux, install `paplay`, `pw-play` or
 `canberra-gtk-play`. Look at *sounds* and *volume* in the settings (`,`) too. Only a question
-rings at first, and one you answer at once, within about a second, does not.
+rings at first, and one you answer at once does not.
 
 ## My `config.lua` changes nothing
 

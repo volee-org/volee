@@ -85,7 +85,7 @@ volee sound test
 
 Vous n'entendez rien ? `volee doctor` indique le programme audio qu'il a trouvé : sur Linux, installez `paplay`,
 `pw-play` ou `canberra-gtk-play`. Regardez aussi *sounds* et *volume* dans les réglages (`,`). Au départ, seules les
-questions sonnent, sauf celles auxquelles vous répondez aussitôt, en une seconde environ.
+questions sonnent, sauf celles auxquelles vous répondez aussitôt.
 
 ## Mon `config.lua` ne change rien
 

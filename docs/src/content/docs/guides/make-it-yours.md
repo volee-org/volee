@@ -19,7 +19,7 @@ What a line does is written beside it, with its default. `r` goes back to that d
 ## Choose when it calls you
 
 At first, **only a question makes a sound**: one sound, and one more after half an hour if it
-still waits. A question you answer at once, within about a second, makes none.
+still waits. A question you answer at once makes none.
 
 | You would like | The line to change |
 | --- | --- |
