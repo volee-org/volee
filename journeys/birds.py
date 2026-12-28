@@ -7,9 +7,11 @@ gives the tree back. `esc` closes it, and volee writes nothing more. volee is cl
 film of the time since then is empty, the one of the last hour stops on the commit, the message
 and the request, and Enter opens the message. What the agents did is read from their transcripts.
 
-Then a mission: volee launches it, its coordinator and its worker come to a bough of their own, and it
-is closed while the birds are open. Its last words are in the bubble, its birds leave, the two others
-stay, and the tree volee keeps has a cut where the bough was.
+Then a mission: volee launches it, its coordinator and its worker come to a bough of their own. The
+person gives it another name, then closes it, while the birds are open. The bough has the new name and
+stays on its side, and the mission is closed under that name. Its last words are in the bubble, its birds
+leave, the two others stay. The tree volee keeps has a cut where the bough was, before volee ends: a
+terminal that closes leaves it no time to write.
 
     python3 journeys/birds.py
 """
@@ -24,6 +26,7 @@ from common import listed, rest_for_good, say_done, state
 
 SECOND = "SECOND-LINE-OF-THE-MESSAGE"
 GOODBYE = "GOODBYE-FROM-THE-NEST"
+COLS = 150
 
 
 def ask(agent, text):
@@ -48,9 +51,34 @@ def tree(ui):
     return "\n".join(ui.screen().rstrip().split("\n")[:-1])
 
 
+def side(ui, name, *others):
+    """The side of the trunk, which is in the middle, where `name` is written: -1, 1, or None."""
+    for line in tree(ui).split("\n"):
+        for other in others:
+            line = line.replace(other, " " * len(other))
+        at = line.find(name)
+        if at >= 0:
+            return 1 if at + len(name) / 2 > COLS / 2 else -1
+    return None
+
+
+def kept(j):
+    """The tree volee keeps, line by line."""
+    try:
+        with open(os.path.join(j.state_dir, "tree"), encoding="utf-8") as file:
+            return file.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def what_is_left(j):
+    """What the tree volee keeps says of the mission, by the name it was opened with."""
+    return [line.split()[0] for line in kept(j) if '"{}-m"'.format(j.prefix) in line]
+
+
 def a_mission_leaves(j, ui, others):
-    """A mission volee made is closed while the birds are open."""
-    mission, worker = j.prefix + "-m", j.prefix + "-mw"
+    """A mission volee made is given another name, then closed, while the birds are open."""
+    mission, worker, new = j.prefix + "-m", j.prefix + "-mw", j.prefix + "-new"
     objective = ("Never release a worker. Launch exactly one worker named {} in the repository {} with this "
                  "task: reply with the single word ready, and do nothing else. Nothing else.").format(
                      worker, j.sandbox.path)
@@ -76,22 +104,41 @@ def a_mission_leaves(j, ui, others):
     j.require("its coordinator does not work", j.wait(
         lambda: state(listed(j).get(mission)) != "working", 120, 2), listed(j).get(mission))
     j.require("the birds are open", " BIRDS " in ui.screen(), ui.screen())
+
+    # ---- another name, which only the person gives ---------------------------------------------
+    was = side(ui, mission, worker)
+    j.require("its bough is on one side", was, ui.screen())
+    done = j.volee("mission", "rename", mission, new)
+    j.require("the person gives it another name", done.returncode == 0, done.stdout + done.stderr)
+    j.require("the tree has the new name, and no more the first one", j.wait(
+        lambda: side(ui, new) and not side(ui, mission, worker), 20, 0.5), ui.screen())
+    j.check("on the same side", side(ui, new) == was, ui.screen())
+    ui.show("another name")
+
     closed = []
     closing = threading.Thread(target=lambda: closed.append(
         j.volee("mission", "close", mission, "--summary", GOODBYE)))
     closing.start()
-    # The bubble is there for a few seconds: it is looked for while the command still runs.
-    said = ui.sees(GOODBYE, timeout=120, every=0.2)
-    if said:
-        ui.show("its last words")
+    # Both are there for a few seconds: they are looked for while the command still runs.
+    said = set()
+
+    def look():
+        screen = ui.screen()
+        said.update(words for words in (GOODBYE, new + " is closed") if words in screen)
+        return len(said) == 2
+    j.wait(look, 120, 0.2)
+    ui.show("its last words")
     closing.join()
     j.require("the mission is closed", closed and closed[0].returncode == 0,
               closed and (closed[0].stdout + closed[0].stderr)[:900])
-    j.check("its last words are in the bubble", said, ui.screen())
-    j.check("its birds left, and their names with them",
-            j.wait(lambda: mission not in tree(ui), 40), ui.screen())
+    j.check("it is closed under its new name", new + " is closed" in said, ui.screen())
+    j.check("its last words are in the bubble", GOODBYE in said, ui.screen())
+    j.check("its birds left, and their names with them", j.wait(
+        lambda: new not in tree(ui) and mission not in tree(ui), 40), ui.screen())
     j.check("the others are still there", all(name in tree(ui) for name in others), ui.screen())
     ui.show("after the mission")
+    j.check("the tree volee keeps has a cut where its bough was, while volee runs",
+            j.wait(lambda: what_is_left(j) == ["cut"], 20), "\n".join(kept(j)))
 
 
 def run(j):
@@ -104,7 +151,7 @@ def run(j):
                            allow="Bash(git commit:*),SendMessage,ToolSearch,ListAgents")
     reader = K.start_agent(j, "owl")
     j.require("both sessions rest at their prompt", K.rest(j, writer) and K.rest(j, reader))
-    ui = j.interface(cols=150, rows=44)
+    ui = j.interface(cols=COLS, rows=44)
     j.require("volee lists them", ui.sees(writer.name[:18], reader.name[:18], timeout=60))
     j.check("the birds did not open by themselves", "BIRDS" not in ui.screen())
 
@@ -173,7 +220,7 @@ def run(j):
     # ---- the film ------------------------------------------------------------------------------
     ui.keys("q")
     j.require("volee is closed", ui.sees("volee-ended 0"))
-    ui = j.interface(cols=150, rows=44)
+    ui = j.interface(cols=COLS, rows=44)
     j.require("and opened again", ui.sees(writer.name[:18], timeout=40))
     ui.keys("b")
     j.require("the birds again", ui.sees(" BIRDS ", timeout=10))
@@ -215,11 +262,7 @@ def run(j):
     a_mission_leaves(j, ui, [writer.name, reader.name])
     ui.keys("Escape", "q")
     j.check("q quits", ui.sees("volee-ended 0"))
-    with open(os.path.join(j.state_dir, "tree"), encoding="utf-8") as file:
-        kept = file.read().splitlines()
-    mine = [line for line in kept if '"{}-m"'.format(j.prefix) in line]
-    j.check("the tree volee keeps has a cut where its bough was",
-            [line.split()[0] for line in mine] == ["cut"], "\n".join(kept))
+    j.check("and still has it once volee is closed", what_is_left(j) == ["cut"], "\n".join(kept(j)))
 
 
 if __name__ == "__main__":
