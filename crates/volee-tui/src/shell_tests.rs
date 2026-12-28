@@ -556,3 +556,24 @@ fn with_several_answers_the_last_line_says_how_many_and_which_one_comes_back() {
         assert!(line.contains("u undo"), "{size:?}: {line}");
     }
 }
+
+#[test]
+fn the_countdown_wakes_the_screen_for_the_next_second_of_any_answer() {
+    let mut app = answered(&["web-checkout", "try-ratatui"]);
+    // Each was sent 400 ms before Messages closed on it.
+    let last = 5_000 - 400;
+    let first = last - crate::messages::READ_MS - 400;
+    let [first, last] = [first, last].map(|left| (left - 1) % 1_000 + 1);
+    assert_ne!(first, last, "their seconds do not fall together");
+    let nearest = u64::try_from(first.min(last)).unwrap();
+    assert_eq!(app.inbox_pace(), Some(nearest));
+    // Messages draws the time that is left as a bar: more often.
+    letter(&mut app, 'M');
+    screen(&mut app, 200, 56);
+    app.now += crate::messages::READ_MS;
+    assert!(app.can_undo());
+    assert_eq!(app.inbox_pace(), Some(200));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.drawer(), None);
+    assert_ne!(app.inbox_pace(), Some(200), "closed again");
+}
