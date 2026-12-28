@@ -517,8 +517,9 @@ def main():
     files = {name for name in os.listdir(R.HERE) if name.endswith(".py")
              and re.search(r"^ *J\.main\(", J.read_text(os.path.join(R.HERE, name)), re.M)}
     listed = [os.path.basename(R.path_of(name)) for name in R.JOURNEYS]
-    # It takes more than an hour, and measures Claude Code: by hand, once for a version of it.
-    files -= {"long_hold.py"}
+    # They take about an hour or more, and measure Claude Code or how a model reads its
+    # instructions: by hand, once for a version of either.
+    files -= {"long_hold.py", "tune_proof.py", "parallel_by_default.py"}
     check("every journey is in JOURNEYS of run.py, once",
           sorted(listed) == sorted(files), sorted(files ^ set(listed)))
     names, left = R.chosen(None, True, False)
