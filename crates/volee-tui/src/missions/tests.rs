@@ -803,10 +803,10 @@ fn what_comes_next_is_whole_on_screen_and_the_result_is_cut() {
         for needle in [
             "1  ",
             "3  ",
-            "n  Something else",
+            "a  Something else",
             "c  Close",
             "more lines (j)",
-            "1-3 start",
+            "1-3 choose",
         ] {
             assert!(shown.contains(needle), "{needle} {width}x{height}\n{shown}");
         }
@@ -1372,6 +1372,32 @@ fn one_yes_closes_every_mission_that_is_over_and_loses_nothing() {
         yes,
         Some(Effect::CloseOver(vec![plan("login-times")], vec![]))
     );
+}
+
+#[test]
+fn a_renamed_mission_that_does_not_close_is_said_with_its_new_name() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    key(&mut app, KeyCode::Char('c'));
+    let kept = crate::close::Plan {
+        mission: "login-times".to_owned(),
+        untouched: vec![crate::close::Note::default()],
+        ..crate::close::Plan::default()
+    };
+    assert_eq!(app.can_close("login-times", Ok(kept)), None);
+    // Its agent went on while the line was typed.
+    change(&mut app, |machine| {
+        machine.missions[1].shown = Some("faster-login".to_owned());
+        let of = |a: &&mut volee_proto::ui::UiAgent| a.mission.as_deref() == Some("login-times");
+        for agent in machine.agents.iter_mut().filter(of) {
+            agent.state = Some(volee_core::AgentState::Working);
+        }
+    });
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let Mode::Gone { title, .. } = &app.act.mode else {
+        panic!("it did not close: {:?}", app.act.mode)
+    };
+    assert_eq!(title, "close mission faster-login");
 }
 
 #[test]

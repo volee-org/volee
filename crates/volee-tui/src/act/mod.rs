@@ -814,7 +814,8 @@ impl App {
                 let plan = (*plan).clone();
                 // An agent may have started again while the line was typed.
                 if let Some(why) = volee_proto::mission::refusal(&self.snapshot, &name, true) {
-                    self.keep_text(&format!("close mission {name}"), why, text);
+                    let title = format!("close mission {}", self.mission_called(&name));
+                    self.keep_text(&title, why, text);
                     return None;
                 }
                 self.close();
