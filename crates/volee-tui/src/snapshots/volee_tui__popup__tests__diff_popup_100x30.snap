@@ -31,4 +31,4 @@ expression: "screen(&mut app, width, height)"
 │ mod║                                                                                        ║    ┃
 │ ctx╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝    ┃
 ╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ DIFF   q closes it · keys go to the diff
