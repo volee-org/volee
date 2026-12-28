@@ -347,8 +347,8 @@ return {
 ```
 
 `delta` falls back to `less` when it is not installed; `nvim` needs
-`diffview.nvim`; `lazygit` shows what is not committed and the commits one by
-one, not the whole change against the base. A command line of
+`diffview.nvim`; `lazygit` shows only what is not committed, and when there is
+nothing, volee opens its own diff instead. A command line of
 your own receives `{base}`, `{branch}` and `{dir}`.
 
 Set or not, the diff opens in a popup over volee. Without `diff` in `config.lua`,

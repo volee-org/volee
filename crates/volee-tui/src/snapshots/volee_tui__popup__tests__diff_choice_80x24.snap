@@ -13,7 +13,7 @@ expression: "screen(&mut app, width, height)"
 ┃  ╔═ diff · web-checkout ══════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  ▸ volee      the whole change against main                            ║  ┃
-┃  ║    lazygit    what is not committed, and the commits one by one        ║  ┃
+┃  ║    lazygit    only what is not committed                               ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↵ open   ↑↓ choose   esc close                                        ║  ┃
 ┃  ║                                                                        ║  ┃

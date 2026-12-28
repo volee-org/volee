@@ -88,6 +88,8 @@ pub struct Tool {
     pub(crate) quit: String,
     /// Whether every color of it is the theme's: its ground is then the theme's too.
     pub(crate) themed: bool,
+    /// Why it is open and not what was asked for.
+    pub(crate) why: Option<&'static str>,
 }
 
 #[cfg(test)]
@@ -102,6 +104,7 @@ impl Tool {
             name: "delta".to_owned(),
             quit: "q quits".to_owned(),
             themed: false,
+            why: None,
         }
     }
 }
@@ -113,6 +116,7 @@ pub(crate) struct Popup {
     name: String,
     quit: String,
     themed: bool,
+    why: Option<&'static str>,
     /// The last screen of the tool.
     frame: Option<Box<volee_live::Frame>>,
     placed: Placed,
@@ -180,6 +184,7 @@ impl App {
             name: tool.name.clone(),
             quit: tool.quit.clone(),
             themed: tool.themed,
+            why: tool.why,
             frame: None,
             placed: Placed::default(),
             cursor: None,
@@ -283,6 +288,8 @@ pub(crate) fn sentence(app: &App) -> Option<(String, Style)> {
     Some(if popup.leaving {
         let words = format!("ending {} loses what is not saved in it", popup.name);
         (words, bold(theme::YELLOW))
+    } else if let Some(why) = popup.why {
+        (why.to_owned(), fg(theme::YELLOW))
     } else {
         let words = format!("in {}: every key goes to it", popup.name);
         (words, fg(theme::TEXT))
@@ -306,7 +313,10 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
                 style = fg(theme::YELLOW);
             }
             _ if popup.leaving => {}
-            _ => foot = format!("{foot}   every key goes to {}", popup.name),
+            _ => {
+                let goes = format!("every key goes to {}", popup.name);
+                foot = format!("{foot}   {}", popup.why.unwrap_or(&goes));
+            }
         }
     }
     let Some(popup) = &mut app.popup else {
@@ -344,12 +354,13 @@ mod tests {
     use volee_live::{Cell, Code, Key};
 
     use super::*;
-    use crate::act::diff::{Compared, Installed, Shown};
+    use crate::act::diff::{Compared, Installed, Shown, Uncommitted};
     use crate::app::Overlay;
     use crate::fixture::{NOW, snapshot};
 
     const ALL: Installed = Installed {
         lazygit: true,
+        uncommitted: Uncommitted::Unknown,
         delta: true,
         own_colors: false,
         syntaxes: Vec::new(),
@@ -485,6 +496,52 @@ mod tests {
         let tool = started(app.diff_asked(compared(), ALL));
         assert!(!tool.themed);
         assert_ne!(tool.program.colours.ground, light);
+    }
+
+    #[test]
+    fn lazygit_with_nothing_to_show_gives_way_to_volees_own_diff_and_says_so() {
+        let clean = || Installed {
+            uncommitted: Uncommitted::Nothing,
+            ..ALL
+        };
+        let mut app = app();
+        app.diff_asked(compared(), clean());
+        key(&mut app, KeyCode::Down);
+        let tool = started(key(&mut app, KeyCode::Enter));
+        assert_eq!(tool.name, "the diff");
+        assert!(
+            tool.program
+                .argv
+                .contains(&"main...feat/checkout".to_owned())
+        );
+        // The person chose lazygit: it stays first the next time.
+        assert_eq!(app.act.shown, Shown::Lazygit);
+        for (width, height) in [(80, 24), (120, 40)] {
+            app.popup_said(printed(width, height, &["src/cart.rs"]));
+            insta::assert_snapshot!(
+                format!("diff_for_lazygit_{width}x{height}"),
+                screen(&mut app, width, height)
+            );
+        }
+        // Set in `config.lua`, the same.
+        app.popup = None;
+        app.act.settings.diff = "lazygit".to_owned();
+        app.act.settings.diff_set = true;
+        assert_eq!(
+            started(app.diff_asked(compared(), clean())).name,
+            "the diff"
+        );
+        // With something to show, or when git did not say, it is lazygit.
+        for uncommitted in [Uncommitted::Something, Uncommitted::Unknown] {
+            app.popup = None;
+            let installed = Installed { uncommitted, ..ALL };
+            let tool = started(app.diff_asked(compared(), installed));
+            assert_eq!((tool.name.as_str(), tool.why), ("lazygit", None));
+        }
+        // A command line of the person's runs as it is written.
+        app.popup = None;
+        app.act.settings.diff = "lazygit log".to_owned();
+        assert_eq!(started(app.diff_asked(compared(), clean())).name, "lazygit");
     }
 
     #[test]

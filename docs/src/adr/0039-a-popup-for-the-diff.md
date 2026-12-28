@@ -31,8 +31,13 @@ had found the `diff` setting.
   the last lines it wrote.
 - **With lazygit installed, `d` asks which one**, every time. The choice opened
   last comes first, kept in `tui.json`, so `d` then `↵` is enough. Each line
-  says what it shows: volee, the whole change against the base; lazygit, what
-  is not committed and the commits one by one.
+  says what it shows: volee, the whole change against the base; lazygit, only
+  what is not committed.
+- **lazygit with nothing to show is not opened.** Finished work is committed, and
+  its screen would say nothing of it: volee opens its own diff instead, and says
+  why for as long as it is open. The same holds with `diff = "lazygit"`; a
+  command line of the person's runs as it is written. When git does not answer
+  within half a second, lazygit opens.
 - **lazygit is not opened on the comparison with the base**, because it cannot
   be. It has a mode for it (`W`), but none of its arguments, variables or
   settings starts it there (read in its sources and tried with 0.66). volee

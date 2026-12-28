@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/popup.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAI╔═ diff · web-checkout · against main ═════════════════════════════════════════════════════════════════════╗━━━━━┓
+│ ▾ LE║src/cart.rs                                                                                               ║     ┃
+│   ◆ ║                                                                                                          ║38%  ┃
+│     ║                                                                                                          ║38%  ┃
+│ ▾ MI║                                                                                                          ║38%  ┃
+│   ◆ ║                                                                                                          ║38%  ┃
+│   ◆ ║                                                                                                          ║in   ┃
+│     ║                                                                                                          ║in   ┃
+│ ▾ ON║                                                                                                          ║in   ┃
+│   ● ║                                                                                                          ║min  ┃
+│   ○ ║                                                                                                          ║in   ┃
+│     ║                                                                                                          ║38%  ┃
+│     ║                                                                                                          ║22%  ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+│     ║                                                                                                          ║     ┃
+╰─ ? k║                                                                                                          ║     ┃
+╭─ api║                                                                                                          ║     ┃
+│ ◉ pe║                                                                                                          ║     ┃
+│ Bash║                                                                                                          ║     ┃
+│ test║                                                                                                          ║     ┃
+│ Run ║                                                                                                          ║     ┃
+│ repo║                                                                                                          ║     ┃
+│ bran║                                                                                                          ║     ┃
+│ chan║                                                                                                          ║     ┃
+│ miss║                                                                                                          ║     ┃
+│ role║                                                                                                          ║     ┃
+│ mode║                                                                                                          ║     ┃
+│ ctx ║                                                                                                          ║     ┃
+│ wher╚═ q closes it ════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ DIFF   nothing uncommitted for lazygit: this is the whole change

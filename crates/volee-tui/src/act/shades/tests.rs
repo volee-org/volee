@@ -178,6 +178,18 @@ fn what_the_person_set_is_read_from_the_repository_too() {
 }
 
 #[test]
+fn what_is_not_committed_is_asked_of_git() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(uncommitted(&dir.path().join("gone")), Uncommitted::Unknown);
+    let mut init = Command::new("git");
+    init.arg("init").arg("-q").arg(dir.path());
+    assert!(init.status().unwrap().success());
+    assert_eq!(uncommitted(dir.path()), Uncommitted::Nothing);
+    std::fs::write(dir.path().join("new"), "a file git does not know").unwrap();
+    assert_eq!(uncommitted(dir.path()), Uncommitted::Something);
+}
+
+#[test]
 fn a_command_that_does_not_end_is_not_waited_for() {
     let mut sleep = Command::new("sleep");
     sleep.arg("30");

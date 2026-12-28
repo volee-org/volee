@@ -58,6 +58,8 @@ impl Shown {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Installed {
     pub(crate) lazygit: bool,
+    /// What lazygit would show, when it is there.
+    pub(crate) uncommitted: Uncommitted,
     pub(crate) delta: bool,
     /// Whether the person chose colors for what shows volee's own diff: delta, or
     /// git without it.
@@ -65,6 +67,19 @@ pub(crate) struct Installed {
     /// The syntax themes delta has.
     pub(crate) syntaxes: Vec<String>,
 }
+
+/// Whether a worktree has changes that are not committed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Uncommitted {
+    /// git did not answer, or was not asked.
+    #[default]
+    Unknown,
+    Nothing,
+    Something,
+}
+
+/// Said while volee's own diff is open in the place of lazygit.
+const NOT_LAZYGIT: &str = "nothing uncommitted for lazygit: this is the whole change";
 
 /// What is compared.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,6 +133,11 @@ impl App {
         what: &Compared,
         installed: &Installed,
     ) -> Option<Effect> {
+        // It shows only what is not committed: with nothing, its screen says nothing of
+        // the work. A command line of the person's is run as they wrote it.
+        let empty = matches!(tool, [one] if one == "lazygit")
+            && installed.uncommitted == Uncommitted::Nothing;
+        let tool = if empty { &[] } else { tool };
         let shades = Shades::of(&self.look, installed);
         let built = command(tool, &what.dir, &what.base, what.branch.as_deref(), &shades);
         let argv = match built {
@@ -146,6 +166,7 @@ impl App {
             name: name.to_owned(),
             quit,
             themed: own && shades.themed,
+            why: empty.then_some(NOT_LAZYGIT),
             program: volee_live::Program {
                 colours: self.look.colours(own && shades.themed),
                 argv,
@@ -195,10 +216,7 @@ pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
     let whole = format!("the whole change against {}{too}", choice.compared.base);
     let lines = [
         (Shown::Volee, whole.as_str()),
-        (
-            Shown::Lazygit,
-            "what is not committed, and the commits one by one",
-        ),
+        (Shown::Lazygit, "only what is not committed"),
     ];
     for ((shown, says), y) in lines.into_iter().zip(inside.y..) {
         let here = shown == choice.at;

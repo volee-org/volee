@@ -763,7 +763,10 @@ which one to open, and the one opened last comes first:
 | Choice | What it shows |
 | --- | --- |
 | volee | The whole change against the base, with delta when it is installed |
-| lazygit | What is not committed, and the commits one by one |
+| lazygit | Only what is not committed |
+
+When everything is committed, lazygit has nothing to show: volee opens its own
+diff instead, and says so.
 
 Every key goes to the tool, and quitting it (`q` in both) gives volee back as it
 was. If a tool hangs, `ctrl+q` pressed twice ends it. A tool you set in

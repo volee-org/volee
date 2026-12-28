@@ -26,7 +26,7 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                       ╔═ diff · web-checkout ══════════════════════════════════════════════════╗6 min   │  │ ● working · 3 min     │                     ┃
 │                                │┃                       ║                                                                        ║        │  │ feat/checkout         │                     ┃
 │                                │┃                       ║  ▸ volee      the whole change against main                            ║        │  │ Opus 5.5              │                     ┃
-│                                │┃                       ║    lazygit    what is not committed, and the commits one by one        ║8%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │                     ┃
+│                                │┃                       ║    lazygit    only what is not committed                               ║8%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │                     ┃
 │                                │┃                       ║                                                                        ║        │  │ +96 −4 ↑1             │                     ┃
 │                                │┃                       ║  ↵ open   ↑↓ choose   esc close                                        ║orders… │  │ Edit: src/cart/CartP… │                     ┃
 │                                │┃                       ║                                                                        ║        │  │                       │                     ┃

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use ratatui::style::Color;
 
-use crate::act::diff::Installed;
+use crate::act::diff::{Installed, Uncommitted};
 use crate::theme::{Appearance, Look, mix};
 
 /// How the diff is drawn: what `git` is told, and its pager when it is delta.
@@ -171,12 +171,31 @@ pub(crate) fn installed(dir: &Path) -> Installed {
         let listed = said(list).unwrap_or_default();
         syntaxes.extend(listed.lines().filter_map(syntax));
     }
+    let lazygit = crate::run::on_path("lazygit");
     Installed {
-        lazygit: crate::run::on_path("lazygit"),
+        lazygit,
+        uncommitted: if lazygit {
+            uncommitted(dir)
+        } else {
+            Uncommitted::Unknown
+        },
         delta,
         own_colors: chosen(&set, delta)
             || delta && std::env::var_os("DELTA_FEATURES").is_some_and(|set| !set.is_empty()),
         syntaxes,
+    }
+}
+
+/// Whether something of `dir` is not committed. The agent may be working there: git
+/// takes no lock for it.
+fn uncommitted(dir: &Path) -> Uncommitted {
+    let mut status = Command::new("git");
+    status.arg("--no-optional-locks").arg("-C").arg(dir);
+    status.args(["status", "--porcelain"]);
+    match said(status) {
+        None => Uncommitted::Unknown,
+        Some(lines) if lines.trim().is_empty() => Uncommitted::Nothing,
+        Some(_) => Uncommitted::Something,
     }
 }
 
