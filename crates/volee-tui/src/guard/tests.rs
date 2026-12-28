@@ -782,7 +782,7 @@ fn a_row_that_slides_under_the_cursor_does_not_take_the_key() {
     app.put_drawer(Drawer::Worktrees);
     app.by_itself(|app| app.reply(Reply::Worktrees(list.clone())));
     assert!(!app.guarded(), "read for the first time");
-    app.act.cursor = 1;
+    app.list_to(1);
     app.by_itself(|app| app.reply(Reply::Worktrees(list.clone())));
     assert!(!app.guarded(), "the same rows");
     list.rows.remove(1);

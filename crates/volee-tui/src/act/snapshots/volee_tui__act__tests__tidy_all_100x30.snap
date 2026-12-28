@@ -28,7 +28,7 @@ expression: screen(&mut app)
 ║  ║  y remove 3   ↑↓ scroll   esc cancel                                                       ║  ║
 ║  ║                                                                                            ║  ║
 ║  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ║
-║    /w/shop-done                                                                                  ║
-║    c remove   p prepare   C remove the 3 that can go                                             ║
+║  against main                                                                                    ║
+║  can go: merged into main                                                                        ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
  CONFIRM   y yes   esc no

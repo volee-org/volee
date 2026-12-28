@@ -605,7 +605,8 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     assert!(words.contains("lab/ (3 files, 6.1 KB)") && words.contains("press c again"));
     key(&mut app, KeyCode::Esc);
     app.act.worktrees.rows.pop();
-    keys(&mut app, "kc");
+    // The one that took its place is under the cursor.
+    keys(&mut app, "c");
     insta::assert_snapshot!("tidy_100x30", screen(&mut app));
     assert_eq!(
         yes(&mut app),
@@ -1133,7 +1134,7 @@ fn the_worktrees_show_themselves_while_they_are_read() {
         "weighed once the list is read"
     );
     let shown = screen(&mut app);
-    assert!(shown.contains(" WORKTREES · 3 can go "), "{shown}");
+    assert!(shown.contains("3 worktrees · 3 can go "), "{shown}");
     assert!(shown.contains("▸ named"), "{shown}");
 }
 
@@ -1209,7 +1210,7 @@ fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
     assert_eq!(on.as_deref(), Some("before-records"));
     key(&mut app, KeyCode::Left);
     app.reply(grouped());
-    assert!(app.worktree().is_none() && app.act.cursor == 2);
+    assert!(app.worktree().is_none() && app.list_at() == 2);
 }
 
 #[test]

@@ -842,11 +842,11 @@ mod tests {
         everywhere(|app, place| {
             for (key, words, what) in SHOWN {
                 let mut app = app.clone();
-                // A list of worktrees has its own `d`, `e` and `f`.
+                // A list of worktrees has its own `d`, `e` and `Z`.
                 let what = match key {
                     'd' if app.drawn(Drawer::Worktrees) => &Do::RowDiff,
                     'e' if app.drawn(Drawer::Worktrees) => &Do::RowEdit,
-                    'f' if app.drawn(Drawer::Worktrees) => &Do::RowClean,
+                    'Z' if app.drawn(Drawer::Worktrees) => &Do::RowsClean,
                     _ => what,
                 };
                 let text = screen(&mut app);
