@@ -10,137 +10,129 @@
 **A control tower for your coding agents, in your terminal.**
 
 [![CI](https://github.com/volee-org/volee/actions/workflows/ci.yml/badge.svg)](https://github.com/volee-org/volee/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-volee--org.github.io-8839ef)](https://volee-org.github.io/volee/)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
-[![MSRV](https://img.shields.io/badge/MSRV-1.90-orange)](https://github.com/volee-org/volee/blob/main/Cargo.toml)
 
 </div>
 
-You run several Claude Code agents at once, across repositories. The scarce
-resource is no longer typing, it is attention: every agent produces work to
-read, questions to answer and permissions to grant, at moments you do not
-choose. volee watches them all, shows who works for whom, and puts what needs
-you one key away. It works in a plain terminal: Rex, tmux, tuios and herdr are
-optional adapters.
+<!-- PICTURE (made with the site, before this page goes online): one still picture of the real screen in 0.30.0, on the invented team of
+     `volee demo`, light and dark. One agent waits, in red; one has finished; the tree shows who
+     works for whom. Alt text: "volee: the tree of agents. One waits for an answer, one has
+     finished, the others work." -->
 
-<p align="center">
-  <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the All view, a filter, Messages" width="860">
-</p>
+One coding agent is easy to follow. With four, in three projects, you go from terminal to
+terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do
+not know what it changed.
 
-That is `volee demo`: the real interface on invented agents, with no setup,
-no daemon and nothing of yours behind it. Try it right after installing.
+volee puts them on one screen. Open any of them and talk to it when you like. What they need from
+you, finished work included, is gathered in one place, so that nothing gets lost.
 
-## Install
+## Try it
 
-macOS or Linux, with [Claude Code](https://code.claude.com) 2.1.330 or later
-and git 2.40 or later.
+[See it work in your browser](https://volee-org.github.io/volee/#demo), with nothing to install. Or
+install it, on macOS or Linux:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
 ```
 
-Or from source, with Rust 1.90 or later:
+Supported agent today: [Claude Code](https://code.claude.com).
+
+Then look around:
+
+```sh
+volee demo
+```
+
+This is the real interface, on invented agents. It starts none and costs nothing. `M` gathers
+what waits for you, `?` lists the keys, `q` closes.
+
+When you are ready, type `volee`. It looks at your machine, and asks before it writes anything.
+[First steps](https://volee-org.github.io/volee/start/first-steps/) goes from there to your first
+merge.
+
+## What it does
+
+- **Shows every agent**, who works for whom, and who waits for you, by name. Those you start
+  yourself are there too.
+- **Opens any of them**, for you to talk to it, whether it asked you something or not. One you
+  started in a plain terminal has to be moved to the background first.
+- **Gathers what waits for you.** You can answer from there, or in the conversation of the agent.
+  You read a command whole before you allow it. Your silence is never a yes.
+- **Lets you read before you merge.** What changed, what was left open, how risky it looks. If
+  the branch has moved since you read it, volee refuses.
+- **Hands out work.** Say what you want: one agent does it, on a separate copy of your project.
+  For something larger, a coordinator splits it between several.
+
+It works in any terminal. If you use Rex, tmux, tuios or herdr, it also finds your agents in
+their panes.
+
+## What it does to your machine
+
+**What it writes.** With your yes, its own lines in your agent's settings,
+`~/.claude/settings.json`. Its files, in `~/.config/volee` and `~/.local/state/volee/daemon`: the
+second holds your prompts and your agents' commands, not encrypted. And in your projects, the
+copies agents work in, each with its branch. A copy receives the files that git ignores only if
+your project lists them in `.worktreeinclude`, or if you tick them: an agent can then read your
+local secrets.
+
+**What it sends.** volee has no server, no account and no usage statistics. But it runs `claude`
+with your own account, on your quota. **The beginning of each agent's task goes to Anthropic
+without being asked**, to write one line about it. So does a finished change when you ask for an
+AI review, or each time if the automatic review is on: you choose at the first start, and it is
+on if you skip that step. So do the names of your projects and files such as their README, if you
+accept the help of an AI at that first start. Reports, messages and next steps wake agents that
+rest. The line, the review and the reports can be turned off. volee also uses `git` and `gh`,
+with your sign-ins.
+
+**What it does not do**, and the exceptions:
+
+- **Allow a command for you.** Never. Questions wait for you too, unless you let a lead, an agent
+  you put in charge of others, answer them.
+- **Merge by itself.** Not unless you turn it on, and never a change rated high risk. A lead can
+  merge the work under it: it is told to do so only when you ask, and volee cannot check that.
+- **Push.** Never. Your agents can, as they could without volee.
+- **Delete work.** A copy with uncommitted changes stays. Files that git ignores keep it too,
+  unless you accept to lose them, or a build makes them again. volee deletes only branches it
+  made, on your machine, once their work is merged or when nobody used them.
+- **Start or stop an agent on its own.** It starts no new one. It asks one to stop when you say so,
+  and without you in three cases: the agent above it ends it once its work is delivered, or closes
+  its mission; its lead changes its model or effort; Claude Code copied it by mistake.
+
+**volee is not a sandbox.** An agent can do all that its own permissions allow. In a mode that
+grants them without asking, volee sees no request. And any agent can start another one through
+volee, on your quota.
+
+**To remove it**, start with `volee agents remove`, which takes its lines out of your agent's
+settings. [Is it safe?](https://volee-org.github.io/volee/start/security/) has the other commands,
+and the details.
+
+## What you need
+
+- macOS, or Linux with glibc 2.35 or later. No Windows version.
+- git 2.40 or later, and Claude Code 2.1.330 or later
+  ([what volee does with it](https://volee-org.github.io/volee/reference/agents/)).
+- To merge from volee: `gh`, signed in, for a project that is on GitHub; nothing more for one that
+  is only on your machine. On another code host, such as GitLab, the rest works, but you merge
+  there ([what changes](https://volee-org.github.io/volee/reference/code-hosts/)).
+
+From source, with Rust 1.90 or later:
 
 ```sh
 cargo install --locked --git https://github.com/volee-org/volee volee-cli
 ```
 
-Then type `volee`. The first time, it looks at your machine, shows what it
-found and proposes what to write: a configuration file, and its hooks in
-Claude Code's settings. Nothing is written before you agree, and
-`volee agents remove` takes the hooks out.
-
-## The tour
-
-Every GIF below is recorded on `volee demo`; the
-[full tour](https://volee-org.github.io/volee/guide/tour.html) has all nine
-steps.
-
-### 1. See every agent, who works for whom
-
-<img src="docs/src/images/tour/screen.gif" alt="the five views, then the levels of the Tree" width="860">
-
-Leads, missions, workers and subagents as a tree (`1`), or one line each with
-the most urgent first (`2`). `3` is what waits for you, `4` the journal of
-what was decided, `5` the worktrees.
-
-### 2. Open an agent, and come back
-
-<img src="docs/src/images/tour/open.gif" alt="the card of an agent, then its screen" width="860">
-
-`o` opens everything volee knows of an agent. `↵` opens its screen inside
-volee, what you type goes to it, and `ctrl+q` goes back to volee.
-
-### 3. Decide without leaving the screen
-
-<img src="docs/src/images/tour/question.gif" alt="a permission allowed, a question answered" width="860">
-
-`y` allows a permission, `n` denies it, a number picks the answer to a
-question. Claude Code shows its own dialog too: the first answer wins.
-
-### 4. Hand out work
-
-<img src="docs/src/images/tour/launch.gif" alt="the new worker, mission and lead dialogs" width="860">
-
-All work is a mission: say what you want with `space a w`, and one agent does it.
-`a m` starts a coordinator for several agents or repositories, `a l` a lead you
-talk to. Each dialog shows the exact command first.
-
-### 5. Read finished work, then merge it
-
-<img src="docs/src/images/tour/merge.gif" alt="finished work, its AI review, the merge" width="860">
-
-`o` opens the summary, the risk, the files and what was left open. `r` asks
-for a read-only AI review, `m` then `y` merges the commit you read.
-
-### 6. Nothing to learn by heart
-
-<img src="docs/src/images/tour/menu.gif" alt="the space menu" width="860">
-
-`space` opens a menu with a line of help per entry; `?` lists the keys of the
-screen you are on.
-
-volee **observes** Claude Code through its hooks, `claude agents --json`, git
-and `gh`. The daemon never starts an agent and never holds a terminal. Rules
-(what is risky, what may merge by itself) are Lua.
-
-## Keys
-
-| Key | |
-| --- | --- |
-| `?` | every key of the screen you are on |
-| `1` to `5` | Tree, All, Messages, Journal, Worktrees |
-| `↑↓←→` or `hjkl` | move |
-| `↵` | open the agent's screen inside volee (`ctrl+q` goes back to volee) |
-| `p` | show it in Rex, tmux, tuios or herdr, when volee runs in one: its pane, else a new tab |
-| `o` | open: the whole request, or the finished work |
-| `y` `a` `n` | allow once, always, deny |
-| `space a w` `a m` `a l` | new mission, mission with a coordinator, or lead |
-| `space u s` | setup and repositories |
-| `q` | quit (the daemon keeps running) |
-
-## Documentation
-
-[volee-org.github.io/volee](https://volee-org.github.io/volee/):
-[the tour](https://volee-org.github.io/volee/guide/tour.html),
-[getting started](https://volee-org.github.io/volee/guide/getting-started.html),
-[the interface](https://volee-org.github.io/volee/guide/interface.html),
-[configuration](https://volee-org.github.io/volee/guide/configuration.html),
-[rules](https://volee-org.github.io/volee/reference/rules.html),
-[architecture](https://volee-org.github.io/volee/architecture/overview.html)
-and [design decisions](https://volee-org.github.io/volee/adr/README.html).
+volee is young, before 1.0: only its latest version gets security fixes.
 
 ## Contributing
 
-Contributions are welcome, including ones written with coding agents. Start
-with [CONTRIBUTING.md](CONTRIBUTING.md); agents read [AGENTS.md](AGENTS.md).
-By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome, including those written with coding agents. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md); agents read [AGENTS.md](AGENTS.md). The [Code of
+Conduct](CODE_OF_CONDUCT.md) holds for everyone. A security problem?
+[Report it privately](SECURITY.md).
 
 ## License
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
-[MIT license](LICENSE-MIT) at your option.
+[Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
 
-Unless you explicitly state otherwise, any contribution intentionally submitted
-for inclusion in the work by you, as defined in the Apache-2.0 license, shall
-be dual licensed as above, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
+the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without
+any additional terms or conditions.

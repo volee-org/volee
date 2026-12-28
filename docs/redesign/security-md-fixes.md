@@ -54,7 +54,7 @@ SECURITY.md, after:
     own in such a folder goes with it.
 ```
 
-The [security page](texts/en/security.md) says it too, in both languages, since it was
+The [security page](../src/content/docs/start/security.md) says it too, in both languages, since it was
 written for 0.30.0.
 
 ## docs/src/introduction.md (F3, F4, F5)

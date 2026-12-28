@@ -117,7 +117,7 @@ and 8) for the installer.
 
 ## Is it safe?
 
-[Its text](../texts/en/security.md), in both languages, read again at `993305d03`. No line
+[Its text](../../src/content/docs/start/security.md), in both languages, read again at `993305d03`. No line
 of `git/carry.rs`, `git/mission.rs`, `cli/cmd/hook.rs`, `cli/cmd/login.rs`, SECURITY.md,
 `dist-workspace.toml`, nor of the crates `prepare`, `rules`, `setup`, `live` and `mux`,
 changed between 0.27.0 and that commit: what [facts.md](../facts.md) proves by them still holds.
@@ -172,7 +172,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 
 ## Answer an agent
 
-[Its text](../texts/en/answer-an-agent.md), read at `ddc9a6935`, like the pages after it.
+[Its text](../../src/content/docs/guides/answer-an-agent.md), read at `ddc9a6935`, like the pages after it.
 "The guide" is `docs/src/guide/` of that commit.
 
 | Heading | Claim | Proof |
@@ -198,7 +198,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 
 ## Read and merge its work
 
-[Its text](../texts/en/read-and-merge.md), read at `ddc9a6935`.
+[Its text](../../src/content/docs/guides/read-and-merge.md), read at `ddc9a6935`.
 
 | Heading | Claim | Proof |
 | --- | --- | --- |
@@ -209,7 +209,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | An AI | `r`, its cost, by itself | `daemon/review.rs:112`; "Is it safe?" above |
 | What `d` shows | Nothing to install; the colors of the theme; delta colors the code; the choice with lazygit; the person's own colors kept | Read at `f3e5d5028`: `tui/act/diff.rs:100`, `:154`, `:211`; `tui/act/shades.rs:33`, `:68`; guide/interface.md "The diff". With everything committed, lazygit has nothing to show and volee's own opens |
 | A fix | The same conversation, started again if it had stopped; *not delivered* | `daemon/actions/fix.rs:1`. The text starts empty (`tui/act/mod.rs:1208`); the guide of `ddc9a6935` says that it is prefilled, and is being corrected |
-| Merge | [Code hosts](../texts/en/code-hosts.md): proofs at the end of this file. A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
+| Merge | [Code hosts](../../src/content/docs/reference/code-hosts.md): proofs at the end of this file. A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
 | | On the machine: base checked out, no change to a tracked file | `git/cli.rs:991` |
 | | An agent started by volee is told not to push | `tui/launch/mod.rs:617`, `WORKER_MOVES` |
 | | No branch deleted, the Journal | `tui/act/draw.rs:361` |
@@ -248,7 +248,7 @@ you need" (First steps, README), "What leaves your machine" (Is it safe?) and "M
 
 ## Give work to an agent
 
-[Its text](../texts/en/give-work.md), read at `ddc9a6935`.
+[Its text](../../src/content/docs/guides/give-work.md), read at `ddc9a6935`.
 
 | Heading | Claim | Proof |
 | --- | --- | --- |
@@ -282,7 +282,7 @@ you need" (First steps, README), "What leaves your machine" (Is it safe?) and "M
 
 ## Roles
 
-[Its text](../texts/en/roles.md), read at `4402acc05`. The rights of a lead are proven under "Work
+[Its text](../../src/content/docs/guides/roles.md), read at `4402acc05`. The rights of a lead are proven under "Work
 with a lead".
 
 | Heading | Claim | Proof |
@@ -315,7 +315,7 @@ with a lead".
 
 ## Work with a lead
 
-[Its text](../texts/en/work-with-a-lead.md), read at `ddc9a6935`. The table "in your place" is
+[Its text](../../src/content/docs/guides/work-with-a-lead.md), read at `ddc9a6935`. The table "in your place" is
 proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
 
 | Heading | Claim | Proof |
@@ -336,7 +336,7 @@ proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
 
 ## Tidy up
 
-[Its text](../texts/en/tidy-up.md), read at `ddc9a6935`.
+[Its text](../../src/content/docs/guides/tidy-up.md), read at `ddc9a6935`.
 
 | Heading | Claim | Proof |
 | --- | --- | --- |
@@ -357,7 +357,7 @@ and the code say `z` and `Z`. The page follows the code.
 
 ## Make it yours
 
-[Its text](../texts/en/make-it-yours.md), read at `ddc9a6935`.
+[Its text](../../src/content/docs/guides/make-it-yours.md), read at `ddc9a6935`.
 
 | Heading | Claim | Proof |
 | --- | --- | --- |
@@ -375,7 +375,7 @@ and the code say `z` and `Z`. The page follows the code.
 
 ## When something is wrong
 
-[Its text](../texts/en/when-something-is-wrong.md), read at `ddc9a6935`. Nothing here was run: each
+[Its text](../../src/content/docs/guides/troubleshooting.md), read at `ddc9a6935`. Nothing here was run: each
 line comes from the guide or the code.
 
 | Heading | Claim | Proof |
@@ -394,7 +394,7 @@ line comes from the guide or the code.
 
 ## The README
 
-[Its text](../readme.md), read at `ddc9a6935`. It says less than the site, never something else:
+[Its text](../../../README.md), read at `ddc9a6935`. It says less than the site, never something else:
 what it says of the machine comes from "Is it safe?", proven above.
 
 | Part | Claim | Proof |
@@ -422,7 +422,7 @@ Rust 1.90 and Claude Code 2.1.330 read again.
 
 ## The page "Agents"
 
-[Its text](../texts/en/agents.md) is for 0.30.0 too, read at the same commit.
+[Its text](../../src/content/docs/reference/agents.md) is for 0.30.0 too, read at the same commit.
 
 | Heading | Claim | Proof |
 | --- | --- | --- |
@@ -439,7 +439,7 @@ Rust 1.90 and Claude Code 2.1.330 read again.
 
 ## The page "Code hosts"
 
-[Its text](../texts/en/code-hosts.md), read at `c46bb4e39`. *Tried* means: in a throwaway
+[Its text](../../src/content/docs/reference/code-hosts.md), read at `c46bb4e39`. *Tried* means: in a throwaway
 repository, with `gh` 2.103.3 and git 2.56.0, without volee.
 
 | Heading | Claim | Proof |
@@ -467,3 +467,19 @@ repository, with `gh` 2.103.3 and git 2.56.0, without volee.
 | | `s` | guide/interface.md "Work nobody took"; ADR 0058 |
 | Only on your machine | A merge commit in the main folder, on the base, clean; nothing pushed | `daemon/actions/merge.rs:182`, `local`; "Read and merge its work" above |
 | Your agents work the same everywhere | Nothing else asks the code host, but for the tags of a version, by git | `git/refs.rs:56` |
+
+## The reference pages
+
+Read at `879851ea2`. The names were compared with the code by a script, and nothing was missing:
+every option and subcommand of `cli/main.rs` and `cli/cmd/prepare.rs`, every key of
+`volee-config/src/lib.rs` and `settings.rs`, every key of `volee-rules/src/settings.rs`, every
+field of `change` and `facts`, every entry of `tui/leader.rs`. The keys outside the menu were read
+one handler after the other; nothing compares them yet. Where the old pages and the code
+disagreed, the code was followed:
+
+| Page | The old page said | The code says |
+| --- | --- | --- |
+| Rules | `~` is not expanded in `auto_merge_repos` | It is: `rules/settings.rs`, `lists_with_home` |
+| Rules | Migrations are `**/migrations/**` | And `**/migrate/**`: `rules/settings.rs`, `Default` |
+| Environment | Nothing of `VOLEE_SETUP_MODEL` | `cli/cmd/setup.rs:290` reads it |
+| Architecture | A mission is closed by an agent you asked | By you or the lead above: ADR 0028 |

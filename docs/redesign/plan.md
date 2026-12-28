@@ -39,10 +39,10 @@ version named, because its words would be wrong on the day it comes out.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Home** | What is this, and is it for me? | Can say what volee does, has seen it, and has three ways on: play, install, "is it safe?" | New; first lines of introduction.md | EN, FR | Text now; picture after 0.30.0 |
 | 2 | **Play** (the demo) | What is it like? | Has answered, refused and merged, without installing | New (section 2) | EN, FR | After 0.30.0 |
-| 3 | **What volee is** | What does it do, and not do? | Knows if they are the right person for it | introduction.md; facts 5, 8 | EN | [Written](texts/en/what-volee-is.md), for 0.30.0 |
-| 4 | **How it works** | What is the idea behind it? | Has five words and one drawing in mind: agent, daemon, decision, mission, lead | concepts.md, overview.md | EN | [Written](texts/en/how-it-works.md), for 0.30.0 |
+| 3 | **What volee is** | What does it do, and not do? | Knows if they are the right person for it | introduction.md; facts 5, 8 | EN | [Written](../src/content/docs/start/what-volee-is.md), for 0.30.0 |
+| 4 | **How it works** | What is the idea behind it? | Has five words and one drawing in mind: agent, daemon, decision, mission, lead | concepts.md, overview.md | EN | [Written](../src/content/docs/start/how-it-works.md), for 0.30.0 |
 | 5 | **First steps** | How do I start? | Has installed volee, played `volee demo`, connected their agent and answered one question | getting-started.md, installation.md, tour.md | EN, FR | [Written](home-texts/first-steps.en.md), for 0.30.0 |
-| 6 | **Is it safe?** | What does it do to my machine? | Knows what it reads, writes and sends, what needs a yes, what it cannot prevent, what it costs, how to remove it | facts.md; SECURITY.md | EN, FR | [Written](texts/en/security.md), for 0.30.0 |
+| 6 | **Is it safe?** | What does it do to my machine? | Knows what it reads, writes and sends, what needs a yes, what it cannot prevent, what it costs, how to remove it | facts.md; SECURITY.md | EN, FR | [Written](../src/content/docs/start/security.md), for 0.30.0 |
 
 "Is it safe?" is linked from the home page, the install step and the foot of
 every page.
@@ -53,14 +53,14 @@ Tasks, in the order one meets them. All in English, all after 0.30.0.
 
 | # | Page | The question | At the end, the reader | Comes from |
 | --- | --- | --- | --- | --- |
-| 7 | **Answer an agent** ([written](texts/en/answer-an-agent.md)) | It asks me something: what now? | Answers a permission and a question, and knows what silence does | decisions.md; facts 6 |
-| 8 | **Give work to an agent** ([written](texts/en/give-work.md)) | How do I start one? | Launches a mission, reads the command first, writes to the agent later | interface.md, tour.md |
-| 9 | **Read and merge its work** ([written](texts/en/read-and-merge.md)) | Is it good, and how do I take it? | Reads the summary, the risk and the changes, asks for a fix, merges | decisions.md |
-| 10 | **Roles** ([written](texts/en/roles.md)) | Who does what, and do I need them? | Knows that one agent is enough, picks a worker, a coordinator or a lead, and what holds each one | concepts.md, interface.md; ADR 0030, 0050 |
-| 11 | **Work with a lead** ([written](texts/en/work-with-a-lead.md)) | I have more than two agents | Lets one session hand out the work, and knows what it may do in their place | interface.md, concepts.md; facts 6 |
-| 12 | **Tidy up** ([written](texts/en/tidy-up.md)) | What is left behind, and can I remove it? | Ends an agent, closes a mission, removes a worktree without losing work | interface.md |
-| 13 | **Make it yours** ([written](texts/en/make-it-yours.md)) | Too loud, wrong colours? | Sets theme, sound and notifications; meets the birds | configuration.md, themes.md, birds.md (0.29.0) |
-| 14 | **When something is wrong** ([written](texts/en/when-something-is-wrong.md)) | It does not do what I expected | Finds the case by what they see; starts with `volee doctor` | troubleshooting.md |
+| 7 | **Answer an agent** ([written](../src/content/docs/guides/answer-an-agent.md)) | It asks me something: what now? | Answers a permission and a question, and knows what silence does | decisions.md; facts 6 |
+| 8 | **Give work to an agent** ([written](../src/content/docs/guides/give-work.md)) | How do I start one? | Launches a mission, reads the command first, writes to the agent later | interface.md, tour.md |
+| 9 | **Read and merge its work** ([written](../src/content/docs/guides/read-and-merge.md)) | Is it good, and how do I take it? | Reads the summary, the risk and the changes, asks for a fix, merges | decisions.md |
+| 10 | **Roles** ([written](../src/content/docs/guides/roles.md)) | Who does what, and do I need them? | Knows that one agent is enough, picks a worker, a coordinator or a lead, and what holds each one | concepts.md, interface.md; ADR 0030, 0050 |
+| 11 | **Work with a lead** ([written](../src/content/docs/guides/work-with-a-lead.md)) | I have more than two agents | Lets one session hand out the work, and knows what it may do in their place | interface.md, concepts.md; facts 6 |
+| 12 | **Tidy up** ([written](../src/content/docs/guides/tidy-up.md)) | What is left behind, and can I remove it? | Ends an agent, closes a mission, removes a worktree without losing work | interface.md |
+| 13 | **Make it yours** ([written](../src/content/docs/guides/make-it-yours.md)) | Too loud, wrong colours? | Sets theme, sound and notifications; meets the birds | configuration.md, themes.md, birds.md (0.29.0) |
+| 14 | **When something is wrong** ([written](../src/content/docs/guides/troubleshooting.md)) | It does not do what I expected | Finds the case by what they see; starts with `volee doctor` | troubleshooting.md |
 
 ### Look it up
 
@@ -73,8 +73,8 @@ English only.
 | 17 | **Commands** | Those a person types; those agents run | cli.md | 0.28.0 |
 | 18 | **Rules** | Three recipes, then the full list | rules.md | Now |
 | 19 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.30.0: the screens change again |
-| 20 | **Agents** | One part for each agent supported, all with the same headings: version, what volee writes in its settings, the sessions shown, permission modes, the background, the account. Claude Code is the first. Then what an AI that is not listed can do (ask you a question) | installation.md "Hooks"; getting-started.md; multiplexers.md; mcp.md | [Written](texts/en/agents.md), for 0.30.0 |
-| 21 | **Code hosts** | Where can I merge from volee, and what do I do elsewhere? One part for each case, all with the same headings: read, merge, checks, tidy up. GitHub is the first | decisions.md; architecture/git.md; the code | [Written](texts/en/code-hosts.md), for 0.30.0 |
+| 20 | **Agents** | One part for each agent supported, all with the same headings: version, what volee writes in its settings, the sessions shown, permission modes, the background, the account. Claude Code is the first. Then what an AI that is not listed can do (ask you a question) | installation.md "Hooks"; getting-started.md; multiplexers.md; mcp.md | [Written](../src/content/docs/reference/agents.md), for 0.30.0 |
+| 21 | **Code hosts** | Where can I merge from volee, and what do I do elsewhere? One part for each case, all with the same headings: read, merge, checks, tidy up. GitHub is the first | decisions.md; architecture/git.md; the code | [Written](../src/content/docs/reference/code-hosts.md), for 0.30.0 |
 | 22 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
 
 ### What still depends on Claude Code
@@ -187,7 +187,8 @@ the first gives them a new tree.
 
 ## 3. The README
 
-[Written](readme.md), for 0.30.0. It waits for the picture, and for the site its links lead to.
+[Written](../../README.md), for 0.30.0. It waits for the picture, and for the site its links lead to:
+both go online together.
 
 About as long as today (600 to 900 words), but with one still picture instead of
 seven moving ones, and what volee does to the machine instead of the tour. In
