@@ -371,8 +371,8 @@ fn a_card_says_the_most_useful_at_every_height() {
     }
 }
 
-/// The first row of a card of `width` by `height`, drawn alone.
-fn frame_of(app: &App, id: &str, width: i32, height: i32) -> String {
+/// The rows of a card of `width` by `height`, drawn alone.
+fn card_of(app: &App, id: &str, width: i32, height: i32) -> Vec<String> {
     let (wide, high) = app.room();
     let mut slot = app.trunk(wide, high).plan.slot(id).unwrap().clone();
     (slot.x, slot.y, slot.width, slot.height) = (0, 0, width, height);
@@ -380,7 +380,39 @@ fn frame_of(app: &App, id: &str, width: i32, height: i32) -> String {
     let mut buffer = Buffer::empty(area);
     let face = Face::of(app, &slot).unwrap();
     face.draw(app, &window(area, 0), &mut buffer, &slot, None);
-    row(&buffer, area, 0)
+    (0..16).map(|y| row(&buffer, area, y)).collect()
+}
+
+/// Its first row.
+fn frame_of(app: &App, id: &str, width: i32, height: i32) -> String {
+    card_of(app, id, width, height).swap_remove(0)
+}
+
+/// The percentage of the context is worth less than the count it is beside: it is
+/// there when both fit, and never cuts it.
+#[test]
+fn the_percentage_never_cuts_the_count_of_the_agents() {
+    let mut machine = busy(3);
+    let states = [
+        AgentState::NeedsInput {
+            request: InputRequest::Question,
+        },
+        Idle,
+        Working,
+    ];
+    for (at, state) in states.into_iter().enumerate() {
+        let id = format!("hand-02-{at}");
+        let hand = machine.agents.iter_mut().find(|a| a.session_id == id);
+        hand.unwrap().state = Some(state);
+    }
+    let mut app = on("lead", machine);
+    draws(&mut app, (200, 56));
+    let counts = "1 waits · 1 idle · 1 working";
+    for (width, both) in [(32, false), (35, false), (36, true), (52, true)] {
+        let lines = card_of(&app, "chief-02", width, 3);
+        assert!(lines[1].contains(counts), "{width}: {lines:?}");
+        assert_eq!(lines[1].contains("38%"), both, "{width}: {lines:?}");
+    }
 }
 
 /// A lead, a coordinator and a worker that wait, each running many things.

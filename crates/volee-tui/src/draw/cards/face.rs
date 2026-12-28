@@ -311,9 +311,10 @@ impl<'a> Face<'a> {
         for &(what, lines) in &self.said.inside {
             let (words, style) = self.line(what);
             let mut room = text;
-            if beside == Some(what) {
-                let share = percent(self.agent);
-                let long = size(i32::try_from(share.width()).unwrap_or(0));
+            let share = percent(self.agent);
+            let long = size(i32::try_from(share.width()).unwrap_or(0));
+            // It is worth less than the line it is on: it never cuts it.
+            if beside == Some(what) && words.width() + share.width() < usize::from(text) {
                 let x = width.saturating_sub(2 + long);
                 put(&mut own, x, y, long, &share, fg(theme::DIM));
                 room = room.saturating_sub(long + 1);
