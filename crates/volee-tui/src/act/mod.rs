@@ -1357,7 +1357,7 @@ impl App {
             Mode::Merge { session, tip, base } => {
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::Work(session.clone());
-                    self.act.busy = Some("working… merging");
+                    self.act.busy = Some("reading git, then merging…");
                     return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {

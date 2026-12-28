@@ -1,6 +1,7 @@
 //! Where the daemon reads what it knows about a change from.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use volee_git::{Forge, Git};
 
@@ -12,6 +13,9 @@ use volee_git::{Forge, Git};
 pub struct EvidenceSources {
     /// git, for repositories, worktrees and delivery evidence.
     pub git: Option<Arc<dyn Git>>,
+    /// How long an act waits for git to be read for the states of now. Past it,
+    /// nothing is done.
+    pub git_patience: Duration,
     /// The forge, for pull requests and their checks.
     pub forge: Option<Arc<dyn Forge>>,
     /// How the running programs are read, to keep a worktree one works in
@@ -45,6 +49,7 @@ impl Default for EvidenceSources {
         "volee-no-claude-configured".clone_into(&mut settings.claude.command);
         Self {
             git: None,
+            git_patience: Duration::from_secs(30),
             forge: None,
             programs: || Ok(Vec::new()),
             callers: volee_mux::process::line_of,

@@ -14,7 +14,7 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ birds-nests      21 min  │ It has finished: A stopped lead leaves the tree at last                ║%  ┃
 │   ║     BN   Do I keep "The great…      │                                                                        ║%  ┃
 │   ║                                     │    1 Merge it                                                          ║   ┃
-│   ║   YOUR OPINION · 1                  │      Its commits go into main. You confirm it on the next screen.      ║   ┃
+│   ║   YOUR OPINION · 1                  │      Its work opens first: there, m asks, then merges into main.       ║   ┃
 │   ║     ->   ◐ shop-design      10 min  │                                                                        ║   ┃
 │   ║     SD   The cover of the page      │    2 Read the change                                                   ║   ┃
 │   ║                                     │      It opens here. Nothing changes.                                   ║   ┃

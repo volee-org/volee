@@ -207,7 +207,7 @@ impl Rule {
 pub(crate) struct GitRead {
     /// Whether the agents were read once with git, not only listed.
     pub(crate) whole: bool,
-    /// The agents git failed for.
+    /// The agents git failed for, or was not read for since they moved.
     pub(crate) failed: HashSet<String>,
 }
 

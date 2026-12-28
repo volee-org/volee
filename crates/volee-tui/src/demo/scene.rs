@@ -291,6 +291,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     }];
     missions.extend(alone);
     let mut machine = Snapshot {
+        unread: false,
         lapsed: Vec::new(),
         opinions: Vec::new(),
         looks_again: true,

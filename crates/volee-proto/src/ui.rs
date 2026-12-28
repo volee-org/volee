@@ -113,6 +113,9 @@ pub struct Snapshot {
     pub updated_at: Option<i64>,
     /// Why the last listing failed, when it did.
     pub error: Option<String>,
+    /// Whether git was not read yet since the daemon started. Never sent.
+    #[serde(skip)]
+    pub unread: bool,
     /// The sessions.
     pub agents: Vec<UiAgent>,
     /// Held permission requests and questions, oldest first.
@@ -357,6 +360,10 @@ pub struct UiAgent {
     pub merged_into: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
+    /// Whether it moved since git was read: its numbers are of before. Never sent:
+    /// what the daemon does by itself waits for them.
+    #[serde(skip)]
+    pub unread: bool,
     /// The model's short name, such as `Opus 5.5`.
     pub model: Option<String>,
     /// How much of the context window the last reply used, estimated.

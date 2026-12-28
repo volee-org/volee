@@ -48,7 +48,7 @@ if sys.platform == "darwin":
 def usage(pid):
     """What a process used since it started: seconds of processor, its own and those of the
     programs it started and that ended, millions of instructions (None where the system does not
-    say), and megabytes it holds now."""
+    say), megabytes it holds now and the most it held."""
     if sys.platform == "darwin":
         told = _Usage()
         if _LIBC.proc_pid_rusage(int(pid), 4, ctypes.byref(told)) != 0:
@@ -57,7 +57,7 @@ def usage(pid):
         return {"cpu": (told.user + told.system) * seconds,
                 "children": (told.child_user + told.child_system) * seconds,
                 "instructions": told.instructions / 1e6,
-                "memory": told.footprint / 1e6}
+                "memory": told.footprint / 1e6, "peak": told.footprint_max / 1e6}
     with open("/proc/{}/stat".format(pid)) as file:
         fields = file.read().rpartition(")")[2].split()
     tick = os.sysconf("SC_CLK_TCK")
@@ -65,7 +65,8 @@ def usage(pid):
         pages = int(file.read().split()[1])
     return {"cpu": (int(fields[11]) + int(fields[12])) / tick,
             "children": (int(fields[13]) + int(fields[14])) / tick,
-            "instructions": None, "memory": pages * os.sysconf("SC_PAGE_SIZE") / 1e6}
+            "instructions": None, "memory": pages * os.sysconf("SC_PAGE_SIZE") / 1e6,
+            "peak": None}
 
 
 def machine_seconds():
@@ -82,35 +83,87 @@ def machine_seconds():
     return (sum(numbers) - numbers[3] - numbers[4]) / os.sysconf("SC_CLK_TCK")
 
 
+# ---- where agents work --------------------------------------------------------------------------
+
+def environment(root):
+    """The least a program of the run needs: nothing of the person's, their PATH included."""
+    env = {"HOME": os.path.join(root, "home"), "PATH": os.path.join(root, "bin") + ":/usr/bin:/bin",
+           "SHELL": "/bin/sh", "LANG": "en_US.UTF-8", "TERM": "xterm-256color",
+           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    for who in ("AUTHOR", "COMMITTER"):
+        env.update({"GIT_{}_NAME".format(who): "Perf",
+                    "GIT_{}_EMAIL".format(who): "perf@example.com"})
+    return env
+
+
+class Work:
+    """Real repositories. Nothing a bench does changes them, so all those of a comparison share
+    them: making them takes longer than what is measured. Used with `with`."""
+
+    def __init__(self):
+        self.root = tempfile.mkdtemp(prefix="volee-perf-work-", dir="/tmp")
+        self.made = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def git(self, cwd, *words):
+        done = subprocess.run(["git", *words], env=environment(self.root), cwd=cwd,
+                              capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            raise RuntimeError("git {}: {}".format(words[0], done.stderr.strip()))
+
+    def repository(self, name, workers):
+        """A repository and a worktree with a commit and a change for each worker."""
+        if (name, workers) in self.made:
+            return self.made[name, workers]
+        path = os.path.join(self.root, "{}-of-{}".format(name, workers))
+        os.makedirs(path)
+        for n in range(20):
+            J.write_text(os.path.join(path, "part{}.txt".format(n)), "line\n" * 40)
+        self.git(path, "init", "-q", "-b", "main")
+        self.git(path, "add", "-A")
+        self.git(path, "commit", "-q", "-m", "init")
+        trees = []
+        for n in range(workers):
+            tree = "{}-{}".format(path, n)
+            self.git(path, "worktree", "add", "-q", "-b", "{}-{}".format(name, n), tree)
+            J.write_text(os.path.join(tree, "part{}.txt".format(n % 20)), "other\n" * 30)
+            self.git(tree, "commit", "-q", "-am", "work")
+            J.write_text(os.path.join(tree, "part0.txt"), "again\n" * 10)
+            trees.append(tree)
+        self.made[name, workers] = path, trees
+        return path, trees
+
+
 # ---- one volee ----------------------------------------------------------------------------------
 
 class Bench:
     """One volee, from an empty home to its end. Used with `with`."""
 
-    def __init__(self, binary, seed=1):
-        self.binary = binary
+    def __init__(self, binary, work, seed=1):
+        self.binary, self.work = binary, work
         # Short: the path of a socket has at most 104 characters.
         self.root = tempfile.mkdtemp(prefix="volee-perf-", dir="/tmp")
         self.port = J.free_port()
         self.daemon, self.interface, self.asked = None, None, 0
-        for name in ("bin", "config", "state", "home", "claude", "run", "work"):
+        for name in ("bin", "config", "state", "home", "claude", "run"):
             os.mkdir(os.path.join(self.root, name))
         self.state = os.path.join(self.root, "state")
         self.database = os.path.join(self.state, "volee.db")
         self.output = os.path.join(self.root, "written")
         self.tmux_name = os.path.basename(self.root)
-        self.env = {"HOME": os.path.join(self.root, "home"),
-                    "PATH": os.path.join(self.root, "bin") + ":/usr/bin:/bin",
-                    "SHELL": "/bin/sh", "LANG": "en_US.UTF-8", "TERM": "xterm-256color",
-                    "CLAUDE_CONFIG_DIR": os.path.join(self.root, "claude"),
-                    "XDG_RUNTIME_DIR": os.path.join(self.root, "run"),
-                    "VOLEE_CONFIG_DIR": os.path.join(self.root, "config"),
-                    "VOLEE_STATE_DIR": self.state, "VOLEE_AGENT_REGISTRY": "",
-                    "VOLEE_BIRDS_AFTER_MS": "0",
-                    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
-        for who in ("AUTHOR", "COMMITTER"):
-            self.env.update({"GIT_{}_NAME".format(who): "Perf",
-                             "GIT_{}_EMAIL".format(who): "perf@example.com"})
+        self.env = dict(environment(self.root),
+                        CLAUDE_CONFIG_DIR=os.path.join(self.root, "claude"),
+                        XDG_RUNTIME_DIR=os.path.join(self.root, "run"),
+                        VOLEE_CONFIG_DIR=os.path.join(self.root, "config"),
+                        VOLEE_STATE_DIR=self.state, VOLEE_AGENT_REGISTRY="",
+                        VOLEE_BIRDS_AFTER_MS="0")
+        # What the interface takes for the installed volee, whose version it asks.
+        os.symlink(binary, os.path.join(self.root, "bin", "volee"))
         J.write_text(os.path.join(self.root, "config", "config.lua"),
                      "return {{\n  hooks = {{ port = {} }},\n"
                      "  notifications = {{ enabled = false }},\n  sound = {{ enabled = false }},\n"
@@ -169,9 +222,11 @@ class Bench:
 
     def start_interface(self):
         """volee in a terminal of tmux. It is not told of tmux, or it would look for the panes of
-        its agents there: what it does for tmux is not what is measured."""
+        its agents there: what it does for tmux is not what is measured. A window has the PATH of
+        the server, which is the person's: it is given the one of the run."""
         self.tmux("new-session", "-d", "-s", "perf", "-x", str(COLS), "-y", str(ROWS), "-c",
-                  self.root, "exec env -u TMUX -u TMUX_PANE '{}'".format(self.binary))
+                  self.root, "exec env -u TMUX -u TMUX_PANE PATH='{}' '{}'".format(self.env["PATH"],
+                                                                        self.binary))
         self.interface = int(self.tmux("display-message", "-p", "-t", "perf", "#{pane_pid}"))
         self.tmux("pipe-pane", "-O", "-t", "perf", "exec cat >> '{}'".format(self.output))
 
@@ -183,34 +238,15 @@ class Bench:
 
     # The agents
 
-    def repository(self, name, workers):
-        """A repository and a worktree with a commit and a change for each worker."""
-        path = os.path.join(self.root, "work", name)
-        os.makedirs(path)
-        for n in range(20):
-            J.write_text(os.path.join(path, "part{}.txt".format(n)), "line\n" * 40)
-        self.run("git", "init", "-q", "-b", "main", cwd=path)
-        self.run("git", "add", "-A", cwd=path)
-        self.run("git", "commit", "-q", "-m", "init", cwd=path)
-        trees = []
-        for n in range(workers):
-            tree = os.path.join(self.root, "work", "{}-{}".format(name, n))
-            self.run("git", "worktree", "add", "-q", "-b", "{}-{}".format(name, n), tree, cwd=path)
-            J.write_text(os.path.join(tree, "part{}.txt".format(n % 20)), "other\n" * 30)
-            self.run("git", "commit", "-q", "-am", "work", cwd=tree)
-            J.write_text(os.path.join(tree, "part0.txt"), "again\n" * 10)
-            trees.append(tree)
-        return path, trees
-
     def people(self, count):
         """`count` agents: a lead, missions of three workers, and who is left on their own."""
-        lead_home, _ = self.repository("lead", 0)
+        lead_home, _ = self.work.repository("lead", 0)
         self.lead = self.add(lead_home, "lead")
         self.record(self.lead, "lead")
         number = 0
         while len(self.agents) < count:
             workers = min(3, count - len(self.agents))
-            path, trees = self.repository("project{}".format(number), workers)
+            path, trees = self.work.repository("project{}".format(number), workers)
             if workers == 3:
                 self.mission("mission-{}".format(number), path)
             for tree in trees:
@@ -275,21 +311,44 @@ class Bench:
                 waits.append(posting.submit(self.post, event, body))
             return [one.result() for one in waits]
 
+    def appears(self, marks, seen, patience):
+        """Those of `marks` that are written to the terminal after its byte `seen`, as soon as one
+        is when there is only one, else once `patience` is over."""
+        until, text, found = time.perf_counter() + patience, b"", []
+        with open(self.output, "rb") as file:
+            file.seek(seen)
+            while time.perf_counter() < until:
+                text += file.read()
+                found = [mark for mark in marks if mark.encode() in text]
+                if found and len(marks) == 1:
+                    break
+                time.sleep(0.002)
+        return found
+
     def time_to_screen(self, agent, patience=3.0):
         """Milliseconds from a hook sent to its text written to the terminal, or None."""
         mark, (event, body) = agent.ask_shown()
-        mark, seen = mark.encode(), self.written()
-        began = time.perf_counter()
+        seen, began = self.written(), time.perf_counter()
         self.post(event, body)
-        with open(self.output, "rb") as file:
-            file.seek(seen)
-            text = b""
-            while time.perf_counter() - began < patience:
-                text += file.read()
-                if mark in text:
-                    return (time.perf_counter() - began) * 1000
-                time.sleep(0.002)
+        if self.appears([mark], seen, patience):
+            return (time.perf_counter() - began) * 1000
         return None
+
+    def follow(self, seen):
+        """Adds to `seen` each snapshot sent to an interface, `(time, {session: state})`, until
+        the daemon ends."""
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(os.path.join(self.state, "volee.sock"))
+            client.sendall(b'{"jsonrpc":"2.0","id":1,"method":"ui.subscribe","params":{}}\n')
+            try:
+                for line in client.makefile("rb"):
+                    at, said = time.time(), json.loads(line)
+                    now = said.get("params") or said.get("result") or {}
+                    if now.get("agents") is not None:
+                        seen.append((at, {one["session_id"]: (one.get("state") or {}).get("state")
+                                          for one in now["agents"]}))
+            except OSError:
+                pass
 
     def stored(self):
         """`(events, bytes)` of the database, what its log still holds included."""

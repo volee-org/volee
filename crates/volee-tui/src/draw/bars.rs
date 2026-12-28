@@ -389,13 +389,22 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
     [here, windows.collect(), ends]
 }
 
-/// While Messages is closed, the answer that did not leave yet: `u` takes back
-/// that one, by its name where there is room. In `room` columns, `u undo` is the
-/// last thing that goes.
+/// While Messages is closed, the answer that did not leave yet.
 fn leaving(app: &App, room: u16) -> Option<Hint> {
     if app.drawn(Drawer::Messages) {
         return None;
     }
+    Some(Hint {
+        key: "◷".to_owned(),
+        does: leaving_words(app, room)?,
+        count: String::new(),
+        press: Some(Press::Key(KeyCode::Char('u'))),
+    })
+}
+
+/// The answer that did not leave yet: `u` takes back that one, by its name where
+/// there is room. In `room` columns, `u undo` is the last thing that goes.
+pub(crate) fn leaving_words(app: &App, room: u16) -> Option<String> {
     let (name, left) = app.leaving()?;
     let room = usize::from(room);
     let says = match app.on_their_way() {
@@ -417,13 +426,7 @@ fn leaving(app: &App, room: u16) -> Option<Hint> {
     };
     let fits = says.iter().position(|words| words.width() < room);
     let [.., least] = &says;
-    let does = fits.map_or(least, |at| &says[at]).clone();
-    Some(Hint {
-        key: "◷".to_owned(),
-        does,
-        count: String::new(),
-        press: Some(Press::Key(KeyCode::Char('u'))),
-    })
+    Some(fits.map_or(least, |at| &says[at]).clone())
 }
 
 /// The mode, and its color.

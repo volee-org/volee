@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use volee_core::AgentState;
 use volee_proto::questions::{feedback_command, when_you_show};
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
+use volee_proto::ui::{Ended, MayBe, Place, Snapshot, UiAgent};
 use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
@@ -189,6 +189,13 @@ pub(crate) struct Left {
     pub(crate) unseen: bool,
 }
 
+/// Whether a session that runs may be the agent of `launch`, which nothing proves.
+pub(crate) fn may_run(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+    let of = |its: &MayBe| its.launch == launch.id && its.went_from.is_none();
+    let mut agents = snapshot.agents.iter().filter(|a| a.alive);
+    agents.any(|a| a.may_be.as_ref().is_some_and(of))
+}
+
 /// Whether the agent named for `action` cannot get it any more. `None` too when
 /// nobody is named.
 pub(crate) fn left(
@@ -222,8 +229,10 @@ pub(crate) fn left(
     }
     let agent = agent_of(snapshot, launch).filter(|a| a.state != Some(AgentState::Lost));
     let Some(agent) = agent else {
-        // One that starts now is not listed yet.
-        return (!does_one(mission, launch)).then(|| Left {
+        // One that starts now is not listed yet. One that may run is not lost: the person
+        // says what that session is, and nobody is started in its place meanwhile.
+        let comes = does_one(mission, launch) || may_run(snapshot, launch);
+        return (!comes).then(|| Left {
             unseen: true,
             ..gone(name, format!("volee does not see {name} any more"))
         });
@@ -256,7 +265,9 @@ pub(crate) fn who<'a>(
     let starting: Vec<_> = crew()
         .filter(|l| agent_of(snapshot, l).is_none() && does_one(mission, l))
         .collect();
-    let named = starting.iter().copied().find(|launch| is_named(launch));
+    let may_be_there = |l: &&LaunchRecord| agent_of(snapshot, l).is_none() && may_run(snapshot, l);
+    let mut coming = starting.iter().copied().chain(crew().filter(may_be_there));
+    let named = coming.find(|launch| is_named(launch));
     if let Some(launch) = named.filter(|_| !now) {
         return Who::Busy(launch);
     }
@@ -1078,6 +1089,40 @@ mod tests {
         assert!(matches!(&found, Who::Busy(launch) if launch.name == "api"));
         let found = who(&snapshot, &m, &action, &crew, true);
         assert!(matches!(found, Who::Free(_)), "it cannot wait: {found:?}");
+    }
+
+    /// Its first action was said missed, while a session may be that agent: the next one
+    /// waits for the person to say what it is, and goes to nobody else.
+    #[test]
+    fn an_action_named_for_an_agent_that_may_run_waits_for_it() {
+        let action = Action {
+            id: 3,
+            named: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let m = mission(vec![action.clone()]);
+        let crew = [launch("api", true), launch("web", true)];
+        let alone = agent("alone", AgentState::Working, "Opus 5.6");
+        let mut snapshot = Snapshot {
+            agents: vec![agent("web", AgentState::Idle, "Opus 5.6"), alone],
+            ..Snapshot::default()
+        };
+        let gone = left(&snapshot, &m, &action, &crew);
+        assert!(gone.is_some_and(|left| left.unseen), "nothing shows it");
+        snapshot.agents[1].may_be = Some(MayBe {
+            launch: "l-api".to_owned(),
+            ..MayBe::default()
+        });
+        assert_eq!(left(&snapshot, &m, &action, &crew), None);
+        let found = who(&snapshot, &m, &action, &crew, false);
+        assert!(matches!(&found, Who::Busy(launch) if launch.name == "api"));
+        // Another one may still do what is not named for it.
+        let other = Action {
+            named: None,
+            ..action
+        };
+        let found = who(&snapshot, &m, &other, &crew, false);
+        assert!(matches!(&found, Who::Free(launch) if launch.name == "web"));
     }
 
     /// Its action keeps no result, and the next one does not wait for ever.

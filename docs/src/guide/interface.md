@@ -97,7 +97,7 @@ Everywhere:
 | `i` | Open it to write |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
-| `b` | [The birds](birds.md): the same agents in a tree |
+| `b` | [The birds](birds.md): the same agents in a great oak |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
@@ -906,6 +906,15 @@ unless you change it); `↵` closes, `esc` cancels. `volee mission close <name>
 It is refused, with the reason, while an agent of the mission, or a subagent of
 one, is working or waits for you. Finished work does not hold it open: closing
 does not ask you to have read it, because nothing that landed nowhere is lost.
+
+It is refused too, and no agent is stopped, when nobody can say what would be lost:
+
+- **A repository does not answer** (git or GitHub). The refusal names it: a disk or
+  a network to bring back, most often. Then close again.
+- **The daemon does not say yes**: it is off, too old or silent. The refusal gives
+  the command: `volee daemon start`, or `volee daemon stop && volee daemon start`
+  for one that runs. Your agents keep running. `space a k` needs the daemon too, and
+  says the same.
 
 Closing tidies, and only by proof (ADR 0028):
 

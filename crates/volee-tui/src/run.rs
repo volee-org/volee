@@ -263,6 +263,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     );
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
+    app.aviary.begin(crate::aviary::shape(&options.view_file));
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     let drafts_file = options.view_file.with_file_name(crate::write::FILE);
@@ -823,6 +824,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
         let wait = shown
             .frame()
             .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
+        if !alone {
+            crate::aviary::keep_tree(&mut app, &options.view_file, false);
+        }
         pending = match receiver.recv_timeout(wait) {
             Ok(message) => Some(message),
             Err(RecvTimeoutError::Timeout) => None,
@@ -834,6 +838,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
     keep(&mut app, &mut kept, &mut drafts, options, &drafts_file);
     if !alone && let Err(error) = crate::aviary::leave(&options.view_file, now()) {
         tracing::warn!("{}: {error}", options.view_file.display());
+    }
+    if !alone {
+        crate::aviary::keep_tree(&mut app, &options.view_file, true);
     }
     // Then what the person did, while the screen is still there to say it: the
     // answers of the last seconds leave, and nothing goes before its answer came.
@@ -1731,7 +1738,9 @@ fn check_end(app: &App, session: String, socket: &Path, home: &Path, sender: &Se
     });
 }
 
-fn look_to_end(
+/// How one agent can be ended. The daemon says where it runs, so none is found
+/// without it.
+pub(crate) fn look_to_end(
     session: &str,
     claude: &str,
     socket: &Path,
@@ -1741,7 +1750,7 @@ fn look_to_end(
         session_id: session.to_owned(),
     };
     let info = blocking::call::<AgentPanes>(socket, params, Duration::from_secs(5))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| end::no_word(&error))?;
     let env = volee_mux::process_env();
     let adapters = volee_mux::detect(home, &env);
     end::find(session, &end::listing(claude)?, &info, &adapters)
@@ -1858,7 +1867,7 @@ fn close_over(
             let name = &plan.mission;
             let quick = Duration::from_secs(5);
             let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
-                .map_err(|error| error.to_string())
+                .map_err(|error| end::no_word(&error))
                 .and_then(|now| {
                     let found = crate::close::plan_for(&now, name, None, &[], &reach);
                     act::over::again(&now, plan, found)
@@ -1908,12 +1917,12 @@ fn finish(
             end::listing(&claude).is_ok_and(|listed| end::still(&session, &listed, &target));
         let ended = if still {
             // The daemon must not start it again for a report (ADR 0030).
-            end::announce(&socket, EndingParams::ends(&session));
+            let unheard = end::announce(&socket, EndingParams::ends(&session));
             let ended = end::end(&target, &claude, &cwd);
             if ended.is_err() {
-                end::announce(&socket, EndingParams::kept(&session));
+                let _ = end::announce(&socket, EndingParams::kept(&session));
             }
-            ended
+            ended.map(|said| end::without_word(said, unheard.as_deref()))
         } else {
             Err("it changed since you were asked: nothing was done.".to_owned())
         };

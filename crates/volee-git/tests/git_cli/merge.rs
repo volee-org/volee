@@ -186,10 +186,10 @@ fn a_merge_that_conflicts_is_abandoned_and_the_checkout_is_as_it_was() {
         .commit(&work.repo, "invoices.rs", "pub fn sum() {}\n", "Add a sum");
     let before = work.main();
     let reason = work.refusal();
-    assert!(
-        matches!(reason, MergeRefusal::Abandoned { .. }),
-        "{reason:?}"
-    );
+    let MergeRefusal::Conflict { files, .. } = &reason else {
+        panic!("{reason:?}")
+    };
+    assert_eq!(files, &["invoices.rs"]);
     assert_eq!(work.main(), before, "nothing was merged");
     // No merge is left in progress, and the file is the base's.
     assert_eq!(work.sandbox.git(&work.repo, &["status", "--porcelain"]), "");
@@ -200,9 +200,23 @@ fn a_merge_that_conflicts_is_abandoned_and_the_checkout_is_as_it_was() {
     );
     let said = work.merge().unwrap_err().to_string();
     assert!(
-        said.contains("it was abandoned, the checkout is as it was"),
+        said.contains(": a conflict in invoices.rs, the checkout is as it was ("),
         "{said}"
     );
+}
+
+#[test]
+fn a_conflict_in_many_files_names_the_first_and_counts_the_others() {
+    let said = |count: usize| {
+        let files = (1..=count).map(|n| format!("{n}.rs")).collect();
+        let detail = "git said no".to_owned();
+        MergeRefusal::Conflict { files, detail }.to_string()
+    };
+    let end = ", the checkout is as it was (git said no)";
+    let three = "a conflict in 1.rs, 2.rs, 3.rs";
+    assert_eq!(said(3), format!("{three}{end}"));
+    assert_eq!(said(4), format!("{three} and 1 more file{end}"));
+    assert_eq!(said(9), format!("{three} and 6 more files{end}"));
 }
 
 #[test]

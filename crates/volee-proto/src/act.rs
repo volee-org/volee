@@ -729,6 +729,10 @@ pub struct WorktreeList {
     pub rows: Vec<WorktreeRow>,
     /// Repositories that could not be read.
     pub errors: Vec<String>,
+    /// Those git did not answer for in time: what is lost there with a worktree is
+    /// not known, and a worktree of theirs may be missing from the rows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub silent: Vec<PathBuf>,
     /// The daemon is still reading: ask again for more.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reading: bool,

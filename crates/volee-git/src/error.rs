@@ -126,12 +126,31 @@ pub enum MergeRefusal {
         /// How many tracked files changed.
         changed: usize,
     },
-    /// git could not make the merge, typically because of a conflict. The
-    /// merge was abandoned and the checkout is as it was.
+    /// Both sides changed the same place. The merge was abandoned and the
+    /// checkout is as it was.
+    Conflict {
+        /// The files in conflict, at least one, fit to be shown.
+        files: Vec<String>,
+        /// What git said.
+        detail: String,
+    },
+    /// git could not make the merge for another reason, such as an untracked
+    /// file in the way. The merge was abandoned and the checkout is as it was.
     Abandoned {
         /// What git said.
         detail: String,
     },
+}
+
+/// The first files, and how many more there are.
+fn in_words(files: &[String]) -> String {
+    const SAID: usize = 3;
+    let said = files.iter().take(SAID).cloned().collect::<Vec<_>>();
+    match files.len().saturating_sub(SAID) {
+        0 => said.join(", "),
+        1 => format!("{} and 1 more file", said.join(", ")),
+        more => format!("{} and {more} more files", said.join(", ")),
+    }
 }
 
 impl fmt::Display for MergeRefusal {
@@ -162,6 +181,11 @@ impl fmt::Display for MergeRefusal {
                 f,
                 "it has uncommitted changes ({changed} file{}): commit or stash them first",
                 if *changed == 1 { "" } else { "s" }
+            ),
+            Self::Conflict { files, detail } => write!(
+                f,
+                "a conflict in {}, the checkout is as it was ({detail})",
+                in_words(files)
             ),
             Self::Abandoned { detail } => write!(
                 f,

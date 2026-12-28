@@ -138,8 +138,9 @@ const HALF_REACH: Art = &[
 const HALF_PECK: Art = &[
     "hh......", "chhh....", ".cchhhh.", "..cccckc", "...swLLy", "....wLL.",
 ];
+// Feathers all around the closed eye: on the edge of the body, it is lost in the night.
 const HALF_SLEEP: Art = &[
-    "........", "..hhhh..", ".hhccccc", "hhcssscc", "ccsssskk", "c.sssww.",
+    "........", "...hhhh.", ".hhhhccc", "hhccckkc", "ccsscccc", "c.sswww.",
 ];
 const HALF_PROUD: Art = &[
     "....hhy.", "...hhk..", "...hLLL.", "..hcLLL.", "..hcwLL.", ".hs.ww..",

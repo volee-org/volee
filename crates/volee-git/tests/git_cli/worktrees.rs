@@ -2,8 +2,9 @@
 
 use std::fs;
 use std::path::Path;
+use std::time::Duration;
 
-use volee_git::{Git, GitError, RemovalRefusal, WorktreeInfo};
+use volee_git::{Git, GitCli, GitError, RemovalRefusal, WorktreeInfo, main_checkout};
 
 use crate::fixture::{Sandbox, path_str};
 
@@ -336,6 +337,50 @@ fn delete_branch_deletes_only_the_commit_it_was_given() {
     // What the journal says brings it back.
     sandbox.git(&repo, &["branch", "feat", &work]);
     assert_eq!(cli.branch_tip(&repo, "feat").unwrap(), Some(work));
+}
+
+#[test]
+fn the_repository_of_a_folder_is_known_without_git() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo("volee");
+    let linked = sandbox.worktree(&repo, "wt/feat", "feat", "main");
+    fs::create_dir_all(linked.join("src/deep")).unwrap();
+    for folder in [&repo, &linked, &linked.join("src/deep")] {
+        let found = main_checkout(folder);
+        assert_eq!(found.as_deref(), Some(repo.as_path()), "{folder:?}");
+    }
+    assert_eq!(main_checkout(&sandbox.dir("elsewhere")), None);
+    // One whose folder is gone, inside the repository all the same.
+    assert_eq!(main_checkout(&repo.join("gone/away")), Some(repo));
+}
+
+/// Neither goes without an answer of git given at that moment.
+#[cfg(unix)]
+#[test]
+fn a_git_that_is_silent_deletes_neither_a_branch_nor_a_worktree() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo("volee");
+    let path = sandbox.worktree(&repo, "wt/feat", "feat", "main");
+    let tip = sandbox.rev(&repo, "refs/heads/feat");
+    let program = sandbox.script("bin/silent-git", "#!/bin/sh\nexec sleep 30\n");
+    let silent = GitCli::with_program(program)
+        .timeout(Duration::from_millis(200))
+        .write_timeout(Duration::from_millis(200));
+    let silent = sandbox.cli_with(silent);
+    let removed = silent.remove_worktree(&repo, &path);
+    assert!(
+        matches!(removed, Err(GitError::TimedOut { .. })),
+        "{removed:?}"
+    );
+    assert!(path.is_dir());
+
+    sandbox.cli().remove_worktree(&repo, &path).unwrap();
+    let deleted = silent.delete_branch(&repo, "feat", &tip);
+    assert!(
+        matches!(deleted, Err(GitError::TimedOut { .. })),
+        "{deleted:?}"
+    );
+    assert_eq!(sandbox.rev(&repo, "refs/heads/feat"), tip);
 }
 
 #[test]

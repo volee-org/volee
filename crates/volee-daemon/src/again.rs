@@ -384,7 +384,9 @@ impl Scene<'_> {
     /// Whether nothing is left for this worker: it never committed, its last
     /// turn ended, and nothing waits for it. In doubt, no.
     fn nothing_left(&self, known: &Known, digest: &Digest, seen: Option<&UiAgent>) -> bool {
-        let Some(agent) = seen.filter(|_| known.place == Place::Worker) else {
+        // Its changes may be of before its last turn.
+        let read = seen.filter(|agent| !agent.unread);
+        let Some(agent) = read.filter(|_| known.place == Place::Worker) else {
             return false;
         };
         // With a branch of its own, what it delivered is no longer counted.

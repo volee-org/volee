@@ -12,11 +12,13 @@ use serde_json::Value;
 use volee_mux::{How, Multiplexer, Whereabouts, exec};
 use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{EndingParams, RecordsEnding};
-use volee_proto::rpc;
 use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
 const ANSWER: Duration = Duration::from_secs(10);
+/// How long the daemon has to say whether something may end: it lists the sessions
+/// itself before it says yes, and an earlier one may take 15 seconds for it.
+pub(crate) const JUDGED: Duration = Duration::from_secs(40);
 /// How long a session has to quit.
 const QUIT: Duration = Duration::from_secs(10);
 
@@ -50,24 +52,50 @@ impl Target {
 
 /// Tells the daemon what is about to be ended, or was not after all. When it
 /// does not answer, the end goes on: the worst is a report that starts the
-/// session again.
-pub(crate) fn announce(socket: &Path, params: EndingParams) {
-    if let Err(error) = blocking::call::<RecordsEnding>(socket, params, ANSWER) {
-        tracing::warn!(%error, "the daemon was not told what ends");
+/// session again. Gives why it did not answer, to be said.
+pub(crate) fn announce(socket: &Path, params: EndingParams) -> Option<String> {
+    let error = blocking::call::<RecordsEnding>(socket, params, ANSWER).err()?;
+    tracing::warn!(%error, "the daemon was not told what ends");
+    Some(error.to_string())
+}
+
+/// What was said of an end, and that the daemon did not hear of it, when it did not.
+pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
+    match unheard {
+        Some(why) => {
+            format!("{said}\nThe daemon was not told of it: {why}. A report may start it again.")
+        }
+        None => said,
     }
 }
 
-/// The same, when the daemon may say no: its refusal, in words. One that does
-/// not answer refuses nothing.
-pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<(), String> {
-    match blocking::call::<RecordsEnding>(socket, params, ANSWER) {
-        Err(BlockingError::Rpc(error)) if error.code == rpc::INVALID_PARAMS => Err(error.message),
-        Err(error) => {
-            tracing::warn!(%error, "the daemon was not told what ends");
-            Ok(())
+/// Asks the daemon whether something may end, for at most `wait`.
+///
+/// # Errors
+///
+/// Its refusal, or why it did not answer: silence is no yes.
+pub(crate) fn allowed(socket: &Path, params: EndingParams, wait: Duration) -> Result<(), String> {
+    let said = blocking::call::<RecordsEnding>(socket, params, wait);
+    said.map(|_| ()).map_err(|error| no_word(&error))
+}
+
+/// Why the daemon did not say yes, and the command that brings it back when it gave
+/// no answer at all: without it the person could not go on.
+pub(crate) fn no_word(error: &BlockingError) -> String {
+    let command = match error {
+        // It said why itself, or what to do.
+        BlockingError::Rpc(_) | BlockingError::OlderDaemon => return error.to_string(),
+        BlockingError::Unreachable(_) | BlockingError::Closed => {
+            format!(
+                "start it with `{} daemon start`",
+                volee_proto::command_name()
+            )
         }
-        Ok(_) => Ok(()),
-    }
+        BlockingError::Timeout | BlockingError::Io(_) | BlockingError::Protocol(_) => {
+            format!("restart it with `{}`", volee_proto::rpc::restart())
+        }
+    };
+    format!("{error}: {command}, then try again (your agents keep running)")
 }
 
 /// What `claude agents --json` prints now.
@@ -136,21 +164,36 @@ pub(crate) fn find(
 
 /// Whether `listed` still says of `session` what `target` was found by.
 pub(crate) fn still(session: &str, listed: &str, target: &Target) -> bool {
-    let Ok(listed) = serde_json::from_str::<Value>(listed) else {
-        return false;
-    };
-    let entry = listed
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|entry| entry.get("sessionId").and_then(Value::as_str) == Some(session));
-    let Some(entry) = entry else {
+    let Some(entry) = entry_of(session, listed) else {
         return false;
     };
     match target {
         Target::Pane { pid, .. } => entry.get("pid").and_then(Value::as_u64) == Some((*pid).into()),
         Target::Background { id, .. } => entry.get("id").and_then(Value::as_str) == Some(id),
     }
+}
+
+/// Whether `listed` says that `session` works, or asks something in the middle of its
+/// work. What its process does counts before what it last said of its task.
+pub(crate) fn is_in_a_turn(session: &str, listed: &str) -> bool {
+    let Some(entry) = entry_of(session, listed) else {
+        return false;
+    };
+    let word = |key: &str| entry.get(key).and_then(Value::as_str).map(str::trim);
+    let asks = word("waitingFor").is_some_and(|what| !what.is_empty());
+    match (word("state"), word("status")) {
+        (Some("done" | "failed" | "stopped"), _) | (_, Some("idle")) => false,
+        (Some("blocked"), _) | (_, Some("waiting")) => asks,
+        (state, status) => state == Some("working") || status == Some("busy"),
+    }
+}
+
+fn entry_of(session: &str, listed: &str) -> Option<Value> {
+    let Ok(Value::Array(listed)) = serde_json::from_str(listed) else {
+        return None;
+    };
+    let is_it = |entry: &Value| entry.get("sessionId").and_then(Value::as_str) == Some(session);
+    listed.into_iter().find(is_it)
 }
 
 /// Whether a process is still there; a dead one not yet waited for is not.
