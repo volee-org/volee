@@ -115,6 +115,10 @@ pub struct LaunchRecord {
     /// Without one, its task is a new action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,
+    /// On the launch of an agent: that action, told from any other. It stays when the action
+    /// is dropped, and `action` does not. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_for: Option<LaunchedFor>,
     /// On the launch of an agent: when a client last said that it starts it now,
     /// in milliseconds since the Unix epoch. Only the daemon writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -300,13 +304,33 @@ pub struct CameParams {
 }
 
 /// A prompt an agent is about to read. It is compared with the task of its launch, and
-/// neither kept nor written in the log.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// neither kept nor written in the log: its `Debug` hides it.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FirstWords {
     /// The session that reads it.
     pub session: String,
     /// The prompt, whole.
     pub prompt: String,
+}
+
+impl std::fmt::Debug for FirstWords {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FirstWords")
+            .field("session", &self.session)
+            .finish_non_exhaustive()
+    }
+}
+
+/// An action, told from any other: a mission may be opened again under the same name, and
+/// the number of an action that was dropped is given again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaunchedFor {
+    /// The id of the launch that makes its mission.
+    pub mission: String,
+    /// Its number.
+    pub action: u32,
+    /// When it was written, in milliseconds since the Unix epoch.
+    pub at: i64,
 }
 
 /// Answer of [`LaunchCame`].
@@ -464,4 +488,22 @@ pub struct CloseMissionParams {
     /// does not say it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leaves: Option<Vec<String>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_an_agent_is_about_to_read_is_never_printed() {
+        let words = FirstWords {
+            session: "s".to_owned(),
+            prompt: "my secret".to_owned(),
+        };
+        let shown = format!("{words:?}");
+        assert!(
+            shown.contains("\"s\"") && !shown.contains("secret"),
+            "{shown}"
+        );
+    }
 }

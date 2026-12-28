@@ -687,6 +687,11 @@ fn an_action_nobody_has_is_a_line_with_what_to_do_of_it() {
         "{ask}"
     );
     assert!(ask.ends_with("it may ask something there."), "{ask}");
+    let does = &app.item(&line).unwrap().choices[0].effect;
+    assert!(
+        does.ends_with(", unless the first one still runs."),
+        "{does}"
+    );
     let labels = |app: &App, id: u32| {
         let item = app.item(&action_line("birds-nests", id)).unwrap();
         let labels = item.choices.into_iter().map(|choice| choice.label);

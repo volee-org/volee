@@ -455,14 +455,21 @@ impl App {
         item.why =
             format!("It waits, and volee gives it to nobody by itself. What was asked:\n{asked}");
         let runs = runs(action.model.as_deref(), action.effort.as_deref());
+        let on = if runs.is_empty() {
+            runs
+        } else {
+            format!(", on {runs}")
+        };
+        // volee refuses it as long as the program of the first one is seen to run.
+        let unless = if why == volee_proto::work::NEVER_CAME {
+            ", unless the first one still runs"
+        } else {
+            ""
+        };
         item.choices = vec![
             choice(
                 "Launch a new agent for it",
-                if runs.is_empty() {
-                    "It starts now.".to_owned()
-                } else {
-                    format!("It starts now, on {runs}.")
-                },
+                format!("It starts now{on}{unless}."),
                 Go::Launch,
             ),
             choice(
