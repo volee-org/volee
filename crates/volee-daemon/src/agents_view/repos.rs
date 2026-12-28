@@ -12,6 +12,11 @@
 //!   time, [`LAST_RETRY`] at most, and at once when somebody acts there.
 //! - A folder that is silent while the others answer is asked by itself, beside them. So
 //!   a repository has two git commands at most, and one that hangs is never asked twice.
+//! - Slow is not silent. A question is asked once for a listing, and a repository that took
+//!   longer than [`GIVES_UP`] to read is left alone for as long as it took: its numbers are
+//!   older, and git does not run there all the time.
+//! - An act waits for one answer asked after it ([`Call`]), not for a moment when git does
+//!   nothing: its questions are asked next, whatever the run or the rest of the repository.
 
 use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -81,15 +86,20 @@ impl Wanted {
         whom.sessions.push(session.to_owned());
     }
 
-    /// The folders `answers` say nothing of after the listing `count`, though git did not
-    /// fail there: it is still at it.
-    pub(super) fn late(&self, answers: &HashMap<Question, Answer>, count: u64) -> HashSet<PathBuf> {
-        let questions = self.0.values().flatten().map(|(question, _)| question);
-        let late = questions.filter(|question| {
-            let answer = answers.get(question);
-            answer.is_none_or(|it| it.said.is_ok() && it.of < count)
+    /// The folders git has not `said` a thing of since those it is asked for moved, though
+    /// it did not fail there: it is still at it.
+    pub(super) fn late(
+        &self,
+        said: &HashMap<Question, Answer>,
+        answers: &Answers,
+    ) -> HashSet<PathBuf> {
+        let late = self.0.values().flatten().filter(|(question, whom)| {
+            let sessions = whom.sessions.iter().map(String::as_str);
+            let behind = |it: &Answer| it.said.is_ok() && answers.is_behind(it, sessions);
+            said.get(question).is_none_or(behind)
         });
-        late.map(|question| question.folder().to_owned()).collect()
+        late.map(|(question, _)| question.folder().to_owned())
+            .collect()
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -125,7 +135,25 @@ pub(super) enum Said {
 pub(super) struct Answer {
     /// The listing it was asked after.
     of: u64,
+    /// When it was asked.
+    asked: Instant,
     pub(super) said: Result<Said, Failure>,
+}
+
+/// An act that waits for git.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Call {
+    pub(super) at: Instant,
+    /// The last listing before it in which something moved.
+    pub(super) listed: u64,
+}
+
+impl Answer {
+    /// Whether an act may rest on it: it was asked after `call`, and knows what had moved
+    /// then. That git failed is an answer too, which the act is refused for.
+    fn is_for(&self, call: Call) -> bool {
+        self.asked >= call.at && (self.of >= call.listed || self.said.is_err())
+    }
 }
 
 /// What git said last, for the reading that puts the cards together.
@@ -156,11 +184,12 @@ impl Answers {
         answer.of < self.count && sessions.any(moved)
     }
 
-    /// Whether something in the folder of `seat` is not on its branch. In doubt, yes.
+    /// Whether something in the folder of `seat` is not on its branch, by what git said
+    /// last. In doubt, yes.
     pub(super) fn left(&self, seat: &Seat) -> bool {
         let asked = Question::Left(seat.folder.clone(), seat.branch.clone());
-        let answer = self.all.get(&asked).filter(|it| it.of == self.count);
-        !matches!(answer.map(|it| &it.said), Some(Ok(Said::Left(false))))
+        let answer = self.all.get(&asked).map(|it| &it.said);
+        !matches!(answer, Some(Ok(Said::Left(false))))
     }
 }
 
@@ -179,11 +208,42 @@ pub(super) struct Cache {
 /// The questions being asked in one repository.
 struct Run {
     asks: Asks,
-    /// The one asked now, and since when.
+    /// The one asked now, and since when git is at it.
     at: usize,
     asked: Asked,
+    /// When that question was asked, and after which listing.
+    from: Instant,
+    of: u64,
+    /// Whether an act waits for its answer.
+    urged: bool,
+    /// What the last reading knew, for the questions to come.
+    bases: Arc<Bases>,
+    count: u64,
     /// Whether a reading waits for it.
     awaited: bool,
+}
+
+impl Run {
+    /// Has `question` asked next, unless what is asked now is it, for `call` already. Says
+    /// whether it is still to be asked.
+    fn hurry(&mut self, question: &Question, call: Call) -> bool {
+        let its = |(one, _): &(Question, For)| one == question;
+        if self.asks.get(self.at).is_some_and(its) && self.from >= call.at && self.of >= call.listed
+        {
+            self.urged = true;
+            return false;
+        }
+        let Some(at) = self.asks.iter().rposition(its) else {
+            return true;
+        };
+        let ask = if at > self.at {
+            self.asks.remove(at)
+        } else {
+            self.asks[at].clone()
+        };
+        self.asks.insert(self.at + 1, ask);
+        true
+    }
 }
 
 /// When something that was silent is asked again.
@@ -192,14 +252,20 @@ struct Retry {
     question: Question,
     at: Instant,
     wait: Duration,
-    /// When the run that met the silence started.
-    started: Instant,
+    /// When the question that met the silence was asked.
+    asked: Instant,
     failure: Failure,
 }
 
 #[derive(Default)]
 struct Repo {
     cache: Arc<Mutex<Cache>>,
+    /// What the last reading asked here.
+    asks: Vec<Question>,
+    /// What an act waits for: asked first, and even while the repository rests.
+    urged: HashSet<Question>,
+    /// Until when a slow one is left alone.
+    rests: Option<Instant>,
     answers: HashMap<Question, Answer>,
     /// Since when each question gets no answer.
     since: HashMap<Question, i64>,
@@ -215,12 +281,18 @@ struct Repo {
 }
 
 impl Repo {
-    fn fails(&mut self, question: &Question, failure: &Failure, of: u64) -> Failure {
+    fn fails(
+        &mut self,
+        question: &Question,
+        failure: &Failure,
+        (of, asked): (u64, Instant),
+    ) -> Failure {
         let mut failure = failure.clone();
         let since = self.since.entry(question.clone());
         failure.silence.since = *since.or_insert(failure.silence.since);
         let answer = Answer {
             of,
+            asked,
             said: Err(failure.clone()),
         };
         self.answers.insert(question.clone(), answer);
@@ -231,9 +303,25 @@ impl Repo {
     fn answer(&self, question: &Question) -> Option<Answer> {
         let known = self.answers.get(question).cloned();
         known.or_else(|| {
-            let said = Err(self.silent.as_ref()?.failure.clone());
-            Some(Answer { of: 0, said })
+            let retry = self.silent.as_ref()?;
+            Some(Answer {
+                of: 0,
+                asked: retry.asked,
+                said: Err(retry.failure.clone()),
+            })
         })
+    }
+
+    /// The questions about `folder`. Where nobody works, any one of the repository tells
+    /// that git answers there: `false`.
+    fn about(&self, folder: &Path) -> (Vec<&Question>, bool) {
+        let its = self.asks.iter().filter(|one| one.folder() == folder);
+        let its: Vec<&Question> = its.collect();
+        if its.is_empty() {
+            (self.asks.iter().collect(), false)
+        } else {
+            (its, true)
+        }
     }
 }
 
@@ -350,10 +438,15 @@ impl Repos {
         broke.map_or(Ok(found), Err)
     }
 
-    /// Forgets the repositories and the folders nobody is in any more.
-    pub(super) fn forget(&self, wanted: &Wanted) {
+    /// Keeps to what a whole reading `wanted`: forgets the repositories and the folders
+    /// nobody is in any more.
+    pub(super) fn keep(&self, wanted: &Wanted) {
         let mut state = lock(&self.state);
         state.retain(|root, repo| {
+            let asks = wanted.0.get(root).into_iter().flatten();
+            repo.asks = asks.map(|(question, _)| question.clone()).collect();
+            let Repo { asks, urged, .. } = repo;
+            urged.retain(|question| asks.contains(question));
             if repo.run.is_some() || repo.beside.is_some() {
                 return true;
             }
@@ -375,12 +468,13 @@ impl Repos {
         Arc::clone(&self.leash)
     }
 
-    /// Wakes when a run ended that no reading waited for: what it found is to be read.
+    /// Wakes when a run ended that no reading waited for, or answered what an act waits
+    /// for: what it found is to be read.
     pub(super) fn subscribe(&self) -> watch::Receiver<u64> {
         self.late.subscribe()
     }
 
-    /// How many ended so. A reading knows those that ended before it started.
+    /// How often it did. A reading knows what was found before it started.
     pub(super) fn late(&self) -> u64 {
         *self.late.borrow()
     }
@@ -407,45 +501,81 @@ impl Repos {
         long
     }
 
-    /// Asks again at once, at the next reading, where `folders` are silent. Says whether
-    /// one was left alone for a while.
-    pub(super) fn urge(&self, folders: &[PathBuf]) -> bool {
+    /// Has git asked after `call` what an act on `folders` waits for and a reading has not
+    /// `said`. Says whether another reading has more now: it finds the answer, or asks.
+    /// Otherwise git is at something there, and [`Self::subscribe`] wakes.
+    pub(super) fn urge(
+        &self,
+        folders: &[PathBuf],
+        call: Call,
+        said: &HashMap<Question, Answer>,
+    ) -> bool {
         let mut state = lock(&self.state);
         let now = Instant::now();
-        let mut waited = false;
+        let mut more = false;
         for folder in folders {
             let Some(repo) = state.get_mut(&root_of(folder)) else {
                 continue;
             };
-            let apart = repo.apart.values_mut();
-            let apart = apart.filter(|retry| retry.question.folder() == folder);
-            for retry in repo.silent.iter_mut().chain(apart) {
-                waited |= retry.at > now;
-                retry.at = retry.at.min(now);
+            let (mut its, own) = repo.about(folder);
+            let heard = |it: &&Question| said.get(*it).is_some_and(|said| said.is_for(call));
+            let known = |it: &&Question| repo.answer(it).is_some_and(|said| said.is_for(call));
+            if own {
+                its.retain(|it| !heard(it));
+            } else if its.iter().any(heard) {
+                continue;
+            }
+            let before = its.len();
+            its.retain(|it| !known(it));
+            if its.len() < before {
+                more = true;
+                if !own {
+                    continue;
+                }
+            }
+            if !own {
+                // One that is silent by itself says nothing of the others.
+                its.sort_by_key(|it| repo.apart.contains_key(*it));
+                its.truncate(1);
+            }
+            let its: Vec<Question> = its.into_iter().cloned().collect();
+            for question in its {
+                let (retry, run) = match repo.apart.get_mut(&question) {
+                    Some(retry) => (Some(retry), &mut repo.beside),
+                    None => (repo.silent.as_mut(), &mut repo.run),
+                };
+                if let Some(retry) = retry {
+                    retry.at = retry.at.min(now);
+                }
+                more |= run.is_none();
+                if run.as_mut().is_none_or(|run| run.hurry(&question, call)) {
+                    repo.urged.insert(question);
+                }
             }
         }
-        waited
+        more
     }
 
-    /// Whether git said all it had to say of `folders` for a call made at `called`, and
-    /// a reading that knew of `late` runs has it: nothing is asked there now, and what is
-    /// silent was asked again since the call.
-    pub(super) fn is_settled(&self, folders: &[PathBuf], called: Instant, late: u64) -> bool {
+    /// Whether a reading that has `said` this knows of `folders` what an act made at `call`
+    /// waits for: one answer to each question there, asked after it. Whatever git does now.
+    pub(super) fn is_settled(
+        &self,
+        folders: &[PathBuf],
+        call: Call,
+        said: &HashMap<Question, Answer>,
+    ) -> bool {
         let state = lock(&self.state);
-        // Changed under the same lock.
-        if self.late() != late {
-            return false;
-        }
         folders.iter().all(|folder| {
             let Some(repo) = state.get(&root_of(folder)) else {
                 return true;
             };
-            let its = |question: &Question| question.folder() == folder;
-            let beside = repo.beside.as_ref();
-            let beside = beside.is_some_and(|run| run.asks.iter().any(|(one, _)| its(one)));
-            let apart = repo.apart.values().filter(|retry| its(&retry.question));
-            let mut silent = repo.silent.iter().chain(apart);
-            repo.run.is_none() && !beside && silent.all(|retry| retry.started >= called)
+            let heard = |it: &&Question| said.get(*it).is_some_and(|said| said.is_for(call));
+            let (its, own) = repo.about(folder);
+            if own {
+                its.iter().all(heard)
+            } else {
+                its.is_empty() || its.iter().any(heard)
+            }
         })
     }
 }
@@ -463,9 +593,14 @@ enum Kind {
 
 impl Reading {
     /// Starts what was silent and may be asked again. Gives back what there is to ask a
-    /// repository that answers and has no run.
+    /// repository that answers and has no run: what has no answer for this listing, unless
+    /// it rests, and what an act waits for.
     fn start_silent(&self, root: &Path, repo: &mut Repo, asks: &Asks) -> Option<Asks> {
         let now = Instant::now();
+        for run in repo.run.iter_mut().chain(&mut repo.beside) {
+            run.bases = Arc::clone(&self.bases);
+            run.count = self.count;
+        }
         let (apart, mut asks): (Asks, Asks) = asks
             .iter()
             .cloned()
@@ -473,7 +608,7 @@ impl Reading {
         if repo.beside.is_none() {
             let due = |(question, _): &(Question, For)| {
                 let at = repo.apart.get(question)?.at;
-                (at <= now).then_some(at)
+                (at <= now).then_some((!repo.urged.contains(question), at))
             };
             let next = apart.into_iter().filter(|one| due(one).is_some());
             let next = next.min_by_key(&due);
@@ -484,15 +619,24 @@ impl Reading {
         if asks.is_empty() || repo.run.is_some() {
             return None;
         }
-        let Some(retry) = &repo.silent else {
-            return Some(asks);
-        };
-        if retry.at <= now {
-            // Another one may answer.
-            asks.sort_by_key(|(question, _)| *question == retry.question);
-            self.start(root, repo, asks, Kind::Again);
+        let urged = |question: &Question| repo.urged.contains(question);
+        if let Some(retry) = &repo.silent {
+            if retry.at <= now {
+                // Another one may answer.
+                asks.sort_by_key(|(question, _)| (*question == retry.question, !urged(question)));
+                self.start(root, repo, asks, Kind::Again);
+            }
+            return None;
         }
-        None
+        let rests = repo.rests.is_some_and(|until| until > now);
+        let old = |question: &Question| {
+            repo.answers
+                .get(question)
+                .is_none_or(|it| it.of < self.count)
+        };
+        asks.retain(|(question, _)| urged(question) || !rests && old(question));
+        asks.sort_by_key(|(question, _)| !urged(question));
+        (!asks.is_empty()).then_some(asks)
     }
 
     fn start(&self, root: &Path, repo: &mut Repo, asks: Asks, kind: Kind) {
@@ -501,14 +645,19 @@ impl Reading {
         };
         let run = Run {
             asked: Asked::new(first.folder(), false),
+            from: Instant::now(),
+            of: self.count,
             at: 0,
-            asks: asks.clone(),
+            urged: false,
+            bases: Arc::clone(&self.bases),
+            count: self.count,
             awaited: kind == Kind::Awaited,
+            asks,
         };
         let job = Job {
-            reading: self.clone(),
+            repos: Arc::clone(&self.repos),
+            sources: Arc::clone(&self.sources),
             root: root.to_owned(),
-            asks,
             kind,
             suspect: repo.silent.clone().filter(|_| kind == Kind::Again),
             started: Instant::now(),
@@ -525,9 +674,9 @@ impl Reading {
         *slot = Some(run);
         let thread = std::thread::Builder::new().name("git-reading".to_owned());
         let started = thread.spawn(move || {
-            let leash = job.reading.repos.leash();
+            let leash = job.repos.leash();
             let ran = catch_unwind(AssertUnwindSafe(|| leash.hold(|| job.run())));
-            job.end(ran.err().map(|why| {
+            job.end(ran.map_err(|why| {
                 let text = why.downcast_ref::<&str>().map(|text| (*text).to_owned());
                 let text = text.or_else(|| why.downcast_ref::<String>().cloned());
                 text.unwrap_or_else(|| "it panicked".to_owned())
@@ -542,9 +691,9 @@ impl Reading {
 
 /// One run, on a thread of its own.
 struct Job {
-    reading: Reading,
+    repos: Arc<Repos>,
+    sources: Arc<Sources>,
     root: PathBuf,
-    asks: Asks,
     kind: Kind,
     /// What was silent the last time.
     suspect: Option<Retry>,
@@ -560,32 +709,56 @@ impl Job {
         }
     }
 
-    fn run(&self) {
+    /// Asks them all, or up to the first silence. Says whether there was none.
+    fn run(&self) -> bool {
         let mut answered = false;
-        for (at, (question, whom)) in self.asks.iter().enumerate() {
-            if answered && self.goes_apart(question) {
+        for at in 0.. {
+            let Some((question, whom, bases)) = self.next(at) else {
+                break;
+            };
+            if answered && self.goes_apart(&question) {
                 continue;
             }
-            // Each question is timed by itself: many short answers are no silence.
             let ask = |forge: bool| {
-                let mut state = lock(&self.reading.repos.state);
+                let mut state = lock(&self.repos.state);
                 let run = state.get_mut(&self.root).map(|repo| self.slot(repo));
                 if let Some(run) = run.and_then(Option::as_mut) {
-                    run.at = at;
                     run.asked = Asked::new(question.folder(), forge);
                 }
             };
-            ask(false);
-            let Reading { sources, bases, .. } = &self.reading;
             let said = {
                 let mut cache = lock(&self.cache);
-                super::answer(sources, bases, &mut cache, question, whom.ended, &ask)
+                super::answer(
+                    &self.sources,
+                    &bases,
+                    &mut cache,
+                    &question,
+                    whom.ended,
+                    &ask,
+                )
             };
-            if self.note(at, said, answered) {
-                return;
+            if self.note(&question, said, answered) {
+                return false;
             }
             answered = true;
         }
+        true
+    }
+
+    /// The question at `at`, which is asked from now on. Each is timed by itself: many
+    /// short answers are no silence. An act may have put one before the others meanwhile.
+    fn next(&self, at: usize) -> Option<(Question, For, Arc<Bases>)> {
+        let mut state = lock(&self.repos.state);
+        let repo = state.get_mut(&self.root)?;
+        let (question, whom) = self.slot(repo).as_ref()?.asks.get(at)?.clone();
+        let urged = repo.urged.remove(&question);
+        let run = self.slot(repo).as_mut()?;
+        // An act may have come before the first one was asked.
+        let urged = urged || run.at == at && run.urged;
+        run.at = at;
+        run.asked = Asked::new(question.folder(), false);
+        (run.from, run.of, run.urged) = (Instant::now(), run.count, urged);
+        Some((question, whom, Arc::clone(&run.bases)))
     }
 
     /// Whether `question` is the one that was silent, now that another one was answered:
@@ -595,7 +768,7 @@ impl Job {
         let Some(retry) = suspect.filter(|retry| retry.question == *question) else {
             return false;
         };
-        let mut state = lock(&self.reading.repos.state);
+        let mut state = lock(&self.repos.state);
         if let Some(repo) = state.get_mut(&self.root) {
             let now = Retry {
                 at: Instant::now(),
@@ -607,39 +780,42 @@ impl Job {
     }
 
     /// Keeps what git said. Says whether the run is over: git was silent.
-    fn note(&self, at: usize, said: Result<Said, GitError>, answered: bool) -> bool {
-        let question = &self.asks[at].0;
-        let of = self.reading.count;
-        let mut state = lock(&self.reading.repos.state);
+    fn note(&self, question: &Question, said: Result<Said, GitError>, answered: bool) -> bool {
+        let mut state = lock(&self.repos.state);
         let Some(repo) = state.get_mut(&self.root) else {
             return true;
         };
         let silent = matches!(said, Err(GitError::TimedOut { .. }));
+        let Some(run) = self.slot(repo) else {
+            return true;
+        };
+        let (of, asked, open) = (run.of, run.from, run.asked.clone());
+        let others = run.asks.iter().skip(run.at + 1).filter(|_| silent);
+        let others: Vec<Question> = others.map(|(other, _)| other.clone()).collect();
+        // Whoever waits for it does not wait for the others.
+        let waited_for = run.urged && !run.awaited;
         if !silent {
             // It answers, be it with an error.
             match self.kind {
                 Kind::Beside => drop(repo.apart.remove(question)),
                 Kind::Awaited | Kind::Again => repo.silent = None,
             }
+            if waited_for {
+                self.repos.late.send_modify(|count| *count += 1);
+            }
         }
         let error = match said {
             Ok(said) => {
                 repo.since.remove(question);
-                let answer = Answer { of, said: Ok(said) };
+                let said = Ok(said);
+                let answer = Answer { of, asked, said };
                 repo.answers.insert(question.clone(), answer);
                 return false;
             }
             Err(error) => error,
         };
-        let Some(silence) = self
-            .slot(repo)
-            .as_ref()
-            .map(|run| run.asked.silence(!silent))
-        else {
-            return true;
-        };
-        let why = error.to_string();
-        let failure = repo.fails(question, &Failure { why, silence }, of);
+        let (why, silence) = (error.to_string(), open.silence(!silent));
+        let failure = repo.fails(question, &Failure { why, silence }, (of, asked));
         if !silent {
             return false;
         }
@@ -648,34 +824,42 @@ impl Job {
             Kind::Awaited | Kind::Again => repo.silent.as_ref(),
         };
         let wait = before.map_or(FIRST_RETRY, |retry| (retry.wait * 2).min(LAST_RETRY));
+        // At least as long as it took, here too.
+        let wait = wait.max(self.started.elapsed());
         let retry = Retry {
             question: question.clone(),
             at: Instant::now() + wait,
             wait,
-            started: self.started,
+            asked,
             failure: failure.clone(),
         };
         if answered || self.kind == Kind::Beside {
             repo.apart.insert(question.clone(), retry);
         } else {
-            for (other, _) in &self.asks[at + 1..] {
-                repo.fails(other, &failure, of);
+            for other in &others {
+                repo.fails(other, &failure, (of, asked));
             }
             repo.silent = Some(retry);
         }
         true
     }
 
-    fn end(&self, broke: Option<String>) {
+    /// `ran`: whether git answered them all, or what broke.
+    fn end(&self, ran: Result<bool, String>) {
         let Repos {
             state, ended, late, ..
-        } = &*self.reading.repos;
+        } = &*self.repos;
         let mut state = lock(state);
         let mut awaited = false;
         if let Some(repo) = state.get_mut(&self.root) {
             awaited = self.slot(repo).take().is_some_and(|run| run.awaited);
-            if broke.is_some() {
-                repo.broke = broke;
+            let took = self.started.elapsed();
+            // After a silence, only what was silent is left alone.
+            if ran == Ok(true) && self.kind != Kind::Beside && took > self.repos.gives_up {
+                repo.rests = Some(Instant::now() + took);
+            }
+            if let Err(why) = ran {
+                repo.broke = Some(why);
             }
         }
         if !awaited {
@@ -691,7 +875,8 @@ mod tests {
 
     use super::*;
 
-    /// Repositories, and a git that hangs in a folder while a file beside it is there.
+    /// Repositories, and a git that hangs in a folder while a file beside it is there, and
+    /// takes the time another one says to look at what changed.
     struct Bench {
         dir: tempfile::TempDir,
         repos: Arc<Repos>,
@@ -700,13 +885,18 @@ mod tests {
 
     const A_MOMENT: Duration = Duration::from_millis(300);
 
+    type Settled = HashMap<Question, Answer>;
+
     impl Bench {
         /// `stopped`: how long git is given.
         fn new(stopped: Duration) -> Self {
             let dir = tempfile::tempdir().unwrap();
             let program = dir.path().join("git");
             let script = "#!/bin/sh\necho \"$2\" >> \"$(dirname \"$0\")/asked\"\n\
-                          while [ -e \"$2.hold\" ]; do sleep 0.02; done\nexec git \"$@\"\n";
+                          while [ -e \"$2.hold\" ]; do sleep 0.02; done\n\
+                          case \" $* \" in *' status '*)\n\
+                          [ -e \"$2.slow\" ] && sleep \"$(cat \"$2.slow\")\";; esac\n\
+                          exec git \"$@\"\n";
             std::fs::write(&program, script).unwrap();
             std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
             let git = volee_git::GitCli::with_program(&program)
@@ -749,6 +939,14 @@ mod tests {
             std::fs::remove_file(self.path(&format!("{name}.hold"))).unwrap();
         }
 
+        fn slow(&self, name: &str, seconds: &str) {
+            std::fs::write(self.path(&format!("{name}.slow")), seconds).unwrap();
+        }
+
+        fn runs(&self, repo: &Path) -> bool {
+            lock(&self.repos.state)[&root_of(repo)].run.is_some()
+        }
+
         /// How often git was asked something in `folder`.
         fn asked(&self, folder: &Path) -> usize {
             let asked = std::fs::read_to_string(self.path("asked")).unwrap_or_default();
@@ -763,9 +961,23 @@ mod tests {
                 wanted.add(Question::Work(folder.clone()), whose, false);
             }
             let bases = Arc::default();
-            self.repos
-                .read(&self.sources, &bases, &wanted, count)
-                .unwrap()
+            let found = self.repos.read(&self.sources, &bases, &wanted, count);
+            self.repos.keep(&wanted);
+            found.unwrap()
+        }
+
+        /// Reads as an act on `about` does, until it is settled or for ten seconds.
+        fn settle(&self, folders: &[PathBuf], about: &[PathBuf], count: u64) -> Settled {
+            let at = Instant::now();
+            let call = Call { at, listed: count };
+            let mut said = HashMap::new();
+            Self::until("it is settled", || {
+                if self.repos.urge(about, call, &said) {
+                    said = self.read(folders, count);
+                }
+                self.repos.is_settled(about, call, &said)
+            });
+            said
         }
 
         /// Until `true`, or for ten seconds.
@@ -840,25 +1052,19 @@ mod tests {
         assert_eq!(asked(), 1, "asked once, and left alone");
 
         // Somebody acts there: at once.
-        let called = Instant::now();
-        let late = || bench.repos.late();
-        assert!(!bench.repos.is_settled(&folders[1..], called, late()));
-        assert!(bench.repos.urge(&folders[1..]));
+        let call = Call {
+            at: Instant::now(),
+            listed: 2,
+        };
+        assert!(!bench.repos.is_settled(&folders[1..], call, &found));
+        assert!(bench.repos.urge(&folders[1..], call, &found));
         for name in ["shop", "cart"] {
             bench.let_go(name);
         }
-        bench.read(&folders, 3);
-        Bench::until("it answers", || late() == 2);
-        // The one that was silent may be asked by itself.
-        Bench::until("both answer", || {
-            let found = bench.read(&folders, 4);
-            folders
-                .iter()
-                .all(|folder| matches!(of(&found, folder), Some(Ok(_))))
-        });
-        Bench::until("nothing runs", || {
-            bench.repos.is_settled(&folders, called, late())
-        });
+        let found = bench.settle(&folders, &folders, 3);
+        for folder in &folders {
+            assert_eq!(of(&found, folder), Some(Ok(3)));
+        }
     }
 
     #[test]
@@ -875,16 +1081,71 @@ mod tests {
             assert_eq!(of(&found, &folders[1]), Some(Err(false)));
         }
         assert_eq!(bench.asked(&folders[1]), 1);
-        // An act on the other one waits for nothing.
-        let (called, late) = (Instant::now(), bench.repos.late());
-        assert!(bench.repos.is_settled(&folders[..1], called, late));
-        assert!(!bench.repos.is_settled(&folders[1..], called, late));
+        // An act on the other one does not wait for it.
+        let found = bench.settle(&folders, &folders[..1], 5);
+        assert_eq!(of(&found, &shop), Some(Ok(5)));
+        assert_eq!(of(&found, &folders[1]), Some(Err(false)));
         bench.let_go("cart");
-        assert!(bench.repos.urge(&folders[1..]));
-        Bench::until("it answers too", || {
-            let found = bench.read(&folders, 5);
-            of(&found, &folders[1]) == Some(Ok(5))
-        });
+        let found = bench.settle(&folders, &folders[1..], 5);
+        assert_eq!(of(&found, &folders[1]), Some(Ok(5)));
+    }
+
+    #[test]
+    fn a_question_is_asked_once_for_a_listing_and_again_for_an_act() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = [bench.repo("shop")];
+        bench.read(&shop, 1);
+        Bench::until("it is read", || !bench.runs(&shop[0]));
+        let once = bench.asked(&shop[0]);
+        let found = bench.read(&shop, 1);
+        assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
+        assert_eq!(bench.asked(&shop[0]), once);
+        bench.settle(&shop, &shop, 1);
+        assert!(bench.asked(&shop[0]) > once);
+    }
+
+    /// Each answer takes longer than a reading waits, and git is always at something: an
+    /// act waits for its own answer, and not for the others.
+    #[test]
+    fn an_act_is_answered_before_the_others_where_git_is_slow() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = bench.repo("shop");
+        let mut folders = vec![shop.clone()];
+        for name in ["a", "b", "c", "d"] {
+            folders.push(bench.worktree(&shop, name));
+        }
+        for name in ["shop", "a", "b", "c", "d"] {
+            bench.slow(name, "0.5");
+        }
+        // The first one is asked by now, for no act.
+        bench.read(&folders, 1);
+        assert!(bench.runs(&shop));
+        let found = bench.settle(&folders, &folders[..1], 1);
+        assert_eq!(of(&found, &shop), Some(Ok(1)));
+        assert_eq!(bench.asked(&folders[4]), 0, "the last one waits");
+        // One that comes later in the run is put first too.
+        bench.settle(&folders, &folders[3..4], 1);
+        assert_eq!(bench.asked(&folders[4]), 0);
+    }
+
+    #[test]
+    fn a_slow_repository_rests_as_long_as_it_took() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = [bench.repo("shop")];
+        bench.slow("shop", "0.6");
+        let (mut busy, mut looked, mut count) = (0, 0, 0);
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(6) {
+            count += 1;
+            bench.read(&shop, count);
+            looked += 1;
+            busy += usize::from(bench.runs(&shop[0]));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(busy > 0, "it is slow");
+        assert!(busy * 10 < looked * 7, "git ran {busy} times of {looked}");
+        // An act does not wait for the end of the rest.
+        bench.settle(&shop, &shop, count);
     }
 
     #[test]
@@ -910,14 +1171,15 @@ mod tests {
                 ..GitSilence::default()
             };
             let why = "git did not finish".to_owned();
-            let failure = repo.fails(&question, &Failure { why, silence }, 1);
+            let failure = repo.fails(&question, &Failure { why, silence }, (1, Instant::now()));
             failure.silence.since
         };
         assert_eq!((since(7), since(9)), (7, 7));
     }
 
     /// git takes longer than a reading waits to say whether a worker without a card
-    /// delivered: the work of its mission is still to be read, and no act rests on it.
+    /// delivered: the work of its mission is still to be read by what git said last, and
+    /// an act on it waits for the answer.
     #[test]
     fn work_to_read_stays_while_git_looks_for_what_a_worker_left() {
         use volee_core::harness::{HarnessKind, SessionKey};
@@ -995,8 +1257,9 @@ mod tests {
             }],
             complete: true,
         };
+        let (call, settled) = (std::cell::Cell::new(None), std::cell::Cell::new(false));
         // After the listing `count`, in which nobody moved: whether the work is to be
-        // read, and whether an act on it waits.
+        // read, and whether its numbers are known.
         let mut read = |count: u64| {
             memory.answers = Answers {
                 count,
@@ -1007,22 +1270,39 @@ mod tests {
             let finished = cards.unwrap()[0].finished_work;
             let behind = memory.behind.contains("lead");
             assert_eq!(memory.still.contains("lead"), behind && finished);
+            if let Some(call) = call.get() {
+                let (own, said) = (std::slice::from_ref(&own), &memory.answers.all);
+                bench.repos.urge(own, call, said);
+                settled.set(bench.repos.is_settled(own, call, said));
+            }
             (finished, behind)
         };
 
+        bench.hold("own");
+        Bench::until("git never said it", || read(1) == (false, true));
+        bench.let_go("own");
         Bench::until("it is all delivered", || read(1) == (true, false));
         bench.hold("own");
-        assert_eq!(read(2), (true, true), "git is still at it");
-        assert_eq!(read(3), (true, true), "and is not asked twice");
         commit(&own, "more.rs");
+        call.set(Some(Call {
+            at: Instant::now(),
+            listed: 2,
+        }));
+        for count in 2..5 {
+            assert_eq!(read(count), (true, false), "what git said last");
+            assert!(!settled.get(), "no act rests on it");
+        }
         bench.let_go("own");
-        Bench::until("one commit is not delivered", || read(4) == (false, false));
+        Bench::until("one commit is not delivered", || {
+            read(5) == (false, false) && settled.get()
+        });
     }
 
     #[test]
     fn numbers_are_of_before_once_their_session_moved() {
         let answer = Answer {
             of: 3,
+            asked: Instant::now(),
             said: Ok(Said::Left(false)),
         };
         let answers = |count: u64| Answers {

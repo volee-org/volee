@@ -79,12 +79,27 @@ relying on it first.
    Merges take turns by repository. **What is merged is the commit that was judged**: the rules
    take the turn before they read again, and any merge, by the person and a lead too, is refused
    when the branch moved while it waited. When the daemon stops, it ends the git commands
-   that only read for it: nobody would be left to stop one that hangs. A merge goes to its end.
+   that only read for it, the search for a proof that work landed included: nobody would be
+   left to stop one that hangs. A merge goes to its end.
+   What refuses a merge at once, and a dry run, wait for no turn; a merge is judged again once
+   it has its turn. One that was asked for while another one took the same commit says that it
+   is merged already.
 10. **What git said last stays on the screen, with since when it is silent, and no act rests on
     it.** An agent whose repository was never read is said to be so. The state of an agent comes
     from Claude Code's listing and waits for no git. Work that was finished stays to be read
     while git is read again, or is still asked whether a worker delivered, as long as nobody
     who did it did more.
+11. **An act waits for ONE answer asked after it, not for a moment when git does nothing.** Slow
+    is not silent: a `git status` of three seconds, in a very large repository, always answers.
+    The act rests on an answer git gave to a question asked after the call, in each folder it is
+    about, though git is at something else there. Those questions are asked next, before the
+    others of the repository. In a folder where nobody works, any answer of its repository
+    asked after the call will do: what removes a worktree or sets work aside reads it by itself.
+    When nobody acts, a question is asked once for a listing, and a repository that took more
+    than two seconds to read is left alone for at least as long as it took. So git does not run
+    there all the time, the others are not read more often for it, and its numbers are older. An
+    act does not wait for the end of that rest. One that was silent is left alone at least as
+    long as well.
 
 ### What the person reads
 
@@ -117,7 +132,7 @@ printed. They are in the window only: never in the Journal, nor in a diagnostic 
 
 ### Applied so far
 
-- The automatic merge (points 1 to 3), and points 8 to 10. In the interface, the cards and the
+- The automatic merge (points 1 to 3), and points 8 to 11. In the interface, the cards and the
   list do not mark numbers of before yet (10): no act rests on them already.
 - Not yet: the files named in the window of `m` and in the answer of `volee merge`, with the
   window that opens again (4), the workers to resume (5), the reading at a close (6) and the
@@ -144,6 +159,9 @@ Each case has its test, and each fails before the change.
 - A merge that is held says why, and goes by itself once the reason is gone.
 - Each of these acts takes a few more git commands, and the listing of Claude Code. How long is
   measured, not guessed.
+- An act takes one answer of git at least: where git takes eight seconds, up to twice as long,
+  as it may be at another question when the act is asked. Where all the folders an act is about
+  take more than half a minute together, it is still refused, with the name of the repository.
 - While another repository of a mission is silent, nothing of that mission is merged by itself.
 - A file may still be written between the reading and the merge. It is not in the commit that
   is merged, and it stays in the worktree.

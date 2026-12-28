@@ -63,7 +63,8 @@ fn start() -> World {
 /// waits for git for `patience` before it refuses an act, and stops a git command after
 /// `stopped`. In a folder with a file `<folder>.hold` beside it, git hangs, and with
 /// `<folder>.broken` it fails to say what is not committed. git does not answer from the
-/// start when it is `held`.
+/// start when it is `held`. With `<folder>.slow`, git takes that many seconds to say what
+/// changed there, and always says it.
 fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
     start_ruled(patience, stopped, held, None)
 }
@@ -86,6 +87,8 @@ fn start_ruled(patience: Duration, stopped: Duration, mute: bool, rules: Option<
     let program = root.join("held-git");
     let script = format!(
         "#!/bin/sh\nwhile [ -e '{}' ] || [ -e \"$2.hold\" ]; do sleep 0.02; done\n\
+         case \" $* \" in *' status '*) [ -e \"$2.slow\" ] && \
+         echo >> \"$2.asked\" && sleep \"$(cat \"$2.slow\")\";; esac\n\
          case \" $* \" in *' ls-files --others '*) \
          [ -e \"$2.broken\" ] && echo 'fatal: it broke' >&2 && exit 128;; esac\n\
          exec git \"$@\"\n",
@@ -392,7 +395,8 @@ async fn nothing_is_merged_of_an_agent_that_went_back_to_work() {
 
 /// git hangs, and what it said before is that the work is finished.
 async fn silent() -> (World, Client, UnboundedReceiver<Notification>) {
-    let world = start_with(Duration::from_millis(300), LONG, false);
+    // Enough for git on a loaded machine, once it answers again.
+    let world = start_with(Duration::from_secs(3), LONG, false);
     let (client, mut updates) = world.interface().await;
     world.stops(AFTER + 100, "Done.");
     until(&mut updates, |agent| agent.finished).await;
@@ -545,6 +549,92 @@ async fn finished_work_stays_to_read_while_git_is_silent_and_nothing_merges_it()
     world.let_git_go();
     until(&mut updates, |a| !silent_since(a) && a.finished).await;
     assert!(world.merge().await.ok);
+}
+
+/// How long volee waits for git before it refuses an act, out of the tests.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// The work is finished, and from now on git takes `seconds` for each answer.
+async fn slow(seconds: &str) -> (World, Client) {
+    let world = start_with(PATIENCE, LONG, false);
+    let (client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    std::fs::write(world.worktree.with_extension("slow"), seconds).unwrap();
+    for _ in 0..TRIES {
+        if world.asked() > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(world.asked() > 0);
+    (world, client)
+}
+
+impl World {
+    /// How often git was slow.
+    fn asked(&self) -> usize {
+        let asked = std::fs::read_to_string(self.worktree.with_extension("asked"));
+        asked.map_or(0, |asked| asked.lines().count())
+    }
+}
+
+/// Slow is not silent: git answers each time, later than a reading waits for it.
+#[tokio::test]
+async fn acts_go_where_git_is_slow_and_answers() {
+    let (world, client) = slow("2.5").await;
+    let dry = MergeParams {
+        dry_run: true,
+        ..world.merging()
+    };
+    let checked = client.call::<Merge>(dry).await.unwrap();
+    assert!(checked.ok, "{checked:?}");
+
+    let released = client.call::<MissionRelease>(ReleaseParams {
+        session_id: ID.to_owned(),
+        ..ReleaseParams::default()
+    });
+    let aside = client.call::<WorktreesSetAside>(SetAside {
+        path: world.worktree.clone(),
+        ..SetAside::default()
+    });
+    let tidied = client.call::<WorktreesTidy>(TidyWorktree {
+        dry_run: true,
+        ..world.tidying()
+    });
+    let (released, aside, tidied) = tokio::join!(released, aside, tidied);
+    // Each is judged: this one is of no mission, and its work is not merged.
+    let said = [
+        released.unwrap().message,
+        aside.unwrap().message,
+        tidied.unwrap().message,
+    ];
+    for said in said {
+        assert!(!said.contains("answer"), "{said}");
+    }
+
+    let merged = world.merge().await;
+    assert!(merged.ok, "{merged:?}");
+    assert!(world.has_landed());
+}
+
+#[tokio::test]
+async fn a_merge_goes_where_git_takes_eight_seconds() {
+    let (world, _client) = slow("8").await;
+    let merged = world.merge().await;
+    assert!(merged.ok, "{merged:?}");
+    assert!(world.has_landed());
+}
+
+/// With nobody who asks for anything.
+#[tokio::test]
+async fn git_does_not_run_all_the_time_where_it_is_slow() {
+    let (world, _client) = slow("2.5").await;
+    let before = world.asked();
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    let asked = world.asked() - before;
+    // Without a rest, seven or eight.
+    assert!((1..=4).contains(&asked), "{asked} times in 20 seconds");
 }
 
 #[tokio::test]

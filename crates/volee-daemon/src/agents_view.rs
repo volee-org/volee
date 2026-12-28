@@ -25,7 +25,7 @@ use volee_proto::work::waiting;
 use volee_rules::FinishedFacts;
 
 use self::newest::Newest;
-use self::repos::{Answers, Cache, Question, Repos, Said, Wanted};
+use self::repos::{Answers, Cache, Call, Question, Repos, Said, Wanted};
 use self::silence::{Failure, Last};
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
@@ -345,7 +345,7 @@ struct Inner {
     read_count: u64,
     /// The listing `view` is of.
     count: u64,
-    /// The runs that ended late before this reading ([`Repos::late`]).
+    /// What git had found late before this reading ([`Repos::late`]).
     late: u64,
     /// The first reading that said the same.
     since: u64,
@@ -619,9 +619,9 @@ impl Agents {
     }
 
     /// The last reading, once it knows every state listed before the call and what git
-    /// says there: for an act judged on it. A repository that is silent elsewhere holds
-    /// nothing back; one that was silent there is asked again at once. Only waits: the
-    /// reading goes on when whoever waits for it gives up.
+    /// says there, asked after the call: for an act judged on it. git may be at something
+    /// else, there or elsewhere, and what was silent or slow there is asked again at once.
+    /// Only waits: the reading goes on when whoever waits for it gives up.
     ///
     /// # Errors
     ///
@@ -644,6 +644,10 @@ impl Agents {
             if let Some(why) = error {
                 return Err(DaemonError::Unavailable(format!("{why}, try again")));
             }
+            let call = Call {
+                at: called,
+                listed: wanted,
+            };
             let mut ended = self.repos.subscribe();
             let mut again = false;
             loop {
@@ -653,7 +657,6 @@ impl Agents {
                 let old = inner.count < wanted || inner.late < late;
                 if old || again || inner.view.error.is_some() {
                     inner = self.read(inner).await;
-                    again = false;
                 }
                 if let Some(why) = &inner.view.error {
                     return Err(DaemonError::Unavailable(format!("{why}, try again")));
@@ -662,15 +665,13 @@ impl Agents {
                     return Err(self.no_answer(about));
                 }
                 let folders = about.folders(&inner.view, &inner.memory.bases);
-                if self.repos.is_settled(&folders, called, inner.late) {
+                let said = &inner.memory.answers.all;
+                if self.repos.is_settled(&folders, call, said) {
                     return Ok(inner.view.clone());
                 }
+                again = self.repos.urge(&folders, call, said);
                 drop(inner);
-                if self.repos.urge(&folders) {
-                    again = true;
-                    continue;
-                }
-                if ended.changed().await.is_err() {
+                if !again && ended.changed().await.is_err() {
                     return Err(self.no_answer(about));
                 }
             }
@@ -1031,13 +1032,13 @@ fn read_cards(
     let left = undelivered(&cards, sources, memory, now);
     if !left.is_empty() {
         let said = repos.read(sources, &bases, &left, count)?;
-        memory.answers.late = left.late(&said, count);
+        memory.answers.late = left.late(&said, &memory.answers);
         memory.answers.all.extend(said);
         wanted.extend(left);
     }
     missions(&mut cards, sources, memory, now);
     // A directory no session is in any more costs nothing to forget.
-    repos.forget(&wanted);
+    repos.keep(&wanted);
     memory.last.forget(&cards);
     Ok(cards)
 }
