@@ -81,10 +81,22 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     if let Some(from) = app.left_under(root) {
         let left = app.closed_missions();
         let of = left.into_iter().find(|m| m.from == from);
-        let mut agents = of.map_or_else(|| vec![root], |m| m.agents);
-        // One under another of them is drawn there.
-        agents.retain(|a| parent_of(app, a).is_none());
-        return agents;
+        let agents = of.map_or_else(|| vec![root], |m| m.agents);
+        // One under another of them is drawn there, even when the filter leaves that
+        // other out.
+        let mut tops: Vec<&UiAgent> = Vec::new();
+        for agent in agents {
+            let top = root_of(app, agent);
+            let top = if app.left_under(top) == Some(from) {
+                top
+            } else {
+                agent
+            };
+            if tops.iter().all(|had| had.session_id != top.session_id) {
+                tops.push(top);
+            }
+        }
+        return tops;
     }
     let agents = app.snapshot.agents.iter();
     if apart(app, root) {
