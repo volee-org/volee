@@ -3,23 +3,23 @@ title: Quand deux changements se croisent
 description: Qui règle un conflit, ce que volee vous dit, et ce qu'il faut taper.
 ---
 
-**volee ne règle aucun conflit.** Il prévient, il refuse de fusionner et il dit quels fichiers posent problème. C'est un
+**volee ne règle aucun conflit.** Il prévient les workers d'une mission, et il refuse de fusionner en disant pourquoi. C'est un
 agent qui règle le conflit, ou vous.
 
 Il y a conflit quand deux changements touchent le même endroit d'un fichier : git ne peut pas savoir lequel garder.
 
 ## Entre deux workers d'une mission
 
-Ils apportent tous leur travail dans une seule branche, celle de la mission. Le conflit revient au second arrivé :
+Une [mission](roles.md#un-gros-objectif--un-coordinateur) peut avoir plusieurs agents, les workers, et un coordinateur qui les dirige. Ils apportent tous leur travail dans une seule branche, celle de la mission. Le conflit revient au second arrivé :
 
 1. Les commits du premier sont dans cette branche.
 2. Le second livre. volee refuse, car la branche a des commits que ce worker n'a pas. Rien n'a changé.
 3. Le second prend ces commits dans sa propre copie, règle le conflit, lance les tests, puis livre de nouveau.
 4. Si les deux ne sont pas d'accord, le coordinateur tranche. Dans une mission qui n'en a pas, ils vous demandent.
 
-Vous n'avez rien à faire. Quand le travail vous arrive, ses conflits sont réglés.
+Vous n'avez rien à faire, sauf s'ils vous demandent. Quand le travail vous arrive, ses conflits sont réglés.
 
-**volee ne contrôle ici qu'une chose** : personne ne livre par-dessus des commits qu'il n'a pas. Le reste, tests compris,
+**volee ne contrôle ici qu'une chose** : un worker ne peut pas livrer tant que sa copie n'a pas tout ce qui est déjà dans la branche de la mission. Le reste, tests compris,
 fait partie des consignes des workers. Ils peuvent mal régler un conflit : lisez le résultat comme n'importe quel travail.
 
 ### L'avertissement
@@ -46,11 +46,11 @@ Demandez alors à l'agent de le régler :
 1. Revenez à son travail : `M`, puis choisissez-le sous **TO READ** (à lire) et ouvrez-le avec `↵`.
 2. Tapez `f` et écrivez ce qu'il faut faire. Pour un projet qui n'est que sur votre machine :
 
-   > Amène main dans ta branche avec git merge, règle le conflit, lance les tests, puis fais un commit.
+   > Fusionne main dans ta branche, règle le conflit, lance les tests, puis fais un commit.
 
    Pour un projet chez un hébergeur de code :
 
-   > Fais un fetch, puis amène origin/main dans ta branche avec git merge. Règle le conflit, lance les tests, fais un
+   > Fais un fetch, puis fusionne origin/main dans ta branche. Règle le conflit, lance les tests, fais un
    > commit et pousse ta branche.
 
 3. `↵` envoie. Quand il y a plusieurs workers, c'est le coordinateur qui reçoit la demande et la transmet.
@@ -59,13 +59,18 @@ Demandez alors à l'agent de le régler :
 
 Chez un autre hébergeur de code, arrêtez-vous après l'étape 4 et fusionnez là-bas.
 
+**L'agent est arrêté ?** `f` le relance dans sa conversation. **Sa copie n'existe plus ?** Alors `f` ne peut plus l'atteindre. Sa branche est
+toujours là si son travail n'a pas été fusionné : lancez un autre agent, et demandez-lui de fusionner cette branche dans la sienne.
+
 **Vous préférez le faire vous-même ?** Faites-le avec git dans la copie de l'agent, pendant qu'il est au repos. `W` liste les copies.
 
-**Avec la fusion automatique**, volee n'essaie pas une deuxième fois de fusionner ce commit. Le Journal (`J`) dit pourquoi il l'a refusé.
+**Avec la fusion automatique**, volee n'essaie pas une deuxième fois le commit refusé, et le Journal (`J`) dit pourquoi. Le commit qui
+règle le conflit est nouveau : volee l'essaie tout seul dès que l'agent a fini, si vos règles le permettent encore. Dans une mission, il faut
+aussi que chaque action demandée ait son résultat.
 
 ## Ce que git ne voit pas
 
-**Deux changements peuvent entrer sans conflit et ne pas marcher ensemble.** L'un renomme une fonction, l'autre l'appelle par son
+**Deux changements peuvent fusionner sans conflit et pourtant casser le programme.** L'un renomme une fonction, l'autre l'appelle par son
 ancien nom, dans un autre fichier. git fusionne les deux sans rien dire, et volee ne dit rien non plus.
 
 Seuls les tests, ou quelqu'un qui lit, peuvent le voir :

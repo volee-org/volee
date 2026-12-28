@@ -38,7 +38,7 @@ that is not merged can be set aside: the copy goes, the branch stays.
 
 When you close a mission, volee deletes a branch it made if its work is in the base, and writes down
 the command that brings it back. When an agent of a mission is ended, its own branch goes too, if its work
-is in the branch of the mission. And volee takes back a branch it had just made, if the agent never
+is in the branch of the mission. If another agent took that work over, its copy and its branch stay. And volee takes back a branch it had just made, if the agent never
 started.
 
 ## Stopping an agent

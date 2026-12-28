@@ -5,10 +5,13 @@ description: Les questions qu'on se pose d'abord, avec une réponse courte et un
 
 ## Est-ce Claude qui fusionne et supprime les dossiers ?
 
-Non. Votre agent écrit le code et en fait des commits, dans sa propre copie du projet. volee fait le reste, après un oui : il
-fusionne, supprime les copies et contrôle d'abord que rien ne sera perdu. Une exception : un agent a un terminal, et
-pourrait lancer git lui-même. Ce sont alors ses autorisations et votre hébergeur de code qui vous protègent, pas volee. [Qui fait
-quoi](../guides/who-does-what.md)
+Non. Votre agent écrit le code et en fait des commits, dans sa propre copie du projet. volee le
+fusionne et supprime les copies, après avoir contrôlé que rien ne sera perdu. Pour fusionner dans votre branche principale, il faut votre
+oui, celui d'un lead à qui vous l'avez demandé, ou vos règles de fusion automatique. Dans une mission, le coordinateur peut faire partir un
+worker, avec sa copie, quand tout son travail est livré.
+
+Deux exceptions. Un agent a un terminal et pourrait lancer git lui-même : ce sont alors ses autorisations et votre hébergeur de code qui
+vous protègent, pas volee. Et quand vous quittez une session avec `/exit`, Claude Code peut proposer de supprimer sa copie. [Qui fait quoi](../guides/who-does-what.md)
 
 ## volee utilise-t-il une IA pour fusionner et supprimer ?
 

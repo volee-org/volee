@@ -5,10 +5,13 @@ description: The questions people ask first, with a short answer and a link to t
 
 ## Is it Claude that merges and removes folders?
 
-No. Your agent writes the code and commits it, in its own copy of the project. volee does the rest, after a yes: it
-merges, removes the copies, and checks first that nothing would be lost. One exception: an agent has a terminal, and
-could run git itself. Its permissions and your code host then protect you, not volee. [Who does
-what](../guides/who-does-what.md)
+No. Your agent writes the code and commits it, in its own copy of the project. volee merges it and
+removes the copies, and checks first that nothing would be lost. Merging into your main branch takes your yes, the one of a lead
+you asked, or your automatic merging rules. In a mission, the coordinator can let a worker go, with its copy, once all its work is
+delivered.
+
+Two exceptions. An agent has a terminal, and could run git itself: its permissions and your code host then protect you, not volee.
+And when you leave a session with `/exit`, Claude Code may offer to remove its copy. [Who does what](../guides/who-does-what.md)
 
 ## Does volee use an AI to merge and remove?
 

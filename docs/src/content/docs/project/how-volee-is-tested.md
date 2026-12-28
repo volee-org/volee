@@ -3,13 +3,14 @@ title: How volee is tested
 description: What is tried before a version comes out, why, and what is not covered.
 ---
 
-A tool that merges and removes must be tried before you trust it. volee is tried in four ways, because each one sees
+A tool that merges and removes must be tried before you trust it. volee is tried in five ways, because each one sees
 what the others miss.
 
 | The trial | When | What it finds |
 | --- | --- | --- |
 | **Small tests** | At each change, on Linux and macOS | A piece of the program that does not do what it should |
-| **Checks of the code** | At each change | A known weakness in a package volee uses, a page that no longer builds |
+| **Checks of the code** | At each change | A known weakness in a package volee uses, a program that an older Rust can no longer build |
+| **Checks of this site** | At each change of the program or of these pages | A command, a key or a setting that does not exist, a dead link, a page that breaks on a phone |
 | **Journeys** | Before a version | What breaks when a person really uses volee, with real agents |
 | **Measures** | Before a version | A version slower, or heavier, than the one before |
 
@@ -21,6 +22,14 @@ GitHub are played by stand-ins, and git is the real one, in folders made for the
 They run by themselves on GitHub, on each change proposed. **Without them, the change does not go in.**
 
 *Why they are not enough:* a stand-in only does what we thought of. The real agent may do something else.
+
+## Checks of this site
+
+A page can be wrong too. The commands, keys and settings named here are compared with the program itself, and
+each French page with its English one. The site is then opened in Chromium, Firefox and WebKit, at the size of a computer
+and of a phone, and used with the keyboard alone.
+
+*Why they are not enough:* they see a name that does not exist, not a sentence that is false. Somebody has to read.
 
 ## Journeys
 
@@ -44,10 +53,10 @@ list. The ones that need Rex, a terminal multiplexer, are left out unless a pers
 
 ### When a journey fails
 
-- **Something that worked no longer does?** The version does not come out before it is fixed.
-- **The version before fails the same way, or the failure came from the model's own words?** It has to be shown, by playing
-  the journey again. The version can then come out, and the defect is written down for the next one.
-- **Nobody can explain it?** The version waits.
+- **If something that worked no longer does,** the version does not come out before it is fixed.
+- **If the previous version fails too, or the cause is only how the model phrased something,** we play the journey again to
+  prove it. The version can then come out, and the defect is written down for the next one.
+- **If nobody can explain it,** the version waits.
 
 ## Measures
 
@@ -60,6 +69,7 @@ written in the report of the version, and a person decides.
 - **A real merge on GitHub.** The journeys merge in projects that are only on the machine. GitHub is played by a stand-in.
 - **Other code hosts, and GitHub Enterprise.** No journey uses one.
 - **The journeys on Linux.** They are made for a Mac. On Linux, the small tests run at each change.
+- **Agents other than Claude Code.** No journey has one work.
 - **The next Claude Code.** It changes often. A version of volee is tried with the one of that day.
 - **The quality of your agents' work.** The journeys show that volee does its part, not that an agent writes good code.
 

@@ -3,13 +3,14 @@ title: Comment volee est testé
 description: Ce qu'on essaie avant de sortir une version, pourquoi, et ce qui n'est pas couvert.
 ---
 
-Un outil qui fusionne et qui supprime doit être essayé avant qu'on lui fasse confiance. volee l'est de quatre façons, car chacune
-voit ce que les autres manquent.
+Un outil qui fusionne et qui supprime doit être essayé avant qu'on lui fasse confiance. volee est testé de cinq façons :
+chacune trouve ce que les autres laissent passer.
 
 | L'essai | Quand | Ce qu'il trouve |
 | --- | --- | --- |
 | **Les petits tests** | À chaque changement, sur Linux et macOS | Un morceau du programme qui ne fait pas ce qu'il devrait |
-| **Les contrôles du code** | À chaque changement | Une faille connue dans un paquet que volee utilise, une page qui ne se construit plus |
+| **Les contrôles du code** | À chaque changement | Une faille connue dans un paquet que volee utilise, un programme qu'un Rust plus ancien ne sait plus construire |
+| **Les contrôles de ce site** | À chaque changement du programme ou de ces pages | Une commande, une touche ou un réglage qui n'existe pas, un lien mort, une page qui se casse sur un téléphone |
 | **Les parcours** | Avant une version | Ce qui casse quand une personne se sert vraiment de volee, avec de vrais agents |
 | **Les mesures** | Avant une version | Une version plus lente, ou plus lourde, que la précédente |
 
@@ -21,6 +22,14 @@ doublures jouent les agents et GitHub ; git, lui, est le vrai, dans des dossiers
 Ils se lancent tout seuls sur GitHub, à chaque changement proposé. **S'ils échouent, le changement n'entre pas.**
 
 *Pourquoi cela ne suffit pas :* une doublure ne fait que ce à quoi nous avons pensé. Le vrai agent peut faire autre chose.
+
+## Les contrôles de ce site
+
+Une page peut se tromper, elle aussi. Les commandes, les touches et les réglages nommés ici sont comparés au programme
+lui-même, et chaque page en français à sa page en anglais. Le site est ensuite ouvert dans Chromium, Firefox et WebKit, à la taille d'un
+ordinateur et d'un téléphone, et utilisé au clavier seul.
+
+*Pourquoi cela ne suffit pas :* ils voient un nom qui n'existe pas, pas une phrase fausse. Il faut que quelqu'un lise.
 
 ## Les parcours
 
@@ -36,18 +45,18 @@ reprennent, ou closent une mission et regardent ce qui reste sur le disque.
 
 **La preuve ne vient jamais de ce que dit un agent.** Elle vient de git, des fichiers, de l'historique de l'agent et de ce que volee a noté.
 
-**Ils ne touchent à rien chez la personne qui les lance** : un compte d'essai séparé, un volee à eux, et sur macOS une barrière qui
+**Ils ne touchent à rien chez la personne qui les lance** : un compte d'essai séparé, leur propre volee, et sur macOS une barrière qui
 interdit d'écrire dans les réglages de cette personne.
 
-Une version de petites corrections joue les parcours principaux, et ceux de ce qu'elle change. Toute autre version joue
-toute la liste. Ceux qui ont besoin de Rex, un multiplexeur de terminal, sont laissés de côté sauf si une personne les demande.
+Pour une version corrective, nous lançons les parcours principaux et ceux qui touchent aux parties modifiées. Pour toute autre
+version, nous lançons toute la liste. Ceux qui ont besoin de Rex, un multiplexeur de terminal, sont laissés de côté sauf si une personne les demande.
 
 ### Quand un parcours échoue
 
-- **Quelque chose qui marchait ne marche plus ?** La version ne sort pas avant d'être corrigée.
-- **La version d'avant échoue de la même façon, ou l'échec vient des mots du modèle ?** Il faut le montrer, en rejouant le
-  parcours. La version peut alors sortir, et le défaut est noté pour la suivante.
-- **Personne ne sait l'expliquer ?** La version attend.
+- **Si quelque chose qui marchait ne marche plus,** la version ne sort pas avant d'être corrigée.
+- **Si la version précédente échoue aussi, ou si seule la formulation du modèle est en cause,** nous rejouons le parcours pour
+  le prouver. La version peut alors sortir, et le défaut est noté pour la suivante.
+- **Si personne ne sait l'expliquer,** la version attend.
 
 ## Les mesures
 
@@ -60,6 +69,7 @@ processeur et la mémoire qu'elles utilisent, et le temps qu'une demande met à 
 - **Une vraie fusion sur GitHub.** Les parcours fusionnent dans des projets qui ne sont que sur la machine. Une doublure joue GitHub.
 - **Les autres hébergeurs de code, et GitHub Enterprise.** Aucun parcours ne s'en sert.
 - **Les parcours sur Linux.** Ils sont faits pour un Mac. Sur Linux, les petits tests tournent à chaque changement.
+- **Les agents autres que Claude Code.** Aucun parcours n'en fait travailler un.
 - **Le prochain Claude Code.** Il change souvent. Une version de volee est essayée avec celui du jour.
 - **La qualité du travail de vos agents.** Les parcours montrent que volee fait sa part, pas qu'un agent écrit du bon code.
 

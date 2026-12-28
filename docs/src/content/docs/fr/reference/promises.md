@@ -39,7 +39,7 @@ fusionné peut être mis de côté : la copie est supprimée, la branche reste.
 
 Quand une mission est close, volee supprime une branche qu'il a créée si son travail est dans la
 branche de base, et il note la commande qui la recrée. Quand un agent d'une mission est arrêté, sa propre branche est
-supprimée aussi, si son travail est dans la branche de la mission. Enfin, volee supprime une branche qu'il venait
+supprimée aussi, si son travail est dans la branche de la mission. Si un autre agent a repris ce travail, sa copie et sa branche restent. Enfin, volee supprime une branche qu'il venait
 de créer si l'agent n'a jamais démarré.
 
 ## Arrêter un agent

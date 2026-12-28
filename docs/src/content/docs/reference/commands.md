@@ -166,7 +166,7 @@ answer in your place, unless it is a lead you [allowed to](../guides/work-with-a
 | Option | For | What it does |
 | --- | --- | --- |
 | `--dry-run` | the four | Checks everything, says what would happen, changes nothing |
-| `--taken-by <who>` | `volee release` | Another agent or branch went on with its work: its copy and its branch stay |
+| `--taken-by <who>` | `volee release` | Another agent or branch went on with its work: its copy and its branch stay. A lead cannot say so, only the coordinator or you |
 
 These commands are yours. An agent is refused, except a lead for the work under it, and a coordinator
 for `volee release`.
