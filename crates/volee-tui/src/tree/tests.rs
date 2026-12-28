@@ -200,9 +200,9 @@ fn beside(app: &mut App, first: &str, key: char) -> Vec<String> {
 fn the_next_conversation_is_the_next_card_whatever_the_list_shows() {
     let first = "index";
     let mut order: Vec<String> = Vec::new();
-    // From the tree, then from the list, which has an order of its own; without
-    // and with a filter.
-    for view in ["", "v"] {
+    // From the tree, then from the list in each of its orders; without and with a
+    // filter.
+    for view in ["", "v", "vs", "vss"] {
         for filter in ["", "/index"] {
             let mut app = on(first, big());
             let mut buffer = ratatui::buffer::Buffer::empty(Rect::new(0, 0, 190, 50));
@@ -222,6 +222,8 @@ fn the_next_conversation_is_the_next_card_whatever_the_list_shows() {
             for c in view.chars().chain(filter.chars()) {
                 app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
             }
+            let sorted = view.matches('s').count();
+            assert_eq!(app.kept.sort, crate::kept::Sort::ALL[sorted]);
             if !filter.is_empty() {
                 app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
             }
