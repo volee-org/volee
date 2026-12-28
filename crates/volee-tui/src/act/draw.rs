@@ -1061,6 +1061,10 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Again { ask, .. } if ask.is_empty() => {
             ("RESUME", theme::LAVENDER.into(), "esc close")
         }
+        // Still looking: nothing can be confirmed yet.
+        Mode::CloseMission { plan: None, .. } | Mode::CloseOver { looked: None, .. } => {
+            ("CONFIRM", theme::YELLOW.into(), "esc cancel")
+        }
         Mode::Again { .. }
         | Mode::Merge { .. }
         | Mode::Tidy { .. }
