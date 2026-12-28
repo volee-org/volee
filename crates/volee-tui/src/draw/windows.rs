@@ -537,7 +537,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  a  V  1      one more; a version: its number, its release",
+            "  a  V         ask for one, the first too; its version, its release",
             text,
         ),
         (

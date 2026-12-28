@@ -62,7 +62,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             Some(under) => upright(app, buffer, under, level),
             None => Out::default(),
         },
-        Level::Zoom => upright(app, buffer, inside, level),
+        Level::Zoom => {
+            let under = app.draw_no_action(buffer, inside);
+            upright(app, buffer, under, level)
+        }
     };
     let left = levels(app, buffer, area, level, out);
     // What is not in this tree, in full then in fewer words: first who the

@@ -78,7 +78,9 @@ def run(j):
     j.require("e gives it to the agent that knows the file", ui.sees("same agent · haiku low"),
               ui.screen())
     ui.keys("1")
-    j.require("the digit starts it", j.wait(lambda: "cherries" in git(
+    j.require("a digit only chooses it", ui.sees("↵ start 1"), ui.screen())
+    ui.keys("Enter")
+    j.require("Enter starts it", j.wait(lambda: "cherries" in git(
         "show", "mission/" + name + ":cart.txt") or "cherries" in (J.read_text(os.path.join(
             shop, ".claude", "worktrees", name, "cart.txt")) or ""), 180), shown())
     prompts = J.Agent(j, name, session["sessionId"], None).prompts()

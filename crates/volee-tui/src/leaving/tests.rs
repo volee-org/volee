@@ -430,3 +430,30 @@ fn the_wait_is_said_over_the_last_line_only() {
         &mut Buffer::empty(ratatui::layout::Rect::new(0, 0, 10, 0)),
     );
 }
+
+#[test]
+fn what_was_asked_of_a_mission_is_said_with_the_name_people_call_it() {
+    let mut out = Out::new();
+    let mut machine = crate::fixture::missions();
+    machine.missions[0].shown = Some("faster-checkout".to_owned());
+    let mission = machine.missions[0].name.clone();
+    out.app.take(machine);
+    let ask = Call::Act(Box::new(volee_proto::work::ActParams {
+        mission: mission.clone(),
+        what: volee_proto::work::Change::Ask {
+            words: "Add a test".to_owned(),
+            model: None,
+            effort: None,
+        },
+        by: None,
+        key: String::new(),
+    }));
+    let rename = Call::Rename(Box::new(volee_proto::work::RenameParams {
+        mission,
+        name: "checkout".to_owned(),
+        by: None,
+    }));
+    let said = |call: &Call| out.app.deed(call).unwrap().what;
+    assert_eq!(said(&ask), "what you asked of the mission faster-checkout");
+    assert_eq!(said(&rename), "the new name of faster-checkout");
+}
