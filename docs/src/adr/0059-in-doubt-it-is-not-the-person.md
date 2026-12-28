@@ -1,7 +1,7 @@
 # 0059. In doubt, it is not the person
 
 - Status: Accepted
-- Date: 2026-12-26
+- Date: 2026-12-26, a role asks for a proof since 2026-12-28
 
 ## Context
 
@@ -53,9 +53,14 @@ The first of these that holds says who calls:
   one thing from a client, the session that came, and only when it has none: a
   field added later is protected without a line of code. Below, who writes what.
 - **Whoever launches names the session that came,** never one that was there
-  already, nor that of another launch. A worker whose worktree was prepared is
+  already, nor that of another launch. Claude Code may list a session before it says
+  its name: that is no reason to refuse it. One that is known under another name, or
+  elsewhere, is refused. A worker whose worktree was prepared is
   started by a program with nothing above it: an unknown caller may name its
   session.
+- **A role asks for a proof.** Named by the person, that session has its launch.
+  Named by an agent or by an unknown caller, it is only noted, and has nothing: no
+  role, no mission, nobody above it. Below, what proves it.
 - **One reading of the programs at a time.** Who comes meanwhile waits for the
   next one, which serves all of them. Many `ps` at once starved each other: of 30
   calls together, 30 were refused. A reading begun before a call never serves it.
@@ -70,11 +75,39 @@ What a launch holds, and what a resume does with it:
 | --- | --- | --- |
 | directory, options (model, effort, permission mode, file of instructions), name, role, mission | runs them | by who launches, once |
 | task, objective, who asked, the branch it makes | not run | by who launches, once |
-| session | the conversation taken up | with the launch when volee chose it (the id of the launch itself), else once, by who launched it or by the person; never a conversation begun before the launch |
+| session | the conversation taken up | with the launch when volee chose it (the id of the launch itself), else once, by the person, or once proven when an agent or an unknown caller named it; never a conversation begun before the launch |
 | place, branches of the mission, ended on purpose, who has the work now, the mission that left it | the directory, and whether it is proposed | by the daemon only |
 
 The variables are those of whoever resumes, never of the record, and the settings
 are volee's own file of the moment.
+
+### What proves the session of a launch
+
+Each launch has settings of its own, with a hook that says that its agent
+came: at the start of the session, at each prompt and at the end of each turn. It
+calls the daemon on its socket, where the system says which process calls. The daemon
+looks for the nearest AI above it, by its number and its start time: the first time that
+program says it. Later the daemon answers at once, and the hook never waits more than
+1.5 s. The session has the launch when all of this holds:
+
+- Claude Code lists it with that very program, still running;
+- it is the one that was named, under the name of the launch;
+- in a tab, the words of that program name the settings of this launch;
+- it began since the launch, is of no other one, and nobody linked it, as is asked of
+  every session. This is looked at again at the moment it is written: the word of the
+  person wins.
+
+The proof serves a launch with no session, once. When the person launched in a tab that
+was gone once its worktree was ready, what they said stays until the session that came in
+the background is proven. Once Claude Code lists that tab, or a hook of it ran, what
+anybody else said is forgotten. After that only a proven step moves the
+role to another session ([0063](0063-an-agent-keeps-its-role-in-a-new-session.md)). Two
+sessions that ran the hook of one launch prove nothing, even once one of them ended.
+What the hooks said is kept in memory: after a restart of the daemon, the next one says
+it again. When the programs cannot be read, nothing is concluded, and they are read again
+later. With no proof the session stays on its own, whatever its name is by now, volee says
+that it may be that agent, and the person decides with `L`. Until then its mission is not closed: the refusal
+names that session. Once it ended, or is no longer listed, it holds the mission no more.
 
 ## Consequences
 
@@ -103,8 +136,16 @@ are volee's own file of the moment.
   settings of the launch, the launch that waits for its worktree, `roles.json`,
   `config.lua`. Refusing on the socket does not protect them.
 - What prepares a worktree has nothing above it once it is ready, so the session
-  of a worker that waits is taken from a caller volee cannot tell. A process left
-  behind can thus attach to it a session of its choice, begun since the launch.
+  of a worker that waits is named by a caller volee cannot tell. It gets the launch
+  once it is proven, as any other.
+- With the hooks of Claude Code switched off, or a client older than this, no session an
+  agent launched is proven: the person links each one once with `L`. volee never switches
+  hooks on again.
+- The person changes what volee took a session for with `L`.
+- A launch that had its session before this keeps it.
+- A worker is released on what is in the folder of its launch and, while it runs, in the
+  worktree Claude Code says it works in. The main checkout is the person's, and the place
+  of another agent is that agent's: what is there keeps nobody.
 - A client that had no answer in time takes its launch back. When that is read
   first, the launch is not written after it. Only the process that took it back
   is refused, so nobody stops the launch of another.
@@ -116,8 +157,8 @@ are volee's own file of the moment.
   The refusal gives the command to type, with `env -u CLAUDE_CODE_SESSION_ID`
   before it. The interface names no session, so it is not concerned.
 - Telling who calls takes three `ps` instead of one, two of them at the same time:
-  0.2 to 0.4 s on a busy Mac, for the acts that need it only. Lists and hooks do
-  not.
+  0.2 to 0.4 s on a busy Mac, for the acts that need it only. Lists do not. Of the
+  hooks, only the one of a launch whose session is not proven does, once for each program.
 - The journeys act for the person: each takes a terminal of its own, with none of
   the ancestors of whoever runs it.
 

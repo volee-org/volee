@@ -335,6 +335,24 @@ fn is_called(agent: &UiAgent, launch: &LaunchRecord) -> bool {
     agent.alive && agent.name.as_ref() == Some(&launch.name) && agent.cwd.starts_with(&launch.cwd)
 }
 
+/// Why `agent` is known not to be the one `launch` started, in words. Claude Code may
+/// list a session before it gives its name: that says nothing against it.
+fn is_not_of(agent: &UiAgent, launch: &LaunchRecord) -> Option<String> {
+    let short: String = agent.session_id.chars().take(8).collect();
+    let name = agent.name.as_ref().filter(|name| **name != launch.name);
+    if agent.place == launch.kind {
+        None
+    } else if agent.place != Place::Own {
+        Some(format!("{short} has a place of its own"))
+    } else if let Some(name) = name {
+        Some(format!("{short} is called {name}, and not {}", launch.name))
+    } else if !agent.cwd.starts_with(&launch.cwd) {
+        Some(format!("{short} works in {}", agent.cwd.display()))
+    } else {
+        None
+    }
+}
+
 /// The listed session a launch is of: by its id or, without one, by its name
 /// where it was launched. The name of one that ended is free again.
 fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a UiAgent> {
@@ -377,7 +395,8 @@ fn launched(snapshot: &Snapshot, caller: &Caller, launch: &LaunchRecord) -> bool
 /// person or a lead launches one (ADR 0015). A launch is written once, since a
 /// resume runs what it says: then the session that came is added to it, by who
 /// launched it. Nobody but the person writes one over a session that is there,
-/// or was.
+/// or was. What an agent says of that session gives it nothing until it is proven
+/// ([`crate::launches::from_client`]).
 pub(crate) fn may_put(
     snapshot: &Snapshot,
     caller: &Caller,
@@ -393,7 +412,7 @@ pub(crate) fn may_put(
         acting_lead(snapshot, caller, "launches another lead")?;
     }
     let listed = snapshot.agents.iter().find(|a| launch.is_of(&a.session_id));
-    let Some(known) = known else {
+    let Some(known) = known.map(LaunchRecord::as_said) else {
         if past.taken || listed.is_some() {
             return Err(THERE.to_owned());
         }
@@ -419,6 +438,7 @@ pub(crate) fn may_put(
         let mut said = LaunchRecord {
             session_id: None,
             short_id: None,
+            said: None,
             left_by: None,
             taken_by: None,
             trees: None,
@@ -429,11 +449,21 @@ pub(crate) fn may_put(
         crate::launches::not_said(&mut said);
         said
     };
-    if said(known) != said(launch) {
+    if said(&known) != said(launch) {
         return Err("refused: what was launched does not change".to_owned());
     }
     let same = |said: &Option<String>, had: &Option<String>| said.is_none() || said == had;
-    if same(&launch.session_id, &known.session_id) && same(&launch.short_id, &known.short_id) {
+    // The hook of its agent may prove the session before its client says it again: the
+    // start of the id is then nothing new.
+    let is_known = known.session_id.as_ref().is_some_and(|id| {
+        let starts = |short: &String| {
+            volee_proto::records::is_short(short) && id.starts_with(short.as_str())
+        };
+        same(&launch.session_id, &known.session_id) && launch.short_id.as_ref().is_none_or(starts)
+    });
+    if is_known
+        || same(&launch.session_id, &known.session_id) && same(&launch.short_id, &known.short_id)
+    {
         return Ok(());
     }
     // The start of an id is said once, as Claude Code gives it, and the whole id
@@ -452,19 +482,18 @@ pub(crate) fn may_put(
     let never_came = known.session_id.as_ref() == Some(&known.id) && !past.came;
     // A worker whose worktree was prepared is started by a program with nothing
     // above it.
-    let starts = launched(snapshot, caller, known)
+    let starts = launched(snapshot, caller, &known)
         || known.kind == Place::Worker && matches!(caller, Caller::Unknown(_));
     if !starts || known.session_id.is_some() && !never_came {
         return Err("refused: only who launched it says which session came".to_owned());
     }
-    // Not who asks, nor one with a place of its own, nor one of another name or
-    // elsewhere.
-    let new = listed.is_none_or(|a| {
-        *caller != Caller::Agent(a.session_id.clone())
-            && (a.place == launch.kind || a.place == Place::Own && is_called(a, launch))
-    });
-    if past.taken || !new {
+    if past.taken || listed.is_some_and(|a| *caller == Caller::Agent(a.session_id.clone())) {
         return Err(THERE.to_owned());
+    }
+    if let Some(why) = listed.and_then(|agent| is_not_of(agent, launch)) {
+        return Err(format!(
+            "refused: that is not the session of this launch: {why}"
+        ));
     }
     if past.several {
         return Err(
