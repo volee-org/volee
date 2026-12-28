@@ -2,3 +2,11 @@
 .picture { display: block; max-width: 100%; height: auto; } .picture text { font: 500 13px var(--body); fill: var(--ink); text-anchor: middle; } .picture .left { text-anchor: start; } .picture .strong { font-weight: 650; } .picture .on { font-weight: 650; fill: var(--on-main); }
 .picture circle { fill: var(--main); } .picture rect { fill: var(--raise); stroke: var(--edge); stroke-width: 1.5; } .picture .chief { stroke: var(--accent); stroke-width: 2.5; } .picture .frame { fill: none; stroke: var(--accent); stroke-dasharray: 5 4; }
 .picture .line, .picture .link { fill: none; stroke: var(--soft); stroke-width: 2; } .picture .link { stroke-width: 1.5; stroke: var(--edge); } .picture .head { fill: var(--soft); }
+.picture .dim { fill: var(--soft); font-weight: 500; }
+.wide-picture { overflow-x: auto; padding: .5rem 0; } .wide-picture svg { max-width: none; }
+
+/* ---- the screen of volee, as a picture (front/drawn.mjs) ---- */
+.still { container-type: inline-size; overflow: hidden; padding: 6px 8px; background: var(--term); box-shadow: 0 0 0 1px var(--edge); } .cells { position: relative; font: 400 min(1rem, calc(100cqw / var(--c) / .6))/var(--l) var(--mono); font-variant-ligatures: none; white-space: pre; color: #cdd6f4; width: calc(var(--c) * .6em); max-width: none; --sy: 1.25; } [data-theme="light"] .cells { color: #4c4f69; }
+.cells > div { height: var(--l); } .cells b { font-weight: inherit; } .cells i { display: inline-block; width: .6em; height: var(--l); vertical-align: top; font-style: normal; text-align: center; } .cells s { display: inline-block; text-decoration: none; transform: scaleY(var(--sy)); } .cells .by { transform: translateX(-.2em); } .cells u { position: absolute; background-size: 100% 100%; image-rendering: pixelated; }
+.screen-picture { container-type: inline-size; margin: 1.5rem 0; } .screen-picture .narrow { display: none; }
+@container (max-width: 639px) { .screen-picture .broad { display: none; } .screen-picture .narrow { display: block; max-width: 28rem; } }

@@ -19,7 +19,11 @@ export default defineConfig({
       sidebar: sidebar(),
       customCss: ['./src/styles/tokens.css', './src/styles/docs.css', './src/styles/pictures.css'],
       expressiveCode: { defaultProps: { frame: 'none' }, styleOverrides: { borderRadius: '0', borderColor: 'var(--line)', codeBackground: 'var(--code)' } },
+      disable404Route: true,
+      routeMiddleware: './site/route.mjs',
+      markdown: { processedDirs: ['./src/architecture', './src/adr'] },
       components: {
+        Head: './src/components/Head.astro',
         LanguageSelect: './src/components/Languages.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         ThemeProvider: './src/components/ThemeScript.astro',

@@ -26,7 +26,7 @@ function address(url, lang) {
   if (/^(https?:|#)/.test(url)) return url;
   const [, path, hash = ''] = /^([^#]*)(#.*)?$/.exec(url), name = path.replace(/\.md$/, '').split('/').pop(), slug = PAGES.find((p) => p.endsWith(`/${name}`));
   if (!slug) throw new Error(`home.${lang}.md: "${url}" is no page of the site`);
-  if (!written(slug)) return BASE;
+  if (!written(slug)) { console.warn(`home.${lang}.md: "${url}" is not written yet`); return BASE; }
   return `${BASE}${lang === 'fr' ? 'fr/' : ''}${slug}/${hash}`;
 }
 

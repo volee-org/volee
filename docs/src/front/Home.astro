@@ -6,6 +6,7 @@ import './css/opening.css';
 import './css/demo.css';
 import './css/sections.css';
 import '../styles/pictures.css';
+import Card from '../components/Card.astro';
 import ThemeScript from '../components/ThemeScript.astro';
 import { inLang } from '../components/lang.mjs';
 import { BASE } from '../../site/pages.mjs';
@@ -38,12 +39,15 @@ const title = `volee: ${plain(t('h1'))}`, about = plain(t('sub')), at = (path) =
     <link rel="canonical" href={at(home)} />
     <link rel="alternate" hreflang="en" href={at(inLang(Astro.url, 'en'))} />
     <link rel="alternate" hreflang="fr" href={at(inLang(Astro.url, 'fr'))} />
-    <link rel="icon" href={`${BASE}favicon.svg`} type="image/svg+xml" />
     <link rel="preload" href={`${BASE}fonts/pixelify-sans.woff2`} as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={about} />
     <meta property="og:url" content={at(home)} />
+    <meta property="og:site_name" content="volee" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href={`${BASE}favicon.svg`} type="image/svg+xml" />
+    <Card />
     <ThemeScript />
     <script is:inline>document.documentElement.dataset.demo = matchMedia('(min-width: 1000px) and (min-height: 560px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'scroll' : 'still';</script>
   </head>
