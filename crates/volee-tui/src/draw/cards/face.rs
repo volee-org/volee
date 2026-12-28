@@ -69,14 +69,14 @@ fn cut(text: &str, width: usize, lines: usize) -> Vec<String> {
 }
 
 /// Words of an agent on one line, as long as a card can say.
-fn plain(text: &str) -> String {
+pub(in crate::draw) fn plain(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     words.join(" ").chars().take(READ).collect()
 }
 
 /// The question that waits for the person. Without its words, the frame has said
 /// all volee knows of it: what the agent does is worth more.
-fn question(app: &App, agent: &UiAgent) -> Option<String> {
+pub(in crate::draw) fn question(app: &App, agent: &UiAgent) -> Option<String> {
     let own = app.own_status(agent);
     if !own.waits_for_you() || own == Status::Failed {
         return None;
@@ -93,7 +93,7 @@ fn question(app: &App, agent: &UiAgent) -> Option<String> {
 }
 
 /// What it does now; at rest, the last thing it said.
-fn doing(app: &App, agent: &UiAgent) -> Option<String> {
+pub(in crate::draw) fn doing(app: &App, agent: &UiAgent) -> Option<String> {
     if let Some(view) = &agent.preparation {
         // It did not start: what it waits for is known.
         return Some(crate::prepare::step(view));
@@ -107,7 +107,7 @@ fn doing(app: &App, agent: &UiAgent) -> Option<String> {
 }
 
 /// What it works for: the goal of the mission, or its own task.
-fn purpose(app: &App, agent: &UiAgent) -> Option<String> {
+pub(in crate::draw) fn purpose(app: &App, agent: &UiAgent) -> Option<String> {
     let goal = app.card_of(agent).and_then(|card| card.objective.clone());
     let goal = goal.or_else(|| agent.objective.clone());
     let goal = goal.map(|goal| sentences::first_sentence(&goal));
