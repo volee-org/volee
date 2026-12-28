@@ -1886,11 +1886,15 @@ impl App {
             let there = key.code == KeyCode::Enter
                 && key.modifiers.contains(KeyModifiers::SHIFT)
                 && self.on_an_agent();
+            let under = self.under_a_window();
             let effect = self.press(if there {
                 KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
             } else {
                 key
             });
+            if key.code == KeyCode::Char('q') && under && !self.under_a_window() {
+                self.closed_by_a_key();
+            }
             self.settle_zoom();
             self.leave_words();
             self.arm();
@@ -1898,6 +1902,11 @@ impl App {
         };
         self.catch_up();
         effect
+    }
+
+    /// Whether something is over the tree and its windows, and has the keys.
+    fn under_a_window(&self) -> bool {
+        self.overlay.is_some() || self.act.mode != crate::act::Mode::None
     }
 
     /// Whether the keys are those of an agent: no window, no text to type.
