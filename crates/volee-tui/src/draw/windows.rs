@@ -469,7 +469,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  + - 0  . /   tree: closer, whole, auto; show ended; filter",
+            "  + -  . /     tree: closer, whole; show ended sessions; filter",
             text,
         ),
         (

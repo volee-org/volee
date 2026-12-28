@@ -1971,7 +1971,13 @@ impl App {
             KeyCode::Tab => self.next_zone(1),
             KeyCode::BackTab => self.next_zone(-1),
             KeyCode::Char('.') => match self.can_press(Do::Hidden) {
-                Ok(()) => self.show_hidden = !self.show_hidden,
+                Ok(()) => {
+                    let why = self.unhides_nothing();
+                    self.show_hidden = !self.show_hidden;
+                    if let Some(why) = why {
+                        self.say(why);
+                    }
+                }
                 Err(why) => self.say(why),
             },
             // Never refused, whatever the list: what follows is a text, and

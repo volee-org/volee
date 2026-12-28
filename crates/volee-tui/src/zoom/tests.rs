@@ -1,6 +1,6 @@
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use volee_proto::ui::Snapshot;
+use volee_proto::ui::{MissionCard, Snapshot};
 
 use super::*;
 use crate::drawer::Shape;
@@ -747,4 +747,95 @@ fn with_no_action_left_its_coordinator_says_what_comes_next() {
     zoom(&mut app);
     let shown = screen(&mut app, ALONE);
     assert!(shown.contains(words), "{shown}");
+}
+
+/// The machine of the fixture without its ended session: only what its agents
+/// launched, and is over, is hidden.
+fn only_launches_hidden(size: (u16, u16)) -> App {
+    let mut app = on("api-orders", snapshot(), size);
+    let mut machine = snapshot();
+    machine.agents.retain(|a| app.agent(&a.session_id).is_some_and(|a| app.shown(a)));
+    app.take(machine);
+    screen(&mut app, size);
+    let (ended, launches) = app.hidden_parts();
+    assert!(ended == 0 && launches > 0, "{ended} {launches}");
+    app
+}
+
+/// What `.` says, once it is pressed after `before`.
+fn dot(app: &mut App, before: &str, size: (u16, u16)) -> Option<String> {
+    press(app, before);
+    screen(app, size);
+    app.note = None;
+    let was = app.show_hidden;
+    press(app, ".");
+    assert_ne!(app.show_hidden, was, "it is switched in any case");
+    app.note.clone()
+}
+
+const NOTHING: &str = "No ended session is hidden. The cards show only what still runs.";
+
+#[test]
+fn the_dot_says_why_the_cards_do_not_change() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        let mut app = only_launches_hidden(size);
+        assert_eq!(dot(&mut app, "", size).as_deref(), Some(NOTHING));
+        assert_eq!(app.overlay, None, "it holds on the line, at {size:?}");
+    }
+}
+
+#[test]
+fn the_dot_is_silent_when_it_is_switched_off() {
+    let mut app = only_launches_hidden(WIDE);
+    assert_eq!(dot(&mut app, ".", WIDE), None);
+    assert!(!app.show_hidden);
+}
+
+#[test]
+fn the_dot_is_silent_when_an_ended_session_appears() {
+    let mut app = on("api-orders", snapshot(), WIDE);
+    assert!(app.hidden_parts().0 > 0);
+    assert_eq!(dot(&mut app, "", WIDE), None);
+}
+
+#[test]
+fn the_dot_is_silent_away_from_the_cards() {
+    for keys in ["v", "-", "+"] {
+        let mut app = only_launches_hidden(WIDE);
+        assert_eq!(dot(&mut app, keys, WIDE), None, "{keys:?}");
+    }
+    let mut app = only_launches_hidden(WIDE);
+    press(&mut app, "M");
+    assert_eq!(app.unhides_nothing(), None, "Messages is over it");
+    let mut app = only_launches_hidden((80, 24));
+    key(&mut app, KeyCode::Tab);
+    assert!(app.overlay.is_some());
+    assert_eq!(app.unhides_nothing(), None, "the rail is over it");
+}
+
+#[test]
+fn the_dot_is_silent_when_it_unfolds_the_closed_missions() {
+    let with_one = |size| {
+        let mut app = only_launches_hidden(size);
+        let mut machine = app.snapshot.clone();
+        machine.missions.push(MissionCard {
+            name: "old-one".to_owned(),
+            closed_on: Some("2026-12-23".to_owned()),
+            ..MissionCard::default()
+        });
+        app.take(machine);
+        screen(&mut app, size);
+        assert_eq!(app.closed_missions().len(), 1);
+        app
+    };
+    assert_eq!(dot(&mut with_one(WIDE), "", WIDE), None);
+    // They were unfolded already, their section is folded, or no rail is there.
+    let mut app = with_one(WIDE);
+    app.closed_open = true;
+    assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
+    let mut app = with_one(WIDE);
+    app.folded.insert(Section::Missions);
+    assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
+    let small = (80, 24);
+    assert_eq!(dot(&mut with_one(small), "", small).as_deref(), Some(NOTHING));
 }
