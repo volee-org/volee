@@ -162,6 +162,7 @@ pub(crate) fn values(
     (general, own): (bool, Option<bool>),
 ) -> Vec<Setting> {
     let effort = record.and_then(crate::missions::effort_of);
+    let left_in = given.and_then(|given| given.left_in.as_ref());
     let of = |field| {
         let (now, asked, launch) = match field {
             Field::Model => (
@@ -172,7 +173,7 @@ pub(crate) fn values(
             Field::Effort => (&turn.effort, given.and_then(|g| g.effort.as_ref()), effort),
             _ => (
                 &turn.mode,
-                given.and_then(|g| g.permission_mode.as_ref().or(g.left_in.as_ref())),
+                given.and_then(|g| g.permission_mode.as_ref()),
                 record.and_then(|r| r.permission_mode.as_deref()),
             ),
         };
@@ -180,6 +181,10 @@ pub(crate) fn values(
         match (now, asked) {
             (Some(said), _) if since(said.at) => Some((said.value.clone(), Source::Turn)),
             (_, Some(asked)) => Some((asked.clone(), Source::Change)),
+            // Nobody set it: its last turn ran in it, before the change.
+            _ if left_in.is_some() && field == Field::PermissionMode => {
+                left_in.map(|mode| (mode.clone(), Source::Turn))
+            }
             (Some(said), None) => Some((said.value.clone(), Source::Turn)),
             (None, None) => launch.map(|value| (value.to_owned(), Source::Launch)),
         }
