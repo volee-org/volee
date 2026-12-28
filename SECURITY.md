@@ -49,20 +49,47 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
   on the loopback interface for Claude Code's hooks, which carry a per-install
   token.
 - volee writes Claude Code settings only with
-  `volee agents setup`, or when you agree to it in the guided start, and only
-  its own entries. `volee doctor` writes nothing.
-- The daemon starts no agent and types into no terminal. The client starts an
-  agent when you, or a lead you started, ask. A command volee proposes is typed
-  at a prompt and not run. In the live view, your keys go to the agent's pane
-  while the view is open.
-- A permission or a question is decided by you. When volee cannot answer,
-  Claude Code asks in its own terminal.
+  `volee agents setup`, or when you agree to it in the interface (the guided
+  start, or the update it offers), and only its own entries. `volee doctor` writes
+  nothing, unless you give it `--remove`, which takes those entries out.
+- The daemon starts no new agent and types into no terminal. The client starts an
+  agent when you, or one of your agents, ask. A command volee proposes is typed
+  at a prompt and not run.
+- The daemon does run Claude Code on its own, with your account. It resumes a
+  stopped session to hand it a message, a report or the next action of its
+  mission; it writes the one-line description of an agent; and it reviews finished
+  work. In `config.lua`, `reports = { wake = false }`,
+  `descriptions = { model = false }` and `review = { auto = false }` turn off the
+  reports that wake an agent, the descriptions, and the reviews you did not ask for.
+- In the conversation of an agent, your keys reach it in INSERT only, until you
+  leave that mode. In NORMAL none does: moving in the history may only send it
+  turns of the mouse wheel.
+- A permission request that reaches volee is decided by you, never by an agent.
+  Those that Claude Code decides itself (its `auto` mode, your own rules) do not
+  reach volee. A question is answered by you, or by the lead above the agent that
+  asks if you set `lead = { answers = true }`: its yes then counts as yours. With
+  no answer, volee decides nothing. When volee cannot answer, Claude Code asks in
+  its own terminal.
 - volee merges when you confirm it, or by an automatic merge you turned on for
-  that repository, which never applies to a high risk change.
-- volee never deletes branches, and removes a worktree only when you ask and
-  there is evidence that nothing in it would be lost.
-- A repository's rules file is not trusted: it can raise the risk of a change,
-  never lower it, and cannot turn automatic merging on or define a command.
+  that repository, which never applies to a high risk change. A lead can merge the
+  work of the agents under it. It is told to do so only when you ask, and volee
+  cannot prove that you did: the journal says who merged.
+- volee never deletes a branch on a remote. It deletes a local one in two cases:
+  when a mission is closed, if volee recorded creating the branch and its work is
+  proven to be in its base (the journal keeps the command that brings it back);
+  and when what it had just made a branch for did not start, if the branch is
+  still at the commit it was made at.
+- volee removes a worktree when you ask, when a mission is closed, when a worker
+  whose work is delivered is released by its coordinator or its lead, and when what
+  it had just made the worktree for did not start. A lead can also ask for it, but
+  not for the work of another lead. It is never forced, and there must be evidence
+  that nothing in it would be lost: a change that is not committed or a file git
+  does not know keeps the worktree. So does a file git ignores, unless it is one
+  that a build makes again or you agree to lose it. Work that is not proven to be
+  merged can only be set aside: its worktree goes, its branch stays.
+- A repository's rules file is not trusted unless you say so in your own rules: it
+  can raise the risk of a change, never lower it. Trusted or not, it cannot turn
+  automatic merging on for a repository you did not list, or define a command.
 
 If you find a way to break one of these properties, please report it as a
 vulnerability.
@@ -83,9 +110,10 @@ These follow from the design and are not vulnerabilities:
 - **The files a resume reads**: volee's database, the instructions and settings it
   wrote for a launch, `roles.json`, `config.lua`. The daemon lets no agent change
   what was launched, but a process of yours can write these files.
-- **The hook token** sits in the settings file that holds the hooks, readable
-  by you. Whoever reads it can post events and show false requests.
-- **The multiplexer.** Showing a pane and relaying keys goes through Rex or
-  tmux, which any process of yours can drive too.
+- **The hook token** is in the file `hook-token` of volee's state directory,
+  readable by you only. Claude Code's settings hold a command, neither the token
+  nor the port. Whoever reads the token can post events and show false requests.
+- **The multiplexer.** Showing a pane and relaying keys goes through the one you
+  use (Rex, tmux, tuios or herdr), which any process of yours can drive too.
 - **Your tools.** volee runs your `git`, `gh`, `claude` and the editor and diff
   commands of your configuration, with your sign-ins.

@@ -102,8 +102,12 @@ for a read-only AI review, `m` then `y` merges the commit you read.
 screen you are on.
 
 volee **observes** Claude Code through its hooks, `claude agents --json`, git
-and `gh`. The daemon never starts an agent and never holds a terminal. Rules
-(what is risky, what may merge by itself) are Lua.
+and `gh`. The daemon never starts a new agent and never holds a terminal. It does
+run Claude Code, with your account: to hand a stopped agent a message, a report or
+its next action, to describe an agent in one line, and to review finished work.
+[Configuration](https://volee-org.github.io/volee/guide/configuration.html) says
+how to turn off the reports that wake an agent, the descriptions and the automatic
+reviews. Rules (what is risky, what may merge by itself) are Lua.
 
 ## Keys
 
@@ -129,7 +133,7 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 [configuration](https://volee-org.github.io/volee/guide/configuration.html),
 [rules](https://volee-org.github.io/volee/reference/rules.html),
 [architecture](https://volee-org.github.io/volee/architecture/overview.html)
-and [design decisions](https://volee-org.github.io/volee/adr/README.html).
+and [design decisions](https://volee-org.github.io/volee/adr/index.html).
 
 ## Contributing
 
