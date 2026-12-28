@@ -1,0 +1,122 @@
+//! The color an agent has of its own: the coat the daemon chose for it, once
+//! (ADR 0062). It is on its name, on the link that goes to it and, fainter, on
+//! its frame (ADR 0071, point 13).
+//!
+//! These two functions are the only place that decides it, for the cards and for
+//! the list. An agent the daemon gave no coat has none here either: gray.
+
+use ratatui::style::Color;
+use volee_proto::ui::UiAgent;
+
+use crate::theme::{self, Role};
+
+/// How far from the red of the theme a coat has to be. Two colors 0.05 apart are
+/// hard to tell at a glance (`volee_proto::plumage::gap`): red calls the person,
+/// so nothing may be taken for it, not even from the corner of an eye.
+const APART: f32 = 0.11;
+/// How far a faint coat goes toward the ground.
+const PALE: f32 = 0.5;
+
+/// The color of its name, and of the link that goes to it.
+pub(crate) fn coat(agent: &UiAgent) -> Color {
+    own(agent).unwrap_or_else(|| theme::DIM.into())
+}
+
+/// The color of its frame, when no state speaks there.
+pub(crate) fn pale(agent: &UiAgent) -> Color {
+    own(agent).map_or_else(|| theme::FAINT.into(), faint)
+}
+
+fn faint(coat: Color) -> Color {
+    theme::mix(coat, theme::BASE, PALE)
+}
+
+/// Its coat, unless the theme draws it, whole or faint, too close to its red.
+fn own(agent: &UiAgent) -> Option<Color> {
+    let coat = theme::hue(agent.plumage?.coat);
+    let far = |color| gap(color, Role::Red.into()) >= APART;
+    (far(coat) && far(faint(coat))).then_some(coat)
+}
+
+/// How far two colors are for the eye: the distance between them in `OKLab`.
+fn gap(one: Color, other: Color) -> f32 {
+    let Some((a, b)) = oklab(one).zip(oklab(other)) else {
+        // One of the sixteen of the terminal: nobody knows what it looks like.
+        return if one == other { 0.0 } else { f32::INFINITY };
+    };
+    let square = |at: usize| (a[at] - b[at]).powi(2);
+    (square(0) + square(1) + square(2)).sqrt()
+}
+
+/// A color in `OKLab` (Björn Ottosson, 2020).
+fn oklab(color: Color) -> Option<[f32; 3]> {
+    let Color::Rgb(red, green, blue) = color else {
+        return None;
+    };
+    let [red, green, blue] = [red, green, blue].map(|byte| {
+        let part = f32::from(byte) / 255.0;
+        if part <= 0.040_45 {
+            part / 12.92
+        } else {
+            ((part + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    let long = (0.412_221_5 * red + 0.536_332_5 * green + 0.051_446 * blue).cbrt();
+    let middle = (0.211_903_5 * red + 0.680_699_5 * green + 0.107_397 * blue).cbrt();
+    let short = (0.088_302_5 * red + 0.281_718_8 * green + 0.629_978_7 * blue).cbrt();
+    Some([
+        0.210_454_3 * long + 0.793_617_8 * middle - 0.004_072_1 * short,
+        1.977_998_5 * long - 2.428_592_2 * middle + 0.450_593_7 * short,
+        0.025_904 * long + 0.782_771_8 * middle - 0.808_675_8 * short,
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::plumage::{Hue, Plumage};
+
+    use super::*;
+    use crate::theme::{Appearance, Palette, activate, all};
+
+    fn wears(coat: Hue) -> UiAgent {
+        UiAgent {
+            plumage: Some(Plumage {
+                coat,
+                scarf: None,
+                cap: false,
+            }),
+            ..UiAgent::default()
+        }
+    }
+
+    #[test]
+    fn no_coat_is_taken_for_the_red_of_any_theme() {
+        for theme in all(&[]) {
+            for terminal in [Appearance::Dark, Appearance::Light] {
+                activate(theme.palette(terminal));
+                let mut kept = 0;
+                for hue in Hue::ALL {
+                    let agent = wears(hue);
+                    for color in [coat(&agent), pale(&agent)] {
+                        let far = gap(color, Role::Red.into());
+                        assert!(far >= APART, "{}: {hue:?} is at {far}", theme.id);
+                    }
+                    kept += usize::from(own(&agent).is_some());
+                }
+                // Most agents still have a color of their own.
+                assert!(kept >= 6, "{}: only {kept} coats left", theme.id);
+            }
+        }
+        activate(Palette::default());
+    }
+
+    #[test]
+    fn an_agent_without_a_coat_is_gray() {
+        activate(Palette::default());
+        let agent = UiAgent::default();
+        assert_eq!(coat(&agent), theme::DIM.into());
+        assert_eq!(pale(&agent), theme::FAINT.into());
+        assert_eq!(coat(&wears(Hue::Blue)), theme::hue(Hue::Blue));
+        assert_ne!(pale(&wears(Hue::Blue)), coat(&wears(Hue::Blue)));
+    }
+}
