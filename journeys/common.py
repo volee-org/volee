@@ -184,15 +184,21 @@ def window(ui):
     return found.group(1) if found else None
 
 
+def foot(ui):
+    """The first word of the bottom line, which says what has the keys: TREE, LIST, SEE, DEMO..."""
+    lines = [line for line in ui.screen().splitlines() if line.strip()]
+    if not getattr(ui, "framed", False):
+        return (lines[-1].split() or [""])[0] if lines else ""
+    # A multiplexer draws its own lines and columns around volee's: the bottom line is one of the
+    # last, after a side.
+    found = (re.search(r"(?:^|[│┃]) *([A-Z]{3,}) {2,}", line) for line in reversed(lines[-4:]))
+    return next((one[1] for one in found if one), "")
+
+
 def shape(ui):
     """`tree` or `list` when nothing is over it, else None: the bottom line says which. The demo
     says its own name there: the list is then told by the title of its columns."""
-    screen = ui.screen()
-    lines = [line.strip(" │┃") for line in screen.splitlines() if line.strip()]
-    # A multiplexer draws its own lines around volee's: the bottom line is one of the last.
-    last = lines[-4:] if getattr(ui, "framed", False) else lines[-1:]
-    said = next((line.split()[0] for line in last
-                 if line.split() and line.split()[0] in ("TREE", "LIST", "DEMO")), "")
+    said, screen = foot(ui), ui.screen()
     if said in ("TREE", "LIST"):
         return said.lower()
     if said == "DEMO" and window(ui) is None and "Tree  List" in screen:
@@ -242,8 +248,7 @@ def again(ui, name, timeout=15):
 
 def told(ui):
     """Whether the word volee says once an act is over is on the screen: `esc close`."""
-    lines = [line.split() for line in ui.screen().splitlines() if line.strip()]
-    return bool(lines) and lines[-1][:1] == ["SEE"]
+    return foot(ui) == "SEE"
 
 
 def _turn(ui, wanted, timeout):

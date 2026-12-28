@@ -36,11 +36,13 @@ def run(j):
     j.require("the Tree is up", C.up(ui))
     name = j.prefix + "-cart"
 
-    def sizes(title, *needles):
+    def sizes(title, *needles, wide=()):
+        """`wide`: what 80 columns have no room for."""
         for cols, rows in SIZES:
             j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
             time.sleep(0.8)
-            j.check("{}, at {}x{}".format(title, cols, rows), ui.sees(*needles, timeout=4),
+            j.check("{}, at {}x{}".format(title, cols, rows), ui.sees(
+                *needles, *(wide if cols >= 100 else ()), timeout=4),
                     ui.screen())
             ui.show("{}, {}x{}".format(title, cols, rows))
 
@@ -112,7 +114,8 @@ def run(j):
 
     # ---- its own screen -----------------------------------------------------------------------
     ui.keys("Escape", "Enter")
-    sizes("the view says whose screen it is", name + "  ·  mission  ·  ", "repo shop")
+    sizes("the view says whose screen it is", name + "  ·  mission",
+          wide=[name + "  ·  mission  ·  repo shop"])
     j.check("with its branch, now that it wrote", ui.sees("·  branch mission/" + name),
             ui.screen())
     ui.keys("C-q")

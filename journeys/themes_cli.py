@@ -80,7 +80,7 @@ def run(j):
 
     # ---- each theme: set it, start the interface in it ------------------------------------------------------
     j.require("the journey's daemon starts", j.start_daemon())
-    printed = {}
+    printed, whole = {}, {}
     for name in usable:
         done = j.volee("theme", "set", name)
         j.check("`theme set {}` keeps it in tui.json".format(name),
@@ -94,14 +94,20 @@ def run(j):
             continue
         printed[name] = colours(ui)
         j.say("colours {:22} {}".format(name, printed[name][:150]))
+        # Classic is Mocha but for its secondary text, which the empty screen has nowhere: the
+        # list of the keys has it.
+        ui.keys("?")
+        ui.sees("EVERYWHERE", "esc close", timeout=10)
+        whole[name] = printed[name] + " " + colours(ui)
+        ui.keys("Escape")
         C.quits(ui)
         j.check("the interface starts in {} and ends cleanly".format(name), bool(printed[name]))
 
     j.check("every theme paints the screen in colours of its own, but for `auto` (which follows "
             "the terminal and so equals Classic or Latte)",
-            len({v for k, v in printed.items() if k != "auto"}) == len(printed) - 1
-            and printed.get("auto") in (printed.get("classic"), printed.get("catppuccin-latte")),
-            {k: v[:40] for k, v in printed.items()})
+            len({v for k, v in whole.items() if k != "auto"}) == len(usable) - 1
+            and whole.get("auto") in (whole.get("classic"), whole.get("catppuccin-latte")),
+            {k: v[-150:] for k, v in whole.items()})
 
     # ---- the picker keeps a theme ------------------------------------------------------------------------------
     j.volee("theme", "set", "auto")

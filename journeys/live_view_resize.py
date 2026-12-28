@@ -84,7 +84,8 @@ def run(j):
             j.check("while the view is open Rex has the pane at the size of the inside of the "
                     "window, " + name, during[:2] == wanted, (during, wanted))
             j.check("and volee owns the block", during[2] is not None, during)
-            j.check("the view shows no frame note", not ui.sees("the pane is", timeout=1))
+            j.check("the view shows no frame note", not ui.sees("its pane is smaller", timeout=1)
+                    and "part of its screen" not in ui.screen())
             ui.keys("f")
             j.check("f gives it the whole screen, and the pane follows, " + name,
                     j.wait(lambda: size_of(j, agent.pane)[:2] == (columns, rows - 2), 10),

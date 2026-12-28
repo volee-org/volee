@@ -140,7 +140,7 @@ def run(j):
     burst("a", "a")
     j.tmux("kill-window", "-t", talk.pane.window)
     j.require("its terminal is closed while letters are typed",
-              until(lambda s: "keys go to " + talk.name not in s, key="a"))
+              until(lambda s: "writing to " + talk.name not in s, key="a"))
     ui.show("the view that ended")
     for key in ("a", "Escape", "v", "J", "q", "X", "y"):
         burst(key)
@@ -179,7 +179,7 @@ def run(j):
     name = j.prefix + "-story"
     C.new_worker(j, ui, j.sandbox.path, name, STORY)
     ui.keys("Enter", pause=0)
-    j.require("it opens by itself", until(lambda s: "i writes to " + name in s, timeout=90))
+    j.require("it opens by itself", until(lambda s: "reading " + name in s, timeout=90))
     burst("i")
     burst("C-c")
     time.sleep(0.2)
