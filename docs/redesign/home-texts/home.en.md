@@ -22,24 +22,30 @@ The top line names it, in red: `search-spike` has had a question for 4 minutes. 
 not have to look for it, and the others go on working. As long as you say nothing, nothing
 is approved.
 
-### 2. You answer
+### 2. You talk to an agent
 
-`M` shows the question whole, with its choices. `1` chooses, `↵` sends: nothing leaves
-before that. For five seconds, `u` takes it back. Then `search-spike` goes on, with your
-answer.
+`↵` opens the conversation of `refunds-web`, without leaving volee. You only read: nothing you
+type reaches it. `i` lets you write, and it gets to work. `ctrl+q` stops writing, `esc` goes
+back to the tree.
 
-### 3. You give your opinion
+### 3. You answer
 
-`refunds-web` would like to know which words you prefer on its button. It is yellow: it has
-not stopped, so nothing is late. Choose, or write your own words. An opinion is never a
-permission.
+`M` shows the question of `search-spike` whole, with its choices. `1` chooses, `↵` sends:
+nothing leaves before that. For five seconds, `u` takes it back. Then `search-spike` goes on,
+with your answer.
 
-### 4. You read the change
+### 4. You give your opinion
+
+`refunds-web`, the one you talked to, would like to know which words you prefer on its button.
+It is yellow: it has not stopped, so nothing is late. Choose, or write your own words. An
+opinion is never a permission.
+
+### 5. You read the change
 
 `docs-fix` has finished. `o` opens its result: what it did, and what it left open. `d` opens
 the diff. Nothing has reached `main` yet. Something wrong? `f` asks for a fix.
 
-### 5. You merge
+### 6. You merge
 
 `m` opens the whole work, with its risk: low, because it only touched documentation. `m` again
 shows the exact commit, and where it goes. `y` merges it, `esc` changes nothing. If the branch
@@ -78,7 +84,7 @@ terminal.
 
 **An agent that would like your opinion**, yellow `◐`, goes on working. It can show you a
 page, a picture or a file. It comes after those that are stopped, with no sound unless you
-want one. Your answer reaches it as a message, never as a permission to publish or to delete.
+want one.
 
 ## Before anything is merged or deleted
 
@@ -153,7 +159,8 @@ interface on invented agents: it starts none, and costs nothing.
 
 **You connect your agent once.** The first time, `volee` looks at your machine and asks
 before it writes anything. With your yes, it adds its own lines to your agent's settings. Then
-start your agents as you always do: they show up in volee.
+start your agents as you always do: they show up in volee. [First steps](first-steps.md)
+goes from here to your first merge.
 
 ## Questions
 
@@ -199,14 +206,3 @@ leads are there for the day you want them.
 Never for a permission. For questions, only a lead, only for the agents under it, and only
 if you turned that on: it is off at first. volee checks which program is calling. That stops
 an agent that oversteps, not a program made to pass for you.
-
-## From the documentation
-
-> **Your first answer**
->
-> `M` opens Messages on the request. You read the command whole, as it is.
->
-> `1` chooses *Allow, this time only*, `2` chooses *Deny*. Nothing leaves until you press
-> `↵`. Then you have five seconds: `u` takes your answer back.
-
-From [First steps](first-steps.md): from the install to your first merge.

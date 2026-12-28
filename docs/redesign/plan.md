@@ -7,7 +7,7 @@ nothing here depends on it.
 **To confirm**
 
 1. The pages and their order (section 1).
-2. The three missions of the demo (section 2).
+2. The missions of the demo (section 2).
 3. The tool: **Zola, with Pagefind for the search**, instead of mdBook
    (section 4).
 
@@ -109,7 +109,10 @@ reader arrives on an English page, so each link out of a French page says "(en
 anglais)". Pages 3 and 4 stay English: the French home therefore says the
 essential of both by itself.
 
-## 2. The demo: three missions
+## 2. The demo: three missions, then four
+
+**Added on 28 December 2026**: a first mission, "Talk to an agent". Its words and its scenes are in
+[demo-words.md](home-texts/demo-words.md). The table below holds the three others.
 
 The invented team of `volee demo`, drawn as birds: a lead, a mission and its
 workers. A banner says all along: "This is a simulation. Nothing runs, nothing

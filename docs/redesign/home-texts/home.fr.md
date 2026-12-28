@@ -21,24 +21,30 @@ La ligne du haut le nomme, en rouge : `search-spike` a une question depuis 4 min
 n'avez pas eu à le chercher, et les autres continuent. Tant que vous ne dites rien, rien
 n'est autorisé.
 
-### 2. Vous répondez
+### 2. Vous parlez à un agent
 
-`M` montre la question en entier, avec ses choix. `1` choisit, `↵` envoie : rien ne part
-avant. Pendant cinq secondes, `u` reprend votre réponse. Puis `search-spike` repart avec
-elle.
+`↵` ouvre la conversation de `refunds-web`, sans quitter volee. Vous lisez seulement : rien de
+ce que vous tapez ne lui parvient. `i` permet de lui écrire, et il se met au travail. `ctrl+q`
+arrête d'écrire, `esc` revient à l'arbre.
 
-### 3. Vous donnez votre avis
+### 3. Vous répondez
 
-`refunds-web` voudrait savoir quels mots vous préférez sur son bouton. Il est en jaune : il ne
-s'est pas arrêté, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
+`M` montre en entier la question de `search-spike`, avec ses choix. `1` choisit, `↵` envoie :
+rien ne part avant. Pendant cinq secondes, `u` reprend votre réponse. Puis `search-spike`
+repart avec elle.
+
+### 4. Vous donnez votre avis
+
+`refunds-web`, celui à qui vous avez parlé, voudrait savoir quels mots vous préférez sur son
+bouton. Il est en jaune : il ne s'est pas arrêté, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
 jamais une autorisation.
 
-### 4. Vous lisez le changement
+### 5. Vous lisez le changement
 
 `docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait, et ce qu'il laisse ouvert. `d` ouvre
 le diff. Rien n'est encore dans `main`. Une erreur ? `f` demande une correction.
 
-### 5. Vous fusionnez
+### 6. Vous fusionnez
 
 `m` ouvre le travail entier, avec son risque : faible, car il n'a touché qu'à la documentation.
 Encore `m` montre le commit exact, et où il va. `y` le fusionne, `esc` ne change rien. Si la
@@ -78,8 +84,7 @@ de la poser dans son propre terminal.
 
 **Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
 une page, une image ou un fichier. Il passe après ceux qui sont arrêtés, et ne sonne que si
-vous le voulez. Votre réponse lui parvient comme un message, jamais comme une autorisation de
-publier ou d'effacer.
+vous le voulez.
 
 ## Avant de fusionner ou d'effacer
 
@@ -158,7 +163,7 @@ vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rie
 **Vous reliez votre agent une seule fois.** La première fois, `volee` regarde votre machine et
 demande avant d'écrire quoi que ce soit. Si vous dites oui, il ajoute ses propres lignes aux
 réglages de votre agent. Ensuite, lancez vos agents comme d'habitude : ils apparaissent dans
-volee.
+volee. [Premiers pas](first-steps.md) va de là à votre première fusion.
 
 ## Questions fréquentes
 
@@ -206,15 +211,3 @@ Jamais pour une autorisation. Pour une question, seulement un lead, seulement po
 sous ses ordres, et seulement si vous l'avez permis : c'est désactivé au départ. volee vérifie
 quel programme l'appelle. Cela arrête un agent qui va trop loin, pas un programme fait pour se
 faire passer pour vous.
-
-## Un extrait de la documentation
-
-> **Votre première réponse**
->
-> `M` ouvre Messages sur la demande. Vous lisez la commande en entier, telle qu'elle est.
->
-> `1` choisit *Allow, this time only* (autoriser cette fois seulement), `2` choisit *Deny*
-> (refuser). Rien ne part tant que vous n'avez pas tapé `↵`. Vous avez ensuite cinq secondes :
-> `u` reprend votre réponse.
-
-Tiré de [Premiers pas](first-steps.md) : de l'installation à votre première fusion.

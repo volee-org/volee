@@ -39,6 +39,8 @@ line", never the shape of the tree: they hold in both versions.
 | Install, "You connect your agent once" | Asks before it writes | `tui/setup/snapshots/volee_tui__setup__tests__start_choices_100x30.snap` ("nothing has been written") |
 | | Its own lines, the others untouched | `setup/agents/claude.rs:17` (16 events), `:399` (removal) |
 | See it work | The agents, their questions, the work of `docs-fix` | `tui/demo/scene.rs:255`, `:340` (search-spike, 4 minutes), `:379` (docs-fix). The opinion of `refunds-web` is added by the demo of the site: `volee demo` has none ([fidelity.md](../home/fidelity.md)) |
+| | A conversation: `↵` reads, `i` writes, `ctrl+q` then `esc` come back; what is typed while reading reaches nobody | guide/interface.md "The live view"; `tui/live/snapshots/volee_tui__live__tests__foot.snap`, read at `dfa269a5a`. While the agent works, `esc` in INSERT would interrupt it: the text gives `ctrl+q` first |
+| | The conversation itself, [demo-words.md](demo-words.md) | Invented for the site: `volee demo` has none. Its files and numbers come from the card of `refunds-web` |
 | | `o` opens the result, without the risk; `m` opens the work, then `m` again asks; `f` works from both, though the result does not list it | Read at `b06c3ac6f`: `tui/act/mod.rs`, `open_selected`, and `work_key` on `m`; `tui/missions/window.rs`, `next_key` |
 | | Nothing is approved while nothing is said | `daemon/decisions.rs:13`, `:24` |
 | | `M`, then a digit, then `↵` | ADR 0071, points 5 to 7; `tui/messages/request.rs:711` "nothing leaves without ↵"; `tui/gestures.rs:39` |
@@ -84,7 +86,6 @@ line", never the shape of the tree: they hold in both versions.
 | | Nobody answers a permission for the person | `daemon/delegation.rs:539` |
 | | A lead may answer questions, off | `config/lib.rs:415`; `config/settings.rs`, `ROWS`, `lead.answers` OFF |
 | | "Not a program made to pass for you" | ADR 0066, consequences; ADR 0059 |
-| From the documentation | The two answers and their words | `tui/messages/items.rs:734`; `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
 
 ## First steps
 
