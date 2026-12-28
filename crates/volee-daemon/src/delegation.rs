@@ -1,6 +1,6 @@
 //! Who may answer a question held for the person (ADR 0031): the person, and,
-//! when they turned it on (`lead = { answers = true }` in `config.lua`), the
-//! lead above the agent that asks.
+//! when they turned it on (`lead.answers`, in volee's settings or in
+//! `config.lua`), the lead above the agent that asks.
 //!
 //! Who calls is read from the machine, not from what the caller says: the
 //! process at the other end of the socket, and its ancestors, against the
@@ -11,9 +11,7 @@
 //! Everything that decides is pure.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
-use std::time::SystemTime;
+use std::sync::Arc;
 
 use volee_core::state::AgentState;
 use volee_mux::process::Line;
@@ -30,49 +28,28 @@ pub(crate) const LINE: &str = "lead = { answers = true }";
 /// shorter: what nobody answers must ring while volee can still answer it.
 const LEAD_FIRST_MS: i64 = 2 * 60_000;
 
-type Stamp = Option<(SystemTime, u64)>;
-
-/// The setting, read again each time the file changes. A file that does not
-/// load leaves it off.
+/// Whether a lead may answer for the person, as the settings say now.
 #[derive(Debug)]
 pub(crate) struct Setting {
-    file: PathBuf,
-    home: PathBuf,
-    seen: Mutex<Option<(Stamp, bool)>>,
+    live: Arc<crate::settings::Live>,
 }
 
 impl Setting {
-    pub(crate) fn new(file: PathBuf) -> Self {
-        Self {
-            file,
-            home: std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .unwrap_or_default(),
-            seen: Mutex::new(None),
-        }
+    pub(crate) fn new(live: Arc<crate::settings::Live>) -> Self {
+        Self { live }
     }
 
-    /// Whether the lead may answer for the person, now.
+    /// Whether the lead may answer for the person, now, for who may wait: the
+    /// files may be read. Those that do not load leave it off.
     pub(crate) fn on(&self) -> bool {
-        let stamp = std::fs::metadata(&self.file)
-            .ok()
-            .and_then(|meta| Some((meta.modified().ok()?, meta.len())));
-        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((known, on)) = *seen
-            && known == stamp
-        {
-            return on;
-        }
-        let on = match volee_config::Config::load(&self.file, &self.home) {
-            Ok(config) => config.lead.answers,
-            Err(error) => {
-                tracing::warn!(%error, "the lead answers nothing while config.lua does not load");
-                false
-            }
-        };
-        *seen = Some((stamp, on));
-        on
+        self.live.on(crate::settings::ANSWERS)
     }
+}
+
+/// Whether the lead answers for one agent: what the person said of that agent,
+/// else what they said for all.
+pub(crate) fn answers_for(general: bool, own: Option<bool>) -> bool {
+    own.unwrap_or(general)
 }
 
 /// Who is at the other end of the socket.
@@ -218,11 +195,15 @@ fn rings_at(
     card: &DecisionCard,
     reports: volee_config::Reports,
 ) -> Option<i64> {
-    if !snapshot.lead_answers
+    let mut agents = snapshot.agents.iter();
+    let asks = agents.find(|agent| agent.session_id == card.session_id);
+    let own = asks.and_then(|agent| agent.lead_answers);
+    if !answers_for(snapshot.lead_answers, own)
         || !reports.enabled
         || card.kind != DecisionKind::Question
         || card.id.starts_with(crate::questions::CARD_PREFIX)
         || card.id.starts_with(volee_proto::prepare::CARD_PREFIX)
+        || card.is_about_settings()
     {
         return None;
     }
@@ -297,7 +278,7 @@ pub(crate) fn may_answer<'a>(
     if !on {
         return Err(format!(
             "refused: the question of {asks} is for the person, who has not let the lead answer \
-             for them ({LINE} in config.lua). It stays in their For you, and in the terminal of \
+             for them ({LINE} in config.lua, or in volee's settings). It stays in their For you, and in the terminal of \
              {asks}"
         ));
     }
@@ -370,6 +351,8 @@ fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a U
 pub(crate) struct Past {
     /// The session it names was there before it, or is that of another launch.
     pub(crate) taken: bool,
+    /// Several sessions have the start of the id it gives.
+    pub(crate) several: bool,
     /// The session it named until now did come.
     pub(crate) came: bool,
 }
@@ -409,21 +392,15 @@ pub(crate) fn may_put(
     if launch.kind == Place::Lead {
         acting_lead(snapshot, caller, "launches another lead")?;
     }
-    let listed = snapshot
-        .agents
-        .iter()
-        .find(|a| Some(&a.session_id) == launch.session_id.as_ref());
+    let listed = snapshot.agents.iter().find(|a| launch.is_of(&a.session_id));
     let Some(known) = known else {
         if past.taken || listed.is_some() {
             return Err(THERE.to_owned());
         }
         // volee's client knows the session of a launch before it starts only for
         // a tab, where it gives Claude Code the id of the launch itself.
-        if launch
-            .session_id
-            .as_ref()
-            .is_some_and(|id| *id != launch.id)
-        {
+        let named = launch.session_id.as_ref();
+        if named.is_some_and(|id| *id != launch.id) || launch.short_id.is_some() {
             return Err("refused: only the person launches over a session they name".to_owned());
         }
         return match session_of(snapshot, launch) {
@@ -441,6 +418,7 @@ pub(crate) fn may_put(
     let said = |l: &LaunchRecord| {
         let mut said = LaunchRecord {
             session_id: None,
+            short_id: None,
             left_by: None,
             taken_by: None,
             trees: None,
@@ -454,8 +432,20 @@ pub(crate) fn may_put(
     if said(known) != said(launch) {
         return Err("refused: what was launched does not change".to_owned());
     }
-    if launch.session_id.is_none() || launch.session_id == known.session_id {
+    let same = |said: &Option<String>, had: &Option<String>| said.is_none() || said == had;
+    if same(&launch.session_id, &known.session_id) && same(&launch.short_id, &known.short_id) {
         return Ok(());
+    }
+    // The start of an id is said once, as Claude Code gives it, and the whole id
+    // that comes after starts with it.
+    let short = known.short_id.as_ref().or(launch.short_id.as_ref());
+    let agree = short.is_none_or(|short| {
+        volee_proto::records::is_short(short)
+            && launch.short_id.as_ref().is_none_or(|said| said == short)
+            && (launch.session_id.as_ref()).is_none_or(|id| id.starts_with(short.as_str()))
+    });
+    if !agree {
+        return Err("refused: another session already came for this launch".to_owned());
     }
     // volee chose the id of a session for a tab, and that tab was gone when its
     // worktree was ready: it has another one.
@@ -475,6 +465,13 @@ pub(crate) fn may_put(
     });
     if past.taken || !new {
         return Err(THERE.to_owned());
+    }
+    if past.several {
+        return Err(
+            "refused: several sessions have that start of an id, and volee cannot tell which one \
+             came"
+                .to_owned(),
+        );
     }
     Ok(())
 }
@@ -805,6 +802,46 @@ mod tests {
             ..new_here
         };
         assert!(put(&waiter, &started, &chosen, came).is_err());
+        // The start of its id, as `claude --bg` gave it, then all of it.
+        let begun = LaunchRecord {
+            short_id: Some("28ea197e".to_owned()),
+            ..new.clone()
+        };
+        let whole = |session: &str| LaunchRecord {
+            session_id: Some(session.to_owned()),
+            ..begun.clone()
+        };
+        assert_eq!(put(&by("coord"), &begun, &new, new_here), Ok(()));
+        assert_eq!(put(&waiter, &begun, &chosen, new_here), Ok(()));
+        assert_eq!(
+            put(&by("coord"), &whole("28ea197e-1"), &begun, new_here),
+            Ok(())
+        );
+        // The daemon wrote the whole id first.
+        assert_eq!(
+            put(&by("coord"), &begun, &whole("28ea197e-1"), new_here),
+            Ok(())
+        );
+        assert!(put(&by("coord"), &whole("38ea197e-1"), &begun, new_here).is_err());
+        assert!(put(&by("boss"), &begun, &new, new_here).is_err());
+        assert!(put(&by("coord"), &begun, &new, taken).is_err());
+        let several = Past {
+            several: true,
+            ..new_here
+        };
+        let why = put(&by("coord"), &begun, &new, several).unwrap_err();
+        assert!(why.contains("cannot tell which one came"), "{why}");
+        assert!(may_put(&tree, &by("coord"), &begun, None, new_here).is_err());
+        for short in ["", "2", "38ea197e"] {
+            let other = LaunchRecord {
+                short_id: Some(short.to_owned()),
+                ..new.clone()
+            };
+            assert!(
+                put(&by("coord"), &other, &begun, new_here).is_err(),
+                "{short}"
+            );
+        }
         // A mission waits for no worktree.
         let mission = launch("l1", Place::Mission, None);
         let named = launch("l1", Place::Mission, Some("came"));
@@ -1215,7 +1252,9 @@ mod tests {
     fn the_setting_is_read_live_and_off_when_the_file_is_broken() {
         let dir = tempfile::tempdir().expect("a directory");
         let file = dir.path().join("config.lua");
-        let setting = Setting::new(file.clone());
+        let config = volee_config::Config::load(&file, dir.path()).expect("no file is fine");
+        let live = crate::settings::Live::new(file.clone(), &config, None);
+        let setting = Setting::new(Arc::new(live));
         assert!(!setting.on(), "no file");
         std::fs::write(&file, format!("return {{ {LINE} }}")).expect("written");
         assert!(setting.on());
@@ -1283,6 +1322,20 @@ mod tests {
         permission.decisions[0].kind = DecisionKind::Permission;
         assert!(calls(&permission, 0));
         assert!(lead_first(&permission, volee_config::Reports::default()).is_empty());
+    }
+
+    #[test]
+    fn what_the_person_said_of_one_agent_decides_whom_its_question_calls() {
+        let with = |general, own| {
+            let mut tree = asked("d1");
+            tree.lead_answers = general;
+            let api = tree.agents.iter_mut().find(|a| a.session_id == "api");
+            api.expect("it asks").lead_answers = own;
+            calls(&tree, 0)
+        };
+        assert!(with(true, Some(false)), "its lead does not answer for it");
+        assert!(!with(false, Some(true)), "its lead has it first");
+        assert!(with(false, None) && !with(true, None), "as for the others");
     }
 
     #[test]

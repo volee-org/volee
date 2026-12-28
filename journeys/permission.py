@@ -72,9 +72,7 @@ def run(j):
               if "PermissionRequest" in str(event)]
     j.check("volee stored both requests", len(events) >= 2,
             "{} PermissionRequest events".format(len(events)))
-    C.back(ui)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

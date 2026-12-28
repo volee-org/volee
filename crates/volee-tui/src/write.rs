@@ -134,7 +134,7 @@ pub(crate) fn fate(snapshot: &Snapshot, agent: &UiAgent) -> &'static str {
     let asks = snapshot
         .decisions
         .iter()
-        .any(|card| card.session_id == agent.session_id);
+        .any(|card| card.session_id == agent.session_id && !card.is_about_settings());
     if asks || matches!(agent.state, Some(AgentState::NeedsInput { .. })) {
         return "It asks something: volee keeps your message, and hands it over once that is \
                 answered.";

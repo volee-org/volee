@@ -56,8 +56,7 @@ def trial(j, label, settings):
     left = time.time()
     # A second card for the same request would be asked now.
     asked_again = not common.nobody_waits(ui)
-    common.back(ui)
-    ui.keys("q")
+    common.quits(ui)
     ran = j.wait(lambda: os.path.exists(path), 60, 0.2)
     seconds = time.time() - left
     j.wait(agent.resting, 60, 1)

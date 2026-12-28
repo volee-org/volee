@@ -1,6 +1,7 @@
 //! What the zoom says of an agent and of a mission: sentences a person reads,
 //! each only when it teaches something, and only from what volee knows.
 
+use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionKind, OnMission, Place, UiAgent};
 
 use crate::app::{App, Status};
@@ -133,9 +134,11 @@ fn waiting(app: &App, agent: &UiAgent) -> Option<String> {
         };
         return Some(ended(format!("waits for {whom}{what}")));
     }
+    let lost = agent.change.as_ref().is_some_and(Change::is_lost);
+    let lost = lost.then_some(crate::draw::panel::OUT_OF_SIGHT);
     let wait = agent.waits_for_person.as_ref();
     let why = wait.map(|wait| wait.why.as_str());
-    let why = why.or(agent.waiting_for.as_deref());
+    let why = why.or(agent.waiting_for.as_deref()).or(lost);
     let what = why.map_or_else(String::new, |why| format!(": {why}"));
     let words = match status {
         Status::Failed => "stopped",

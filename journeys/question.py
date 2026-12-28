@@ -1,9 +1,10 @@
 """Question: a real agent asks with choices, then with free text, and is answered from volee
 or from its own terminal, whichever comes first.
 
-A haiku session is asked to use AskUserQuestion, four times: single choice, free text, multiple choice (its number ticks). The question shows in the panel while
-Claude Code shows its own dialog; `o` opens it in Messages, a number chooses and Enter sends,
-and the dialog goes. The second one is answered with `i`, in typed text. The
+A haiku session is asked to use AskUserQuestion, four times: single choice, free text,
+multiple choice (its number ticks). The question shows in the panel while Claude Code shows
+its own dialog; `o` opens it in Messages, a number chooses and Enter sends, and the dialog
+goes. The second one is answered with `i`, in typed text. The
 fourth is answered in the agent's own terminal: it leaves volee. What the agent received is
 read in its transcript (the tool result), never in what it says.
 
@@ -112,9 +113,7 @@ def run(j, nomux=False):
     j.check("it leaves volee by itself", C.nobody_waits(ui) and ui.lacks("2 Pine"), ui.screen())
     events = [e for e in j.events(agent.session_id) if "AskUserQuestion" in str(e)]
     j.check("volee stored the four questions", len(events) >= 4, "{} events".format(len(events)))
-    C.back(ui)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

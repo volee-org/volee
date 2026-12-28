@@ -683,6 +683,29 @@ fn one_that_works_right_on_the_mission_branch_has_no_number_of_its_own() {
 }
 
 #[test]
+fn an_agent_not_seen_since_a_change_of_its_settings_says_why_it_waits() {
+    use volee_proto::tune::{Change, Progress, Wanted};
+    let mut machine = team(1, false);
+    let id = machine.agents[2].session_id.clone();
+    let agent = &mut machine.agents[2];
+    (agent.waits_for_person, agent.waiting_for) = (None, None);
+    agent.state = Some(volee_core::AgentState::Stopped);
+    agent.change = Some(Change {
+        wanted: Wanted::default(),
+        by: None,
+        asked_at: NOW,
+        since: NOW,
+        progress: Progress::Stopped,
+        doubt: Some("nobody lists it".to_owned()),
+        gone: false,
+    });
+    let app = on("cart", machine, (200, 56));
+    let said = crate::draw::sentences::waits(&app, app.agent(&id).unwrap());
+    let why = "Waits for you: Stopped for a change of its settings, and not seen since.";
+    assert_eq!(said.as_deref(), Some(why));
+}
+
+#[test]
 fn those_that_wait_for_the_person_are_counted_without_the_others() {
     use volee_core::AgentState::Failed;
     let mut machine = team(8, false);

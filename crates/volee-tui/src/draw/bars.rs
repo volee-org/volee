@@ -259,6 +259,21 @@ fn under(app: &App) -> Option<Vec<Part>> {
     if let Some(words) = &app.snapshot.unreadable {
         add(words.clone(), bold(theme::YELLOW), None);
     }
+    // A right of the person's, which nothing proves that they gave (ADR 0066): said
+    // as long as it is on, with what takes it back: the key, or their own file.
+    if app.snapshot.lead_answers {
+        let row = volee_proto::settings::find(&app.snapshot.settings, "lead.answers");
+        let theirs = row.is_some_and(|r| r.source == volee_proto::settings::Source::ConfigLua);
+        let settings = crate::gestures::SETTINGS;
+        let how = if theirs {
+            "in config.lua".to_owned()
+        } else {
+            format!("{} changes it", settings.label())
+        };
+        let press = (!theirs && app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(',')));
+        let words = format!("the lead answers for you ({how})");
+        add(words, fg(theme::PEACH), press);
+    }
     let again = app.to_resume();
     if again > 0 {
         let mut words = format!("↺ {again} to resume");
@@ -383,6 +398,7 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::New(_))) => ("NEW", theme::YELLOW),
         (_, Some(Overlay::Themes(_))) => ("THEME", theme::YELLOW),
         (_, Some(Overlay::Wait(_))) => ("BIRDS", theme::YELLOW),
+        (_, Some(Overlay::Settings(_) | Overlay::AgentSettings(_))) => ("SETTINGS", theme::YELLOW),
         (_, Some(Overlay::Sound(_))) => ("SOUND", theme::YELLOW),
         (_, Some(Overlay::Leader(_))) => ("MENU", theme::YELLOW),
         (_, Some(Overlay::Link(_))) => ("LINK", theme::YELLOW),

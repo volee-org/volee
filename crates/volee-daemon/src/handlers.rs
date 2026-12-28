@@ -18,12 +18,22 @@ use volee_proto::records::{
     LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::rpc::{self, RpcError};
+use volee_proto::tune;
 use volee_proto::ui::AgentPanes;
 use volee_proto::waits;
 
 use crate::acts;
 use crate::error::DaemonError;
+use crate::missions;
 use crate::server::Shared;
+
+/// The mission a launch is for, by whichever of its names the client said. A launch
+/// that opens one says a new name, which is left as it is.
+fn means(shared: &Shared, record: &mut volee_proto::records::LaunchRecord) {
+    if record.kind != volee_proto::ui::Place::Mission {
+        missions::resolve_some(shared, &mut record.mission);
+    }
+}
 
 /// Dispatches a request to its handler and returns the JSON result.
 #[allow(clippy::too_many_lines)] // One line per method.
@@ -52,10 +62,13 @@ pub(crate) async fn dispatch(
         ViewAgents::NAME => respond(view_agents(shared, parse::<ViewAgents>(params)?).await),
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {
-            respond(crate::ui::put_record(shared, peer, parse::<RecordsPut>(params)?).await)
+            let mut record = parse::<RecordsPut>(params)?;
+            means(shared, &mut record);
+            respond(crate::ui::put_record(shared, peer, record).await)
         }
         volee_proto::trees::MissionSeat::NAME => {
-            let record = parse::<volee_proto::trees::MissionSeat>(params)?;
+            let mut record = parse::<volee_proto::trees::MissionSeat>(params)?;
+            means(shared, &mut record);
             respond(crate::trees::give_seat(shared, peer, record).await)
         }
         volee_proto::trees::MissionDeliver::NAME => {
@@ -67,43 +80,52 @@ pub(crate) async fn dispatch(
             respond(crate::release::release(shared, peer, params).await)
         }
         volee_proto::work::MissionDone::NAME => {
-            let params = parse::<volee_proto::work::MissionDone>(params)?;
-            respond(crate::missions::done(shared, peer, params).await)
+            let mut params = parse::<volee_proto::work::MissionDone>(params)?;
+            if let Some(action) = &mut params.action {
+                missions::resolve(shared, &mut action.mission);
+            }
+            respond(missions::done(shared, peer, params).await)
         }
         volee_proto::work::MissionFix::NAME => {
             let params = parse::<volee_proto::work::MissionFix>(params)?;
-            respond(crate::missions::fix(shared, peer, params).await)
+            respond(missions::fix(shared, peer, params).await)
         }
         volee_proto::work::MissionAct::NAME => {
-            let params = parse::<volee_proto::work::MissionAct>(params)?;
-            respond(crate::missions::act(shared, peer, params).await)
+            let mut params = parse::<volee_proto::work::MissionAct>(params)?;
+            missions::resolve(shared, &mut params.mission);
+            respond(missions::act(shared, peer, params).await)
+        }
+        volee_proto::work::MissionRename::NAME => {
+            let params = parse::<volee_proto::work::MissionRename>(params)?;
+            respond(missions::rename(shared, peer, params).await)
         }
         volee_proto::trees::LiveLooking::NAME => {
             let params = parse::<volee_proto::trees::LiveLooking>(params)?;
             respond(Ok(crate::release::looking(shared, params)))
         }
-        volee_proto::roles::RolesLink::NAME => respond(
-            crate::missions::linked(
-                shared,
-                peer,
-                parse::<volee_proto::roles::RolesLink>(params)?,
-            )
-            .await,
-        ),
+        volee_proto::roles::RolesLink::NAME => {
+            let mut params = parse::<volee_proto::roles::RolesLink>(params)?;
+            missions::resolve_role(shared, &mut params.role);
+            respond(missions::linked(shared, peer, params).await)
+        }
         volee_proto::notice::RolesTell::NAME => {
             respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
         }
-        RecordsCloseMission::NAME => respond(
-            crate::ui::close_mission(shared, peer, parse::<RecordsCloseMission>(params)?).await,
-        ),
-        RecordsEnding::NAME => {
-            respond(crate::ui::ending(shared, peer, parse::<RecordsEnding>(params)?).await)
+        RecordsCloseMission::NAME => {
+            let mut params = parse::<RecordsCloseMission>(params)?;
+            missions::resolve(shared, &mut params.name);
+            respond(crate::ui::close_mission(shared, peer, params).await)
         }
-        RecordsClose::NAME => respond(
-            crate::missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await,
-        ),
+        RecordsEnding::NAME => {
+            let mut params = parse::<RecordsEnding>(params)?;
+            missions::resolve_some(shared, &mut params.mission);
+            respond(crate::ui::ending(shared, peer, params).await)
+        }
+        RecordsClose::NAME => {
+            respond(missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await)
+        }
         LaunchStarts::NAME => {
-            respond(crate::missions::starts(shared, parse::<LaunchStarts>(params)?).await)
+            respond(missions::starts(shared, parse::<LaunchStarts>(params)?).await)
         }
         act::Decide::NAME => {
             respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
@@ -140,12 +162,28 @@ pub(crate) async fn dispatch(
         AgainDone::NAME => {
             respond(crate::again::done(shared, peer, parse::<AgainDone>(params)?).await)
         }
+        tune::TuneRead::NAME => {
+            respond(crate::tune::read(shared, parse::<tune::TuneRead>(params)?).await)
+        }
+        tune::TuneAsk::NAME => {
+            respond(crate::tune::ask(shared, peer, parse::<tune::TuneAsk>(params)?).await)
+        }
+        tune::TuneCancel::NAME => {
+            respond(crate::tune::cancel(shared, peer, parse::<tune::TuneCancel>(params)?).await)
+        }
         act::EditorCommand::NAME => {
             respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)
         }
         act::UiSettings::NAME => {
             parse::<act::UiSettings>(params)?;
             respond(acts::settings(shared).await)
+        }
+        volee_proto::settings::SettingsList::NAME => {
+            respond(crate::settings::list(shared, peer).await)
+        }
+        volee_proto::settings::SettingsSet::NAME => {
+            let params = parse::<volee_proto::settings::SettingsSet>(params)?;
+            respond(crate::settings::set(shared, peer, params).await)
         }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
@@ -209,7 +247,9 @@ pub(crate) async fn dispatch(
             respond(crate::disk::clean(shared, peer, parse::<disk::DiskClean>(params)?).await)
         }
         act::WorktreesTidy::NAME => {
-            respond(acts::tidy(shared, peer, parse::<act::WorktreesTidy>(params)?).await)
+            let mut params = parse::<act::WorktreesTidy>(params)?;
+            missions::resolve_some(shared, &mut params.closing);
+            respond(acts::tidy(shared, peer, params).await)
         }
         act::WorktreesSetAside::NAME => respond(
             crate::set_aside::set_aside(shared, peer, parse::<act::WorktreesSetAside>(params)?)

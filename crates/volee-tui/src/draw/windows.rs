@@ -17,7 +17,7 @@ use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
-use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
+use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource, UiAgent};
 
 thread_local! {
     // The window drawn last, which is on top; of the thread that draws.
@@ -289,6 +289,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Wait(window)) => crate::saver::draw(app, window, buffer, area),
         Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
+        Some(Overlay::Settings(window)) => crate::settings::draw(app, &window, buffer, area),
+        Some(Overlay::AgentSettings(window)) => {
+            crate::settings::agent::draw(app, &window, buffer, area);
+        }
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
@@ -405,6 +409,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
+        key(",", "its settings: model, effort, permissions"),
         key("] [", "the next agent, the one before"),
         key("f", "the whole screen, or a window: it is remembered"),
         key("q  esc", "close: the agent goes on"),
@@ -489,7 +494,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  space        the menu: agents, git, interface, search",
+            "  space  ,     the menu: agents, git, interface; the settings",
             text,
         ),
         (new.as_str(), text),
@@ -592,7 +597,24 @@ fn listed(
     foot(buffer, room, more);
 }
 
+/// The mission of an agent, with the name its branch has when that is another one.
+fn mission_line(app: &App, agent: &UiAgent) -> String {
+    let called = app.mission_named(agent);
+    match agent.mission.as_deref() {
+        Some(name) if name != called => format!("{called} (opened as {name})"),
+        _ => called.to_owned(),
+    }
+}
+
 #[allow(clippy::too_many_lines)] // One line per field, in reading order.
+/// The other name of an agent, when Claude Code or the person gave its session
+/// one there.
+pub(crate) fn session_name(agent: &UiAgent) -> Option<String> {
+    let now = agent.session_name.as_ref()?;
+    Some(format!("called {now} in Claude Code"))
+}
+
+#[allow(clippy::too_many_lines)] // One line per field.
 fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         return;
@@ -611,6 +633,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("role", panel::role_line(app, agent)),
         ("", panel::left_by(app, agent).unwrap_or_default()),
+        ("name", session_name(agent).unwrap_or_default()),
         (
             "told",
             agent
@@ -628,7 +651,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 since(app, agent)
             ),
         ),
-        ("mission", agent.mission.clone().unwrap_or_default()),
+        ("mission", mission_line(app, agent)),
         ("repo", place_of(agent)),
         (
             "branch",

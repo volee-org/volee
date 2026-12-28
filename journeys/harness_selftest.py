@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 
+import beside
 import common
 import fence
 import journey as J
@@ -90,7 +91,9 @@ LOOKS = """os.mkdir(HOME_ + '/daemons/mine'); open(HOME_ + '/daemons/mine/file',
 def fenced(root, number, act, seconds=6, during=None):
     """Runs `act` inside a fence around a made up home. Returns the exit status, what was said,
     and whether the home is as it was."""
-    home, run = os.path.join(root, "home-%d" % number), os.path.join(root, "run-%d" % number)
+    # The folder of the run names its tmux server: another self-test may run beside this one.
+    home = os.path.join(root, "home-%d" % number)
+    run = os.path.join(root, "run-%d-%s" % (number, os.path.basename(root)[-8:]))
     state = os.path.join(home, ".local", "state", "volee", "daemon")
     for folder in (os.path.join(home, ".claude"), os.path.join(home, ".config", "volee"),
                    os.path.join(home, ".local", "bin"), state, run):
@@ -177,10 +180,10 @@ def check_fence(root):
         done = [pool.submit(fenced, root, n, act) for n, (_, act) in enumerate(acts)]
         for (what, _), one in zip(acts, done):
             status, said, log, intact, _ = one.result()
+            held = (status == 1 and intact and "stopped" in log and "the end" not in log
+                    and any(line.startswith("STOP") for line in said))
             check("a run that " + what + " is stopped, named, and changed nothing",
-                  status == 1 and intact and "stopped" in log and "the end" not in log
-                  and any(line.startswith("STOP") for line in said),
-                  "" if status == 1 and intact and "stopped" in log else (status, intact, said, log))
+                  held, "" if held else (status, intact, said, log))
         status, said, log, _, saw = quiet.result()
         check("the person changes the same files beside a run: it goes to its end and passes",
               status == 0 and saw and "the end" in log and said[-1].startswith("PASS"),
@@ -506,6 +509,167 @@ def check_lanes(root):
           and not os.path.exists(run.root) and time.time() - began < 15, text)
 
 
+class Parts:
+    """Stands for the journey whose parts are played side by side."""
+
+    def __init__(self, folder):
+        self.workdir, self.roots, self.prefix, self.ids = folder, [], "vj", []
+        self.said, self.results = [], []
+
+    def say(self, text):
+        self.said.append(text)
+
+    def check(self, what, passed, seen=""):
+        self.results.append((what, bool(passed)))
+        return bool(passed)
+
+
+def check_parts(root):
+    """Parts of a journey side by side."""
+    weights = {"a": 220, "b": 290, "c": 250, "d": 370, "e": 90}
+    check("one group plays the parts in their order", beside.shared_out(weights, 1) == [list("abcde")])
+    groups = beside.shared_out(weights, 2)
+    check("two groups have each part once, and about as much to do", sorted(sum(groups, [])) == list("abcde")
+          and abs(sum(weights[n] for n in groups[0]) - 610) <= 60, groups)
+    check("no group is empty", len(beside.shared_out(weights, 9)) == 5)
+
+    j = Parts(root)
+    both = threading.Barrier(2, timeout=10)
+    def meets(part):
+        both.wait()
+        part.knows("s")
+        return part.check("met", True)
+    done = beside.run(j, {"a": meets, "b": meets})
+    check("the parts run together, and say which they are", done == {"a": True, "b": True}
+          and sorted(j.results) == [("[a] met", True), ("[b] met", True)], (done, j.results))
+    allowed = json.loads(J.read_text(os.path.join(root, "allowed.json")))
+    check("each adds its sessions to those of the run", allowed["ids"] == ["s", "s"], allowed)
+
+    j, went_on = Parts(root), []
+    def fails(part):
+        part.require("a check", False)
+    def breaks(_part):
+        raise ValueError("on purpose: a part that breaks")
+    def goes_on(part):
+        part.wait(lambda: len(j.results) == 2, 10, 0.05)
+        went_on.append(part.check("later", True))
+    try:
+        beside.run(j, {"a": fails, "b": breaks, "c": goes_on})
+        stopped = False
+    except J.Stop:
+        stopped = True
+    check("a part that fails or breaks fails the journey, once the others have ended", stopped and went_on
+          and ("[a] a check", False) in j.results and ("[b] the part runs to its end", False) in j.results, j.results)
+
+    begun, ended = threading.Event(), []
+    def waits(part):
+        begun.set()
+        try:
+            part.wait(lambda: False, 60)
+        finally:
+            ended.append(time.time())
+    def interrupts():
+        begun.wait(10)
+        os.kill(os.getpid(), signal.SIGINT)
+    started = time.time()
+    # A shell that starts this in the background has it ignore ctrl+c.
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    threading.Thread(target=interrupts, daemon=True).start()
+    try:
+        beside.run(Parts(root), {"a": waits})
+        stopped = False
+    except KeyboardInterrupt:
+        stopped = True
+    finally:
+        signal.signal(signal.SIGINT, before)
+    check("an interruption ends what the parts wait for, before the cleanup",
+          stopped and len(ended) == 1 and time.time() - started < 5, time.time() - started)
+
+
+def check_lanes_apart(root):
+    """A journey of a lane works in its own copies of the sandboxes, and finds no other."""
+    if not fence.available():
+        return
+    top = os.path.join(root, "apart")
+    mine, theirs = os.path.join(top, "1-mine"), os.path.join(top, "2-theirs")
+    for folder in (mine, theirs):
+        os.makedirs(folder)
+        subprocess.run(["git", "init", "-q", os.path.join(folder, "beta")], check=True)
+    # The very profile of a journey, made as a journey of that lane makes it.
+    code = ("import sys; sys.path.insert(0, {!r}); import fence, journey as J; "
+            "print(fence.rules(J.PROTECTED, 'tag', {!r}))".format(R.HERE, os.path.join(root, "canary")))
+    look = "ls {top}; find {top} -maxdepth 2 -name beta; cd {mine}/beta && ls ../.. ; touch new && git status --short"
+    for lane, found in ((None, True), ("1", False)):
+        env = dict(os.environ, VOLEE_JOURNEY_SANDBOXES=mine, **({J.LANE: lane} if lane else {}))
+        profile = os.path.join(root, "apart.sb")
+        J.write_text(profile, subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
+                                             text=True, check=True).stdout)
+        seen = subprocess.run([fence.SANDBOX, "-f", profile, "/bin/sh", "-c", look.format(top=top, mine=mine)],
+                              capture_output=True, text=True, check=False).stdout
+        check("the copies of the other lanes are {}, and its own work".format(
+            "hidden in a lane" if lane else "there to see without one"),
+              ("2-theirs" in seen) == found and "?? new" in seen, seen)
+
+
+# A run that says when its cleanup begins and ends: what it is sent meanwhile must not end it.
+CLEANS_UP = """import sys, time, types
+sys.path.insert(0, {here!r})
+import journey as J
+
+class Run:
+    results, panes, guard = [], [], types.SimpleNamespace(tripped=False)
+    def say(self, text):
+        print(text, flush=True)
+    def check(self, what, passed, seen=""):
+        self.results.append((what, bool(passed)))
+        time.sleep(0.5)
+    def check_account_isolated(self):
+        self.check("isolated", True)
+    def windows(self):
+        return []
+    def cleanup(self):
+        self.say("cleaning")
+        time.sleep(1)
+        self.say("cleaned")
+
+def run(j):
+    j.say("running")
+    time.sleep({seconds})
+
+j = Run()
+stopped = J.play(j, run)
+lines, status = J.verdict("x", j.results, 1, stopped)
+print("; ".join(lines), flush=True)
+sys.exit(status)
+"""
+
+
+def check_interruptions():
+    """A run that is stopped cleans up all the same, and fails."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    def played(seconds, *moments):
+        """Its lines and its status, SIGTERM sent once it says each of `moments`."""
+        script = CLEANS_UP.format(here=here, seconds=seconds)
+        child = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
+        lines, left = [], list(moments)
+        for line in child.stdout:
+            lines.append(line.strip())
+            while left and left[0] == lines[-1]:
+                left.pop(0)
+                time.sleep(0.2)
+                ours.send(child, signal.SIGTERM)
+        child.stdout.close()
+        return lines, child.wait()
+    lines, status = played(0)
+    check("a run nobody stops passes", status == 0 and "cleaned" in lines, lines)
+    lines, status = played(0, "cleaning")
+    check("stopped while it cleans up, it cleans up to the end, and fails",
+          status == 1 and "cleaned" in lines and "while it cleaned up" in lines[-1], lines)
+    lines, status = played(30, "running", "running", "cleaning")
+    check("stopped in its run, then again, it cleans up once, to the end",
+          status == 1 and lines.count("cleaned") == 1 and "the run was not interrupted;" in lines[-1] + ";", lines)
+
+
 def check_account_errors():
     """What the test account says of a limit is told, green or not; a model asked for on purpose
     that does not exist is not."""
@@ -677,8 +841,9 @@ def main():
     files = {name for name in os.listdir(R.HERE) if name.endswith(".py")
              and re.search(r"^ *J\.main\(", J.read_text(os.path.join(R.HERE, name)), re.M)}
     listed = [os.path.basename(R.path_of(name)) for name in R.JOURNEYS]
-    # It takes more than an hour, and measures Claude Code: by hand, once for a version of it.
-    files -= {"long_hold.py"}
+    # They take about an hour or more, and measure Claude Code or how a model reads its
+    # instructions: by hand, once for a version of either.
+    files -= {"long_hold.py", "tune.py", "tune_proof.py", "parallel_by_default.py"}
     check("every journey is in JOURNEYS of run.py, once",
           sorted(listed) == sorted(files), sorted(files ^ set(listed)))
     names, left = R.chosen(None, True, False)
@@ -706,6 +871,9 @@ def main():
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()
+    check_lanes_apart(os.path.realpath(root))
+    check_interruptions()
+    check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))
 

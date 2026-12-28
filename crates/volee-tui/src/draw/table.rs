@@ -11,6 +11,7 @@ use volee_proto::ui::{Drone, DroneEnd, DroneSource, UiAgent};
 use super::cards::coat::coat;
 use super::cards::face::{doing, plain, purpose, question};
 use super::cards::{Out, edges, subagent_mark};
+use super::panel::left_by;
 use super::{Frame, age, boxed, color, fit, glyph, percent, place_of, put, since};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
@@ -127,11 +128,8 @@ fn does(app: &App, item: &Item, agent: &UiAgent) -> (String, Style) {
         return (format!("◐ {}", plain(about)), fg(theme::YELLOW));
     }
     // Nothing above the row says it any more.
-    if let Some(mission) = app.left_by(agent) {
-        return (format!("left by the mission {mission}"), fg(theme::DIM));
-    }
-    if let Some(lead) = &agent.former_lead {
-        return (format!("left by {lead} (gone)"), fg(theme::DIM));
+    if let Some(left) = left_by(app, agent) {
+        return (left, fg(theme::DIM));
     }
     let goal = || purpose(app, agent);
     let now = || doing(app, agent);

@@ -90,6 +90,8 @@ pub(crate) struct Asked {
     pub(crate) effort: Option<String>,
     pub(crate) worker_model: Option<String>,
     pub(crate) worker_effort: Option<String>,
+    pub(crate) permission_mode: Option<String>,
+    pub(crate) lead_answers: Option<bool>,
 }
 
 /// Where what is launched from this terminal runs.
@@ -146,6 +148,8 @@ fn perform(asked: Asked) -> Result<()> {
         effort: asked.effort,
         worker_model: asked.worker_model,
         worker_effort: asked.worker_effort,
+        permission_mode: asked.permission_mode,
+        lead_answers: asked.lead_answers,
         action: None,
         words: None,
         from_outside: false,

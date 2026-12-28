@@ -122,6 +122,15 @@ impl Store {
         Ok(changed > 0)
     }
 
+    /// Forgets a review that has not started; whether there was one.
+    pub fn forget_pending_review(&self, id: i64) -> Result<bool, StoreError> {
+        let changed = self.connection.execute(
+            "DELETE FROM reviews WHERE id = ?1 AND status = 'pending'",
+            params![id],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// Marks a review as running.
     pub fn start_review(&self, id: i64, at: i64) -> Result<(), StoreError> {
         self.connection.execute(

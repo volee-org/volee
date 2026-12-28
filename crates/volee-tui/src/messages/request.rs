@@ -297,7 +297,7 @@ fn role_of(app: &App, session: &str) -> String {
             let role = role_in(app, agent);
             let mission = agent.mission.as_ref().filter(|_| role != "mission");
             match mission {
-                Some(name) => format!("{role} of {name}"),
+                Some(name) => format!("{role} of {}", app.mission_called(name)),
                 None => format!("{role} · {}", place_of(agent)),
             }
         }

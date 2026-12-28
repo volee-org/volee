@@ -78,6 +78,8 @@ pub(crate) enum Do {
     NotWaiting,
     /// `A`: start again those that were cut.
     Again,
+    /// Give a mission another name.
+    Rename,
     CloseMission,
     EndAgent,
     /// `Z`: hide the project of the selection.
@@ -397,6 +399,14 @@ impl App {
                 }
                 Ok(())
             }
+            Do::Rename => match self.selected_mission().map(|name| self.card(name)) {
+                Some(Some(_)) => Ok(()),
+                Some(None) => no("This mission is closed: `volee mission rename` names it."),
+                None => no(format!(
+                    "{} names a mission: select its coordinator or one of its workers.",
+                    crate::leader::sequence(crate::leader::Act::Rename)
+                )),
+            },
             Do::CloseMission => self
                 .closable()
                 .map(drop)

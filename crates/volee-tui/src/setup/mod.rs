@@ -20,6 +20,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::KeyCode;
+use volee_proto::settings::{Setting, Source};
 use volee_setup::proposal::Proposal;
 use volee_setup::{Ai, Detection, Progress, Repository};
 
@@ -59,7 +60,7 @@ pub(crate) enum Step {
 pub(crate) enum Item {
     /// Connect volee to the AIs found.
     Agents,
-    /// The review of every finished work, a setting of `config.lua`.
+    /// The review of every finished work, a setting the daemon keeps.
     Review,
     /// lazygit offered first by the diff, in `tui.json`.
     Lazygit,
@@ -70,11 +71,12 @@ pub(crate) enum Item {
 /// One thing to write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Task {
-    /// A `config.lua` holding the person's choices.
-    Config {
-        /// Whether finished work is reviewed by itself.
-        auto_review: bool,
-    },
+    /// A `config.lua` for the person to fill: volee puts no choice in it, since
+    /// what it says wins over what is chosen in volee.
+    Config,
+    /// Whether finished work is reviewed by itself, kept by the daemon in
+    /// `settings.json` (ADR 0066).
+    Review(bool),
     /// The connection to the AIs found (`volee agents setup`).
     Agents,
     /// The theme chosen, in `tui.json`.
@@ -186,6 +188,8 @@ pub struct Wizard {
     pub(crate) found: Option<Box<Detection>>,
     /// Whether volee is connected to each AI, as last read.
     pub(crate) agents: Result<Vec<AgentLink>, String>,
+    /// The automatic review as the daemon said it is, when it did.
+    pub(crate) review: Option<Setting>,
     /// The line the arrows are on, of the current list.
     pub(crate) cursor: usize,
     /// The choices and their ticks.
@@ -259,6 +263,7 @@ impl Wizard {
             step: Step::Looking,
             found: None,
             agents: Ok(Vec::new()),
+            review: None,
             cursor: 0,
             items: Vec::new(),
             chosen: HashMap::new(),
@@ -488,8 +493,14 @@ impl Wizard {
         if self.to_connect() {
             items.push((Item::Agents, was(Item::Agents).unwrap_or(true)));
         }
-        // Unticked: it spends quota, so it waits for a yes.
-        items.push((Item::Review, was(Item::Review).unwrap_or(false)));
+        // What config.lua says wins, and is changed there only.
+        if self.review_is_written().is_none() {
+            // Unticked until somebody chose: it spends quota, so it waits for a
+            // yes.
+            let chosen = |review: &&Setting| review.source == Source::Chosen;
+            let on = self.review.as_ref().filter(chosen).is_some_and(Setting::on);
+            items.push((Item::Review, was(Item::Review).unwrap_or(on)));
+        }
         // Unticked: volee's own diff is the one that shows the whole change.
         if self.has_lazygit() {
             items.push((Item::Lazygit, was(Item::Lazygit).unwrap_or(false)));
@@ -664,23 +675,21 @@ impl Wizard {
         }
     }
 
-    /// Whether the review of every finished work is ticked.
-    pub(crate) fn review(&self) -> bool {
-        self.items.contains(&(Item::Review, true))
+    /// The automatic review, when `config.lua` says it.
+    pub(crate) fn review_is_written(&self) -> Option<&Setting> {
+        let written = |review: &&Setting| review.source == Source::ConfigLua;
+        self.review.as_ref().filter(written)
     }
 
-    /// What `y` writes on the choices. The review is a line of `config.lua`,
-    /// not a task of its own, and `config.lua` is written once, when there is
-    /// none.
+    /// What `y` writes on the choices. `config.lua` is written once, when there
+    /// is none, and a setting only when it changes.
     pub(crate) fn tasks(&self) -> Vec<Task> {
         let Some(found) = &self.found else {
             return Vec::new();
         };
         let mut tasks = Vec::new();
         if !found.configuration.exists {
-            tasks.push(Task::Config {
-                auto_review: self.review(),
-            });
+            tasks.push(Task::Config);
         }
         for (item, ticked) in &self.items {
             match item {
@@ -689,6 +698,10 @@ impl Wizard {
                     tasks.extend(self.chosen_theme().cloned().map(Task::Theme));
                 }
                 Item::Lazygit if *ticked => tasks.push(Task::Lazygit),
+                // Nobody said: it is on.
+                Item::Review if *ticked != self.review.as_ref().is_none_or(Setting::on) => {
+                    tasks.push(Task::Review(*ticked));
+                }
                 Item::Agents | Item::Review | Item::Lazygit | Item::Theme => {}
             }
         }
@@ -962,11 +975,15 @@ impl Wizard {
         let mut lines = Vec::new();
         for task in self.tasks() {
             match task {
-                Task::Config { .. } => lines.extend(
-                    view::config_text(self, &host.home(), host.command())
+                Task::Config => lines.extend(
+                    view::config_text(&host.home(), host.command())
                         .lines()
                         .map(str::to_owned),
                 ),
+                Task::Review(on) => lines.push(format!(
+                    "{}: review.auto = {on}",
+                    volee_config::chosen::Kept::Settings.file()
+                )),
                 Task::Theme(chosen) => lines.push(format!(
                     "{}: theme = \"{}\"",
                     crate::theme::settings::FILE,

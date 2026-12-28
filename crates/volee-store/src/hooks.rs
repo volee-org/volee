@@ -149,6 +149,17 @@ impl Store {
         Ok(())
     }
 
+    /// The sessions volee heard whose id starts with `start`, letters and digits.
+    /// Two at most: from two on, that names nobody.
+    pub fn sessions_starting(&self, start: &str) -> Result<Vec<String>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT DISTINCT session_id FROM hook_events \
+             WHERE session_id >= ?1 AND session_id < ?1 || '~' LIMIT 2",
+        )?;
+        let rows = statement.query_map([start], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Gives `take` the events of `session_id`, the oldest first, until it
     /// answers `false`.
     pub fn each_event_from_the_first(
@@ -234,6 +245,20 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(store.hook_event_count().unwrap(), 3);
+    }
+
+    #[test]
+    fn sessions_are_found_by_the_start_of_their_id() {
+        let store = Store::open_in_memory().unwrap();
+        for session in ["28ea197e-1", "28ea197e-1", "28ea197f-2", "38ea197e-3"] {
+            store
+                .append_hook_event(&event("Stop", Some(session), 1))
+                .unwrap();
+        }
+        let of = |start: &str| store.sessions_starting(start).unwrap();
+        assert_eq!(of("28ea197e"), ["28ea197e-1"]);
+        assert_eq!(of("28ea197").len(), 2);
+        assert_eq!(of("48ea197e").len(), 0);
     }
 
     #[test]

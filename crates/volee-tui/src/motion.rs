@@ -115,7 +115,19 @@ pub(crate) const SHADES: u8 = 5;
 const FLOOR: f32 = 0.35;
 /// The same on the frame of a card: lower, the red of who waits would be taken
 /// for the faint frame of a pink or a mauve agent.
-pub(crate) const FRAME_FLOOR: f32 = 0.75;
+const FRAME_FLOOR: f32 = 0.75;
+/// The same on a light ground, where red and the faint color are closer in
+/// brightness: with the other floor, the pulse can hardly be seen.
+const LIGHT_FRAME_FLOOR: f32 = 0.55;
+
+/// How much of the color a card's frame keeps at the lowest shade of its pulse.
+pub(crate) fn frame_floor() -> f32 {
+    if theme::on_light() {
+        LIGHT_FRAME_FLOOR
+    } else {
+        FRAME_FLOOR
+    }
+}
 
 /// A shade of a pulse that goes down to `floor`, `at` being 0 for the lowest and
 /// 1 for `color` itself.
@@ -196,7 +208,7 @@ impl App {
 
     /// The same for the frame of its card, among the faint frames of the others.
     pub(crate) fn call_on_frame(&self, agent: &UiAgent, status: Status) -> Option<Color> {
-        self.call(agent, status, FRAME_FLOOR)
+        self.call(agent, status, frame_floor())
     }
 
     fn call(&self, agent: &UiAgent, status: Status, floor: f32) -> Option<Color> {

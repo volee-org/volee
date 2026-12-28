@@ -685,10 +685,17 @@ impl App {
 
 /// Says over the bottom line that keys were dropped, while it is fresh.
 pub(crate) fn draw(app: &App, buffer: &mut Buffer) {
+    if let Some(words) = app.dropped_words() {
+        over_the_bottom(&words, buffer);
+    }
+}
+
+/// Writes `words` in place of the bottom line.
+pub(crate) fn over_the_bottom(words: &str, buffer: &mut Buffer) {
     let area = buffer.area;
-    let Some(words) = app.dropped_words().filter(|_| area.height > 0) else {
+    if area.height == 0 {
         return;
-    };
+    }
     let y = area.bottom() - 1;
     for x in area.left()..area.right() {
         buffer[(x, y)].reset();

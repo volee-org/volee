@@ -88,7 +88,7 @@ mod tests {
     use volee_proto::plumage::{Hue, Plumage};
 
     use super::*;
-    use crate::motion::{FRAME_FLOOR, SHADES, shade};
+    use crate::motion::{SHADES, frame_floor, shade};
     use crate::theme::{Appearance, Palette, activate, all};
 
     fn wears(coat: Hue) -> UiAgent {
@@ -164,15 +164,17 @@ mod tests {
                 let red = Color::from(Role::Red);
                 for step in 0..=SHADES {
                     let at = f32::from(step) / f32::from(SHADES);
-                    let shade = shade(red, FRAME_FLOOR, at);
+                    let shade = shade(red, frame_floor(), at);
                     for agent in &agents {
                         let far = gap(shade, pale(agent));
                         let coat = agent.plumage.map(|plumage| plumage.coat);
                         assert!(far >= 0.08, "{} {step}: {coat:?} is at {far}", theme.id);
                     }
                 }
-                let breath = gap(shade(red, FRAME_FLOOR, 0.0), red);
-                assert!(breath >= 0.04, "{}: only {breath}", theme.id);
+                let breath = gap(shade(red, frame_floor(), 0.0), red);
+                // On a light ground a small change is harder to see.
+                let least = if theme::on_light() { 0.09 } else { 0.04 };
+                assert!(breath >= least, "{}: only {breath}", theme.id);
             }
         }
         activate(Palette::default());
