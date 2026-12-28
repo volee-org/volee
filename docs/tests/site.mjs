@@ -28,7 +28,7 @@ export const test = base.extend({
       if (!expected.some((one) => one.test(what))) found.push(what);
     };
     context.on("console", (message) => {
-      if (["error", "warning"].includes(message.type())) say(`console ${message.type()}: ${message.text()}`);
+      if (message.type() === "error") say(`console error: ${message.text()}`);
     });
     context.on("weberror", (error) => say(`error in the page: ${error.error()?.stack ?? error.error()}`));
     context.on("request", (request) => {

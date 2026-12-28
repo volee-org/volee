@@ -8,7 +8,7 @@ const openMenu = async (page, testInfo) => {
   if (isPhone(testInfo)) await page.getByRole("button", { name: "Menu" }).click();
 };
 
-test("the search finds a page, with the keyboard alone", async ({ page }) => {
+test("the search finds a page, with the keyboard alone", async ({ page, browserName }) => {
   await page.goto(PAGE);
   await expect(page.getByRole("button", { name: "Search" })).toBeEnabled();
   await page.keyboard.press("ControlOrMeta+k");
@@ -19,7 +19,7 @@ test("the search finds a page, with the keyboard alone", async ({ page }) => {
   await expect(results.first()).toBeVisible();
   await expect.poll(() => results.allInnerTexts()).toContain("Roles");
   for (let times = 0; times < 6; times++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
     if (await page.evaluate(() => document.activeElement?.tagName === "A")) break;
   }
   await page.keyboard.press("Enter");

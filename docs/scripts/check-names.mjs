@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 
 import { pages, report, repository } from "./check-pages.mjs";
 import { functions, keysOf, openSource, read, rustFiles, structs } from "./check-rust.mjs";
-import { INTERNAL_VARIABLES, OTHER_VARIABLES, SCREENS, UNWRITTEN } from "./check-names-list.mjs";
+import { INTERNAL_VARIABLES, NO_KEYS, OTHER_VARIABLES, SCREENS, UNWRITTEN } from "./check-names-list.mjs";
 
 const { values: options } = parseArgs({
   options: { volee: { type: "string" }, source: { type: "string" }, dump: { type: "boolean" } },
@@ -113,7 +113,7 @@ for (const match of rust("volee-rules/src/sandbox.rs").text.matchAll(/\b(volee|d
 const variables = new Set();
 for (const path of rustFiles(join(source, "crates"))) {
   if (/\/tests?\/|tests?\.rs$|build\.rs$/.test(path)) continue;
-  for (const match of read(path).text.matchAll(/"(VOLEE_[A-Z_]+)"/g)) variables.add(match[1]);
+  for (const match of read(path).text.matchAll(/"(VOLEE_[A-Z_]+)["=]/g)) variables.add(match[1]);
 }
 
 /** `space a w` for every action of the menu, with its word. */
@@ -138,17 +138,30 @@ function menu() {
 const sequences = menu();
 
 const readers = new Map();
-/** The keys of one function: `app.rs:press`; of a whole file: `gestures.rs`. */
+/**
+ * The keys of one function: `app.rs:press`; some of them: `app.rs:press[c o]`;
+ * one that has a name: `act/mod.rs:BUILDS`; of a whole file: `gestures.rs`.
+ */
 function keysIn(place) {
-  const [path, name] = place.split(":");
+  const [, path, name, only] = place.match(/^([^:[]+)(?::(\w+))?(?:\[(.*)\])?$/);
+  if (only) {
+    const these = keysIn(name ? `${path}:${name}` : path);
+    for (const key of only.split(" ")) {
+      if (!these.has(key)) throw new Error(`${place}: \`${key}\` is not read there any more: see check-names-list.mjs`);
+    }
+    return new Set(only.split(" "));
+  }
   if (!readers.has(path)) {
     const file = rust(`volee-tui/src/${path}`);
     readers.set(path, { file, functions: functions(file) });
   }
   const { file, functions: all } = readers.get(path);
   if (!name) {
-    return new Set([...file.text.matchAll(/Key::Char\('(.)'\)/g)].map((m) => (m[1] === " " ? "space" : m[1])));
+    const keys = [...file.text.matchAll(/Key::Char\('(.)'\)/g)].map((m) => (m[1] === " " ? "space" : m[1]));
+    return new Set(/Key = Key::Enter/.test(file.text) ? [...keys, "enter"] : keys);
   }
+  const constant = file.text.match(new RegExp(`const ${name}: char = '(.)'`));
+  if (constant) return new Set([constant[1]]);
   const found = all.filter((one) => one.name === name);
   if (found.length === 0) throw new Error(`${place} is not in the code any more: see check-names-list.mjs`);
   return new Set(found.flatMap((one) => [...keysOf(one)]));
@@ -203,8 +216,10 @@ function parse(text, commands) {
       paths = next.map((name) => (paths[0] ? `${paths[0]} ${name}` : name));
       continue;
     }
+    // `volee link <session> lead`: what is asked for comes before the command.
+    if (here?.commands.length > 0 && (here.argued || /^</.test(word))) continue;
     argued = true;
-    if (here && here.commands.length > 0 && !here.argued && /^[a-z]/.test(word)) {
+    if (here && here.commands.length > 0 && /^[a-z]/.test(word)) {
       return { error: `\`volee ${[paths[0], word].join(" ").trim()}\` is no command of volee` };
     }
   }
@@ -257,7 +272,8 @@ if (commandPage) {
 
 /** The dotted names a Lua table sets. Functions are skipped whole. */
 function* luaKeys(lines) {
-  const stack = [];
+  // Without a `return {`, the lines are what goes inside.
+  const stack = lines.some(({ text }) => /\breturn\b/.test(text)) ? [] : [null];
   let inside = 0;
   let pending = null;
   for (const { at, text } of lines) {
@@ -315,7 +331,8 @@ for (const page of all) {
   for (const { at, cells, section } of page.rows) {
     const key = cells[0].match(/^`([a-z_]+)`/)?.[1];
     const under = section.at(-1)?.toLowerCase();
-    if (page !== settingsPage || !key || !sections.has(under)) continue;
+    const parts = rules ? new Set([...ruleKeys].map((one) => one.split(".")[0])) : sections;
+    if (!(rules || page === settingsPage) || !key || !parts.has(under)) continue;
     for (const [, one] of cells[0].matchAll(/`([a-z_]+)`/g)) {
       const name = under === "repos" ? `repos.<name>.${one}` : `${under}.${one}`;
       if (known(name)) note(name);
@@ -333,7 +350,10 @@ for (const page of all) {
 const covered = (names, page, have) => {
   for (const name of names) {
     // A table is written when something in it is.
-    const inside = [...have].some((one) => one === name || one.startsWith(`${name}.`));
+    // The four kinds of sound have the same settings: said of one is said of all.
+    const kinds = /^sound\.(question|permission|opinion|finished)\./;
+    const same = (one) => one.replace(kinds, "sound.<kind>.");
+    const inside = [...have].some((one) => same(one) === same(name) || one.startsWith(`${name}.`));
     if (!inside && !UNWRITTEN[name]) missing(page, `\`${name}\` exists and is not written`);
   }
 };
@@ -375,12 +395,13 @@ function keysWritten(cell) {
     if (/^[↑↓←→]{2,}$/.test(text)) keys.push(...[...text].map(spelled));
     else if (text === "hjkl") keys.push(..."hjkl");
     else if (/^(space|␣) ./.test(text)) keys.push(text.replace("␣", "space"));
+    else if (/^page (up|down)$/.test(text)) keys.push(text);
     else keys.push(...text.split(" ").map(spelled));
   }
   return keys;
 }
 /** The key to look for in the code: `ctrl+d` is read there as `d`. */
-const inCode = (key) => (/^shift\+tab$/.test(key) ? key : spelled(key.replace(/^(ctrl|alt|shift)\+(?=.)/, "")));
+const inCode = (key) => (/^shift\+tab$/.test(key) ? key : /^page (up|down)$/.test(key) ? key.replace(" ", "") : spelled(key.replace(/^(ctrl|alt|shift)\+(?=.)/, "")));
 
 const keysPage = reference("keys");
 const everyKey = new Set(rustFiles(join(source, "crates/volee-tui/src"))
@@ -398,8 +419,9 @@ if (keysPage) {
   const unknown = new Set();
   for (const { at, cells, section, header } of keysPage.rows) {
     if (!/^(keys?|in \w+)$/i.test(header[0])) continue;
-    const title = [...section].reverse().find((one) => SCREENS[one]) ?? section.at(-1);
+    const title = [...section].reverse().find((one) => SCREENS[one]) ?? section.at(-1) ?? "First of all";
     const screen = SCREENS[title];
+    if (NO_KEYS.includes(title)) continue;
     if (!screen) {
       if (!unknown.has(title)) wrong(keysPage, at, `no screen is called "${title}" in check-names-list.mjs`);
       unknown.add(title);
@@ -415,6 +437,18 @@ if (keysPage) {
         byScreen.get(title).add(inCode(key));
         if (!have.has(inCode(key))) wrong(keysPage, at, `\`${key}\` does nothing in "${title}"`);
       }
+    }
+  }
+  // What a sentence of the section says counts as written, `1` to `9` too.
+  const said = keysPage.spans.map(({ text }, at) => {
+    const next = keysPage.spans[at + 1];
+    return next?.at === keysPage.spans[at].at && /^\d$/.test(text) && /^\d$/.test(next.text)
+      ? { ...keysPage.spans[at], text: [..."123456789"].filter((digit) => digit >= text && digit <= next.text).join(" ") }
+      : keysPage.spans[at];
+  });
+  for (const { text, section } of said) {
+    for (const [title, keys] of byScreen) {
+      if (section.includes(title)) for (const key of keysWritten(`\`${text}\``)) keys.add(inCode(key));
     }
   }
   for (const [title, screen] of Object.entries(SCREENS)) {
