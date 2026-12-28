@@ -11,13 +11,15 @@ use std::sync::Arc;
 use serde_json::Value;
 use volee_proto::act::Acted;
 use volee_proto::methods::Method;
+use volee_proto::mission::display_name;
 use volee_proto::questions::{
-    AnswerFeedback, AskFeedback, FeedbackAnswer, FeedbackCard, FeedbackParams, FeedbackRef,
+    AnswerFeedback, AskFeedback, Asker, FeedbackAnswer, FeedbackCard, FeedbackParams, FeedbackRef,
     MAX_ABOUT, MAX_FEEDBACK, MAX_FEEDBACK_ANSWER, MAX_LOOK, MAX_OPEN_FEEDBACK, MAX_OPTIONS,
     MIN_OPTIONS, NOT_A_PERMISSION, OpenFeedback, SetFeedbackAside, WithdrawFeedback,
     WithdrawParams,
 };
 use volee_proto::rpc::{self, RpcError};
+use volee_proto::ui::Snapshot;
 use volee_proto::waits::Lost;
 use volee_store::{Asking, Ended, Feedback, NewFeedback, Store};
 
@@ -86,8 +88,8 @@ fn offered(answers: &[String]) -> Result<Vec<String>, String> {
         .collect();
     if !answers.is_empty() && !(MIN_OPTIONS..=MAX_OPTIONS).contains(&answers.len()) {
         return Err(format!(
-            "offer no answer, or from {MIN_OPTIONS} to {MAX_OPTIONS}: the person can always \
-             write their own"
+            "offer no answer, or from {MIN_OPTIONS} to {MAX_OPTIONS}: another one can always be \
+             written"
         ));
     }
     if answers.iter().any(|a| a.chars().count() > MAX_OPTION) {
@@ -261,9 +263,16 @@ impl Questions {
                 } else {
                     ""
                 };
+                let answer = if new.session_id.is_some() {
+                    "Their answer will reach you as a message."
+                } else {
+                    "Read their answer later with read_answers."
+                };
                 said(
                     true,
-                    format!("The person sees it when they look.{again} Go on: nothing waits."),
+                    format!(
+                        "The person sees it when they look.{again} Go on: nothing waits. {answer}"
+                    ),
                 )
             }
             Asking::TooMany(open) => refused(&format!(
@@ -336,7 +345,12 @@ async fn ask(
     peer: Option<u32>,
     params: FeedbackParams,
 ) -> Result<Acted, DaemonError> {
-    let (caller, _) = caller_of(shared, peer, None).await;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
+    let asker = match named_by(params.asker, &caller, &snapshot) {
+        Ok(asker) => asker,
+        Err(why) => return Ok(refused(&why)),
+    };
+    let params = FeedbackParams { asker, ..params };
     let read = move || read(params, session_of(caller));
     match blocking(read).await? {
         Ok(new) => shared.questions.ask_feedback(&NewFeedback {
@@ -345,6 +359,30 @@ async fn ask(
         }),
         Err(why) => Ok(refused(&why)),
     }
+}
+
+/// Who asks. A command gives no name: it is that of the agent that typed it, which
+/// hears the answer in its session. One volee does not list could not hear it.
+fn named_by(asker: Asker, caller: &Caller, snapshot: &Snapshot) -> Result<Asker, String> {
+    if !asker.name.trim().is_empty() {
+        return Ok(asker);
+    }
+    let doubt = match caller {
+        Caller::Agent(session) => {
+            let mut agents = snapshot.agents.iter();
+            let agent = agents.find(|agent| agent.session_id == *session);
+            let name = agent.map_or_else(|| session.chars().take(8).collect(), display_name);
+            return Ok(Asker { name, ..asker });
+        }
+        Caller::Person => {
+            return Err("an agent asks for an opinion, from its own session".to_owned());
+        }
+        Caller::Unknown(doubt) => doubt,
+    };
+    Err(format!(
+        "volee cannot tell which agent asks: {doubt}. It lists the sessions of Claude Code: from \
+         another AI, use `ask_feedback` of volee's MCP server"
+    ))
 }
 
 /// The parts of a demand, each by its rule.
@@ -377,7 +415,11 @@ async fn withdraw(
     peer: Option<u32>,
     params: WithdrawParams,
 ) -> Result<Acted, DaemonError> {
-    let (caller, _) = caller_of(shared, peer, None).await;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
+    let asker = match named_by(params.asker, &caller, &snapshot) {
+        Ok(asker) => asker,
+        Err(why) => return Ok(refused(&why)),
+    };
     let session = session_of(caller);
     let about = match subject(params.about.as_deref()) {
         Ok(about) => about,
@@ -386,7 +428,7 @@ async fn withdraw(
     let questions = &shared.questions;
     let open = questions
         .store()
-        .open_feedback_of(&stored(&params.asker), session.as_deref())?;
+        .open_feedback_of(&stored(&asker), session.as_deref())?;
     let id = match taken_back(&open, about.as_deref()) {
         Ok(id) => id,
         Err(why) => return Ok(said(false, why)),

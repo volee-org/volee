@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 
 use volee_core::AgentState;
+use volee_proto::questions::{feedback_command, when_you_show};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_proto::waits::{Unanswered, unanswered};
@@ -486,12 +487,13 @@ pub(crate) fn letter(mission: &LaunchRecord, action: &Action, program: &str) -> 
 pub(crate) fn reminder(mission: &LaunchRecord, action: &Action, program: &str) -> String {
     let id = action.id;
     let name = name_of(mission);
+    let shows = when_you_show(&feedback_command(program));
     format!(
         "From volee, said once: you rest, and action {id} of your mission \"{name}\" has no result \
          yet.\n\n{}\n\nIf it is done, say so: {program} done \"<what came of it>\" --action \
          {name}/{id}, with --next \"<goal>\" for each step you propose after it. If it is not, go \
          on. What only the person can decide, ask it with the question tool, never in your text; \
-         what you wait for from another agent, tell it by message, then end your turn.",
+         what you wait for from another agent, tell it by message, then end your turn. {shows}",
         quoted(&action.goal)
     )
 }

@@ -98,7 +98,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
 `waits_for_person` is there beside it, with `declared: false` for a guess. `delivered` is
 how many commits an agent handed over to the branch of its mission, when it works on one of
-its own. No word of a message is printed.
+its own. An agent that `would like your opinion` says so beside its state; with `--json`,
+`opinions_asked` gives the subject and the time of each. No word of a message is printed.
 
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a
@@ -267,6 +268,23 @@ choices, and volee carries the answer back.
 Only an agent volee lists can say it: a session of Claude Code, recognised by the process that
 types the command. Codex, OpenCode and the others are refused, with the reason. Their way is
 `ask_human`, of volee's [MCP server](../reference/mcp.md).
+
+```sh
+volee feedback "<text>" [--look <address or file>] [--answer "<answer>"]... [--about <subject>]
+volee feedback --over [--about <subject>]
+```
+
+is typed by an agent, in its own session, to show you something and go on: you see it in Messages
+as [an opinion](decisions.md#an-opinion), never as something that waits for you. The text has 400
+characters at most, and `--look` gives one `http` or `https` address, or one file. With `--answer`,
+two to six, you choose; you can always write your own. Your answer reaches the agent as a message.
+An agent has three open at most: asked again with the same `--about`, it replaces the one before,
+and `--over` takes it back.
+
+An opinion is never a permission: a push, a release, a deletion or a cost is asked with the question
+tool. `volee release` keeps a worker that has one open, and closing a mission says how many you
+did not answer, then ends them. An agent volee does not list has `ask_feedback`, of the
+[MCP server](../reference/mcp.md).
 
 ### Writing, resuming, tidying
 

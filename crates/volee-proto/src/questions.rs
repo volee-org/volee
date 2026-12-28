@@ -111,10 +111,27 @@ pub const NOT_A_PERMISSION: &str = "This is an opinion on what you showed, not a
 what you may not do without a yes (a push, a release, a deletion, a cost) you still ask, with \
 your question tool or ask_human.";
 
+/// What an agent is told of an opinion it may ask for `with` a command or a tool: the
+/// same sentence wherever it is told how to ask.
+#[must_use]
+pub fn when_you_show(with: &str) -> String {
+    format!(
+        "What you show the person, hoping for a word while you go on, goes with {with}: it stops \
+         nothing, their answer comes later, and it is never a permission."
+    )
+}
+
+/// The command an agent types for it, `volee` being how volee is called.
+#[must_use]
+pub fn feedback_command(volee: &str) -> String {
+    format!("`{volee} feedback \"<what you would like to know>\" --look <address or file>`")
+}
+
 /// Parameters of [`AskFeedback`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedbackParams {
-    /// Who asks. A file to look at is found from its directory.
+    /// Who asks. A file to look at is found from its directory. An empty name is that
+    /// of the agent whose process calls, which volee must list.
     pub asker: Asker,
     /// What it asks: from 1 to [`MAX_FEEDBACK`] characters.
     pub text: String,

@@ -1,4 +1,5 @@
-use volee_proto::questions::{Asker, NOT_A_PERMISSION};
+use volee_proto::questions::NOT_A_PERMISSION;
+use volee_proto::ui::UiAgent;
 
 use super::*;
 
@@ -35,6 +36,42 @@ fn new(session: Option<&str>, about: Option<&str>, at: i64) -> NewFeedback {
     };
     let read = read(params, session.map(str::to_owned)).unwrap();
     NewFeedback { at, ..read }
+}
+
+#[test]
+fn a_command_takes_the_name_of_the_agent_that_types_it() {
+    let command = || Asker {
+        name: String::new(),
+        ..reviewer(Path::new("/work"))
+    };
+    let snapshot = Snapshot {
+        agents: vec![UiAgent {
+            session_id: "s1".to_owned(),
+            name: Some("cart".to_owned()),
+            ..UiAgent::default()
+        }],
+        ..Snapshot::default()
+    };
+    let by = |asker: Asker, caller: Caller| named_by(asker, &caller, &snapshot);
+    let agent = || Caller::Agent("s1".to_owned());
+    assert_eq!(by(command(), agent()).unwrap().name, "cart");
+    // The server of an agent says how it is called.
+    let joined = by(reviewer(Path::new("/work")), agent()).unwrap();
+    assert_eq!(joined.name, "reviewer");
+    let why = by(command(), Caller::Person).unwrap_err();
+    assert!(why.contains("from its own session"), "{why}");
+    let doubt = Caller::Unknown(crate::delegation::Doubt::Unlisted);
+    let why = by(command(), doubt).unwrap_err();
+    assert!(why.contains("`ask_feedback`"), "{why}");
+}
+
+#[test]
+fn it_says_how_the_answer_will_come() {
+    let questions = questions();
+    let listed = questions.ask_feedback(&new(Some("s1"), None, 1)).unwrap();
+    assert!(listed.message.ends_with("as a message."), "{listed:?}");
+    let other = questions.ask_feedback(&new(None, None, 2)).unwrap();
+    assert!(other.message.contains("read_answers"), "{other:?}");
 }
 
 fn questions() -> Questions {

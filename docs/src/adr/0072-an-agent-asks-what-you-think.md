@@ -32,7 +32,9 @@ blocked.
    ```
 
    Any agent has the same thing over MCP, as `ask_feedback` and `withdraw_feedback`. The command
-   returns at once and says that the answer will come as a message.
+   returns at once and says that the answer will come as a message. It is for an agent volee lists,
+   whose name volee reads from the process: another one could not receive the answer, and is sent to
+   the MCP server.
 2. **It says something short, and shows something.** A text of 400 characters at most; one
    address, `http` or `https` with no user part, or one file that exists; no answer, or from two
    to six. volee invents no answer: with none offered, the person writes or sets it aside.
@@ -44,7 +46,8 @@ blocked.
    goes there only once nobody is blocked. A mission with one is never reduced (ADR 0071).
 5. **It stops nothing.** An agent with one open is not waiting for the person: its next action is
    given, its reminder is sent, its mission can be closed, and closing says what is left without
-   an answer. Only `volee release` refuses to end a worker that has one open.
+   an answer. Only `volee release` refuses to end a worker that has one open, its session ended or
+   not: the answer would start it again.
 6. **The person answers as they answer a question**, with a choice or their own words, and has
    the same five seconds to take it back. The answer goes to the agent as a letter of the person
    (ADR 0051), stored first, proven, with what had been asked and shown. An agent that rests
@@ -78,6 +81,8 @@ blocked.
 10. **The launch briefs say when**: what you cannot go on without, ask with the question tool; what
     you show, hoping for a word while you go on, with `volee feedback`. An agent under another one
     still reports to it, and uses this only for what the person should see for themselves.
+    `volee ls` says it beside the state, and its JSON gives the subject without the text: what a
+    command prints goes to files and to other programs.
 11. **It is a question that does not block.** It is kept in the table of `ask_human`, with whether it
     blocks, what it shows, its subject, its session and how it ended. The state given to the
     interfaces has it in a list of its own, not among the decisions: an older interface shows nothing
