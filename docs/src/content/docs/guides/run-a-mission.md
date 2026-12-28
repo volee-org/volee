@@ -56,9 +56,9 @@ also told not to go over three workers at once without your yes. Each one uses y
 The same can be typed:
 
 ```sh
-volee mission show refunds
+volee mission show refunds     # its actions, each with its number
 volee mission ask refunds "Send an e-mail once the refund is accepted"
-volee mission drop refunds 4
+volee mission drop refunds 4   # takes action 4 off the list, if it is not done
 ```
 
 ## One branch for each project

@@ -19,6 +19,8 @@ that runs in the background, starts it if it is not there.
 
 ## Look at your agents
 
+`volee ls` answers "who needs me?". `volee agents` answers "where is the code?".
+
 | Command | What it does |
 | --- | --- |
 | `volee ls` | Lists your agents, those that need you first |

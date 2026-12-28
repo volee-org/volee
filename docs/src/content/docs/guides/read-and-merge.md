@@ -46,7 +46,8 @@ finished work: [the *automatic review* setting](../start/security.md#what-leaves
 
 ## Ask for a fix
 
-`f`, write what is wrong, `↵`. Copy there what you keep of the AI review: the text starts empty. The agent takes it up in the same conversation, even if it had
+`f`, write what is wrong, `↵`. volee does not send the AI review to the agent: if
+you agree with a point of it, write it there. The agent takes up your text in the same conversation, even if it had
 stopped. Its work comes back under **TO READ** once it has committed again.
 
 If the screen says *not delivered*, nothing was sent, and your text is there to copy.

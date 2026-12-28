@@ -1,12 +1,13 @@
 ---
 title: Settings
-description: Every setting of volee, its default, and the two ways to change it.
+description: Every setting of volee, its default, and the ways to change it.
 ---
 
-Everything works with no setting at all. When you want to change something, there are two ways:
+Everything works with no setting at all. When you want to change something, there are three ways:
 
-- **in volee**: press `,`. It has the settings that people change most, and each change holds at once;
-- **in a file**, `~/.config/volee/config.lua`. It has all of them, and wins over what you chose in volee.
+- **in volee**: press `,`. It has the settings that people change most, and each change counts immediately;
+- **from a terminal**: `volee config set` changes the same ones;
+- **in a file**, `~/.config/volee/config.lua`. It has all of them, and wins over the two others.
 
 volee never writes in `config.lua`. A setting written there can no longer be changed in volee, which
 says so on its line.
