@@ -44,9 +44,7 @@ avez sauté cette étape. Les deux se coupent.
 Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
 appel court à un petit modèle), les relectures par IA, et l'aide d'une IA au premier démarrage
 si vous l'acceptez. De plus, tout ce qui parvient à un agent au repos le fait repartir : un
-message, le compte rendu d'un agent sous ses ordres, l'action suivante d'une mission. Le premier
-démarrage laisse la relecture automatique désactivée, sauf si vous la cochez. Si vous sautez
-cette étape, elle est activée.
+message, le compte rendu d'un agent sous ses ordres, l'action suivante d'une mission.
 
 ## Faut-il tmux, ou un autre multiplexeur ?
 

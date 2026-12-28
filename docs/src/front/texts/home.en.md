@@ -199,8 +199,7 @@ can be switched off.
 Watching your agents: no. These use your Claude quota: that line about each agent (a short
 call to a small model), AI reviews, and the help of an AI at the first start if you accept
 it. And whatever reaches a resting agent starts it again: a message, a report from an agent
-under it, the next action of a mission. The first start leaves automatic review off unless you
-tick it. If you skip that step, it is on.
+under it, the next action of a mission.
 
 ### Do I need tmux, or another multiplexer?
 
