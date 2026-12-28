@@ -15,11 +15,20 @@ nothing to redraw while nothing changes.
 Any process of your user can reach the socket. That is the trust boundary:
 whoever can run programs as you can also decide in your place.
 
+A client may leave before its answer: a terminal closed, a command cut. What it asked for
+that acts (a decision, a merge, a message, a change of a mission) goes to its end, and the
+Journal says how it ended. Who asked is read when the request arrives; when nobody can be
+named, it is refused, and the Journal says so. Readings, and what is held for the client
+alone, end with it. A daemon that stops gives what it is doing two seconds,
+then writes in the Journal what it cuts.
+
 ## Agents
 
 The daemon lists Claude Code's sessions with `claude agents --json` every
-[`agents.poll_interval`](../guide/configuration.md#agents) seconds, and again
-shortly after a hook event. Each session is joined to two other sources
+[`agents.poll_interval`](../content/docs/reference/settings.md#agents) seconds, and again
+shortly after a hook event. git is read after each listing, on its own: a
+state shows as soon as it is listed, and what acts on the work waits for git.
+Each session is joined to two other sources
 ([ADR 0003](../adr/0003-sources-of-truth.md)):
 
 | Source | Gives | Joined by |
@@ -38,7 +47,7 @@ A directory git cannot read gives an agent without git facts.
 
 ### Finished work
 
-The `finished` [rule](../reference/rules.md) decides. The built-in one says an
+The `finished` [rule](../content/docs/reference/rules.md) decides. The built-in one says an
 agent has finished work when it is not busy, its newest sign of life is a stop
 that came after its last activity, and its branch has at least one commit the
 base does not have, even as a patch, and is not merged.
@@ -77,11 +86,11 @@ An agent that waits for the person in its words has `waits_for_person` in the sn
 what it declared with `waits.declare`, or what the daemon reads in the last message of
 its turn (`waits/words.rs`, a pure function).
 
-Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
+Questions asked with [`ask_human`](../content/docs/reference/mcp.md) are stored and wait
 without a limit. When no interface is open, or none has the focus (`ui.focus`), the
 daemon sends a system notification for each new request and each new wait. Whether or not one is open, it plays a
 sound for a new question ([ADR 0032](../adr/0032-sound-when-an-agent-needs-you.md),
-[`sound`](../guide/configuration.md#sound)).
+[`sound`](../content/docs/reference/settings.md#sound)).
 
 ## Rules
 
@@ -101,7 +110,7 @@ on.
 
 ## Review
 
-When finished work appears, the daemon asks Claude Code's `/code-review` for an
+When finished work appears, unless the automatic review is off (`review.auto`), the daemon asks Claude Code's `/code-review` for an
 opinion on the branch: read-only, in the agent's worktree, with no hooks, in a
 session the agents view ignores. Findings are stored per branch tip. They never
 gate anything ([ADR 0011](../adr/0011-pre-review.md)).
@@ -181,18 +190,36 @@ and stores nothing.
 says who may answer a held question: the caller is found from the process at
 the other end of the socket and its ancestors, against the processes of the
 listed agents. No agent is the person. The lead above the agent that asks
-passes when `lead.answers` is set, read again each time `config.lua` changes;
+passes when `lead.answers` is set, which `settings.rs` says at that moment;
 any other agent is refused.
 
 The same module says who may merge and tidy besides the person: a lead, for
 what is under it ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
 
+## Settings
+
+`settings.rs` ([ADR 0066](../adr/0066-settings-volee-writes.md)) holds the settings of
+the moment: `config.lua`, then what was chosen in volee, then the defaults. It looks
+at the files each time a value is needed and reads them again when one changed. The
+reports, the reviews, the notifications and the rights ask it, never the
+configuration read at the start. It is what writes `settings.json`, for the person
+only, and remembers in the database what it accepted: a right found in the file and
+not there does not count. The table of the settings, their order and their
+defaults are in `volee-config` (`settings.rs`), without any file.
+
 ## Leads and missions
 
 What volee launches is recorded: who is a lead, a coordinator or a worker, for
-whom, and which missions are closed. A mission is closed by you, or by an
-agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
+whom, and which missions are closed. A mission is closed by you, or by the lead
+above it ([ADR 0019](../adr/0019-closing-a-mission.md),
 [ADR 0028](../adr/0028-closing-a-mission-tidies.md)).
+
+A mission is told apart by the name it was opened with, everywhere and for good. The name
+it is shown with is a list of its own (`missions/names.rs`, kept under
+`mission-names` in the database): the snapshot says it on the card of the mission, and
+a request that names a mission by another of its names gets the first one before its
+handler reads it (`handlers.rs`). Nothing else in the daemon knows that a mission has
+two names ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
 ## Store
 
@@ -202,7 +229,7 @@ appended, erased after 14 days once the summary of their session is stored,
 comments, reviews and their findings, risk overrides, the one-line description
 of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
 branches, pull requests). A newer volee upgrades it the first time it opens it,
-and an older one then refuses it ([going back](../guide/installation.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
+and an older one then refuses it ([going back](../content/docs/reference/update.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
 
 The hook token is in `hook-token` beside it, readable by you only, and the logs
 are in `logs/`.

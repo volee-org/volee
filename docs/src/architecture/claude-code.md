@@ -6,7 +6,7 @@ format tolerantly. It never parses Claude Code's internal files
 
 | Channel | Gives volee | Used for |
 | --- | --- | --- |
-| Hooks over `http` | Every event as it happens, and a way to answer | Activity, held permissions and questions |
+| Hooks, one command for each event | Every event as it happens, and a way to answer | Activity, held permissions and questions |
 | `claude agents --json` | Which sessions exist and their state | The agents |
 | Transcripts | What the agent was asked, planned, ran and said | The work screen |
 | `/code-review` | Findings on a branch | The review |
