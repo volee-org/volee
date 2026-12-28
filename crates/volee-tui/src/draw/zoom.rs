@@ -223,7 +223,7 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
     let status = app.status(agent);
     let lasts = since(app, agent);
     let (words, shown) = match app.at_work(agent) {
-        Some(working) => (format!("{working} at work"), Status::Working),
+        Some(words) => (words, Status::Working),
         None if agent.preparation.is_none() && !lasts.is_empty() => {
             (format!("{} · {lasts}", app.words(agent, status)), status)
         }

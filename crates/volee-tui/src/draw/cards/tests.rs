@@ -1509,6 +1509,23 @@ fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
         assert!(!tree.contains("idle"), "{keys}: {tree}");
     }
     assert!(!shown(&machine, "lead", "-").contains('○'));
+    // The rail, the detail under it and the sheet say the same.
+    let mut app = on("chief-02", machine.clone());
+    let buffer = draws(&mut app, (200, 56));
+    let left = Rect::new(0, 0, app.zoom.area.x, 56);
+    let rows: Vec<_> = (0..56).map(|y| row(&buffer, left, y)).collect();
+    let rail = rows.iter().find(|row| row.contains("◆ chief-02")).unwrap();
+    assert!(rail.contains('●') && !rail.contains('○'), "{rail}");
+    assert!(
+        rows.iter().any(|row| row.contains("● 3 at work")),
+        "{rows:#?}"
+    );
+    key(&mut app, KeyCode::Char('o'));
+    let buffer = draws(&mut app, (200, 56));
+    let whole = Rect::new(0, 0, 200, 56);
+    let mut sheet = (0..56).map(|y| row(&buffer, whole, y));
+    let state = sheet.find(|row| row.contains("state  ")).unwrap();
+    assert!(state.contains("● 3 at work"), "{state}");
     // Its agents at rest too, it is.
     for agent in &mut machine.agents {
         if agent.session_id.starts_with("hand-02") {

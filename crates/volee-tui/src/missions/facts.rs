@@ -668,16 +668,18 @@ impl App {
             .unwrap_or(Status::Idle)
     }
 
-    /// How many agents of a mission work while whoever coordinates it rests: the
-    /// mission is not idle then. `None` when its own state says more.
-    pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<usize> {
+    /// `3 at work`: how many agents of a mission work while whoever coordinates it
+    /// rests. The mission is not idle then, and every place says it with the sign and
+    /// the color of [`Status::Working`]. `None` when its own state says more.
+    pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<String> {
         let rests = matches!(self.status(mission), Status::Idle | Status::Merged);
         if !rests || !self.is_mission(mission) || is_node(mission) {
             return None;
         }
         let under = self.under(&mission.session_id);
         let works = |a: &&&UiAgent| self.own_status(a) == Status::Working;
-        Some(under.iter().filter(works).count()).filter(|working| *working > 0)
+        let working = under.iter().filter(works).count();
+        (working > 0).then(|| format!("{working} at work"))
     }
 
     /// The same in words, the most urgent first: `1 waits · 2 working · 1 idle`.

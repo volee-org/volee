@@ -468,9 +468,9 @@ fn beside(slot: &Slot, drop: Option<i32>) -> (i32, i32) {
 /// How the state is said on a frame, from the longest to a sign alone. It is
 /// never said by a color only.
 fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
-    if let Some(working) = app.at_work(agent) {
+    if let Some(words) = app.at_work(agent) {
         let sign = glyph(app, Status::Working);
-        let long = format!("{sign} {working} at work");
+        let long = format!("{sign} {words}");
         return [long.clone(), long.clone(), long, sign.to_owned()];
     }
     let sign = glyph(app, status);
