@@ -23,7 +23,7 @@ GUIDE.fr = {
         end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est effacé, mais dans un vrai projet le dossier serait perdu.' },
       { name: 'Lire, puis fusionner', steps: [
         ['Choisissez <b>docs-fix</b>, puis appuyez sur <kbd>o</kbd>.', 'Son résultat s’ouvre : ce qui est fait et ce qui reste.'],
-        ['Appuyez sur <kbd>d</kbd> pour le diff, puis <kbd>esc</kbd>.', 'Lisez le changement avant qu’il entre dans main.'],
+        ['Appuyez sur <kbd>d</kbd> pour le diff, puis <kbd>q</kbd>.', 'Lisez le changement avant qu’il entre dans main.'],
         ['Appuyez sur <kbd>m</kbd>.', 'Le travail entier s’ouvre, avec son risque.'],
         ['Appuyez encore sur <kbd>m</kbd>.', 'volee demande avant et montre le commit exact qu’il fusionnerait.'],
         ['Appuyez sur <kbd>y</kbd>.', 'Rien n’est fusionné ici avant votre <kbd>y</kbd>.']],

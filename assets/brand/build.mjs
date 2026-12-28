@@ -115,7 +115,7 @@ function read(file) {
 
 /* The card shown with a link: the name on the left, the oak of the home page on the right. */
 function card() {
-  const oak = read(new URL('oak.png', SITE)), W = 640, H = 320, out = image(W * 2, H * 2, rgb('#15122c')), from = 150, at = W - (oak.w - from), up = oak.h - H;
+  const oak = read(new URL('oak.png', SITE)), W = 640, H = 320, out = image(W * 2, H * 2, rgb('#15122c')), from = 170, at = W - (oak.w - from), up = oak.h - H;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   for (let y = 0; y < H; y++) for (let x = at; x < W; x++) {
     if ((x - at) / 56 * 16 <= BAYER[(y % 4) * 4 + x % 4]) continue;

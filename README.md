@@ -13,10 +13,10 @@
 
 </div>
 
-<!-- PICTURE (made with the site, before this page goes online): one still picture of the real screen in 0.30.0, on the invented team of
-     `volee demo`, light and dark. One agent waits, in red; one has finished; the tree shows who
-     works for whom. Alt text: "volee: the tree of agents. One waits for an answer, one has
-     finished, the others work." -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tree-dark.png">
+  <img alt="volee: the tree of agents. One waits for an answer, one has finished, the others work." src="assets/readme/tree-light.png" width="994">
+</picture>
 
 One coding agent is easy to follow. With four, in three projects, you go from terminal to
 terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do
@@ -69,7 +69,7 @@ And press `b`: your agents become [birds in a great oak at
 night](https://volee-org.github.io/volee/guides/birds/). A bird that weaves is an agent at work, an
 envelope is a message that was sent. All that moves is a fact.
 
-<!-- PICTURE: the oak, small -->
+<img alt="The same agents as birds in an oak, at night. Two raise their wings under a red question mark: they wait for you." src="assets/readme/oak.png" width="664">
 
 ## What it does to your machine
 

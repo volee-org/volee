@@ -7,8 +7,9 @@ import { M, egg, grain, hash, mix, nest } from './birds.js';
 import { PALETTES } from '../demo/grid.js';
 import { Tree } from '../demo/tree.js';
 /* `bubble` is where a question is written; without one, the bird that asks has its sign.
-   `melts`: words are on the left of the drawing, which ends softly there. */
-function oak(cv, bubble, melts) {
+   `melts`: words are on the left of the drawing, which ends softly there.
+   In volee it is always night: `hour` says when the drawing follows the theme of the page instead. */
+function oak(cv, bubble, melts, hour) {
 if (!cv) return { begin() {} };
 const K = 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, q) => a + (b - a) * q, cx = cv.getContext('2d'), num = s => parseInt(s, 16);
 let S = null, T = 0;
@@ -80,8 +81,8 @@ function paint(L, theme) {
 }
 
 function layout() {
-  const L = plan(); if (L.W < 40 || L.H < 40) return; const key = [L.W, L.H, site.theme].join(); if (S && S.key === key) return; grain(K);
-  S = { ...L, key, bg: paint(L, site.theme) }; cv.width = S.bg.w; cv.height = S.bg.h; cv.style.width = S.bg.w * S.P / K + 'px'; cv.style.height = S.bg.h * S.P / K + 'px'; S.im = new ImageData(S.bg.w, S.bg.h);
+  const L = plan(); if (L.W < 40 || L.H < 40) return; const key = [L.W, L.H, hour()].join(); if (S && S.key === key) return; grain(K);
+  S = { ...L, key, bg: paint(L, hour()) }; cv.width = S.bg.w; cv.height = S.bg.h; cv.style.width = S.bg.w * S.P / K + 'px'; cv.style.height = S.bg.h * S.P / K + 'px'; S.im = new ImageData(S.bg.w, S.bg.h);
   S.birds = SEATS.map(([id, at, q], i) => {
     const a = Demo.E.agent(id), role = a.role === 'lead' ? 'lead' : a.role === 'mission' ? 'coord' : 'worker', b = S.br[at], u = S.u[['lead', 'coord', 'worker'].indexOf(role)], s = b ? b[2] * q : 0;
     return { id, u, role, c: num(PALETTES.dark[a.coat]), coat: num(PALETTES.dark[a.coat]), scarf: num(PALETTES.dark[a.scarf ?? a.coat]), off: i * 7, nest: 0, x: b ? S.tx + b[0] * s : S.tx, y: b ? topline(b, s) : S.top, d: b ? b[0] : -1, nx: b ? S.tx + b[0] * (s + 13 * u) : 0, ny: b ? topline(b, s + 13 * u) : 0 };
@@ -101,7 +102,7 @@ function draw() {
   for (const b of S.birds) if (b.nest) { if (b.state === 'done') blit(egg(b.u, b.c), b.nx, b.ny - 4); blit(nest(b.u, b.nest, b.off + 3), b.nx, b.ny); }
   for (const b of S.birds) {
     const { sprite: g, dy } = look(b, T); blit(g, b.x, b.y + dy); b.top = b.y + g.top;
-    if (b.state === 'sleep') { const q = still() ? 14 : (T + b.off) % 30; if (q < 24) ['###', '..#', '.#.', '###'].forEach((l, j) => [...l].forEach((c, i) => c === '#' && dot(b.x + b.d * (6 + q / 8) + i, b.y + g.top - 4 - (q >> 2) + j, site.theme === 'light' ? 0x4a3a86 : M.lavender))); }
+    if (b.state === 'sleep') { const q = still() ? 14 : (T + b.off) % 30; if (q < 24) ['###', '..#', '.#.', '###'].forEach((l, j) => [...l].forEach((c, i) => c === '#' && dot(b.x + b.d * (6 + q / 8) + i, b.y + g.top - 4 - (q >> 2) + j, hour() === 'light' ? 0x4a3a86 : M.lavender))); }
     if (b.state === 'wait' && !(b.id === 'search-spike' && asks())) { const X = b.x - 2, Y = b.y + g.top - (S.small ? 8 : 11); const m = ['.rrrrrrr.', 'rrwwwwwrr', 'rrrrrrwwr', 'rrrrwwwrr', 'rrrrrrrrr', 'rrrrwwrrr', '.rrrrrrr.', '....rr...']; m.forEach((l, j) => [...l].forEach((c, i) => c !== '.' && dot(X - 3 + i, Y - 5 + j, c === 'w' ? 0xffffff : 0xc92c4f))); }
   }
   const d = S.im.data; for (let i = 0, j = 0; i < px.length; i++, j += 4) { const c = px[i]; d[j] = c >> 16; d[j + 1] = c >> 8 & 255; d[j + 2] = c & 255; d[j + 3] = 255; }
@@ -116,4 +117,4 @@ function tick() {
 }
 return { SKIES, get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(f => { if (f === true || performance.now() - moved > 160) tick(); }); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { moved = performance.now(); if (still()) tick(); }, { passive: true }); tick(); } };
 }
-export const Oak = oak($('#oak'), $('#ask-bird'), true), Birds = oak($('#birds'), null, false);
+export const Oak = oak($('#oak'), $('#ask-bird'), true, () => site.theme), Birds = oak($('#birds'), null, false, () => 'dark');

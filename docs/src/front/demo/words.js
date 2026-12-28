@@ -95,7 +95,7 @@ export const WORDS = {
   },
   /* What the last line says. */
   said: {
-    early: 'keys wait: this just changed', escFirst: 'A window is open: esc closes it first.', yesOrNo: '{key} answers nothing here: y confirms, esc cancels.',
+    early: 'keys wait: this just changed', escFirst: 'A window is open: esc closes it first.', inDiff: '{key} went to the diff: q closes it.', yesOrNo: '{key} answers nothing here: y confirms, esc cancels.',
     digit: 'No numbered list here. M Messages, J Journal, W Worktrees.', notHere: 'Nothing is answered from here: M opens the request, to read it first.', readFirst: 'Reading the work first: press m again to merge it.', noDigit: 'There is no answer {n}: the last one is {last}.', nothing: 'Nothing waits for you, and there is nothing to read.',
     chooseFirst: 'Nothing is chosen: ↓ or a digit first. ↵ alone sends nothing.', answered: 'It is answered: ↵ goes on, u takes it back while it waits.', late: 'No answer waits to leave: one that left is not taken back.',
     back: 'Taken back: nothing left for {name}. Your choice is still there.', arrived: 'Your answer reached {name}.', noDiff: '{name} has changed nothing against main.', mergedDiff: '{name} is merged into main: no diff is left.',
@@ -209,7 +209,7 @@ export const GUIDE = {
         end: 'The command never ran. search-spike looks for another way.', wrong: 'You allowed it. Nothing is deleted here, but in a real project the folder would be gone.' },
       { name: 'Read, then merge', steps: [
         ['Select <b>docs-fix</b>, then press <kbd>o</kbd>.', 'Its result opens: what it did, and what it left open.'],
-        ['Press <kbd>d</kbd> for the diff, then <kbd>esc</kbd>.', 'Read the change before it goes into main.'],
+        ['Press <kbd>d</kbd> for the diff, then <kbd>q</kbd>.', 'Read the change before it goes into main.'],
         ['Press <kbd>m</kbd>.', 'The whole work opens, with its risk.'],
         ['Press <kbd>m</kbd> again.', 'volee asks first, and shows the exact commit it would merge.'],
         ['Press <kbd>y</kbd>.', 'Here, nothing is merged before your <kbd>y</kbd>.']],

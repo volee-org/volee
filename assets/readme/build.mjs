@@ -24,20 +24,23 @@ try {
     await page.waitForFunction(() => globalThis.voleeDemo && document.fonts.status === "loaded");
     await page.locator("#try").click();
     await page.evaluate(() => document.activeElement.blur());
-    const { words } = await page.evaluate(() => {
-      const { Demo } = globalThis.voleeDemo, said = { words: 0 };
+    await page.waitForFunction(() => document.querySelectorAll("#screen .rows > div").length > 30);
+    await page.evaluate(() => {
+      const { Demo } = globalThis.voleeDemo;
       Demo.after.push(() => {
         for (const line of document.querySelectorAll("#screen .rows > div")) for (const one of [line, ...line.querySelectorAll("*")]) for (const text of one.childNodes) {
           if (text.nodeType !== 3) continue;
           const real = text.data.replace("nothing runs, nothing is sent · tab leaves the screen", "no daemon, no Claude, no quota · q leaves").replace(/^tab $/, "q ");
-          if (real !== text.data) { text.data = real; said.words++; }
+          if (real !== text.data) text.data = real;
         }
       });
       Demo.render();
-      return said;
     });
-    if (words < 2) throw new Error("the lines that speak of the browser were not found: look at the picture");
+    const words = await page.locator("#screen .rows").innerText();
+    if (!/no quota · q leaves/.test(words) || !/q leave\s*$/.test(words) || !/lead · large/.test(words)) throw new Error(`this is not the tree as the program shows it:\n${words}`);
     await page.locator("#screen").screenshot({ path: `${here}tree-${colorScheme}.png` });
+    if (colorScheme === "light") { await page.close(); continue; }
+    /* The oak is always at night in volee: one picture for both. */
     await page.evaluate(() => globalThis.voleeDemo.Demo.press("b"));
     await page.waitForTimeout(500);
     const oak = await page.evaluate(() => {
@@ -46,7 +49,7 @@ try {
       const pen = to.getContext("2d"); pen.imageSmoothingEnabled = false; pen.drawImage(from, 0, 0, to.width, to.height);
       return to.toDataURL("image/png").split(",")[1];
     });
-    writeFileSync(`${here}oak-${colorScheme}.png`, Buffer.from(oak, "base64"));
+    writeFileSync(`${here}oak.png`, Buffer.from(oak, "base64"));
     await page.close();
   }
   await browser.close();

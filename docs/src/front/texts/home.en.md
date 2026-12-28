@@ -112,7 +112,7 @@ want one. Here too, you can simply tell it.
 
 **The limits.** volee is not a sandbox: an agent can do whatever its own permissions allow,
 and in a mode that grants them without asking, such as `auto` in Claude Code, volee sees no
-request. A "lead", an agent you put in charge of others, can merge their work: it is told to
+request. A “lead”, an agent you put in charge of others, can merge their work: it is told to
 do so only when you ask. [Is it safe?](security.md) says all of it.
 
 ## Set it your way

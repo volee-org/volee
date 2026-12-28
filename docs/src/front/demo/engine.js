@@ -139,7 +139,9 @@ export class Engine {
   press(k) {
     this.said = null; const F = this.field;
     if (F) return this.typed(k, F);
-    const w = this.win; if (w === 'birds') return this.close();
+    const w = this.win, by = { up: -1, k: -1, down: 1, j: 1 }[k]; if (w === 'birds') return this.close();
+    /* As in volee, the diff takes every key: only its own `q` closes it. */
+    if (w === 'diff') { if (by) this.scroll = Math.max(0, this.scroll + by); else if (k === 'q') this.close(); else this.say(WORDS.said.inDiff, { key: k === 'enter' ? '↵' : k === ' ' ? '␣' : k }); return; }
     if (k === 'esc' || (k === 'q' && w)) return this.close();
     if (w === 'merged') { if (k === 'enter') this.close(); else this.say(WORDS.said.escFirst); return; }
     if (w === 'merge') { if (k === 'y') this.merge(); else this.say(WORDS.said.yesOrNo, { key: k === 'enter' ? '↵' : k }); return; }
@@ -151,10 +153,8 @@ export class Engine {
     if (k === 'M') return w === 'messages' ? this.close() : this.openBox();
     if ((k === 'J' || k === 'W') && w !== 'view') { const d = k === 'J' ? 'journal' : 'worktrees'; if (w === d) return this.close(); this.stack = [d]; this.note(d); return; }
     if (k === 'u' && w !== 'view') return this.undo();
-    const by = { up: -1, k: -1, down: 1, j: 1 }[k];
     if (w === 'messages') return this.inBox(k, by);
     if (w === 'journal' || w === 'worktrees') { const n = w === 'journal' ? this.journal.length : this.trees.length; if (by) this.at[w] = Math.max(0, Math.min(n - 1, this.at[w] + by)); else if (k === 'g' || k === 'home') this.at[w] = 0; else if (k === 'G' || k === 'end') this.at[w] = n - 1; else this.absent(k); return; }
-    if (w === 'diff') { if (by) this.scroll = Math.max(0, this.scroll + by); else if (k === 'd') this.close(); else this.say(WORDS.said.escFirst); return; }
     if (w === 'view') {
       if (k === 'i') { this.field = { kind: 'view', id: this.selected, text: '' }; return; }
       if (k === 'd') return this.openDiff(); if (k === ']' || k === '[') { const l = this.agents, i = l.indexOf(this.me); this.selected = l[(i + (k === ']' ? 1 : l.length - 1)) % l.length].id; return; }
