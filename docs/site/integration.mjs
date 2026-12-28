@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { siteMarkdown } from './links.mjs';
+import { frameTables, siteMarkdown } from './links.mjs';
 import { check } from './check.mjs';
 import { BASE, COMPLETE, moved } from './pages.mjs';
 
@@ -33,6 +33,7 @@ export function voleeSite() {
         const options = config.markdown.processor?.options;
         if (!options?.mdastPlugins) throw new Error('site/links.mjs needs the Markdown engine Astro comes with');
         options.mdastPlugins.unshift(siteMarkdown(logger));
+        (options.hastPlugins ??= []).push(frameTables);
       },
       'astro:build:done': async ({ dir, logger }) => {
         const out = fileURLToPath(dir), all = moved();

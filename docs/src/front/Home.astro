@@ -19,6 +19,7 @@ import Guard from './parts/Guard.astro';
 import Install from './parts/Install.astro';
 import Missions from './parts/Missions.astro';
 import Opening from './parts/Opening.astro';
+import Top from './parts/Top.astro';
 import Problem from './parts/Problem.astro';
 import Questions from './parts/Questions.astro';
 import Roles from './parts/Roles.astro';
@@ -53,8 +54,9 @@ const title = `volee: ${plain(t('h1'))}`, about = plain(t('sub')), at = (path) =
   </head>
   <body>
     <a class="skip" href="#main" set:html={t('skip')} />
-    <Opening t={t} home={home} />
+    <Top t={t} home={home} />
     <main id="main">
+      <Opening t={t} />
       <Demo t={t} />
       <canvas id="post" aria-hidden="true" hidden></canvas>
       <Problem t={t} />

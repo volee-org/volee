@@ -15,6 +15,7 @@
   "branchescap": "The mission “refunds” in two repositories. Each square is a commit.",
   "branchesalt": "Drawing of the branches of one mission. In the repository api, the first agent, refunds-api, works right on the branch mission/refunds, and a second one, refunds-tests, works on its own branch and delivers to it. In the repository web, refunds-web is alone, right on mission/refunds. You merge each mission/refunds into main, once.",
   "oakalt": "A great oak with nine small birds, one for each agent of the demo.",
+  "stillalt": "The screen of volee at this step, with the invented team.",
   "bird": "Which index to try?",
   "birdname": "search-spike waits for you",
   "birdsr": "A red bird, the agent search-spike, has stopped to ask you: which index to try?",

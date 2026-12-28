@@ -4,7 +4,7 @@ import { inLang, langOf } from './lang.mjs';
 const now = langOf(Astro.url), names = { en: 'English', fr: 'Français' };
 ---
 <div class="lang" role="group" aria-label={now === 'fr' ? 'Langue' : 'Language'} data-testid="language">
-  {Object.entries(names).map(([lang, name]) => <a href={inLang(Astro.url, lang)} hreflang={lang} lang={lang} aria-label={name} aria-current={lang === now ? 'true' : undefined}>{lang.toUpperCase()}</a>)}
+  {Object.entries(names).map(([lang, name]) => <a href={inLang(Astro.url, lang)} hreflang={lang} lang={lang} aria-label={`${lang.toUpperCase()}, ${name}`} aria-current={lang === now ? 'true' : undefined}>{lang.toUpperCase()}</a>)}
 </div>
 <style is:global>
   .lang { display: flex; }

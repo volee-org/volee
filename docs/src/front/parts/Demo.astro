@@ -29,7 +29,7 @@ const { t } = Astro.props;
     </div>
   </div>
   <ol class="score">
-    {stills.map((still, i) => <li><div class="tell"><h3 set:html={t(`demo.${i + 1}.h`)} /><div set:html={t(`demo.${i + 1}`)} /></div><Fragment set:html={still} /></li>)}
+    {stills.map((still, i) => <li><div class="tell"><h3 set:html={t(`demo.${i + 1}.h`)} /><div set:html={t(`demo.${i + 1}`)} /></div><div role="img" aria-label={t('stillalt')} set:html={still} /></li>)}
   </ol>
   <p class="invented" set:html={t('invented')} />
 </section>

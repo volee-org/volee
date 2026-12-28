@@ -18,6 +18,8 @@ h1#_top { font-family: var(--head); font-weight: 500; line-height: 1.1; } .sl-ma
 .sidebar-content .large { font-size: .9375rem; font-weight: 650; } .sidebar-content a[aria-current="page"] { background: var(--raise); color: var(--ink); box-shadow: inset 3px 0 var(--main); font-weight: 650; }
 .sl-markdown-content kbd { display: inline-block; min-width: 1.5em; padding: 0 .35em; text-align: center; font: 700 .82em/1.6 var(--mono); background: var(--main); color: var(--on-main); }
 .sl-markdown-content table { display: table; width: 100%; } .sl-markdown-content :is(th, td) { padding: .625rem .75rem .625rem 0; }
+/* On a phone, a table that stays too wide scrolls in its own frame (site/links.mjs). */
+.table-frame { overflow-x: auto; }
 /* ---- the four drawings of the page "Roles" ---- */
 .pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: 1.5rem 0; padding: 1.25rem; background: var(--raise); } .pictures > div { margin: 0; display: grid; justify-items: center; gap: .75rem; } .pictures rect { fill: var(--ground); }
 @media (max-width: 599px) { .pictures { grid-template-columns: minmax(0, 1fr); } }

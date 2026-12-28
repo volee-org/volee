@@ -66,3 +66,6 @@ export function siteMarkdown(logger) {
     return { name: 'volee-site', link: point, definition: point, html: draw, code: diagram, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
   };
 }
+
+/** Puts each table in a frame of its own, so that a wide one never pushes the page aside. */
+export const frameTables = { name: 'volee-tables', element: { filter: ['table'], visit(node, ctx) { ctx.wrapNode(node, { type: 'element', tagName: 'div', properties: { className: ['table-frame'] }, children: [] }); } } };
