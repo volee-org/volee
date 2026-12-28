@@ -188,6 +188,8 @@ volee. [Premiers pas](first-steps.md) va de là à votre première fusion.
 
 ## Questions fréquentes
 
+Qui fusionne, que devient un conflit, comment volee est testé : [d'autres questions](questions.md).
+
 ### Est-ce que ça envoie mon code quelque part ?
 
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le

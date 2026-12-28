@@ -23,7 +23,7 @@ export const WORDS = {
   list: { NAME: 'NAME', ROLE: 'ROLE', STATE: 'STATE', SINCE: 'SINCE', REPOSITORY: 'REPOSITORY', BRANCH: 'BRANCH', MODEL: 'MODEL', CTX: 'CTX', CHANGES: 'CHANGES' },
   foot: {
     modes: { tree: ' DEMO ', list: ' DEMO ', merged: ' SEE ', messages: ' MESSAGES ', journal: ' JOURNAL ', worktrees: ' WORKTREES ', work: ' REVIEW ', result: ' RESULT ', merge: ' CONFIRM ', diff: ' DIFF ', keys: ' KEYS ', menu: ' MENU ', view: ' NORMAL ', insert: ' INSERT ', write: ' INSERT ', birds: ' BIRDS ' },
-    open: '↵ open', toList: 'v list', toTree: 'v tree', filter: '/ filter', messages: 'M Messages', journal: 'J Journal', worktrees: 'W Worktrees', menu: '␣ menu', keys: '? keys', leave: 'tab leave',
+    open: '↵ open', toList: 'v list', toTree: 'v tree', filter: '/ filter', messages: 'M Messages', journal: 'J Journal', worktrees: 'W Worktrees', settings: ', settings', menu: '␣ menu', keys: '? keys', leave: 'tab leave',
     back: 'esc back to the tree', close: 'esc close', birds: 'any key brings volee back', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'in the diff: every key goes to it',
     leaves: '◷ answer to {name} leaves in {s} s', undo: 'u undo',
     view: 'reading {name}: your keys are volee’s', insert: 'writing to {name}: every key goes to it',

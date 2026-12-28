@@ -184,6 +184,8 @@ goes from here to your first merge.
 
 ## Questions
 
+Who merges, what happens with conflicts, how volee is tested: [more questions](questions.md).
+
 ### Does it send my code somewhere?
 
 volee has no server and no account. But it runs `claude`, with your own Claude account. The

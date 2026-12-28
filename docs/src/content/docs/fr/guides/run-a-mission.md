@@ -69,7 +69,7 @@ volee mission drop refunds 4
 
 Une mission crée une branche dans chaque projet qu'elle touche, nommée `mission/` suivi du nom de la
 mission. Les workers y livrent leur travail, morceau par morceau. Quand deux d'entre eux modifient le
-même fichier, volee les prévient tous les deux avant que cela devienne un conflit.
+même fichier, volee les prévient tous les deux. [Qui règle le conflit](when-changes-conflict.md#entre-deux-workers-dune-mission)
 
 Vous avez donc **un seul changement à lire par projet**, que deux agents ou six y aient travaillé. Il
 apparaît sous **TO READ** (à lire) quand tout le monde a fini. [Lire un travail et le

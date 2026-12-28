@@ -1,7 +1,22 @@
 // Reads the site that was built, and gives back each link, picture, script or anchor inside it
 // that leads nowhere.
 import { readdir, readFile } from 'node:fs/promises';
-import { BASE } from './pages.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { BASE, DOCS, SRC } from './pages.mjs';
+
+/** A question asked on the home page and on the page "Questions" has one answer: the two are
+    compared word for word, without their marks and their links. Gives back those that differ. */
+export function answers() {
+  const said = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\]\([^)]*\)/g, ']').replace(/[`*[\]]/g, '').replace(/[’\u00a0]/g, (c) => (c === '’' ? "'" : ' ')).replace(/\s+/g, ' ').trim();
+  const parts = (md) => new Map(md.split(/^#{2,3} /m).slice(1).map((p) => { const end = p.indexOf('\n'); return [said(p.slice(0, end)), said(p.slice(end))]; }));
+  const found = [];
+  for (const [lang, page] of [['en', 'start/questions.md'], ['fr', 'fr/start/questions.md']]) {
+    if (!existsSync(DOCS + page)) continue;
+    const all = parts(readFileSync(DOCS + page, 'utf8')), home = parts(readFileSync(`${SRC}front/texts/home.${lang}.md`, 'utf8').split(/^## /m).at(-1).replace(/^/, '## '));
+    for (const [question, answer] of home) if (all.has(question) && !all.get(question).startsWith(answer)) found.push(`home.${lang}.md and ${page} do not give the same answer to "${question}"`);
+  }
+  return found;
+}
 
 /** Put beside the site when it is published: the reference of the Rust crates. */
 const LATER = [`${BASE}api/`];

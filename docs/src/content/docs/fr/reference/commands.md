@@ -166,7 +166,7 @@ pas répondre à votre place, sauf si c'est un lead à qui vous [l'avez permis](
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
 | `--dry-run` | les quatre | Vérifie tout et dit ce qui se passerait, sans rien changer |
-| `--taken-by <who>` | `volee release` | L'agent ou la branche qui a repris le travail de ce worker. La copie et la branche du worker restent |
+| `--taken-by <who>` | `volee release` | L'agent ou la branche qui a repris le travail de ce worker. La copie et la branche du worker restent. Un lead ne peut pas le dire, seulement le coordinateur ou vous |
 
 Ces commandes sont à vous. Un agent ne peut pas les lancer, sauf un lead, pour le travail sous ses ordres, et un
 coordinateur, pour `volee release`.

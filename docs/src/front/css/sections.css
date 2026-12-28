@@ -17,7 +17,7 @@ h2 { font-size: 1.625rem; margin-bottom: .875rem; } main p + p, .prose p + p { m
 .tables { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 2.5rem; align-items: start; } table { width: 100%; border-collapse: collapse; } th, td { padding: .625rem .75rem .625rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; } thead th { border-top: 0; padding-top: 0; color: var(--soft); font-weight: 600; } tbody th { width: 34%; font-weight: 400; } .tables .across { grid-column: 1 / -1; } .across th:first-child { width: 30%; }
 #branches svg { display: block; max-width: 100%; } #branches text { font: 500 13px var(--body); } #branches .m { font: 600 13px var(--mono); } #branches .r { font: 650 15px var(--body); } figcaption { margin-top: .5rem; color: var(--soft); font-size: .875rem; }
 #install .cmd { margin-bottom: 1rem; } .needs ul { border-top: 1px solid var(--line); } .needs li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
-.faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; }
+.faq + .more { margin-top: 2rem; } .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; }
 blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
 .foot { padding: 1.5rem 0; border-top: 1px solid var(--line); font-size: .875rem; color: var(--soft); } .foot .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; } .foot .fine { margin-right: auto; } .foot a { color: var(--ink); }
 @media (max-width: 1099px) { .problem, .split, #settings .split, .tables, .wide-left { grid-template-columns: minmax(0, 1fr); } }

@@ -69,7 +69,7 @@ volee mission drop refunds 4
 
 A mission makes one branch in each project it touches, named `mission/` and the name of the
 mission. The workers bring what they do into it, piece by piece. When two of them change the same
-file, volee tells both before it becomes a conflict.
+file, volee tells both. [Who settles the conflict](when-changes-conflict.md#between-two-workers-of-a-mission)
 
 So you have **one change to read for each project**, whether two or six agents worked on it. It
 shows under **TO READ** when everybody has finished. [Read and merge its work](read-and-merge.md)

@@ -76,7 +76,7 @@ volee ne montre pas l'état des [vérifications de votre hébergeur de code](../
 regardez-les là-bas avant de fusionner.
 
 Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`) garde la trace de la
-fusion.
+fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-quand-vous-fusionnez)
 
 <!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
 
@@ -98,7 +98,7 @@ Il dit pourquoi et ne change rien. Les raisons les plus fréquentes :
 | Pas de « known GitHub host » (hébergeur GitHub connu) | Votre projet est chez un autre hébergeur de code : [fusionnez-le là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur) |
 | Une action de la mission n'a pas démarré | Tapez `+` sur la mission, puis `s` pour la lancer, ou retirez-la avec `volee mission drop` : une mission se fusionne une seule fois, en entier |
 | C'est une version | C'est sa publication qui la fusionne : `V` [sur la mission](run-a-mission.md#préparer-une-version) |
-| Un conflit | Demandez à l'agent d'amener la branche de base dans la sienne et de régler le conflit |
+| Un conflit | [Demandez à l'agent de le régler](when-changes-conflict.md#quand-vous-fusionnez-dans-votre-branche-principale) |
 | volee ne sait pas dans quelle branche va le travail | [Indiquez `base`](../reference/settings.md) pour ce projet |
 
 Si une fusion a commencé et que volee ne peut pas prouver qu'elle a réussi, il dit *not confirmed* (pas

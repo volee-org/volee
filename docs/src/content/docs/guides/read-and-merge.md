@@ -71,7 +71,8 @@ What happens then depends on your project:
 volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
 before you merge.
 
-No branch is deleted, and nothing is ever forced. The Journal (`J`) keeps the trace.
+No branch is deleted, and nothing is ever forced. The Journal (`J`) keeps the trace. [What volee does, step by
+step](who-does-what.md#what-happens-when-you-merge)
 
 <!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
 
@@ -92,7 +93,7 @@ It says why, and has changed nothing. The usual reasons:
 | No "known GitHub host" | Your project is on another code host: [merge it there](../reference/code-hosts.md#on-gitlab-or-another-host) |
 | An action of the mission did not start | `+` on the mission, then `s` starts it, or `volee mission drop` takes it off: a mission is merged once, whole |
 | This is a version | Its release merges it: `V` [on the mission](run-a-mission.md#prepare-a-version) |
-| A conflict | Ask the agent to bring the base branch into its own, and to settle it |
+| A conflict | [Ask the agent to settle it](when-changes-conflict.md#when-you-merge-into-your-main-branch) |
 | Nothing says which branch it goes into | [Set `base`](../reference/settings.md) for this project |
 
 If a merge started and volee cannot prove that it worked, it says *not confirmed*, never

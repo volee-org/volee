@@ -94,7 +94,7 @@ temps](../reference/promises.md#ce-quil-garde-et-combien-de-temps)
 - **Un agent qui fait des dégâts sans dépasser ses droits.** Ces droits sont fixés par ses propres
   autorisations, pas par volee. Dans un
   [mode](../reference/agents.md#les-modes-dautorisation) qui les accorde sans demander, comme
-  `auto` dans Claude Code, volee ne voit aucune demande.
+  `auto` dans Claude Code, volee ne voit aucune demande. [Ce qui vous protège alors](../guides/who-does-what.md#ce-que-volee-ne-contrôle-pas)
 - **Un agent qui en lance d'autres.** N'importe quel agent peut en lancer un avec volee,
   et cela dépense votre quota. Aucun réglage ne l'empêche aujourd'hui. Ceux qui distribuent le
   travail ont pour consigne de ne pas dépasser trois agents à la fois sans votre accord, mais volee ne

@@ -89,7 +89,7 @@ long](../reference/promises.md#what-it-keeps-and-for-how-long)
 
 - **An agent doing harm with what it is allowed.** Its own permissions decide
   that. In a [mode](../reference/agents.md#permission-modes) that grants them without asking, such as
-  Claude Code's `auto`, volee sees no request.
+  Claude Code's `auto`, volee sees no request. [What protects you then](../guides/who-does-what.md#what-volee-does-not-control)
 - **An agent starting others.** Any agent can start one through volee, and that
   spends your quota. No setting prevents it today. Those that hand out work are told not
   to go over three at once without your yes; volee does not check it.

@@ -9,6 +9,7 @@ import { OF, architecture } from '../src/pictures/architecture.mjs';
 import { flow, isFlow } from '../src/pictures/flow.mjs';
 import { roles } from '../src/pictures/roles.mjs';
 import { screen } from '../src/pictures/screens.mjs';
+import { whoDoesWhat } from '../src/pictures/who-does-what.mjs';
 import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, englishOnly, moved } from './pages.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -54,7 +55,7 @@ export function siteMarkdown(logger) {
     const point = (node, ctx) => { const to = addressOf(node.url, file, said); if (to !== node.url) ctx.setProperty(node, 'url', to); };
     const lang = file.startsWith(DOCS + 'fr/') ? 'fr' : 'en';
     /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing; so for a screen. */
-    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : screen(node.value, lang); if (raw) ctx.replaceNode(node, { raw, mdxExpressions: false }); };
+    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : node.value.startsWith('<!-- PICTURE: who-does-what') ? whoDoesWhat(lang) : screen(node.value, lang); if (raw) ctx.replaceNode(node, { raw, mdxExpressions: false }); };
     /* The one Mermaid diagram has its drawing for the site. */
     const diagram = (node, ctx) => {
       if (isFlow(node.value)) return ctx.replaceNode(node, { raw: flow(lang), mdxExpressions: false });
