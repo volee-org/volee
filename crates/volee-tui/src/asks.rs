@@ -668,8 +668,13 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         let on = waiting.iter().find(|ask| Some(&ask.id) == asks.on.as_ref());
         let on = on.or(waiting.first());
         let write = match on {
-            // What prepares a project takes no words.
-            Some(ask) if ask.id.starts_with(CARD_PREFIX) => "",
+            // What prepares a project takes no words, nor does a change of settings.
+            Some(ask)
+                if ask.id.starts_with(CARD_PREFIX)
+                    || ask.id.starts_with(volee_proto::tune::CARD_PREFIX) =>
+            {
+                ""
+            }
             _ => "   i write",
         };
         let aside = match on {

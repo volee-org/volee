@@ -5,8 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use volee_core::AgentState;
 use volee_proto::records::{LaunchRecord, Seat};
-use volee_proto::ui::{MissionCard, OnMission, Place, TakenOver, UiAgent};
+use volee_proto::ui::{MayBe, MissionCard, OnMission, Place, TakenOver, UiAgent};
 use volee_proto::work::{Action, Step, TreeCard, VersionCard};
+
+use crate::missions::STARTS_MS;
+use crate::prepare::cards::was_started;
 
 impl super::LaunchStore {
     /// Closes an open launch.
@@ -52,10 +55,7 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
         .filter(move |record| {
             record.mission.is_some()
                 || record.left_by.is_some()
-                || record
-                    .session_id
-                    .as_deref()
-                    .is_some_and(|id| asked.contains(id))
+                || asked.iter().any(|id| record.is_of(id))
         })
 }
 
@@ -69,7 +69,7 @@ pub(super) fn keep(
     in_worktree: &dyn Fn(&UiAgent) -> bool,
 ) {
     let kept: BTreeSet<String> = lasting(records)
-        .filter_map(|record| Some((record, agent_of(record, records, agents)?)))
+        .filter_map(|record| Some((record, agent_of(record, agents)?)))
         .filter(|(record, agent)| {
             let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty)
                 // Read elsewhere, they say nothing of its work.
@@ -78,8 +78,11 @@ pub(super) fn keep(
         })
         .map(|(_, agent)| agent.session_id.clone())
         .collect();
+    let lasts: BTreeSet<&str> = lasting(records).map(|record| record.id.as_str()).collect();
     for agent in agents {
-        agent.kept = kept.contains(&agent.session_id);
+        let may_be = agent.may_be.as_ref().map(|launch| launch.launch.as_str());
+        agent.kept =
+            kept.contains(&agent.session_id) || may_be.is_some_and(|id| lasts.contains(id));
     }
 }
 
@@ -126,24 +129,88 @@ fn describe(record: &LaunchRecord, card: &mut MissionCard) {
         .collect();
 }
 
-/// The listed agent of a record: by session id when volee knows it, else the
-/// one of that name in or under the launch directory that is of no other launch.
-fn agent_of<'a>(
-    record: &LaunchRecord,
+/// The listed agent of a record, by the id of its session only: a name and a
+/// folder are anybody's.
+fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAgent> {
+    agents.iter().find(|a| record.is_of(&a.session_id))
+}
+
+/// Says of each session on its own that it may be the agent of a launch whose
+/// session nobody knows, when it has its name and its folder. It is given
+/// nothing for that. `said` tells the sessions the person, or a lead, already
+/// said something of. After [`link`], and once the launches that wait for their
+/// project have their card.
+pub(super) fn doubt(
     records: &[LaunchRecord],
-    agents: &'a [UiAgent],
-) -> Option<&'a UiAgent> {
-    let of_another = |agent: &UiAgent| {
-        let mut sessions = records.iter().filter_map(|r| r.session_id.as_ref());
-        sessions.any(|session| *session == agent.session_id)
+    agents: &mut [UiAgent],
+    said: &dyn Fn(&str) -> bool,
+    now: i64,
+) {
+    let has_its_card = |record: &LaunchRecord, agents: &[UiAgent]| {
+        let mut its = agents
+            .iter()
+            .filter(|a| a.launch.as_ref() == Some(&record.id));
+        // The card of one that nothing showed stands for it, and it may be there.
+        let lost = |a: &UiAgent| a.preparation.as_ref().is_some_and(was_started);
+        its.any(|agent| !lost(agent))
     };
-    match &record.session_id {
-        Some(session) => agents.iter().find(|a| &a.session_id == session),
-        None => agents.iter().rfind(|a| {
-            a.name.as_deref() == Some(record.name.as_str())
-                && a.cwd.starts_with(&record.cwd)
-                && !of_another(a)
-        }),
+    // Its client says which session came in the time a launch takes.
+    let starts = |record: &LaunchRecord| record.starts_at.is_some_and(|at| now - at < STARTS_MS);
+    let open = |record: &&LaunchRecord| {
+        record.is_unproven() && !record.no_session && record.done_at.is_none() && !starts(record)
+    };
+    for record in records.iter().filter(open) {
+        if has_its_card(record, agents) {
+            continue;
+        }
+        let its = |agent: &&mut UiAgent| {
+            agent.place == Place::Own
+                && agent.launch.is_none()
+                && agent.name.as_ref() == Some(&record.name)
+                && agent.cwd.starts_with(&record.cwd)
+                && !said(&agent.session_id)
+        };
+        for agent in agents.iter_mut().filter(its) {
+            agent.may_be = Some(MayBe {
+                launch: record.id.clone(),
+                place: record.kind,
+                mission: record.mission.clone(),
+                went_from: None,
+            });
+        }
+    }
+}
+
+/// Says of a session on its own that a launched agent may go on in it, after a
+/// `/clear` or the left arrow that nothing proves (ADR 0063): `into` gives that
+/// session for the one the agent had. The agent keeps its launch until the person
+/// says what the other one is. After [`link`].
+pub(super) fn may_go_on(
+    agents: &mut [UiAgent],
+    said: &dyn Fn(&str) -> bool,
+    into: &dyn Fn(&str) -> Option<String>,
+) {
+    let of = |agent: &UiAgent| {
+        let launch = agent.launch.clone().filter(|_| !agent.alive)?;
+        let session = into(&agent.session_id)?;
+        let may_be = MayBe {
+            launch,
+            place: agent.place,
+            mission: agent.mission.clone(),
+            went_from: Some(agent.session_id.clone()),
+        };
+        Some((session, may_be))
+    };
+    let found: Vec<_> = agents.iter().filter_map(of).collect();
+    for (session, may_be) in found {
+        let mut its = agents.iter_mut().filter(|a| a.session_id == session);
+        if let Some(agent) = its.next()
+            && agent.place == Place::Own
+            && agent.launch.is_none()
+            && !said(&session)
+        {
+            agent.may_be = Some(may_be);
+        }
     }
 }
 
@@ -206,15 +273,14 @@ fn doing(records: &[LaunchRecord], record: &LaunchRecord) -> Option<u32> {
 pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<String> {
     let found: Vec<(&LaunchRecord, String)> = records
         .iter()
-        .filter_map(|record| {
-            Some((
-                record,
-                agent_of(record, records, agents)?.session_id.clone(),
-            ))
-        })
+        .filter_map(|record| Some((record, agent_of(record, agents)?.session_id.clone())))
         .collect();
     for (record, session) in &found {
         if let Some(agent) = agents.iter_mut().find(|a| &a.session_id == session) {
+            // Claude Code, or the person in it, can give its session another one:
+            // people and leads go on with the name it was launched with.
+            let now = agent.name.replace(record.name.clone());
+            agent.session_name = now.filter(|now| *now != record.name);
             agent.place = record.kind;
             agent.mission.clone_from(&record.mission);
             agent.objective.clone_from(&record.objective);
@@ -276,7 +342,7 @@ pub(super) fn former_leads(
 ) {
     let of = |record: &LaunchRecord, agents: &[UiAgent]| {
         let lead = record.parent.as_deref()?;
-        let agent = agent_of(record, records, agents)?;
+        let agent = agent_of(record, agents)?;
         let gone = !agent.alive
             && agent.place == Place::Worker
             && (&agent.mission, &agent.left_by, &agent.parent) == (&None, &None, &None)
@@ -329,7 +395,7 @@ mod tests {
         mission.mission = Some("refunds".into());
         mission.objective = Some("Refunds".into());
         mission.parent = Some("l".into());
-        let mut worker = record(Place::Worker, "cart", None);
+        let mut worker = record(Place::Worker, "cart", Some("w"));
         worker.mission = Some("refunds".into());
         worker.parent = Some("l".into());
         let mut solo = record(Place::Worker, "solo", Some("s"));
@@ -359,6 +425,160 @@ mod tests {
             ]
         );
         assert_eq!(agents[1].objective.as_deref(), Some("Refunds"));
+    }
+
+    const CAME: &str = "28ea197e-1111-4222-8333-444455556666";
+
+    #[test]
+    fn an_agent_is_called_by_its_launch_whatever_its_session_is_called() {
+        let mut worker = record(Place::Worker, "cart", None);
+        worker.session_id = Some(CAME.into());
+        worker.mission = Some("refunds".into());
+        let mut agents = vec![
+            agent(CAME, "rhone river question", "/work/.claude/worktrees/cart"),
+            agent("mine", "notes", "/work"),
+        ];
+        link(std::slice::from_ref(&worker), &mut agents);
+        assert_eq!(agents[0].name.as_deref(), Some("cart"));
+        assert_eq!(agents[1].name.as_deref(), Some("notes"), "not launched");
+        // As `volee tell` looks for it.
+        let snapshot = volee_proto::ui::Snapshot {
+            agents,
+            ..Default::default()
+        };
+        let found = crate::letters::addressee(&snapshot, "cart").unwrap();
+        assert_eq!(found.session_id, CAME);
+        // And by the name its session has now.
+        assert_eq!(
+            snapshot.agents[0].session_name.as_deref(),
+            Some("rhone river question")
+        );
+        let found = crate::letters::addressee(&snapshot, "rhone river question").unwrap();
+        assert_eq!(found.session_id, CAME);
+        assert_eq!(snapshot.agents[1].session_name, None);
+    }
+
+    #[test]
+    fn a_name_and_a_folder_give_no_role() {
+        let mut worker = record(Place::Worker, "cart", None);
+        worker.mission = Some("refunds".into());
+        worker.parent = Some("l".into());
+        let both = || {
+            vec![
+                agent("mine", "cart", "/work/.claude/worktrees/cart"),
+                agent(CAME, "cart", "/work/.claude/worktrees/cart"),
+                agent("l", "boss", "/work"),
+            ]
+        };
+        let nobody = |_: &str| false;
+        // Nothing says which came: the two may be it, and neither is.
+        let mut agents = both();
+        let none: [String; 0] = [];
+        assert_eq!(link(std::slice::from_ref(&worker), &mut agents), none);
+        doubt(std::slice::from_ref(&worker), &mut agents, &nobody, 0);
+        for agent in &agents[..2] {
+            assert_eq!(
+                (agent.place, &agent.mission, &agent.parent, &agent.launch),
+                (Place::Own, &None, &None, &None)
+            );
+            assert_eq!(
+                agent.may_be.as_ref().unwrap().what(),
+                "the worker of refunds"
+            );
+        }
+        assert_eq!(agents[2].may_be, None);
+        // It is still looked at once it stopped.
+        keep(std::slice::from_ref(&worker), &mut agents, &|_| false);
+        assert_eq!(agents.iter().filter(|a| a.kept).count(), 2);
+        // What the person said of one settles it.
+        let mut agents = both();
+        doubt(
+            std::slice::from_ref(&worker),
+            &mut agents,
+            &|s| s == "mine",
+            0,
+        );
+        assert_eq!(
+            (agents[0].may_be.is_none(), agents[1].may_be.is_some()),
+            (true, true)
+        );
+        // The start of an id does: the other is nothing to it.
+        worker.short_id = Some("28ea197e".into());
+        let mut agents = both();
+        assert_eq!(link(std::slice::from_ref(&worker), &mut agents), [CAME]);
+        doubt(std::slice::from_ref(&worker), &mut agents, &nobody, 0);
+        assert_eq!((agents[0].place, &agents[0].may_be), (Place::Own, &None));
+        assert_eq!((agents[1].place, &agents[1].may_be), (Place::Worker, &None));
+    }
+
+    #[test]
+    fn a_launch_that_starts_or_was_released_is_nobody_yet() {
+        let mut worker = record(Place::Worker, "cart", None);
+        let of = |worker: &LaunchRecord, now: i64| {
+            let mut agents = vec![agent("s", "cart", "/work")];
+            doubt(std::slice::from_ref(worker), &mut agents, &|_| false, now);
+            agents.remove(0).may_be.is_some()
+        };
+        assert!(of(&worker, 0));
+        worker.starts_at = Some(1_000);
+        assert!(!of(&worker, 1_000 + STARTS_MS - 1));
+        assert!(of(&worker, 1_000 + STARTS_MS));
+        worker.done_at = Some(1);
+        assert!(!of(&worker, 1_000 + STARTS_MS));
+        // Its project is prepared: its card stands for it.
+        worker.done_at = None;
+        let mut card = agent("launch:cart", "cart", "/work");
+        card.launch = Some("cart".to_owned());
+        let mut agents = vec![agent("s", "cart", "/work"), card];
+        doubt(&[worker], &mut agents, &|_| false, i64::MAX);
+        assert_eq!(agents[0].may_be, None);
+        // It was to start, and nothing showed it: the other may be it.
+        agents[1].preparation = Some(volee_proto::prepare::Preparation {
+            phase: volee_proto::prepare::Phase::Failed,
+            step: crate::prepare::STARTING.to_owned(),
+            ..Default::default()
+        });
+        doubt(&[worker_of_cart()], &mut agents, &|_| false, i64::MAX);
+        assert!(agents[0].may_be.is_some());
+    }
+
+    fn worker_of_cart() -> LaunchRecord {
+        record(Place::Worker, "cart", None)
+    }
+
+    /// A `/clear` nothing proves: the role stays with the session that is gone, and
+    /// the one that runs says whose it may be.
+    #[test]
+    fn a_session_an_agent_may_go_on_in_says_so() {
+        let mut worker = record(Place::Worker, "cart", Some("old"));
+        worker.mission = Some("refunds".into());
+        let scene = || {
+            let mut gone = agent("old", "cart", "/work");
+            gone.alive = false;
+            let mut agents = vec![
+                gone,
+                agent("new", "other", "/work"),
+                agent("x", "cart", "/work"),
+            ];
+            link(std::slice::from_ref(&worker), &mut agents);
+            agents
+        };
+        let into = |session: &str| (session == "old").then(|| "new".to_owned());
+        let mut agents = scene();
+        may_go_on(&mut agents, &|_| false, &into);
+        let may_be = agents[1].may_be.clone().unwrap();
+        assert_eq!(may_be.what(), "the worker of refunds");
+        assert!(may_be.why().contains("may go on"), "{}", may_be.why());
+        assert_eq!((agents[1].place, &agents[1].launch), (Place::Own, &None));
+        assert_eq!(agents[2].may_be, None, "a name alone says nothing");
+        // Said, running, or with no doubt: nothing to add.
+        let mut agents = scene();
+        may_go_on(&mut agents, &|session| session == "new", &into);
+        assert_eq!(agents[1].may_be, None);
+        let mut agents = scene();
+        agents[0].alive = true;
+        may_go_on(&mut agents, &|_| false, &into);
+        assert_eq!(agents[1].may_be, None);
     }
 
     #[test]

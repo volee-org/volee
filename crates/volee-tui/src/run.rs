@@ -32,6 +32,7 @@ use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
+use volee_proto::tune::{CancelParams, TuneAsk, TuneCancel, TuneRead};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::act::{Call, Open, Reply};
@@ -133,6 +134,8 @@ pub(crate) enum Message {
     Outdated(PathBuf),
     /// What became of a selection, or of a web address.
     Handed(select::desk::Done),
+    /// What was left to do after the last effect.
+    Then(Box<Effect>),
     /// What a look at the versions found: `None` when they all agree.
     Versions(Option<crate::stale::Stale>),
 }
@@ -237,6 +240,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.changing.folder = options.settings.parent().map(Path::to_path_buf);
     app.aviary.taste = theme::settings::load_birds(&options.settings);
     app.aviary.terminal = crate::aviary::Terminal::of(&env);
     app.saver = Saver::new(
@@ -388,6 +392,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             }
             let snapshot = matches!(message, Message::Snapshot(_));
             let effect = received(&mut app, &mut demo, message, (viewed.number, tools));
+            if let Some(then) = app.then.take() {
+                let _ = sender.send(Message::Then(Box::new(then)));
+            }
             if snapshot && app.act.settings.editors.is_empty() {
                 fetch_settings(&options.socket, &sender);
             }
@@ -583,14 +590,22 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         },
                     );
                 }
-                Some(Effect::KeepSound(chosen)) => {
-                    if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
+                Some(Effect::Setting(params)) => {
+                    let (socket, sender) = (options.socket.clone(), sender.clone());
+                    thread::spawn(move || {
+                        let said = crate::settings::ask(&socket, params);
+                        let _ = sender.send(Message::Reply(Box::new(Reply::Setting(said))));
+                    });
+                }
+                Some(Effect::KeepSound(kept)) => {
+                    let file = &options.sound_file;
+                    if let Err(error) = volee_sound::save_changes(file, &kept.before, &kept.after) {
                         app.note = Some(format!(
                             "sound not kept: {}: {error}",
                             options.sound_file.display()
                         ));
                     } else {
-                        app.sound.chosen = chosen;
+                        app.sound.chosen = volee_sound::load_chosen(file);
                         app.note =
                             Some("sound kept: the daemon uses it at the next one".to_owned());
                     }
@@ -940,6 +955,10 @@ fn view_size(screen: Option<ratatui::layout::Size>, full: bool) -> volee_live::S
 fn over(app: &App) -> Box<App> {
     let mut demo = crate::demo::app(&app.command, now());
     demo.look = app.look.clone();
+    let mut settings = demo.snapshot.settings.iter_mut();
+    if let Some(theme) = settings.find(|setting| setting.key == "theme") {
+        theme.value = app.look.theme.clone().into();
+    }
     demo.aviary.taste = app.aviary.taste;
     demo.aviary.terminal = app.aviary.terminal;
     demo.saver = Saver::new(app.saver.waits, now());
@@ -964,6 +983,7 @@ fn received(
         // The loop takes what the mouse gave away.
         Message::Input(_) | Message::Handed(_) => None,
         Message::Snapshot(snapshot) => app.take(*snapshot),
+        Message::Then(effect) => Some(*effect),
         Message::Reply(reply) => app.reply(*reply),
         Message::Lost => {
             app.lost();
@@ -1061,6 +1081,13 @@ fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
 
 /// How long the last answers may take to leave when the interface quits.
 const LAST_ANSWER: Duration = Duration::from_secs(5);
+
+fn not_done(error: &blocking::BlockingError) -> Acted {
+    Acted {
+        ok: false,
+        message: error.to_string(),
+    }
+}
 
 /// Asks the daemon, off the loop.
 #[allow(clippy::too_many_lines)]
@@ -1169,6 +1196,20 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::Rename(asked) => {
+                let said = blocking::call::<volee_proto::work::MissionRename>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::Renamed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
@@ -1236,6 +1277,29 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::TakeBack(session, id, text) => {
                 blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
                     .map(|acted| Reply::LetterBack(session, text, acted))
+            }
+            Call::Tuning(id) => {
+                let read = blocking::call::<TuneRead>(&socket, session(id.clone()), quick);
+                Ok(Reply::Tuning(id, read.map_err(|error| error.to_string())))
+            }
+            Call::Tune(params) => {
+                let id = params.session_id.clone();
+                let said = blocking::call::<TuneAsk>(&socket, *params, quick);
+                Ok(Reply::Tuned(
+                    id,
+                    said.unwrap_or_else(|error| not_done(&error)),
+                ))
+            }
+            Call::TuneCancel(id) => {
+                let params = CancelParams {
+                    session_id: id.clone(),
+                    by: None,
+                };
+                let said = blocking::call::<TuneCancel>(&socket, params, quick);
+                Ok(Reply::Tuned(
+                    id,
+                    said.unwrap_or_else(|error| not_done(&error)),
+                ))
             }
             Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {
@@ -1703,7 +1767,7 @@ fn close_over(
                 Ok(report) => said.extend(report.lines()),
                 Err(why) => {
                     ok = false;
-                    said.push(format!("{} is not closed: {why}", plan.mission));
+                    said.push(format!("{} is not closed: {why}", plan.named()));
                 }
             }
         }
@@ -1895,9 +1959,8 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                     .into_iter()
                     .map(|task| {
                         let outcome = match &task {
-                            Task::Config { auto_review } => {
-                                host.write_config(*auto_review).map(drop)
-                            }
+                            Task::Config => host.write_config().map(drop),
+                            Task::Review(on) => host.write_review(*on),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),

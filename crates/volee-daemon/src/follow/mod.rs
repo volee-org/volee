@@ -22,6 +22,7 @@ use volee_proto::roles::Role;
 use volee_proto::ui::{Ended, Place, Snapshot};
 use volee_store::{NewJournalEntry, Store, WentOn};
 
+use crate::missions::{Names, as_called};
 use crate::ui::roles;
 
 /// How a conversation came to have another session id.
@@ -36,7 +37,6 @@ pub(crate) enum Via {
     /// Nothing proved it: the person linked the other one to the same role.
     Linked,
     /// It was started again with other settings: Claude Code makes a copy.
-    #[allow(dead_code)] // Its caller comes with the settings of a running agent.
     Settings,
 }
 
@@ -272,10 +272,12 @@ pub(crate) fn go_on(
     if let Some(role) = role.filter(|role| *role != Role::Alone) {
         // The conversation that was told is gone.
         if via == Via::Clear {
+            let names = Names::read(store).unwrap_or_default();
+            let called = |mission: &str| names.now(mission);
             let launches = crate::launches::open(store).unwrap_or_default();
             let program = crate::reports::program();
-            let doing = crate::missions::in_progress(&launches, into, &program);
-            let text = crate::notices::cleared(&role, doing.as_deref());
+            let doing = crate::missions::in_progress(&launches, into, &program, called);
+            let text = crate::notices::cleared(&as_called(&role, called), doing.as_deref());
             remind(dir, into, name.as_deref(), text, at);
         }
         let message = format!(
@@ -361,6 +363,7 @@ pub(crate) fn carry(store: &Store, dir: &Path) -> Result<bool, String> {
         crate::notices::carry(&dir.join(crate::notices::FILE), &ways),
         crate::reports::carry(&dir.join(crate::reports::FILE), &ways),
         crate::asides::carry(&dir.join(crate::asides::FILE), &ways),
+        crate::tune::carry(&dir.join(crate::tune::FILE), &ways),
     ];
     for done in files {
         moved |= done.map_err(|error| format!("cannot move what waits for an agent: {error}"))?;

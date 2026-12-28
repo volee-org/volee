@@ -24,7 +24,13 @@ volee repos rm <name>             # forget one added that way
 volee config init [--repo <dir>]... [--no-auto-review]
 volee config check
 volee config path
+volee config ls                   # the settings, their value, where each comes from
+volee config set <name> <value>   # choose one, as `,` does in the interface
+volee config reset <name>         # back to its default
 ```
+
+The names and who may change them are in
+[Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
 ## Connecting Claude Code
 
@@ -83,6 +89,7 @@ volee anomalies [--json]           # what volee finds wrong by itself
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission show <name> [--json] # what it has to do: each action, its state, its result
+volee mission rename <name> <new name> # another name to show; its branch keeps the old one
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
@@ -104,6 +111,13 @@ session and the mission ([ADR 0045](../adr/0045-volee-lists-its-anomalies.md)).
 An answer given through volee is an `Answered` event, by you or by the lead.
 `volee events` reads the database, so it works with the daemon stopped. It has the
 last 14 days unless [`history.days`](configuration.md#history) says otherwise.
+
+`volee mission rename` gives a mission another name to show ([Another
+name](interface.md#another-name-for-a-mission)). Its agents, its branch, its folder and
+its journal stay as they are, and every command takes any name it had. It is
+for you and the lead above the mission, on a closed mission too. `volee mission ls`
+shows the name it was opened with beside, in parentheses; giving it that name again
+takes the other one away.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a
@@ -153,6 +167,8 @@ name, the mission is `<repository>-<name>`, and volee says so. With `--mission M
 action to the mission M. `launch mission` starts a coordinator for an objective
 that needs several agents or repositories. `mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
+`--permission-mode` (`manual`, `acceptEdits`, `auto` or `plan`), and `--lead-answers yes|no`
+for a worker or a mission, are yours: volee refuses them from an agent.
 
 A name is never used twice: nothing starts, the reason is printed and the exit
 code is not zero when the name of a worker is a live worker's in that repository
@@ -214,7 +230,10 @@ volee mission version <name> <x.y.z>
 ```
 
 ask for one more action, start one that waits, take one out, order them, and
-change the number of the version. `--now` does not wait for the agent at work: a
+change the number of the version, or give one to a mission that prepares none: it
+is then the mission of that version, as if `volee fix` had opened it, with a release that
+waits for a yes. That one is for you and the lead above the mission, and is refused
+when another open mission prepares that version or when it is out. `--now` does not wait for the agent at work: a
 new one starts beside it. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
 A release whose tests are not known to pass is refused with why, and starts with
@@ -296,6 +315,24 @@ starts them again where they were
 many, and asks (`--yes` does not ask). Its exit code is not zero when one of them
 was not resumed. A stopped worker that has nothing left to do is not listed, and
 starts when you name it. Refused when an agent types it.
+
+```sh
+volee tune <agent> [--json]
+volee tune <agent> [--model M] [--effort E] [--permission-mode P] [--lead-answers general|yes|no] [--yes]
+volee tune <agent> --cancel
+```
+
+shows the settings an agent runs with, or changes those you name
+([what happens to it](interface.md#the-settings-of-an-agent)). The command returns once
+the change is written down: without options, it says where the change is. When something
+runs with the agent and would end, it is named and nothing is asked, unless `--yes` says
+that you agree. What is typed in the prompt of the agent and not sent is lost.
+A model is `opus`, `sonnet`, `haiku`, `fable`, or one that already worked
+here. Typed by an agent, it is refused, but for the lead above that agent, for the model
+and the effort. `--cancel` lets go of a change that still waits.
+When the agent was stopped for the change and was not seen for a minute, `--cancel` says that
+it is gone: only you can, and
+[the change ends as failed](interface.md#the-settings-of-an-agent).
 
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
@@ -403,7 +440,7 @@ The keys are `enabled`, `volume`, `name` and `<kind>.<enabled|name>`; see
 
 ```sh
 volee theme ls
-volee theme set nord
+volee theme set nord     # at once in every open interface; config.lua wins
 volee completions fish    # bash, elvish, fish, powershell, zsh
 ```
 

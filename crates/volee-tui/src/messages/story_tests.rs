@@ -115,6 +115,23 @@ fn enter_unfolds_a_step_then_opens_the_conversation() {
 }
 
 #[test]
+fn a_mission_has_the_name_the_person_gave_it() {
+    let mut snapshot = night();
+    snapshot.missions = vec![volee_proto::ui::MissionCard {
+        name: "volee-0-25-0".to_owned(),
+        shown: Some("the-nests".to_owned()),
+        ..Default::default()
+    }];
+    let mut app = inbox(snapshot);
+    key(&mut app, KeyCode::Char('l'));
+    app.reply(Reply::Between(Ok(talked())));
+    let mission = Filter::Mission("volee-0-25-0".to_owned());
+    assert_eq!(app.filter_shown(Some(&mission)).0, "the-nests");
+    let shown = screen(&mut app, SIZES[0]);
+    assert!(shown.contains("the-nests"), "{shown}");
+}
+
+#[test]
 fn the_choice_stays_when_new_messages_come() {
     let mut app = story(talked());
     key(&mut app, KeyCode::Up);

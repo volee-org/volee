@@ -47,6 +47,9 @@ const STOPPING: Duration = Duration::from_secs(5);
 /// milliseconds: what starts it may have been killed.
 const SHOWS: i64 = 2 * 60_000;
 
+/// The step of an agent whose worktree is ready: what failed, when nothing shows it.
+pub(crate) const STARTING: &str = "starting the agent";
+
 /// How often the daemon looks for one that never came.
 pub(crate) const LOOKS: Duration = Duration::from_secs(10);
 
@@ -576,7 +579,7 @@ impl Preparations {
         for (launch, run) in late {
             self.write(&launch, Some(run), |job| {
                 job.view.phase = Phase::Failed;
-                "starting the agent".clone_into(&mut job.view.step);
+                STARTING.clone_into(&mut job.view.step);
                 job.view.why = Some(
                     "nothing shows it after 2 minutes. Look at its terminal, if it has one, \
                      before you try again"
@@ -1001,7 +1004,7 @@ pub(crate) async fn unstarted(
             });
         all.write(&record.id, None, |job| {
             job.view.phase = Phase::Failed;
-            "starting the agent".clone_into(&mut job.view.step);
+            STARTING.clone_into(&mut job.view.step);
             job.view.why = Some(params.why);
             job.view.since = now();
         });

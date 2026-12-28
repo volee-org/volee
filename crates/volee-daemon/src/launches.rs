@@ -145,6 +145,13 @@ pub(crate) fn told(
     // came (ADR 0063).
     crate::follow::Ways::read(store).launch(&mut record);
     if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
+        // The id volee chose for a tab that was gone: the session that came in
+        // the background has another one.
+        let chosen = known.session_id.as_ref() == Some(&known.id);
+        if chosen && record.session_id.is_none() && record.short_id.is_some() {
+            known.session_id = None;
+        }
+        known.short_id = record.short_id.or(known.short_id);
         known.session_id = record.session_id.or(known.session_id);
         record = known;
     } else {
@@ -156,6 +163,34 @@ pub(crate) fn told(
     }
     store.put_launch(&record.id, &body(&record)?, now)?;
     Ok(true)
+}
+
+/// Writes down the whole id of the sessions Claude Code gave the start of, once
+/// they are listed. What follows a session reads that one.
+pub(crate) fn came(store: &Store, sessions: &[&str]) -> Result<bool, StoreError> {
+    change_all(store, |record| {
+        if record.session_id.is_some() {
+            return false;
+        }
+        let mut its = sessions.iter().filter(|session| record.is_of(session));
+        let (Some(one), None) = (its.next(), its.next()) else {
+            return false;
+        };
+        record.session_id = Some((*one).to_owned());
+        true
+    })
+}
+
+/// Writes that `session` is the one the launch `id` started, as the person said.
+/// `false` when something else says which it is by now.
+pub(crate) fn is_it(store: &Store, id: &str, session: &str) -> Result<bool, StoreError> {
+    change_all(store, |record| {
+        let its = record.id == id && record.is_unproven();
+        if its {
+            record.session_id = Some(session.to_owned());
+        }
+        its
+    })
 }
 
 #[cfg(test)]
@@ -220,6 +255,48 @@ mod tests {
             (kept.session_id.as_deref(), kept.done_at),
             (Some("s"), Some(5))
         );
+    }
+
+    #[test]
+    fn a_background_session_is_known_by_the_start_of_its_id_then_by_all_of_it() {
+        const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
+        let (_dir, store) = store();
+        // A tab was chosen, and was gone: its id never comes.
+        let mut chosen = launch("w");
+        chosen.session_id = Some("w".to_owned());
+        told(&store, chosen, None, 1).unwrap();
+        let mut said = launch("w");
+        said.short_id = Some("28ea197e".to_owned());
+        told(&store, said, None, 2).unwrap();
+        let kept = open(&store).unwrap().remove(0);
+        assert_eq!(kept.session_id, None);
+        assert!(kept.is_of(SESSION) && !kept.is_of("28ea1970") && !kept.is_unproven());
+        // Not listed yet, then listed among others.
+        assert!(!came(&store, &["other"]).unwrap());
+        assert!(came(&store, &["other", SESSION]).unwrap());
+        assert_eq!(
+            open(&store).unwrap()[0].session_id.as_deref(),
+            Some(SESSION)
+        );
+        assert!(!came(&store, &["other", SESSION]).unwrap());
+        // The person cannot make it another one any more.
+        assert!(!is_it(&store, "w", "other").unwrap());
+    }
+
+    #[test]
+    fn a_session_is_never_known_by_a_start_too_short_to_name_one() {
+        for short in ["", "28", "28ea197", "28ea197e-1", "session!"] {
+            let mut record = launch("w");
+            record.short_id = Some(short.to_owned());
+            assert!(record.is_unproven(), "{short}");
+            assert!(!record.is_of("28ea197e-1111-4222-8333-444455556666"));
+        }
+        assert!(launch("w").is_unproven() && !launch("w").is_of(""));
+        let (_dir, store) = store();
+        told(&store, launch("w"), None, 1).unwrap();
+        assert!(!came(&store, &["28ea197e"]).unwrap());
+        assert!(is_it(&store, "w", "s").unwrap());
+        assert_eq!(open(&store).unwrap()[0].session_id.as_deref(), Some("s"));
     }
 
     #[test]

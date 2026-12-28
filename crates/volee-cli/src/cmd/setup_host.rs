@@ -162,10 +162,11 @@ impl SetupHost for Host {
         Ok(said.join("\n"))
     }
 
-    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String> {
+    fn write_config(&self) -> Result<PathBuf, String> {
         let file = self.paths.config_file();
-        // Only what the person chose: the projects are in `repos.json`.
-        let text = starting_config(&[], &home(), auto_review, &self.command);
+        // The projects are in `repos.json`, and what is chosen in volee in its
+        // own files: a line written here would win over a later choice.
+        let text = starting_config(&[], &home(), true, &self.command);
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)
                 .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
@@ -179,6 +180,20 @@ impl SetupHost for Host {
             .and_then(|mut opened| opened.write_all(text.as_bytes()))
             .map_err(|e| format!("cannot write {}: {e}", file.display()))?;
         Ok(file)
+    }
+
+    fn write_review(&self, on: bool) -> Result<(), String> {
+        use volee_proto::settings::{SetParams, SettingsSet};
+        let done = volee_proto::blocking::call::<SettingsSet>(
+            &self.paths.socket,
+            SetParams {
+                key: "review.auto".to_owned(),
+                value: Some(on.into()),
+            },
+            std::time::Duration::from_secs(10),
+        )
+        .map_err(|e| format!("the daemon did not answer: {e}"))?;
+        if done.ok { Ok(()) } else { Err(done.message) }
     }
 
     fn write_theme(&self, chosen: &settings::Settings) -> Result<(), String> {
@@ -318,11 +333,11 @@ mod tests {
         assert!(host.first_run());
         host.mark_seen();
         assert!(!host.first_run());
-        let file = host.write_config(false).unwrap();
+        let file = host.write_config().unwrap();
         let written = std::fs::read_to_string(&file).unwrap();
-        assert!(written.contains("auto = false"), "{written}");
+        assert!(!written.contains("review"), "{written}");
         assert!(!written.contains("repos = {"), "{written}");
-        assert!(host.write_config(true).is_err());
+        assert!(host.write_config().is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
     }
 
@@ -338,7 +353,7 @@ mod tests {
             .unwrap();
         assert!(git.success());
         let host = host(dir.path());
-        host.write_config(false).unwrap();
+        host.write_config().unwrap();
         host.add_repository(&project).unwrap();
         let repos = std::fs::read_to_string(dir.path().join("config/repos.json")).unwrap();
         assert!(repos.contains("api"), "{repos}");

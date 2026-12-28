@@ -385,7 +385,8 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     for agent in agents {
         agent.waits_for_person = None;
         let session = agent.session_id.as_str();
-        let held = scene.decisions.iter().any(|d| d.session_id == session);
+        let held =
+            (scene.decisions.iter()).any(|d| d.session_id == session && !d.is_about_settings());
         let closed = agent.mission.as_deref().is_some_and(scene.closed);
         // Nobody but the person knows where it went on (ADR 0063): its work and its
         // reports wait for their word.
@@ -459,6 +460,7 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
 pub(crate) fn asked_by(decisions: &[DecisionCard], lapsed: &[Lapsed]) -> HashSet<String> {
     let late = lapsed.iter().map(|late| &late.card);
     let cards = decisions.iter().chain(late);
+    let cards = cards.filter(|card| !card.is_about_settings());
     cards.map(|card| card.session_id.clone()).collect()
 }
 

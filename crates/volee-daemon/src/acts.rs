@@ -52,7 +52,7 @@ async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonE
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
 }
 
-fn acted(ok: bool, message: impl Into<String>) -> Acted {
+pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
     Acted {
         ok,
         message: message.into(),
@@ -79,6 +79,9 @@ pub(crate) async fn decide(
     }
     if params.id.starts_with(crate::waits::CARD_PREFIX) {
         return crate::waits::answer(shared, peer, params).await;
+    }
+    if params.id.starts_with(volee_proto::tune::CARD_PREFIX) {
+        return crate::tune::card::answer(shared, peer, params).await;
     }
     let services = services(shared)?;
     let card = services
@@ -185,7 +188,8 @@ pub(crate) async fn answer_agent(
         Ok(session) => session,
         Err(why) => return Ok(acted(false, why)),
     };
-    let lead = match delegation::may_answer(&snapshot, &caller, &child, shared.delegation.on()) {
+    let on = crate::tune::lead_answers_now(shared, child.clone()).await?;
+    let lead = match delegation::may_answer(&snapshot, &caller, &child, on) {
         Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
         Err(why) => return Ok(acted(false, why)),
     };
@@ -902,7 +906,7 @@ pub(crate) async fn settings(shared: &Arc<Shared>) -> Result<Settings, DaemonErr
             .unwrap_or_else(|| "delta".to_owned()),
         back: shared.settings.view.back.clone().unwrap_or_default(),
         requests: shared.settings.view.requests.clone().unwrap_or_default(),
-        animations: shared.settings.animations.unwrap_or(true),
+        animations: shared.live.on("animations"),
     })
     .await
 }
@@ -1748,13 +1752,20 @@ pub(crate) async fn tidy(
             return acted(false, &format!("Kept: {why}{key}"));
         }
         // An agent started again since the list was read, for the same reason.
-        if let (Some(store), Some(snapshot)) = (&store, &snapshot)
+        let _going = if let (Some(store), Some(snapshot)) = (&store, &snapshot)
             && !params.dry_run
         {
             let all = crate::missions::Launches {
                 store,
                 snapshot,
                 preparations: &[],
+            };
+            // One stopped for a moment comes back there, and none starts there from here
+            // to the end.
+            let agents = crate::missions::agents_of(&all, &row.path);
+            let going = match actions.go_with_their_folder(&agents) {
+                Ok(going) => going,
+                Err(why) => return acted(false, &format!("Kept: {why}{key}")),
             };
             let there = match crate::missions::Alive::read(harness.as_deref()) {
                 Ok(alive) => crate::missions::lives_in(&all, &row.path, &alive)
@@ -1764,7 +1775,10 @@ pub(crate) async fn tidy(
             if let Some(why) = there {
                 return acted(false, &format!("Kept: {why}{key}"));
             }
-        }
+            going
+        } else {
+            Vec::new()
+        };
         // Whoever asks: the interface, a command or another client.
         if let Some(why) = volee_mux::programs::why_occupied(&row.path, programs) {
             return acted(false, &format!("Kept: {why}{key}"));

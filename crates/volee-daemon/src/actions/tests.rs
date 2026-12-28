@@ -35,7 +35,7 @@ pub(crate) fn opened(dir: &Path, database: &Path, resumer: Arc<dyn fix::Resumer>
 }
 
 /// Nobody is started again, nor stopped.
-struct Nobody;
+pub(crate) struct Nobody;
 
 impl fix::Resumer for Nobody {
     fn resume(&self, session: &str, _: &Path, _: &str) -> Result<(), fix::ResumeFailure> {
@@ -47,7 +47,7 @@ impl fix::Resumer for Nobody {
     }
 }
 
-fn agent(cwd: &Path) -> AgentCard {
+pub(crate) fn agent(cwd: &Path) -> AgentCard {
     AgentCard {
         session_id: "a".to_owned(),
         name: None,
@@ -203,4 +203,73 @@ fn a_session_whose_terminal_just_ended_is_not_started_again_at_once() {
     assert_eq!(just_ended(Some("prompt_input_exit"), 1_000), None);
     assert!(just_ended(Some("clear"), CUT_MS).is_some());
     assert_eq!(just_ended(Some("clear"), FOLLOWED_MS), None);
+}
+
+fn since(session: &str, what: For) -> Handing {
+    let handing = Handing::default();
+    handing.claim(session, what).unwrap();
+    let mut held = handing.held.lock().unwrap();
+    let long_ago = Instant::now().checked_sub(CLAIM * 2).unwrap();
+    held.claimed.get_mut(session).unwrap().since = long_ago;
+    drop(held);
+    handing
+}
+
+#[test]
+fn a_change_of_settings_holds_its_agent_until_it_is_over() {
+    assert!(
+        !since("a", For::Start).claimed("a"),
+        "a client that is gone"
+    );
+    let handing = since("a", For::Change);
+    assert!(handing.claimed("a") && handing.comes_back("a").is_some());
+    assert!(handing.claim("a", For::Start).is_err());
+    assert!(handing.keep("a").is_err(), "nor is it released meanwhile");
+    assert!(handing.take("a").is_none(), "and nobody waits for it");
+    assert!(handing.unless_claimed("a").is_none());
+    assert!(!handing.release("a", true), "a client does not end it");
+    assert!(handing.claimed("a"));
+    assert!(handing.end("a", false, |what| what == For::Change));
+    assert!(handing.take("a").is_some());
+}
+
+/// Whoever is stopped for a moment comes back in its worktree: given its name when it
+/// is gone, Claude Code would make an empty one.
+#[test]
+fn a_folder_goes_with_nobody_who_comes_back_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let actions = opened(dir.path(), &dir.path().join("v.db"), Arc::new(Nobody));
+    let agents = ["b", "a"].map(|id| (id.to_owned(), format!("agent-{id}")));
+    let refused = || actions.go_with_their_folder(&agents).err().unwrap();
+    actions.claim_to_change("a").unwrap();
+    let said = refused();
+    assert!(said.contains("stopped agent-a to change"), "{said}");
+    assert!(said.contains("`volee tune agent-a`"), "{said}");
+    assert!(!actions.claimed("b"), "nothing goes, and nothing is held");
+    actions.change_is_over("a");
+    actions.claim_unread("a").unwrap();
+    assert!(refused().contains("the Journal says which file"));
+    actions.read_again("a");
+    actions.claim("a").unwrap();
+    assert!(refused().contains("agent-a is being started again"));
+    actions.release("a", false);
+    let held = actions.handing.take("a");
+    assert!(refused().contains("agent-a is being handed a message"));
+    drop(held);
+
+    // While it goes, whatever the time it takes, nobody starts one there.
+    actions.claim_to_end("a").unwrap();
+    let going = actions.go_with_their_folder(&agents).unwrap();
+    for id in ["a", "b"] {
+        assert!(actions.claimed(id));
+        assert_eq!(actions.comes_back(id, id), None);
+        for said in [actions.claim(id), actions.claim_to_change(id)] {
+            assert!(said.unwrap_err().contains("being removed"));
+        }
+        assert!(actions.handing.unless_claimed(id).is_none());
+        assert!(!actions.release(id, false), "no client ends that");
+    }
+    drop(going);
+    assert!(actions.release("a", false), "its release has it again");
+    assert!(!actions.claimed("a") && !actions.claimed("b"));
 }

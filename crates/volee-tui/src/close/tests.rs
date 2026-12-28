@@ -333,6 +333,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         undone: Vec::new(),
         mission: "m".to_owned(),
+        called: None,
         dry_run: true,
         resumed: false,
         decided: Vec::new(),

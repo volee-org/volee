@@ -14,6 +14,13 @@ use crate::app::{App, Status, TO_CLOSE};
 use crate::can::Do;
 use crate::theme::{self, fg};
 
+/// What is said of an agent that was stopped for a change of its settings, and not
+/// seen since (ADR 0067).
+pub(crate) const OUT_OF_SIGHT: &str = "Stopped for a change of its settings, and not seen since.";
+/// Where the person says what became of it.
+pub(crate) const OUT_OF_SIGHT_DOES: &str =
+    "Its settings (, then tab) say where to look, and x there lets it go.";
+
 /// The keys that answer a held request from the panel.
 fn held_keys(app: &App, kind: DecisionKind) -> String {
     match kind {
@@ -158,7 +165,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
         lines.push((keys, theme::LAVENDER.into()));
         return lines;
     }
+    let lost = agent.change.as_ref().filter(|change| change.is_lost());
     match status {
+        Status::Waiting if lost.is_some() => {
+            lines.push((OUT_OF_SIGHT.to_owned(), theme::RED.into()));
+            lines.push((OUT_OF_SIGHT_DOES.to_owned(), theme::TEXT.into()));
+        }
         Status::Permission | Status::Question | Status::Waiting => {
             let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
             lines.push((
@@ -310,7 +322,7 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
 /// What closed or went away above it, when it was left there.
 pub(super) fn left_by(app: &App, agent: &UiAgent) -> Option<String> {
     let mission = app.left_by(agent);
-    let mission = mission.map(|mission| format!("left by the mission {mission}"));
+    let mission = mission.map(|name| format!("left by the mission {}", app.mission_called(name)));
     mission.or_else(|| {
         let lead = agent.former_lead.as_ref()?;
         Some(format!("left by the former lead {lead}"))
@@ -327,8 +339,17 @@ fn whose(app: &App, agent: &UiAgent) -> String {
     parts.push(match (&agent.mission, agent.place) {
         (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
         (None, _) if agent.outside_missions() => format!("{} · no mission", role_in(app, agent)),
-        (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),
-        _ => left_by(app, agent).unwrap_or_else(|| role_in(app, agent).to_owned()),
+        (Some(mission), Place::Worker) => {
+            format!("{} of {}", role_in(app, agent), app.mission_called(mission))
+        }
+        _ => match &agent.may_be {
+            Some(launch) => {
+                let mut launch = launch.clone();
+                launch.mission = launch.mission.map(|m| app.mission_called(&m).to_owned());
+                format!("may be {}, not proven: L says what it is", launch.what())
+            }
+            None => left_by(app, agent).unwrap_or_else(|| role_in(app, agent).to_owned()),
+        },
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
     parts.extend(
@@ -360,7 +381,7 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
         let line = format!(
             "{:<10}  {:<20} {left}{}",
             card.and_then(|m| m.closed_on.as_deref()).unwrap_or("-"),
-            mission.from.title(),
+            mission.title(),
             card.and_then(|m| m.summary.as_deref()).unwrap_or_default()
         );
         let width = inside.width.saturating_sub(2);
@@ -619,7 +640,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         (
             "mission",
-            agent.mission.clone().unwrap_or_default(),
+            app.mission_named(agent).to_owned(),
             theme::TEXT.into(),
         ),
         ("role", role_line(app, agent), theme::TEXT.into()),

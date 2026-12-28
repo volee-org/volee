@@ -42,7 +42,8 @@ Half a dozen places had a delay of their own, and others had none.
   and what is typed next is held on what is under until a pause, even by someone who had
   written nothing: their `esc` may have been for the agent.
 - **A key or a click that asks for a line of text, and gets none, holds the text too**:
-  `i`, `w`, `f`, `r` on a permission, the free answer of a question. volee says why
+  `i`, `w`, `f`, `r` on a permission, the free answer of a question, a new name for a
+  mission. volee says why
   nothing opened, and what is typed next does nothing until a pause, also when the key
   itself was dropped because something had just changed: on what is there,
   its `y` would allow and its `m` would merge.

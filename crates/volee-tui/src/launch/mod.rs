@@ -110,6 +110,12 @@ pub struct Request {
     pub model: Option<String>,
     /// `--effort`, absent for the default.
     pub effort: Option<String>,
+    /// `--permission-mode`, absent for the default. The daemon refuses it from
+    /// an agent (ADR 0067).
+    pub permission_mode: Option<String>,
+    /// Whether its lead answers for it, absent for what the person set for all.
+    /// The daemon refuses it from an agent.
+    pub lead_answers: Option<bool>,
     /// What a coordinator or a lead gives the workers it launches.
     pub worker_model: Option<String>,
     /// And their effort.
@@ -405,16 +411,7 @@ impl Plan {
 
 /// A name usable for a session and for a worktree.
 pub fn check_name(name: &str) -> Result<(), String> {
-    let good = !name.is_empty()
-        && name.len() <= 40
-        && !name.starts_with(['-', '.'])
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
-    good.then_some(()).ok_or_else(|| {
-        "a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` nor `.`"
-            .to_owned()
-    })
+    volee_proto::work::check_name(name)
 }
 
 /// The variables a launched agent gets from the client: its `HOME` (so that
@@ -800,7 +797,7 @@ fn as_told(repo: &Repo, setup: &Setup) -> String {
 
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
-    let lead_answers = setup.busy.lead_answers;
+    let lead_answers = request.lead_answers.unwrap_or(setup.busy.lead_answers);
     let follow = follow(request, &volee, lead_answers);
     let repos = request
         .repos
@@ -925,6 +922,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
     }
     flag(&mut argv, "--model", &request.model);
     flag(&mut argv, "--effort", &request.effort);
+    flag(&mut argv, "--permission-mode", &request.permission_mode);
     if let Some(settings) = &setup.settings {
         argv.extend(["--settings".to_owned(), settings.display().to_string()]);
     }
@@ -947,6 +945,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
         }
     }
     let options = again::options(&argv);
+    let in_worktree = argv.iter().any(|word| word == "-w");
     if !task.is_empty() {
         argv.extend(["--".to_owned(), task.to_owned()]);
     }
@@ -977,6 +976,10 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
             options,
+            in_worktree: Some(in_worktree),
+            model: request.model.clone(),
+            permission_mode: request.permission_mode.clone(),
+            lead_answers: request.lead_answers,
             action: request.action,
             // Its branches are made with the first worker of each repository.
             trees: (request.kind == Kind::Mission).then(Vec::new),

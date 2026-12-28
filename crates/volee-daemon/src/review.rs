@@ -45,6 +45,12 @@ pub(crate) const SESSION_PREFIX: &str = "volee-review";
 /// The environment variable set to `1` in a review session.
 pub(crate) const ENV_MARKER: &str = "VOLEE_REVIEW";
 
+/// What the works that finished while the automatic review was off are kept as.
+const PASSED: &str = "reviews-passed";
+
+/// How many of them are kept, the newest.
+const PASSED_KEPT: usize = 500;
+
 /// Whether a session is one of the daemon's own reviews.
 pub(crate) fn is_review_session(name: Option<&str>) -> bool {
     name.is_some_and(|name| name.starts_with(SESSION_PREFIX))
@@ -541,13 +547,17 @@ pub(crate) enum Requested {
 /// The review service: queue, cache and runner.
 pub(crate) struct Reviews {
     settings: volee_config::Review,
-    /// The whole configuration, to see a `config.lua` written since the
-    /// daemon started.
-    config: Option<volee_config::Config>,
+    /// The settings of the moment.
+    live: Option<Arc<crate::settings::Live>>,
     rules: Arc<RulesService>,
     store: Arc<Mutex<Store>>,
     reviewer: Arc<dyn Reviewer>,
     slots: Arc<Semaphore>,
+    /// The works that finished while the automatic review was off, as
+    /// repository, branch and tip: switched on, it leaves them alone.
+    passed: Mutex<Vec<[String; 3]>>,
+    /// The reviews nobody asked for that wait for a slot.
+    unasked: Mutex<HashSet<i64>>,
 }
 
 impl std::fmt::Debug for Reviews {
@@ -579,21 +589,28 @@ impl Reviews {
             Ok(count) => tracing::info!(count, "failed the reviews a stop interrupted"),
             Err(error) => tracing::warn!(%error, "cannot fail the interrupted reviews"),
         }
+        let passed = store.kept(PASSED).unwrap_or_else(|error| {
+            tracing::warn!(%error, "cannot read which works are not to be reviewed");
+            None
+        });
+        let passed = passed.and_then(|text| serde_json::from_str(&text).ok());
         Ok(Self {
+            passed: Mutex::new(passed.unwrap_or_default()),
+            unasked: Mutex::default(),
             slots: Arc::new(Semaphore::new(settings.concurrency.max(1))),
             settings,
-            config: None,
+            live: None,
             rules,
             store: Arc::new(Mutex::new(store)),
             reviewer,
         })
     }
 
-    /// Follows a `config.lua` written after the daemon started: a "no" to
-    /// the automatic review given at the first run holds at once.
+    /// Follows the settings as they change: a "no" to the automatic review
+    /// holds at once.
     #[must_use]
-    pub(crate) fn following(mut self, config: volee_config::Config) -> Self {
-        self.config = Some(config);
+    pub(crate) fn following(mut self, live: Arc<crate::settings::Live>) -> Self {
+        self.live = Some(live);
         self
     }
 
@@ -601,9 +618,9 @@ impl Reviews {
     pub(crate) fn automatic(&self) -> bool {
         self.settings.enabled
             && self
-                .config
+                .live
                 .as_ref()
-                .map_or(self.settings.auto, volee_config::Config::auto_review_now)
+                .map_or(self.settings.auto, |live| live.on("review.auto"))
     }
 
     /// Whether reviews are on at all.
@@ -627,15 +644,26 @@ impl Reviews {
             .flatten()
     }
 
-    /// Queues a review of the branch at its current tip, unless the tip has
-    /// one already. `retry` also redoes a failed one. Blocking (git, the
-    /// rules): call it from a blocking thread. The review itself runs on the
-    /// Tokio runtime `handle`.
+    /// Queues the review the person asks for of the branch at its current tip,
+    /// unless the tip has one already. `retry` also redoes a failed one.
+    /// Blocking (git, the rules): call it from a blocking thread. The review
+    /// itself runs on the Tokio runtime `handle`.
     pub(crate) fn request(
         self: &Arc<Self>,
         handle: &tokio::runtime::Handle,
         target: &Target,
         retry: bool,
+    ) -> Requested {
+        self.queue(handle, target, retry, true)
+    }
+
+    /// [`Self::request`]; `asked` says whether the person did.
+    fn queue(
+        self: &Arc<Self>,
+        handle: &tokio::runtime::Handle,
+        target: &Target,
+        retry: bool,
+        asked: bool,
     ) -> Requested {
         if !self.settings.enabled {
             return Requested::Disabled;
@@ -664,7 +692,12 @@ impl Reviews {
                 at: now(),
             };
             match store.begin_review(&new) {
-                Ok(Some(id)) => id,
+                Ok(Some(id)) => {
+                    if !asked {
+                        self.unasked().insert(id);
+                    }
+                    id
+                }
                 Ok(None) => {
                     let existing = store.review(new.repo, &target.branch, &tip).ok().flatten();
                     match existing {
@@ -674,6 +707,11 @@ impl Reviews {
                                 && store.retry_review(review.id, now()).unwrap_or(false) =>
                         {
                             review.id
+                        }
+                        Some(review) if asked => {
+                            // It waits: now it is the person's.
+                            self.unasked().remove(&review.id);
+                            return Requested::Exists;
                         }
                         _ => return Requested::Exists,
                     }
@@ -698,11 +736,69 @@ impl Reviews {
         };
         let service = Arc::clone(&self);
         let outcome = tokio::task::spawn_blocking(move || {
+            // Switched off while it waited: it does not start.
+            if service.unasked().remove(&id) && !service.automatic() {
+                if let Err(error) = service.lock().forget_pending_review(id) {
+                    tracing::warn!(%error, "cannot forget a review that did not start");
+                }
+                service.pass(&target, tip);
+                return None;
+            }
             service.lock().start_review(id, now()).ok();
-            service.run_reviewers(&target, &tip, &plan)
+            Some(service.run_reviewers(&target, &tip, &plan))
         })
         .await;
-        self.settle(id, outcome);
+        if let Some(outcome) = outcome.transpose() {
+            self.settle(id, outcome);
+        }
+    }
+
+    fn unasked(&self) -> std::sync::MutexGuard<'_, HashSet<i64>> {
+        self.unasked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Leaves `target` at `tip` to the person: it finished while the automatic
+    /// review was off.
+    fn pass(&self, target: &Target, tip: String) {
+        let work = [target.repo_key(), target.branch.clone(), tip];
+        let kept = {
+            let mut passed = self
+                .passed
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if passed.contains(&work) {
+                return;
+            }
+            passed.push(work);
+            let old = passed.len().saturating_sub(PASSED_KEPT);
+            passed.drain(..old);
+            serde_json::to_string(&*passed).unwrap_or_default()
+        };
+        if let Err(error) = self.lock().keep(PASSED, &kept) {
+            tracing::warn!(%error, "cannot remember a work that is not to be reviewed");
+        }
+    }
+
+    /// Whether `target` finished while the automatic review was off, and did not
+    /// move since.
+    fn was_passed(&self, target: &Target) -> bool {
+        let passed: Vec<String> = {
+            let passed = self
+                .passed
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let repo = target.repo_key();
+            let its = |work: &&[String; 3]| work[0] == repo && work[1] == target.branch;
+            passed
+                .iter()
+                .filter(its)
+                .map(|work| work[2].clone())
+                .collect()
+        };
+        // Git is asked only when there is something to compare with.
+        !passed.is_empty() && target.tip().is_some_and(|tip| passed.contains(&tip))
     }
 
     fn settle(&self, id: i64, outcome: Result<Reviewed, tokio::task::JoinError>) {
@@ -751,33 +847,40 @@ impl Reviews {
         Ok((raw.join("\n\n"), cost, merge_findings(groups)))
     }
 
-    /// Reviews the finished work of every card that has none for its tip.
+    /// Reviews the finished work of every card that has none for its tip. While
+    /// the automatic review is off, only notes it, so that switching it on does
+    /// not review all that is there at once.
     pub(crate) fn review_finished(
         self: &Arc<Self>,
         handle: &tokio::runtime::Handle,
         cards: &[AgentCard],
     ) {
+        let automatic = self.automatic();
         // An agent that ended is reviewed when the person asks, not on its own.
         for card in cards.iter().filter(|card| card.finished_work && card.alive) {
             if is_review_session(card.name.as_deref()) {
                 continue;
             }
-            if let Some(target) = Target::of(card) {
-                self.request(handle, &target, false);
+            let Some(target) = Target::of(card) else {
+                continue;
+            };
+            if automatic {
+                if !self.was_passed(&target) {
+                    self.queue(handle, &target, false, false);
+                }
+            } else if let Some(tip) = target.tip() {
+                self.pass(&target, tip);
             }
         }
     }
 }
 
-/// Reviews finished work as it appears, until `stop`.
+/// Reviews finished work as it appears, while the setting says so, until `stop`.
 pub(crate) async fn watch_finished(
     reviews: Arc<Reviews>,
     agents: Arc<Agents>,
     mut stop: watch::Receiver<bool>,
 ) {
-    if !reviews.automatic() {
-        return;
-    }
     let mut revisions = agents.subscribe();
     let handle = tokio::runtime::Handle::current();
     loop {
@@ -1079,6 +1182,117 @@ mod tests {
         assert_eq!(ask(&reviews, &target, true).await, Requested::Disabled);
         assert!(!reviews.enabled() && !reviews.automatic());
         assert_eq!(fake.calls.load(Ordering::SeqCst), 0);
+    }
+
+    /// The card of an agent whose work on `target` is finished.
+    fn finished(target: &Target) -> AgentCard {
+        AgentCard {
+            handle: None,
+            session_id: "s1".to_owned(),
+            name: Some("trial".to_owned()),
+            background: true,
+            alive: true,
+            pid: None,
+            cwd: target.cwd.clone(),
+            started_at: None,
+            state: volee_core::state::AgentState::Idle,
+            waiting_for: None,
+            repo: Some(volee_proto::methods::RepoFacts {
+                name: target.repo_name.clone(),
+                root: target.repo_root.clone(),
+                worktree: None,
+                branch: Some(target.branch.clone()),
+                base: Some(target.base.clone()),
+                base_source: None,
+            }),
+            git: None,
+            git_error: None,
+            hooks: volee_proto::methods::HookFacts::default(),
+            waits_for_person: None,
+            finished_work: true,
+        }
+    }
+
+    async fn look(reviews: &Arc<Reviews>, targets: &[&Target]) {
+        let handle = tokio::runtime::Handle::current();
+        let reviews = Arc::clone(reviews);
+        let cards: Vec<AgentCard> = targets.iter().map(|target| finished(target)).collect();
+        tokio::task::spawn_blocking(move || reviews.review_finished(&handle, &cards))
+            .await
+            .unwrap();
+    }
+
+    /// A service that follows `settings.json`, and a way to write it.
+    fn following(fake: &Arc<Fake>) -> (tempfile::TempDir, Arc<Reviews>, impl Fn(bool)) {
+        let (dir, reviews) = service(fake, 1, true);
+        let config = dir.path().join("config.lua");
+        let live = crate::settings::Live::new(config, &volee_config::Config::default(), None);
+        let reviews = Arc::into_inner(reviews).unwrap().following(Arc::new(live));
+        let file = dir.path().join("settings.json");
+        let switch = move |on: bool| {
+            std::fs::write(&file, format!("{{\"review\": {{\"auto\": {on}}}}}")).unwrap();
+        };
+        (dir, Arc::new(reviews), switch)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_automatic_review_follows_the_setting_at_once_both_ways() {
+        let fake = Arc::new(Fake::default());
+        let (dir, reviews, switch) = following(&fake);
+        let (_repo_old, old) = repo("feat-old");
+        let (repo_new, new) = repo("feat-new");
+        switch(false);
+        look(&reviews, &[&old]).await;
+        assert!(reviews.current(&old).is_none(), "it is off");
+        // On: what was there is left alone, what finishes now is reviewed.
+        switch(true);
+        look(&reviews, &[&old, &new]).await;
+        settled(&reviews, &new).await;
+        assert!(reviews.current(&old).is_none(), "it was there before");
+        // Off again: the next work is not.
+        switch(false);
+        std::fs::write(repo_new.path().join("util.py"), "a = 3\n").unwrap();
+        run_git(repo_new.path(), &["commit", "-qam", "more"]);
+        look(&reviews, &[&old, &new]).await;
+        assert!(reviews.current(&new).is_none());
+        assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+        // A daemon that starts remembers which ones, and the person still asks.
+        let again = Reviews::open(
+            volee_config::Review::default(),
+            RulesService::new(dir.path().join("config")),
+            &dir.path().join("volee.db"),
+            fake.clone(),
+        )
+        .unwrap();
+        assert!(again.was_passed(&old) && again.was_passed(&new));
+        assert_eq!(ask(&reviews, &old, false).await, Requested::Queued);
+        settled(&reviews, &old).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_review_that_waits_does_not_start_once_it_is_switched_off() {
+        let fake = Arc::new(Fake::default());
+        let (_db, reviews, switch) = following(&fake);
+        let (_repo_a, a) = repo("feat-a");
+        let (_repo_b, b) = repo("feat-b");
+        switch(true);
+        // Nothing starts while the only slot is taken.
+        let slot = Arc::clone(&reviews.slots).acquire_owned().await.unwrap();
+        look(&reviews, &[&a, &b]).await;
+        assert!(reviews.current(&a).is_some() && reviews.current(&b).is_some());
+        // The person asks for one of the two themselves.
+        assert_eq!(ask(&reviews, &b, false).await, Requested::Exists);
+        switch(false);
+        drop(slot);
+        settled(&reviews, &b).await;
+        for _ in 0..100 {
+            if reviews.current(&a).is_none() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(reviews.current(&a).is_none(), "it never started");
+        assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test(flavor = "multi_thread")]

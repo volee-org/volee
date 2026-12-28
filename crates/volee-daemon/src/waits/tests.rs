@@ -857,3 +857,89 @@ fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside(
     assert_eq!(asked.marked(away(Place::Lead), &kept).0, None);
     assert_eq!(asked.marked(rests(), &kept).0, Some(guess));
 }
+
+/// A coordinator told that its mission is not closed says why in its own last words:
+/// it is another agent that waits.
+#[test]
+fn a_refused_close_said_again_is_no_wait_of_who_says_it() {
+    use volee_proto::mission::{frozen_line, refusal};
+    use volee_proto::prepare::{Phase, Preparation};
+    use volee_proto::tune::{Change, Progress, Wanted};
+
+    let blank = |alive: bool, state: AgentState| UiAgent {
+        name: Some("api-orders".to_owned()),
+        mission: Some("cart".to_owned()),
+        alive,
+        ..Session::agent(state)
+    };
+    let needs = |request| blank(true, AgentState::NeedsInput { request });
+    let other = InputRequest::Other {
+        detail: "something".to_owned(),
+    };
+    let says = |alive| UiAgent {
+        waits_for_person: Some(WaitsForPerson {
+            since: 1,
+            why: "Which tree?".to_owned(),
+            declared: true,
+        }),
+        ..blank(alive, AgentState::Idle)
+    };
+    let doubt = |session: Option<&str>| UiAgent {
+        place: Place::Worker,
+        doubt: Some(volee_proto::ui::Doubt {
+            session: session.map(str::to_owned),
+            pid: Some(10),
+        }),
+        ..blank(true, AgentState::Idle)
+    };
+    let agents = vec![
+        UiAgent {
+            preparation: Some(Preparation {
+                phase: Phase::Asks,
+                ..Preparation::default()
+            }),
+            ..blank(false, AgentState::Idle)
+        },
+        UiAgent {
+            change: Some(Change {
+                wanted: Wanted::default(),
+                by: None,
+                asked_at: 0,
+                since: 0,
+                progress: Progress::Stopped,
+                doubt: Some("no answer".to_owned()),
+                gone: false,
+            }),
+            ..blank(false, AgentState::Launching)
+        },
+        doubt(Some("0664e71a-1")),
+        doubt(None),
+        needs(InputRequest::Permission { tool: None }),
+        needs(InputRequest::Question),
+        needs(InputRequest::Dialog),
+        needs(other),
+        says(true),
+        says(false),
+        blank(true, AgentState::Failed),
+        blank(true, AgentState::Working),
+    ];
+    let mut told: Vec<String> = agents
+        .into_iter()
+        .map(|agent| {
+            let snapshot = Snapshot {
+                agents: vec![agent],
+                ..Snapshot::default()
+            };
+            let lines = refusal(&snapshot, "cart", true).expect("it holds the mission open");
+            assert!(lines[1].starts_with("api-orders "), "{lines:?}");
+            lines.join("\n")
+        })
+        .collect();
+    told.push(frozen_line("cart"));
+    for text in told {
+        for to in [Speaks::ToThePerson, Speaks::ToAnAgent] {
+            let found = words::waits_for_the_person(&text, to, Some("jeff"));
+            assert!(found.is_none(), "{text}\n{:?}", found.map(|f| f.sentence));
+        }
+    }
+}

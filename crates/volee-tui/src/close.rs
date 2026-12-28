@@ -118,6 +118,8 @@ impl Tidy {
 pub struct Plan {
     /// The mission.
     pub mission: String,
+    /// What people call it, when that is another name (ADR 0068).
+    pub called: Option<String>,
     /// What was asked in it and nobody said to be done.
     pub undone: Vec<Action>,
     /// Agents to stop.
@@ -165,6 +167,8 @@ pub struct Plan {
 pub struct Report {
     /// The mission.
     pub mission: String,
+    /// What people call it, when that is another name.
+    pub called: Option<String>,
     /// Nothing was done: this is what would.
     pub dry_run: bool,
     /// The mission was closed already: this is about what that close left.
@@ -269,6 +273,9 @@ pub fn plan(
     }
     let mut plan = Plan {
         mission: mission.to_owned(),
+        called: Some(volee_proto::mission::called(&snapshot.missions, mission))
+            .filter(|called| *called != mission)
+            .map(str::to_owned),
         resumed: resumed(snapshot, mission),
         frozen: frozen(snapshot, mission),
         undone: asked_in(snapshot, mission, work::undone),
@@ -587,6 +594,11 @@ fn still_kept(row: &WorktreeRow, stopping: &[&str]) -> Option<String> {
 }
 
 impl Plan {
+    /// The mission, as people call it.
+    pub(crate) fn named(&self) -> &str {
+        self.called.as_deref().unwrap_or(&self.mission)
+    }
+
     /// What ties a program to this close; `others` are the other living
     /// agents.
     fn ties(&self, others: Vec<u32>) -> Ties {
@@ -622,6 +634,7 @@ impl Plan {
     pub fn expected(&self) -> Report {
         Report {
             mission: self.mission.clone(),
+            called: self.called.clone(),
             dry_run: true,
             resumed: self.resumed,
             undone: self.undone.clone(),
@@ -645,6 +658,11 @@ impl Plan {
 }
 
 impl Report {
+    /// The mission, as people call it.
+    fn named(&self) -> &str {
+        self.called.as_deref().unwrap_or(&self.mission)
+    }
+
     /// The report in words, a line per thing.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
@@ -664,13 +682,13 @@ impl Report {
         let mut lines = vec![match (self.resumed, nothing) {
             (true, true) => format!(
                 "The mission {} is already closed, and it left nothing to tidy.",
-                self.mission
+                self.named()
             ),
             (true, false) => format!(
                 "The mission {} is already closed: this takes up what it left.",
-                self.mission
+                self.named()
             ),
-            (false, _) => format!("{closed} the mission {}.", self.mission),
+            (false, _) => format!("{closed} the mission {}.", self.named()),
         }];
         for name in &self.frozen {
             lines.push(if self.dry_run {
@@ -1185,6 +1203,7 @@ pub fn run(
     still_allowed(plan, closing, reach)?;
     let mut report = Report {
         mission: plan.mission.clone(),
+        called: plan.called.clone(),
         resumed: plan.resumed,
         frozen: plan.frozen.clone(),
         undone: plan.undone.clone(),

@@ -5,15 +5,15 @@ expression: "screen(&mut app, width, height)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api ════════════════ 98x26 · cut ↑1 →5 ══╗
 ──║line 1 ─────────────────────────────────────────────────────────────────────────────────────›║───
-╭─║line 2 ─────────────────────────────────────────────────────────────────────────────────────›║━━┓
-│ ║line 3 ─────╔═ conversation ═════════════════════════════════════════════════════╗──────────›║  ┃
-│ ║line 4 ─────║                                                                    ║──────────›║  ┃
-│ ║line 5 ─────║  NORMAL: THE KEYS ARE VOLEE'S                                      ║──────────›║  ┃
-│ ║line 6 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
-│ ║line 7 ─────║    j k  ↓ ↑     move in what it wrote before, line by line         ║──────────›║  ┃
-│ ║line 8 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
-│ ║line 9 ─────║    n            what waits for you elsewhere                       ║──────────›║  ┃
-│ ║line 10 ────║    d            the diff of its work                               ║──────────›║  ┃
+╭─║line 2 ─────╔═ conversation ═════════════════════════════════════════════════════╗──────────›║━━┓
+│ ║line 3 ─────║                                                                    ║──────────›║  ┃
+│ ║line 4 ─────║  NORMAL: THE KEYS ARE VOLEE'S                                      ║──────────›║  ┃
+│ ║line 5 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
+│ ║line 6 ─────║    j k  ↓ ↑     move in what it wrote before, line by line         ║──────────›║  ┃
+│ ║line 7 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
+│ ║line 8 ─────║    n            what waits for you elsewhere                       ║──────────›║  ┃
+│ ║line 9 ─────║    d            the diff of its work                               ║──────────›║  ┃
+│ ║line 10 ────║    ,            its settings: model, effort, permissions           ║──────────›║  ┃
 │ ║line 11 ────║    ] [          the next agent, the one before                     ║──────────›║  ┃
 │ ║line 12 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║  ┃
 │ ║line 13 ────║    q  esc       close: the agent goes on                           ║──────────›║  ┃

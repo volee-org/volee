@@ -112,6 +112,10 @@ pub(crate) fn check() -> Result<()> {
         println!("warning: {}", printable(warning));
     }
     println!("  lead              {}", lead_line(&config));
+    println!(
+        "  settings          those chosen in volee come after this file: `{} config ls`",
+        super::name()
+    );
     if config.repos.is_empty() {
         println!(
             "  repositories      none (add one with `{} repos add <path>`)",
@@ -128,8 +132,10 @@ pub(crate) fn check() -> Result<()> {
 fn lead_line(config: &Config) -> &'static str {
     if config.lead.answers {
         "answers the questions of its agents for you (lead.answers = true)"
-    } else {
+    } else if config.written.get_key("lead.answers").is_some() {
         "answers nothing for you (lead.answers = false)"
+    } else {
+        "answers nothing for you (lead.answers = false), unless you chose it in volee"
     }
 }
 

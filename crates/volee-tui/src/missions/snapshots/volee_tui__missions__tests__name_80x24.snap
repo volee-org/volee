@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ lead                                    lead        ○ idle          38%  ┃
+┃   ├─ ◆ search-cart  2 doing                 mission     ● working            ┃
+┃  ╔═ another name for checkout-slow ═══════════════════════════════════════╗  ┃
+┃  ║                                                                        ║  ┃
+┃ ▸║  │ checkout-slow▏                                                      ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  Its agents, its journal, its folder and its branch                    ║  ┃
+┃  ║  mission/checkout-slow stay as they are.                               ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↵ rename   ^u clear   esc cancel                                      ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · o result · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  INSERT   checkout-slow                                     ↵ send   esc back

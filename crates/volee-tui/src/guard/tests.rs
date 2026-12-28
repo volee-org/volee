@@ -1085,6 +1085,23 @@ fn what_commits_nothing_is_never_held_as_a_list_moves() {
 }
 
 #[test]
+fn a_name_typed_after_a_refused_rename_does_nothing() {
+    let mut app = app("web-checkout", Vec::new());
+    app.snapshot.missions.clear();
+    for c in [' ', 'a', 'n'] {
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+    }
+    assert!(matches!(app.act.mode, Mode::None), "it is refused");
+    // `4` would change the view, `/` open the filter.
+    for c in "4-fixes/2".chars() {
+        app.now += 200;
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+    }
+    assert_eq!(app.view, View::Tree);
+    assert!(app.overlay.is_none() && !app.filtering);
+}
+
+#[test]
 fn a_held_key_holds_the_rest_of_its_burst() {
     // `f` would ask for a fix of the new row: its text acts on nothing.
     for before in [0, 300, 480] {
