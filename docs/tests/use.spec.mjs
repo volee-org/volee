@@ -117,21 +117,27 @@ test("the keyboard alone goes through a page, and one sees where", async ({ page
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   const seen = new Set();
+  const look = () => page.evaluate(() => {
+    const one = document.activeElement;
+    if (!one || one === document.body) return null;
+    const box = one.getBoundingClientRect();
+    const outlined = (element) => {
+      const style = getComputedStyle(element);
+      return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0 || style.boxShadow !== "none";
+    };
+    return {
+      name: `${one.tagName.toLowerCase()} "${(one.getAttribute("aria-label") ?? one.textContent ?? "").trim().slice(0, 40)}" ${one.getAttribute("href") ?? ""}`,
+      shown: box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight,
+      marked: outlined(one) || Boolean(one.closest("label") && outlined(one.closest("label"))) || one.matches(":focus-visible"),
+    };
+  });
   for (let times = 0; times < 300; times++) {
-    const here = await page.evaluate(() => {
-      const one = document.activeElement;
-      if (!one || one === document.body) return null;
-      const box = one.getBoundingClientRect();
-      const look = (element) => {
-        const style = getComputedStyle(element);
-        return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0 || style.boxShadow !== "none";
-      };
-      return {
-        name: `${one.tagName.toLowerCase()} "${(one.getAttribute("aria-label") ?? one.textContent ?? "").trim().slice(0, 40)}" ${one.getAttribute("href") ?? ""}`,
-        shown: box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight,
-        marked: look(one) || Boolean(one.closest("label") && look(one.closest("label"))) || one.matches(":focus-visible"),
-      };
-    });
+    let here = await look();
+    // A browser may scroll a moment after the key.
+    for (let waited = 0; here && !here.shown && waited < 10; waited++) {
+      await page.waitForTimeout(100);
+      here = await look();
+    }
     if (!here) break;
     if (seen.has(here.name) && here.name.includes("Skip to content")) break;
     seen.add(here.name);
