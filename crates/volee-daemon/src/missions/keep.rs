@@ -337,6 +337,37 @@ pub(crate) struct Keeper {
     pub(crate) unseen: std::sync::Mutex<Unseen>,
 }
 
+/// The actions of `mission` that are not done and that two agents may do: each with the
+/// launch that runs for it, and the one that has it. The first was believed lost and came
+/// after all. Not one that has another action of the mission since.
+fn twice<'a>(
+    snapshot: &Snapshot,
+    mission: &'a LaunchRecord,
+    launches: &'a [LaunchRecord],
+) -> Vec<(&'a Action, &'a LaunchRecord, &'a LaunchRecord)> {
+    let actions = &mission.actions;
+    let has_one = |l: &LaunchRecord| actions.iter().any(|a| a.agent.as_ref() == Some(&l.id));
+    let is_there = |l: &LaunchRecord| {
+        let agent = next::agent_of(snapshot, l);
+        agent.is_some_and(|a| a.alive && a.preparation.is_none() && a.ended.is_none())
+    };
+    let both = |late: &'a LaunchRecord| {
+        let is_its = |a: &&Action| late.action == Some(a.id) && a.state != Step::Done;
+        let action = actions.iter().find(is_its)?;
+        let has = action.agent.as_ref()?;
+        let has = launches
+            .iter()
+            .find(|l| l.id == *has && l.done_at.is_none())?;
+        Some((action, late, has))
+    };
+    launches
+        .iter()
+        .filter(|l| l.kind == Place::Worker && l.mission == mission.mission)
+        .filter(|l| l.done_at.is_none() && !has_one(l) && is_there(l))
+        .filter_map(both)
+        .collect()
+}
+
 /// The agents that have to get an action and that volee does not see, by mission and
 /// action, and since when.
 pub(crate) type Unseen = HashMap<(String, u32), i64>;
@@ -468,6 +499,9 @@ impl Keeper {
                 }
                 changed |= self.meet(&snapshot, mission, &launches, id, &need, now)?;
             }
+            if !closing {
+                changed |= self.say_twice(&snapshot, mission, &launches, now)?;
+            }
         }
         *before = unseen;
         Ok(changed)
@@ -495,6 +529,41 @@ impl Keeper {
             nonce: String::new(),
             at: now,
         })
+    }
+
+    /// Says once, to who is above and in the Journal, that two agents may do one action.
+    /// None is stopped: only who reads it knows which one is to go on.
+    fn say_twice(
+        &self,
+        snapshot: &Snapshot,
+        mission: &LaunchRecord,
+        launches: &[LaunchRecord],
+        now: i64,
+    ) -> Result<bool, String> {
+        let mut changed = false;
+        for (action, late, has) in twice(snapshot, mission, launches) {
+            if action.also.contains(&late.id) {
+                continue;
+            }
+            let text = next::twice(mission, action, &late.name, &has.name);
+            if let Some(above) = who_is_told(mission) {
+                let key = format!("twice:{}:{}", late.id, letter_key(&mission.id, action));
+                self.leave(snapshot, above, (key, VOLEE), text.clone(), now)?;
+            }
+            let written = self.store.rewrite(&mission.id, |record| {
+                let mut actions = record.actions.iter_mut();
+                if let Some(action) = actions.find(|a| a.id == action.id) {
+                    action.also.push(late.id.clone());
+                }
+            })?;
+            if written {
+                let of = mission.mission.as_deref().unwrap_or(&mission.name);
+                let said = text.strip_prefix("From volee: ").unwrap_or(&text);
+                self.post.note_action(of, said);
+            }
+            changed |= written;
+        }
+        Ok(changed)
     }
 
     /// Chooses who does `action` again, and says so to who started it and in the
@@ -1380,6 +1449,52 @@ mod tests {
         let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
         assert!(all.len() < 2, "{all:?}");
         all.pop().map(|(_, need)| need)
+    }
+
+    /// It came once its action was another agent's: both may do it, and only that is said.
+    #[test]
+    fn an_agent_that_runs_for_an_action_another_has_is_found() {
+        let late = LaunchRecord {
+            id: "late".to_owned(),
+            name: "late".to_owned(),
+            session_id: Some("late".to_owned()),
+            action: Some(1),
+            ..launch()
+        };
+        let agents = |alive: bool| Snapshot {
+            agents: vec![UiAgent {
+                session_id: "late".to_owned(),
+                alive,
+                state: Some(AgentState::Working),
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        let has = |id: u32, agent: &str, state: Step| Action {
+            id,
+            agent: Some(agent.to_owned()),
+            state,
+            ..Action::default()
+        };
+        let found = |alive: bool, actions: Vec<Action>| {
+            let launches = [launch(), late.clone()];
+            let m = mission(actions, true);
+            let found = twice(&agents(alive), &m, &launches);
+            let names = |(a, late, has): &(&Action, &LaunchRecord, &LaunchRecord)| {
+                (a.id, late.id.clone(), has.id.clone())
+            };
+            found.iter().map(names).collect::<Vec<_>>()
+        };
+        let both = [(1, "late".to_owned(), "l".to_owned())];
+        for state in [Step::Next, Step::Doing] {
+            assert_eq!(found(true, vec![has(1, "l", state)]), both);
+        }
+        assert_eq!(found(false, vec![has(1, "l", Step::Doing)]), []);
+        assert_eq!(found(true, vec![has(1, "l", Step::Done)]), []);
+        assert_eq!(found(true, vec![has(1, "late", Step::Doing)]), []);
+        // It went on to something else.
+        let others = vec![has(1, "l", Step::Doing), has(2, "late", Step::Doing)];
+        assert_eq!(found(true, others), []);
     }
 
     /// The same, by the card that stands for the agent. Another of its name runs,

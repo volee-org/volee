@@ -39,8 +39,8 @@ use volee_proto::prepare::{
 };
 use volee_proto::questions::{AskFeedback, FeedbackParams, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::{
-    CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
-    RecordsCloseMission, RecordsEnding, RecordsPut,
+    CloseMissionParams, CloseParams, EndingParams, FailedParams, LaunchRecord, LaunchStarts,
+    RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
 use volee_proto::trees::{
@@ -622,11 +622,7 @@ async fn an_agent_reached_through_a_link_is_where_git_says() {
 async fn a_launch_that_never_came_leaves_nothing() {
     let world = start().await;
     let before = world.branches();
-    let close = |id: &str| {
-        world
-            .client
-            .call::<RecordsClose>(CloseParams { id: id.to_owned() })
-    };
+    let close = |id: &str| world.client.call::<RecordsClose>(FailedParams::of(id));
     world.seat(world.worker("cart")).await.unwrap();
     assert!(world.branches().contains("mission/cart"));
     close("cart").await.unwrap();
@@ -3624,6 +3620,130 @@ async fn waits_for_somebody(world: &World) {
     assert!(action.started_by.is_some(), "still asked for: {card:?}");
 }
 
+/// The client of the launch `id` says that it could not start its agent.
+async fn fails_to_start(world: &World, id: &str, may_come: Option<bool>) {
+    let params = FailedParams {
+        id: id.to_owned(),
+        may_come,
+    };
+    world.client.call::<RecordsClose>(params).await.unwrap();
+}
+
+/// A new agent, the launch `id`, has its place and the action 2 of "cart", under "boss".
+/// Its client is about to start it. Its folder.
+async fn about_to_start(world: &World, id: &str) -> PathBuf {
+    let boss = world.lead("boss").await;
+    {
+        let _by = common::run_by(boss);
+        let pid = common::a_process();
+        world.launched("cart", Some("boss"), pid).await;
+    }
+    assert!(world.act("cart", ask("More")).await.ok);
+    let agent = world.act("cart", at_once(2)).await.launch.unwrap();
+    let given = LaunchRecord {
+        id: id.to_owned(),
+        session_id: Some(id.to_owned()),
+        ..agent.record
+    };
+    let given = world.seat(given).await.unwrap();
+    world.starts(id).await.unwrap();
+    given.seat.unwrap().folder
+}
+
+/// The launch `id` has the action 2, nobody is told that it is lost, and no other agent
+/// is launched for it.
+async fn still_has_it(world: &World, id: &str) {
+    nobody_is_told(world).await;
+    let card = world.mission("cart", |_| true).await;
+    let action = of(&card, 2);
+    let has = (action.agent.as_deref(), action.missed.as_deref());
+    assert_eq!(has, (Some(id), None), "{card:?}");
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+}
+
+/// Claude Code was asked for a session and did not name it: nothing shows it yet, and it
+/// comes a little later.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_comes_after_its_client_gave_up_has_its_action() {
+    let world = start().await;
+    let folder = about_to_start(&world, "unnamed").await;
+    fails_to_start(&world, "unnamed", Some(true)).await;
+    still_has_it(&world, "unnamed").await;
+    let pid = common::a_process();
+    world.list("unnamed", &folder, AgentState::Working, pid);
+    world.came("unnamed", pid).await;
+    let doing = |m: &MissionCard| step(m, 2) == Some(Step::Doing);
+    let card = world.mission("cart", doing).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some("unnamed"), "{card:?}");
+}
+
+/// Its client cannot tell, and its program runs: it is no failure. Once it ended, it is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_whose_program_runs_is_not_taken_for_a_failure() {
+    let world = start().await;
+    about_to_start(&world, "runs-on").await;
+    let mut unseen = std::process::Command::new("sh")
+        // The shell waits by itself: a program it ran would outlive it.
+        .args(["-c", "read _; true", "claude", "--session-id", "runs-on"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    fails_to_start(&world, "runs-on", None).await;
+    still_has_it(&world, "runs-on").await;
+    drop(unseen.stdin.take());
+    unseen.wait().unwrap();
+    fails_to_start(&world, "runs-on", None).await;
+    let card = world.mission("cart", |m| of(m, 2).missed.is_some()).await;
+    assert_eq!(of(&card, 2).nobody_has_it(), Some(NEVER_CAME), "{card:?}");
+}
+
+/// Its client never started it: it is said at once, whatever runs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_that_never_left_is_a_failure_at_once() {
+    let world = start().await;
+    about_to_start(&world, "never-left").await;
+    fails_to_start(&world, "never-left", Some(false)).await;
+    let card = world.mission("cart", |m| of(m, 2).missed.is_some()).await;
+    assert_eq!(of(&card, 2).nobody_has_it(), Some(NEVER_CAME), "{card:?}");
+}
+
+/// Believed lost, it runs once its action is another agent's: volee stops neither, and
+/// who is above reads it once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_comes_once_another_has_its_action_is_said() {
+    let world = start().await;
+    seated_and_lost(&world, "after-all").await;
+    world.lead("boss").await;
+    let under = |record: &mut LaunchRecord| {
+        if record.kind == Place::Mission {
+            record.parent = Some("boss".to_owned());
+        }
+    };
+    world.rewrite(under).await;
+    let agent = world.act("cart", at_once(2)).await.launch.unwrap();
+    let second = world.follow(*agent, "b", common::a_process()).await;
+    let folder = second.unwrap().seat.unwrap().folder;
+    let has = |m: &MissionCard| of(m, 2).agent.as_deref() == Some("b");
+    world.mission("cart", has).await;
+    let pid = common::a_process();
+    world.list("after-all", &folder, AgentState::Working, pid);
+    world.came("after-all", pid).await;
+    let card = world.mission("cart", |m| !of(m, 2).also.is_empty()).await;
+    assert_eq!(of(&card, 2).also, ["after-all"], "{card:?}");
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    let letters = world.store.letters(Some("boss"), 50).unwrap();
+    let twice = letters
+        .iter()
+        .filter(|l| l.text.contains("may be done twice"));
+    let twice: Vec<_> = twice.collect();
+    assert_eq!(twice.len(), 1, "{letters:#?}");
+    for name in ["\"after-all\"", "\"b\" has it now"] {
+        assert!(twice[0].text.contains(name), "{}", twice[0].text);
+    }
+    assert!(has(&world.mission("cart", |_| true).await));
+}
+
 /// Its client says at once that it could not start it: what was asked stays asked, who is
 /// above reads it once, also when the daemon dies before it wrote that it said it, and
 /// whoever cannot wait gets another new agent though one is free.
@@ -3645,10 +3765,7 @@ async fn a_launch_that_fails_at_once_keeps_its_request() {
     };
     world.seat(fails).await.unwrap();
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
-    let failed = CloseParams {
-        id: "fails".to_owned(),
-    };
-    world.client.call::<RecordsClose>(failed).await.unwrap();
+    fails_to_start(&world, "fails", None).await;
     waits_for_somebody(&world).await;
     let first = told_again(&world, 1).await;
     let both = [
@@ -4022,10 +4139,7 @@ async fn one_that_comes_once_its_action_is_given_again_is_not_started() {
         why.contains("action 2 of the mission cart is cart's now"),
         "{why}"
     );
-    let params = CloseParams {
-        id: "given-away".to_owned(),
-    };
-    world.client.call::<RecordsClose>(params).await.unwrap();
+    fails_to_start(&world, "given-away", None).await;
     // What it leaves takes nothing from the one that has the action.
     let card = world.mission("cart", |_| true).await;
     assert!(has(&card), "{card:?}");
