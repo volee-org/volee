@@ -3650,6 +3650,40 @@ async fn seated_and_lost(world: &World, id: &str) {
     world.mission("cart", |m| of(m, 2).missed.is_some()).await;
 }
 
+/// Believed lost, it asks to start: from then on nobody else gets its action, however it
+/// is asked. Nothing is given while it runs unseen, on a question of its terminal.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_is_not_given_again_while_its_agent_may_come() {
+    let world = start().await;
+    seated_and_lost(&world, "may-come").await;
+    let mut unseen = std::process::Command::new("sh")
+        // The shell waits by itself: a program it ran would outlive it.
+        .args(["-c", "read _; true", "claude", "--session-id", "may-come"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let runs = [
+        world.act("cart", begin(2)).await,
+        world.act("cart", at_once(2)).await,
+    ];
+    unseen.kill().unwrap();
+    unseen.wait().unwrap();
+    for said in runs {
+        assert!(!said.ok && said.launch.is_none(), "{said:?}");
+        let why = "action 2 is not given again: may-come runs (pid ";
+        assert!(said.message.starts_with(why), "{said:?}");
+    }
+    world.starts("may-come").await.unwrap();
+    let card = world.mission("cart", |m| of(m, 2).missed.is_none()).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some("may-come"), "{card:?}");
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+    assert!(
+        again.message.contains("it is on its way to may-come"),
+        "{again:?}"
+    );
+}
+
 /// Its action was given to the agent that is free, and it asks to start at last.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn one_that_comes_once_its_action_is_given_again_is_not_started() {

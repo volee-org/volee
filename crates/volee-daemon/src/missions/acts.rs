@@ -6,6 +6,7 @@ use std::sync::{Arc, PoisonError};
 
 use volee_core::state::AgentState;
 use volee_git::GitCli;
+use volee_proto::prepare::Preparation;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::waits::{Unanswered, unanswered};
@@ -15,6 +16,7 @@ use volee_proto::work::{
 use volee_store::NewJournalEntry;
 
 use super::next::{self, Who};
+use super::under_way::{Launches, is_seen, preparations};
 use super::{add, asker, closed_list, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
@@ -94,6 +96,7 @@ pub(super) struct Here<'a> {
     pub(super) by: Asker,
     pub(super) launches: &'a [LaunchRecord],
     pub(super) store: &'a LaunchStore,
+    pub(super) preparations: &'a [Preparation],
     pub(super) now: i64,
 }
 
@@ -131,6 +134,7 @@ pub(super) async fn alone(
 ) -> Result<Answer, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, says).await;
     let store = crate::ui::launch_store(shared)?;
+    let preparations = preparations(shared);
     let did = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
@@ -145,6 +149,7 @@ pub(super) async fn alone(
             caller: &caller,
             launches: &launches,
             store: &store,
+            preparations: &preparations,
             now,
             by: by.clone(),
         });
@@ -591,6 +596,30 @@ pub(super) fn name(
     }
 }
 
+/// Why `action`, which the agent it was launched for did not get, is not given again:
+/// that agent came, runs, or may still come, and two would do it (ADR 0061).
+fn still_comes(here: &Here, action: &Action) -> Result<(), String> {
+    let its = |l: &&LaunchRecord| {
+        action.agent.as_ref() == Some(&l.id) && l.action == Some(action.id) && l.done_at.is_none()
+    };
+    let Some(launch) = here.launches.iter().find(its) else {
+        return Ok(());
+    };
+    let (id, name) = (action.id, &launch.name);
+    if is_seen(here.snapshot, launch) {
+        return Err(format!("action {id} started already: {name} is there"));
+    }
+    let all = Launches {
+        store: here.store,
+        snapshot: here.snapshot,
+        preparations: here.preparations,
+    };
+    let why = all.why(launch)?;
+    why.map_or(Ok(()), |why| {
+        Err(format!("action {id} is not given again: {name} {why}"))
+    })
+}
+
 fn start(
     here: &Here,
     mission: &LaunchRecord,
@@ -613,7 +642,7 @@ fn start(
                  in two minutes, start it again"
             ));
         }
-        Step::Next => {}
+        Step::Next => still_comes(here, action)?,
         Step::Doing => return Err(format!("action {id} started already")),
         Step::Done => return Err(format!("action {id} is done already")),
     }
