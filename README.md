@@ -19,10 +19,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tree-dark.png">
-  <img alt="volee: the tree of agents. Two wait for an answer, one has finished, the others work." src="assets/readme/tree-light.png" width="994">
+  <img alt="volee: a tree of agents, each on a card. One asks for a permission, in red. One has finished, in green. The others work. The top line says that two wait for you, and since when." src="assets/readme/tree-light.png" width="990">
 </picture>
 
-<sub>The screen, drawn by the demo of the site: its agents are invented, and a model is named by its size.</sub>
+<sub><code>volee demo</code>, in a terminal. Its agents are invented.</sub>
 
 One coding agent is easy to follow. With four, in three projects, you go from terminal to
 terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do
