@@ -500,7 +500,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         put(buffer, x, y, end.saturating_sub(x), note, fg(theme::YELLOW));
         return;
     }
-    if let Some((words, style)) = crate::popup::foot(app) {
+    if let Some((words, style)) = crate::popup::sentence(app) {
         put(buffer, x, y, end.saturating_sub(x), &words, style);
         return;
     }
