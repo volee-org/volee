@@ -23,7 +23,10 @@ A lead, a coordinator and a worker are agents with a [role](roles.md). A mission
 | Push the branch, open a pull request | The agent. volee never pushes | You |
 | Merge into your main branch | volee, or your code host when volee asks it | You, a lead, or your automatic merging rules if you turned them on |
 | Remove a copy of the project | volee | You, a lead, or the coordinator of a mission |
-| Delete a branch | volee, on your machine only | Nobody asks for it alone. It goes in [three cases](../reference/promises.md#deleting-a-branch): its mission is closed and its work merged, its worker left after delivering everything, or its agent never started |
+| Delete a branch | volee, on your machine only | Nobody asks for it alone. It goes in three cases, below |
+
+**A branch goes** when its mission is closed and its work merged, when its worker left after delivering everything, or when its
+agent never started. [In detail](../reference/promises.md#deleting-a-branch)
 
 **A lead and a coordinator are agents, so AIs.** They can ask for an act. volee does it, checks more than it does for
 you, and can refuse:

@@ -23,7 +23,10 @@ Un lead, un coordinateur et un worker sont des agents qui ont un [rôle](roles.m
 | Pousser la branche, ouvrir une pull request | L'agent. volee ne pousse jamais rien | Vous |
 | Fusionner dans votre branche principale | volee, ou votre hébergeur de code quand volee le lui demande | Vous, un lead, ou vos règles de fusion automatique si vous les avez activées |
 | Supprimer une copie du projet | volee | Vous, un lead, ou le coordinateur d'une mission |
-| Supprimer une branche | volee, sur votre machine seulement | Personne ne le demande à part. Elle disparaît dans [trois cas](../reference/promises.md#supprimer-une-branche) : la mission est close et son travail fusionné, le worker est parti après avoir tout livré, ou l'agent n'a jamais démarré |
+| Supprimer une branche | volee, sur votre machine seulement | Personne ne le demande à part. Elle disparaît dans trois cas, ci-dessous |
+
+**Une branche disparaît** quand sa mission est close et son travail fusionné, quand son worker est parti après avoir tout livré, ou
+quand son agent n'a jamais démarré. [En détail](../reference/promises.md#supprimer-une-branche)
 
 **Un lead et un coordinateur sont des agents, donc des IA.** Ils peuvent demander un geste. C'est volee qui le
 fait, avec plus de contrôles que pour vous, et il peut refuser :

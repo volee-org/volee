@@ -19,7 +19,7 @@ what the others miss.
 Each tries one thing, in a moment: a rule, a key, a screen, a merge that must be refused. The agents and
 GitHub are played by stand-ins, and git is the real one, in folders made for the test. No test uses the network, nor an account.
 
-They run by themselves on GitHub, on each change proposed. **Without them, the change does not go in.**
+They run by themselves on GitHub, on each change proposed. **If they fail, the change does not go in.**
 
 *Why they are not enough:* a stand-in only does what we thought of. The real agent may do something else.
 
