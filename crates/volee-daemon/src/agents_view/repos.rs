@@ -13,8 +13,10 @@
 //! - A folder that is silent while the others answer is asked by itself, beside them. So
 //!   a repository has two git commands at most, and one that hangs is never asked twice.
 //! - Slow is not silent. A question is asked once for a listing, and a repository that took
-//!   longer than [`GIVES_UP`] to read is left alone for as long as it took: its numbers are
-//!   older, and git does not run there all the time.
+//!   longer than [`GIVES_UP`] to read is left alone for as long as it took, [`LAST_RETRY`]
+//!   at most: its numbers are older, and git does not run there all the time. Only what was
+//!   just read rests: what was not is asked. An agent that comes to rest, or delivers, has
+//!   its folder read at once.
 //! - An act waits for one answer asked after it ([`Call`]), not for a moment when git does
 //!   nothing: its questions are asked next, whatever the run or the rest of the repository.
 
@@ -65,6 +67,8 @@ struct For {
     /// One of them ended: whether its work landed is looked for too.
     ended: bool,
     sessions: Vec<String>,
+    /// The listing the last of them came to rest in, 0 when none did.
+    rested: u64,
 }
 
 type Asks = Vec<(Question, For)>;
@@ -84,6 +88,16 @@ impl Wanted {
         let whom = &mut asks[at].1;
         whom.ended |= ended;
         whom.sessions.push(session.to_owned());
+    }
+
+    /// Notes the listing in which each of these sessions came to rest: what they did is
+    /// read at once.
+    pub(super) fn rested(&mut self, sessions: &HashMap<&str, u64>) {
+        for (_, whom) in self.0.values_mut().flatten() {
+            let its = whom.sessions.iter();
+            let its = its.filter_map(|session| sessions.get(session.as_str()));
+            whom.rested = its.copied().max().unwrap_or_default();
+        }
     }
 
     /// The folders git has not `said` a thing of since those it is asked for moved, though
@@ -214,8 +228,10 @@ struct Run {
     /// When that question was asked, and after which listing.
     from: Instant,
     of: u64,
-    /// Whether an act waits for its answer.
+    /// Whether an act waits for its answer, or somebody who came to rest.
     urged: bool,
+    /// Whether one was asked that nobody waited for.
+    routine: bool,
     /// What the last reading knew, for the questions to come.
     bases: Arc<Bases>,
     count: u64,
@@ -224,6 +240,10 @@ struct Run {
 }
 
 impl Run {
+    fn has(&self, question: &Question) -> bool {
+        self.asks.iter().any(|(one, _)| one == question)
+    }
+
     /// Has `question` asked next, unless what is asked now is it, for `call` already. Says
     /// whether it is still to be asked.
     fn hurry(&mut self, question: &Question, call: Call) -> bool {
@@ -257,15 +277,34 @@ struct Retry {
     failure: Failure,
 }
 
+/// A slow repository is left alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Rest {
+    /// What was asked since then rests.
+    since: Instant,
+    until: Instant,
+}
+
+impl Rest {
+    /// The rest after a run that `started` and is over `now`, as long as it took. One that
+    /// asked what did not rest goes on with the rest `before` it: all of it rests together.
+    fn after(started: Instant, now: Instant, before: Option<Self>) -> Self {
+        let before = before.filter(|rest| rest.until > now);
+        let since = before.map_or(started, |rest| rest.since);
+        let until = now + (now - since).min(LAST_RETRY);
+        Self { since, until }
+    }
+}
+
 #[derive(Default)]
 struct Repo {
     cache: Arc<Mutex<Cache>>,
     /// What the last reading asked here.
     asks: Vec<Question>,
-    /// What an act waits for: asked first, and even while the repository rests.
+    /// What an act waits for, or somebody who came to rest: asked first, and even while the
+    /// repository rests.
     urged: HashSet<Question>,
-    /// Until when a slow one is left alone.
-    rests: Option<Instant>,
+    rests: Option<Rest>,
     answers: HashMap<Question, Answer>,
     /// Since when each question gets no answer.
     since: HashMap<Question, i64>,
@@ -310,6 +349,34 @@ impl Repo {
                 said: Err(retry.failure.clone()),
             })
         })
+    }
+
+    /// Whether `question` is to be asked after the listing `count`.
+    fn is_due(&self, question: &Question, count: u64, now: Instant) -> bool {
+        let Some(answer) = self.answers.get(question) else {
+            return true;
+        };
+        let rest = self.rests.filter(|rest| rest.until > now);
+        let rests = rest.is_some_and(|rest| answer.asked >= rest.since);
+        self.urged.contains(question) || answer.of < count && !rests
+    }
+
+    /// Has the folder of whoever came to rest since it was read asked first.
+    fn hurry_for(&mut self, asks: &Asks) {
+        for (question, whom) in asks {
+            let Some(answer) = self.answers.get(question) else {
+                continue;
+            };
+            let call = Call {
+                at: answer.asked,
+                listed: whom.rested,
+            };
+            if answer.of < whom.rested
+                && (self.run.as_mut()).is_none_or(|run| run.hurry(question, call))
+            {
+                self.urged.insert(question.clone());
+            }
+        }
     }
 
     /// The questions about `folder`. Where nobody works, any one of the repository tells
@@ -540,20 +607,30 @@ impl Repos {
             }
             let its: Vec<Question> = its.into_iter().cloned().collect();
             for question in its {
-                let (retry, run) = match repo.apart.get_mut(&question) {
-                    Some(retry) => (Some(retry), &mut repo.beside),
-                    None => (repo.silent.as_mut(), &mut repo.run),
+                let (retry, run, alone) = match repo.apart.get_mut(&question) {
+                    Some(retry) => (Some(retry), &mut repo.beside, true),
+                    None => (repo.silent.as_mut(), &mut repo.run, false),
                 };
                 if let Some(retry) = retry {
                     retry.at = retry.at.min(now);
                 }
-                more |= run.is_none();
+                // The next reading has it asked by the run under way.
+                more |= run.as_ref().is_none_or(|run| !alone && !run.has(&question));
                 if run.as_mut().is_none_or(|run| run.hurry(&question, call)) {
                     repo.urged.insert(question);
                 }
             }
         }
         more
+    }
+
+    /// Has `folder` read at once by the next reading: its work moved.
+    pub(super) fn hasten(&self, folder: &Path) {
+        let call = Call {
+            at: Instant::now(),
+            listed: 0,
+        };
+        self.urge(&[folder.to_owned()], call, &HashMap::new());
     }
 
     /// Whether a reading that has `said` this knows of `folders` what an act made at `call`
@@ -594,7 +671,7 @@ enum Kind {
 impl Reading {
     /// Starts what was silent and may be asked again. Gives back what there is to ask a
     /// repository that answers and has no run: what has no answer for this listing, unless
-    /// it rests, and what an act waits for.
+    /// it rests, and what somebody waits for. A run under way takes what it does not have.
     fn start_silent(&self, root: &Path, repo: &mut Repo, asks: &Asks) -> Option<Asks> {
         let now = Instant::now();
         for run in repo.run.iter_mut().chain(&mut repo.beside) {
@@ -616,26 +693,34 @@ impl Reading {
                 self.start(root, repo, vec![next], Kind::Beside);
             }
         }
-        if asks.is_empty() || repo.run.is_some() {
-            return None;
-        }
-        let urged = |question: &Question| repo.urged.contains(question);
-        if let Some(retry) = &repo.silent {
-            if retry.at <= now {
+        repo.hurry_for(&asks);
+        if repo.run.is_none()
+            && let Some(retry) = &repo.silent
+        {
+            if retry.at <= now && !asks.is_empty() {
                 // Another one may answer.
+                let urged = |question: &Question| repo.urged.contains(question);
                 asks.sort_by_key(|(question, _)| (*question == retry.question, !urged(question)));
                 self.start(root, repo, asks, Kind::Again);
             }
             return None;
         }
-        let rests = repo.rests.is_some_and(|until| until > now);
-        let old = |question: &Question| {
-            repo.answers
-                .get(question)
-                .is_none_or(|it| it.of < self.count)
-        };
-        asks.retain(|(question, _)| urged(question) || !rests && old(question));
-        asks.sort_by_key(|(question, _)| !urged(question));
+        asks.retain(|(question, _)| repo.is_due(question, self.count, now));
+        asks.sort_by_key(|(question, _)| !repo.urged.contains(question));
+        if let Some(run) = &mut repo.run {
+            for ask in asks {
+                if run.has(&ask.0) {
+                    continue;
+                }
+                let at = if repo.urged.contains(&ask.0) {
+                    run.at + 1
+                } else {
+                    run.asks.len()
+                };
+                run.asks.insert(at, ask);
+            }
+            return None;
+        }
         (!asks.is_empty()).then_some(asks)
     }
 
@@ -649,6 +734,7 @@ impl Reading {
             of: self.count,
             at: 0,
             urged: false,
+            routine: false,
             bases: Arc::clone(&self.bases),
             count: self.count,
             awaited: kind == Kind::Awaited,
@@ -756,6 +842,7 @@ impl Job {
         // An act may have come before the first one was asked.
         let urged = urged || run.at == at && run.urged;
         run.at = at;
+        run.routine |= !urged;
         run.asked = Asked::new(question.folder(), false);
         (run.from, run.of, run.urged) = (Instant::now(), run.count, urged);
         Some((question, whom, Arc::clone(&run.bases)))
@@ -825,7 +912,7 @@ impl Job {
         };
         let wait = before.map_or(FIRST_RETRY, |retry| (retry.wait * 2).min(LAST_RETRY));
         // At least as long as it took, here too.
-        let wait = wait.max(self.started.elapsed());
+        let wait = wait.max(self.started.elapsed().min(LAST_RETRY));
         let retry = Retry {
             question: question.clone(),
             at: Instant::now() + wait,
@@ -852,11 +939,16 @@ impl Job {
         let mut state = lock(state);
         let mut awaited = false;
         if let Some(repo) = state.get_mut(&self.root) {
-            awaited = self.slot(repo).take().is_some_and(|run| run.awaited);
-            let took = self.started.elapsed();
-            // After a silence, only what was silent is left alone.
-            if ran == Ok(true) && self.kind != Kind::Beside && took > self.repos.gives_up {
-                repo.rests = Some(Instant::now() + took);
+            let run = self.slot(repo).take();
+            awaited = run.as_ref().is_some_and(|run| run.awaited);
+            // After a silence, only what was silent is left alone. What somebody waited for
+            // holds back nobody else.
+            if ran == Ok(true)
+                && self.kind != Kind::Beside
+                && self.started.elapsed() > self.repos.gives_up
+                && run.is_some_and(|run| run.routine)
+            {
+                repo.rests = Some(Rest::after(self.started, Instant::now(), repo.rests));
             }
             if let Err(why) = ran {
                 repo.broke = Some(why);
@@ -955,11 +1047,22 @@ mod tests {
         }
 
         fn read(&self, folders: &[PathBuf], count: u64) -> HashMap<Question, Answer> {
+            self.read_for(folders, count, &HashMap::new())
+        }
+
+        /// The same, these sessions having come to rest in these listings.
+        fn read_for(
+            &self,
+            folders: &[PathBuf],
+            count: u64,
+            rested: &HashMap<&str, u64>,
+        ) -> HashMap<Question, Answer> {
             let mut wanted = Wanted::default();
             for folder in folders {
                 let whose = folder.file_name().unwrap().to_str().unwrap();
                 wanted.add(Question::Work(folder.clone()), whose, false);
             }
+            wanted.rested(rested);
             let bases = Arc::default();
             let found = self.repos.read(&self.sources, &bases, &wanted, count);
             self.repos.keep(&wanted);
@@ -1146,6 +1249,109 @@ mod tests {
         assert!(busy * 10 < looked * 7, "git ran {busy} times of {looked}");
         // An act does not wait for the end of the rest.
         bench.settle(&shop, &shop, count);
+    }
+
+    #[test]
+    fn a_rest_has_an_end_and_goes_on_for_all() {
+        let started = Instant::now();
+        let after = |seconds: u64| started + Duration::from_secs(seconds);
+        let first = Rest::after(started, after(3), None);
+        assert_eq!((first.since, first.until), (started, after(6)));
+        let next = Rest::after(after(4), after(5), Some(first));
+        assert_eq!((next.since, next.until), (started, after(10)));
+        let later = Rest::after(after(20), after(24), Some(next));
+        assert_eq!((later.since, later.until), (after(20), after(28)));
+        let long = Rest::after(started, after(600), None);
+        assert_eq!(long.until, after(660));
+    }
+
+    /// The repository rests: whoever ends their turn or delivers does not wait for it.
+    #[test]
+    fn the_folder_of_one_who_comes_to_rest_is_read_at_once() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = [bench.repo("shop")];
+        bench.slow("shop", "1.5");
+        bench.read(&shop, 1);
+        Bench::until("it rests", || !bench.runs(&shop[0]));
+        bench.read(&shop, 2);
+        assert!(!bench.runs(&shop[0]), "nobody did anything");
+        let rested = HashMap::from([("shop", 3)]);
+        bench.read_for(&shop, 3, &rested);
+        assert!(bench.runs(&shop[0]));
+        Bench::until("it is read", || !bench.runs(&shop[0]));
+        let found = bench.read_for(&shop, 3, &rested);
+        assert_eq!(of(&found, &shop[0]), Some(Ok(3)));
+        assert!(!bench.runs(&shop[0]), "once");
+
+        bench.repos.hasten(&shop[0]);
+        bench.read_for(&shop, 4, &rested);
+        assert!(bench.runs(&shop[0]), "somebody delivered there");
+    }
+
+    #[test]
+    fn an_act_prolongs_the_rest_of_nobody() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = bench.repo("shop");
+        let folders = [shop.clone(), bench.worktree(&shop, "own")];
+        for name in ["shop", "own"] {
+            bench.slow(name, "0.5");
+        }
+        bench.read(&folders, 1);
+        Bench::until("it rests", || !bench.runs(&shop));
+        let rests = || lock(&bench.repos.state)[&root_of(&shop)].rests;
+        let before = rests();
+        assert!(before.is_some());
+        bench.settle(&folders, &folders[1..], 1);
+        Bench::until("the run is over", || !bench.runs(&shop));
+        assert_eq!(rests(), before);
+    }
+
+    /// Fifteen folders, none of them slow: together they take longer than a reading waits.
+    /// What a worker without a card left is asked after them, in a call of its own.
+    #[test]
+    fn what_a_worker_left_is_asked_where_a_repository_rests() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = bench.repo("shop");
+        let mut folders = Vec::new();
+        for at in 0..15 {
+            let name = format!("w{at}");
+            folders.push(bench.worktree(&shop, &name));
+            bench.slow(&name, "0.05");
+        }
+        let own = bench.worktree(&shop, "own");
+        let question = Question::Left(own.clone(), "main".to_owned());
+        let read = |count: u64| {
+            let mut wanted = Wanted::default();
+            for folder in &folders {
+                wanted.add(Question::Work(folder.clone()), "one", false);
+            }
+            let bases = Arc::default();
+            let read = |wanted: &Wanted| {
+                let found = bench.repos.read(&bench.sources, &bases, wanted, count);
+                found.unwrap()
+            };
+            read(&wanted);
+            let mut left = Wanted::default();
+            left.add(question.clone(), "lead", false);
+            let said = read(&left).remove(&question);
+            wanted.extend(left);
+            bench.repos.keep(&wanted);
+            match said?.said {
+                Ok(Said::Left(left)) => Some(left),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(read(1), Some(false), "nothing is left");
+        let rests = lock(&bench.repos.state)[&root_of(&shop)].rests;
+        assert!(rests.is_some(), "it is slow as a whole");
+        std::fs::write(own.join("more.rs"), "pub fn more() {}\n").unwrap();
+        super::super::tests::git(&own, &["add", "more.rs"]);
+        super::super::tests::git(&own, &["commit", "-q", "-m", "more"]);
+        let mut count = 1;
+        Bench::until("a commit is left", || {
+            count += 1;
+            read(count) == Some(true)
+        });
     }
 
     #[test]

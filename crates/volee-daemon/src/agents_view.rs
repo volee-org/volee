@@ -439,6 +439,12 @@ impl Agents {
         self.nudge.notify_one();
     }
 
+    /// Has `folder` read as soon as it can: somebody delivered there.
+    pub(crate) fn hasten(&self, folder: &Path) {
+        self.repos.hasten(folder);
+        self.nudge();
+    }
+
     /// The last reading, if there is one, without waiting for a reading in
     /// progress.
     pub(crate) fn peek(&self) -> Option<AgentsView> {
@@ -1023,6 +1029,7 @@ fn read_cards(
     let mut sessions = listed(listing, sources, &bases);
     sessions.extend(ended(listing, sources, memory));
     let mut wanted = wanted(&sessions, sources, &bases);
+    wanted.rested(&rested(&sessions, &memory.answers.moved));
     memory.answers.all = repos.read(sources, &bases, &wanted, count)?;
     let mut cards: Vec<AgentCard> = sessions
         .iter()
@@ -1063,6 +1070,19 @@ fn wanted(sessions: &[ListedSession], sources: &Sources, bases: &Bases) -> Wante
         }
     }
     wanted
+}
+
+/// The sessions that do nothing now, and the listing each last moved in.
+fn rested<'a>(
+    sessions: &'a [ListedSession],
+    moved: &HashMap<String, u64>,
+) -> HashMap<&'a str, u64> {
+    let at_rest = sessions.iter().filter(|session| !busy(&session.state));
+    let since = at_rest.filter_map(|session| {
+        let id = session.key.id.as_str();
+        Some((id, *moved.get(id)?))
+    });
+    since.collect()
 }
 
 /// The folders of the workers git says no number of, though it did not fail: whether
@@ -2369,6 +2389,17 @@ mod tests {
         assert_eq!(read(2, 1), (true, true), "it moved, and did nothing");
         assert_eq!(read(3, 1), (true, true), "git is still at it");
         assert_eq!(read(4, 2), (false, false), "it did more");
+    }
+
+    #[test]
+    fn only_who_does_nothing_came_to_rest() {
+        let sessions = [
+            session("idle", AgentState::Idle, true),
+            session("works", AgentState::Working, true),
+            session("unknown", AgentState::Idle, true),
+        ];
+        let moved = HashMap::from([("idle".to_owned(), 3), ("works".to_owned(), 4)]);
+        assert_eq!(rested(&sessions, &moved), HashMap::from([("idle", 3)]));
     }
 
     /// An act on the work of a mission waits for git where its workers are too, and says

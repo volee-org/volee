@@ -82,8 +82,9 @@ relying on it first.
    that only read for it, the search for a proof that work landed included: nobody would be
    left to stop one that hangs. A merge goes to its end.
    What refuses a merge at once, and a dry run, wait for no turn; a merge is judged again once
-   it has its turn. One that was asked for while another one took the same commit says that it
-   is merged already.
+   it has its turn. One that was asked for while another one took the same branch at the same
+   commit says that it is merged already. The base is not compared: the Journal does not keep
+   it apart, and its line, which is shown, names it.
 10. **What git said last stays on the screen, with since when it is silent, and no act rests on
     it.** An agent whose repository was never read is said to be so. The state of an agent comes
     from Claude Code's listing and waits for no git. Work that was finished stays to be read
@@ -96,10 +97,15 @@ relying on it first.
     others of the repository. In a folder where nobody works, any answer of its repository
     asked after the call will do: what removes a worktree or sets work aside reads it by itself.
     When nobody acts, a question is asked once for a listing, and a repository that took more
-    than two seconds to read is left alone for at least as long as it took. So git does not run
-    there all the time, the others are not read more often for it, and its numbers are older. An
-    act does not wait for the end of that rest. One that was silent is left alone at least as
-    long as well.
+    than two seconds to read is left alone for as long as it took, one minute at most: that
+    limit wins over the length of the reading. So git does not run there all the time, the
+    others are not read more often for it, and its numbers are older. Only a reading nobody
+    waited for opens such a rest, and only what was just read rests: whether a worker delivered
+    is asked though the folders of the others rest. One that was silent is left alone at least
+    as long as well, with the same limit.
+    **Two things do not wait for the end of that rest**: an act, and an agent that ends its turn
+    or delivers. Its folder, or the one of its mission, is read at once, before the others: this
+    is what the person looks at.
 
 ### What the person reads
 

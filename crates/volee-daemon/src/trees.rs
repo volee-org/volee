@@ -1171,6 +1171,12 @@ pub(crate) async fn deliver(
         Ok(done) => done,
         Err(why) => return refused(why),
     };
+    // What the mission has now is not left to the next reading of a slow repository.
+    if let (Some(agents), Some(seat)) = (&shared.agents, &record.seat)
+        && !moved.tip.is_empty()
+    {
+        agents.hasten(&seat.mission_folder);
+    }
     if let (Some(path), Some((session, text))) = (asides_file(shared), moved.tell) {
         let at = now();
         blocking(move || {
