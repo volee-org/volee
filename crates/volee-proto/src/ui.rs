@@ -372,10 +372,15 @@ pub struct UiAgent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_tokens: Option<u64>,
     /// What it launched and that runs or just ended, oldest first: its
-    /// subagents, background commands, monitors and programs. The name on the
-    /// socket is the older one: a window older than the daemon reads it too.
+    /// subagents, background commands, monitors and programs. All that runs, the
+    /// failures it did not take up ([`Drone::stays`]) and the last [`ENDED`] that
+    /// ended. The name on the socket is the older one: a window older than the
+    /// daemon reads it too.
     #[serde(rename = "subagents")]
     pub drones: Vec<Drone>,
+    /// How many more ended that are not in `drones`. An older daemon sends them all.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more_ended: u32,
     /// The newest hook volee received from it is a stop: it ended its turn
     /// and nothing it did came after.
     #[serde(default)]
@@ -385,6 +390,10 @@ pub struct UiAgent {
     /// What it says the command in `doing` is for, in its own words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doing_for: Option<String>,
+    /// Its last [`CALLS`] tool calls in words, the oldest first, the one in `doing`
+    /// included. They stay once it rests. Empty from an older daemon.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub did: Vec<Did>,
     /// The last messages it sent to other agents, oldest first.
     #[serde(default)]
     pub sent: Vec<Sent>,
@@ -636,7 +645,54 @@ pub enum DroneSource {
     Program,
 }
 
-/// How a drone ended.
+/// How many ended drones of an agent are sent.
+pub const ENDED: usize = 5;
+
+/// How many tool calls of an agent are sent.
+pub const CALLS: usize = 5;
+
+/// Whether a number needs no place on the wire.
+#[allow(clippy::trivially_copy_pass_by_ref)] // The signature serde calls.
+fn is_zero(count: &u32) -> bool {
+    *count == 0
+}
+
+/// A tool call of an agent, in words.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Did {
+    /// When it began, in milliseconds since the Unix epoch.
+    pub at: i64,
+    /// What it does, on one line without control characters: what the agent said it is
+    /// for, else words of volee's own, such as `changes query.rs`. Never a command as
+    /// it was typed: that may hold a secret.
+    pub what: String,
+    /// It ended in an error. `false` proves nothing: it may run, or have ended in any
+    /// other way.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub failed: bool,
+    /// The exit code it failed with, when it is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<i32>,
+}
+
+/// How a drone ended, for whoever must not say more than what is known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum How {
+    /// It ended well, and something said so.
+    Done,
+    /// It ended in error.
+    Failed,
+    /// It was stopped before its end.
+    Stopped,
+    /// It is over, and nothing said how; or a newer daemon says it in a way this
+    /// client does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// How a drone ended. [`How`] says more; an interface of 0.30.0 or older reads only
+/// this one, and no value can be added here: it could not read the snapshot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DroneEnd {
@@ -699,13 +755,21 @@ impl MayBe {
 /// in the background, a monitor or a program that still runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Drone {
-    /// Claude Code's id for it, or the process id of a program.
+    /// Claude Code's id for it: the one of the task or of the subagent, that of the
+    /// tool call for a command in front; or the process id of a program. It is the same
+    /// for as long as the drone is listed.
     pub id: String,
     /// What it is called: a subagent's type such as `Explore`, `bash`,
     /// `monitor` or the program's name.
     pub kind: String,
-    /// What it was asked to do, or its command shortened, when known.
+    /// What it was asked to do, or its command shortened, when known. A command may
+    /// hold a secret: show `name` instead when there is one.
     pub task: Option<String>,
+    /// The name a person understands, on one line without control characters: what the
+    /// agent said it is for, else the program and its own argument, such as
+    /// `python3 import.py`. No path, no variable, no value. Absent from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// What it is.
     #[serde(default)]
     pub source: DroneSource,
@@ -720,6 +784,20 @@ pub struct Drone {
     /// How it ended, once it has.
     #[serde(default)]
     pub end: DroneEnd,
+    /// The same, said with care: set once it ended. Absent from an older daemon, whose
+    /// `Done` may mean that nobody knows: say then that it ended, not that it is done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub how: Option<How>,
+    /// Its exit code, when something said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<i32>,
+    /// It failed, and the agent neither launched anything nor ended its turn since: it
+    /// is shown among what runs. With `how` absent the daemon does not say it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stays: bool,
+    /// The agent waits for its end: a command that is not in the background.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub front: bool,
     /// Its last line, when volee can know it without reading a file Claude
     /// Code keeps for itself.
     #[serde(default)]
@@ -728,6 +806,10 @@ pub struct Drone {
     /// tells its process apart from what else runs. Never sent.
     #[serde(skip)]
     pub command: Option<String>,
+    /// The process of the shell a command in front runs in, for the daemon itself.
+    /// Never sent.
+    #[serde(skip)]
+    pub shell: Option<u32>,
 }
 
 /// What a held request asks.
@@ -812,5 +894,89 @@ mod tests {
         };
         let line = serde_json::to_string(&snapshot).unwrap();
         assert_eq!(serde_json::from_str::<Snapshot>(&line).unwrap(), snapshot);
+    }
+
+    /// What 0.30.0 reads of a drone. A value it does not know loses the snapshot.
+    #[derive(Debug, Deserialize)]
+    struct OldDrone {
+        id: String,
+        kind: String,
+        task: Option<String>,
+        source: DroneSource,
+        started_at: i64,
+        ended_at: Option<i64>,
+        end: DroneEnd,
+        last: Option<String>,
+    }
+
+    fn full() -> Drone {
+        Drone {
+            id: "toolu_1".into(),
+            kind: "bash".into(),
+            task: Some("cargo test --workspace".into()),
+            name: Some("cargo test".into()),
+            source: DroneSource::Command,
+            started_at: 1,
+            ended_at: Some(2),
+            end: DroneEnd::Failed,
+            how: Some(How::Failed),
+            code: Some(101),
+            stays: true,
+            front: true,
+            ..Drone::default()
+        }
+    }
+
+    #[test]
+    fn an_older_interface_reads_a_new_drone() {
+        for how in [How::Done, How::Failed, How::Stopped, How::Unknown] {
+            let drone = Drone {
+                how: Some(how),
+                ..full()
+            };
+            let line = serde_json::to_string(&drone).unwrap();
+            let old: OldDrone = serde_json::from_str(&line).unwrap();
+            assert_eq!((old.id.as_str(), old.kind.as_str()), ("toolu_1", "bash"));
+            assert_eq!(old.task.as_deref(), Some("cargo test --workspace"));
+            assert_eq!((old.started_at, old.ended_at), (1, Some(2)));
+            assert_eq!(
+                (old.source, old.end),
+                (DroneSource::Command, DroneEnd::Failed)
+            );
+            assert_eq!(old.last, None);
+        }
+    }
+
+    #[test]
+    fn a_new_interface_reads_an_older_daemon_and_one_newer_than_itself() {
+        let old = r#"{"id": "b1", "kind": "bash", "task": "make", "source": "command",
+            "started_at": 1, "ended_at": 2, "end": "done", "last": null}"#;
+        let drone: Drone = serde_json::from_str(old).unwrap();
+        assert_eq!((drone.name, drone.how, drone.code), (None, None, None));
+        assert!(!drone.stays && !drone.front);
+        let newer = old.replace(r#""last""#, r#""how": "evicted", "last""#);
+        let drone: Drone = serde_json::from_str(&newer).unwrap();
+        assert_eq!(drone.how, Some(How::Unknown));
+
+        let mut agent = serde_json::to_value(UiAgent::default()).unwrap();
+        for new in ["did", "more_ended"] {
+            assert!(agent.get(new).is_none(), "{new} takes no place when empty");
+        }
+        agent["did"] = serde_json::json!([{"at": 1, "what": "reads query.rs"}]);
+        let agent: UiAgent = serde_json::from_value(agent).unwrap();
+        assert_eq!(agent.did[0].what, "reads query.rs");
+        assert!(!agent.did[0].failed);
+        assert_eq!(agent.more_ended, 0);
+    }
+
+    #[test]
+    fn what_the_daemon_keeps_for_itself_is_never_sent() {
+        let drone = Drone {
+            command: Some("curl -H 'Authorization: Bearer secret'".into()),
+            shell: Some(4_242),
+            ..full()
+        };
+        let line = serde_json::to_string(&drone).unwrap();
+        assert!(!line.contains("secret") && !line.contains("4242"), "{line}");
     }
 }
