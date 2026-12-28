@@ -26,6 +26,7 @@ pub(crate) enum Act {
     Write,
     Again,
     Prepare,
+    Rename,
     CloseMission,
     SetAside,
     EndAgent,
@@ -62,6 +63,7 @@ impl Act {
             Self::Write => Do::Write,
             Self::Again => Do::Again,
             Self::Prepare => Do::Prepare,
+            Self::Rename => Do::Rename,
             Self::CloseMission => Do::CloseMission,
             Self::SetAside => Do::SetAside,
             Self::EndAgent => Do::EndAgent,
@@ -187,6 +189,12 @@ const AGENTS: &[Entry] = &[
         "prepare",
         "what runs in a new worktree first",
         Act::Prepare,
+    ),
+    go(
+        'n',
+        "name mission",
+        "another name; its branch keeps the old one",
+        Act::Rename,
     ),
     go(
         'c',

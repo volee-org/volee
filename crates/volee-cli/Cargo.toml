@@ -44,6 +44,7 @@ volee-store.workspace = true
 [dev-dependencies]
 rusqlite.workspace = true
 tempfile.workspace = true
+volee-live.workspace = true
 ulid.workspace = true
 
 [lints]

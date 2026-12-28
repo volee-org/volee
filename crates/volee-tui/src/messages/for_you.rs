@@ -684,7 +684,9 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     choices(item, width, room, &mut out);
     let reply = match (item.kind, item.card.is_some()) {
         (Kind::Permission, _) => Some("Deny, and say why in your own words"),
-        (Kind::Question | Kind::Lapsed, true) => Some("Answer in your own words"),
+        (Kind::Question | Kind::Lapsed, true) if item.takes_words() => {
+            Some("Answer in your own words")
+        }
         (Kind::ToRead | Kind::InWords { .. }, _) => Some("Write to it"),
         (Kind::Elsewhere | Kind::Failed, _) if item.takes_words() => {
             Some("Write there, in its conversation")
@@ -749,7 +751,7 @@ fn role_of(app: &App, item: &Item) -> (String, String) {
                 .mission
                 .as_ref()
                 .filter(|_| role != "mission")
-                .map(|name| format!(", mission {name}"))
+                .map(|name| format!(", mission {}", app.mission_called(name)))
                 .unwrap_or_default();
             (
                 role.to_owned(),

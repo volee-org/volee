@@ -195,7 +195,15 @@ def run(j):
     # ---- the person reads, merges and closes ---------------------------------------------
     ui.keys("/")
     ui.type(mission)
-    ui.keys("Enter", "o")
+    ui.keys("Enter")
+    # The last words of the coordinator may read as a wait: the person says that it is none.
+    if ui.sees("x It does not wait for me", timeout=3):
+        j.say("WAIT GUESSED: volee read a wait in the last words of the coordinator; x puts it aside")
+        ui.show("the wait volee guessed")
+        time.sleep(1)
+        ui.keys("x")
+        j.check("x puts the guessed wait aside", ui.lacks("It does not wait for me"), ui.screen()[:3000])
+    ui.keys("o")
     j.require("the finished work of the mission opens on its coordinator",
               ui.sees("COMMITS", "feat: first", timeout=30), ui.screen()[:3000])
     ui.show("the work of the mission")

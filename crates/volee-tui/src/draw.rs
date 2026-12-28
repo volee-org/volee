@@ -513,6 +513,19 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         let words = format!(" · {words}");
         x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
     }
+    // A right of the person's, which nothing proves that they gave (ADR 0066): said
+    // as long as it is on, with what takes it back: the key, or their own file.
+    if app.snapshot.lead_answers {
+        let row = volee_proto::settings::find(&app.snapshot.settings, "lead.answers");
+        let theirs = row.is_some_and(|r| r.source == volee_proto::settings::Source::ConfigLua);
+        let how = if theirs {
+            "in config.lua".to_owned()
+        } else {
+            format!("{} changes it", crate::gestures::SETTINGS.label())
+        };
+        let words = format!(" · the lead answers for you ({how})");
+        x = put(buffer, x, area.y, area.width, &words, fg(theme::PEACH));
+    }
     x
 }
 
@@ -714,7 +727,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 ));
                 for mission in closed.iter().filter(|_| unfolded) {
                     let day = mission.card.and_then(|m| m.closed_on.as_deref());
-                    let named = format!("{} {}", day.unwrap_or_default(), mission.from.title());
+                    let named = format!("{} {}", day.unwrap_or_default(), mission.title());
                     lines.push(Line::Note(named.trim().to_owned(), theme::TEXT.into()));
                     if let Some(card) = mission.card {
                         let summary = card.summary.clone().unwrap_or_default();
@@ -1143,6 +1156,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Wait(_))) => ("BIRDS".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Settings(_) | crate::app::Overlay::AgentSettings(_))) => {
+            ("SETTINGS".to_owned(), theme::YELLOW.into())
+        }
         (_, Some(crate::app::Overlay::Sound(_))) => ("SOUND".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
@@ -1180,6 +1196,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let here = app.message_keys(area.right().saturating_sub(x + 2));
     let subject = if app.filtering || !app.filter.is_empty() {
         format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
+    } else if matches!(app.overlay, Some(crate::app::Overlay::Settings(_))) {
+        // They are of volee, not of the agent selected.
+        "volee".to_owned()
     } else if here.is_some() || app.conversing() {
         // The request on screen says whose it is, and a conversation whose two.
         String::new()

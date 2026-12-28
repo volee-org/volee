@@ -39,7 +39,9 @@ that daemon. A decision goes back to Claude Code through the response of the
 hook that asked for it.
 
 The daemon never starts an agent, never holds a terminal and never types into
-one. An agent starts only when you ask, and the only keys volee ever relays are
+one, but to start again one it stopped to [change its
+settings](guide/interface.md#the-settings-of-an-agent), or to hand it a message or a
+report. An agent starts only when you ask, and the only keys volee ever relays are
 the ones you type in the [live view](guide/interface.md#the-live-view), while
 it is open. The only messages it sends are those you write, a fix request included, and a
 short report to the agent above a worker that ends, fails or asks, which wakes

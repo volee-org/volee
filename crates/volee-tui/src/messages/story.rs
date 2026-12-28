@@ -237,11 +237,13 @@ impl App {
             .map_or_else(|| theme::DIM.into(), |agent| self.ground_of(agent))
     }
 
-    fn filter_shown(&self, filter: Option<&Filter>) -> (String, Color) {
+    pub(crate) fn filter_shown(&self, filter: Option<&Filter>) -> (String, Color) {
         match filter {
             None => ("All".to_owned(), theme::LAVENDER.into()),
             Some(Filter::Lost) => ("✗ not delivered".to_owned(), theme::RED.into()),
-            Some(Filter::Mission(name)) => (flat(name), self.color_of_mission(name)),
+            Some(Filter::Mission(name)) => {
+                (flat(self.mission_called(name)), self.color_of_mission(name))
+            }
             Some(Filter::Agent(name)) => {
                 let mut agents = self.snapshot.agents.iter();
                 let agent = agents.find(|agent| Self::name(agent) == *name);
@@ -677,7 +679,7 @@ impl Look {
             (flat(&message.from.name), color(app, &message.from))
         };
         let mission = step.mission.as_deref().map(|mission| {
-            let shown = flat(mission);
+            let shown = flat(app.mission_called(mission));
             (shown, app.color_of_mission(mission))
         });
         let row = || Row {

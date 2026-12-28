@@ -14,7 +14,7 @@ expression: "screen(&mut app, 100, 30)"
   ┃    [x] colors catppuccin-latte                                                               ┃
   ┃          kept in tui.json beside config.lua; T changes it at any time                        ┃
   ┃                                                                                              ┃
-  ┃  ~/.config/volee/config.lua  new file, only your choices                                     ┃
+  ┃  ~/.config/volee/config.lua  new file, for you to fill                                       ┃
   ┃  Nothing else is touched. Your projects, branches and code stay as they are.                 ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃  space take/leave   o the files   ↵ write ticked   ← back   esc none                         ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   3 of 4 · 3 changes to write                                  ↵ write   esc write nothing
+  SETUP   3 of 4 · 4 changes to write                                  ↵ write   esc write nothing

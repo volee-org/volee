@@ -644,7 +644,51 @@ pub enum Change {
     },
 }
 
-/// What came of [`MissionDone`], [`MissionFix`] or [`MissionAct`].
+/// Gives a mission another name to show (ADR 0068): the person, or the lead above
+/// it. Its branch, its folder and what is written of it keep the name it was
+/// opened with, which still means it.
+#[derive(Debug, Clone, Copy)]
+pub struct MissionRename;
+
+impl Method for MissionRename {
+    const NAME: &'static str = "mission.rename";
+    type Params = RenameParams;
+    type Output = Answer;
+}
+
+/// Parameters of [`MissionRename`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenameParams {
+    /// The mission, by any of its names.
+    pub mission: String,
+    /// The new name.
+    pub name: String,
+    /// The session of the agent that asks, as it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// How long a name may be.
+pub const LONGEST_NAME: usize = 40;
+
+/// Whether `name` can name a mission or an agent: it is also the name of a session,
+/// a branch and a folder.
+pub fn check_name(name: &str) -> Result<(), String> {
+    let good = !name.is_empty()
+        && name.len() <= LONGEST_NAME
+        && !name.starts_with(['-', '.'])
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    good.then_some(()).ok_or_else(|| {
+        format!(
+            "a name is up to {LONGEST_NAME} letters, digits, `-`, `_` or `.`, and starts with \
+             neither `-` nor `.`"
+        )
+    })
+}
+
+/// What came of [`MissionDone`], [`MissionFix`], [`MissionAct`] or [`MissionRename`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     /// Whether it was done.

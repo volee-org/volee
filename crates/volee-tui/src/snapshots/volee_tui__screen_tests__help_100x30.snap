@@ -15,7 +15,7 @@ expression: "screen(&mut app, 100, 30)"
 │              ║    mouse        drag: copy a text   ctrl+click: open an address    ║    ● 4 min   ┃
 │ ▾ ON THEIR OW║    w  L  A  x   write; link; resume the cut; not waiting for me    ║    ● 5 min   ┃
 │   ● nightly-d║    Z  P  z      ignore a project, list projects, take back         ║    ● 30 min  ┃
-│   ○ try-ratat║    space        the menu: agents, git, interface, search           ║    ✓ 3 min   ┃
+│   ○ try-ratat║    space  ,     the menu: agents, git, interface; the settings     ║    ✓ 3 min   ┃
 │              ║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║hed      38%  ┃
 │              ║    ␣ a c        close the mission of the agent selected            ║ng       22%  ┃
 │              ║    ␣ a k        end the agent selected (asks first)                ║              ┃

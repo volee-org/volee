@@ -122,9 +122,23 @@ pub(crate) async fn set_aside(
     let closes = entire.clone();
     let git = crate::support::git(shared)?;
     let actions = acts::actions(shared)?;
+    let store = crate::ui::launch_store(shared)?;
+    let shown = snapshot.clone();
     let programs = shared.programs;
     let removed = row.path.clone();
     let mut done = blocking(move || {
+        // One stopped for a moment comes back there, and none starts there from here to
+        // the end.
+        let all = crate::missions::Launches {
+            store: &store,
+            snapshot: &shown,
+            preparations: &[],
+        };
+        let agents = crate::missions::agents_of(&all, &row.path);
+        let _going = match actions.go_with_their_folder(&agents) {
+            Ok(going) => going,
+            Err(why) => return no(why),
+        };
         let (branch, tip) = match judge(git.as_ref(), &row, closes.as_deref(), programs) {
             Ok(found) => found,
             Err(why) => return no(why),

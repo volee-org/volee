@@ -49,8 +49,8 @@ wrote about it; when it wrote nothing, nothing is said.
 - During the three seconds the answer has not left: **the agent still waits**, and
   the line says so. A refusal leaves at once, and so does an answer to a request
   about to end. Going to another screen, opening an editor in this terminal, or
-  quitting, sends what waits. Words you typed for an answer that did not leave are
-  given back to you.
+  [quitting](interface.md#what-you-did-right-before-quitting), sends what waits.
+  Words you typed for an answer that did not leave are given back to you.
 - What you type as a request arrives never answers it. The next part of a question
   counts as one that arrives.
 - A request that is not whole on the screen is not answered: `J` goes down to its

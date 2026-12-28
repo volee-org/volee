@@ -47,6 +47,9 @@ const STOPPING: Duration = Duration::from_secs(5);
 /// milliseconds: what starts it may have been killed.
 const SHOWS: i64 = 2 * 60_000;
 
+/// The step of an agent whose worktree is ready: what failed, when nothing shows it.
+pub(crate) const STARTING: &str = "starting the agent";
+
 /// How often the daemon looks for one that never came.
 pub(crate) const LOOKS: Duration = Duration::from_secs(10);
 
@@ -376,6 +379,19 @@ impl Preparations {
         })
     }
 
+    /// With only `view`, as it is.
+    #[cfg(test)]
+    pub(crate) fn holding(database: &Path, view: Preparation) -> Self {
+        let all = Self::open(database, 1).unwrap();
+        let launch = view.launch.clone();
+        let job = Job {
+            view,
+            ..Job::default()
+        };
+        lock(&all.jobs).insert(launch, job);
+        all
+    }
+
     /// Grows each time a preparation moves.
     pub(crate) fn subscribe(&self) -> watch::Receiver<u64> {
         self.changed.subscribe()
@@ -576,7 +592,7 @@ impl Preparations {
         for (launch, run) in late {
             self.write(&launch, Some(run), |job| {
                 job.view.phase = Phase::Failed;
-                "starting the agent".clone_into(&mut job.view.step);
+                STARTING.clone_into(&mut job.view.step);
                 job.view.why = Some(
                     "nothing shows it after 2 minutes. Look at its terminal, if it has one, \
                      before you try again"
@@ -1001,7 +1017,7 @@ pub(crate) async fn unstarted(
             });
         all.write(&record.id, None, |job| {
             job.view.phase = Phase::Failed;
-            "starting the agent".clone_into(&mut job.view.step);
+            STARTING.clone_into(&mut job.view.step);
             job.view.why = Some(params.why);
             job.view.since = now();
         });
@@ -1098,7 +1114,10 @@ fn remove_unused(
         return Err("another branch, or none, is checked out in it".to_owned());
     }
     let found = volee_git::sensitive::inspect(&view.folder, None);
-    if found.unread || found.modified > 0 || found.untracked_total > 0 {
+    if let Some(why) = found.unknown() {
+        return Err(why);
+    }
+    if found.modified > 0 || found.untracked_total > 0 {
         return Err("it holds changes".to_owned());
     }
     let own = |path: &str| {

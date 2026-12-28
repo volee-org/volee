@@ -14,7 +14,7 @@ expression: "screen(&mut app, size)"
 │                              │ ┃         One query instead of 41.                                                                                              ┃│                                    │
 │                              │ ┃         ◇ Explore: reads the page of the orders                                                                      ● 2 min  ┃│                                    │
 │                              │ ┃    ○ 2  Do the same for the page of the orders                                                          asked by lead, 07:40  ┃│                                    │
-│                              │ ┃  ↵ view the agent   o whole result   n new action   w write to it   esc back                                                  ┃│                                    │
+│                              │ ┃  ↵ view the agent   o whole result   n new action   w write to it   v prepare a version   esc back                            ┃│                                    │
 │                              │ ┃                                                          ▸◆ cart  ◉                                                           ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃                     ┌─────────────────────────────────────────┼─────────────────────────────────────────┐                     ┃│                                    │
 ╭─ mission · cart ─────────────╮ ┃ ╭─ cart-api ───────────────────────────╮  ╭─ cart-tests ─────────────────────────╮  ╭─ cart-web ───────────────────────────╮  ┃│                                    │

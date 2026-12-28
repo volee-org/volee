@@ -1320,3 +1320,80 @@ fn a_mission_whose_coordinator_left_keeps_a_line() {
     let taxes = choices.find(|c| c.label.contains("taxes")).unwrap();
     assert_eq!(taxes.detail, "no coordinator listed yet");
 }
+
+#[test]
+fn a_mission_is_given_another_name() {
+    let mut app = app("checkout-slow");
+    press(&mut app, " an");
+    look(&mut app, "name");
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("slow checkout");
+    // What is wrong with it is said, and it goes nowhere.
+    assert!(screen(&mut app, 100, 30).contains("a name is up to 40 letters"));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("checkout-fast");
+    let Some(Effect::Call(Call::Rename(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    assert_eq!(
+        (asked.mission.as_str(), asked.name.as_str()),
+        ("checkout-slow", "checkout-fast")
+    );
+    // Refused, the name is given back with why.
+    let refused = Answer {
+        message: "an open mission is called checkout-fast already".to_owned(),
+        ..Answer::default()
+    };
+    let mut other = app.clone();
+    other.reply(crate::act::Reply::Renamed(asked.clone(), Box::new(refused)));
+    assert!(screen(&mut other, 100, 30).contains("is called checkout-fast already"));
+    let done = Answer {
+        ok: true,
+        message: "renamed from checkout-slow to checkout-fast".to_owned(),
+        ..Answer::default()
+    };
+    app.reply(crate::act::Reply::Renamed(asked, Box::new(done)));
+    assert!(screen(&mut app, 100, 30).contains("renamed from checkout-slow"));
+}
+
+#[test]
+fn the_name_the_person_gave_is_shown_with_the_version_beside() {
+    let mut app = app("checkout-slow");
+    let titles = |app: &App| -> Vec<String> {
+        let rail = app.section(Section::Missions);
+        rail.iter().map(|a| app.title(a)).collect()
+    };
+    change(&mut app, |machine| {
+        for card in &mut machine.missions {
+            card.shown = Some(format!("my-{}", card.name));
+        }
+    });
+    let shown = titles(&app);
+    assert!(shown.contains(&"my-checkout-slow".to_owned()), "{shown:?}");
+    let version = shown.iter().find(|t| t.ends_with(" · volee 0.25.1"));
+    assert!(version.is_some_and(|t| t.starts_with("my-")), "{shown:?}");
+    assert_eq!(app.mission_called("checkout-slow"), "my-checkout-slow");
+    // Both names find it.
+    for wanted in ["my-checkout", "checkout-slow"] {
+        wanted.clone_into(&mut app.filter);
+        assert!(titles(&app).contains(&"my-checkout-slow".to_owned()));
+    }
+}
+
+#[test]
+fn a_mission_without_a_version_is_given_one_from_its_zoom() {
+    let mut app = zoomed("checkout-slow");
+    press(&mut app, "v0.4.0");
+    look(&mut app, "first_number");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    assert_eq!(asked.mission, "checkout-slow");
+    assert_eq!(
+        asked.what,
+        Change::Version {
+            number: "0.4.0".to_owned()
+        }
+    );
+}

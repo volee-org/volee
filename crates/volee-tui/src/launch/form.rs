@@ -586,6 +586,9 @@ impl Form {
             worker_effort: coordinates
                 .then(|| chosen(self.worker_efforts(), self.worker_effort))
                 .flatten(),
+            // The form offers neither yet.
+            permission_mode: None,
+            lead_answers: None,
             action: None,
             words: None,
             from_outside: false,

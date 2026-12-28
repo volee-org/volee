@@ -1666,3 +1666,34 @@ fn a_doubt_outlives_the_daemon_once_the_first_terminal_is_closed() {
     assert!(!after("other", 45_000, 12_000), "it had ended before");
     assert!(!after("other", 15_100, 20_000), "it was told more since");
 }
+
+#[test]
+fn settings_changed_twice_lead_to_the_last_copy() {
+    let desk = Desk::new();
+    desk.mission();
+    let to_it = desk.letter("a", None);
+    let go = |from: &str, into: &str, at: i64| {
+        go_on(&desk.store, desk.path(), from, into, Via::Settings, at).unwrap()
+    };
+    assert!(go("a", "b", T + 1000).is_some());
+    assert!(go("b", "c", T + 2000).is_some());
+    assert_eq!(desk.boss(), "c");
+    assert_eq!(desk.launched("w1").parent.as_deref(), Some("c"));
+    assert_eq!(desk.store.letter(to_it).unwrap().unwrap().session_id, "c");
+    let ways = Ways::read(&desk.store);
+    assert_eq!((ways.end("a"), ways.end("b")), ("c", "c"));
+    // It knows what it is: nothing is said to it.
+    assert!(!desk.path().join(crate::notices::FILE).exists());
+}
+
+/// Lost, the general choice would count: a lead could answer for an agent the
+/// person kept for themself.
+#[test]
+fn what_the_person_chose_for_one_agent_follows_a_clear() {
+    let desk = Desk::new();
+    desk.mission();
+    let file = desk.path().join(crate::tune::FILE);
+    crate::tune::choose(&file, "a", Some(false));
+    desk.clear("a", "b", 10, T + 1000);
+    assert_eq!(crate::tune::chosen(&file), [("b".to_owned(), Some(false))]);
+}

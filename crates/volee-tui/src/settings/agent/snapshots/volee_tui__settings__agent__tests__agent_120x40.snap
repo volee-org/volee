@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/agent/tests.rs
+expression: "screen(&mut app, 120, 40)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                       daemon ok · rex
+ ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  on their own 2
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                                           ┃
+│   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                                            lead        ○ idle          38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                                     mission     ● working       38%  ┃
+│ ▾ MISS╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗  38%  ┃
+│   ◆ au║                                                                                                      ║  38%  ┃
+│   ◆ ch║  ○ idle  ·  mission checkout                                                            context 38%  ║  38%  ┃
+│       ║                                                                                                      ║  22%  ┃
+│ ▾ ON T║                          today                to apply                                               ║       ┃
+│   ● ni║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║       ┃
+│   ○ tr║    effort                high                 high                                                   ║       ┃
+│       ║    permissions           auto (at launch)     auto                                                   ║       ┃
+│       ║    the lead answers      yes (for all)        as for all                                             ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║  model: everyday work, well described                                                                ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║  WHAT ↵ DOES                                                                                         ║       ┃
+│       ║  › It stops, and starts again at once.                                                               ║       ┃
+│       ║  ! Lost: what is typed in its prompt and not sent.                                                   ║       ┃
+│       ║  $ Cost: another model reads about 270 000 tokens once without its cache.                            ║       ┃
+│       ║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║       ┃
+│       ║  ✓ Kept: its conversation, name, mission, branch and waiting messages.                               ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║                                                                                                      ║       ┃
+│       ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║       ┃
+│       ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝       ┃
+│                        │ ┃                                                                                           ┃
+│                        │ ┃                                                                                           ┃
+│                        │ ┃                                                                                           ┃
+│                        │ ┃                                                                                           ┃
+│                        │ ┃                                                                                           ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+  SETTINGS   api-orders                                                                                      esc close

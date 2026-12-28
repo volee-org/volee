@@ -106,8 +106,13 @@ def steps(j, mission):
 
 def say_done(j, mission):
     """The person says that what its agents did not is done: work that somebody asked for and
-    that has no result is not finished work, to read or to merge."""
+    that has no result is not finished work, to read or to merge. A step an agent proposed and
+    nobody started is left as it is: volee refuses to call it done."""
     for action in card(j, mission).get("actions", []):
+        if (action["origin"] == "proposed" and action["state"] == "next"
+                and not action.get("agent") and not action.get("started_by")):
+            j.say("action {} was proposed and never started: left there".format(action["id"]))
+            continue
         if action["state"] != "done" and not action.get("release"):
             said = j.volee("done", "Read.", "--action", "{}/{}".format(mission, action["id"]))
             j.require("the person says that action {} is done".format(action["id"]),
