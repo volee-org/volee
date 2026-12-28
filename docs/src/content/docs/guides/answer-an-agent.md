@@ -1,10 +1,7 @@
-<!-- Page 7 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "Answer an agent". PICTURE: a note for the design says which screen to show. -->
-
-# Answer an agent
-
-After this page you can answer whatever an agent asks, from where you are, and you know what
-happens when you do not.
+---
+title: Answer an agent
+description: Answer what an agent asks, from where you are, and what happens when you do not.
+---
 
 ## Two ways to answer
 
@@ -13,9 +10,9 @@ like](give-work.md#talk-to-it-when-you-like). When it waits for you, its questio
 agent itself shows it: `↵` opens, `i` lets you answer. Your answer leaves at once. Then `ctrl+q`
 stops writing, and `esc` goes back.
 
-**In Messages.** `M` gathers all that the agents want from you, so that nothing gets lost. You see
+**In Messages.** `M` (`shift` and `m`) gathers all that the agents want from you, so that nothing gets lost. You see
 in one place who waits and for what, and you can answer there without opening them one by one. It
-is a shortcut, not a step you have to take. Only [another AI](agents.md#an-ai-that-is-not-in-this-list),
+is a shortcut, not a step you have to take. Only [another AI](../reference/agents.md#an-ai-that-is-not-in-this-list),
 which has no conversation in volee, is always answered there.
 
 A request is in both places at the same time. **The first answer counts**, and the other side
@@ -50,7 +47,7 @@ read the command.
 To refuse and say why from Messages, press `i` and write. Your words are the reason it gets.
 
 Never see a permission? Your agent may be in a
-[mode that grants them by itself](agents.md#permission-modes).
+[mode that grants them by itself](../reference/agents.md#permission-modes).
 
 ## Answer a question
 
@@ -89,7 +86,7 @@ volee holds a permission for an hour, and a question for a day. After that, or i
 only the agent's own conversation can take the answer. The request stays in Messages meanwhile, and
 says so: `o` takes you to it.
 
-One exception, off until you turn it on: [a lead may answer questions](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
+One exception, off until you turn it on: [a lead](work-with-a-lead.md), an agent in charge of others, [may answer questions](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
 for the agents under it. Never permissions.
 
 <details><summary>You are in the conversation of another agent</summary>
@@ -111,9 +108,9 @@ the agent, or write to it with `w`: it gets your words at once. `x` says that it
 <details><summary>Its conversation does not open in volee</summary>
 
 You opened that agent yourself in a plain terminal. Answer in that terminal, or in Messages. Once it
-has your answer, you can [bring it into volee](agents.md#the-background).
+has your answer, you can [bring it into volee](../reference/agents.md#the-background).
 
-[Another AI](agents.md#an-ai-that-is-not-in-this-list) that asks you a question has no conversation
+[Another AI](../reference/agents.md#an-ai-that-is-not-in-this-list) that asks you a question has no conversation
 in volee: answer it in Messages.
 
 </details>

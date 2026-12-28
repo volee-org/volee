@@ -1,9 +1,7 @@
-<!-- Page 13 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "Make it yours". PICTURE: a note for the design says which screen to show. -->
-
-# Make it yours
-
-After this page volee looks the way you like, and rings only when you want it to.
+---
+title: Make it yours
+description: Choose how volee looks, and when it calls you.
+---
 
 **Try it without risk.** `volee demo` opens the same settings and keeps nothing.
 
@@ -74,13 +72,36 @@ These lines change more than the look, under **who decides**:
 **No agent can change them through volee.** An agent that can run any command could still edit
 the file below: volee shows, on the top line, when the lead answers for you.
 
+## Change how your agents work
+
+- **For one task**, say it in your request: "one agent at a time", "small commits". Those that hand
+  out work are told that your way of working comes first, and to pass it on.
+- **For a project**, write it where your agent already reads its instructions, and commit the file.
+  For Claude Code, that is `CLAUDE.md`. An agent starts from what is committed.
+- **Its model and its effort** are in the window that starts it. For an agent that is already there:
+  select it, then `,` and `tab`. [What the change does to
+  it](give-work.md#change-its-model-or-what-it-may-do)
+
+<details><summary>Read what volee tells an agent</summary>
+
+For each agent it starts, volee first writes the instructions in a text file:
+
+```text
+~/.local/state/volee/daemon/briefs/<name>-<id>.md
+```
+
+It says its role, who is above it, where to ask, what it must not do, and the commands it may use.
+No setting changes this text. An agent you opened yourself has no such file.
+
+</details>
+
 <details><summary>Write your settings in a file</summary>
 
 `~/.config/volee/config.lua` holds the same settings, and others. `volee config init` writes a
 commented example, and `volee config check` says whether it is right.
 
 **What this file says wins.** The window then shows `config.lua` beside the line, and `e` opens it
-there. [Every setting](settings.md).
+there. [Every setting](../reference/settings.md).
 
 </details>
 
@@ -94,4 +115,4 @@ shows them as a list in words. If you see empty boxes, press `x` until the drawi
 ## Next
 
 You know how to do everything volee is for. Keep [When something is
-wrong](when-something-is-wrong.md) for the day you need it.
+wrong](troubleshooting.md) for the day you need it.

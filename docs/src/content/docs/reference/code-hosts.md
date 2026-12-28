@@ -1,11 +1,7 @@
-<!-- Page 21 of plan.md. One part for each case, all with the same headings: the other pages
-     say "your code host" and link here. Another host that volee can merge on gets a part of
-     its own. Written for 0.30.0; proofs at the end of ../../home-texts/proofs.md. -->
-
-# Code hosts
-
-After this page you know what volee does with your project wherever it is hosted, and what is
-left for you to do yourself.
+---
+title: Code hosts
+description: What volee does with your project wherever it is hosted, and what is left for you to do.
+---
 
 Your agents, their questions, your messages and your missions work the same everywhere. Only what
 follows depends on the host:
@@ -56,8 +52,8 @@ work once `gh` is signed in there: `gh auth login --hostname <your host>`. We ha
 ### State of the checks
 
 volee does not show it: look at the pull request before you merge. Your own merge, and an
-[automatic one](read-and-merge.md), do not wait for the checks. What GitHub itself requires still
-holds. A [lead](work-with-a-lead.md) is refused while they fail or still run. When GitHub shows volee no
+[automatic one](../guides/read-and-merge.md), do not wait for the checks. What GitHub itself requires still
+holds. A [lead](../guides/work-with-a-lead.md) is refused while they fail or still run. When GitHub shows volee no
 check, the lead is not refused.
 
 **Before you turn on automatic merging**, make these checks required on GitHub, for the base branch.
@@ -98,7 +94,7 @@ volee knows nothing of it. Look on your host.
 ### Tidy up
 
 After the `git fetch`, `W` lists the copies whose work is in the base branch, and they [can
-go](tidy-up.md). Squashed or rebased commits count too: volee compares the changes, not the commits.
+go](../guides/tidy-up.md). Squashed or rebased commits count too: volee compares the changes, not the commits.
 
 One case stays without a proof: the commits were squashed or rebased, and somebody changed the same lines
 since. The copy then stays. Once its mission is closed, `s` puts it away, and the branch is kept.
@@ -118,7 +114,7 @@ volee pushes nothing. If your `origin` is a folder or a small server, push when 
 
 ### State of the checks
 
-There are none. The work of an agent shows [the last tests it ran](read-and-merge.md).
+There are none. The work of an agent shows [the last tests it ran](../guides/read-and-merge.md).
 
 ### Tidy up
 
@@ -126,4 +122,4 @@ At once: the merge is in your main branch.
 
 ## Next
 
-[Read and merge its work](read-and-merge.md). Then [tidy up](tidy-up.md).
+[Read and merge its work](../guides/read-and-merge.md). Then [tidy up](../guides/tidy-up.md).

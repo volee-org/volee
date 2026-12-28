@@ -1,15 +1,13 @@
-<!-- Page 9 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "Read and merge its work". PICTURE: a note for the design says which screen to show. -->
-
-# Read and merge its work
-
-After this page you can read what an agent did, send it back, and merge it.
+---
+title: Read and merge its work
+description: Read what an agent did, send it back, and merge it.
+---
 
 ## Open finished work
 
 The top line says `1 to read`. Two ways in:
 
-- In Messages (`M`), it is under **TO READ**. *Merge it* opens the work first: nothing is merged
+- In Messages (`M`, that is `shift` and `m`), it is under **TO READ**. *Merge it* opens the work first: nothing is merged
   yet.
 - On the tree, select the agent marked with a green `✓` and press `o`. If it does a mission alone,
   its result comes first, with [what could come next](give-work.md#give-the-next-step): `m` then
@@ -44,7 +42,7 @@ rule matched, not that the change is right. You think it is higher? `R` changes 
 same place. It is an opinion: it blocks nothing, and it may miss something.
 
 It sends the change to Anthropic and uses your Claude quota. It can also run by itself on each
-finished work: [the *automatic review* setting](security.md#what-leaves-your-machine).
+finished work: [the *automatic review* setting](../start/security.md#what-leaves-your-machine).
 
 ## Ask for a fix
 
@@ -61,17 +59,17 @@ What happens then depends on your project:
 
 | Your project | What `y` does | What it needs |
 | --- | --- | --- |
-| **On a code host** | Merges the pull request, if volee can merge on [that host](code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](code-hosts.md#hosted-elsewhere) | An open pull request that holds this commit |
+| **On a code host** | Merges the pull request, if volee can merge on [that host](../reference/code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](../reference/code-hosts.md#hosted-elsewhere) | An open pull request that holds this commit |
 | **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, with nothing uncommitted |
 
-volee does not show the state of the [checks of your code host](code-hosts.md): look at them there
+volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
 before you merge.
 
 **No pull request yet?** Then volee refuses, even if the window said *a merge commit on this
 machine* just before. An agent started from volee is told not to push. Press `w` and ask it:
 "push your branch and open a pull request". Then `m` again.
 
-No branch is deleted, and nothing is ever forced. `J`, the Journal, keeps the trace.
+No branch is deleted, and nothing is ever forced. The Journal (`J`) keeps the trace.
 
 <!-- PICTURE: the merge window, with the pull request, the commit and "y merge esc cancel".
      Recorded screen: act__tests__merge_100x30. -->
@@ -84,11 +82,11 @@ It says why, and has changed nothing. The usual reasons:
 | --- | --- |
 | The branch moved since you read it | The agent committed again: read it, then `m` |
 | No open pull request at its tip | The last commit is not pushed: ask the agent for it |
-| No "known GitHub host" | Your project is on another code host: [merge it there](code-hosts.md#hosted-elsewhere) |
+| No "known GitHub host" | Your project is on another code host: [merge it there](../reference/code-hosts.md#hosted-elsewhere) |
 | A step of the mission did not start | Start it, or drop it: a mission is merged once, whole |
-| This is a version | Its release merges it: `V` on the mission |
+| This is a version | Its release merges it: `V` [on the mission](run-a-mission.md#prepare-a-version) |
 | A conflict | Ask the agent to bring the base branch into its own, and to settle it |
-| Nothing says which branch it goes into | [Set `base`](settings.md) for this project |
+| Nothing says which branch it goes into | [Set `base`](../reference/settings.md) for this project |
 
 If a merge started and volee cannot prove that it worked, it says *not confirmed*, never
 *merged*: look at the repository, or at the pull request.
@@ -109,11 +107,11 @@ If you chose colors for delta or for git's diff in your git settings, yours are 
 
 <details><summary>Let volee merge by itself</summary>
 
-Off, for every project. You turn it on in a [rules file](rules.md), project by project. With the
+Off, for every project. You turn it on in a [rules file](../reference/rules.md), project by project. With the
 usual rules, only a low risk change is merged; your own rules can allow more, never one rated
 high. It does not wait for the checks of your code host, unless the host itself requires them.
 **Before you turn it on**, make these checks required on [your code
-host](code-hosts.md#state-of-the-checks), for the base branch.
+host](../reference/code-hosts.md#state-of-the-checks), for the base branch.
 
 </details>
 

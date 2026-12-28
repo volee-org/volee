@@ -1,0 +1,115 @@
+---
+title: Run a mission
+description: Follow one goal from its first step to its end, with one agent or several.
+---
+
+A **mission** is something you want done: a goal, the agents that work on it, and the list of what
+they have to do. volee opens one each time you give work, even to a single agent.
+
+With several agents, one of them is the **coordinator**: it splits the goal between the others, the
+**workers**, and follows them. [Roles](roles.md) says when that is worth it.
+
+## Start one with a coordinator
+
+1. In volee, press `space`, `a`, `m`, one after the other.
+2. In `what`, write the goal. The coordinator makes the parts itself.
+3. In `repositories`, `space` ticks each project it touches.
+4. Read the command under **WILL RUN**, then `↵`.
+
+You choose two models here: the one of the coordinator, and, on the lines *its agents*, the one of
+the agents it starts.
+
+If you have [a lead](work-with-a-lead.md), an agent that starts the others for you, tell it the goal
+instead: it opens the mission.
+
+The coordinator is told not to write code, and volee does not check it: it keeps the terminal. It is
+also told not to go over three workers at once without your yes. Each one uses your quota.
+
+<!-- PICTURE: the window "new mission" with a coordinator, two projects ticked.
+     Recorded screen: screen_tests__new_mission_80x24. -->
+
+## See where it is
+
+`+` on the mission shows its steps. volee calls them **actions**.
+
+| Mark | The action |
+| --- | --- |
+| `✓` | It is done, with who did it and what came of it |
+| `●` | An agent is on it |
+| `○` | It was asked for. It starts by itself when an agent is free |
+| `?` | An agent proposed it. It starts only if you, or the agent in charge, choose it |
+
+`↑` `↓` choose one, and `o` opens its whole result.
+
+<!-- PICTURE: the zoom of a mission, with its actions.
+     Recorded screen: missions__tests__missions_100x30. -->
+
+## Change its course
+
+| You would like to | Do this |
+| --- | --- |
+| Add something | `a` in the mission, and say what. It waits its turn |
+| Start what an agent proposed | `s` on that action |
+| Say something to its coordinator | Select it, `w`, and write |
+| Give it a clearer name | `space`, `a`, `n`. Its branch keeps the first name |
+
+The same can be typed:
+
+```sh
+volee mission show refunds
+volee mission ask refunds "Send an e-mail once the refund is accepted"
+volee mission drop refunds 4
+```
+
+## One branch for each project
+
+A mission makes one branch in each project it touches, named `mission/` and the name of the
+mission. The workers bring what they do into it, piece by piece. When two of them change the same
+file, volee tells both before it becomes a conflict.
+
+So you have **one change to read for each project**, whether two or six agents worked on it. It
+shows under **TO READ** when everybody has finished. [Read and merge its work](read-and-merge.md)
+
+Nothing reaches your own branch until you merge.
+
+## Prepare a version
+
+If your project numbers its versions with git tags, such as `v1.4.0`, volee can keep what is found
+for the next one in the same place:
+
+```sh
+volee fix web "The menu does not close on a phone"
+```
+
+The first one opens the mission of the next version, `web-1.4.1`. The others add to it. You, or any
+agent that finds a problem on its way, can type it.
+
+**The release is its last action, and it never starts by itself.** `V` (`shift` and `v`) on the mission shows the
+number, which you can change, then `release`, which asks for your `y`. It is offered when nothing is
+left to do and no test failed. If volee did not see the tests pass, it says so before you confirm.
+
+The agent then pushes, tags and publishes. It is told to ask for your yes before each of these steps.
+**volee checks who started the release, not that the agent asked.** A lead may start one too.
+
+## End it
+
+`space`, `a`, `c` closes the mission. The window says first what stops, what goes and what stays.
+Its coordinator cannot close it, and a lead does it only when you ask.
+[Tidy up](tidy-up.md#close-a-mission)
+
+## When something does not go as planned
+
+**The coordinator says nothing.** It rests while its workers work: volee wakes it when one of them
+stops. Open it with `↵` to read what it said last.
+
+**An action says `no result yet`.** Its agent stopped without a report. Its commits are there: read
+them, or write to it with `w`.
+
+**An action says `not received`.** The agent did not get it. `s` on that action sends it again.
+
+**Two agents wait for each other.** Tell the coordinator, with `w`: deciding between them is its
+work.
+
+## Next
+
+[Read and merge its work](read-and-merge.md), once it is ready.

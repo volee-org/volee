@@ -1,11 +1,7 @@
-<!-- Page 20 of plan.md. One part for each agent volee supports, all with the same
-     headings: the other pages link here instead of repeating what is true of one agent.
-     Written for 0.30.0; proofs at the end of ../../home-texts/proofs.md. -->
-
-# Agents
-
-After this page you know what volee needs from your agent, what it writes in its
-settings, and when it can show you nothing.
+---
+title: Agents
+description: What volee needs from your agent, what it writes in its settings, and when it can show you nothing.
+---
 
 The agent volee supports today is Claude Code.
 
@@ -65,7 +61,7 @@ need this: volee finds its pane.
 ### Your Claude account
 
 volee runs `claude` for a few things of its own, and that uses your Claude quota. [What
-goes to Anthropic, and how to stop it](security.md#what-leaves-your-machine).
+goes to Anthropic, and how to stop it](../start/security.md#what-leaves-your-machine).
 
 ## An AI that is not in this list
 
@@ -85,4 +81,4 @@ Add this to its MCP settings, with a name you will recognize:
 
 ## Next
 
-[Is it safe?](security.md) says what volee reads, writes and sends.
+[Is it safe?](../start/security.md) says what volee reads, writes and sends.

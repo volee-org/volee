@@ -1,7 +1,7 @@
-<!-- Page 14 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "When something is wrong". PICTURE: a note for the design says which screen to show. -->
-
-# When something is wrong
+---
+title: When something is wrong
+description: Find what you see, and do what is beside it.
+---
 
 Find what you see, and do what is beside it. **Your agents do not stop because volee has a
 problem**: they go on without it, and ask you in their own terminal.
@@ -31,7 +31,7 @@ Run this. The agent follows at its next turn, and you do not have to restart it.
 volee agents setup
 ```
 
-It writes [volee's lines in your agent's settings](security.md#what-it-reads-and-writes), and
+It writes [volee's lines in your agent's settings](../start/security.md#what-it-reads-and-writes), and
 `volee agents status` says whether they are there.
 
 ## volee says "too late", but the question is still there
@@ -66,13 +66,13 @@ While it asks you something, its prompt is not empty: answer first, in that term
 
 The message says why, and [Read and merge its work](read-and-merge.md#when-volee-refuses-to-merge)
 says what to do. Most often, no pull request is open, or the project is on a [code host where volee
-cannot merge](code-hosts.md#hosted-elsewhere).
+cannot merge](../reference/code-hosts.md#hosted-elsewhere).
 
 ## A copy cannot be removed
 
-`W` says what keeps it. [What you can do](tidy-up.md#when-a-copy-stays) for each reason.
+`W` (`shift` and `w`) says what keeps it. [What you can do](tidy-up.md#when-a-copy-stays) for each reason.
 
-You merged its work on your [code host](code-hosts.md#hosted-elsewhere)? Run `git fetch` in the
+You merged its work on your [code host](../reference/code-hosts.md#hosted-elsewhere)? Run `git fetch` in the
 project: volee reads the merge there.
 
 ## There is no sound

@@ -1,26 +1,24 @@
-<!-- Page 11 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "Work with a lead", and "Is it safe?" for the table. PICTURE: a note for the design says
-     which screen to show. -->
+---
+title: Work with a lead
+description: Let one agent hand out the work to others, and know what it may do in your place.
+---
 
-# Work with a lead
-
-After this page you can let one agent hand out the work to others, and you know what it may do
-in your place.
-
-You need none. [The roles](roles.md) says when a lead helps, and when a coordinator or a single
-agent is enough.
+A **lead** is an agent that starts others for you, follows them, and tells you where things are. You
+need none to use volee: [Roles](roles.md) says when it helps, and when a single agent is enough.
 
 ## Start one
 
-1. Press `space`, `a`, `l`.
+1. In volee, press `space`, `a`, `l`, one after the other.
 2. Give it a name, and say what you would like. You can leave that empty.
 3. `↵` starts it. Its conversation opens in volee: `i` to write to it.
 
 **Nothing to ask yet?** It then begins by looking around, and changes nothing: sessions without a
 role, copies already merged, finished work nobody read. It ends by asking what to do with them.
 
-It is an agent like the others, and it uses your quota like the others. It hands out the work
-and writes no code: [what holds it to that](roles.md#the-lead).
+It is an agent like the others, and it uses your quota like the others.
+
+**It is told not to write code, and volee does not check it.** It starts without its editing tools,
+but it keeps the terminal, and a command can write a file.
 
 <!-- PICTURE: the tree with a lead, two missions, their workers, one that waits.
      Recorded screen: shell_tests__tree_120x40. -->
@@ -32,8 +30,8 @@ Talk to it as you would to a person who runs a team:
 > The refund total is wrong on the order page, and three links are dead in the guide. Have both
 > fixed.
 
-For each thing it opens a mission, with one agent, or several under a **coordinator** when the
-goal is large. Things that do not depend on each other are done at the same time.
+For each thing it opens a **mission**: a goal, and the agent that works on it. When the goal is
+large, it puts a **coordinator** in charge, an agent that shares the goal between several others. Things that do not depend on each other are done at the same time.
 
 `↵` then `i` brings you back to it at any time. `w` writes to it without opening its conversation.
 
@@ -51,7 +49,7 @@ The tree shows who works for whom: the lead, its missions, their agents.
   settings (`,`).
 - `+` on a mission shows its steps and what each one gave.
 
-`M` then `tab` shows what the agents wrote to one another. You do not have to read it.
+`M` (`shift` and `m`), then `tab`, shows what the agents wrote to one another. You do not have to read it.
 
 ## Take the result
 
@@ -82,7 +80,7 @@ that you did: it writes down who merged.
 today. A lead is told not to go over three at once without your yes; volee does not check it.
 
 You are not held to the lead's rules: volee lets you merge when tests failed, and shows you that
-they did. It does not show you the [checks of your code host](code-hosts.md). One rule holds for
+they did. It does not show you the [checks of your code host](../reference/code-hosts.md). One rule holds for
 both of you: a project on a code host is merged [through an open pull
 request](read-and-merge.md#merge).
 
@@ -100,8 +98,22 @@ For one agent only, press `,` then `tab` on it: *the lead answers*, yes or no.
 
 ## Put your own sessions under it
 
-An agent you started by hand works for nobody. Select it, press `L`, and choose this lead, or one of
-its missions. [What that changes](roles.md#make-a-role-yours)
+You already have agents at work? The lead can take them over. They stay where they are, in the same
+conversation.
+
+1. Select the agent, and press `L` (`shift` and `l`).
+2. Choose its place: a worker of this lead, a new mission under it, or a worker of one of its
+   missions.
+3. `↵`.
+
+From then on, volee tells the lead when that agent stops, fails or asks something, and the lead can
+give it the next step.
+
+Nothing is typed into the agent. It learns its new place in one sentence, at its next turn. To tell
+it now, press `t` in the same window.
+
+The window has two more choices: *make it a lead*, for a session you want to talk to, and *on its
+own*, which takes the role away. A session you make a lead keeps its editing tools.
 
 <details><summary>End a lead</summary>
 

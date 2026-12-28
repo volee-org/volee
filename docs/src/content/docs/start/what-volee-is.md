@@ -1,10 +1,7 @@
-<!-- Page 3 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md, then
-     facts.md. No key, no screen name. -->
-
-# What volee is
-
-After this page you can say what volee does, what it leaves to others, and
-whether it is for you.
+---
+title: What volee is
+description: What volee does for your coding agents, what it leaves to others, and whether it is for you.
+---
 
 **volee is a control tower for your coding agents, in your terminal.** It shows
 what each one is doing, lets you open any of them to talk to it, gathers what waits for
@@ -24,7 +21,7 @@ it was in. The agents are fast. What runs out is your attention.
   for. You do not have to start your agents with volee.
 - **It opens them.** You talk to an agent when you like, whether it asked you something
   or not, without looking for its terminal. One you started yourself in a plain
-  terminal needs [one step](agents.md#the-background) first.
+  terminal needs [one step](../reference/agents.md#the-background) first.
 - **It gathers what waits for you.** A permission, a question, finished work: you see
   together what your agents want from you, and nothing gets lost. You can answer from
   there, or in the conversation of the agent. One that only wants your opinion goes on
@@ -58,16 +55,16 @@ it was in. The agents are fast. What runs out is your attention.
 | --- | --- |
 | You often have more than one agent at work | You use one at a time, and that is fine |
 | You work on macOS or Linux, in a terminal | You are on Windows |
-| Your agent is Claude Code | Your agent is another one: see [Agents](agents.md) |
+| Your agent is Claude Code | Your agent is another one: see [Agents](../reference/agents.md) |
 | You want to read before you merge | You want agents that merge without you: volee can, for changes your rules call low risk, but it is not made for that |
 | You accept a young program, before 1.0 | You need a version that promises not to change |
 
 Does your agent grant permissions by itself, as Claude Code does in its `auto`
-[mode](agents.md#permission-modes)? Then no request reaches volee. Questions and
+[mode](../reference/agents.md#permission-modes)? Then no request reaches volee. Questions and
 finished work still do.
 
 ## Next
 
 [How it works](how-it-works.md): five words and one drawing. Or go straight to
-[First steps](../../home-texts/first-steps.en.md). Wondering what it does to your machine?
+[First steps](first-steps.md). Wondering what it does to your machine?
 [Is it safe?](security.md)

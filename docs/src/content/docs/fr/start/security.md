@@ -1,9 +1,7 @@
-<!-- Page 6 de plan.md, en français. Mêmes faits que ../en/security.md, écrits pour la
-     0.30.0 : ne pas publier avant elle. Preuves dans ../../home-texts/proofs.md. À essayer
-     avant de publier : ../to-try.md. Une exception à une promesse n'est jamais seulement
-     dans un repli <details>. -->
-
-# Est-ce sans danger ?
+---
+title: Est-ce sans danger ?
+description: Ce que volee lit, écrit et envoie, ce qu'il ne fait jamais, et ce qu'il ne peut pas empêcher.
+---
 
 Vous êtes pressé ? Lisez le tableau. Et vous pouvez toujours [tout
 enlever](#tout-enlever). Cette page parle de volee avec Claude Code, l'agent qu'il prend en
@@ -15,7 +13,7 @@ charge aujourd'hui.
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Un silence ne vaut jamais un oui, et volee refuse un agent qui essaie |
 | Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans qu'on le lui demande : le début de la tâche de chaque agent. Les changements eux-mêmes, si la relecture automatique est activée. Jamais à nous : volee n'a pas de serveur |
-| Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../en/code-hosts.md) (en anglais) : avant d'activer cette fusion, rendez-les obligatoires chez lui, pour la branche de base |
+| Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../../reference/code-hosts.md) (en anglais) : avant d'activer cette fusion, rendez-les obligatoires chez lui, pour la branche de base |
 | Un agent peut-il fusionner ? | **Seulement un « lead »**, un agent que vous avez mis à la tête des autres, et seulement leur travail |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
@@ -40,7 +38,7 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une IA | Quand vous la demandez. D'elle-même si vous avez coché ce choix la première fois, **ou si vous avez passé cette question** : elle est activée tant que vous n'avez pas choisi | *automatic review*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou la tâche suivante, à un agent au repos | Quand un agent sous ses ordres finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez de l'aide la première fois | Dites non : vous faites la même chose à la main |
-| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub. [Chez un autre hébergeur](../en/code-hosts.md) (en anglais), il ne fusionne jamais |
+| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub. [Chez un autre hébergeur](../../reference/code-hosts.md) (en anglais), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission prépare une version | Pas de réglage |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. Une description est un
@@ -105,7 +103,7 @@ volee ne démarre avec votre ordinateur que si vous lancez `volee daemon install
 
 - **Un agent qui fait des dégâts avec ce qu'il a le droit de faire.** Ce sont
   ses propres autorisations qui en décident. Dans un
-  [mode](../en/agents.md#permission-modes) (en anglais) qui les accorde sans demander, comme
+  [mode](../../reference/agents.md#permission-modes) (en anglais) qui les accorde sans demander, comme
   `auto` dans Claude Code, volee ne voit passer aucune demande.
 - **Un agent qui en lance d'autres.** N'importe quel agent peut en lancer un avec volee,
   et cela dépense votre quota. Aucun réglage ne l'empêche aujourd'hui. Ceux qui distribuent
@@ -221,7 +219,7 @@ vous.
 - **Lancer un agent :** vous, et n'importe quel agent.
 
 Vous pouvez vous passer de lead. Le tableau complet :
-[Travailler avec un lead](../en/work-with-a-lead.md) (en anglais).
+[Travailler avec un lead](../../guides/work-with-a-lead.md) (en anglais).
 
 ## Tout enlever
 

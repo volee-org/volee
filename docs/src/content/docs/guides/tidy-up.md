@@ -1,12 +1,12 @@
-<!-- Page 12 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "Tidy up". PICTURE: a note for the design says which screen to show. -->
+---
+title: Tidy up
+description: Put away what is over, and know what volee refuses to remove.
+---
 
-# Tidy up
+**Nothing here is urgent.** A finished **mission** (a goal and its agents), a copy of your project, a
+stopped agent can stay for weeks. They only take room, on the screen and on the disk.
 
-After this page you can put away what is over, and you know what volee refuses to remove.
-
-**Nothing here is urgent.** A finished mission, a copy, a stopped agent can stay for weeks. They
-only take room, on the screen and on the disk.
+A capital letter below means `shift`: `W` is `shift` and `w`.
 
 ## Close a mission
 
@@ -17,7 +17,9 @@ only take room, on the screen and on the disk.
 Closing stops its agents and the programs they left running, and removes the copies whose work is
 merged. **What is not proven merged stays**, with the reason.
 
-It is refused while one of its agents works, or waits for your answer.
+It is refused while one of its agents works, or waits for your answer. An agent can never close its
+own mission: you do it, or [a lead](work-with-a-lead.md) when you ask it to. volee does not check that
+you asked.
 
 <!-- PICTURE: the window "close mission?".
      Recorded screen: screen_tests__close_100x30. -->
@@ -118,5 +120,5 @@ Add `--dry-run` instead to read what would happen, and change nothing.
 
 ## Next
 
-Every promise about removing is in [Is it safe?](security.md#what-it-never-does-and-the-exceptions). To choose what
+Every promise about removing is in [Is it safe?](../start/security.md#what-it-never-does-and-the-exceptions). To choose what
 volee looks and sounds like, [make it yours](make-it-yours.md).

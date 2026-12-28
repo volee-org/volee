@@ -1,14 +1,11 @@
-<!-- Page 8 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
-     "Give work to an agent". PICTURE: a note for the design says which screen to show. -->
-
-# Give work to an agent
-
-After this page you can start an agent from volee, talk to it when you like, and give it the
-next step.
+---
+title: Give work to an agent
+description: Start an agent from volee, talk to it when you like, and give it the next step.
+---
 
 ## Start one
 
-1. Press `space`, `a`, `w`.
+1. In volee, press `space`, `a`, `w`, one after the other.
 2. Say what you want, in your own words. `repository` is the project it works in.
 3. Read the command under **WILL RUN**. `ctrl+o` shows all of it.
 4. `↵` starts the agent. Its conversation opens inside volee.
@@ -43,10 +40,10 @@ The copy starts from what is **committed** on your base branch, or from the onli
 has commits yours lacks. It brings none of these:
 
 - **Changes you have not committed.** Commit them first if the agent needs them.
-- **The packages of the project.** `p` in Worktrees (`W`) lets volee install them in each new
+- **The packages of the project.** `W` (`shift` and `w`) lists the copies, and `p` there lets volee install them in each new
   copy. It shows the exact commands and runs them only once you have agreed.
 - **Files that git ignores**, such as `.env.local`. The same window offers them, one by one.
-  [What an agent can then read](security.md#what-it-reads-and-writes).
+  [What an agent can then read](../start/security.md#what-it-reads-and-writes).
 
 ## Talk to it when you like
 
@@ -87,11 +84,12 @@ would be lost: words typed at its prompt, a server it left running.
 
 ## When the work is too big for one
 
-`space`, `a`, `m` starts a **coordinator** instead. It does not write code: it splits the goal
-between several agents, in one project or more. Each project still ends with
-one branch to read and merge. [Who does what](roles.md)
+`space`, `a`, `m` starts a **coordinator** instead: an agent that splits the goal between several
+others, in one project or more. Each project still ends with one branch to read and merge.
+[Run a mission](run-a-mission.md)
 
 To hand out several unrelated things from one conversation, [work with a lead](work-with-a-lead.md).
+Not sure which one? [Roles](roles.md).
 
 **Each agent uses your quota.** Those that hand out work are told not to go over three at once
 without your yes. volee does not check it.
@@ -111,7 +109,7 @@ volee launch worker shop-api cart-total "Leave refunded lines out of the total, 
 volee tell cart-total "Keep the old rounding"
 ```
 
-[All the commands](commands.md).
+[All the commands](../reference/commands.md).
 
 </details>
 
