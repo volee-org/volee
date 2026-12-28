@@ -394,7 +394,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     }
     let change = agent.and_then(|agent| agent.change.as_ref());
     let open = change.filter(|change| change.progress.open());
-    lines(&mut text, window, tuning, open.is_none());
+    lines(&mut text, window, (tuning, agent), open.is_none());
     if open.is_none() {
         let field = window.field();
         let at = window.chosen[window.at];
@@ -469,7 +469,12 @@ fn header(text: &mut Text<'_>, app: &App, agent: &UiAgent) {
 }
 
 /// The four settings: today, and what is chosen.
-fn lines(text: &mut Text<'_>, window: &Window, tuning: &Tuning, chooses: bool) {
+fn lines(
+    text: &mut Text<'_>,
+    window: &Window,
+    (tuning, agent): (&Tuning, Option<&UiAgent>),
+    chooses: bool,
+) {
     let Rect { x, y, width, .. } = text.room;
     put(text.buffer, x + TODAY, y, 16, "today", fg(theme::FAINT));
     let title = if chooses { "to apply" } else { "asked" };
@@ -491,8 +496,10 @@ fn lines(text: &mut Text<'_>, window: &Window, tuning: &Tuning, chooses: bool) {
             put(text.buffer, x, y, 1, "▸", bold(theme::LAVENDER));
         }
         put(text.buffer, x + 2, y, TODAY - 3, name(field), style);
-        // Never guessed.
-        let value = setting.value.as_deref().unwrap_or("unknown");
+        // Never guessed: what its card says of its model, else nothing is known.
+        let seen = agent.filter(|_| field == Field::Model);
+        let seen = seen.and_then(|agent| agent.model.as_deref());
+        let value = setting.value.as_deref().or(seen).unwrap_or("unknown");
         let from = match setting.source {
             Source::General => " (for all)",
             // No turn said it yet.

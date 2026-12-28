@@ -7,7 +7,9 @@ use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::UiAgent;
 
-use super::{Frame, boxed, color, fit, glyph, percent, place_of, put, role_in, since};
+use super::{
+    Frame, boxed, changes_within, color, fit, glyph, nobody, percent, place_of, put, role_in, since,
+};
 use crate::app::{App, Status, Zone};
 use crate::rows::{self, Item};
 use crate::theme::{self, bold, fg};
@@ -83,6 +85,14 @@ fn state_width(app: &App, items: &[Item]) -> u16 {
     u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
 }
 
+/// The width CHANGES needs to say `+212 −118 ↑3 dirty` whole: no more than what is
+/// there, for the names and the repositories.
+fn changes_width(app: &App, items: &[Item]) -> u16 {
+    let agents = items.iter().filter_map(|item| app.agent(&item.id));
+    let widest = agents.map(|agent| changes_within(agent, 14).width() + 1);
+    u16::try_from(widest.max().unwrap_or(0).clamp(15, 22)).unwrap_or(15)
+}
+
 /// Widens STATE to its words, with the room the others leave.
 fn widen_state(columns: &mut [(Column, u16)], needs: u16, room: u16) {
     let free = room.saturating_sub(width(columns));
@@ -101,7 +111,7 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
         (Column::Branch, 20),
         (Column::Model, 11),
         (Column::Context, 6),
-        (Column::Changes, 15),
+        (Column::Changes, changes_width(app, items)),
         (Column::Where, 20),
     ];
     let in_words = name_width(app, items, fold_words).clamp(32, 56);
@@ -122,6 +132,8 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
         (Column::Since, 7),
         (Column::Repository, 9),
         (Column::State, 11),
+        // `dirty` is cut before a name is.
+        (Column::Changes, 15),
     ] {
         if width(&columns) + wanted <= room {
             break;
@@ -398,6 +410,16 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let items = rows::all(app);
     let (width, columns) = columns(app, &items, inside.width.saturating_sub(3));
     let drawn = table(app, buffer, list, &items, (width, &columns));
+    if items.is_empty() && !app.filter.is_empty() {
+        let top = (inside.y + 2).min(inside.bottom());
+        let height = inside.bottom() - top;
+        let rows = Rect {
+            y: top,
+            height,
+            ..inside
+        };
+        nobody(app, buffer, rows);
+    }
     if teaches {
         let width = inside.width.saturating_sub(2);
         for (y, line) in (inside.y + 3 + drawn..).zip(&taught) {

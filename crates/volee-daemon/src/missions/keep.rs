@@ -1189,6 +1189,7 @@ mod tests {
                 place: Place::Worker,
                 mission: Some("cart".to_owned()),
                 went_from: None,
+                others: Vec::new(),
             }),
             ..UiAgent::default()
         }

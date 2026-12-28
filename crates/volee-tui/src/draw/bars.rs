@@ -438,6 +438,8 @@ fn mode(app: &App) -> (String, Color) {
     let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
     let (mode, color) = match (&app.connection, &app.overlay) {
         (Connection::Offline(_), _) => ("OFFLINE", theme::RED),
+        (_, Some(Overlay::Help)) => ("KEYS", theme::YELLOW),
+        (_, Some(Overlay::Card)) => ("DETAIL", theme::YELLOW),
         (_, Some(Overlay::Told(_))) => ("SEE", theme::YELLOW),
         (_, Some(Overlay::New(_))) => ("NEW", theme::YELLOW),
         (_, Some(Overlay::Themes(_))) => ("THEME", theme::YELLOW),
@@ -498,7 +500,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         put(buffer, x, y, end.saturating_sub(x), note, fg(theme::YELLOW));
         return;
     }
-    if let Some((words, style)) = crate::popup::foot(app) {
+    if let Some((words, style)) = crate::popup::sentence(app) {
         put(buffer, x, y, end.saturating_sub(x), &words, style);
         return;
     }

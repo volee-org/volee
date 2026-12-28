@@ -794,7 +794,7 @@ fn answered(app: &mut App, buffer: &mut Buffer, area: Rect, given: &Given) {
         name.push(span(role, fg(theme::DIM)));
     }
     let state = match given.way {
-        Way::Waits(_) => ("◷ waits for your answer to leave", bold(theme::YELLOW)),
+        Way::Waits(_) => ("◷ your answer leaves", bold(theme::YELLOW)),
         Way::Left => ("◷ your answer is on its way", bold(theme::YELLOW)),
         Way::Arrived(_) => ("✓ has your answer", bold(theme::GREEN)),
         Way::Aside(_) => ("goes on without an answer", bold(theme::DIM)),

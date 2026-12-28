@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, columns, rows)"
 ---
-━━ ◌ gone  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders ━━━━━━
+━━ ◌ gone  api-orders  ·  worker  ·  repo shop-api ━ nothing you type is sent ━━
 
 
 
@@ -25,4 +25,4 @@ expression: "screen(&mut app, columns, rows)"
 
 
 
-  GONE   nothing you type is sent            esc closes, then ↵ opens it again
+  GONE   esc closes, then ↵ opens it again

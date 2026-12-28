@@ -214,23 +214,11 @@ impl App {
             }
             Do::Diff => {
                 let agent = self.agent_here()?;
-                let name = Self::name(agent);
                 let base = self.work_base().or(agent.base.as_deref());
-                let Some(base) = base else {
-                    return no(format!("No base branch is known for {name}: no diff."));
-                };
-                if self.reading_work() {
+                if base.is_some() && self.reading_work() {
                     return Ok(());
                 }
-                match agent.changes {
-                    // A squash merge leaves its commits ahead of the base.
-                    Some(found) if found.merged && !found.dirty => {
-                        let into = crate::draw::merged_into(agent).unwrap_or(base);
-                        no(format!("{name} is merged into {into}: no diff is left."))
-                    }
-                    Some(found) if found.files > 0 || found.ahead > 0 || found.dirty => Ok(()),
-                    _ => no(format!("{name} has changed nothing against {base}.")),
-                }
+                Self::changes(agent, base)
             }
             Do::Review => {
                 self.finished_here()?;
@@ -602,6 +590,31 @@ impl App {
     }
 
     /// The base the open work was read against.
+    /// Whether `d` shows something over the conversation of `agent`.
+    pub(crate) fn has_a_diff(&self, agent: &UiAgent) -> Result<(), String> {
+        if matches!(self.connection, Connection::Offline(_)) {
+            return no(UNREACHABLE);
+        }
+        Self::changes(agent, agent.base.as_deref())
+    }
+
+    /// Whether `agent` changed something against `base`.
+    fn changes(agent: &UiAgent, base: Option<&str>) -> Result<(), String> {
+        let name = Self::name(agent);
+        let Some(base) = base else {
+            return no(format!("No base branch is known for {name}: no diff."));
+        };
+        match agent.changes {
+            // A squash merge leaves its commits ahead of the base.
+            Some(found) if found.merged && !found.dirty => {
+                let into = crate::draw::merged_into(agent).unwrap_or(base);
+                no(format!("{name} is merged into {into}: no diff is left."))
+            }
+            Some(found) if found.files > 0 || found.ahead > 0 || found.dirty => Ok(()),
+            _ => no(format!("{name} has changed nothing against {base}.")),
+        }
+    }
+
     pub(crate) fn work_base(&self) -> Option<&str> {
         let session = self.open_work_of()?;
         let work = self.act.work.as_ref()?;

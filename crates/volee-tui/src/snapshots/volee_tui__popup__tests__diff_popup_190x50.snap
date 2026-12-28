@@ -17,38 +17,38 @@ expression: "screen(&mut app, width, height)"
 │   ○ try║                                                                                                                                                                         ║         ┃
 │        ║                                                                                                                                                                         ║         ┃
 │        ║                                                                                                                                                                         ║         ┃
-│        ║                                                                                                                                                                         ║ssion ━┓ ┃
-│        ║                                                                                                                                                                         ║s -q   ┃ ┃
-│        ║                                                                                                                                                                         ║       ┃ ┃
-│        ║                                                                                                                                                                         ║hind … ┃ ┃
-│        ║                                                                                                                                                                         ║       ┃ ┃
-│        ║                                                                                                                                                                         ║       ┃ ┃
-│        ║                                                                                                                                                                         ║pen ━━━┛ ┃
-│        ║                                                                                                                                                                         ║  2 min  ┃
-│        ║                                                                                                                                                                         ║  4 min  ┃
-│        ║                                                                                                                                                                         ║  5 min  ┃
 │        ║                                                                                                                                                                         ║         ┃
-│        ║                                                                                                                                                                         ║ished ─╮ ┃
-│        ║                                                                                                                                                                         ║       │ ┃
-│        ║                                                                                                                                                                         ║points │ ┃
-│        ║                                                                                                                                                                         ║       │ ┃
-│        ║                                                                                                                                                                         ║       │ ┃
-│        ║                                                                                                                                                                         ║       │ ┃
-│        ║                                                                                                                                                                         ║───────╯ ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
+│        ║                                                                                                                                                                         ║         ┃
 │        ║                                                                                                                                                                         ║         ┃
 ╰─ ? keys║                                                                                                                                                                         ║         ┃
 ╭─ api-or║                                                                                                                                                                         ║         ┃
 │ ◉ permi║                                                                                                                                                                         ║         ┃
-│ Bash  p║                                                                                                                                                                         ║rking ─╮ ┃
-│ Run the║                                                                                                                                                                         ║tsx    │ ┃
-│ repo   ║                                                                                                                                                                         ║       │ ┃
-│ branch ║                                                                                                                                                                         ║ge     │ ┃
-│ changes║                                                                                                                                                                         ║       │ ┃
-│ mission║                                                                                                                                                                         ║       │ ┃
-│ role   ║                                                                                                                                                                         ║       │ ┃
-│ model  ║                                                                                                                                                                         ║───────╯ ┃
+│ Bash  p║                                                                                                                                                                         ║         ┃
+│ Run the║                                                                                                                                                                         ║         ┃
+│ repo   ║                                                                                                                                                                         ║         ┃
+│ branch ║                                                                                                                                                                         ║         ┃
+│ changes║                                                                                                                                                                         ║         ┃
+│ mission║                                                                                                                                                                         ║         ┃
+│ role   ║                                                                                                                                                                         ║         ┃
+│ model  ║                                                                                                                                                                         ║         ┃
 │ ctx    ║                                                                                                                                                                         ║         ┃
-│ where  ╚═ q closes it · keys go to the diff ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝         ┃
+│ where  ╚═ q closes it ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝         ┃
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
-╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- DIFF   q closes it · keys go to the diff
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+ DIFF   in the diff: every key goes to it

@@ -104,7 +104,7 @@ def run(j):
     j.require("the daemon starts on the older build", j.start_daemon())
 
     ui = j.interface(cols=80, rows=24)
-    j.require("the window opens on the older build", ui.sees("nothing waits for you", timeout=30), ui.screen()[-300:])
+    j.require("the window opens on the older build", C.joined(ui), ui.screen()[-300:])
     j.check("an up to date window says nothing", ui.lacks("STALE", timeout=8))
 
     # The installed program moves on; the daemon still runs the older build.
@@ -138,7 +138,7 @@ def run(j):
     # The person does what it says.
     j.check("q quits", C.quits(ui))
     fresh = j.interface(cols=100, rows=30)
-    j.require("a new window opens on the new build", fresh.sees("nothing waits for you", timeout=30), fresh.screen()[-300:])
+    j.require("a new window opens on the new build", C.joined(fresh), fresh.screen()[-300:])
     j.check("and it does not warn", fresh.lacks("STALE", timeout=LOOK // 3))
     C.quits(fresh)
 

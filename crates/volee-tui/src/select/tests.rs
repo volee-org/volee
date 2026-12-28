@@ -872,21 +872,13 @@ fn the_screen_of_an_agent_is_a_panel_and_its_wrapped_lines_are_one() {
     rows[3] = "https://a.fr/b";
     app.live_said(pane(80, &rows, false, vec![2]));
     let mut select = Select::default();
-    let screen = drawn(&mut select, &mut app, 80, 24);
-    let last = |buffer: &Buffer| -> String { (0..80).map(|x| buffer[(x, 23)].symbol()).collect() };
-    assert!(!last(&screen).contains("drag selects"));
+    drawn(&mut select, &mut app, 80, 25);
     // The blank at the end of a row the terminal wrapped is the text's.
     let whole = format!("said\n\n{full}https://a.fr/b");
-    assert_eq!(drag(&mut select, (0, 1), (79, 23)), copied(&whole));
-    // A program that reads the mouse changes nothing, and volee says so.
+    assert_eq!(drag(&mut select, (0, 1), (79, 24)), copied(&whole));
+    // A program that reads the mouse changes nothing.
     app.live_said(pane(80, &rows, true, Vec::new()));
-    assert!(last(&drawn(&mut select, &mut app, 80, 24)).contains("FOR YOU"));
-    app.snapshot.decisions.clear();
-    for agent in &mut app.snapshot.agents {
-        agent.state = None;
-    }
-    let bottom = last(&drawn(&mut select, &mut app, 80, 24));
-    assert!(bottom.contains("drag selects"), "{bottom}");
+    drawn(&mut select, &mut app, 80, 25);
     assert_eq!(drag(&mut select, (0, 1), (3, 1)), copied("said"));
     assert_eq!(
         asked(&mut select, (3, 4)),

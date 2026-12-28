@@ -992,7 +992,8 @@ pub(crate) fn ask_status(app: &App, ask: &Ask) -> (&'static str, &'static str) {
         return typing;
     };
     let keys = match ask.on {
-        _ if ask.typed != Typed::Number => return typing,
+        _ if ask.typed == Typed::Name => return ("INSERT", "↵ rename   esc cancel"),
+        _ if ask.typed != Typed::Number => return ("INSERT", "↵ ask   esc cancel"),
         0 if closed_list(card).is_none() => return typing,
         0 => "↓ release   esc back",
         _ if app.why_not_from(card, ask).is_some() => "↑ number   esc back",
@@ -1008,8 +1009,11 @@ pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
         .card(&ask.mission)
         .map_or_else(|| ask.mission.clone(), title_of);
     if ask.typed == Typed::Name {
-        name_lines(app.card(&ask.mission), ask, &mut lines, width);
-        let title = format!("another name for {title}");
+        let card = app.card(&ask.mission);
+        name_lines(card, ask, &mut lines, width);
+        // The name the field starts with, and the one commands take.
+        let called = card.map_or(ask.mission.as_str(), |card| card.called());
+        let title = format!("another name for {called}");
         let keys = "↵ rename   ^u clear   esc cancel";
         small(buffer, area, &title, &lines, keys);
         return;

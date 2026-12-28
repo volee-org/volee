@@ -41,7 +41,8 @@ when there is no room, and to see what is running in the tree, but not what has 
    exception: it answers without losing the conversation.
 3. **There is no menu at the top.** One line names who waits for the person, then says who would
    like their opinion ([0072](0072-an-agent-asks-what-you-think.md)) and counts what is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
-   and `W` with their names: that is where they are learned.
+   and `W` with their names: that is where they are learned. In a conversation it says whose
+   the keys are, and the keys are on the border of its window ([0064](0064-a-conversation-has-two-modes.md)).
 4. **The column « For you » goes away**: the top line and Messages said the same. The request
    of the selected agent is shown under the rail, in a place that is always there, so
    selecting an agent never changes the size of the tree. Without a rail, the card says it.

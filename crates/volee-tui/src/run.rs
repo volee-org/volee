@@ -2441,6 +2441,53 @@ mod tests {
         }
     }
 
+    /// An answer to a question of the agent, then the way back twice: its terminal gets
+    /// the bytes of the answer, and no other, not even when the view closes.
+    #[test]
+    fn the_way_back_after_an_answer_sends_no_byte_to_the_agent() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = dir.path().join("kept");
+        let (sender, receiver) = mpsc::channel();
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(snapshot());
+        app.view_agent("lead-shop".to_owned(), live::ViewMode::Insert);
+        let mut viewed = Viewed::default();
+        let size = view_size(None, false);
+        let number = viewed.next(app.live.as_mut(), size);
+        viewed.handle = Some(live::io::open_program(keeps(&kept), size, move |said| {
+            let _ = sender.send(Message::Live(number, said));
+        }));
+        let hears = |app: &mut App, viewed: &mut Viewed, message: Message| {
+            app.now += 400;
+            if let Some(Effect::Relay(input)) = received(app, &mut None, message, (number, 0)) {
+                viewed.early.push(input);
+            }
+            viewed.settle(app.live.as_ref())
+        };
+        let live = |app: &App| app.live.as_ref().map(|view| view.phase.clone());
+        while live(&app) != Some(live::Phase::Live) {
+            let message = receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+            hears(&mut app, &mut viewed, message);
+        }
+        for code in [KeyCode::Down, KeyCode::Enter] {
+            hears(&mut app, &mut viewed, key(code));
+        }
+        let read = || std::fs::read(&kept).unwrap_or_default();
+        let answer = b"\x1b[B\r";
+        let came = (0..500).any(|_| {
+            thread::sleep(Duration::from_millis(20));
+            read() == answer
+        });
+        assert!(came, "{:?}", read());
+        assert!(!hears(&mut app, &mut viewed, ctrl_q()), "still open");
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(), answer, "the first one");
+        assert!(hears(&mut app, &mut viewed, ctrl_q()), "closed");
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(), answer, "the second one");
+    }
+
     /// The hand-over as the loop does it, with programs on real terminals.
     #[test]
     fn what_is_typed_reaches_the_program_of_its_view_whole_and_no_other() {

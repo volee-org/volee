@@ -77,9 +77,10 @@ pub(crate) fn asked_again(
 fn is_the_same(store: &LaunchStore, known: &LaunchRecord, asked: &LaunchRecord) -> bool {
     let what = |l: &LaunchRecord| {
         let words = (l.name.clone(), l.task.clone(), l.options.clone());
-        (l.kind, l.session_id.clone(), l.cwd.clone(), words)
+        (l.kind, l.as_said().session_id, l.cwd.clone(), words)
     };
-    let heard = known.session_id.as_deref();
+    let said = known.as_said();
+    let heard = said.session_id.as_deref();
     what(known) == what(asked)
         && (asked.mission.is_none() || asked.mission == known.mission)
         && !heard.is_some_and(|session| store.was_heard(session))
@@ -103,7 +104,8 @@ fn cleared(
         return Ok(false);
     }
     if let Some(launch) = first {
-        let heard = launch.session_id.as_deref();
+        let said = launch.as_said();
+        let heard = said.session_id.as_deref();
         if next::agent_of(all.snapshot, launch).is_some()
             || heard.is_some_and(|session| store.was_heard(session))
             || all.why(launch)?.is_some()
@@ -372,9 +374,10 @@ fn may_add(
 pub(crate) async fn told(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    record: LaunchRecord,
+    mut record: LaunchRecord,
 ) -> Result<bool, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::launches::from_client(&mut record, caller == Caller::Person);
     let store = crate::ui::launch_store(shared)?;
     let told = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);

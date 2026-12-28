@@ -9,7 +9,7 @@ expression: "screen(&mut app, size)"
 ║   ◉   ◉   ◐   ✓   ✓   ◷ volee-0-25-0                                 n next  ║
 ║                                                                              ║
 ║     O>     volee-0-25-0 · mission · volee                                    ║
-║     V0     ◷ waits for your answer to leave                                  ║
+║     V0     ◷ your answer leaves                                              ║
 ║                                                                              ║
 ║                                                                              ║
 ║  Your answer: “Yes, publish. The 7 go into 0.26.0”                           ║

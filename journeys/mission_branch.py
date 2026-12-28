@@ -21,7 +21,7 @@ import time
 
 import common as C
 import journey as J
-from common import REST, launch, listed, new_lead, rest_for_good, say_done, state
+from common import REST, launch, listed, new_lead, say_done, state
 from resume import cut, running, to_resume
 
 
@@ -34,6 +34,18 @@ def journal(j, kind):
         return [message for (message,) in lines]
     finally:
         store.close()
+
+
+def answer(j, name, words):
+    """The person answers what `name` asks them, and it takes the answer. Returns what volee said."""
+    for count in range(1, 5):  # One answer per question of the dialog.
+        told = j.volee("answer", name, *[words] * count)
+        if told.returncode == 0:
+            break
+    said = (told.stdout + told.stderr).strip()[:300]
+    j.say("the coordinator asked, and is answered: " + said)
+    j.wait(lambda: state(listed(j).get(name)) != "needs-input", 30)
+    return said
 
 
 def run(j):
@@ -131,9 +143,7 @@ def run(j):
             state(listed(j).get(mission))), 240, 2)
         if now != "needs-input":
             break
-        told = j.volee("answer", mission, "I merge and close it myself. End your turn, ask nothing else.")
-        j.say("the coordinator asked, and is answered: " + (told.stdout + told.stderr).strip()[:300])
-        j.wait(lambda: state(listed(j).get(mission)) != "needs-input", 30)
+        answer(j, mission, "I merge and close it myself. End your turn, ask nothing else.")
     j.require("the coordinator rests", state(listed(j).get(mission)) in REST, listed(j).get(mission))
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
@@ -190,7 +200,14 @@ def run(j):
         os.path.join(sandbox, ".claude", "worktrees", three)))
     # The report of the last worker wakes the coordinator: they rest once that turn ended too.
     # Its coordinator may have released the worker: it is then in no list.
-    rest_for_good(j, "the coordinator rests", [mission], [])
+    # It may ask the person what to do with that worker, which has no task left: they answer.
+    rest, asked = C.Rest(j, [mission], []), []
+
+    def rests():
+        if state(listed(j).get(mission)) == "needs-input" and len(asked) < 3:
+            asked.append(answer(j, mission, "Leave it as it is. End your turn, ask nothing else."))
+        return rest()
+    j.require("the coordinator rests", j.wait(rests, 300, 1), rest.seen)
     say_done(j, mission)
 
     # ---- the person reads, merges and closes ---------------------------------------------

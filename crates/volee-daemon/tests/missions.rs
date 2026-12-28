@@ -19,13 +19,15 @@ use tokio::net::{TcpStream, UnixListener};
 use volee_core::harness::SessionKey;
 use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
+use volee_core::time::Timestamp;
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
     ManualClock, UiFiles,
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Acted, Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+    Acted, AnswerAgent, AnswerParams, Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree,
+    WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
@@ -54,6 +56,11 @@ use volee_store::Store;
 
 const TOKEN: &str = "missions-test-token";
 
+fn now() -> Timestamp {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    Timestamp::from_millis(i64::try_from(since.unwrap().as_millis()).unwrap())
+}
+
 /// A session the harness lists.
 #[derive(Clone)]
 struct Session {
@@ -61,6 +68,10 @@ struct Session {
     dir: PathBuf,
     state: AgentState,
     pid: u32,
+    /// When it was first listed with that process.
+    since: Timestamp,
+    /// What it is called: its id when nothing says better.
+    name: String,
 }
 
 struct World {
@@ -92,18 +103,37 @@ impl World {
     /// Lists `id`, in `dir`, in `state`.
     fn list(&self, id: &str, dir: &Path, state: AgentState, pid: u32) {
         let mut sessions = self.sessions.lock().unwrap();
+        let mut before = sessions.iter().filter(|s| s.id == id && s.pid == pid);
+        let since = before.next().map_or_else(now, |s| s.since);
+        let named = sessions.iter().find(|s| s.id == id).map(|s| s.name.clone());
         sessions.retain(|s| s.id != id);
         sessions.push(Session {
             id: id.to_owned(),
             dir: dir.to_owned(),
             state,
             pid,
+            since,
+            name: named.unwrap_or_else(|| id.to_owned()),
         });
+        self.publish(&sessions);
+    }
+
+    /// Lists `id` under the name `name` from now on.
+    fn call(&self, id: &str, name: &str) {
+        let mut sessions = self.sessions.lock().unwrap();
+        for session in sessions.iter_mut().filter(|s| s.id == id) {
+            name.clone_into(&mut session.name);
+        }
+        self.publish(&sessions);
+    }
+
+    fn publish(&self, sessions: &[Session]) {
         let listed = sessions.iter().map(|s| ListedSession {
             alive: s.state != AgentState::Stopped,
-            name: Some(s.id.clone()),
+            name: Some(s.name.clone()),
             pid: Some(s.pid),
             background: s.id.starts_with("bg-"),
+            started_at: Some(s.since),
             ..ListedSession::new(SessionKey::claude(&s.id), &s.dir, s.state.clone())
         });
         self.harness.set(listed.collect());
@@ -182,13 +212,15 @@ impl World {
             .unwrap();
         let folder = given.seat.clone().unwrap().folder;
         self.list(name, &folder, AgentState::Idle, pid);
-        self.snapshot(|s| {
-            s.agents
-                .iter()
-                .any(|a| a.session_id == name && a.pid == Some(pid))
-        })
-        .await;
+        self.came(name, pid).await;
         given
+    }
+
+    /// The hook of the launch `id` runs under its agent, which is listed.
+    async fn came(&self, id: &str, pid: u32) {
+        common::came(&self.client, id, pid).await;
+        let is = |a: &UiAgent| a.pid == Some(pid) && a.launch.as_deref() == Some(id);
+        self.snapshot(|s| s.agents.iter().any(is)).await;
     }
 
     async fn release(&self, id: &str, step: ReleaseStep) -> (bool, String) {
@@ -295,8 +327,9 @@ impl World {
             .await?;
         let folder = given.seat.clone().unwrap().folder;
         self.list(id, &folder, AgentState::Idle, pid);
-        self.snapshot(|s| s.agents.iter().any(|a| a.pid == Some(pid)))
-            .await;
+        // Its client starts it under the name of its launch.
+        self.call(id, &given.name);
+        self.came(id, pid).await;
         Ok(given)
     }
 
@@ -367,8 +400,13 @@ async fn start() -> World {
 }
 
 /// The same, whose daemon reads the sessions by itself every `every` only.
-#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start_reading(every: Duration) -> World {
+    start_called(every, common::typed).await
+}
+
+/// The same, which looks at who calls it with `callers`.
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
+async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -430,7 +468,8 @@ async fn start_reading(every: Duration) -> World {
             projects: Some(projects),
             confirm_within: Some(Duration::from_millis(200)),
         },
-        callers: common::typed,
+        callers,
+        agent_at: common::agent_at,
         programs: volee_mux::programs::read_machine,
         ..EvidenceSources::default()
     };
@@ -756,6 +795,8 @@ async fn an_action_goes_to_the_agent_that_was_named() {
         ..world.worker("web")
     };
     let seat = world.seat(web).await.unwrap().seat.unwrap();
+    world.list("web", &seat.folder, Idle, pids[1]);
+    world.came("web", pids[1]).await;
     let folders = [given.seat.unwrap().folder, seat.folder];
     let seen = async |states: [AgentState; 2]| {
         for (at, state) in states.iter().enumerate() {
@@ -975,7 +1016,9 @@ async fn only_who_leads_a_mission_changes_what_it_has_to_do() {
         },
     ];
     let before = world
-        .mission("cart", |m| m.actions.len() == 3)
+        .mission("cart", |m| {
+            m.actions.len() == 3 && step(m, 1) == Some(Step::Doing)
+        })
         .await
         .actions;
     for no in [other, agent] {
@@ -1522,6 +1565,7 @@ async fn a_coordinator_starts_what_others_ask_and_what_it_asks_itself() {
         world.client.call::<RecordsPut>(put).await.unwrap();
     }
     world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world.came("coord", coordinator).await;
     let is = |s: &Snapshot| {
         let mut agents = s.agents.iter();
         agents.any(|a| a.session_id == "coord" && a.place == Place::Mission)
@@ -2061,6 +2105,7 @@ async fn a_stranger_starts_no_work_in_a_coordinated_mission() {
         world.client.call::<RecordsPut>(put).await.unwrap();
     }
     world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world.came("coord", coordinator).await;
     let stranger = common::a_process();
     world.list("stranger", &world.repo, AgentState::Idle, stranger);
     world
@@ -3602,6 +3647,7 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
         world.client.call::<RecordsPut>(put).await.unwrap();
     }
     world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world.came("coord", coordinator).await;
     world
         .snapshot(|s| {
             s.agents
@@ -4188,7 +4234,10 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
     assert!(said.ok, "{said:?}");
     let resumed = common::a_process();
     world.list("coord", &world.repo, AgentState::Idle, resumed);
-    world.snapshot(is(true)).await;
+    // Its new program, not the one that ended.
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.alive && a.pid == Some(resumed)))
+        .await;
     // It launches with the only name it was told.
     let given = {
         let _by = common::run_by(resumed);
@@ -4220,9 +4269,7 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
     );
     let agent = common::a_process();
     world.list("docs", &seat.folder, AgentState::Idle, agent);
-    world
-        .snapshot(|s| s.agents.iter().any(|a| a.pid == Some(agent)))
-        .await;
+    world.came("docs", agent).await;
     std::fs::write(seat.folder.join("docs.md"), "1\n").unwrap();
     git(&seat.folder, &["add", "."]);
     git(&seat.folder, &["commit", "-qm", "say it"]);
@@ -4491,10 +4538,11 @@ async fn a_worker_is_tied_to_its_launch_from_its_card_to_its_conversation() {
         background: true,
         name: Some("cart".to_owned()),
         pid: Some(world.process.id()),
-        started_at: Some(volee_core::time::Timestamp::from_millis(began)),
+        started_at: Some(Timestamp::from_millis(began)),
         ..ListedSession::new(SessionKey::claude(CAME), &folder, AgentState::Idle)
     });
     world.harness.set(listed);
+    common::hook_came(&world.client, "cart", world.process.id(), "claude bg-spare").await;
     world.snapshot(|s| is(s, CAME)).await;
     // Its client says the whole id after that, and its conversation comes.
     put(Some(CAME)).await.unwrap();
@@ -4701,4 +4749,640 @@ async fn a_change_of_settings_goes_with_the_agent_it_waits_for() {
         .iter()
         .filter(|j| j.message.contains("stopped for the change"));
     assert_eq!(stops.count(), 0);
+}
+
+/// A session of the person, called as the launch of an agent.
+const THEIRS: &str = "28ea197e-1111-4222-8333-444455556666";
+/// The one of the agent that was launched.
+const ITS: &str = "38ea197e-1111-4222-8333-444455556666";
+
+fn agent(now: &Snapshot, session: &str) -> Option<UiAgent> {
+    now.agents.iter().find(|a| a.session_id == session).cloned()
+}
+
+/// Whether it is a session on its own, which nobody has anything over.
+fn is_apart(a: &UiAgent) -> bool {
+    a.place == Place::Own && a.launch.is_none() && a.mission.is_none() && a.parent.is_none()
+}
+
+/// Whether it is the worker of the launch `launch`, in the mission `cart`.
+fn is_worker_of(a: &UiAgent, launch: &str) -> bool {
+    a.place == Place::Worker
+        && a.launch.as_deref() == Some(launch)
+        && a.mission.as_deref() == Some("cart")
+}
+
+/// What a lead may do to an agent.
+#[derive(Debug, PartialEq, Eq)]
+struct Reach {
+    released: bool,
+    tuned: bool,
+    answered: bool,
+}
+
+const ALL: Reach = Reach {
+    released: true,
+    tuned: true,
+    answered: true,
+};
+const NOTHING: Reach = Reach {
+    released: false,
+    tuned: false,
+    answered: false,
+};
+
+impl World {
+    /// Lists `id` under the name `name`, if it has one, or takes it off the list without a folder.
+    fn list_as(&self, id: &str, name: &str, dir: Option<&Path>, pid: u32) {
+        let mut listed = self.harness.listed();
+        listed.retain(|s| s.key.id != id);
+        listed.extend(dir.map(|dir| ListedSession {
+            alive: true,
+            name: (!name.is_empty()).then(|| name.to_owned()),
+            pid: Some(pid),
+            background: true,
+            started_at: Some(now()),
+            ..ListedSession::new(SessionKey::claude(id), dir, AgentState::Idle)
+        }));
+        self.harness.set(listed);
+    }
+
+    /// The launch `id`, as it is kept.
+    fn kept(&self, id: &str) -> LaunchRecord {
+        let launches = self.store.open_launches().unwrap();
+        let mut launches = launches
+            .iter()
+            .map(|body| serde_json::from_str::<LaunchRecord>(body).unwrap());
+        launches.find(|record| record.id == id).unwrap()
+    }
+
+    /// Asks for `name` in the background, under the lead `boss`.
+    async fn asked_for(&self, name: &str) -> (LaunchRecord, PathBuf) {
+        let record = LaunchRecord {
+            session_id: None,
+            parent: Some("boss".to_owned()),
+            ..self.worker(name)
+        };
+        let given = self.seat(record).await.unwrap();
+        let folder = given.seat.clone().unwrap().folder;
+        (given, folder)
+    }
+
+    /// What the client that launched `record` says once `session` came: the start of its
+    /// id, then, once Claude Code lists it, the whole.
+    async fn says(&self, record: &LaunchRecord, session: &str, whole: bool) -> Result<(), String> {
+        let said = LaunchRecord {
+            session_id: whole.then(|| session.to_owned()),
+            short_id: Some(session[..8].to_owned()),
+            ..record.clone()
+        };
+        let said = self.client.call::<RecordsPut>(said).await;
+        said.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// The agent `by` launches `name` in the background, and says that `session` came.
+    async fn launched_by(&self, by: u32, name: &str, session: &str) -> PathBuf {
+        let _by = common::run_by(by);
+        let (record, folder) = self.asked_for(name).await;
+        self.says(&record, session, false).await.unwrap();
+        self.says(&record, session, true).await.unwrap();
+        folder
+    }
+
+    /// The agent `by` launched `id` in the mission of `given` longer ago than an agent
+    /// takes to come, and says now that `session` came.
+    async fn launched_long_ago(&self, by: u32, given: &LaunchRecord, id: &str, session: &str) {
+        let since = now().as_millis() - 3 * 60_000;
+        let old = LaunchRecord {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            session_id: None,
+            action: None,
+            parent: Some("boss".to_owned()),
+            ..given.clone()
+        };
+        let body = serde_json::to_string(&old).unwrap();
+        self.store.put_launch(id, &body, since).unwrap();
+        let _by = common::run_by(by);
+        let said = LaunchRecord { seat: None, ..old };
+        self.says(&said, session, false).await.unwrap();
+        self.says(&said, session, true).await.unwrap();
+    }
+
+    /// What the lead `boss`, the process `pid`, may do to the agent `who`.
+    async fn reach(&self, pid: u32, who: &str) -> Reach {
+        // The person lets the lead answer.
+        let config = Paths::rooted(self.repo.with_file_name("volee")).config_file();
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+        std::fs::write(&config, "return { lead = { answers = true } }").unwrap();
+        let question = serde_json::json!({
+            "hook_event_name": "PermissionRequest", "session_id": who, "cwd": self.repo,
+            "tool_name": "AskUserQuestion", "tool_input": {"questions": [{
+                "question": "Which color?", "header": "Color", "multiSelect": false,
+                "options": [{"label": "red", "description": ""},
+                            {"label": "blue", "description": ""}],
+            }]},
+        });
+        let held = tokio::spawn(post(self.addr, "PermissionRequest", question.to_string()));
+        let asks = |s: &Snapshot| s.decisions.iter().any(|card| card.session_id == who);
+        self.snapshot(asks).await;
+        let _by = common::run_by(pid);
+        let answer = AnswerParams {
+            agent: who.to_owned(),
+            question: None,
+            answers: vec!["blue".to_owned()],
+            by: None,
+        };
+        let shown = self.snapshot(asks).await;
+        let mut cards = shown.decisions.iter();
+        let card = cards.find(|card| card.session_id == who).unwrap();
+        let answer = AnswerParams {
+            question: Some(volee_proto::act::short_id(&card.id)),
+            ..answer
+        };
+        let answered = self.client.call::<AnswerAgent>(answer).await.unwrap().ok;
+        if answered {
+            held.await.unwrap();
+            self.snapshot(|s| !asks(s)).await;
+        } else {
+            // Its card stays for the person.
+            assert!(!held.is_finished());
+            held.abort();
+            self.snapshot(|s| !asks(s)).await;
+        }
+        let (released, _) = self.release(who, ReleaseStep::Check).await;
+        let params = AskParams {
+            session_id: who.to_owned(),
+            wanted: Wanted {
+                effort: Some("high".to_owned()),
+                ..Wanted::default()
+            },
+            ..AskParams::default()
+        };
+        let tuned = self.client.call::<TuneAsk>(params).await.unwrap().ok;
+        Reach {
+            released,
+            tuned,
+            answered,
+        }
+    }
+
+    /// What the daemon says once it looked at the sessions after all that came until now:
+    /// one more is listed, and is in it.
+    async fn later(&self) -> Snapshot {
+        let id = format!("look-{}", common::a_process());
+        let folder = self.repo.clone();
+        self.list_as(&id, &id, Some(&folder), common::a_process());
+        let shown = self.snapshot(|s| agent(s, &id).is_some()).await;
+        self.list_as(&id, &id, None, 0);
+        shown
+    }
+
+    /// The person says with `L` what `session` is.
+    async fn link(&self, session: &str, role: Role) {
+        let params = LinkParams {
+            session: session.to_owned(),
+            role,
+            source: RoleSource::Linked,
+            by: None,
+        };
+        self.client.call::<RolesLink>(params).await.unwrap();
+    }
+}
+
+/// A hook that waits for its answer.
+async fn post(addr: std::net::SocketAddr, event: &'static str, body: String) -> String {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let head = format!(
+        "POST /hooks/{event} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: \
+         Bearer {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    stream.write_all((head + &body).as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    answer
+}
+
+/// An agent says that a session of the person is the one it launched (ADR 0059): that
+/// session gets no role, and nothing that comes with one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_of_the_person_is_never_the_agent_another_one_says() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    world
+        .launched_long_ago(boss, &given, "theirs", THEIRS)
+        .await;
+    // It works in a worktree of its own, with something nobody committed.
+    let folder = world.repo.join(".claude/worktrees/draft");
+    let path = folder.to_str().unwrap();
+    git(&world.repo, &["worktree", "add", "-q", "-b", "draft", path]);
+    std::fs::write(folder.join("draft.rs"), "1\n").unwrap();
+    // Listed later, under the name of the launch.
+    let pid = common::a_process();
+    world.list_as(THEIRS, "theirs", Some(&folder), pid);
+    let there = |s: &Snapshot| agent(s, THEIRS).is_some_and(|a| a.may_be.is_some());
+    let shown = agent(&world.snapshot(there).await, THEIRS).unwrap();
+    assert!(is_apart(&shown), "{shown:?}");
+    // The agent calls the hook of that launch itself: it is run by its own program,
+    // which is something already.
+    common::hook_came(&world.client, "theirs", boss, "claude").await;
+    world.hook(THEIRS, "UserPromptSubmit").await;
+    let shown = agent(&world.later().await, THEIRS).unwrap();
+    assert!(is_apart(&shown), "{shown:?}");
+    let kept = world.kept("theirs");
+    assert_eq!((kept.session_id, kept.short_id), (None, None));
+    assert_eq!(world.reach(boss, THEIRS).await, NOTHING);
+
+    // Its mission is not closed over a session that may be its agent. That names the
+    // session, and says what to do.
+    let why = world.close("cart").await.unwrap_err();
+    assert!(
+        why.contains("the session 28ea197e was named as its own"),
+        "{why}"
+    );
+    assert!(why.contains("with L in volee"), "{why}");
+    // The person says that it is theirs: the mission closes, and leaves it alone.
+    world.link(THEIRS, Role::Alone).await;
+    world.close("cart").await.unwrap();
+    let closed = |s: &Snapshot| s.missions.iter().all(|m| m.closed_on.is_some());
+    let shown = agent(&world.snapshot(closed).await, THEIRS).unwrap();
+    assert!(shown.alive && is_apart(&shown), "{shown:?}");
+    assert!(folder.join("draft.rs").is_file());
+    assert!(world.branches().contains("draft"));
+}
+
+/// A mission is never held for good by a session nobody can say anything of any more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_closes_once_the_session_that_might_be_its_agent_is_gone() {
+    for ends in [true, false] {
+        let world = start().await;
+        let boss = world.lead("boss").await;
+        let given = world.launched("cart", None, common::a_process()).await;
+        world
+            .launched_long_ago(boss, &given, "vanished", THEIRS)
+            .await;
+        let pid = common::a_process();
+        world.list_as(THEIRS, "vanished", Some(&world.repo), pid);
+        let there = |s: &Snapshot| agent(s, THEIRS).is_some_and(|a| a.may_be.is_some());
+        world.snapshot(there).await;
+        let why = world.close("cart").await.unwrap_err();
+        assert!(why.contains("28ea197e") && why.contains("with L"), "{why}");
+        if ends {
+            // Claude Code still lists it, ended.
+            let mut listed = world.harness.listed();
+            for session in listed.iter_mut().filter(|s| s.key.id == THEIRS) {
+                (session.alive, session.state) = (false, AgentState::Stopped);
+            }
+            world.harness.set(listed);
+        } else {
+            world.list_as(THEIRS, "vanished", None, pid);
+        }
+        world
+            .snapshot(|s| agent(s, THEIRS).is_none_or(|a| !a.alive))
+            .await;
+        world.close("cart").await.unwrap();
+    }
+}
+
+/// The same launch, with the agent it started: its hook proves it, however late, and what
+/// its lead does with it works as before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_is_the_one_of_its_launch_once_its_hook_says_so() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    world.launched_long_ago(boss, &given, "till", ITS).await;
+    let folder = given.seat.unwrap().folder;
+    let pid = common::a_process();
+    world.list_as(ITS, "till", Some(&folder), pid);
+    // Nothing proves it yet: it may be that one.
+    world
+        .snapshot(|s| agent(s, ITS).is_some_and(|a| a.launch.is_none() && a.may_be.is_some()))
+        .await;
+    // Its hook does, in the background too.
+    common::hook_came(&world.client, "till", pid, "claude bg-spare").await;
+    let is_its = |s: &Snapshot| {
+        agent(s, ITS).is_some_and(|a| {
+            is_worker_of(&a, "till") && a.parent.as_deref() == Some("boss") && a.may_be.is_none()
+        })
+    };
+    world.snapshot(is_its).await;
+    // A session the person opens from its screen has the same hook, and takes nothing.
+    let other = common::a_process();
+    world.list_as(THEIRS, "28ea197e", Some(&folder), other);
+    common::hook_came(&world.client, "till", other, "claude").await;
+    let shown = world.later().await;
+    assert!(is_apart(&agent(&shown, THEIRS).unwrap()));
+    assert!(is_its(&shown));
+    assert_eq!(world.reach(boss, ITS).await, ALL);
+}
+
+/// In the background, its first hook runs before Claude Code lists it, so before its
+/// client can say its whole id.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_client_still_says_which_session_came_after_its_hook_proved_it() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let _by = common::run_by(boss);
+    let (record, folder) = world.asked_for("cart").await;
+    // The whole id first, and not its start.
+    let whole = LaunchRecord {
+        session_id: Some(ITS.to_owned()),
+        ..record.clone()
+    };
+    world.client.call::<RecordsPut>(whole).await.unwrap();
+    let pid = common::a_process();
+    common::hook_came(&world.client, "cart", pid, "claude bg-spare").await;
+    world.list_as(ITS, "cart", Some(&folder), pid);
+    let is_its = |s: &Snapshot| agent(s, ITS).is_some_and(|a| is_worker_of(&a, "cart"));
+    world.snapshot(is_its).await;
+    assert_eq!(world.kept("cart").session_id.as_deref(), Some(ITS));
+    // Nothing to say to the person: volee has it.
+    world.says(&record, ITS, true).await.unwrap();
+    world.says(&record, ITS, false).await.unwrap();
+    // Any other one is refused.
+    assert!(world.says(&record, THEIRS, true).await.is_err());
+    assert!(world.says(&record, THEIRS, false).await.is_err());
+    let kept = world.kept("cart");
+    assert_eq!(kept.session_id.as_deref(), Some(ITS));
+    assert!(is_its(&world.snapshot(|_| true).await));
+}
+
+/// On a busy Mac its first hook, or the list of Claude Code, comes before the first word
+/// of its client. Nothing gives its name yet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_seen_before_its_client_speaks_is_the_one_that_was_launched() {
+    for listed_first in [true, false] {
+        let world = start().await;
+        let boss = world.lead("boss").await;
+        let _by = common::run_by(boss);
+        let (record, folder) = world.asked_for("cart").await;
+        let pid = common::a_process();
+        if listed_first {
+            world.list_as(ITS, "", Some(&folder), pid);
+            let nameless = |s: &Snapshot| agent(s, ITS).is_some_and(|a| a.name.is_none());
+            world.snapshot(nameless).await;
+        } else {
+            world.hook(ITS, "SessionStart").await;
+        }
+        for whole in [false, true] {
+            let said = world.says(&record, ITS, whole).await;
+            assert_eq!(said, Ok(()), "{listed_first}");
+        }
+        common::hook_came(&world.client, "cart", pid, "claude bg-spare").await;
+        world.list_as(ITS, "cart", Some(&folder), pid);
+        world
+            .snapshot(|s| agent(s, ITS).is_some_and(|a| is_worker_of(&a, "cart")))
+            .await;
+        // One that has another name is somebody else's, and that is what is said.
+        let (record, folder) = world.asked_for("tax").await;
+        world.list_as(THEIRS, "notes", Some(&folder), common::a_process());
+        world.snapshot(|s| agent(s, THEIRS).is_some()).await;
+        let why = world.says(&record, THEIRS, false).await.unwrap_err();
+        assert!(why.contains("28ea197e is called notes"), "{why}");
+    }
+}
+
+/// The person launches a worker whose worktree is prepared first: what starts it then has
+/// nothing above it. In the background, or in a tab that is gone by then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_whose_worktree_was_prepared_is_known_by_its_hook() {
+    for tab in [false, true] {
+        let world = start_called(Duration::from_millis(100), common::detached).await;
+        let record = LaunchRecord {
+            session_id: tab.then(|| "cart".to_owned()),
+            ..world.worker("cart")
+        };
+        let given = world.seat(record).await.unwrap();
+        {
+            let _nobody = common::from_nowhere();
+            world.says(&given, ITS, false).await.unwrap();
+            world.says(&given, ITS, true).await.unwrap();
+        }
+        // The word of the person is not lost for the one of nobody.
+        let kept = world.kept("cart");
+        assert_eq!(kept.session_id, given.session_id);
+        let folder = given.seat.unwrap().folder;
+        let pid = common::a_process();
+        world.list_as(ITS, "cart", Some(&folder), pid);
+        let shown = world.later().await;
+        assert!(is_apart(&agent(&shown, ITS).unwrap()), "{tab}");
+        common::hook_came(&world.client, "cart", pid, "claude bg-spare").await;
+        world
+            .snapshot(|s| agent(s, ITS).is_some_and(|a| is_worker_of(&a, "cart")))
+            .await;
+        assert_eq!(world.kept("cart").session_id.as_deref(), Some(ITS));
+    }
+}
+
+/// Launched by an older volee, or with the hooks of Claude Code switched off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_with_no_hook_of_its_launch_is_what_the_person_says() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    world.launched_long_ago(boss, &given, "older", ITS).await;
+    let folder = given.seat.unwrap().folder;
+    world.list_as(ITS, "older", Some(&folder), common::a_process());
+    let in_doubt = |s: &Snapshot| {
+        agent(s, ITS).is_some_and(|a| {
+            let its = a.may_be.as_ref();
+            is_apart(&a) && its.is_some_and(|its| its.launch == "older")
+        })
+    };
+    world.snapshot(in_doubt).await;
+    let role = Role::Worker {
+        mission: Some("cart".to_owned()),
+        lead: None,
+    };
+    world.link(ITS, role).await;
+    world
+        .snapshot(|s| agent(s, ITS).is_some_and(|a| is_worker_of(&a, "older")))
+        .await;
+    assert_eq!(world.kept("older").session_id.as_deref(), Some(ITS));
+}
+
+/// A session opened from the screen of an agent, before volee knew which one the agent is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_opened_from_the_screen_of_an_agent_is_not_that_agent() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let folder = world.launched_by(boss, "cart", THEIRS).await;
+    let pid = common::a_process();
+    // Claude Code calls it by the start of its id.
+    world.list_as(THEIRS, "28ea197e", Some(&folder), pid);
+    common::hook_came(&world.client, "cart", pid, "claude").await;
+    assert!(is_apart(&agent(&world.later().await, THEIRS).unwrap()));
+    // The name was all that was missing.
+    world.list_as(THEIRS, "cart", Some(&folder), pid);
+    world
+        .snapshot(|s| agent(s, THEIRS).is_some_and(|a| is_worker_of(&a, "cart")))
+        .await;
+}
+
+/// Claude Code may list a session in the background after its client looked: the person
+/// has nothing to say, whether its hook ran or not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_the_person_launches_in_the_background_is_known_however_late_it_is_listed() {
+    for with_hooks in [true, false] {
+        let world = start().await;
+        let record = LaunchRecord {
+            session_id: None,
+            ..world.worker("cart")
+        };
+        let given = world.seat(record).await.unwrap();
+        let folder = given.seat.clone().unwrap();
+        // All its client says: the start of the id.
+        world.says(&given, ITS, false).await.unwrap();
+        let pid = common::a_process();
+        if with_hooks {
+            common::hook_came(&world.client, "cart", pid, "claude bg-spare").await;
+        }
+        world.later().await;
+        world.list_as(ITS, "cart", Some(&folder.folder), pid);
+        let shown = world.snapshot(|s| agent(s, ITS).is_some()).await;
+        let its = agent(&shown, ITS).unwrap();
+        assert!(
+            is_worker_of(&its, "cart") && its.may_be.is_none(),
+            "{its:?}"
+        );
+        assert_eq!(world.kept("cart").session_id.as_deref(), Some(ITS));
+    }
+}
+
+/// A busy Mac takes longer to say which programs run than a hook waits.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_a_hook_said_counts_once_it_is_gone() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let folder = world.launched_by(boss, "cart", ITS).await;
+    let pid = common::a_process();
+    world.list_as(ITS, "cart", Some(&folder), pid);
+    assert!(is_apart(&agent(&world.later().await, ITS).unwrap()));
+    let socket = Paths::rooted(world.repo.with_file_name("volee")).socket;
+    common::hook_left(&socket, "cart", pid, "claude bg-spare").await;
+    // Nothing else happens: no other hook, no other session, and nobody who looks.
+    for _ in 0..100 {
+        if world.kept("cart").session_id.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(world.kept("cart").session_id.as_deref(), Some(ITS));
+    world
+        .snapshot(|s| agent(s, ITS).is_some_and(|a| is_worker_of(&a, "cart")))
+        .await;
+}
+
+/// The person may rename it, and it may work elsewhere: it still runs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_is_not_closed_over_a_session_in_doubt_that_was_renamed() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    world.launched_long_ago(boss, &given, "older", ITS).await;
+    let elsewhere = world.repo.parent().unwrap().to_owned();
+    let pid = common::a_process();
+    world.list_as(ITS, "notes", Some(&elsewhere), pid);
+    let in_doubt = |s: &Snapshot| agent(s, ITS).is_some_and(|a| a.may_be.is_some());
+    let shown = world.snapshot(in_doubt).await;
+    assert!(is_apart(&agent(&shown, ITS).unwrap()));
+    let why = world.close("cart").await.unwrap_err();
+    assert!(why.contains("38ea197e") && why.contains("with L"), "{why}");
+    world.link(ITS, Role::Alone).await;
+    world.close("cart").await.unwrap();
+}
+
+/// Two missions have a worker of one name in one repository. One session runs, and
+/// nothing says of which it is: neither mission is closed over it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_that_may_be_of_two_missions_holds_both() {
+    let world = start().await;
+    world.lead("boss").await;
+    let first = world.launched("cart", None, common::a_process()).await;
+    let second = world.launched("tax", None, common::a_process()).await;
+    let since = now().as_millis() - 3 * 60_000;
+    for (id, given) in [("one", &first), ("two", &second)] {
+        let old = LaunchRecord {
+            id: id.to_owned(),
+            name: "api".to_owned(),
+            session_id: None,
+            action: None,
+            ..given.clone()
+        };
+        let body = serde_json::to_string(&old).unwrap();
+        world.store.put_launch(id, &body, since).unwrap();
+    }
+    world.list_as(ITS, "api", Some(&world.repo), common::a_process());
+    let both = |s: &Snapshot| {
+        let its = agent(s, ITS).and_then(|a| a.may_be);
+        its.is_some_and(|its| its.all().count() == 2)
+    };
+    world.snapshot(both).await;
+    for mission in ["cart", "tax"] {
+        let why = world.close(mission).await.unwrap_err();
+        assert!(why.contains("38ea197e") && why.contains("with L"), "{why}");
+    }
+    // The person says that it is the one of the second.
+    let role = Role::Worker {
+        mission: Some("tax".to_owned()),
+        lead: None,
+    };
+    world.link(ITS, role).await;
+    let is_its = |s: &Snapshot| {
+        let its = agent(s, ITS);
+        its.is_some_and(|a| a.launch.as_deref() == Some("two") && a.may_be.is_none())
+    };
+    world.snapshot(is_its).await;
+    world.close("cart").await.unwrap();
+}
+
+/// The words of a program in a tab name its launch for ever: the person said that it is
+/// no more that agent, and the mission closes without it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_closes_over_a_tab_the_person_took_for_themselves() {
+    let world = start().await;
+    world.lead("boss").await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let since = now().as_millis() - 3 * 60_000;
+    let old = LaunchRecord {
+        id: "tab".to_owned(),
+        name: "tab".to_owned(),
+        session_id: None,
+        said: Some(volee_proto::records::SaidSession {
+            session_id: Some("tab".to_owned()),
+            short_id: None,
+        }),
+        action: None,
+        parent: Some("boss".to_owned()),
+        ..given
+    };
+    let body = serde_json::to_string(&old).unwrap();
+    world.store.put_launch("tab", &body, since).unwrap();
+    let mut program = std::process::Command::new("sh")
+        // The shell waits by itself: a program it ran would outlive it.
+        .args(["-c", "read _; true", "claude", "--session-id", "tab"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    world.list_as("tab", "notes", Some(&world.repo), program.id());
+    let in_doubt = |s: &Snapshot| agent(s, "tab").is_some_and(|a| a.may_be.is_some());
+    world.snapshot(in_doubt).await;
+    let refused = world.close("cart").await;
+    world.link("tab", Role::Alone).await;
+    world.later().await;
+    let closed = world.close("cart").await;
+    let runs = program.try_wait().unwrap().is_none();
+    program.kill().unwrap();
+    program.wait().unwrap();
+    let why = refused.unwrap_err();
+    assert!(
+        why.contains("the session tab") && why.contains("with L"),
+        "{why}"
+    );
+    closed.unwrap();
+    assert!(runs, "closing left it alone");
 }

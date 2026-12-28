@@ -240,6 +240,20 @@ pub(crate) fn put(
     end
 }
 
+/// What the tree and the list say when the filter shows nobody, and how to leave
+/// it: nothing would tell it from a machine where nobody is.
+fn nobody(app: &App, buffer: &mut Buffer, inside: Rect) {
+    let leave = if app.filtering {
+        ""
+    } else {
+        "esc shows everybody"
+    };
+    for (y, words) in (inside.y..inside.bottom()).zip(["The filter shows nobody.", leave]) {
+        let width = inside.width.saturating_sub(4);
+        put(buffer, inside.x + 3, y, width, words, fg(theme::DIM));
+    }
+}
+
 /// `text` on one line of at most `width` columns, without control characters:
 /// names and commands come from agents.
 pub(crate) fn fit(text: &str, width: usize) -> String {

@@ -24,6 +24,9 @@ pub struct EvidenceSources {
     /// How the process of a caller and what runs it are read (ADR 0059). The
     /// default is the machine's: only a test says who calls.
     pub callers: volee_mux::process::ReadLine,
+    /// How the AI that runs a process is read, for the hook that says which session a
+    /// launch started. The default is the machine's.
+    pub agent_at: volee_mux::programs::ReadAgent,
     /// The person's configuration: the names and base branches of the
     /// repositories it lists.
     pub settings: volee_config::Config,
@@ -53,6 +56,7 @@ impl Default for EvidenceSources {
             forge: None,
             programs: || Ok(Vec::new()),
             callers: volee_mux::process::line_of,
+            agent_at: volee_mux::programs::agent_at,
             settings,
             fix: crate::actions::FixSources::default(),
             ui: crate::ui::UiFiles::default(),

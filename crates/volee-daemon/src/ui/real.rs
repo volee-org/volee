@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
@@ -19,7 +20,13 @@ enum Known {
     Asked,
     /// It is there: its real path, when that is another one.
     There(Option<PathBuf>),
+    /// It was not there, then.
+    Absent(Instant),
 }
+
+/// How long a folder that is not there is left alone: it may be made later, and a
+/// snapshot is made many times a second.
+const ABSENT: Duration = Duration::from_secs(30);
 
 /// The folders asked about.
 #[derive(Clone, Default)]
@@ -27,13 +34,16 @@ pub(super) struct Folders {
     known: Arc<Mutex<HashMap<PathBuf, Known>>>,
     /// What wakes who makes the snapshot, once a link is known.
     wake: Option<watch::Sender<u64>>,
+    /// How many times the disk was asked.
+    #[cfg(test)]
+    asks: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Folders {
     pub(super) fn waking(wake: watch::Sender<u64>) -> Self {
         Self {
-            known: Arc::default(),
             wake: Some(wake),
+            ..Self::default()
         }
     }
 
@@ -44,7 +54,8 @@ impl Folders {
         known.retain(|folder, is| *is == Known::Asked || folders.contains(folder));
         let mut real = HashMap::new();
         for folder in folders {
-            match known.get(folder) {
+            let known_of = known.get(folder);
+            match known_of.filter(|is| !matches!(is, Known::Absent(at) if at.elapsed() >= ABSENT)) {
                 Some(Known::There(Some(path))) => {
                     real.insert(folder.clone(), path.clone());
                 }
@@ -62,13 +73,14 @@ impl Folders {
         real
     }
 
-    /// Asks the disk about `folder`. One that is not there is not kept: it may be made
-    /// later, and the next snapshot asks again.
+    /// Asks the disk about `folder`.
     fn ask(&self, folder: &Path) {
+        #[cfg(test)]
+        self.asks.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let there = folder.canonicalize();
         let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
         let Ok(real) = there else {
-            known.remove(folder);
+            known.insert(folder.to_owned(), Known::Absent(Instant::now()));
             return;
         };
         let link = (real != folder).then_some(real);
@@ -94,7 +106,7 @@ mod tests {
             if !waits {
                 break;
             }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            tokio::time::sleep(Duration::from_millis(10)).await;
         }
         folders.of(&all).remove(folder)
     }
@@ -119,22 +131,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_folder_that_is_not_there_is_asked_again() {
+    async fn a_folder_that_is_not_there_is_asked_again_after_a_while() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         let link = root.join("link");
         let folders = Folders::default();
-        assert_eq!(asked(&folders, &link).await, None);
+        let asks = || folders.asks.load(std::sync::atomic::Ordering::Relaxed);
+        for _ in 0..5 {
+            assert_eq!(asked(&folders, &link).await, None);
+        }
+        assert_eq!(asks(), 1, "one snapshot after the other asks nothing more");
         std::fs::create_dir(root.join("home")).unwrap();
         std::os::unix::fs::symlink(root.join("home"), &link).unwrap();
-        let mut real = None;
-        for _ in 0..500 {
-            real = asked(&folders, &link).await;
-            if real.is_some() {
-                break;
-            }
-        }
-        assert_eq!(real, Some(root.join("home")));
+        let long_ago = Instant::now().checked_sub(ABSENT).unwrap();
+        let absent = Known::Absent(long_ago);
+        folders.known.lock().unwrap().insert(link.clone(), absent);
+        let real = asked(&folders, &link).await;
+        assert_eq!((real, asks()), (Some(root.join("home")), 2));
         // Nobody works there any more: it is forgotten.
         folders.of(&[]);
         assert!(folders.known.lock().unwrap().is_empty());

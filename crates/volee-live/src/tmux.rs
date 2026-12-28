@@ -716,6 +716,9 @@ mod tests {
         let (mut tmux, mut screen) = printed(0..20);
         (tmux.mouse, tmux.alternate) = (true, true);
         assert_eq!(look(&mut tmux, &mut screen).1, History::Program);
+        // What a view that closes does, when nobody moved in the history.
+        screen.send(&mut tmux, &Input::Follow).expect("nothing");
+        assert!(tmux.asked.iter().all(|a| !a.starts_with("send-keys")));
         screen.send(&mut tmux, &scroll(true, 3)).expect("turned");
         let sent = tmux.asked.last().cloned().unwrap_or_default();
         // ESC [ < 6 4 ; 6 ; 2 M

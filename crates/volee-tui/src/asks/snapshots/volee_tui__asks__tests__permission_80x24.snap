@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 x╔═ What api-orders asks you ═════════════════════════════════════════════════╗x
 x║                                                                            ║x
 x║     O>     api-orders · worker of checkout                                 ║x
@@ -25,4 +25,4 @@ x║  Choose with ↓ or a digit: nothing leaves without ↵.                   
 x║  ↑↓ 1-3 choose   i write   u undo   esc back to lead-shop                  ║x
 x║                                                                            ║x
 x╚════════════════════════════════════════════════════════════════════════════╝x
-  FOR YOU   keys answer here, none goes to the agent  ctrl+q back to lead-shop
+  FOR YOU   keys answer here, none goes to lead-shop

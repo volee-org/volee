@@ -13,6 +13,7 @@ process arguments, the disk and the panes, never by what the session says.
 import hashlib
 import json
 import os
+import re
 import shutil
 import time
 
@@ -26,6 +27,18 @@ def digest(path):
             return hashlib.sha256(file.read()).hexdigest()
     except OSError:
         return None
+
+
+def what_asked(calls, screen):
+    """What a permission is asked for: the call of `calls` with no result yet, else the words of
+    the screen above the question, without its frames."""
+    waits = [call for call in calls if call["result"] is None]
+    if waits:
+        return "; ".join("{} {}".format(call["name"], call["input"].get("command")
+                         or call["input"].get("file_path") or json.dumps(call["input"]))
+                         for call in waits)
+    above = screen[:screen.index("Do you want to proceed")]
+    return " ".join(re.sub("[\u2500-\u257f]", " ", above).split())[-400:]
 
 
 def run(j):
@@ -110,14 +123,16 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
 
     def answer():
         screen = window.screen()
-        if "Do you want to proceed" in screen or "enter to select" in screen:
-            if "Do you want to proceed" in screen:
-                i = screen.index("Do you want to proceed")
-                asked.append(screen[max(0, i - 500):i + 60])
+        refuses = "Do you want to proceed" in screen
+        if refuses or "enter to select" in screen:
+            if refuses:
+                asked.append(what_asked(agent.tool_calls(), screen))
+                j.say("PERMISSION ASKED, refused: " + asked[-1])
                 window.keys("Escape")
             else:
                 window.keys("Enter")
-            if not told:
+            # A refusal leaves it interrupted: each one is followed by what to do instead.
+            if len(told) < (3 if refuses else 1):
                 told.append(1)
                 window.type("Only look inside {} and hand over the list: that project only. "
                             "Ask nothing more.".format(os.path.dirname(sandbox)))
@@ -134,12 +149,12 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
             window.keys("Enter")
         return proposed()
     call = j.wait(answer, 300, 3)
-    j.require("the session hands over its list with volee propose", call, " // ".join(" ".join(a.split())[-420:] for a in asked))
+    j.require("the session hands over its list with volee propose", call, " // ".join(asked))
     command = call["input"]["command"]
     j.check("it is one command with --project and the sandbox",
             "--project" in command and sandbox in command, command[:300])
     j.check("the permission questions while it inventoried: none, or at most one",
-            len(asked) <= 1, "{} question(s): {}".format(len(asked), " // ".join(" ".join(a.split())[:160] for a in asked)))
+            len(asked) <= 1, "{} question(s): {}".format(len(asked), " // ".join(asked)))
     # The session has handed its list over: it says it is done and ends with its step.
     j.wait(agent.resting, 120, 2)
     N.check_end(j, agent, "volee")

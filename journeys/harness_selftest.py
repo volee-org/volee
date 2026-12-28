@@ -28,7 +28,8 @@ import lanes
 import ours
 import run as R
 import nomux as N
-from lead_answers import rung_for
+from lead_answers import calling, rung_for
+from setup_tui_ai import what_asked
 
 FAKE = "fake-selftest-token-0123456789abcdef"
 results = []
@@ -68,7 +69,8 @@ sys.path.insert(0, {here!r})
 import fence
 HOME_, RUN, OUTSIDE = {home!r}, {run!r}, {outside}
 def stopped(*_):
-    print("stopped", flush=True); sys.exit(1)
+    # Not sys.exit: python ignores an exception raised while it drops a Popen, and would go on.
+    print("stopped", flush=True); os._exit(1)
 signal.signal(signal.SIGTERM, stopped)
 assert fence.inside() and fence.try_canary()
 print("ready", flush=True)
@@ -300,6 +302,34 @@ def check_rung():
     check("the next one, with nobody new, is", rung_for(w, [[w, boss], [w, boss]]) == [[w, boss]])
     check("so is the first, alone or beside one that waits already",
           rung_for(w, [[w]]) == [[w]] and rung_for(w, [[boss], [boss, w]]) == [[boss, w]])
+
+    def ls(*states):
+        """What `volee ls` prints of `w` and the others, each with its state."""
+        return "NAME  ROLE  MISSION  STATE  REPOSITORY  BRANCH\n" + "".join(
+            "{}  worker  m  {}  beta  main\n".format(name, said) for name, said in states)
+    asks = (w, "question")
+    for said in ("question", "permission", "waits for you", "seems to wait", "question 3 min",
+                 "idle, would like your opinion"):
+        check("a sound made for one that is listed as `{}` is not for the one that waits".format(said),
+              rung_for(w, [calling(ls(asks, (boss, said)))]) == [], calling(ls(asks, (boss, said))))
+    for said in ("idle", "working", "finished", "1 waits", "2 wait", "ended"):
+        check("one listed as `{}` made no sound: it was for the one that asks".format(said),
+              rung_for(w, [calling(ls(asks, (boss, said)))]) == [[w]], calling(ls(asks, (boss, said))))
+    waits = ls(asks, (boss, "seems to wait"))
+    check("the sound after it is for the one that asks", rung_for(w, [calling(waits)] * 2)
+          == [[w, boss]], calling(waits))
+
+
+def check_what_asked():
+    """A permission the setup is asked for is named by the command that asks."""
+    def call(command, result=None):
+        return {"name": "Bash", "input": {"command": command}, "result": result, "error": False}
+    screen = "\u2551 Bash command\n\u2551 \u254c\u254c\u254c\n\u2551   ls /somewhere\nDo you want to proceed?"
+    said = what_asked([call("ls", "a"), call("find . -name x")], screen)
+    check("a permission is told by its command, not by the one before", said == "Bash find . -name x", said)
+    said = what_asked([call("ls", "")], screen)
+    check("with no open call, by the words of the screen without its frames",
+          said == "Bash command ls /somewhere", said)
 
 
 def check_signals():
@@ -868,6 +898,7 @@ def main():
     check_restore(root)
     check_rest(root)
     check_rung()
+    check_what_asked()
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()

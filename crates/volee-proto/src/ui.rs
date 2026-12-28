@@ -660,9 +660,18 @@ pub struct MayBe {
     /// The session that agent had, when it may go on in this one (ADR 0063).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub went_from: Option<String>,
+    /// The other launches it may be of as well: two missions may each have an agent of
+    /// one name in one repository.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Self>,
 }
 
 impl MayBe {
+    /// Every launch it may be of, the likeliest first.
+    pub fn all(&self) -> impl Iterator<Item = &Self> {
+        std::iter::once(self).chain(&self.others)
+    }
+
     /// What it would be: `the worker of checkout`.
     pub fn what(&self) -> String {
         let place = match self.place {
@@ -688,8 +697,8 @@ impl MayBe {
             );
         }
         format!(
-            "it has the name and the folder of {} volee launched, and nothing proves that it is \
-             that one. The person says what it is with L in volee",
+            "it may be {} volee launched, and nothing proves that it is that one. The person \
+             says what it is with L in volee",
             self.what()
         )
     }

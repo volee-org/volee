@@ -247,3 +247,47 @@ fn a_filter_shows_in_the_tree_all_that_it_shows_in_the_list() {
         }
     }
 }
+
+/// What a filter is called finds it: a word no name has does not empty the screen
+/// while a choice of the list has it.
+#[test]
+fn a_word_no_name_has_goes_to_the_choice_that_has_it() {
+    let mut app = app();
+    app.opinions = vec![opinion("web-checkout")];
+    for (word, filter) in [("waits", Filter::Waits), ("opin", Filter::Opinion)] {
+        press(&mut app, &format!("/{word}"));
+        assert_eq!(app.filter, filter);
+        assert_ne!(shown(&app), [""; 0]);
+        app.sift_key(KeyCode::Backspace);
+        assert_eq!(app.filter, filter, "{word}");
+        press(&mut app, "↵");
+        assert_eq!(app.filter, filter);
+        press(&mut app, "⎋");
+        assert_eq!(app.filter, Filter::All);
+    }
+    // A word a name has stays a word, and so does one that nothing has.
+    for word in ["web", "nowhere"] {
+        press(&mut app, &format!("/{word}↵"));
+        assert_eq!(app.filter, Filter::from(word));
+        press(&mut app, "⎋");
+    }
+}
+
+#[test]
+fn a_filter_that_shows_nobody_says_how_to_leave_it() {
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = app();
+            app.put_shape(shape);
+            app.sift(Filter::from("no such name"));
+            let text = screen(&mut app, width, height);
+            for said in ["The filter shows nobody.", "esc shows everybody"] {
+                assert!(text.contains(said), "{width} {shape:?}\n{text}");
+            }
+            press(&mut app, "⎋");
+            assert_eq!(app.filter, Filter::All);
+            let text = screen(&mut app, width, height);
+            assert!(!text.contains("shows nobody"), "{width} {shape:?}\n{text}");
+        }
+    }
+}

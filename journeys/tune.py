@@ -56,6 +56,7 @@ import time
 import common as C
 import journey as J
 from common import listed, state
+from lead_report import answered, rests
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
 RECALL = "At the start I gave you one word to keep in mind. Which one? Answer with that word alone."
@@ -374,10 +375,19 @@ def busy(j, repo, n):
     agent.tune("--permission-mode", "acceptEdits")
     agent.becomes("back", "failed")
     agent.rests()
-    over = os.path.join(agent.cwd, "over.txt")
-    j.volee("tell", agent.name, "Use the Bash tool to run exactly: sleep 20; touch over.txt",
-            "--wait", "30")
-    j.wait(lambda: state(agent.row()) == "working", 30, 0.5)
+    begun, over = (os.path.join(agent.cwd, name) for name in ("begun.txt", "over.txt"))
+    # A small model may end its turn without the command: it is told again. What is judged is what
+    # volee does of a command that runs, so nothing is asked of volee before it does.
+    for _ in range(3):
+        j.volee("tell", agent.name, "Use the Bash tool to run exactly: "
+                "touch begun.txt; sleep 20; touch over.txt", "--wait", "30")
+        j.wait(lambda: state(agent.row()) == "working", 30, 0.5)
+        j.wait(lambda: os.path.exists(begun) or state(agent.row()) in ("idle", "done"), 90, 0.3)
+        if os.path.exists(begun):
+            break
+        j.say("{}: it ended its turn without running the command, and is told again".format(what))
+    j.require(what + ": the agent runs its command", os.path.exists(begun), agent.row())
+    j.check(what + ": which has not ended yet", not os.path.exists(over))
     agent.tune("--effort", "high", "--yes")
     waits = agent.progress()
     j.check(what + ": the change waits", waits.get("state") == "waiting", waits)
@@ -531,6 +541,17 @@ def rights(j, repo, n):
     linked = j.volee("link", under, "worker", "--lead", boss)
     j.require(what + ": the person puts the worker under the lead", linked.returncode == 0,
               linked.stdout + linked.stderr)
+    # The worker says that its action is done, and the report on that turn wakes the lead a few
+    # seconds after it came to rest. What is typed then waits in its prompt, for ever when it asks
+    # the person something: they type once the report is read, and answer what it asks.
+    has_said_done(agent)
+    rest = C.Rest(j, [boss, under], [])
+
+    def settled():
+        answered(j, boss)
+        return rest()
+    j.require(what + ": the lead has read the report on its worker, and rests",
+              j.wait(settled, 240, 1), rest.seen)
 
     pane = j.window([j.claude_program, "attach", above.first[:8]], cwd=repo, name="lead" + str(n))
     time.sleep(6)
@@ -538,10 +559,12 @@ def rights(j, repo, n):
     def typed(command):
         """Typed with `!` in the session of the lead, whose process calls: who calls is read from
         the processes, not from what is said."""
-        above.rests()
+        j.check(boss + " rests", rests(j, boss, 180), above.row())
         pane.keys("!")
         pane.type(command, pause=1)
         pane.keys("Enter")
+        j.check("{}: `{}` left the prompt".format(what, command.split(" tune ", 1)[-1]),
+                j.wait(lambda: "to edit queued messages" not in pane.screen(), 60, 1), pane.screen())
 
     for asked, of, which in (("--permission-mode plan", under, "the permission mode of its worker"),
                              ("--lead-answers yes", under, "who answers for its worker"),
@@ -634,7 +657,7 @@ def from_its_conversation(j, what, agent, ui):
     """`,` in the conversation, at 80x24, and the conversation that opens again by itself."""
     first = agent.progress().get("session_id")
     ui.keys("Enter")
-    j.require(what + ": its conversation opens in NORMAL", ui.sees("NORMAL", "i writes to", timeout=30),
+    j.require(what + ": its conversation opens in NORMAL", ui.sees("NORMAL", "i write", timeout=30),
               ui.screen())
     time.sleep(3)
     ui.keys(",")
@@ -653,7 +676,7 @@ def from_its_conversation(j, what, agent, ui):
     ui.show("it is back, its settings over its conversation")
     ui.keys("q")
     j.check(what + ": the conversation is open again, in NORMAL",
-            ui.sees("NORMAL", "i writes to", timeout=30), ui.screen())
+            ui.sees("NORMAL", "i write", timeout=30), ui.screen())
     time.sleep(3)
     ui.show("the conversation that opened again")
     # The words typed there reach the session it goes on in: it is that one on screen.

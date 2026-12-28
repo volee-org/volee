@@ -1445,6 +1445,12 @@ fn an_opinion_nobody_gave_is_said_where_a_renamed_mission_closes() {
     change(&mut app, renamed);
     key(&mut app, KeyCode::Char('o'));
     key(&mut app, KeyCode::Char('c'));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Looking at what closing"), "{shown}");
+    assert!(
+        !shown.contains("↵ close"),
+        "nothing to agree to yet: {shown}"
+    );
     assert_eq!(app.can_close("login-times", Ok(plan.clone())), None);
     for (width, height) in SIZES {
         let shown = screen(&mut app, width, height);
@@ -1583,7 +1589,9 @@ fn the_window_says_which_agent_runs_and_takes_only_its_own_look() {
     };
     let (old, new) = (found(false), found(true));
     app.by_itself(|app| app.can_close_over(1, old));
-    assert!(screen(&mut app, 80, 24).contains("Looking at what closing"));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Looking at what closing"));
+    assert!(!shown.contains("y yes"), "nothing to agree to yet: {shown}");
     app.by_itself(|app| app.can_close_over(2, new));
     let shown = screen(&mut app, 80, 24);
     assert!(
@@ -1699,6 +1707,13 @@ fn a_mission_is_given_another_name() {
     let mut app = app("checkout-slow");
     press(&mut app, " an");
     look(&mut app, "name");
+    // The bottom line says what the window does.
+    let shown = screen(&mut app, 100, 30);
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("↵ rename") && !last.contains("send"),
+        "{last}"
+    );
     app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
     app.paste("slow checkout");
     // What is wrong with it is said, and it goes nowhere.
@@ -1728,6 +1743,17 @@ fn a_mission_is_given_another_name() {
     };
     app.reply(crate::act::Reply::Renamed(asked, Box::new(done)));
     assert!(screen(&mut app, 100, 30).contains("renamed from checkout-slow"));
+}
+
+/// The window calls a mission that prepares a version as its field and the
+/// commands do.
+#[test]
+fn the_window_of_another_name_says_one_name() {
+    let mut app = app("jumps");
+    press(&mut app, " an");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("another name for volee-0.25.1 "), "{shown}");
+    assert!(shown.contains("│ volee-0.25.1▏"), "{shown}");
 }
 
 #[test]
