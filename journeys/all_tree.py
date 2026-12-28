@@ -116,7 +116,7 @@ def run(j):
     j.require("n opens what it asks in Messages, and answers nothing",
               ui.sees("touch asked.txt", "Deny", timeout=10) and C.window(ui) == "Messages", ui.screen())
     j.require("2 then enter denies it", C.answer(ui, "2"), ui.screen())
-    j.check("it does not wait any more", j.wait(lambda: C.waiting(ui) == 0, 30), ui.screen())
+    j.check("it does not wait any more", C.nobody_waits(ui, timeout=30), ui.screen())
     C.to_list(ui)
     j.check("and the list is where it was, on it", C.selected(ui) == one.name, ui.screen())
     j.check("the command did not run",

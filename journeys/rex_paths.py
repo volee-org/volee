@@ -69,7 +69,7 @@ def run(j):
             result and result["result"][:100])
     j.check("and the command ran", j.wait(
         lambda: os.path.exists(os.path.join(j.sandbox.trials, touched)), 10))
-    j.check("nobody waits any more", j.wait(lambda: C.waiting(ui) == 0, 10), ui.screen())
+    j.check("nobody waits any more", C.nobody_waits(ui, timeout=10), ui.screen())
     C.back(ui)
     j.require("the agent finishes its turn", K.rest(j, perm))
 
@@ -87,7 +87,7 @@ def run(j):
     j.check("the tool result carries Banana and not Apple",
             got and "Banana" in got["result"] and "Apple" not in got["result"],
             got and got["result"][:160])
-    j.check("nobody waits any more", j.wait(lambda: C.waiting(ui) == 0, 10), ui.screen())
+    j.check("nobody waits any more", C.nobody_waits(ui, timeout=10), ui.screen())
     C.back(ui)
 
     # ---- finished work: opened and merged --------------------------------------------------

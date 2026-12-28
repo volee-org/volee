@@ -350,9 +350,10 @@ def request(ui, *needles, timeout=90):
 
 
 def nobody_waits(ui, timeout=15):
-    """Whether the top line says that nobody waits for the person. An answer that waits to leave
-    counts as given."""
-    return bool(ui.journey.wait(lambda: "✓ nothing waits for you" in ui.screen(), timeout))
+    """Whether the top line is there and says that nobody waits for the person: what is left to
+    read is said in its place. An answer that waits to leave counts as given."""
+    return bool(ui.journey.wait(
+        lambda: re.search(r"^ VOLEE +✓ ", ui.screen(), re.M), timeout))
 
 
 def pick(ui, *digits):
