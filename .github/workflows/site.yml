@@ -32,6 +32,8 @@ jobs:
     name: Build, texts and links
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      site: ${{ steps.site.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,12 +52,17 @@ jobs:
         working-directory: docs
       - run: npm run build
         working-directory: docs
+      # A dead link stops the build once the site is written: it is still looked at.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: site
+        if: success() || failure()
         with:
           name: site
           path: docs/dist
           retention-days: 3
+          if-no-files-found: ignore
       - run: npm run check:text
+        if: success() || failure()
         working-directory: docs
       - run: npm run check:links -- --source ../target/source
         if: success() || failure()
@@ -111,7 +118,7 @@ jobs:
     name: ${{ matrix.browser }}, ${{ matrix.size }}
     needs: build
     # The rest of the site is looked at even when a text is wrong.
-    if: "!cancelled()"
+    if: "!cancelled() && needs.build.outputs.site"
     runs-on: ubuntu-latest
     # The browsers are in it: to install them takes 20 minutes on a bad day. Its
     # version is the one of @playwright/test in docs/package.json.
