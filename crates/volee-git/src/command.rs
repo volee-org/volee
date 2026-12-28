@@ -18,6 +18,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::GitError;
+use crate::leash::Leash;
 use crate::parse::{self, ParseError};
 
 /// Environment variables that tie git to one repository. A daemon serves
@@ -171,13 +172,23 @@ impl Runner {
     fn execute(&self, request: &Request<'_>) -> Result<Completed, GitError> {
         let mut command = self.command(request.dir, &request.args, &request.envs);
         let rendered = render(&command);
+        let held = Leash::held();
+        let leash = held.as_deref();
         let _permit = self.limiter.acquire(request.dir);
+        // Kept until the command is over, and stopped if it has to be.
+        let running = leash.map(Leash::enter);
+        if matches!(running, Some(None)) {
+            return Err(GitError::Ended { command: rendered });
+        }
         let started = Instant::now();
         let mut child = command.spawn().map_err(|source| GitError::Spawn {
             program: self.program.clone(),
             source,
         })?;
-        let deadline = Deadline::after(started, request.timeout);
+        let deadline = Deadline {
+            leash,
+            ..Deadline::after(started, request.timeout)
+        };
         let outcome = supervise(&mut child, deadline, request.max_stdout);
         let elapsed = started.elapsed();
         match outcome {
@@ -202,6 +213,9 @@ impl Runner {
                 stop(&mut child);
                 tracing::debug!(command = %rendered, ?elapsed, "git stopped");
                 Err(match failure {
+                    Failure::TimedOut if leash.is_some_and(Leash::is_over) => {
+                        GitError::Ended { command: rendered }
+                    }
                     Failure::TimedOut => GitError::TimedOut {
                         command: rendered,
                         timeout: request.timeout,
@@ -341,18 +355,28 @@ impl Completed {
 
 /// When a running command must have finished.
 #[derive(Clone, Copy, Debug)]
-struct Deadline(Option<Instant>);
+struct Deadline<'a> {
+    at: Option<Instant>,
+    /// Once it is over, it is time.
+    leash: Option<&'a Leash>,
+}
 
-impl Deadline {
+impl Deadline<'_> {
     /// `timeout` after `start`. A timeout too long to represent, such as
     /// [`Duration::MAX`], never expires.
     fn after(start: Instant, timeout: Duration) -> Self {
-        Self(start.checked_add(timeout))
+        Self {
+            at: start.checked_add(timeout),
+            leash: None,
+        }
     }
 
     /// The time left; zero once the deadline has passed.
     fn remaining(self) -> Duration {
-        self.0.map_or(Duration::MAX, |at| {
+        if self.leash.is_some_and(Leash::is_over) {
+            return Duration::ZERO;
+        }
+        self.at.map_or(Duration::MAX, |at| {
             at.saturating_duration_since(Instant::now())
         })
     }
@@ -390,7 +414,7 @@ type PipeResult = (Pipe, io::Result<Vec<u8>>);
 /// that prints more than a pipe holds (a large diff) cannot block.
 fn supervise(
     child: &mut Child,
-    deadline: Deadline,
+    deadline: Deadline<'_>,
     max_stdout: Option<usize>,
 ) -> Result<Finished, Failure> {
     let (sender, receiver) = mpsc::channel();
@@ -408,16 +432,19 @@ fn supervise(
     while stdout.is_none() || stderr.is_none() {
         // A process that git started and that outlived it may still hold
         // a pipe open: the deadline bounds that wait too.
-        let (pipe, bytes) =
-            receiver
-                .recv_timeout(deadline.remaining())
-                .map_err(|error| match error {
-                    RecvTimeoutError::Timeout => Failure::TimedOut,
-                    RecvTimeoutError::Disconnected => Failure::Io(
+        let (pipe, bytes) = loop {
+            match receiver.recv_timeout(deadline.remaining().min(MAX_POLL_PAUSE)) {
+                Ok(read) => break read,
+                Err(RecvTimeoutError::Timeout) if !deadline.remaining().is_zero() => {}
+                Err(RecvTimeoutError::Timeout) => return Err(Failure::TimedOut),
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(Failure::Io(
                         "read the output of",
                         io::Error::other("an output reader stopped early"),
-                    ),
-                })?;
+                    ));
+                }
+            }
+        };
         let bytes = bytes.map_err(|error| Failure::Io("read the output of", error))?;
         match pipe {
             Pipe::Stdout => stdout = Some(bytes),
@@ -463,7 +490,7 @@ fn drain(
 }
 
 /// Waits for `child` to exit, polling with growing pauses, until `deadline`.
-fn wait_until(child: &mut Child, deadline: Deadline) -> Result<ExitStatus, Failure> {
+fn wait_until(child: &mut Child, deadline: Deadline<'_>) -> Result<ExitStatus, Failure> {
     let mut pause = Duration::from_millis(1);
     loop {
         if let Some(status) = child

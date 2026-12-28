@@ -16,7 +16,7 @@ use tokio::net::UnixListener;
 use tokio::sync::mpsc::UnboundedReceiver;
 use volee_core::harness::SessionKey;
 use volee_core::reconcile::ListedSession;
-use volee_core::state::AgentState;
+use volee_core::state::{AgentState, InputRequest};
 use volee_daemon::{
     AgentsViewConfig, Chime, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig,
     ManualClock,
@@ -879,6 +879,27 @@ async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
             .message
             .contains(": billing is working. volee looks again")
     );
+    let first = async || left_open(&client).await.remove(0);
+    let nothing = "Not merged automatically: billing";
+    assert_eq!(first().await, format!("{nothing} is working."));
+
+    // It waits for the person, and so does the merge: it says so too.
+    let request = InputRequest::Permission { tool: None };
+    both(AgentState::Idle, AgentState::NeedsInput { request });
+    let mut asks = None;
+    for _ in 0..TRIES {
+        let said = journal(&client).await;
+        asks = said.into_iter().find(|entry| entry.kind == "held-asks");
+        if asks.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let asks = asks.expect("the Journal says why").message;
+    assert!(asks.contains(": billing waits for an answer."), "{asks}");
+    let said = first().await;
+    assert_eq!(said, format!("{nothing} waits for an answer."));
+    assert!(!world.has_landed());
 
     // A merge that failed is not tried again: none was.
     both(AgentState::Idle, AgentState::Idle);

@@ -1,6 +1,8 @@
 //! What volee says of the readings an act rests on (ADR 0075): every sentence is
 //! written here, so that the daemon, the interface and the command line never differ.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 
 /// git does not say what the work of an agent is now. What is shown of it is of
@@ -17,6 +19,10 @@ pub struct GitSilence {
     /// Whether the last numbers it gave are shown. Otherwise it was never read.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub known: bool,
+    /// The folder it was asked about: that of a worker, maybe, on the work of its
+    /// mission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<PathBuf>,
 }
 
 impl GitSilence {
@@ -79,6 +85,11 @@ pub enum Held {
         /// Its name.
         agent: String,
     },
+    /// This agent waits for an answer of the person.
+    Asks {
+        /// Its name.
+        agent: String,
+    },
     /// The reading failed.
     Unread {
         /// The name of the agent the work is of.
@@ -101,6 +112,7 @@ impl Held {
         match self {
             Self::Files { .. } => "held-files",
             Self::Works { .. } => "held-work",
+            Self::Asks { .. } => "held-asks",
             Self::Unread { .. } => "held-unread",
         }
     }
@@ -124,6 +136,10 @@ impl Held {
                 "{NOT}: {} is working. volee looks again when it stops.",
                 one_line(agent)
             ),
+            Self::Asks { agent } => format!(
+                "{NOT}: {} waits for an answer. volee looks again once it has one.",
+                one_line(agent)
+            ),
             Self::Unread { agent, why } => format!(
                 "{NOT}: the work of {} could not be read again ({}). volee tries again.",
                 one_line(agent),
@@ -132,22 +148,22 @@ impl Held {
         }
     }
 
-    /// What the screen of the work says first, in what was left open. Nothing of an agent
-    /// that works: its work is not to be read then.
+    /// What the screen of the work says first, in what was left open.
     #[must_use]
-    pub fn left_open(&self) -> Option<String> {
+    pub fn left_open(&self) -> String {
         const NOT: &str = "Not merged automatically";
         match self {
-            Self::Files { agent, count } => Some(format!(
+            Self::Files { agent, count } => format!(
                 "{NOT}: {} not committed in the worktree of {}.",
                 files(*count),
                 one_line(agent)
-            )),
-            Self::Works { .. } => None,
-            Self::Unread { why, .. } => Some(format!(
+            ),
+            Self::Works { agent } => format!("{NOT}: {} is working.", one_line(agent)),
+            Self::Asks { agent } => format!("{NOT}: {} waits for an answer.", one_line(agent)),
+            Self::Unread { why, .. } => format!(
                 "{NOT}: this work could not be read again ({}).",
                 one_line(why)
-            )),
+            ),
         }
     }
 }
@@ -187,6 +203,7 @@ mod tests {
             since,
             fails: false,
             known: true,
+            folder: None,
         }
     }
 
@@ -230,7 +247,7 @@ mod tests {
              worktree of billing. Commit, ignore or remove it: volee looks again."
         );
         assert_eq!(
-            files(3).left_open().unwrap(),
+            files(3).left_open(),
             "Not merged automatically: 3 files are not committed in the worktree of billing."
         );
         let works = Held::Works { agent: agent() };
@@ -239,7 +256,20 @@ mod tests {
             "Not merged automatically, nothing changed: billing is working. volee looks again \
              when it stops."
         );
-        assert_eq!(works.left_open(), None);
+        assert_eq!(
+            works.left_open(),
+            "Not merged automatically: billing is working."
+        );
+        let asks = Held::Asks { agent: agent() };
+        assert_eq!(
+            asks.journal(),
+            "Not merged automatically, nothing changed: billing waits for an answer. volee \
+             looks again once it has one."
+        );
+        assert_eq!(
+            asks.left_open(),
+            "Not merged automatically: billing waits for an answer."
+        );
         let unread = Held::Unread {
             agent: agent(),
             why: "git did not finish".to_owned(),
@@ -250,10 +280,10 @@ mod tests {
              again (git did not finish). volee tries again."
         );
         assert_eq!(
-            unread.left_open().unwrap(),
+            unread.left_open(),
             "Not merged automatically: this work could not be read again (git did not finish)."
         );
-        for held in [files(3), works, unread] {
+        for held in [files(3), works, asks, unread] {
             assert!(held.kind().starts_with(HELD));
         }
     }

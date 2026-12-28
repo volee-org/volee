@@ -892,8 +892,13 @@ pub(crate) async fn watch_finished(
     let mut looking = ByRepo::default();
     loop {
         // Work that moved since git was read is not finished in it.
-        if let Some(Now { mut view, .. }) = agents.now().await {
-            view.agents.retain(|card| card.finished_work && card.alive);
+        if let Some(Now {
+            mut view, unread, ..
+        }) = agents.now().await
+        {
+            let read = |card: &AgentCard| !unread.contains(&card.session_id);
+            view.agents
+                .retain(|card| card.finished_work && card.alive && read(card));
             let (reviews, handle) = (Arc::clone(&reviews), handle.clone());
             looking.each(view.agents, move |cards| {
                 reviews.review_finished(&handle, cards);

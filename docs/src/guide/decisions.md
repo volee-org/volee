@@ -148,7 +148,7 @@ show afterwards is reported as failed.
 so for a low risk change, in a repository you listed in `auto_merge_repos`, and never
 while something asked of its mission has no result (`volee done`). The Journal says it was
 a rule. Right before it goes, volee reads the work again: it holds the merge while an agent of
-that work is working, while a file is neither committed nor ignored in its worktree, or when
+that work is working or waits for your answer, while a file is neither committed nor ignored in its worktree, or when
 git does not answer. The Journal and the screen of the work say why, and volee looks again every
 five seconds.
 

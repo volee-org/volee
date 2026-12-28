@@ -41,12 +41,15 @@ relying on it first.
      has files not committed in its own folder counts. Today only its commits do.
 2. **When it cannot read, the safest answer holds.** Nothing is merged. Nobody is said to have
    nothing left to do, nor to be merged already.
-3. **The automatic merge does not go** when files are not committed or when the agent is
-   working, and the Journal says why, once per tip and kind of reason (files, work, reading
-   failed), so that another number of files adds no line. This is not an attempt: the rule
+3. **The automatic merge does not go** when files are not committed, when the agent is
+   working, or when somebody else in the same folder works or waits for an answer, and the
+   Journal says why, once per tip and kind of reason (files, work, answer, reading failed), so that another number of files adds no line. This is not an attempt: the rule
    "once per tip" of 0013 counts merges only, or a branch held for a moment would never be
    merged. volee looks again every five seconds while it holds one: nothing else says that
-   git answers again, or that a file is gone from a folder no agent is in. A held merge is not left to the Journal alone: the work stays among what is to read
+   git answers again, or that a file is gone from a folder no agent is in. It does so on the
+   last listing of Claude Code, at most five seconds old, and lists the sessions again only
+   right before it merges: each listing has git read again for every agent. It is held no more
+   once its agent goes on, or once somebody merged it. A daemon that stops writes no reason. A held merge is not left to the Journal alone: the work stays among what is to read
    in Messages, a reading that fails included, and its screen says why in one line. An agent
    that works leaves that list as today, and comes back to it when it stops.
 4. **The merge a person or a lead asks for is refused while the agent works**, as today, and now
@@ -70,10 +73,17 @@ relying on it first.
    beside the other. After two seconds without an answer, one gives its place up, and it is asked
    again later and later, or at once when somebody acts there. An act waits for git where it is
    made and nowhere else, and is refused with the name of that repository when it stays silent.
-   Merges take turns by repository.
+   For the work of a mission that is also in the folders of its workers, and the refusal names
+   the folder where git was silent. After a long silence volee asks again once a minute at most,
+   so that git answers again may be seen a minute later, unless somebody acts there.
+   Merges take turns by repository. **What is merged is the commit that was judged**: the rules
+   take the turn before they read again, and any merge, by the person and a lead too, is refused
+   when the branch moved while it waited. When the daemon stops, it ends the git commands
+   that only read for it: nobody would be left to stop one that hangs. A merge goes to its end.
 10. **What git said last stays on the screen, with since when it is silent, and no act rests on
     it.** An agent whose repository was never read is said to be so. The state of an agent comes
-    from Claude Code's listing and waits for no git.
+    from Claude Code's listing and waits for no git. Work that was finished stays to be read
+    while git is read again, as long as nobody who did it did more.
 
 ### What the person reads
 
@@ -89,8 +99,9 @@ printed. They are in the window only: never in the Journal, nor in a diagnostic 
 | --- | --- | --- |
 | Journal | automatic merge, files not committed | `Not merged automatically, nothing changed: <n> files are not committed in the worktree of <agent>. Commit, ignore or remove them: volee looks again.` |
 | Journal | automatic merge, agent working | `Not merged automatically, nothing changed: <agent> is working. volee looks again when it stops.` |
+| Journal | automatic merge, somebody waits for the person | `Not merged automatically, nothing changed: <agent> waits for an answer. volee looks again once it has one.` |
 | Journal | automatic merge, reading failed | `Not merged automatically, nothing changed: the work of <agent> could not be read again (<why>). volee tries again.` |
-| Screen of the work, first line of LEFT OPEN | automatic merge held, whatever the kind | `Not merged automatically: <n> files are not committed in the worktree of <agent>.` or `Not merged automatically: this work could not be read again (<why>).` The line goes once the reason is gone. |
+| Screen of the work, first line of LEFT OPEN | automatic merge held, whatever the kind | `Not merged automatically: <n> files are not committed in the worktree of <agent>.`, `Not merged automatically: <agent> is working.`, `Not merged automatically: <agent> waits for an answer.` or `Not merged automatically: this work could not be read again (<why>).` The line goes once the reason is gone. |
 | Window of `m`, in yellow, above "No branch is deleted" | files not committed | `<n> files are not committed: <first>, <second> and <n> more. They stay in the worktree and are not in this merge.` |
 | Message after `m`, no window opens, and after `y` | agent working | `Not merged, nothing changed: <agent> is working. Press m again when it has finished.` |
 | Answer of `volee merge` and of `--dry-run` | agent working | `Not merged, nothing changed: <agent> is working. Ask again when it has finished.` |
@@ -105,7 +116,8 @@ printed. They are in the window only: never in the Journal, nor in a diagnostic 
 
 ### Applied so far
 
-- The automatic merge (points 1 to 3), and points 8 to 10.
+- The automatic merge (points 1 to 3), and points 8 to 10. In the interface, the cards and the
+  list do not mark numbers of before yet (10): no act rests on them already.
 - Not yet: the files named in the window of `m` and in the answer of `volee merge`, with the
   window that opens again (4), the workers to resume (5), the reading at a close (6) and the
   report to the agent above (7). Until then each refuses or says nothing when git is silent, and

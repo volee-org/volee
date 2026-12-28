@@ -20,7 +20,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
-use volee_git::GitError;
+use volee_git::{GitError, Leash};
 use volee_proto::records::Seat;
 use volee_proto::reread::GitSilence;
 
@@ -241,6 +241,8 @@ pub(super) struct Repos {
     /// Counts the runs that ended after the reading that started them.
     late: watch::Sender<u64>,
     gives_up: Duration,
+    /// What ends the commands that run when volee stops: these threads are nobody's.
+    leash: Arc<Leash>,
 }
 
 impl Default for Repos {
@@ -250,6 +252,7 @@ impl Default for Repos {
             ended: Condvar::new(),
             late: watch::channel(0).0,
             gives_up: GIVES_UP,
+            leash: Arc::default(),
         }
     }
 }
@@ -352,6 +355,11 @@ impl Repos {
             lock(&repo.cache).facts.retain(|folder, _| there(folder));
             true
         });
+    }
+
+    /// What every command that only reads for volee is on.
+    pub(super) fn leash(&self) -> Arc<Leash> {
+        Arc::clone(&self.leash)
     }
 
     /// Wakes when a run ended that no reading waited for: what it found is to be read.
@@ -504,7 +512,8 @@ impl Reading {
         *slot = Some(run);
         let thread = std::thread::Builder::new().name("git-reading".to_owned());
         let started = thread.spawn(move || {
-            let ran = catch_unwind(AssertUnwindSafe(|| job.run()));
+            let leash = job.reading.repos.leash();
+            let ran = catch_unwind(AssertUnwindSafe(|| leash.hold(|| job.run())));
             job.end(ran.err().map(|why| {
                 let text = why.downcast_ref::<&str>().map(|text| (*text).to_owned());
                 let text = text.or_else(|| why.downcast_ref::<String>().cloned());
@@ -863,6 +872,19 @@ mod tests {
             let found = bench.read(&folders, 5);
             of(&found, &folders[1]) == Some(Ok(5))
         });
+    }
+
+    #[test]
+    fn git_does_not_outlive_volee_where_it_hangs() {
+        let bench = Bench::new(Duration::from_secs(60));
+        let shop = bench.repo("shop");
+        bench.hold("shop");
+        assert!(bench.read(std::slice::from_ref(&shop), 1).is_empty());
+        let stops = Instant::now();
+        assert!(bench.repos.leash().pull(), "nothing runs any more");
+        Bench::until("the run is over", || bench.repos.late() == 1);
+        assert!(stops.elapsed() < Duration::from_secs(30));
+        assert_eq!(bench.asked(&shop), 1, "and nothing more is asked");
     }
 
     #[test]

@@ -77,6 +77,7 @@ mod error;
 mod forge;
 mod held;
 mod hidden;
+mod leash;
 mod mission;
 mod parse;
 mod place;
@@ -94,6 +95,7 @@ pub use forge::{
 };
 pub use held::{Held, held};
 pub use hidden::hidden;
+pub use leash::Leash;
 pub use mission::{AdvanceRefusal, Advanced};
 pub use place::main_checkout;
 pub use remote::RepoSlug;

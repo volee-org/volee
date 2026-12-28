@@ -355,6 +355,13 @@ impl Daemon {
         {
             task.abort();
         }
+        // Where git hangs, nobody would be left to stop it.
+        if let Some(agents) = shared.agents.clone() {
+            let ended = tokio::task::spawn_blocking(move || agents.leash().pull()).await;
+            if !ended.unwrap_or(false) {
+                tracing::warn!("a git command may still run");
+            }
+        }
         Ok(())
     }
 }

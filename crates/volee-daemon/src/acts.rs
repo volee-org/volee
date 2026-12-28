@@ -86,14 +86,18 @@ async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, Dae
     let agent = one_of(services(shared)?.agents.settled(&about).await?, session)?;
     // Read, and git gave up on it: what its work is now is not known.
     match &agent.git_error {
-        Some(why) => Err(DaemonError::Unavailable(unread(&agent.cwd, why))),
+        Some(why) => Err(DaemonError::Unavailable(unread(&agent, why))),
         None => Ok(agent),
     }
 }
 
-/// What is said of an act on an agent git could not read.
-pub(crate) fn unread(folder: &Path, why: &str) -> String {
-    format!("git could not read {}: {why}. Try again", folder.display())
+/// What is said of an act on an agent git could not read: in the folder where it could
+/// not, that of a worker of its mission maybe.
+pub(crate) fn unread(agent: &AgentCard, why: &str) -> String {
+    let silence = agent.git_silence.as_ref();
+    let folder = silence.and_then(|silence| silence.folder.as_ref());
+    let folder = folder.unwrap_or(&agent.cwd).display();
+    format!("git could not read {folder}: {why}. Try again")
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -540,9 +544,8 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
         && agent.git_error.is_none()
         && let Some((actions, tip)) = services.actions.as_ref().zip(tip.as_deref())
         && let Some(why) = actions.why_not_merged(&agent.session_id, tip)
-        && let Some(first) = why.left_open()
     {
-        work.open_points.insert(0, first);
+        work.open_points.insert(0, why.left_open());
     }
     let risk = services
         .assessments
@@ -815,7 +818,7 @@ pub(crate) async fn merge(
         let by = lead
             .as_ref()
             .map_or(By::Person, |(_, name)| By::Lead(name));
-        let done = actions.merge(&agent, by, params.dry_run);
+        let done = actions.merge(&agent, by, &params.tip, params.dry_run);
         if lead.is_some() && !done.ok {
             return acted(false, format!("{}. {MERGE_KEY}", done.message));
         }

@@ -2770,12 +2770,21 @@ impl Crew {
     }
 
     async fn with(personal_rules: Option<&str>) -> Self {
+        Self::reading(personal_rules, |_| {}).await
+    }
+
+    /// The same, for a daemon that reads elsewhere what `change` says.
+    async fn reading(
+        personal_rules: Option<&str>,
+        change: impl FnOnce(&mut EvidenceSources),
+    ) -> Self {
         let options = Options {
             personal_rules,
             alive: false,
         };
         let daemon = start_with(options, Duration::from_secs(60), |sources| {
             sources.programs = volee_mux::programs::read_machine;
+            change(sources);
         })
         .await;
         daemon
@@ -2942,6 +2951,62 @@ async fn no_rule_merges_what_nobody_said_is_done() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("never merged: {:?}", journal(&crew.daemon).await);
+}
+
+/// git hangs in the folder of one worker, then answers: the person who asks for the merge
+/// is told where, and does not wait for volee to ask again by itself.
+#[tokio::test]
+async fn a_merge_of_a_mission_asks_git_again_where_a_worker_was_silent() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = dir.path().join("git");
+    let waits = "while [ -e \"$2.hold\" ]; do sleep 0.02; done";
+    script(&program, &format!("{waits}\nexec git \"$@\""));
+    let crew = Crew::reading(None, |sources| {
+        let git = GitCli::with_program(&program)
+            .timeout(Duration::from_secs(2))
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        sources.git = Some(Arc::new(git));
+    })
+    .await;
+    assert!(crew.deliver().await.ok);
+    let dirs = [&crew.daemon.repo, &crew.first, &crew.second];
+    for (id, dir) in ["s-coord", "s-one", "s-two"].into_iter().zip(dirs) {
+        crew.hook(id, "UserPromptSubmit", dir).await;
+        crew.hook(id, "Stop", dir).await;
+    }
+    assert!(crew.finishes().await);
+    let mut hold = crew.second.clone().into_os_string();
+    hold.push(".hold");
+    std::fs::write(&hold, "").unwrap();
+    let merge = async || {
+        let asked = MergeParams {
+            session_id: "s-coord".to_owned(),
+            tip: rev(&crew.daemon.repo, "mission/refunds"),
+            base: Some("main".to_owned()),
+            dry_run: true,
+            ..MergeParams::default()
+        };
+        crew.client.call::<Merge>(asked).await.unwrap().message
+    };
+    let where_it_is = crew.second.to_string_lossy().into_owned();
+    let mut said = String::new();
+    for _ in 0..TRIES {
+        said = merge().await;
+        if said.contains("git could not read") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let says = format!("git could not read {where_it_is}: ");
+    assert!(said.contains(&says), "{said}");
+    // Several times: volee waits longer and longer before it asks by itself.
+    for _ in 0..2 {
+        assert!(merge().await.contains(&says));
+    }
+    std::fs::remove_file(&hold).unwrap();
+    let said = merge().await;
+    assert!(!said.contains("git could not read"), "{said}");
 }
 
 #[tokio::test]

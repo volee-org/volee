@@ -54,6 +54,7 @@ impl Asked {
             since: self.at.as_millis(),
             fails,
             known: false,
+            folder: Some(self.folder.clone()),
         }
     }
 }
@@ -139,6 +140,23 @@ impl Last {
             && kept.is_some_and(|kept| kept.finished && kept.did == now);
         card.git_error = Some(failure.why);
         card.git_silence = Some(silence);
+    }
+
+    /// Whether `card` had finished work when git last said what `folder` holds, if nobody
+    /// who did that work did anything since. `None` when somebody did, or nobody knows.
+    pub(super) fn unmoved(
+        &mut self,
+        card: &AgentCard,
+        folder: &Path,
+        work: Work<'_>,
+    ) -> Option<bool> {
+        if busy(&card.state) {
+            return None;
+        }
+        let now = did(card, work)?;
+        let key = (card.session_id.clone(), folder.to_owned());
+        let kept = self.of(work).get(&key)?;
+        (kept.did.as_ref() == Some(&now)).then_some(kept.finished)
     }
 
     /// Forgets the sessions that have no card any more.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use volee_git::{Git, GitCli, GitError};
+use volee_git::{Git, GitCli, GitError, Leash};
 
 use crate::fixture::Sandbox;
 
@@ -44,6 +44,41 @@ fn a_command_that_hangs_is_stopped_at_its_timeout() {
     };
     assert!(command.contains("rev-parse"), "{command}");
     assert_eq!(*given, timeout);
+}
+
+/// The daemon stops while git hangs: nobody would be left to stop it.
+#[cfg(unix)]
+#[test]
+fn a_command_that_hangs_ends_with_its_leash_and_the_others_go_on() {
+    let sandbox = Sandbox::new();
+    let (hangs, anywhere) = (sandbox.path("hangs"), sandbox.dir("anywhere"));
+    let program = sandbox.script(
+        "hanging-git",
+        &format!("#!/bin/sh\n: > '{}'\nexec sleep 30\n", hangs.display()),
+    );
+    let hanging = sandbox.cli_with(GitCli::with_program(&program));
+    let leash = Arc::new(Leash::default());
+    let started = Instant::now();
+    thread::scope(|scope| {
+        let reads = scope.spawn(|| leash.hold(|| hanging.repo_info(&anywhere)));
+        while !hangs.exists() {
+            assert!(started.elapsed() < Duration::from_secs(20), "never asked");
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(leash.pull(), "it runs no more");
+        let error = reads.join().unwrap().unwrap_err();
+        assert!(matches!(error, GitError::Ended { .. }), "{error:?}");
+    });
+    assert!(started.elapsed() < Duration::from_secs(25), "git was left");
+
+    let git = sandbox.cli_with(GitCli::new());
+    let refused = leash.hold(|| git.repo_info(&anywhere));
+    assert!(
+        matches!(refused, Err(GitError::Ended { .. })),
+        "nothing starts"
+    );
+    // Not held any more: a merge that is under way goes to its end.
+    assert!(git.repo_info(&anywhere).is_ok());
 }
 
 #[cfg(unix)]

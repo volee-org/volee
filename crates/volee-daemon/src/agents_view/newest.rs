@@ -137,6 +137,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
     };
     let agents = &mut now.view.agents;
     now.unread.clone_from(&last.behind);
+    now.rested.clone_from(&last.still);
     if !last.whole {
         now.unread = agents.iter().map(|card| card.session_id.clone()).collect();
     }
@@ -157,6 +158,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
             None if last.unseen.iter().any(|card| card.session_id == *id) => continue,
             None => came.push(session.clone()),
         }
+        now.rested.remove(id);
         now.unread.insert(id.clone());
     }
     let listed = by_id(&listing.sessions);
@@ -177,7 +179,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         if now.living.contains(id) {
             continue;
         }
-        let was_read = now.unread.insert(id.clone());
+        let was_read = now.unread.insert(id.clone()) || now.rested.contains(id);
         let went_on = card.pid.is_some() && living.iter().any(|one| one.pid == card.pid);
         let state = match listed.get(id.as_str()) {
             Some(session) => session.state.clone(),
@@ -190,6 +192,8 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         if rested {
             now.rested.insert(card.session_id.clone());
             card.finished_work = finished;
+        } else {
+            now.rested.remove(&card.session_id);
         }
     }
     // One that came and ended before git was read for it.
@@ -335,6 +339,7 @@ mod tests {
             since: 1,
             unseen: Vec::new(),
             behind: HashSet::new(),
+            still: HashSet::new(),
             broken: None,
         }
     }
@@ -667,6 +672,26 @@ mod tests {
         assert_eq!(said("worked"), (false, false));
         assert!(view.unread.contains("rests"), "no act rests on its numbers");
         assert!(view.rested.contains("rests") && !view.rested.contains("worked"));
+
+        // The next reading, while git is still at it: the same, and once more.
+        let mut late = read.clone();
+        late.behind = HashSet::from(["rests", "worked"].map(str::to_owned));
+        late.still = HashSet::from(["rests".to_owned()]);
+        for card in &mut late.view.agents {
+            card.finished_work = card.session_id == "rests";
+        }
+        for last in [
+            Published {
+                count: 2,
+                ..late.clone()
+            },
+            late,
+        ] {
+            let view = now(&last, &newest, &sources);
+            assert!(one(&view, "rests").finished_work && !one(&view, "worked").finished_work);
+            assert!(view.unread.contains("rests") && view.rested.contains("rests"));
+            assert!(!view.rested.contains("worked"));
+        }
     }
 
     #[test]
@@ -778,5 +803,12 @@ mod tests {
         );
         // No hook ever came of it: nothing says that it works.
         assert_eq!(is(AgentState::Idle, true, did(None, None)), Stand::Moved);
+        // Whoever waits for the person is named, or nothing would say why nothing goes.
+        let waits = || AgentState::NeedsInput {
+            request: volee_core::state::InputRequest::Permission { tool: None },
+        };
+        for moved in [false, true] {
+            assert_eq!(is(waits(), moved, rested), Stand::Asks("a".to_owned()));
+        }
     }
 }

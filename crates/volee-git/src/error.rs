@@ -40,6 +40,12 @@ pub enum GitError {
         /// The time it was given.
         timeout: Duration,
     },
+    /// It was stopped, or never started, because volee is stopping ([`crate::Leash`]).
+    #[error("`{command}` was not run to its end: volee is stopping")]
+    Ended {
+        /// The command line, quoted for a POSIX shell.
+        command: String,
+    },
     /// git printed something this crate does not understand.
     #[error("unexpected output from `{command}`: {detail}")]
     UnexpectedOutput {
