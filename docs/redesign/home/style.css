@@ -109,3 +109,4 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 .code.tall { position: relative; } .code.tall .copy { position: absolute; right: 0; top: 0; height: 2.25rem; }
 .sign-red { color: var(--red); } .sign-yellow { color: var(--yellow); } .sign-green { color: var(--green); } [class^="sign-"] { font-weight: 700; }
 @media (max-width: 699px) { .code.tall .copy { height: 2.75rem; } .code.tall pre { padding-top: 3.25rem; } }
+.doors .today { color: var(--ink); font-weight: 600; }
