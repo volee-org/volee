@@ -181,7 +181,14 @@ there](../reference/code-hosts.md#on-gitlab-or-another-host).
 
 **You will see** `Merged`, with the name of the branch it went into. The top line may still say `1 to read`: it is
 now what the agent reported. Open it with `M`, `1`, `↵`, and `✓ merged` comes beside the agent.
-volee merges exactly what you read, and merging deletes no branch. Your own files:
+volee merges exactly what you read, and merging deletes no branch.
+
+<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+
+With 0.30.0, the bottom line may say *That request is gone... Nothing was sent.* **Your work is merged all the
+same** if the window says `Merged`, or if the Journal (`J`) does.
+
+Your own files:
 
 - **Only on your machine:** they now hold the change. It is the first time they move.
 - **On GitHub:** they have not moved. `git pull`, on your main branch, brings the change.

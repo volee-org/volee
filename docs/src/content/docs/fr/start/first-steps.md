@@ -191,8 +191,15 @@ là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 
 **Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination. La ligne du haut peut encore dire
 `1 to read` : c'est maintenant le compte rendu de l'agent. Ouvrez-le avec `M`, `1`, `↵`, et `✓ merged` s'affiche
-à côté de l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche. Et vos
-fichiers à vous ?
+à côté de l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche.
+
+<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+
+Avec la 0.30.0, la ligne du bas peut dire *That request is gone... Nothing was sent.* (cette demande n'est plus
+là, rien n'a été envoyé). **Votre travail est quand même fusionné** si la fenêtre dit `Merged`, ou si le Journal
+(`J`) le dit.
+
+Et vos fichiers à vous ?
 
 - **Projet sur votre machine seulement :** ils contiennent maintenant le changement. C'est la première
   fois qu'ils bougent.

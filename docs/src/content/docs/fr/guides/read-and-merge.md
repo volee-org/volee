@@ -78,6 +78,12 @@ regardez-les là-bas avant de fusionner.
 Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`) garde la trace de la
 fusion.
 
+<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+
+Avec la 0.30.0, si vous avez ouvert le travail depuis Messages, la ligne du bas peut dire après une fusion *That
+request is gone... Nothing was sent.* (cette demande n'est plus là, rien n'a été envoyé). **Le travail est quand
+même fusionné** si la fenêtre dit `Merged` (fusionné), ou si le Journal le dit.
+
 <!-- PICTURE: the merge window, with the pull request, the commit and "y merge esc cancel".
      Recorded screen: act__tests__merge_100x30. -->
 

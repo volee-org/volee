@@ -73,6 +73,11 @@ before you merge.
 
 No branch is deleted, and nothing is ever forced. The Journal (`J`) keeps the trace.
 
+<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+
+With 0.30.0, when you opened the work from Messages, the bottom line may say *That request is gone... Nothing was
+sent.* after a merge. **It is merged all the same** if the window says `Merged`, or if the Journal does.
+
 <!-- PICTURE: the merge window, with the pull request, the commit and "y merge esc cancel".
      Recorded screen: act__tests__merge_100x30. -->
 
