@@ -376,6 +376,10 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
 
 /// The mode, and its color.
 fn mode(app: &App) -> (String, Color) {
+    // A popup is over everything, and has every key.
+    if let Some(popup) = &app.popup {
+        return (popup.mode(), theme::YELLOW.into());
+    }
     let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
     let (mode, color) = match (&app.connection, &app.overlay) {
         (Connection::Offline(_), _) => ("OFFLINE", theme::RED),
@@ -436,6 +440,10 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         .filter(|_| matches!(app.act.mode, act::Mode::None) && !app.drawn(Drawer::Worktrees));
     if let Some(note) = app.note.as_deref().or(doing) {
         put(buffer, x, y, end.saturating_sub(x), note, fg(theme::YELLOW));
+        return;
+    }
+    if let Some((words, style)) = crate::popup::foot(app) {
+        put(buffer, x, y, end.saturating_sub(x), &words, style);
         return;
     }
     if let act::Mode::Write { session, .. } = &app.act.mode {
