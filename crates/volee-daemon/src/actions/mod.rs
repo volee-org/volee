@@ -686,11 +686,13 @@ impl Actions {
         self.merge_in_turn(agent, &target, by, tip)
     }
 
-    /// What the Journal says of `tip`, when another merge took it since `asked_at`.
+    /// What the Journal says of this branch at `tip`, when another merge took it since
+    /// `asked_at`.
     fn merged_since(&self, target: &Target, tip: &str, asked_at: i64) -> Option<String> {
         let its = |entry: &JournalEntry| {
             let merged = entry.ok && entry.kind == "merge" && entry.at >= asked_at;
-            merged && entry.tip == tip && entry.repo == target.repo_key()
+            let same = entry.tip == tip && entry.branch == target.branch;
+            merged && same && entry.repo == target.repo_key()
         };
         let entry = self.journal(50).into_iter().find(its)?;
         Some(format!("Already merged meanwhile. {}", entry.message))

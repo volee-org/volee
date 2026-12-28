@@ -534,6 +534,12 @@ async fn a_merge_asked_for_while_a_rule_did_it_says_that_it_is_done() {
         assert!(asked.message.starts_with(says), "{asked:?}");
     });
     assert_eq!(work.journal(), ["merge"], "once");
+    // Another branch at the same commit is not merged by it.
+    let merged = |target: &Target| work.actions.merged_since(target, &work.tip, 0);
+    assert!(merged(&target).is_some());
+    let mut other = target;
+    other.branch = "another".to_owned();
+    assert_eq!(merged(&other), None);
 }
 
 #[tokio::test]
