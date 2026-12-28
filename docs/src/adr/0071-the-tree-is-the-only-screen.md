@@ -1,6 +1,6 @@
 # 0071. The tree is the only screen, the rest opens over it
 
-- Status: Proposed. Amends [0047](0047-the-tree-has-levels.md) and
+- Status: Accepted, after the person tried the whole mock-up. Amends [0047](0047-the-tree-has-levels.md) and
   [0055](0055-the-tree-is-a-tree-at-every-level.md) for the shape of the cards,
   [0046](0046-all-is-a-tree-that-folds.md) for where All lives, and
   [0069](0069-messages-is-a-box-and-a-story.md) for where Messages lives and how it
@@ -39,8 +39,8 @@ when there is no room, and to see what is running in the tree, but not what has 
    was. At 80x24 a window takes the whole screen but the top and bottom lines. The window of
    requests over a conversation ([0040](0040-requests-over-the-live-view.md)) is the only
    exception: it answers without losing the conversation.
-3. **There is no menu at the top.** One line names who waits for the person and counts what
-   is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
+3. **There is no menu at the top.** One line names who waits for the person, then says who would
+   like their opinion ([0072](0072-an-agent-asks-what-you-think.md)) and counts what is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
    and `W` with their names: that is where they are learned.
 4. **The column « For you » goes away**: the top line and Messages said the same. The request
    of the selected agent is shown under the rail, in a place that is always there, so
@@ -52,7 +52,8 @@ when there is no room, and to see what is running in the tree, but not what has 
    tree it chooses nothing, and says which keys open the windows.
 6. `n` and `N` go to the next and the previous agent that waits, wherever the person is;
    `tab` goes to the other part of a window; `/` filters everywhere; `esc` goes back to the
-   tree, and on the tree removes the filter; `q` closes, and on the tree leaves volee. `y` on
+   tree, and on the tree removes the filter; `M` opens the request of the selected agent, or
+   the first one, and volee starts on the agent that needs the person most; `q` closes, and on the tree leaves volee. `y` on
    a card gives no answer any more. The keys of Vim and the menu `space` do not change; the
    menu gains the three windows.
 7. **Choosing is not sending.** In Messages a digit or an arrow chooses, `Enter` sends, and
@@ -75,8 +76,8 @@ when there is no room, and to see what is running in the tree, but not what has 
     in its own place, and its card gives up lines for it: a program that starts moves nobody.
 11. **Nothing is off the screen while there is room, and nothing ever leaves by the sides.** All
     the places get shorter together, down to three rows. Then missions at rest for ten minutes
-    become one card, the longest at rest first; one that waits, works or has something to read
-    never does. Then the tree scrolls, up and down only, and the frame says how many agents
+    become one card, the longest at rest first; one that waits, works, asks for an opinion or has
+    something to read never does. Then the tree scrolls, up and down only, and the frame says how many agents
     are hidden on each side and how many of them wait.
 12. The arrows follow the drawing, and the points still run along the branches to who works.
     volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
@@ -98,7 +99,7 @@ when there is no room, and to see what is running in the tree, but not what has 
     9. the diff; on a mission, that of the whole mission;
     10. the first thing it runs.
 
-    The question that waits for the person, the state, and one line of what the agent does (on a
+    The question that waits for the person, the opinion asked for, right under it, the state, and one line of what the agent does (on a
     mission, what the mission is for) never go. The lines are drawn from the most useful to the least,
     so a short card is a tall one cut at its bottom. Today what it does is the last line. A card with less to say than its place is
     shorter than it: no empty line in a frame. This order is one list in the code, tested at

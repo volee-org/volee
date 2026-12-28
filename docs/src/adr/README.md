@@ -71,6 +71,8 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0065](0065-an-agent-never-waits-in-silence.md) | An agent never waits for the person in silence |
 | [0069](0069-messages-is-a-box-and-a-story.md) | Messages is a box to answer in, and a story to read |
 | [0071](0071-the-tree-is-the-only-screen.md) | The tree is the only screen, the rest opens over it |
+| [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
+| [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

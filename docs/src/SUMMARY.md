@@ -95,6 +95,8 @@
   - [0065. An agent never waits for the person in silence](adr/0065-an-agent-never-waits-in-silence.md)
   - [0069. Messages is a box to answer in, and a story to read](adr/0069-messages-is-a-box-and-a-story.md)
   - [0071. The tree is the only screen, the rest opens over it](adr/0071-the-tree-is-the-only-screen.md)
+  - [0072. An agent can ask what you think, and go on](adr/0072-an-agent-asks-what-you-think.md)
+  - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
   - [Template](adr/template.md)
 
 # Project
