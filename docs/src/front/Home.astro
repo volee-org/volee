@@ -29,7 +29,7 @@ import Works from './parts/Works.astro';
 
 const { lang } = Astro.props, t = textIn(lang), home = lang === 'fr' ? `${BASE}fr/` : BASE;
 const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&');
-const title = `volee: ${plain(t('h1'))}`, about = plain(t('sub')), at = (path) => new URL(path, Astro.site).href;
+const title = plain(t('h1')), about = plain(t('sub')), at = (path) => new URL(path, Astro.site).href;
 ---
 <!doctype html>
 <html lang={lang}>

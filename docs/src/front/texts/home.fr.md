@@ -1,7 +1,7 @@
 <!-- La page d'accueil en français, dans le même ordre que home.en.md. Preuves dans
      proofs.md. Les mots de l'interface restent en anglais, tels qu'à l'écran. -->
 
-# Voyez lequel de vos agents a besoin de vous
+# volee, la tour de contrôle de vos agents de code
 
 volee réunit vos agents de code sur un seul écran, dans votre terminal. Ouvrez n'importe lequel
 et parlez-lui quand vous voulez. Tout ce qu'ils attendent de vous est réuni au même endroit, pour

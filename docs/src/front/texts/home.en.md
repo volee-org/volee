@@ -3,7 +3,7 @@
      "Supported agent today" stands beside the install command, always in sight: nobody
      installs volee without knowing it. -->
 
-# See which of your coding agents needs you
+# volee, the control tower for your coding agents
 
 volee puts your coding agents on one screen, in your terminal. Open any of them and talk to
 it when you like. What they need from you is gathered in one place, so that nothing gets lost.
