@@ -41,8 +41,10 @@ pub(crate) struct Zoom {
     /// Until when `+` and `-` wait: the level just changed by itself, and they
     /// would change another one than the person saw.
     pub(crate) waits: i64,
-    /// The side of the trunk each mission has, for as long as it is there.
+    /// The side of the trunk each mission has, for the cards and for the birds.
     pub(crate) sides: Kept,
+    /// The sides of the file, as this window read them or wrote them last.
+    pub(crate) written: Kept,
     /// The mission at rest whose agents are shown, because one was selected.
     pub(crate) open: Option<String>,
     /// The actions of the mission zoomed on.
@@ -52,9 +54,7 @@ pub(crate) struct Zoom {
 /// The cards of the Tree, where they go.
 pub(crate) struct Cards<'a> {
     pub(crate) plan: trunk::Plan<'a>,
-    /// The sides are those the missions keep.
-    keeps: bool,
-    open: Option<String>,
+    pub(crate) open: Option<String>,
 }
 
 /// What is on the canvas at a level: the arrows and the scrolling read what is
@@ -164,7 +164,6 @@ impl App {
         let sides = shown.spread.as_ref().unwrap_or(&self.zoom.sides);
         Cards {
             plan: trunk::plan(&shown.who, sides, width, height),
-            keeps: shown.spread.is_none(),
             open,
         }
     }
@@ -178,21 +177,6 @@ impl App {
                 || team.coordinator == Some(id) && self.zoom.open.as_deref() == Some(team.key)
         });
         team.map(|team| team.key.to_owned())
-    }
-
-    /// What the next plan has to know of this one, once it is drawn.
-    pub(crate) fn remembers(&self, cards: &Cards) -> (Kept, Option<String>) {
-        // A mission behind a filter is still there.
-        let known = |key: &str| {
-            let mut agents = self.snapshot.agents.iter();
-            agents.any(|a| a.session_id == key || a.mission.as_deref() == Some(key))
-        };
-        let sides = if cards.keeps {
-            self.zoom.sides.after(&cards.plan.kept, known)
-        } else {
-            self.zoom.sides.clone()
-        };
-        (sides, cards.open.clone())
     }
 
     /// The first line of the cards in a view of `height` lines.

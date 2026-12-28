@@ -11,14 +11,18 @@
 //! - `links`: the cells between two cards.
 //! - [`Plan::walk`]: where an arrow goes.
 //! - [`lines`]: what a card says in the rows of its slot.
+//! - [`sides`]: the side of every mission, from one start to the next.
 
 pub(crate) mod lines;
 mod links;
 mod plan;
+pub(crate) mod sides;
 mod walk;
 
 #[cfg(test)]
 mod tests;
+
+use serde::{Deserialize, Serialize};
 
 pub(crate) use plan::plan;
 pub(crate) use walk::Way;
@@ -28,13 +32,26 @@ pub(crate) use walk::Way;
 pub(crate) type Point = (i32, i32);
 
 /// Which side of the trunk.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum Side {
     Left,
     Right,
 }
 
 impl Side {
+    /// As the oak of the birds says it: -1 on the left, 1 on the right.
+    pub(crate) fn sign(self) -> i32 {
+        match self {
+            Self::Left => -1,
+            Self::Right => 1,
+        }
+    }
+
+    fn from_sign(sign: i32) -> Self {
+        if sign < 0 { Self::Left } else { Self::Right }
+    }
+
     pub(crate) fn other(self) -> Self {
         match self {
             Self::Left => Self::Right,
@@ -72,31 +89,13 @@ pub(crate) struct Team<'a> {
 
 /// The side of every team and its order there, from the top, to be given to the
 /// next plan: whoever is in it stays on that side.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct Kept {
     pub(crate) left: Vec<String>,
     pub(crate) right: Vec<String>,
     /// Where the sessions on their own are.
     pub(crate) alone: Option<Side>,
-}
-
-impl Kept {
-    /// The sides to remember once `now` was drawn. A team that is not there but
-    /// still `known`, behind a filter for one, keeps its side and its rank.
-    pub(crate) fn after(&self, now: &Self, known: impl Fn(&str) -> bool) -> Self {
-        let side = |before: &[String], here: &[String]| {
-            let there = |key: &&String| here.contains(key) || known(key);
-            let mut keys: Vec<String> = before.iter().filter(there).cloned().collect();
-            let new = here.iter().filter(|key| !before.contains(key));
-            keys.extend(new.cloned());
-            keys
-        };
-        Self {
-            left: side(&self.left, &now.left),
-            right: side(&self.right, &now.right),
-            alone: now.alone.or(self.alone),
-        }
-    }
 }
 
 /// The place of one agent. Its card is at the top of it, and what it runs under
@@ -156,7 +155,6 @@ pub(crate) struct Plan<'a> {
     pub(crate) height: i32,
     /// The height of every slot.
     pub(crate) high: i32,
-    pub(crate) kept: Kept,
 }
 
 impl<'a> Plan<'a> {
