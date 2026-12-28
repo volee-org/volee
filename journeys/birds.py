@@ -190,7 +190,7 @@ def run(j):
     # A person reads first; the film leaves out what was answered at once.
     j.wait(lambda: False, 4)
     ui.keys("n")
-    j.require("n opens it over the tree", ui.sees("touch trials/" + name, timeout=10), ui.screen())
+    j.require("n opens it over the tree", ui.card("touch trials/" + name, timeout=10), ui.screen())
     ui.keys("y")
     j.check("y allows it: the command ran",
             j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 40))
