@@ -1,6 +1,9 @@
 //! What becomes of a request when the client that sent it leaves: what acts for
 //! somebody goes to its end, what only tells the client something ends with it.
 
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+
 use volee_mux::process::{Line, ReadLine};
 use volee_proto::again::{AgainClaim, AgainDone};
 use volee_proto::methods::{Method, Shutdown, Status, ViewAgents};
@@ -77,7 +80,9 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | prepare::PrepareAbandon::NAME
         | prepare::PrepareUnstarted::NAME => ToItsEnd("the preparation of a worktree"),
         Shutdown::NAME => ToItsEnd("the stop of volee"),
-        // Held for the client that is about to start an agent. Nobody would start it.
+        // Held for the client that is about to start an agent: with that client gone,
+        // nobody starts it, and a place or a name kept for it would only stand in the way
+        // of whoever asks next.
         trees::MissionSeat::NAME | AgainClaim::NAME => WithItsClient,
         // What an interface shows or looks at now.
         ui::UiSubscribe::NAME | waits::UiFocus::NAME | trees::LiveLooking::NAME => WithItsClient,
@@ -103,6 +108,41 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | disk::DiskRead::NAME => WithItsClient,
         _ => return None,
     })
+}
+
+/// What acts for somebody and did not end yet, of every client.
+#[derive(Debug, Default)]
+pub(crate) struct UnderWay(Mutex<(u64, BTreeMap<u64, &'static str>)>);
+
+impl UnderWay {
+    /// Counts `what` in until the answer is dropped.
+    pub(crate) fn begin(&self, what: &'static str) -> Doing<'_> {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.0 += 1;
+        let id = all.0;
+        all.1.insert(id, what);
+        Doing { all: self, id }
+    }
+
+    /// What is under way, in words, the oldest first.
+    pub(crate) fn all(&self) -> Vec<&'static str> {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.1.values().copied().collect()
+    }
+}
+
+/// One thing [`UnderWay`].
+#[derive(Debug)]
+pub(crate) struct Doing<'a> {
+    all: &'a UnderWay,
+    id: u64,
+}
+
+impl Drop for Doing<'_> {
+    fn drop(&mut self) {
+        let mut all = self.all.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.1.remove(&self.id);
+    }
 }
 
 /// The requests of one client that are being answered.
@@ -192,20 +232,35 @@ pub(crate) async fn who() -> Option<Option<Line>> {
 
 /// Says in the Journal how a request ended that nobody waited for.
 pub(crate) fn note(shared: &Shared, what: &str, result: &Result<Value, RpcError>) {
+    let (ok, message) = ended(what, result);
+    write(shared, "left", ok, &message);
+}
+
+/// Says in the Journal what the stop of the daemon is about to cut. Work on another
+/// thread, such as a merge, may still end after that: then it says so itself.
+pub(crate) fn note_cut(shared: &Shared) {
+    for what in shared.under_way.all() {
+        let message = format!(
+            "{what}: cut by the stop of volee before its end. Look where it is before you ask again"
+        );
+        write(shared, "cut", false, &message);
+    }
+}
+
+fn write(shared: &Shared, kind: &str, ok: bool, message: &str) {
     let actions = shared.services.get().and_then(|s| s.actions.clone());
     let Some(actions) = actions else {
         return;
     };
-    let (ok, message) = ended(what, result);
     actions.note(&NewJournalEntry {
         at: crate::acts::now_ms(),
         repo: "",
         branch: "",
         tip: "",
-        kind: "left",
+        kind,
         ok,
         automatic: true,
-        message: &message,
+        message,
     });
 }
 
@@ -265,6 +320,18 @@ mod tests {
         let unknown = Arrived::read(gone, Some(7), None);
         assert_eq!(unknown.doing(who()).await, Some(None));
         assert_eq!(who().await, None);
+    }
+
+    #[test]
+    fn what_ended_is_not_under_way() {
+        let all = UnderWay::default();
+        let first = all.begin("a merge");
+        let second = all.begin("a message");
+        assert_eq!(all.all(), ["a merge", "a message"]);
+        drop(first);
+        assert_eq!(all.all(), ["a message"]);
+        drop(second);
+        assert!(all.all().is_empty());
     }
 
     #[test]

@@ -73,6 +73,8 @@ pub(crate) struct Shared {
     pub(crate) programs: volee_mux::programs::ReadMachine,
     /// How a caller's process and its ancestors are read.
     pub(crate) callers: volee_mux::process::ReadLine,
+    /// What was asked and is being done.
+    pub(crate) under_way: crate::asked::UnderWay,
     /// What the interfaces show in their live views.
     pub(crate) views: crate::release::Views,
     /// The list of the worktrees, as far as it is read.
@@ -187,6 +189,7 @@ impl Daemon {
             forge_client: config.evidence.forge.clone(),
             programs: config.evidence.programs,
             callers: config.evidence.callers,
+            under_way: crate::asked::UnderWay::default(),
             views: crate::release::Views::default(),
             worktrees: crate::worktrees::Board::default(),
             weights: Arc::default(),
@@ -313,7 +316,8 @@ impl Daemon {
         let _ = cut.send(true);
         let written = async { while connections.join_next().await.is_some() {} };
         if tokio::time::timeout(LAST_WORDS, written).await.is_err() {
-            tracing::info!("a client does not read: its last answers are dropped");
+            tracing::info!("a client does not read, or what it asked is not done: it is cut");
+            crate::asked::note_cut(&shared);
         }
         connections.abort_all();
         for task in [
@@ -930,8 +934,9 @@ async fn answer(
 ) {
     let work = dispatch(&shared, peer, &request.method, request.params);
     let result = match fate {
-        Fate::ToItsEnd(_) => {
+        Fate::ToItsEnd(what) => {
             let who = Arrived::read(shared.callers, peer, opened);
+            let _doing = shared.under_way.begin(what);
             who.doing(work).await
         }
         Fate::WithItsClient => work.await,

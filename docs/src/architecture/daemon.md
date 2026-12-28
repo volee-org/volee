@@ -19,7 +19,8 @@ A client may leave before its answer: a terminal closed, a command cut. What it 
 that acts (a decision, a merge, a message, a change of a mission) goes to its end, and the
 Journal says how it ended. Who asked is read when the request arrives; when nobody can be
 named, it is refused, and the Journal says so. Readings, and what is held for the client
-alone, end with it. A daemon that stops gives what it is doing two seconds.
+alone, end with it. A daemon that stops gives what it is doing two seconds,
+then writes in the Journal what it cuts.
 
 ## Agents
 
