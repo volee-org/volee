@@ -153,7 +153,8 @@ when there is no room, and to see what is running in the tree, but not what has 
     at every depth. A name too long is cut in its middle. A filter keeps the parents of what
     it shows, dimmed. `s` sorts (urgency, latest, name) among brothers, so a family is never
     split, and an agent counts as urgent as the most urgent under it. `h` and `l` fold and
-    unfold; a folded row says how many it hides and whether one waits.
+    unfold; a folded row says how many it hides and whether one waits. The list moves only as
+    far as the selected row needs, as the tree does: a click never moves the rows under it.
 
 ### Only facts
 
