@@ -84,13 +84,11 @@ def _run(j, exclude):
         count = len(boss.prompts())
         pane.type(words, pause=1)
         pane.keys("Enter")
-        j.require("the words reach the lead: " + words[:50], j.wait(
-            lambda: len(boss.prompts()) > count, 30))
         # A report of volee may have woken the lead just before: a question it then asks holds
         # these words until the person answers it, or puts it aside.
         before = []
 
-        def did():
+        def once_free(done):
             if done():
                 return True
             if not before and state(listed(j).get(lead)) == "needs-input":
@@ -100,7 +98,9 @@ def _run(j, exclude):
                 pane.show("the question before the words")
                 pane.keys("Escape")
             return False
-        j.require(what, j.wait(did, timeout, 1),
+        j.require("the words reach the lead: " + words[:50], j.wait(
+            lambda: once_free(lambda: len(boss.prompts()) > count), 60, 1), pane.screen()[-1500:])
+        j.require(what, j.wait(lambda: once_free(done), timeout, 1),
                   [(c["input"].get("command"), (c["result"] or "")[:300])
                    for c in boss.tool_calls("Bash")][-4:])
         # A lead that was refused may ask the person how to go on: they leave it at that.

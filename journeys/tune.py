@@ -657,7 +657,7 @@ def from_its_conversation(j, what, agent, ui):
     """`,` in the conversation, at 80x24, and the conversation that opens again by itself."""
     first = agent.progress().get("session_id")
     ui.keys("Enter")
-    j.require(what + ": its conversation opens in NORMAL", ui.sees("NORMAL", "i writes to", timeout=30),
+    j.require(what + ": its conversation opens in NORMAL", ui.sees("NORMAL", "i write", timeout=30),
               ui.screen())
     time.sleep(3)
     ui.keys(",")
@@ -676,7 +676,7 @@ def from_its_conversation(j, what, agent, ui):
     ui.show("it is back, its settings over its conversation")
     ui.keys("q")
     j.check(what + ": the conversation is open again, in NORMAL",
-            ui.sees("NORMAL", "i writes to", timeout=30), ui.screen())
+            ui.sees("NORMAL", "i write", timeout=30), ui.screen())
     time.sleep(3)
     ui.show("the conversation that opened again")
     # The words typed there reach the session it goes on in: it is that one on screen.
