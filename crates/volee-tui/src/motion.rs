@@ -228,6 +228,12 @@ impl App {
         self.motion.read.insert(session.to_owned());
     }
 
+    /// Whether the person opened the finished work of `session`: its frame no
+    /// longer calls them.
+    pub(crate) fn was_opened(&self, session: &str) -> bool {
+        self.motion.read.contains(session)
+    }
+
     /// How long ago `session` appeared, when that was just now.
     pub(crate) fn age_of(&self, session: &str) -> Option<i64> {
         let born = self.motion.born.get(session)?;

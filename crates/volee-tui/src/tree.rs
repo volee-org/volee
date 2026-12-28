@@ -261,9 +261,11 @@ fn rest(app: &App, team: &[&UiAgent]) -> Option<i64> {
     let mut latest = None;
     for agent in team {
         let status = app.own_status(agent);
-        let begins = app
-            .mission_of(agent)
-            .is_some_and(|card| card.actions.iter().any(|action| action.on_its_way()));
+        let begins = app.mission_of(agent).is_some_and(|card| {
+            card.actions
+                .iter()
+                .any(volee_proto::work::Action::on_its_way)
+        });
         let rests = matches!(status, Status::Idle | Status::Merged | Status::Gone)
             && agent.preparation.is_none()
             && app.opinion_of(agent).is_none()

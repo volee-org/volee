@@ -147,10 +147,9 @@ fn every_lead_is_there_with_its_missions_one_under_the_other() {
     let mut machine = big();
     let mut others = big().agents;
     for agent in &mut others {
-        let renamed = |id: &str| format!("blog-{id}");
-        agent.session_id = renamed(&agent.session_id);
+        agent.session_id = format!("blog-{}", agent.session_id);
         agent.name = Some(agent.session_id.clone());
-        agent.parent = agent.parent.as_deref().map(renamed);
+        agent.parent = agent.parent.as_ref().map(|id| format!("blog-{id}"));
     }
     machine.agents.extend(others);
     for selected in ["lead-shop", "blog-lead-shop", "index"] {

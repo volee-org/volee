@@ -1,10 +1,10 @@
 //! The Tree view: the cards on their trunk, and the frame around every level.
 
 mod branches;
-#[cfg(test)]
-mod tests;
 pub(crate) mod coat;
 pub(super) mod face;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -121,7 +121,7 @@ impl Gone {
             .find(|text| self.agents > 0 && text.width() <= usize::from(room))
     }
 
-    fn style(self) -> ratatui::style::Style {
+    fn style(self) -> Style {
         let color = if self.waits > 0 {
             theme::RED
         } else {
@@ -316,14 +316,7 @@ pub(super) struct Window {
 }
 
 impl Window {
-    pub(super) fn put(
-        &self,
-        buffer: &mut Buffer,
-        x: i32,
-        y: i32,
-        symbol: &str,
-        style: Style,
-    ) {
+    pub(super) fn put(&self, buffer: &mut Buffer, x: i32, y: i32, symbol: &str, style: Style) {
         let sx = x - self.left + i32::from(self.area.x);
         let sy = y - self.top + i32::from(self.area.y);
         if let (Ok(sx), Ok(sy)) = (u16::try_from(sx), u16::try_from(sy))
@@ -354,14 +347,7 @@ impl Window {
     }
 
     /// A cell of a link between two cards: a drawing, never copied.
-    fn link(
-        &self,
-        buffer: &mut Buffer,
-        x: i32,
-        y: i32,
-        symbol: &str,
-        style: Style,
-    ) {
+    fn link(&self, buffer: &mut Buffer, x: i32, y: i32, symbol: &str, style: Style) {
         self.put(buffer, x, y, symbol, style);
         if let Some(cell) = self.on_screen(x, y, 1, 1) {
             crate::select::map::mark(cell);
@@ -596,7 +582,15 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
             Some(age) if slot.side.is_some() && age < 0 => continue,
             Some(age) if slot.side.is_some() && age < REVEAL_MS => {
                 let size = (slot.width, face.height());
-                reveal(here, &window, buffer, face.agent, (slot.x, slot.y), size, age);
+                reveal(
+                    here,
+                    &window,
+                    buffer,
+                    face.agent,
+                    (slot.x, slot.y),
+                    size,
+                    age,
+                );
                 continue;
             }
             _ => face.draw(here, &window, buffer, slot, branches.drop(slot.id)),

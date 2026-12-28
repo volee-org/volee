@@ -268,18 +268,16 @@ impl App {
     /// Why `.`, about to be switched on, changes nothing on screen: the cards
     /// never show what an agent launched once it is over.
     pub(crate) fn unhides_nothing(&self) -> Option<String> {
-        let cards = self.level() == Level::Cards
-            && self.on_the_tree().is_ok()
-            && self.overlay.is_none();
+        let cards =
+            self.level() == Level::Cards && self.on_the_tree().is_ok() && self.overlay.is_none();
         let ended = self.hidden_parts().0;
         // The rail lists the closed missions then, when it is there.
         let unfolds = self.width >= crate::draw::NARROW
             && !self.folded.contains(&Section::Missions)
             && !self.closed_unfolded()
             && !self.closed_missions().is_empty();
-        (cards && !self.show_hidden && ended == 0 && !unfolds).then(|| {
-            "No ended session is hidden. The cards show only what still runs.".to_owned()
-        })
+        (cards && !self.show_hidden && ended == 0 && !unfolds)
+            .then(|| "No ended session is hidden. The cards show only what still runs.".to_owned())
     }
 
     pub(crate) fn zoom_in(&mut self) {

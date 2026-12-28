@@ -214,8 +214,7 @@ fn a_mission_at_rest_is_one_card_until_one_of_its_agents_is_selected() {
         reduced.map(|slot| slot.id.to_owned()).collect::<Vec<_>>()
     };
     let reduced = shown(&mut app);
-    assert!(!reduced.is_empty());
-    let chief = reduced[0].clone();
+    let chief = reduced.first().expect("one is at rest").clone();
     let hand = format!("hand-{}-0", &chief[6..]);
     // The arrows pass on its card without opening it.
     app.selected = Some(chief.clone());
@@ -241,12 +240,12 @@ fn a_mission_keeps_its_side_when_others_come_and_go() {
     let size = (200, 56);
     let mut app = on("lead", busy(6));
     draws(&mut app, size);
-    let side = |app: &App, id: &str| {
+    let side_of = |app: &App, id: &str| {
         let (width, height) = app.room();
         app.trunk(width, height).plan.slot(id).unwrap().side
     };
     let chiefs: Vec<String> = (0..6).map(|n| format!("chief-{n:02}")).collect();
-    let before: Vec<_> = chiefs.iter().map(|id| side(&app, id)).collect();
+    let before: Vec<_> = chiefs.iter().map(|id| side_of(&app, id)).collect();
     let mut fewer = busy(6);
     fewer
         .agents
@@ -255,7 +254,7 @@ fn a_mission_keeps_its_side_when_others_come_and_go() {
         app.take(machine);
         draws(&mut app, size);
         for (id, was) in chiefs.iter().zip(&before).skip(1) {
-            assert_eq!(side(&app, id), *was, "{id}");
+            assert_eq!(side_of(&app, id), *was, "{id}");
         }
     }
 }
@@ -303,11 +302,15 @@ fn a_card_says_the_most_useful_at_every_height() {
         let mut buffer = Buffer::empty(area);
         face.draw(&app, &window(area, 0), &mut buffer, &slot, None);
         let lines: Vec<String> = (0..16).map(|y| row(&buffer, area, y)).collect();
-        assert!(lines[0].contains(&id) && lines[0].contains('◉'), "{lines:?}");
+        assert!(
+            lines[0].contains(&id) && lines[0].contains('◉'),
+            "{lines:?}"
+        );
         assert!(lines[1].contains("Which currency"), "{lines:?}");
         assert!(lines[0].contains('◐'), "{lines:?}");
         if rows > 3 {
-            assert!(lines[2].contains("◐ Which of the two"), "{lines:?}");
+            let opinion = |line: &String| line.contains("◐ Which of the two");
+            assert!(lines[1..].iter().any(opinion), "{rows}: {lines:?}");
         }
         // What is not listed is counted.
         let listed = lines.iter().filter(|l| l.contains("cargo test")).count();
@@ -335,6 +338,9 @@ fn colors(app: &mut App, id: &str) -> (Color, Color, Vec<Color>) {
     (corner, name, links.map(|cell| cell.fg).collect())
 }
 
+/// What happens to an agent.
+type Change = fn(&mut UiAgent);
+
 #[test]
 fn an_agent_has_its_color_until_a_state_speaks_on_its_frame() {
     let id = "hand-00-0";
@@ -346,10 +352,14 @@ fn an_agent_has_its_color_until_a_state_speaks_on_its_frame() {
     // It waits, stopped on an error, or finished: the name stays its own.
     let change = |how: fn(&mut UiAgent)| {
         let mut machine = busy(1);
-        how(machine.agents.iter_mut().find(|a| a.session_id == id).unwrap());
+        how(machine
+            .agents
+            .iter_mut()
+            .find(|a| a.session_id == id)
+            .unwrap());
         machine
     };
-    let states: [(fn(&mut UiAgent), Color); 3] = [
+    let states: [(Change, Color); 3] = [
         (|a| a.state = Some(AgentState::Failed), theme::RED.into()),
         (
             |a| {
@@ -424,7 +434,11 @@ fn a_name_on_the_overview_has_the_color_of_its_agent_unless_it_waits() {
             } else {
                 coat(app.agent(id).unwrap())
             };
-            assert_eq!(buffer[(name.unwrap(), at.y)].fg, expected, "{selected} {id}");
+            assert_eq!(
+                buffer[(name.unwrap(), at.y)].fg,
+                expected,
+                "{selected} {id}"
+            );
         }
     }
 }
@@ -451,7 +465,7 @@ fn beside_a_red_one_a_peach_agent_is_gray_where_they_are_too_close() {
     for id in ["catppuccin-mocha", "catppuccin-frappe", "gruvbox-dark"] {
         let mut app = on("lead", machine.clone());
         id.clone_into(&mut app.look.theme);
-        app.look.background = crate::theme::Background::Theme;
+        app.look.background = theme::Background::Theme;
         let buffer = draws(&mut app, (150, 40));
         println!("{id}");
         for y in 0..40 {

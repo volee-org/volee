@@ -50,11 +50,12 @@ fn count(buffer: &Buffer, symbol: &str, color: Color) -> usize {
         .count()
 }
 
-/// The color of the top left corner of the card whose title is `name`.
+/// The color of the top left corner of the card whose title is `name`, in the
+/// tree: the rail has a panel of that title too.
 fn corner(buffer: &Buffer, name: &str) -> Color {
     let title: Vec<String> = format!(" {name} ").chars().map(String::from).collect();
     for y in 0..SIZE.1 {
-        for x in 2..SIZE.0 - 40 {
+        for x in 38..SIZE.0 - u16::try_from(title.len()).unwrap() {
             let here = title
                 .iter()
                 .enumerate()

@@ -105,7 +105,10 @@ fn a_mission_rests_after_ten_minutes_when_nobody_in_it_wants_anything() {
     assert_eq!(since(|_| {}, 9), None);
     assert_eq!(since(|_| {}, 10), Some(minutes(10)));
     // The last one to stop counts, and one that nobody knows the time of.
-    assert_eq!(since(|a| a.since = Some(minutes(12)), 30), Some(minutes(12)));
+    assert_eq!(
+        since(|a| a.since = Some(minutes(12)), 30),
+        Some(minutes(12))
+    );
     assert_eq!(since(|a| a.since = None, 30), None);
     // It works, left something to read, or runs something.
     assert_eq!(since(|a| a.state = Some(Working), 30), None);

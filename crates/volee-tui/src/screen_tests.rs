@@ -331,8 +331,15 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
     let mut app = app();
     app.take(snapshot);
     let drawn = screen(&mut app, 190, 50);
+    // Right of the rail: what ended has no line there, nor is it counted.
+    let tree = |line: &str| line.chars().skip(34).collect::<String>();
+    let launched: Vec<String> = drawn
+        .lines()
+        .map(tree)
+        .filter(|l| l.contains('◇'))
+        .collect();
     assert!(
-        drawn.contains("◇ newest") && !drawn.contains("more"),
+        launched.len() == 1 && launched[0].contains("◇ newest"),
         "{drawn}"
     );
 }

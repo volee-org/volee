@@ -3,7 +3,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::ui::{MissionCard, Snapshot};
 
 use super::*;
-use crate::drawer::Shape;
 use crate::fixture::{NOW, big, snapshot, team};
 
 fn on(selected: &str, machine: Snapshot, (width, height): (u16, u16)) -> App {
@@ -445,7 +444,7 @@ fn an_agent_linked_to_a_mission_is_in_it_everywhere() {
         let mut app = on("cart-linked", team(5, false), size);
         let linked = app.agent("cart-linked").unwrap();
         assert!(linked.before_missions && !linked.outside_missions());
-        assert_ne!(app.section_of(linked), Some(crate::app::Section::Before));
+        assert_ne!(app.section_of(linked), Some(Section::Before));
         assert_eq!(crate::draw::role_in(&app, linked), "worker");
         for view in ['0', 'v', 'M'] {
             // Messages asks the daemon for what it shows.
@@ -754,7 +753,9 @@ fn with_no_action_left_its_coordinator_says_what_comes_next() {
 fn only_launches_hidden(size: (u16, u16)) -> App {
     let mut app = on("api-orders", snapshot(), size);
     let mut machine = snapshot();
-    machine.agents.retain(|a| app.agent(&a.session_id).is_some_and(|a| app.shown(a)));
+    machine
+        .agents
+        .retain(|a| app.agent(&a.session_id).is_some_and(|a| app.shown(a)));
     app.take(machine);
     screen(&mut app, size);
     let (ended, launches) = app.hidden_parts();
@@ -837,5 +838,8 @@ fn the_dot_is_silent_when_it_unfolds_the_closed_missions() {
     app.folded.insert(Section::Missions);
     assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
     let small = (80, 24);
-    assert_eq!(dot(&mut with_one(small), "", small).as_deref(), Some(NOTHING));
+    assert_eq!(
+        dot(&mut with_one(small), "", small).as_deref(),
+        Some(NOTHING)
+    );
 }

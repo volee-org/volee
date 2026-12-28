@@ -22,7 +22,7 @@ use crate::trunk::lines::{self, Known, Said, What};
 const FRAME: i32 = 4;
 /// The most of a text that is read: two lines of the widest card.
 const READ: usize = 400;
-/// The least columns a name keeps before its state is shortened.
+/// The least columns a name keeps before the state of one that waits is shortened.
 const NAME: usize = 8;
 
 pub(super) struct Face<'a> {
@@ -301,10 +301,7 @@ impl<'a> Face<'a> {
             let words = match what {
                 What::Gauge => vec![format!(
                     "ctx {} {}",
-                    gauge(
-                        self.agent.context_percent,
-                        if width > 44 { 12 } else { 8 }
-                    ),
+                    gauge(self.agent.context_percent, if width > 44 { 12 } else { 8 }),
                     percent(self.agent)
                 )],
                 What::Curve => {
@@ -373,7 +370,11 @@ impl<'a> Face<'a> {
             let long = u16::try_from(when.width()).unwrap_or(0);
             let room = width.saturating_sub(long + 3);
             let name = plain(drone.task.as_deref().unwrap_or(&drone.kind));
-            let style = if failed { fg(theme::RED) } else { fg(theme::DIM) };
+            let style = if failed {
+                fg(theme::RED)
+            } else {
+                fg(theme::DIM)
+            };
             put(&mut own, 2, 0, room, &name, style);
             put(&mut own, width.saturating_sub(long), 0, long, when, fg(hue));
             let y = slot.y + self.height() + i32::try_from(line).unwrap_or(0);
@@ -420,7 +421,9 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
             _ => format!("{sign} {} · {age}", status.said()),
         }
     };
-    let brief = if age.is_empty() || over || status.waits_for_you() {
+    let brief = if let Some(words) = app.preparing_least(agent) {
+        format!("{sign} {words}")
+    } else if age.is_empty() || over || status.waits_for_you() {
         sign.to_owned()
     } else {
         format!("{sign} {age}")
@@ -436,7 +439,7 @@ fn edge(app: &App, agent: &UiAgent, status: Status) -> Color {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),
         Some(call) => call,
-        None if status.is_to_read() => theme::GREEN.into(),
+        None if status.is_to_read() && !app.was_opened(&agent.session_id) => theme::GREEN.into(),
         None if Some(&agent.session_id) == app.selected.as_ref() => theme::LAVENDER.into(),
         None => pale(agent),
     }
@@ -444,12 +447,7 @@ fn edge(app: &App, agent: &UiAgent, status: Status) -> Color {
 
 /// The frame of a card, drawn on all of `own`: the name at the left in the color
 /// of the agent, then `marks` and the state at the right.
-fn framed(
-    app: &App,
-    own: &mut Buffer,
-    agent: &UiAgent,
-    marks: &[(String, Style)],
-) {
+fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)]) {
     let status = app.status(agent);
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let area = own.area;
@@ -470,15 +468,19 @@ fn framed(
     // A space on both sides of each, and a cell of the frame between them.
     let taken = |state: &str| marked + state.width() + 2;
     let leaves = |state: &str, name: usize| name + 3 + taken(state) <= room;
-    let states = states(app, agent, status);
+    let ways = states(app, agent, status);
     let least = name.width().min(NAME);
-    // What it wants from the person is worth more than the end of its name.
-    let shorter = if status.waits_for_you() { 1 } else { 2 };
-    let state = states
+    // What it wants from the person is worth more than the end of its name. Else
+    // the name has the room: two missions cut short look the same.
+    let tells = status.waits_for_you() || agent.preparation.is_some();
+    let state = ways
         .iter()
         .find(|state| leaves(state, name.width()))
-        .or_else(|| states[shorter..].iter().find(|state| leaves(state, least)))
-        .unwrap_or(&states[3]);
+        .or_else(|| {
+            let mut shorter = ways[1..].iter().filter(|_| tells);
+            shorter.find(|state| leaves(state, least))
+        })
+        .unwrap_or(&ways[3]);
     let right = taken(state).min(room);
     let columns = |of: usize| u16::try_from(of).unwrap_or(0);
     let left = columns(room.saturating_sub(right + 1));
