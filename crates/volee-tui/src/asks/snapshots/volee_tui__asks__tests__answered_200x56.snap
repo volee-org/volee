@@ -19,10 +19,10 @@ expression: shown
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                     ╭────────────────────────────────────────────────────────────────────────────────╮                                                     ║    ┃
 │    ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║    ┃
-│    ║                                ╔═ web-checkout has your answer ═══════════════════════════════════════════════════════════════════════════════════════════╗                                ║    ┃
+│    ║                                ╔═ Your answer to web-checkout leaves ═════════════════════════════════════════════════════════════════════════════════════╗                                ║    ┃
 │    ║                                ║                                                                                                                          ║                                ║    ┃
 │    ║                                ║     O>     web-checkout · worker of checkout                                                                             ║                                ║    ┃
-│    ║                                ║     WC     ◷ waits for your answer to leave                                                                              ║                                ║    ┃
+│    ║                                ║     WC     ◷ your answer leaves                                                                                          ║                                ║    ┃
 │    ║                                ║                                                                                                                          ║                                ║    ┃
 │    ║                                ║                                                                                                                          ║                                ║    ┃
 │    ║                                ║  Your answer: “red”                                                                                                      ║                                ║    ┃

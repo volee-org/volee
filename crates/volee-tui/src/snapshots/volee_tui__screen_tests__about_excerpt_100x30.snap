@@ -31,4 +31,4 @@ expression: excerpt
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
- TREE   esc close
+ DETAIL   esc close

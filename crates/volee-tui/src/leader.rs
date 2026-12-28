@@ -341,13 +341,11 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
     let entries: Vec<&Entry> = entries.iter().filter(|e| e.offered(app).is_ok()).collect();
     let rows = u16::try_from(entries.len() + 2).unwrap_or(u16::MAX);
     let width = 64.min(area.width.saturating_sub(2));
-    let heading = if path.is_empty() {
-        title(path)
-    } else {
-        match app.selected_agent() {
-            Some(agent) => format!("{} · applies to {}", title(path), App::name(agent)),
-            None => title(path),
-        }
+    // The interface is the same for every agent.
+    let agent = app.selected_agent();
+    let heading = match agent.filter(|_| !matches!(path.first(), None | Some('u'))) {
+        Some(agent) => format!("{} · applies to {}", title(path), App::name(agent)),
+        None => title(path),
     };
     let inside = windows::in_the_corner(buffer, area, width, rows, &heading);
     for (row, entry) in entries.iter().enumerate() {

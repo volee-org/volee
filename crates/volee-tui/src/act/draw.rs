@@ -13,7 +13,7 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionCard, UiAgent};
 
-use super::Mode;
+use super::{Mode, lists};
 use crate::app::{App, Status};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, split_columns, window, wrap};
@@ -272,10 +272,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Release(mission) => {
             crate::missions::window::draw_release(app, buffer, area, &mission);
         }
-        Mode::Entry(super::lists::Entry::Done(id)) => {
+        Mode::Entry(lists::Entry::Done(id)) => {
             super::journal::entry(app, buffer, area, id);
         }
-        Mode::Entry(super::lists::Entry::Tree(_)) => super::trees::entry(app, buffer, area),
+        Mode::Entry(lists::Entry::Tree(_)) => super::trees::entry(app, buffer, area),
         // It is in the window of the messages.
         Mode::Message { .. } if app.conversing() => {}
         Mode::Message { message, when } => {
@@ -439,10 +439,14 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 width,
                 fg(theme::DIM),
             );
+            let (hidden, whose) = match sessions {
+                1 => (format!("1 session of {name} is"), "its"),
+                many => (format!("{many} sessions of {name} are"), "their"),
+            };
             wrapped(
                 &mut lines,
                 &format!(
-                    "{sessions} session(s) of {name} are hidden and their events are ignored: \
+                    "{hidden} hidden and {whose} events are ignored: \
                      nothing is held for you, Claude Code asks in its own terminal. \
                      P lists the ignored projects, z there takes one back."
                 ),
@@ -466,6 +470,8 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     fg(theme::DIM),
                 ));
             }
+            let longest = rows.iter().map(|row| row.name.width()).max();
+            let column = longest.unwrap_or(0).clamp(18, 30);
             for (at, row) in rows.iter().enumerate() {
                 let mark = if at == app.act.project_row {
                     "▸"
@@ -490,11 +496,18 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                         None => "ignored".to_owned(),
                     }
                 } else {
-                    format!("{} session(s)", row.sessions)
+                    match row.sessions {
+                        1 => "1 session".to_owned(),
+                        many => format!("{many} sessions"),
+                    }
                 };
                 let color = if row.ignored { theme::DIM } else { theme::TEXT };
                 lines.push((
-                    format!("{mark} {:<18} {state}   {}", row.name, row.path.display()),
+                    format!(
+                        "{mark} {} {state}   {}",
+                        lists::column(&row.name, column),
+                        row.path.display()
+                    ),
                     fg(color),
                 ));
             }

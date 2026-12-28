@@ -1697,6 +1697,13 @@ fn a_mission_is_given_another_name() {
     let mut app = app("checkout-slow");
     press(&mut app, " an");
     look(&mut app, "name");
+    // The bottom line says what the window does.
+    let shown = screen(&mut app, 100, 30);
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("↵ rename") && !last.contains("send"),
+        "{last}"
+    );
     app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
     app.paste("slow checkout");
     // What is wrong with it is said, and it goes nowhere.
@@ -1726,6 +1733,17 @@ fn a_mission_is_given_another_name() {
     };
     app.reply(crate::act::Reply::Renamed(asked, Box::new(done)));
     assert!(screen(&mut app, 100, 30).contains("renamed from checkout-slow"));
+}
+
+/// The window calls a mission that prepares a version as its field and the
+/// commands do.
+#[test]
+fn the_window_of_another_name_says_one_name() {
+    let mut app = app("jumps");
+    press(&mut app, " an");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("another name for volee-0.25.1 "), "{shown}");
+    assert!(shown.contains("│ volee-0.25.1▏"), "{shown}");
 }
 
 #[test]

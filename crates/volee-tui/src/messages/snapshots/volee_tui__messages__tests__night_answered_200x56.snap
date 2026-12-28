@@ -14,7 +14,7 @@ expression: "screen(&mut app, size)"
 │                     ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents                                                                   tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║   TO ANSWER · 2                               │    O>     volee-0-25-0 · mission · volee                                                                 ║                     ┃
-│                     ║     O>   ◉ actions-daemon              4 min  │    V0     ◷ waits for your answer to leave                                                               ║                     ┃
+│                     ║     O>   ◉ actions-daemon              4 min  │    V0     ◷ your answer leaves                                                                           ║                     ┃
 │                     ║     AD   git push origin…                     │                                                                                                          ║                     ┃
 │                     ║                                               │                                                                                                          ║                     ┃
 │                     ║     O>   ◉ birds-nests                21 min  │ Your answer: “Yes, publish. The 7 go into 0.26.0”                                                        ║                     ┃

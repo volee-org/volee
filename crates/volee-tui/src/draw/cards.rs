@@ -8,7 +8,9 @@ use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
-use super::{Frame, age, aside, boxed, color, glyph, percent, place_of, put, role_in, since};
+use super::{
+    Frame, age, aside, boxed, color, glyph, nobody, percent, place_of, put, role_in, since,
+};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::layout::{self, Look, Node, Point};
@@ -40,6 +42,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             None => "TREE · on their own".to_owned(),
         },
     };
+    let empty = roots.is_empty() && !app.filter.is_empty() && app.count_of(&app.filter) == 0;
     app.zoom.area = area;
     let level = app.level();
     let title = match (level, app.zoom.on.last().and_then(|id| app.agent(id))) {
@@ -67,6 +70,14 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             upright(app, buffer, under, level)
         }
     };
+    if empty {
+        let under = Rect {
+            y: inside.y + 1,
+            height: inside.height - 1,
+            ..inside
+        };
+        nobody(app, buffer, under);
+    }
     // What is not in this tree, in full then in fewer words: first who the
     // filter shows elsewhere, else what is hidden. A zoom hides nothing.
     let missing = match (level, tree::elsewhere(app), app.hidden()) {
@@ -383,7 +394,9 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     // The fixed columns on the right, narrower ones dropped on a small view.
     let roomy = inside.width >= 66;
     let right = if roomy { 33 } else { 21 };
-    let name_width = inside.width.saturating_sub(right + 3);
+    // The mark of an opinion is on the left of the state: without the role between
+    // them, the name leaves its column too.
+    let name_width = inside.width.saturating_sub(right + 4 + u16::from(!roomy));
     let out = Out {
         above: gone(app, &rows[..skip]),
         below: gone(app, rows.get(skip + visible..).unwrap_or_default()),
@@ -441,6 +454,9 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
             let words = app.preparing_least(agent);
             let words = words.unwrap_or_else(|| app.words(agent, status));
             let text = format!("{} {words}", glyph(app, status));
+            if app.opinion_of(agent).is_some() {
+                put(buffer, at - 1, y, 1, "◐", fg(theme::YELLOW));
+            }
             put(buffer, at, y, 15, &text, fg(color(status)));
             put(
                 buffer,

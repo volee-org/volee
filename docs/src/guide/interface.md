@@ -120,11 +120,13 @@ tree it chooses nothing, and says which keys open the windows.
 `/` lists what can be shown: everything, who waits for you, who is at work, what is to
 read, the opinions asked for, one repository, one mission, each with how many agents it
 holds. `↑` and `↓` choose, or type a word: it is searched in the names, the repositories,
-the branches and the missions. `↵` keeps it, `esc` gives back the one before. The same
-choices are on the frame of the tree, to click.
+the branches and the missions. When none has it, the first choice called so that shows
+somebody is taken: `waits` is *waits for you*. `↵` keeps it, `esc` gives back the one
+before. The same choices are on the frame of the tree, to click.
 
 The filter is the same for the tree and the list, and keeps what is above each match, so
-you still see who works for whom. `esc` on the tree removes it. Opening a window or
+you still see who works for whom. When it shows nobody, the tree and the list say so.
+`esc` on the tree removes it. Opening a window or
 answering never changes it, except to show an agent it hides.
 
 A key is on screen only when it can act now: no `d` on an agent that changed
@@ -1087,8 +1089,8 @@ how many can go.
 | `c`, then `y` | Remove it |
 | `C`, then `y` | Remove all that can go |
 | `s`, then `y` | [Set aside](#work-nobody-took) work nobody took |
-| `f`, then `y` | Remove its builds |
-| `F`, then `y` | Remove the builds of all that no agent is in |
+| `z`, then `y` | Remove its builds |
+| `Z`, then `y` | Remove the builds of all that no agent is in |
 | `p` | [What prepares](#preparing-a-project) its project |
 | `←` `→` | Fold or unfold its group |
 

@@ -16,7 +16,7 @@ expression: screen(&mut app)
 │  ╔═ projects ═════════════════════════════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║  ▸ trial              ignored · a trial   /w/trial                                         ║  ┃
-│  ║    shop               2 session(s)   /w/shop                                               ║  ┃
+│  ║    shop               2 sessions   /w/shop                                                 ║  ┃
 ╰─ ║                                                                                            ║  ┃
 ╭─ ║  z take back   esc close                                                                   ║  ┃
 │ ◉║                                                                                            ║  ┃
