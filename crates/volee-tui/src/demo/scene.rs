@@ -498,7 +498,7 @@ pub(super) fn between(now: i64) -> AgentMessages {
             "docs-fix",
             "lead",
             false,
-            "docs-fix has finished: +15 −6, one commit on docs-fix.",
+            "docs-fix has finished: +15 −12, one commit on docs-fix.",
         ),
         message(
             "m4",
