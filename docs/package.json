@@ -11,10 +11,19 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build --force",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check": "node scripts/check-all.mjs",
+    "check:text": "node scripts/check-text.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "check:names": "node scripts/check-names.mjs",
+    "check:browser": "playwright test -c tests"
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.4",
     "astro": "7.5.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
   }
 }
