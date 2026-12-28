@@ -17,7 +17,9 @@ between versions.
   message, the plan it followed, what it says it left and whether tests ran.
 - **One tolerant reader** (`transcript.rs` of the daemon) is the only code
   that knows the format. A line it does not understand is skipped; a missing
-  or unreadable file leaves the screen with what git and the hooks know.
+  or unreadable file leaves the screen with what git and the hooks know. It also
+  reads whether the last turn was cut, which no hook says
+  ([0065](0065-an-agent-never-waits-in-silence.md), point 12).
 - **The plan says where it comes from**: the agent's task list, a plan-mode
   plan, or, as a last resort, numbered steps of the prompt, labelled as what
   was asked and not as what was done.

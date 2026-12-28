@@ -97,6 +97,9 @@ pub(crate) struct Inbox {
     /// The line they were on when the window closed, and who was selected in the
     /// tree: they come back to it, unless they chose another agent there.
     was_on: Option<(String, Option<String>)>,
+    /// The request that volee itself just did what was chosen for: it leaves the
+    /// list for that, and nobody else answered it.
+    done: Option<String>,
     /// What the person has in front of them: the request, and its page.
     asked: Option<String>,
     page: Option<String>,

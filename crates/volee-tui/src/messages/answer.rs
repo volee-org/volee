@@ -400,7 +400,10 @@ impl App {
             Go::Fix => self.act_key(KeyCode::Char('f').into()).flatten(),
             Go::Open => self.converse(&item.session.clone(), ViewMode::Normal),
             Go::NotWaiting(_) => self.set_aside(item),
-            Go::GoOn => self.tell_to_go_on(&item.session),
+            Go::GoOn => {
+                self.inbox.done = Some(item.subject());
+                self.tell_to_go_on(&item.session)
+            }
             _ => self.answers(item),
         }
     }
@@ -501,6 +504,7 @@ impl App {
             self.say(item.not_aside().to_owned());
             return None;
         };
+        self.inbox.done = Some(item.subject());
         Some(Effect::Call(Call::NotWaiting(item.session.clone(), since)))
     }
 
@@ -778,6 +782,11 @@ impl App {
         left.retain(|id| gone(id) && self.inbox.out.given(id).is_none());
         for id in left {
             let pick = self.inbox.picks.remove(&id);
+            // What was asked for it has its own words, and something was sent.
+            if self.inbox.done.as_ref() == Some(&id) {
+                self.inbox.done = None;
+                continue;
+            }
             let written = pick.and_then(|pick| pick.written());
             let writing = matches!(&self.act.mode, Mode::Words(on) if *on == id);
             if writing {
