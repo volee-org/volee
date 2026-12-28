@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{MayBe, Place, Snapshot};
+use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
@@ -93,13 +93,6 @@ fn missed_key(mission: &str, action: &Action, now: i64) -> String {
     }
 }
 
-/// Whether a session that runs may be the agent of `launch`, which nothing proves.
-fn may_run(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
-    let of = |its: &MayBe| its.launch == launch.id && its.went_from.is_none();
-    let mut agents = snapshot.agents.iter().filter(|a| a.alive);
-    agents.any(|a| a.may_be.as_ref().is_some_and(of))
-}
-
 /// What becomes of an action that is on its way to the agent of `launch`, or
 /// that it missed: a late sign still counts.
 fn of_one_sent(
@@ -126,7 +119,7 @@ fn of_one_sent(
             // As long as its client may still say which session came.
             None if now - launch.starts_at.map_or(since, |at| at.max(since)) < STARTS_MS => None,
             None => {
-                let (why, other) = if may_run(snapshot, launch) {
+                let (why, other) = if next::may_run(snapshot, launch) {
                     (MAY_RUN, NEVER_CAME)
                 } else {
                     (NEVER_CAME, MAY_RUN)
@@ -639,7 +632,7 @@ pub(crate) fn wait_for_an_agent(
 #[cfg(test)]
 mod tests {
     use volee_proto::prepare::{Phase, Preparation};
-    use volee_proto::ui::UiAgent;
+    use volee_proto::ui::MayBe;
     use volee_proto::work::{Asker, Origin};
 
     use super::*;
