@@ -167,11 +167,14 @@ pub(crate) fn shown(app: &App) -> Shown<'_> {
     // One in each half in turn, read from left to right.
     let alone = std::mem::take(&mut who.alone);
     for (half, key) in HALVES.into_iter().enumerate() {
-        who.teams.push(Team {
-            key,
-            workers: alone.iter().skip(half).step_by(2).copied().collect(),
-            ..Team::default()
-        });
+        let workers: Vec<&str> = alone.iter().skip(half).step_by(2).copied().collect();
+        if !workers.is_empty() {
+            who.teams.push(Team {
+                key,
+                workers,
+                ..Team::default()
+            });
+        }
     }
     let [left, right] = HALVES.map(|key| vec![key.to_owned()]);
     let spread = Some(Kept {

@@ -69,8 +69,6 @@ mod teach;
 pub mod terminal;
 pub mod theme;
 mod tree;
-// The cards of the new Tree, its arrows, its dots and its scrolling will read it.
-#[allow(dead_code, unused_imports)]
 mod trunk;
 // VISUAL will use it: in the conversation, a message, a report, a diff and the
 // journal (ADR 0073).
