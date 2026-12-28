@@ -95,7 +95,7 @@ project you are in only.
   Worktrees (the copies agents work in).
 
 Three signs to know: a red `◉` waits for you, a yellow `◐` would like your opinion and goes
-on, a green `✓` has finished. [All the others](../reference/signs.md).
+on, a green `✓` has finished. [All the others, and what to do](../reference/signs.md#the-state-of-an-agent).
 
 **You can talk to an agent whenever you like**, whether it waits for you or not. `↵` opens the
 conversation of the selected one. You read it, and nothing you type reaches

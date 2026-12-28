@@ -46,7 +46,7 @@ background of the theme instead.
 ## Meet the birds
 
 `b` shows your agents as birds in an oak at night. One weaves its nest: it works. One turns red
-and calls: it waits for you. `esc` comes back.
+and calls: it waits for you. [All of them, state by state](birds.md#state-by-state). `esc` comes back.
 
 - They come by themselves after five minutes without a key. Any key brings your screen back, and
   does nothing else.

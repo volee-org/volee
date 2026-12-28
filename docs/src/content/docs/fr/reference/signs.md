@@ -7,21 +7,27 @@ Vous voyez un signe ou un mot à côté d'un agent, et vous vous demandez ce qu'
 
 ## L'état d'un agent
 
-| Signe | Mot | Ce qu'il veut dire |
-| --- | --- | --- |
-| `◉` rouge | *permission* | Il demande à lancer quelque chose : vous autorisez ou vous refusez |
-| `◉` rouge | *question* | Il vous a demandé quelque chose |
-| `◉` rouge | *waits for you* (vous attend) | Il a dit qu'il ne peut pas continuer sans vous, ou autre chose vous attend dans son terminal |
-| `◉` rouge | *seems to wait* (semble attendre) | Il a fini son tour par des mots qui semblent vous attendre. [C'est une supposition](../guides/answer-an-agent.md) |
-| `◉` jaune | *asked*, et un nom | Il a posé une question à l'agent qui le dirige. Après cinq minutes sans réponse, c'est à vous de répondre |
-| `◉` rouge | *1 waits*, *2 wait* (1 attend, 2 attendent) | Il est au repos, et des agents sous ses ordres vous attendent |
-| `✗` rouge | *failed* (échec) | Une erreur a interrompu son tour, par exemple la limite de votre quota. Il a besoin de vous |
-| `●` | *working* | Il est au travail |
-| `✓` | *finished* (fini) | Il a fini son tour et laissé des commits à lire |
-| `✓` | *to read* (à lire) | Il a donné le résultat de sa tâche, et vous ne l'avez pas lu |
-| `✓` | *merged* (fusionné) | Il est au repos, et son travail est fusionné |
-| `○` | *idle* (au repos) | Il est là, sans rien à faire |
-| `◌` | *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là |
+Un seul tableau pour les deux écrans : l'arbre, et [les oiseaux](../guides/birds.md).
+
+| Sur l'arbre | Ce que cela veut dire | Son oiseau | Vous |
+| --- | --- | --- | --- |
+| `◉` rouge, *permission* | Il demande à lancer quelque chose | [Rouge, il appelle](../guides/birds.md#il-vous-attend) | [Autorisez ou refusez](../guides/answer-an-agent.md#autoriser-ou-refuser-une-commande) |
+| `◉` rouge, *question* | Il vous a demandé quelque chose | Rouge, il appelle | [Répondez](../guides/answer-an-agent.md#répondre-à-une-question) |
+| `◉` rouge, *waits for you* (vous attend) | Il a dit qu'il ne peut pas continuer sans vous, ou autre chose vous attend dans son terminal | Rouge, il appelle | Ouvrez sa conversation |
+| `◉` rouge, *seems to wait* (semble attendre) | Il a fini son tour par des mots qui semblent vous attendre. [C'est une supposition](../guides/answer-an-agent.md) | Rouge, il appelle | Regardez |
+| `✗` rouge, *failed* (échec) | Une erreur a interrompu son tour, par exemple la limite de votre quota | [Plumes hérissées, un `!`](../guides/birds.md#il-est-bloqué) | Allez voir |
+| `✓` vert, *finished* (fini) | Il a fini son tour et laissé des commits | [Fier, près d'un œuf](../guides/birds.md#il-y-a-à-lire) | [Lisez son travail](../guides/read-and-merge.md) |
+| `✓` vert, *to read* (à lire) | Il a donné le résultat de sa tâche, sans commit à lire | Il dort | Lisez sa réponse |
+| `◉` jaune, *asked* (a demandé), et un nom | Il a posé une question à l'agent qui le dirige | Il dort | Rien. Après cinq minutes sans réponse, c'est à vous de répondre |
+| `◉` rouge, *1 waits*, *2 wait* (1 attend, 2 attendent) | Il est au repos, et des agents sous ses ordres vous attendent | Il dort. Ceux qui attendent sont rouges | Répondez-leur |
+| `●` *working* | Il est au travail | [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
+| `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
+| `○` *idle* (au repos) | Il est là, sans rien à faire | [Il dort](../guides/birds.md#il-est-au-repos), ou reste [éveillé](../guides/birds.md#il-est-éveillé-sans-rien-faire) quand volee ne sait encore rien de lui | Rien |
+| `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un lead qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
+
+**Les deux écrans ne disent pas toujours la même chose.** L'œuf veut dire : des commits à lire. Un résultat sans
+commit, ou une question à l'agent qui dirige, ne se voit que sur l'arbre : là, l'oiseau dort. Pour ne rien
+manquer, fiez-vous à la première ligne de l'écran principal, ou à Messages (`M`).
 
 Dans la liste de gauche, il n'y a que `◉`, `●` et, pour tout le reste, `○` : c'est le mot qui les distingue.
 
