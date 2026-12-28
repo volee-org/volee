@@ -260,7 +260,7 @@ impl Player {
             Some(Perched {
                 member: Member {
                     id: id.clone(),
-                    name: part.actor.name.clone(),
+                    name: self.name(id).to_owned(),
                     state: part.state?,
                     words: None,
                     commits: part.commits,
@@ -937,6 +937,26 @@ mod tests {
         assert_eq!(said.as_deref(), Some("harbor was closed: Shipped."));
         assert_eq!(player.name("chief"), "harbor");
         assert_eq!(player.name("api"), "api");
+        // A second coordinator has that name too, on its bird as in words.
+        let mut reel = reel();
+        reel.film.actors.push(actor(
+            "chief-2",
+            Place::Mission,
+            Some("m"),
+            Some(What::Resting),
+        ));
+        let mut player = Player::new(reel, &BTreeSet::new()).expect("a film");
+        player.call(|key| key.replace('m', "harbor"));
+        let flock = player.flock();
+        let mut birds = flock.missions.iter().flat_map(|m| {
+            let workers = m.workers.iter().map(|w| &w.member);
+            m.coordinator.iter().chain(workers)
+        });
+        let second = birds.find(|b| b.id == "chief-2").expect("a bird");
+        assert_eq!(
+            (&*second.name, player.name("chief-2")),
+            ("harbor", "harbor")
+        );
     }
 
     /// One goes back to before a mission began: it is not there, and it left no cut.

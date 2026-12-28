@@ -6,7 +6,7 @@
 //! told is true at once, in the names, the states and the counts: only the picture takes its time,
 //! and [`Scene::finish`] ends it.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::brood::{self, FULL, Held, Mood, STRAW};
 use super::flock::{Dress, Fate, Flock, Little, Member, Mission, State, lead_dress};
@@ -303,6 +303,8 @@ fn who(flock: &Flock) -> Who {
 /// What is said of a mission that is new, and of an agent.
 const BEGINS: &str = "begins";
 const ARRIVES: &str = "arrives";
+/// The same of a mission that is over: nobody has its name any more, [`Scene::closed_as`] says it.
+const CLOSES: &str = "is closed";
 
 /// Not the sessions nobody leads.
 fn is_mission(m: &Mission) -> bool {
@@ -397,9 +399,16 @@ impl Scene {
         // Whoever is not there at that moment left a cut: only a mission that was closed by then
         // has one, and not one that had yet to begin.
         let old = before.map_or(&[][..], |b| &b.cuts);
+        // A name may be used again: the oldest cuts are those of the ones closed by then.
+        let mut kept: HashMap<String, usize> = HashMap::new();
         goal.cuts.retain(|cut| {
-            let was = old.iter().any(|c| c.of == cut.of) || story.closed.contains(&cut.of);
-            was && !story.later.contains(&cut.of)
+            let closed = story.closed.iter().filter(|id| **id == cut.of).count();
+            if !story.later.contains(&cut.of) {
+                return closed > 0 || old.iter().any(|c| c.of == cut.of);
+            }
+            let kept = kept.entry(cut.of.clone()).or_default();
+            *kept += 1;
+            *kept <= closed
         });
         let newest = goal.cuts.iter().map(|cut| cut.age).min().unwrap_or(0);
         for cut in &mut goal.cuts {
@@ -580,6 +589,7 @@ impl Scene {
         let name = |id: &String| self.birds.iter().find(|b| b.id == *id);
         let of = match (&new[..], &old[..], come, gone) {
             ([m], ..) => Some((m.id.clone(), BEGINS)),
+            ([], [m], ..) => Some((m.id.clone(), CLOSES)),
             ([], [], [id], []) => Some((id.clone(), ARRIVES)),
             _ => None,
         };
@@ -588,7 +598,7 @@ impl Scene {
                 let words = of.as_ref().and_then(|of| self.words_now(of));
                 words.unwrap_or_default()
             }
-            ([], [m], ..) => format!("{} is closed", clean(&m.name)),
+            ([], [m], ..) => format!("{} {CLOSES}", clean(&m.name)),
             ([], many, ..) if !many.is_empty() => format!("{} missions are closed", many.len()),
             ([], [], [], [id]) => {
                 name(id).map_or_else(String::new, |b| format!("{} leaves", b.name))
@@ -601,6 +611,10 @@ impl Scene {
 
     /// What is said of a mission or a bird, by the name it has now.
     fn words_now(&self, (id, what): &(String, &'static str)) -> Option<String> {
+        // Another one may have the key of the one that was closed.
+        if *what == CLOSES {
+            return None;
+        }
         let name = if *what == BEGINS {
             let mission = self.flock.missions.iter().find(|m| m.id == *id)?;
             clean(&mission.name)
@@ -999,6 +1013,7 @@ impl Scene {
             reader: to.map(str::to_owned),
             head: String::new(),
             text: one_line(text),
+            closes: None,
             call,
         });
     }
@@ -1056,6 +1071,23 @@ impl Scene {
         if let Some(m) = flock.missions.iter_mut().find(is) {
             name.clone_into(&mut m.name);
             self.update(flock);
+        }
+    }
+
+    /// The same for a mission that was closed, for as long as something here still has its name.
+    pub fn closed_as(&mut self, mission: &str, name: &str) {
+        let name = clean(name);
+        let own = |b: &&mut Bird| b.parting && b.group == mission && b.rank == Rank::Coordinator;
+        for b in self.birds.iter_mut().filter(own) {
+            b.name.clone_from(&name);
+        }
+        let of = self.news_of.as_ref();
+        if of.is_some_and(|(id, what)| id == mission && *what == CLOSES) {
+            self.news = format!("{name} {CLOSES}");
+        }
+        self.talk.rename(mission, &name);
+        for (_, speech) in &mut self.farewell_words {
+            speech.rename(mission, &name);
         }
     }
 
@@ -1295,9 +1327,11 @@ impl Scene {
         let own = |b: &&mut Bird| b.group == mission && !b.parting;
         let mut team: Vec<&mut Bird> = self.birds.iter_mut().filter(own).collect();
         team.sort_by_key(|b| b.rank != Rank::Coordinator);
-        let Some((speaker, head)) = team.first().map(|b| (b.id.clone(), b.name.clone())) else {
+        let Some(first) = team.first() else {
             return;
         };
+        let (speaker, head) = (first.id.clone(), first.name.clone());
+        let named = first.rank == Rank::Coordinator;
         let mut at = self.now;
         if self.moves {
             let flies = |b: &&&mut Bird| b.home.is_some() && !b.folded;
@@ -1322,6 +1356,7 @@ impl Scene {
                 // It may be gone when this is said.
                 head,
                 text: one_line(words),
+                closes: named.then(|| mission.to_owned()),
                 call: false,
             };
             self.farewell_words.push((at, speech));
@@ -3679,6 +3714,75 @@ mod tests {
             ..Story::default()
         };
         assert_eq!(cuts(&closed), 1);
+    }
+
+    /// A name used twice in a story: the cuts of a moment are those of the ones closed by then.
+    #[test]
+    fn a_name_closed_twice_leaves_one_cut_at_a_time() {
+        let all = small_flock();
+        let mut less = all.clone();
+        let id = less.missions.remove(0).id;
+        let story = |closed: usize| Story {
+            closed: vec![id.clone(); closed],
+            later: vec![id.clone(); 2 - closed],
+        };
+        let cuts = |s: &Scene| s.goal.cuts.iter().filter(|c| c.of == id).count();
+        // The moments of the story, with how many were closed by then.
+        let moments = [(&all, 0), (&less, 1), (&all, 1), (&less, 2)];
+        let mut s = scene();
+        for (flock, closed) in moments.into_iter().chain(moments.into_iter().rev()) {
+            s = s.jump(flock.clone(), &story(closed)).expect("a tree");
+            assert_eq!(cuts(&s), closed);
+        }
+        // From the tree of now, where both are closed.
+        let mut now = scene();
+        for flock in [&less, &all, &less] {
+            now.update(flock.clone());
+            now.finish();
+        }
+        assert_eq!(cuts(&now), 2);
+        for (flock, closed) in moments {
+            let shape = now.shape();
+            let told = Scene::told((190, 50), flock.clone(), Some(&shape), &story(closed));
+            assert_eq!(cuts(&told.expect("a tree")), closed);
+        }
+    }
+
+    /// Renamed while its birds fly off, and while its last words wait or are said.
+    #[test]
+    fn a_closed_mission_takes_its_new_name_for_as_long_as_it_is_seen() {
+        for moves in [true, false] {
+            let mut flock = small_flock();
+            let mut s = scene();
+            s.animate(moves);
+            let closed = flock.missions[0].id.clone();
+            s.leave(&closed, "Off we go!");
+            flock.missions.remove(0);
+            s.update(flock.clone());
+            s.closed_as(&closed, "harbor");
+            if moves {
+                assert_eq!(s.news(), Some("harbor is closed"));
+                let own = |b: &&Bird| b.group == closed && b.rank == Rank::Coordinator;
+                assert!(s.birds.iter().filter(own).all(|b| b.name == "harbor"));
+            }
+            let head = |s: &Scene| s.talk.open().map(|speech| speech.head.clone());
+            let step = |s: &mut Scene| if moves { s.tick() } else { s.read_on(1) };
+            for _ in 0..200 {
+                if head(&s).is_some() {
+                    break;
+                }
+                step(&mut s);
+            }
+            assert_eq!(head(&s).as_deref(), Some("harbor"));
+            // Again, while it is said; an update in between changes nothing.
+            s.closed_as(&closed, "pier");
+            s.update(flock.clone());
+            step(&mut s);
+            assert_eq!(head(&s).as_deref(), Some("pier"));
+            // Another mission is not called so.
+            s.closed_as(&flock.missions[0].id.clone(), "marina");
+            assert_eq!(head(&s).as_deref(), Some("pier"));
+        }
     }
 
     /// In a small tree a worker that comes is in the nest at once, even while something else is

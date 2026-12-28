@@ -121,7 +121,14 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
                     fg(theme::TEXT)
                 };
                 let x = put(buffer, x, y, left(x).min(30), &member.name, style) + 2;
-                put(buffer, x, y, left(x), &status.words(), fg(color(status)));
+                put(
+                    buffer,
+                    x,
+                    y,
+                    left(x),
+                    &app.words(agent, status),
+                    fg(color(status)),
+                );
                 hits.push((Rect::new(area.x, y, area.width, 1), member.id.clone()));
             }
         }

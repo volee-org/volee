@@ -29,8 +29,18 @@ pub(super) struct Speech {
     /// Who speaks to whom; written when it opens.
     pub(super) head: String,
     pub(super) text: String,
+    /// The key of the mission these are the last words of, when its name is the head.
+    pub(super) closes: Option<String>,
     /// It asks the person something.
     pub(super) call: bool,
+}
+
+impl Speech {
+    pub(super) fn rename(&mut self, mission: &str, name: &str) {
+        if self.closes.as_deref() == Some(mission) {
+            name.clone_into(&mut self.head);
+        }
+    }
 }
 
 /// Whose turn it is.
@@ -73,6 +83,14 @@ impl Talk {
         }
         if self.open.is_none() {
             self.open = self.waiting.pop_front().map(|(s, _)| (s, now));
+        }
+    }
+
+    /// The mission that was closed has another name: its last words are said under that one.
+    pub(super) fn rename(&mut self, mission: &str, name: &str) {
+        let said = self.waiting.iter_mut().chain(&mut self.open);
+        for (speech, _) in said {
+            speech.rename(mission, name);
         }
     }
 
@@ -179,6 +197,7 @@ mod tests {
             reader: None,
             head: String::new(),
             text: text.to_owned(),
+            closes: None,
             call: false,
         }
     }

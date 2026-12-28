@@ -111,6 +111,26 @@ impl App {
         self.follow_settings(now);
     }
 
+    /// The setting `key` was kept without the daemon: what it still says of a change
+    /// asked before does not bring back what was there before that one.
+    pub(crate) fn setting_kept(&mut self, key: &str, value: Value) {
+        let Some(row) = find(&self.snapshot.settings, key).cloned() else {
+            return;
+        };
+        let kept = Setting {
+            value,
+            source: Source::Chosen,
+            problem: None,
+            read_from: None,
+            ..row
+        };
+        self.changing.next.retain(|next| next.params.key != key);
+        if let Some(sent) = self.changing.sent.as_mut().filter(|a| a.params.key == key) {
+            sent.before = kept.clone();
+        }
+        self.show_setting(kept);
+    }
+
     /// What the daemon said of the change sent; the next one goes.
     pub(crate) fn setting_said(&mut self, said: &Acted) -> Option<Effect> {
         let asked = self.changing.sent.take()?;

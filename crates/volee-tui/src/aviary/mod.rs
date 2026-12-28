@@ -22,7 +22,8 @@ use ratatui::style::Color;
 
 use volee_proto::film::What;
 use volee_proto::settings::find;
-use volee_proto::ui::Place;
+use volee_proto::tune::Change;
+use volee_proto::ui::{Place, UiAgent};
 
 use crate::app::{App, Connection, Effect, Overlay, Status};
 use crate::birds::{Fineness, Ink, KEPT, Line, Painter, Plumage, Scene, TICKS, Way, hue};
@@ -44,7 +45,7 @@ const STILL: i64 = 600;
 const SEEN: &str = "seen";
 /// The setting `f` changes.
 const FEATHERS: &str = "birds.feathers";
-/// What `n` says when nobody asks.
+/// What `n` says when nobody waits.
 const NOTHING: &str = "nothing waits for you";
 /// The file that keeps the shape of the tree.
 const TREE: &str = "tree";
@@ -87,8 +88,10 @@ pub(crate) struct Aviary {
     heard: Option<HashSet<String>>,
     /// The bird the person chose here, by a key or a click: what it says stays.
     chosen: Option<String>,
-    /// The missions already closed when last looked at.
-    closed: Option<BTreeSet<String>>,
+    /// The missions already closed when last looked at, and when: a name may be used again.
+    closed: Option<BTreeSet<(String, Option<i64>)>>,
+    /// What `n` said last, when it opened nothing.
+    answer: String,
 }
 
 /// A message nobody saw yet.
@@ -244,7 +247,8 @@ impl App {
                 }
             },
             KeyCode::Char('n') if self.asks_waiting().is_empty() => {
-                self.say(NOTHING.to_owned());
+                self.aviary.answer = self.who_waits();
+                self.say(self.aviary.answer.clone());
             }
             KeyCode::Char('n') => self.open_asks(),
             KeyCode::Char('m') => return self.whole_message(),
@@ -262,6 +266,7 @@ impl App {
                 {
                     return self.change_setting(FEATHERS, Some(plumage.name().into()));
                 }
+                self.setting_kept(FEATHERS, plumage.name().into());
                 return Some(Effect::KeepBirds(self.aviary.taste));
             }
             KeyCode::Char('x') => {
@@ -351,6 +356,51 @@ impl App {
         counts
     }
 
+    /// Who waits and has no request here that `n` could open, though every view counts them: one
+    /// line, with where to go.
+    fn who_waits(&self) -> String {
+        let there = |a: &&UiAgent| {
+            let here = a.alive || a.preparation.is_some() || self.decision(&a.session_id).is_some();
+            here && !crate::missions::facts::is_node(a)
+        };
+        let agents = self.snapshot.agents.iter().filter(there);
+        let mut held: Vec<(u8, String)> = agents
+            .filter_map(|agent| {
+                let status = self.own_status(agent);
+                let name = self.title(agent);
+                if let Some(short) = self.preparing_short(agent) {
+                    let stopped = matches!(status, Status::Waiting | Status::Failed);
+                    return stopped.then(|| (0, format!("{name}: {short}")));
+                }
+                let card = self.decision(&agent.session_id);
+                let until = card.and_then(|card| self.snapshot.lead_first.get(&card.id));
+                let lost = agent.change.as_ref().is_some_and(Change::is_lost);
+                let (rank, place) = match status {
+                    _ if until.is_some_and(|until| *until > self.now) => (2, ""),
+                    Status::Failed => (1, ""),
+                    Status::Waiting if lost => (0, ""),
+                    Status::Waiting => (0, ", in its terminal,"),
+                    // `n` opens the others, or they were just answered.
+                    _ => return None,
+                };
+                let words = crate::draw::sentences::waits(self, agent)?;
+                let mut letters = words.chars();
+                let first = letters.next()?.to_lowercase();
+                Some((rank, format!("{name}{place} {first}{}", letters.as_str())))
+            })
+            .collect();
+        held.sort_by_key(|(rank, _)| *rank);
+        let more = held.len().saturating_sub(1);
+        let Some((_, first)) = held.into_iter().next() else {
+            return NOTHING.to_owned();
+        };
+        match more {
+            0 => first,
+            1 => format!("{first} 1 more waits."),
+            n => format!("{first} {n} more wait."),
+        }
+    }
+
     /// The left of the bottom line: what was just said, what changes in the tree while it is
     /// shown.
     /// `None`: nothing new, it is for [`Self::birds_said`].
@@ -361,8 +411,11 @@ impl App {
         if self.saver.shown() {
             return Some("any key brings volee back".to_owned());
         }
-        // An answer to `n` is false as soon as somebody asks.
-        let stale = |note: &String| note == NOTHING && !self.asks_waiting().is_empty();
+        // An answer to `n` is false as soon as somebody else waits, or nobody.
+        let stale = |note: &String| {
+            *note == self.aviary.answer
+                && (!self.asks_waiting().is_empty() || *note != self.who_waits())
+        };
         let note = || self.note.clone().filter(|note| !stale(note));
         if let Some(words) = self.dropped_words().or_else(note) {
             return Some(words);
@@ -455,15 +508,19 @@ impl App {
             .collect()
     }
 
-    /// The missions closed since the last look, with the line left.
-    fn just_closed(&mut self) -> Vec<(String, String)> {
+    /// The missions closed since the last look: their key, their name and the line left.
+    fn just_closed(&mut self) -> Vec<(String, String, String)> {
         let closed = |m: &&volee_proto::ui::MissionCard| m.closed_on.is_some();
         let cards = self.snapshot.missions.iter().filter(closed);
-        let now: BTreeSet<String> = cards.clone().map(|m| m.name.clone()).collect();
+        let one = |m: &volee_proto::ui::MissionCard| (m.name.clone(), m.closed_at);
+        let now: BTreeSet<_> = cards.clone().map(one).collect();
         let new = match &self.aviary.closed {
             Some(before) => cards
-                .filter(|m| !before.contains(&m.name))
-                .map(|m| (m.name.clone(), m.summary.clone().unwrap_or_default()))
+                .filter(|m| !before.contains(&one(m)))
+                .map(|m| {
+                    let words = m.summary.clone().unwrap_or_default();
+                    (m.name.clone(), m.called().to_owned(), words)
+                })
                 .collect(),
             None => Vec::new(),
         };
@@ -549,12 +606,19 @@ impl App {
                 stage.scene.animate(moves);
                 // They leave before the list forgets them; their last words are said even when nothing moves.
                 spoke = !left.is_empty();
-                for (mission, words) in left {
+                for (mission, name, words) in left {
                     // It may have been renamed since it was last drawn.
-                    stage.scene.rename(&mission, &flock::shown(self, &mission));
+                    stage.scene.rename(&mission, &name);
                     stage.scene.leave(&mission, &words);
                 }
                 stage.scene.update(flock);
+                // Or since it was closed. Of two with one key, the last one flies.
+                let closed = self.snapshot.missions.iter();
+                let mut closed: Vec<_> = closed.filter(|m| m.closed_on.is_some()).collect();
+                closed.sort_by_key(|m| m.closed_at);
+                for m in closed {
+                    stage.scene.closed_as(&m.name, m.called());
+                }
                 if !moves {
                     // What is said is still said long enough.
                     let gone = (beat - stage.beat).clamp(0, STILL);
@@ -663,7 +727,8 @@ impl App {
     /// A key of the film; `None` leaves it to the birds.
     #[allow(clippy::option_option)] // Taken, and maybe something to do.
     fn film_key(&mut self, code: KeyCode) -> Option<Option<Effect>> {
-        let moves = self.animates();
+        // A film needs no daemon: it goes on without one.
+        let moves = self.act.settings.animations;
         let player = self.aviary.film.as_mut()?;
         match code {
             KeyCode::Esc | KeyCode::Char('q') => self.end_film(),

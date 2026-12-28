@@ -392,18 +392,12 @@ fn the_arrows_reach_every_bird() {
     }
 }
 
-#[test]
-fn a_question_is_said_and_its_key_answers_it_here() {
-    let mut facts = snapshot();
-    facts.decisions.clear();
-    let (id, _) = worker(&facts);
-    agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
-        request: InputRequest::Question,
-    });
-    facts.decisions.push(DecisionCard {
+/// A question of `session` that volee holds.
+fn which_color(session: &str) -> DecisionCard {
+    DecisionCard {
         id: "q1".to_owned(),
         kind: DecisionKind::Question,
-        session_id: id.clone(),
+        session_id: session.to_owned(),
         tool_name: "AskUserQuestion".to_owned(),
         summary: "Which color?".to_owned(),
         tool_input: serde_json::Value::Null,
@@ -416,7 +410,18 @@ fn a_question_is_said_and_its_key_answers_it_here() {
             "expires_at": 0, "asked_by": null
         }))
         .expect("a card")
+    }
+}
+
+#[test]
+fn a_question_is_said_and_its_key_answers_it_here() {
+    let mut facts = snapshot();
+    facts.decisions.clear();
+    let (id, _) = worker(&facts);
+    agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
     });
+    facts.decisions.push(which_color(&id));
     for size in SIZES {
         let mut app = app(facts.clone());
         let screen = seen(&mut app, size);
@@ -477,6 +482,63 @@ fn nothing_waits_is_not_said_beside_somebody_who_asks() {
             press(&mut app, KeyCode::Char('f'));
             assert!(seen(&mut app, size).contains("feathers: "), "{size:?}");
         }
+    }
+}
+
+/// Who is counted and has no request here is named, with where to go: a dialog in its terminal, an
+/// agent that stopped, a question its lead has first.
+#[test]
+fn n_names_who_waits_when_it_has_nothing_to_open() {
+    let quiet = after_a_quiet_night();
+    let (id, _) = worker(&quiet);
+    let changes: [(fn(&mut Snapshot, &str), &str); 3] = [
+        (
+            |facts, id| {
+                let one = agent(facts, id);
+                one.waiting_for = Some("a dialog to be answered".to_owned());
+                one.state = Some(AgentState::NeedsInput {
+                    request: InputRequest::Dialog,
+                });
+            },
+            ", in its terminal, waits for you: a dialog to be answered.",
+        ),
+        (
+            |facts, id| agent(facts, id).state = Some(AgentState::Failed),
+            " stopped",
+        ),
+        (
+            |facts, id| {
+                facts.decisions.push(which_color(id));
+                facts.lead_first.insert("q1".to_owned(), NOW + 3_600_000);
+            },
+            " waits for its lead: Which color?",
+        ),
+    ];
+    for (change, words) in changes {
+        let mut facts = quiet.clone();
+        change(&mut facts, &id);
+        let mut app = app(facts);
+        assert_eq!(app.counts().0, 1, "{words}");
+        draw_at(&mut app, (190, 50));
+        press(&mut app, KeyCode::Char('n'));
+        assert!(app.asks.is_none());
+        let said = format!("{}{words}", App::name(app.agent(&id).expect("there")));
+        let line = |app: &mut App| {
+            let screen = seen(app, (190, 50));
+            screen.lines().last().unwrap_or_default().to_owned()
+        };
+        let last = line(&mut app);
+        assert!(last.contains(&said), "{said}\n{last}");
+        // It is over: neither that nor that nothing waits is said of another moment.
+        app.now += 1_000;
+        app.take(quiet.clone());
+        assert!(!line(&mut app).contains(words), "{words}");
+        press(&mut app, KeyCode::Char('n'));
+        assert!(line(&mut app).contains(NOTHING));
+        let mut facts = quiet.clone();
+        change(&mut facts, &id);
+        app.take(facts);
+        assert!(!line(&mut app).contains(NOTHING), "{words}");
     }
 }
 
@@ -590,6 +652,84 @@ fn a_mission_closes(moves: bool) {
     assert!(
         !app.aviary.stage.as_ref().expect("drawn").scene.is_lively() || !app.asked().is_empty()
     );
+}
+
+/// A name may be used again: the second mission that has it closes as the first one did.
+#[test]
+fn a_mission_with_the_name_of_a_closed_one_closes_with_its_own_words() {
+    let open = snapshot();
+    let (_, chief) = worker(&open);
+    let key = open.agents.iter().find(|a| a.session_id == chief);
+    let key = key.and_then(|a| a.mission.clone()).expect("a mission");
+    let open = renamed(open, &key, &key);
+    let card = |at: i64, words: &str| MissionCard {
+        name: key.clone(),
+        closed_on: Some("2026-12-28".to_owned()),
+        closed_at: Some(at),
+        summary: Some(words.to_owned()),
+        ..MissionCard::default()
+    };
+    let mut none = open.clone();
+    none.agents.retain(|a| a.mission.as_ref() != Some(&key));
+    none.missions.retain(|m| m.name != key);
+    let mut app = app(open.clone());
+    draw_at(&mut app, (190, 50));
+    let mut closed = Vec::new();
+    for (at, words) in [(1, "The first one."), (2, "The second one.")] {
+        closed.push(card(at, words));
+        let mut facts = none.clone();
+        facts.missions.extend(closed.clone());
+        app.take(facts);
+        app.now += 100;
+        draw_at(&mut app, (190, 50));
+        let scene = &app.aviary.stage.as_ref().expect("a tree").scene;
+        assert_eq!(scene.news(), Some(&*format!("{key} is closed")), "{words}");
+        let said = (0..80).any(|_| {
+            app.now += 100;
+            seen(&mut app, (190, 50)).contains(words)
+        });
+        assert!(said, "{words}");
+        run(&mut app, 300);
+        // Each left its cut, and a tree with both is read again.
+        let shape = app.aviary.stage.as_ref().expect("a tree").scene.shape();
+        assert_eq!(shape.matches("\ncut ").count(), closed.len(), "{shape}");
+        let flock = flock::of(&app, &mut Slots::default());
+        let again = Scene::planted(190, 50, flock, Some(&shape)).expect("a tree");
+        assert_eq!(again.shape(), shape);
+        // The next one of that name.
+        let mut facts = open.clone();
+        facts.missions.extend(closed.clone());
+        app.take(facts);
+        run(&mut app, 300);
+    }
+}
+
+/// Given another name while its birds fly off: that one is said, of it and not of the next one.
+#[test]
+fn a_mission_renamed_once_closed_has_its_new_name() {
+    let open = snapshot();
+    let (_, chief) = worker(&open);
+    let key = open.agents.iter().find(|a| a.session_id == chief);
+    let key = key.and_then(|a| a.mission.clone()).expect("a mission");
+    let mut app = app(renamed(open.clone(), &key, &key));
+    draw_at(&mut app, (190, 50));
+    let closed = |name: &str| {
+        let mut facts = renamed(open.clone(), &key, name);
+        facts.agents.retain(|a| a.mission.as_ref() != Some(&key));
+        let mut cards = facts.missions.iter_mut();
+        let card = cards.find(|m| m.name == key).expect("its card");
+        card.closed_on = Some("2026-12-28".to_owned());
+        card.closed_at = Some(1);
+        card.summary = Some("Shipped.".to_owned());
+        facts
+    };
+    for name in [&*key, "harbor"] {
+        app.take(closed(name));
+        app.now += 100;
+        draw_at(&mut app, (190, 50));
+        let scene = &app.aviary.stage.as_ref().expect("a tree").scene;
+        assert_eq!(scene.news(), Some(&*format!("{name} is closed")));
+    }
 }
 
 #[test]
@@ -1397,6 +1537,10 @@ fn an_agent_that_did_not_start_says_what_it_needs() {
         let last = screen.lines().last().unwrap_or_default();
         assert!(last.contains(words), "{last}");
         assert!(screen.matches(words).count() > 1, "{screen}");
+        // In words too, its line and the bottom one say the same.
+        app.aviary.taste.pixels = Pixels::Text;
+        let screen = seen(&mut app, (100, 30));
+        assert!(screen.matches(words).count() > 1, "{screen}");
     }
 }
 
@@ -1626,4 +1770,116 @@ fn animations_switched_off_in_the_settings_stop_the_birds_and_the_film_at_once()
     app.act.settings.animations = false;
     run(&mut app, 1);
     assert!(!film(&app) && !playing(&app));
+}
+
+/// A refusal that comes once the daemon is gone does not bring back the first feathers: the file
+/// has those of the last press.
+#[test]
+fn a_late_refusal_leaves_the_feathers_kept_without_the_daemon() {
+    let said = |ok: bool| volee_proto::act::Acted {
+        ok,
+        message: String::new(),
+    };
+    for before in [1, 2] {
+        let mut app = app(with_settings());
+        draw_at(&mut app, (190, 50));
+        for _ in 0..before {
+            press(&mut app, KeyCode::Char('f'));
+        }
+        app.lost();
+        let effect = press(&mut app, KeyCode::Char('f'));
+        let Some(Effect::KeepBirds(taste)) = effect else {
+            panic!("the file has it: {effect:?}");
+        };
+        assert!(app.setting_said(&said(false)).is_none(), "nothing older");
+        assert_eq!(app.aviary.taste.plumage, taste.plumage, "{before}");
+        let row = find(&app.snapshot.settings, FEATHERS).expect("a line");
+        assert_eq!(row.value, taste.plumage.name());
+    }
+}
+
+/// Pressed again before the daemon answered: the last one is worn, and is the last one asked.
+#[test]
+fn feathers_chosen_twice_before_an_answer_are_the_last_ones() {
+    let said = volee_proto::act::Acted {
+        ok: true,
+        message: String::new(),
+    };
+    let mut app = app(with_settings());
+    draw_at(&mut app, (190, 50));
+    assert!(matches!(
+        press(&mut app, KeyCode::Char('f')),
+        Some(Effect::Setting(_))
+    ));
+    let first = app.aviary.taste.plumage;
+    assert!(
+        press(&mut app, KeyCode::Char('f')).is_none(),
+        "one at a time"
+    );
+    let last = app.aviary.taste.plumage;
+    assert_ne!(first, last);
+    app.take(with_settings());
+    let next = app.setting_said(&said);
+    let Some(Effect::Setting(params)) = next else {
+        panic!("then the last one: {next:?}");
+    };
+    assert_eq!(params.value, Some(last.name().into()));
+    assert!(app.setting_said(&said).is_none());
+    assert_eq!(app.aviary.taste.plumage, last);
+}
+
+/// What changed while nothing moved is not played once animations are on again.
+#[test]
+fn animations_switched_on_again_play_nothing_old() {
+    let mut app = app(with_settings());
+    draw_at(&mut app, (190, 50));
+    let mut fewer = with_settings();
+    let (_, chief) = worker(&fewer);
+    let key = agent(&mut fewer, &chief).mission.clone();
+    fewer.agents.retain(|a| a.mission != key);
+    let turn = |app: &mut App, on: bool| {
+        press(app, KeyCode::Char(','));
+        go_to(app, "animations");
+        press(app, KeyCode::Right);
+        press(app, KeyCode::Esc);
+        assert_eq!(app.act.settings.animations, on);
+        app.now += 100;
+        draw_at(app, (190, 50));
+    };
+    turn(&mut app, false);
+    // The daemon said yes, and its next picture has it.
+    let yes = volee_proto::act::Acted {
+        ok: true,
+        message: String::new(),
+    };
+    app.setting_said(&yes);
+    fewer.settings.clone_from(&app.snapshot.settings);
+    app.take(fewer);
+    app.now += 100;
+    draw_at(&mut app, (190, 50));
+    let tree = app.aviary.drawn();
+    turn(&mut app, true);
+    for _ in 0..30 {
+        let scene = &app.aviary.stage.as_ref().expect("a tree").scene;
+        assert!(!scene.is_playing() && scene.news().is_none());
+        assert_eq!(app.aviary.drawn(), tree);
+        run(&mut app, 1);
+    }
+}
+
+/// A film was read already: without the daemon it goes on, and its keys hold it.
+#[test]
+fn a_film_is_held_by_its_key_when_the_daemon_is_gone() {
+    let mut app = app(with_settings());
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    run(&mut app, 10);
+    app.lost();
+    run(&mut app, 10);
+    let playing = |app: &App| app.aviary.film.as_ref().expect("a film").playing;
+    assert!(playing(&app));
+    press(&mut app, KeyCode::Char(' '));
+    assert!(!playing(&app) && app.note.is_none(), "{:?}", app.note);
+    press(&mut app, KeyCode::Char(' '));
+    assert!(playing(&app));
 }
