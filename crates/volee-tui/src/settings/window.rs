@@ -140,7 +140,7 @@ impl App {
                 self.overlay = None;
                 return None;
             }
-            KeyCode::Tab if self.live.is_some() || self.selected_agent().is_some() => {
+            KeyCode::Tab if self.live.is_some() || self.acted_on().is_some() => {
                 return self.open_agent_settings();
             }
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,

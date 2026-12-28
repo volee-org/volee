@@ -1,11 +1,13 @@
 //! One screen, three windows over it, and a key that means one thing (ADR 0071).
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use volee_proto::ui::DecisionCard;
 
 use crate::act::{GUARD_MS, Mode};
 use crate::app::{App, Effect, Overlay, Zone};
-use crate::drawer::{Drawer, Shape};
+use crate::drawer::{Drawer, Press, Shape};
 use crate::fixture::snapshot;
 use crate::screen_tests::{app, screen};
 use crate::sift::Filter;
@@ -629,4 +631,61 @@ fn the_countdown_wakes_the_screen_for_the_next_second_of_any_answer() {
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.drawer(), None);
     assert_ne!(app.inbox_pace(), Some(200), "closed again");
+}
+
+#[test]
+fn a_click_on_the_top_line_types_nothing_in_what_is_being_written() {
+    let press = |c: char| Press::Key(KeyCode::Char(c));
+    for size in SIZES {
+        let mut app = three_wait();
+        let mut machine = app.snapshot.clone();
+        machine.lead_answers = true;
+        machine.settings = crate::settings::invented();
+        app.take(machine);
+        // In the filter of the tree.
+        letter(&mut app, '/');
+        letter(&mut app, 'w');
+        screen(&mut app, size.0, size.1);
+        let at = app.presses.iter().find(|(_, on)| *on == press(','));
+        let at = at.expect("the line can be clicked").0;
+        let click = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        };
+        let word = app.picker.word.clone();
+        assert_eq!(app.mouse(click), None, "{size:?}");
+        for c in [',', 'A', '/', 'u'] {
+            assert_eq!(app.do_press(press(c)), None, "{size:?} {c}");
+        }
+        assert_eq!(app.picker.word, word, "{size:?}");
+        assert!(app.filtering && app.overlay.is_none(), "{size:?}");
+        key(&mut app, KeyCode::Esc);
+        // In an answer in the person's own words.
+        letter(&mut app, 'M');
+        screen(&mut app, size.0, size.1);
+        app.now += crate::messages::READ_MS;
+        letter(&mut app, 'i');
+        assert!(app.writes(), "{size:?}");
+        app.now += 1_000;
+        letter(&mut app, 'w');
+        let words = app.inbox_item().map(|item| item.words.clone());
+        for c in [',', 'A', '/', 'u'] {
+            assert_eq!(app.do_press(press(c)), None, "{size:?} {c}");
+        }
+        let after = app.inbox_item().map(|item| item.words.clone());
+        assert_eq!(after, words, "{size:?}");
+        assert!(app.writes() && app.overlay.is_none(), "{size:?}");
+        key(&mut app, KeyCode::Esc);
+        key(&mut app, KeyCode::Esc);
+        // On the tree it opens the settings.
+        app.now += 1_000;
+        screen(&mut app, size.0, size.1);
+        app.do_press(press(','));
+        assert!(
+            matches!(app.overlay, Some(Overlay::Settings(_))),
+            "{size:?}"
+        );
+    }
 }
