@@ -11,7 +11,7 @@ an envelope is a message that was sent.
 
 To see it with no agent at all, run `volee demo`, then press `b`.
 
-<!-- PICTURE: the animation docs/src/images/tour/birds.gif, or the oak of the site. -->
+<!-- PICTURE: the oak of the site. -->
 
 ## Who is who
 
