@@ -183,8 +183,11 @@ def shape(ui):
     """`tree` or `list` when nothing is over it, else None: the bottom line says which. The demo
     says its own name there: the list is then told by the title of its columns."""
     screen = ui.screen()
-    lines = [line for line in screen.splitlines() if line.strip()]
-    said = lines[-1].split()[0] if lines else ""
+    lines = [line.strip(" │┃") for line in screen.splitlines() if line.strip()]
+    # A multiplexer draws its own lines around volee's: the bottom line is one of the last.
+    last = lines[-4:] if getattr(ui, "framed", False) else lines[-1:]
+    said = next((line.split()[0] for line in last
+                 if line.split() and line.split()[0] in ("TREE", "LIST", "DEMO")), "")
     if said in ("TREE", "LIST"):
         return said.lower()
     if said == "DEMO" and window(ui) is None and "Tree  List" in screen:
@@ -195,6 +198,14 @@ def shape(ui):
 def up(ui, timeout=15):
     """Whether volee is on the screen, on its tree or its list, with nothing over it."""
     return bool(ui.journey.wait(lambda: shape(ui), timeout))
+
+
+def joined(ui, timeout=30):
+    """Whether volee is up and its daemon answers: the top line then says who waits, or that no
+    session is open, and no longer that it is connecting."""
+    return bool(ui.journey.wait(lambda: re.search(
+        r"^ VOLEE +(no session open|✓ |◉ )", ui.screen(), re.M)
+        and "daemon unreachable" not in ui.screen(), timeout))
 
 
 def _until(ui, what, there, timeout):
@@ -242,14 +253,30 @@ def to_list(ui, timeout=15):
     _turn(ui, "list", timeout)
 
 
+def _between(ui, side):
+    """What is between the first and the last `side` of each line: a card has sides too."""
+    return [line[line.index(side) + 1:line.rindex(side)]
+            for line in ui.screen().splitlines() if line.count(side) >= 2]
+
+
 def view(ui):
     """What the tree or the list shows, line by line, without the rail and what is under it."""
-    return [line.split("┃")[1] for line in ui.screen().splitlines() if line.count("┃") >= 2]
+    return _between(ui, "┃")
+
+
+def on_view(ui, text):
+    """The column and the row where `text` starts in the tree or the list, for the mouse: the
+    rail and the panel under it name the same agents. Or None."""
+    for y, line in enumerate(ui.screen().splitlines()):
+        side = line.find("┃")
+        if side >= 0 and line.find(text, side) >= 0:
+            return line.find(text, side), y
+    return None
 
 
 def inside(ui):
     """What the window that is open shows, line by line, without its frame."""
-    return [line.split("║")[1] for line in ui.screen().splitlines() if line.count("║") >= 2]
+    return _between(ui, "║")
 
 
 def selected(ui):

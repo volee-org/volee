@@ -19,6 +19,7 @@ import re
 import shutil
 import time
 
+import common as C
 import journey as J
 from common import REST, launch, listed, new_lead, state, tab_of
 
@@ -53,7 +54,7 @@ def _run(j, exclude):
     git = j.sandbox.git
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch worker {} '
             '{} "create the file trials/{}.txt containing ok, run git add trials/{}.txt and then '
             'git commit -m \'feat: add ok. {}\'. Nothing else." --model haiku --effort low'
@@ -125,12 +126,8 @@ def _run(j, exclude):
 
     # ---- the person asks to remove a worktree that holds a lab ---------------------------------
     # Ended by the person in volee, which also takes away the lock Claude Code leaves.
-    ui.keys("2")
     ui.keys("Escape")
-    ui.keys("/")
-    ui.type(worker)
-    ui.keys("Enter")
-    j.require("the worker is selected", ui.sees(worker))
+    j.require("the worker is selected", C.find(ui, worker), ui.screen())
     ui.keys("Space", "a", "k")
     j.require("the window that ends it opens", ui.sees("session is stopped", timeout=20))
     time.sleep(1.2)
@@ -163,13 +160,12 @@ def _run(j, exclude):
             tree not in git("worktree", "list", "--porcelain").stdout
             and git("rev-parse", branch).stdout.strip() == tip)
     ui.keys("Escape")
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal says the lead removed the worktree", ui.sees("removed by agent", timeout=30),
             ui.screen()[:900])
     j.check("and that it merged", ui.sees("merged by agent", timeout=10), ui.screen()[:900])
     ui.show("the Journal after the lead merged and tidied")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

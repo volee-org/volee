@@ -9,6 +9,7 @@ person's clipboard and browser are never touched.
 import os
 import time
 
+import common as C
 import journey as J
 import livekit as K
 import mousekit as M
@@ -45,9 +46,9 @@ def run(j):
     j.require("volee lists the agent", ui.sees(name[:12], timeout=40))
 
     # ---- volee's own screens --------------------------------------------------------------
-    ui.keys("2")
-    j.require("All shows it", j.wait(lambda: M.find(ui, name), 10))
-    x, y = M.find(ui, name)
+    C.to_list(ui)
+    j.require("the list shows it", j.wait(lambda: C.on_view(ui, name), 10), ui.screen())
+    x, y = C.on_view(ui, name)
     j.check("a drag copies the letters it covers",
             *copied(j, name[:6], lambda: M.drag(ui, (x, y), (x + 5, y))))
     j.check("volee says so in one word", ui.sees("copied", timeout=3))
@@ -70,9 +71,9 @@ def run(j):
     M.move(ui, (x + 5, y))
     j.check("the text is lit while the button is down", j.wait(lambda: lit(ui), 3, 0.1))
     before = ui.screen()
-    ui.keys("4")
+    ui.keys("J")
     j.check("a key pressed meanwhile only lets go of it",
-            j.wait(lambda: not lit(ui), 3, 0.1) and M.find(ui, name) is not None, before[-200:])
+            j.wait(lambda: not lit(ui), 3, 0.1) and C.up(ui, timeout=3), before[-200:])
     M.release(ui, (x + 5, y))
     ui.keys("Escape")
 

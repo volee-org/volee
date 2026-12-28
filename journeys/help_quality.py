@@ -13,6 +13,7 @@ No agent, no sandbox, no model.
 import re
 import time
 
+import common as C
 import journey as J
 
 # What no help or screen may carry: a working name, an old version, a person, a personal path, a leftover.
@@ -128,12 +129,13 @@ def run(j):
 
     # ---- the demo: every view, its keys window ----------------------------------------------------------
     ui = j.interface("demo", cols=100, rows=30)
-    j.require("the demo opens", ui.card("DEMO · invented agents", "y allow once"))
-    views = [("1", "Tree", "TREE"), ("2", "All", "ALL"), ("3", "Messages", "Between agents"),
-             ("4", "Journal", "JOURNAL"), ("5", "Worktrees", "WORKTREES")]
-    for key, name, title in views:
-        ui.keys(key)
-        j.check("view {} ({}) is drawn".format(key, name), ui.sees(title), ui.screen()[-300:])
+    j.require("the demo opens", C.up(ui) and ui.card("DEMO · invented agents", "refunds-api"))
+    for name in ("tree", "list", "Messages", "Journal", "Worktrees"):
+        if name in C.WINDOWS:
+            C.show(ui, name)
+        else:
+            C.to_tree(ui) if name == "tree" else C.to_list(ui)
+        j.check("{} is drawn".format(name), name in (C.shape(ui), C.window(ui)), ui.screen())
         seen.append(ui.screen())
         ui.keys("?")
         shown = ui.sees("keys", "EVERYWHERE", "esc close")
@@ -144,22 +146,22 @@ def run(j):
                 rows or text[-400:])
         ui.keys("Escape")
         j.check("esc closes the keys of {}".format(name), ui.lacks("EVERYWHERE"))
-        if name == "Messages":  # A digit answers there: `esc` goes back to the Tree first.
+        if name in C.WINDOWS:
             ui.keys("Escape")
-            j.check("esc leaves Messages", ui.sees("[1 Tree]"), ui.screen()[:200])
-    # The screens a key opens on an agent.
-    for key, what, needle in (("o", "an open permission", "make migrate"),):
-        ui.keys("1")
-        ui.keys(key)
-        ui.sees(needle)
-        seen.append(ui.screen())
-        ui.keys("?")
-        text = ui.screen()
-        seen.append(text)
-        j.check("? on {} says something for every key".format(what),
-                not key_rows_without_description(text), key_rows_without_description(text))
-        ui.keys("Escape")
-        ui.keys("Escape")
+            j.check("esc leaves {}".format(name), C.up(ui), ui.screen())
+    # The request of the agent selected.
+    C.to_tree(ui)
+    ui.keys("o")
+    j.check("o opens what the agent asks, in Messages",
+            C.window(ui) == "Messages" and ui.sees("make migrate"), ui.screen())
+    seen.append(ui.screen())
+    ui.keys("?")
+    text = ui.screen()
+    seen.append(text)
+    j.check("? on an open permission says something for every key",
+            not key_rows_without_description(text), key_rows_without_description(text))
+    ui.keys("Escape")
+    ui.keys("Escape")
     ui.keys("Space", "a", "w")
     ui.sees("new", "WILL RUN")
     seen.append(ui.screen())
@@ -170,19 +172,18 @@ def run(j):
     ui.sees("theme")
     seen.append(ui.screen())
     ui.keys("Escape")
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    j.check("q quits the demo", C.quits(ui))
     # The keys window is whole at the smallest size the main screen is promised at.
     small = j.interface("demo", cols=80, rows=24)
-    small.card("y allow once")
+    C.up(small)
     small.keys("?")
     text = small.screen()
     j.check("the keys window at 80x24 says that there is more, and how to close it",
             "more keys" in text and "esc close" in text, "\n".join(text.splitlines()[-8:]))
     seen.append(text)
-    small.keys(*(["j"] * 30))
+    small.keys(*(["j"] * 45))
     text = small.screen()
-    j.check("it scrolls to its last line", "No key decides in the first half second" in text,
+    j.check("it scrolls to its last line", "What just came takes no key for a moment" in text,
             "\n".join(text.splitlines()[-8:]))
     seen.append(text)
     small.keys("Escape")
@@ -197,10 +198,9 @@ def run(j):
         problems = frame_whole(screen, rows, cols)
         j.check("demo, main screen at {}x{}: whole, frames closed, status line there".format(cols, rows),
                 not problems and "refunds-api" in screen, problems or screen[-300:])
-        j.check("demo at {}x{}: the card of the agent that waits shows its keys".format(cols, rows),
-                "y allow" in screen, "")
-    small.keys("q")
-    small.sees("volee-ended 0")
+        j.check("demo at {}x{}: the top line says who waits".format(cols, rows),
+                C.waiting(small) == 2, screen[:300])
+    j.check("q quits it", C.quits(small))
 
     # ---- the real, empty interface ------------------------------------------------------------------------------
     j.require("the journey's daemon starts", j.start_daemon())
@@ -230,8 +230,7 @@ def run(j):
     seen.append(ui.screen())
     ui.keys("Escape")
     ui.keys("Escape")
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
 
     # ---- the setup, on a first run -------------------------------------------------------------------------------
     import os
@@ -251,8 +250,7 @@ def run(j):
     seen.append(ui.screen())
     ui.keys("Escape")
     ui.keys("Escape")
-    ui.keys("q")
-    ui.sees("volee-ended 0")
+    C.quits(ui)
     j.config()
 
     # ---- the scan ------------------------------------------------------------------------------------------------------

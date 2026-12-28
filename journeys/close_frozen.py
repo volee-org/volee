@@ -91,7 +91,7 @@ def run(j):
     if last.returncode != 0 and mission + " asks you a question" in last.stderr:
         j.say("NOT PROVED: the coordinator keeps asking the person something, so this mission "
               "cannot be closed, which is right. Run this journey again for the rest.")
-        ui.keys("q")
+        C.quits(ui)
         return
 
     # ---- a coordinator that seems frozen, if this Claude Code makes one -------------------
