@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.28.0] - 2026-12-28
+
+What you had to write in a file or start again, you now change while everything runs. `,` opens the settings of volee, and those of one agent: its model, its effort, its permission mode and whether its lead answers for you, without losing its conversation. A mission takes a better name once you know what it is. And when you do not say how to share the work, your agents do several parts at the same time.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **The database does not change**: 0.27.0 opens it too. It does not know what you chose with `,`, except the theme, the birds and the sounds, and shows a mission under its first name.
+- **Agents that run already keep the instructions they started with**, also when you resume them or change their settings. Only a lead, a coordinator or a worker launched from now on is told how to share the work.
+- **An agent may be shown as `may be the worker of checkout, not proven`**: volee did not write down which session it had started, and no longer guesses it from a name. Press `L` on it and say what it is: its role and its mission come back. Until then no agent can write to it through volee, and its settings cannot be changed.
+
+### Added
+
+- **tui**: Change the settings of volee with `,`, from any screen: whether the lead answers for you, the automatic review, the reports, the sounds, the reminder, the quiet hours, the notification, the theme and the birds. Each line says where its value comes from, and a change holds at once in every open window. What `config.lua` says still wins, and volee never writes that file
+- **cli**: Do the same from a shell with `volee config ls`, `volee config set <name> <value>` and `volee config reset <name>`. No agent changes a setting, and only the window or `config.lua` lets the lead answer for you
+- **tui**: Change the model, the effort, the permission mode of one agent, and whether its lead answers its questions: `,` then `tab`, or `,` in its conversation. volee waits for the end of its turn, stops it and starts it again on its conversation. The window says before your yes what is kept, what is lost and what ends with it, and the old settings come back when the agent does not start with the new ones
+- **cli**: Do the same with `volee tune <agent>`. The lead above an agent may change its model and its effort, never its permissions, and no agent changes its own settings
+- **tui**: Give a mission another name with `space a n`, or `volee mission rename`. Its agents, its branch, its folder and its history stay as they are, and every name it had still works in a command
+- **tui**: Give a version to a mission that prepared none, with `v` in its zoom or `volee mission version`: what `volee fix` finds then goes there
+- **cli**: Choose the permission mode of an agent when you launch it, with `--permission-mode`, and whether the lead answers for you, with `--lead-answers`
+- **tui**: See on the top line of every window that the lead answers for you, as long as it does
+
+### Changed
+
+- **launch**: Tell a lead and a coordinator to share the work when you do not say how: parts that do not block each other start together, one part stays one part, never more than three agents at once without your yes, and small deliveries. What you ask comes first
+- **daemon**: Recognise an agent by its session, never by its name and its folder. A session of yours with the name of an agent no longer takes its role or its mission. When Claude Code gives a session another name, its agent keeps the one it was launched with, and volee says both
+- **cli**: Apply `volee theme set` at once in every open window
+- **tui**: Keep the review you choose in the guided start where `,` can change it, no longer in `config.lua`
+
+### Fixed
+
+- **tui**: Lose nothing of what you did right before quitting with `q` or `ctrl+c`. An answer, a message or a launch could go without a word. volee now waits until it is answered, a few seconds at most, a minute for a launch, a merge, the close of a mission or the removal of a worktree, and writes in your terminal what nobody confirmed. The same key again leaves at once
+- **daemon**: Say what a folder you filled by hand holds before its worktree goes, when it has the name of a build, such as `out` or `dist`. It was taken for a build on its name alone, and removed without a word
+- **daemon**: Keep a worktree that holds a folder volee cannot read, and say when a git repository is inside a build
+
+### Known limits
+
+- volee waits only when you leave it with its own keys. An answer given right before you close the terminal, or before volee is killed, may still be lost, and nothing says so.
+- A file of yours inside a real build, such as notes in the `target` of a Rust project, goes with that build.
+- To change the settings of an agent is to stop it: what you typed in its prompt without sending it is lost, and so is a server or a command it left running.
+- A worker goes on in a copy of its conversation. The old session stays in `claude agents`, stopped: leave it there, since both share one folder.
+- Claude Code says that a model does not exist only at the next turn of the agent. volee then puts the old one back.
+- The settings of an agent in a terminal or a pane, of another AI, or that volee did not launch, cannot be changed.
+- How the work is shared is an instruction, not a lock: volee does not count your agents.
+
 ## [0.27.0] - 2026-12-28
 
 The conversation of an agent opens in a window, with two modes, as in Vim. You open it to read, go back in what was said and look at the next agent, and nothing you press reaches anyone. `i`, and you write. What you type goes to that agent, whole, or nowhere: when the agent goes away in the middle of your sentence, the sentence stays in sight and no letter of it becomes a command. And a mission seen from closer says in sentences where it is.
@@ -1216,6 +1261,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.28.0]: https://github.com/volee-org/volee/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/volee-org/volee/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/volee-org/volee/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/volee-org/volee/compare/v0.24.3...v0.25.0
