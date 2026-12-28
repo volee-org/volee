@@ -1,5 +1,5 @@
 ---
-title: Les oiseaux
+title: Les oiseaux, état par état
 description: Les mêmes agents, dessinés en oiseaux dans un chêne, la nuit. Ce que chaque oiseau vous dit, et comment changer leur apparence.
 ---
 
@@ -13,34 +13,117 @@ Pour les voir sans aucun agent, lancez `volee demo`, puis tapez `b`.
 
 <!-- PICTURE: the animation of the oak. -->
 
+## État par état
+
+Regardez comment il se tient : la couleur ne fait que confirmer. Chaque état, sauf le dernier, a aussi sa lumière, sur la
+branche, sous l'oiseau. Le mot est celui que donne la ligne du bas pour l'oiseau que vous choisissez.
+
+Trois d'entre eux ont besoin de vous : ils viennent en premier.
+
+<!-- PICTURE: birds, the seven states, one small picture for each heading below. -->
+
+### Il vous attend
+
+- **À quoi le reconnaître :** il bat des ailes sans quitter la branche, les yeux grands ouverts. C'est le seul qui devient tout rouge. Ce
+  qu'il demande s'affiche dans une bulle.
+- **Son mot :** *waiting for you* (vous attend), ou *seems to wait* (semble attendre) quand volee ne fait que le
+  supposer. Lumière rouge.
+- **Votre agent :** veut lancer quelque chose, ou vous a posé une question.
+- **Vous :** [répondez](answer-an-agent.md). `n` ouvre ce qu'il demande.
+
+### Il est bloqué
+
+- **À quoi le reconnaître :** plumes hérissées, tête basse, et un `!` orange au-dessus de lui.
+- **Son mot :** *blocked* (bloqué). Lumière orange.
+- **Votre agent :** a été interrompu par une erreur, par exemple la limite de votre quota.
+- **Vous :** allez voir. `↵` ouvre sa conversation.
+
+### Il y a à lire
+
+- **À quoi le reconnaître :** poitrine en avant, bec levé, près d'un œuf entier qui brille dans son nid.
+- **Son mot :** *to read* (à lire). Lumière jaune.
+- **Votre agent :** a fini, et a laissé des commits.
+- **Vous :** [lisez son travail](read-and-merge.md).
+
+### Il travaille
+
+- **À quoi le reconnaître :** la brindille qu'il tient dans son bec, et qu'il se penche pour poser dans son nid.
+- **Son mot :** *working* (au travail). Lumière verte.
+- **Votre agent :** est au travail.
+- **Vous :** rien à faire.
+
+### Son travail est fusionné
+
+- **À quoi le reconnaître :** poitrine en avant, comme celui qui a un œuf, mais il ne reste dans son nid qu'une
+  moitié de coquille.
+- **Son mot :** *merged* (fusionné). Lumière bleu-vert.
+- **Votre agent :** est au repos, et son travail est dans la branche de base.
+- **Vous :** rien à faire. Quand sa mission est finie, vous pouvez [la clore](tidy-up.md#clore-une-mission).
+
+### Il est au repos
+
+- **À quoi le reconnaître :** une boule de plumes, les yeux fermés, avec un `z` qui monte.
+- **Son mot :** *resting* (au repos). Une faible lumière bleue.
+- **Votre agent :** a fini son tour. Ou bien sa session est terminée, et il garde sa place parce que sa mission est ouverte.
+- **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a donné un
+  résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre le dit, avec *to read* (à
+  lire) ou *asked* (a demandé).
+
+### Il est éveillé, sans rien faire
+
+- **À quoi le reconnaître :** droit, les yeux ouverts, immobile : ni brindille, ni `z`, ni lumière sur la branche.
+- **Son mot :** *idle*. L'arbre dit aussi *idle* d'un agent au repos.
+- **Votre agent :** est là, et volee ne sait pas encore ce qu'il fait.
+- **Vous :** rien à faire.
+
+Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
+nid, la lumière, le `z` et le `!` : ils restent les mêmes.
+
+Vous connaissez mieux les signes de l'arbre ? [Chaque signe, avec son oiseau](../reference/signs.md#létat-dun-agent).
+
 ## Qui est qui
+
+La taille dit le rôle.
 
 | L'oiseau | Votre agent |
 | --- | --- |
 | Le plus gros, avec une huppe, en haut du tronc | Un [lead](roles.md), à la tête des autres |
 | Au début d'une branche, avec une écharpe | Un coordinateur, responsable d'un objectif |
-| Plus loin sur la même branche, près de son nid | Un worker, chargé d'une partie de cet objectif |
-| Seul au début d'une branche | L'unique agent de sa mission |
-| Sur une branche sans ruban | Un agent que vous avez ouvert vous-même |
-| Un petit dans un nid | Ce qu'un agent a lancé : un assistant, une commande |
+| Plus petit, plus loin sur la même branche, près de son nid | Un worker, chargé d'une partie de cet objectif |
+| Au début d'une branche, sans écharpe | L'unique agent de sa mission |
 
-Une branche de l'arbre est une mission, c'est-à-dire un objectif et ses agents. Elle porte un ruban à sa
-couleur. Un agent a la même couleur ici et dans Messages, et il garde sa place dans l'arbre d'un jour à
-l'autre.
+Un agent a la même couleur ici et dans Messages. Une calotte pâle distingue deux agents de la même couleur.
 
-## Ce que vous dit un oiseau
+## Dans le nid
 
-| L'oiseau | Votre agent |
+Le nid, c'est le travail. Il grossit à chaque commit, jusqu'à vingt.
+
+Les petits qui s'y trouvent sont ce que l'agent a lancé : un assistant, une commande.
+
+| Le petit | Ce qui a été lancé |
 | --- | --- |
-| Devient rouge, bat des ailes et appelle | Vous attend |
-| Tisse son nid | Travaille. Chaque commit ajoute une brindille |
-| Dort, avec un `z` | Est au repos, ou sa session est terminée |
-| Se tient fièrement près d'un œuf | A fini : il y a quelque chose à lire |
-| A un petit coiffé d'une moitié de coquille | Son travail est fusionné |
-| A les plumes hérissées | A échoué |
-| Vole vers un autre avec une enveloppe | Lui envoie un message |
+| Appelle, le bec ouvert | Tourne encore |
+| Les yeux fermés, au fond du nid | Est terminé |
+| Rouge, avec une croix à la place de l'œil | A échoué |
 
-Quand une mission est close, ses oiseaux s'envolent en V.
+Quand il y en a trop, un nombre sur le nid dit combien d'autres il contient. Choisissez l'oiseau : un petit cadre les
+nomme, ceux qui ont échoué d'abord, et dit depuis quand les autres tournent.
+
+Dans une petite fenêtre, les workers d'une mission sont dans le nid de leur coordinateur. Celui qui vous attend y
+devient rouge aussi.
+
+## L'arbre
+
+| Sur l'arbre | Ce que c'est |
+| --- | --- |
+| Une branche avec un ruban | Une mission. Le ruban a la couleur de l'écharpe de son coordinateur |
+| Une branche sans ruban | Des agents hors mission, comme ceux que vous avez ouverts vous-même : trois au plus sur chacune |
+| Des oiseaux qui partent ensemble, en V | Leur mission vient d'être close |
+| Une coupe pâle sur le tronc | La dernière mission close. La coupe fonce à chaque mission close après elle, puis devient un nœud dans l'écorce |
+| Un oiseau qui vole vers un autre avec une enveloppe | Un message d'un agent à l'autre |
+
+Une mission garde sa place dans l'arbre d'un jour à l'autre, tant qu'il y a de la place. Une nouvelle branche peut pousser d'une ancienne
+coupe.
 
 ## Se déplacer
 

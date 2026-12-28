@@ -10,5 +10,6 @@ import { BASE } from '../../site/pages.mjs';
   // A frame that hides a part of its table or drawing can be reached, and moved, with the keyboard.
   const frames = document.querySelectorAll<HTMLElement>('.table-frame');
   const look = () => { for (const f of frames) if (f.scrollWidth > f.clientWidth) f.tabIndex = 0; else f.removeAttribute('tabindex'); };
+  if (document.querySelector('.film')) import('./film.js');
   look(); new ResizeObserver(look).observe(document.documentElement);
 </script>

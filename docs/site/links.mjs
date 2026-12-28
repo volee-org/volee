@@ -10,6 +10,7 @@ import { flow, isFlow } from '../src/pictures/flow.mjs';
 import { roles } from '../src/pictures/roles.mjs';
 import { screen } from '../src/pictures/screens.mjs';
 import { whoDoesWhat } from '../src/pictures/who-does-what.mjs';
+import { film } from './films.mjs';
 import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, englishOnly, moved } from './pages.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -64,7 +65,7 @@ export function siteMarkdown(logger) {
       if (mark !== OF) throw new Error(`${relative(ROOT, file)}: this diagram (${mark}) has no drawing. Make src/pictures/architecture.mjs follow it, then put that mark there`);
       ctx.replaceNode(node, { raw: architecture(), mdxExpressions: false });
     };
-    return { name: 'volee-site', link: point, definition: point, html: draw, code: diagram, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
+    return { name: 'volee-site', link: point, definition: point, html: draw, code: diagram, paragraph: (node, ctx) => film(node, ctx, file, lang, ROOT), ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
   };
 }
 
