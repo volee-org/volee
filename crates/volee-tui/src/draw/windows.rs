@@ -384,7 +384,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  its feathers on end      failed", text),
         ("  an egg in the nest       finished, to read", text),
         ("  a chick, half a shell    its work is in the base", text),
-        ("  a chick on the branch    something it launched", text),
+        ("  a little one in a nest   something it launched", text),
         (
             "  an envelope              a message to another agent",
             text,
