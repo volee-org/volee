@@ -6,9 +6,11 @@ use ratatui::layout::Rect;
 
 use super::app;
 use crate::act::{GUARD_MS, Mode};
-use crate::app::{App, Effect, Overlay, View};
+use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
+use crate::drawer::Shape;
 use crate::fixture::NOW;
+use crate::messages::{READ_MS, UNDO_MS};
 
 fn screen(app: &mut App, width: u16, height: u16) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
@@ -48,6 +50,14 @@ fn keys(demo: &mut App, typed: &str) {
     }
 }
 
+/// Sends what is chosen, and lets the time of the answer come.
+fn answers(demo: &mut App) {
+    assert_eq!(press(demo, KeyCode::Enter), None, "nothing leaves the demo");
+    demo.now += UNDO_MS;
+    let due = demo.answer_due();
+    assert_eq!(demo.played(due), None, "nothing leaves the demo");
+}
+
 fn told(demo: &App) -> String {
     match &demo.overlay {
         Some(Overlay::Told(report)) => report.lines.join("\n"),
@@ -69,7 +79,7 @@ fn the_demo_at_the_three_sizes() {
 #[test]
 fn it_opens_on_the_tree_and_on_the_permission() {
     let demo = demo();
-    assert_eq!(demo.view, View::Tree);
+    assert!(demo.uncovered(Shape::Tree));
     assert_eq!(demo.selected.as_deref(), Some("refunds-api"));
 }
 
@@ -77,7 +87,7 @@ fn it_opens_on_the_tree_and_on_the_permission() {
 #[test]
 fn the_worktrees_of_the_mission_are_under_it() {
     let mut demo = demo();
-    keys(&mut demo, "5");
+    keys(&mut demo, "W");
     let shown = screen(&mut demo, 190, 50);
     let at = |word: &str| {
         shown
@@ -102,14 +112,18 @@ fn the_worktrees_of_the_mission_are_under_it() {
 #[test]
 fn a_permission_is_allowed_and_the_agent_works_on() {
     let mut demo = demo();
-    keys(&mut demo, "y");
+    keys(&mut demo, "o");
+    screen(&mut demo, 100, 30);
+    demo.now += READ_MS;
+    keys(&mut demo, "1");
+    answers(&mut demo);
     assert!(demo.decision("refunds-api").is_none());
     // Nothing is asked any more: no panel, and its card says what it does.
     assert!(!screen(&mut demo, 100, 30).contains("Bash: make migrate"));
     keys(&mut demo, "o");
     assert!(screen(&mut demo, 100, 30).contains("Bash: make migrate"));
     press(&mut demo, KeyCode::Esc);
-    keys(&mut demo, "4");
+    keys(&mut demo, "J");
     assert!(screen(&mut demo, 100, 30).contains("Allowed: Bash: make migrate"));
 }
 
@@ -118,7 +132,9 @@ fn a_question_is_answered() {
     let mut demo = demo();
     demo.selected = Some("search-spike".to_owned());
     keys(&mut demo, "o");
-    assert_eq!(press(&mut demo, KeyCode::Enter), None);
+    demo.now += READ_MS;
+    keys(&mut demo, "1");
+    answers(&mut demo);
     assert!(
         demo.decision("search-spike").is_none(),
         "{:?}",
@@ -156,13 +172,14 @@ fn a_new_worker_appears_and_nothing_is_started() {
 #[test]
 fn the_views_and_their_actions_stay_inside() {
     let mut demo = demo();
-    keys(&mut demo, "5");
+    keys(&mut demo, "W");
     assert!(screen(&mut demo, 100, 30).contains("1 can go"));
     keys(&mut demo, "C");
     assert!(screen(&mut demo, 100, 30).contains("old-links"));
     keys(&mut demo, "y");
     assert!(!screen(&mut demo, 100, 30).contains("can go"));
-    keys(&mut demo, "41");
+    keys(&mut demo, "J");
+    press(&mut demo, KeyCode::Esc);
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
     assert!(told(&demo).contains("agent's own screen"));
@@ -192,7 +209,7 @@ fn q_leaves() {
 #[test]
 fn what_prepares_an_invented_project_is_shown() {
     let mut demo = demo();
-    keys(&mut demo, "5p");
+    keys(&mut demo, "Wp");
     let shown = screen(&mut demo, 190, 50);
     assert!(shown.contains("bun install --frozen-lockfile"), "{shown}");
     keys(&mut demo, "y");
@@ -249,7 +266,7 @@ fn what_an_agent_proposes_is_started_from_the_end_of_an_action() {
         shown.contains("● 2  Ask for the products in one request"),
         "{shown}"
     );
-    keys(&mut demo, "n");
+    keys(&mut demo, "a");
     keys(&mut demo, "add a test");
     press(&mut demo, KeyCode::Enter);
     let shown = screen(&mut demo, 190, 50);

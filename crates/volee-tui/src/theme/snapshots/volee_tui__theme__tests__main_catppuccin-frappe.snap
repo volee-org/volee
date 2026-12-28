@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
-{c6d0f5/303446}  {ca9ee6/303446}VOLEE   {babbf1/303446}[1 Tree]  {a5adce/303446}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{c6d0f5/303446} {e78284/303446}◉ 1 waits for you {a6d189/303446}· 1 to read   {ca9ee6/303446}◇ 2 without a role  ·  L links them     {a5adce/303446}leads 1  ·  missions 2     
-{626880/303446}────────────────────────────────────────────────────────────────────────────────────────────────────
-{626880/303446}╭─ {ca9ee6/303446}RAIL {626880/303446}─────────────────╮ {babbf1/303446}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-{626880/303446}│ {ca9ee6/303446}▾ LEADS {626880/303446}────────────── │ {babbf1/303446}┃                                                                       ┃
-{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}lead-shop        {e78284/303446}◉ {626880/303446}│ {babbf1/303446}┃   {ca9ee6/303446}◆ {c6d0f5/303446}lead-shop                        {a5adce/303446}lead        {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│                        │ {babbf1/303446}┃   {626880/303446}├─ {ca9ee6/303446}◆ {c6d0f5/303446}auth-refactor                 {a5adce/303446}mission     {8caaee/303446}● working       {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│ {ca9ee6/303446}▾ MISSIONS {626880/303446}─────────── │ {babbf1/303446}┃   {626880/303446}╰─ {ca9ee6/303446}◆ {c6d0f5/303446}checkout                      {a5adce/303446}mission     {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}auth-refactor    {8caaee/303446}● {626880/303446}│ {babbf1/303446}┃ ▸    {626880/303446}├─ {e78284/303446}● {babbf1/303446}api-orders                 {a5adce/303446}worker      {e78284/303446}◉ permission    {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}checkout         {e78284/303446}◉ {626880/303446}│ {babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}◇ {a5adce/303446}Explore: cart totals                           {8caaee/303446}● 2 min   {babbf1/303446}┃
-{626880/303446}│                        │ {babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}◎ {a5adce/303446}monitor: watch the build                       {8caaee/303446}● 4 min   {babbf1/303446}┃
-{626880/303446}│ {ca9ee6/303446}▾ ON THEIR OWN {626880/303446}─────── │ {babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}▷ {a5adce/303446}bash: cargo test --workspace                   {8caaee/303446}● 5 min   {babbf1/303446}┃
-{626880/303446}│   {8caaee/303446}● {c6d0f5/303446}nightly-deps     {8caaee/303446}● {626880/303446}│ {babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}▫ {a5adce/303446}gate.sh                                        {8caaee/303446}● 30 min  {babbf1/303446}┃
-{626880/303446}│   {a5adce/303446}○ {c6d0f5/303446}try-ratatui      {a5adce/303446}○ {626880/303446}│ {babbf1/303446}┃      {626880/303446}│  ╰─ {a6d189/303446}◇ {a5adce/303446}run tests: pytest orders                       {a6d189/303446}✓ 3 min   {babbf1/303446}┃
-{626880/303446}│                        │ {babbf1/303446}┃      {626880/303446}├─ {a6d189/303446}● {c6d0f5/303446}docs-api                   {a5adce/303446}worker      {a6d189/303446}✓ finished      {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│                        │ {babbf1/303446}┃      {626880/303446}╰─ {8caaee/303446}● {c6d0f5/303446}web-checkout               {a5adce/303446}worker      {8caaee/303446}● working       {a5adce/303446}22%  {babbf1/303446}┃
-{626880/303446}│                        │ {babbf1/303446}┃                                                                       ┃
-{626880/303446}│                        │ {babbf1/303446}┃                                                                       ┃
-{626880/303446}│                        │ {babbf1/303446}┃                                                                       ┃
-{626880/303446}│                        │ {babbf1/303446}┃                                                                       ┃
-{626880/303446}│                        │ {babbf1/303446}┃                                                                       ┃
-{626880/303446}╰─ {a5adce/303446}? keys {626880/303446}───────────────╯ {babbf1/303446}┗━ {a5adce/303446}+ zoom · o answer · ↵ open · - overview {babbf1/303446}━━━━━━━━━ {a5adce/303446}4 hidden · . show {babbf1/303446}━┛
-{e78284/303446}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-{e78284/303446}│ {c6d0f5/303446}Bash  pytest tests/orders -q                                                                     {e78284/303446}│
-{e78284/303446}│       {a5adce/303446}Run the order tests                                                                        {e78284/303446}│
-{e78284/303446}│ {babbf1/303446}y allow once  n deny  r reason  t terminal  o whole                                              {e78284/303446}│
-{e78284/303446}│ {a5adce/303446}repo shop-api · branch feat/orders · worker of checkout                                          {e78284/303446}│
-{e78284/303446}│ {babbf1/303446}↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             {e78284/303446}│
-{e78284/303446}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-{c6d0f5/303446} {c6d0f5/babbf1} {303446/babbf1}TREE {303446/303446}  {c6d0f5/303446}api-orders             {a5adce/303446}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+{303446/babbf1} VOLEE {303446/303446}  {e78284/303446}◉ 1 waits for you  {e5c890/303446}api-orders                                                 {a6d189/303446}✓ 1 to read  
+{c6d0f5/303446} {ca9ee6/303446}◇ 2 without a role · L links them                                                                  
+{626880/303446}╭─ {ca9ee6/303446}RAIL {626880/303446}───────────────────╮{babbf1/303446}┏{babbf1/babbf1} {303446/babbf1}Tree {303446/303446} {a5adce/303446}List  {babbf1/303446}v ━{babbf1/babbf1} {303446/babbf1}all 8 {303446/303446} {e78284/303446}waits for you 1  {8caaee/303446}at work 3  {a6d189/303446}to read 1  {babbf1/303446}/ ━━━━━┓
+{626880/303446}│ {ca9ee6/303446}▾ LEADS {626880/303446}──────────────── │{babbf1/303446}┃                                                                      ┃
+{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}lead-shop          {e78284/303446}◉ {626880/303446}│{babbf1/303446}┃   {ca9ee6/303446}◆ {c6d0f5/303446}lead-shop                       {a5adce/303446}lead        {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
+{626880/303446}│                          │{babbf1/303446}┃   {626880/303446}├─ {ca9ee6/303446}◆ {c6d0f5/303446}auth-refactor                {a5adce/303446}mission     {8caaee/303446}● working       {a5adce/303446}38%  {babbf1/303446}┃
+{626880/303446}│ {ca9ee6/303446}▾ MISSIONS {626880/303446}───────────── │{babbf1/303446}┃   {626880/303446}╰─ {ca9ee6/303446}◆ {c6d0f5/303446}checkout                     {a5adce/303446}mission     {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
+{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}auth-refactor      {8caaee/303446}● {626880/303446}│{babbf1/303446}┃ ▸    {626880/303446}├─ {e78284/303446}● {babbf1/303446}api-orders                {a5adce/303446}worker      {e78284/303446}◉ permission    {a5adce/303446}38%  {babbf1/303446}┃
+{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}checkout           {e78284/303446}◉ {626880/303446}│{babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}◇ {a5adce/303446}Explore: cart totals                          {8caaee/303446}● 2 min   {babbf1/303446}┃
+{626880/303446}│                          │{babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}◎ {a5adce/303446}monitor: watch the build                      {8caaee/303446}● 4 min   {babbf1/303446}┃
+{626880/303446}│ {ca9ee6/303446}▾ ON THEIR OWN {626880/303446}───────── │{babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}▷ {a5adce/303446}bash: cargo test --workspace                  {8caaee/303446}● 5 min   {babbf1/303446}┃
+{626880/303446}│   {8caaee/303446}● {c6d0f5/303446}nightly-deps       {8caaee/303446}● {626880/303446}│{babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}▫ {a5adce/303446}gate.sh                                       {8caaee/303446}● 30 min  {babbf1/303446}┃
+{626880/303446}│   {a5adce/303446}○ {c6d0f5/303446}try-ratatui        {a5adce/303446}○ {626880/303446}│{babbf1/303446}┃      {626880/303446}│  ╰─ {a6d189/303446}◇ {a5adce/303446}run tests: pytest orders                      {a6d189/303446}✓ 3 min   {babbf1/303446}┃
+{626880/303446}│                          │{babbf1/303446}┃      {626880/303446}├─ {a6d189/303446}● {c6d0f5/303446}docs-api                  {a5adce/303446}worker      {a6d189/303446}✓ finished      {a5adce/303446}38%  {babbf1/303446}┃
+{626880/303446}│                          │{babbf1/303446}┃      {626880/303446}╰─ {8caaee/303446}● {c6d0f5/303446}web-checkout              {a5adce/303446}worker      {8caaee/303446}● working       {a5adce/303446}22%  {babbf1/303446}┃
+{626880/303446}╰─ {a5adce/303446}? keys {626880/303446}─────────────────╯{babbf1/303446}┃                                                                      ┃
+{e78284/303446}╭─ api-orders ─────────────╮{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ ◉ permission · 12 min    │{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}Bash  pytest             {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}tests/orders -q          {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {a5adce/303446}Run the order tests      {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}repo     shop-api        {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}branch   feat/orders     {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}changes  +212 −18 ↑3     {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}mission  checkout        {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}role     worker          {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}model    Opus 5.5        {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}│ {c6d0f5/303446}ctx      38%             {e78284/303446}│{babbf1/303446}┃                                                                      ┃
+{e78284/303446}╰ {babbf1/303446}M {a5adce/303446}answer  {babbf1/303446}↵ {a5adce/303446}open  {babbf1/303446}d {a5adce/303446}diff {e78284/303446}╯{babbf1/303446}┗━ {a5adce/303446}+ zoom · o answer · ↵ open · - overview {babbf1/303446}━━━━━━━━ {a5adce/303446}4 hidden · . show {babbf1/303446}━┛
+{303446/babbf1} TREE {303446/303446}  {babbf1/303446}↵ {c6d0f5/303446}open  {babbf1/303446}v {c6d0f5/303446}list  {babbf1/303446}/ {c6d0f5/303446}filter  {626880/303446}│ {babbf1/303446}M {c6d0f5/303446}Messages {e78284/303446}2  {babbf1/303446}J {c6d0f5/303446}Journal  {babbf1/303446}W {c6d0f5/303446}Worktrees  {626880/303446}│ {babbf1/303446}␣ {c6d0f5/303446}menu  {babbf1/303446}? {c6d0f5/303446}keys  {babbf1/303446}q {c6d0f5/303446}quit

@@ -2,9 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
- ✓ nothing waits for you · no session open
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   no session open
 
 
 
@@ -37,6 +35,8 @@ expression: "screen(&mut app, width, height)"
                                                 ┃  To start: run claude in a repository, as you always do, or press ␣ a w to start an        ┃
                                                 ┃  agent volee follows. A lead and missions can wait.                                        ┃
                                                 ┃                                                                                            ┃
+                                                ┃  M, J, W open Messages, Journal, Worktrees over this screen; esc closes.                   ┃
+                                                ┃                                                                                            ┃
                                                 ┃  ␣ a w start an agent      ␣ u s setup      ␣ u d demo      ? keys                         ┃
                                                 ┃                                                                                            ┃
                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -51,4 +51,4 @@ expression: "screen(&mut app, width, height)"
 
 
 
-  TREE   no agent                                                                                                                                  ␣ a w new   ␣ u s setup   ? help   q quit
+ TREE   ␣ a w new  ␣ u s setup  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

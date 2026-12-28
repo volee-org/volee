@@ -14,6 +14,7 @@ commits, and the command of the Journal brings one back. Proved by the screen, g
 import os
 import time
 
+import common as C
 import journey as J
 import worktree_fixture as W
 from common import listed, rest_for_good
@@ -33,7 +34,7 @@ def run(j):
     W.fake_gh(os.path.join(j.workdir, "bin", "gh"), os.path.join(j.workdir, "gh.log"), 0)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     made = j.volee("launch", "mission", mission,
                    "Launch nobody and change nothing: the person launches the workers. Reply with the "
                    "single word ready, now and to every report.",
@@ -72,9 +73,8 @@ def run(j):
 
     # ---- the window ---------------------------------------------------------------------------
     def ask():
-        ui.keys("Escape", "2", "/")
-        ui.type(mission)
-        ui.keys("Enter")
+        ui.keys("Escape")
+        j.require("the mission is selected", C.find(ui, mission), ui.screen())
         ui.keys("Space", "a", "c")
         return ui.sees("close mission", "stays, under", timeout=60)
     j.require("the window lists what nothing proves", ask(), ui.screen())
@@ -122,7 +122,8 @@ def run(j):
     said = journal(j, "aside")
     j.check("the Journal says who took the one over, and that the other was set aside",
             len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
-    ui.keys("Escape", "Escape", "2")
+    ui.keys("Escape", "Escape")
+    C.to_list(ui)
     j.check("the first is under the closed mission, the two others left the list", j.wait(
         lambda: stay in listed(j) and taken not in listed(j) and drop not in listed(j), 60, 1),
         sorted(listed(j)))
@@ -139,8 +140,7 @@ def run(j):
     j.check("the third comes back whole", back.returncode == 0
             and os.path.isfile(os.path.join(place(drop), "trials", drop + ".txt")), back.stderr)
     git("worktree", "remove", place(drop))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

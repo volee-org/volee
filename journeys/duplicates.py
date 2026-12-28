@@ -10,6 +10,7 @@ What was started is read from the process table, never from what an agent says.
 """
 import time
 
+import common as C
 import journey as J
 import nomux as N
 from common import REST, launch, listed, new_mission, new_worker, state
@@ -25,7 +26,7 @@ def run(j):
     worker, mission = j.prefix + "-dw", j.prefix + "-dm"
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     # ---- a worker, then the same worker again --------------------------------------
     task = "Reply with the single word ok. Use no tool."
@@ -78,8 +79,7 @@ def run(j):
     j.check("the screen does not say it started", N.mode(ui) is None)
     ui.keys("Escape")
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

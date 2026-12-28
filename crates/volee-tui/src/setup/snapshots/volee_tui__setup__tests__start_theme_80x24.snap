@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  setup · nothing has been written
-────────────────────────────────────────────────────────────────────────────────
   ┏━ the colors of volee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                          ┃
   ┃  ▸ Follow the terminal               ◆ checkout          mission         ┃
@@ -23,6 +22,7 @@ expression: "screen(&mut app, 80, 24)"
   ┃  background: the terminal's · b if the text is hard to read              ┃
   ┃  Change it at any time with ␣ u t.                                       ┃
   ┃                                                                          ┃
+  ┃                                                                          ┃
   ┃  ↑↓ look   ↵ keep   b background   ← back   esc skip                     ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   2 of 4 · colors                                    ↵ keep   esc skip
+ SETUP   2 of 4 · colors                                     ↵ keep   esc skip

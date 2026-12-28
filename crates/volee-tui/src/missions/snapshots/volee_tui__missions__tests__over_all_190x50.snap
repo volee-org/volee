@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ○ 2 next     leads 1  ·  missions 4  ·  launched 1
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
-│   ◆ lead                   ○ │ ┃                                                                                                                                                           ┃
-│                              │ ┃  ▾ ◆ lead                        lead       idle         5 min   shop            main                Opus 5.5   38%                                       ┃
-│ ▾ MISSIONS ───────────────── │ ┃      ◆ checkout-slow             mission    working      4 min   shop-api        mission/checkout-s… Opus 5.5   38%   +36 −8 ↑1      2 next               ┃
-│   ◆ checkout-slow   2 next ● │ ┃      ◆ volee 0.25.1              mission    working      12 min  volee           mission/volee-0.25… Opus 5.5   38%   +84 −12 ↑2     1 next               ┃
-│   ◆ volee 0.25.1    1 next ● │ ┃▸   ▾ ◆ search-cart               mission    to close             shop-api                                                            2 done               ┃
-│   ◆ login-times   to close ○ │ ┃        ◌ box                     agent      to close     3 min   shop-web        mission/search-cart Opus 5.5   38%   no commit      search-cart          ┃
-│▸  ◆ search-cart   to close ○ │ ┃        ◌ index                   worker     to close     20 min  shop-api        mission/search-cart Opus 5.5   38%   no commit      search-cart          ┃
-│                              │ ┃      ◆ login-times               mission    to close     6 min   shop-web                            Opus 5.5   38%                  1 done · 3 proposed  ┃
-│                              │ ┃                                                                                                                                                           ┃
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
-╭─ mission · search-cart ──────╮ ┃                                                                                                                                                           ┃
-│ repo     shop-api            │ ┃                                                                                                                                                           ┃
-│ model    ?                   │ ┃                                                                                                                                                           ┃
-│ ctx      ?                   │ ┃                                                                                                                                                           ┃
-│ state    ○ to close          │ ┃                                                                                                                                                           ┃
-│ mission  search-cart         │ ┃                                                                                                                                                           ┃
-│ role     mission             │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   search-cart                                                                                                                                      / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ nothing waits for you · 2 next                                                                                                                             2 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃ ╭─ login-times ──────────────╮  ┏━ search-cart ━━━━━━━━━━━━━━━━┓                                                                                         ┃
+│   ◆ lead                     ○ │┃ │ ◌ to close                 │  ┃ ○ to close                   ┃                                                                                         ┃
+│                                │┃ │ How long does a login las… │  ┃ Search inside the cart       ┃                                                                                         ┃
+│ ▾ MISSIONS ─────────────────── │┃ │ 1 done · 3 proposed        │  ┃ 2 done                       ┃                                                                                         ┃
+│   ◆ checkout-slow     2 next ● │┃ │ shop-web                   │  ┗━ space a c close · + zoom ━━━┛                                                                                         ┃
+│   ◆ volee 0.25.1      1 next ● │┃ │ Opus 5.5                   │                                                                                                                           ┃
+│   ◆ login-times     to close ○ │┃ │ ctx ▰▰▰▱▱▱▱▱ 38%           │                                                                                                                           ┃
+│▸  ◆ search-cart     to close ○ │┃ │                            │                                                                                                                           ┃
+│                                │┃ │                            │                                                                                                                           ┃
+│                                │┃ ╰────────────────────────────╯                                                                                                                           ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ search-cart ──────────────────╮┃                                                                                                                                                          ┃
+│ ○ to close                     │┃                                                                                                                                                          ┃
+│ repo     shop-api              │┃                                                                                                                                                          ┃
+│ mission  search-cart           │┃                                                                                                                                                          ┃
+│ role     mission               │┃                                                                                                                                                          ┃
+│ ctx      ?                     │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰────────────────────────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   No numbered list here. M Messages, J Journal, W Worktrees.

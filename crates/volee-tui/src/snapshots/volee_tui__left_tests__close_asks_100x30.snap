@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
+ VOLEE   ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ○ │┃   ◆ lead-shop                       lead        ○ idle          38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ○ idle          38%  ┃
+│  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║  Would stop: checkout, api-orders, web-checkout, docs-api.                                 ║  ┃
-│  ║  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                  ║  ┃
-│ ▾║  api-orders: no proof that its work landed: no merged pull request holds it.               ║  ┃
+│ ▾║  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                  ║  ┃
+│  ║  api-orders: no proof that its work landed: no merged pull request holds it.               ║  ┃
 │  ║  ▸ remove its worktree: taken over (deduced) by feat/cart                                  ║  ┃
 │  ║  web-checkout: no proof that its work landed: no merged pull request holds it.             ║  ┃
 │  ║    stays, under checkout                                                                   ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  The mission is marked closed, with today's date and this line:                            ║  ┃
-│  ║  │ Sell more than one thing▏                                                               ║  ┃
-│  ║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 1 hidden · . show ━┛
-  CONFIRM   api-orders                                                        ↵ close   esc cancel
+╰─ ║                                                                                            ║  ┃
+╭─ ║  The mission is marked closed, with today's date and this line:                            ║  ┃
+│ ○║  │ Sell more than one thing▏                                                               ║  ┃
+│ r║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
+│ b║                                                                                            ║  ┃
+│ c║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                             ║  ┃
+│ m║                                                                                            ║  ┃
+│ r╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  d diff ──────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 1 hidden · . show ━┛
+ CONFIRM   ↵ close   esc cancel

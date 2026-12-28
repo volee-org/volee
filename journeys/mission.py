@@ -13,6 +13,7 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 from common import REST, launch, listed, new_lead, rest_for_good, say_done, state
 
@@ -28,7 +29,7 @@ def run(j):
     done = os.path.join(sandbox, ".claude", "worktrees", mission, "trials", worker + ".txt")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
@@ -59,18 +60,16 @@ def run(j):
     j.check("the worker works on the branch of the mission",
             j.wait(lambda: (listed(j).get(worker) or {}).get("branch") == "mission/" + mission, 60),
             listed(j).get(worker))
-    ui.keys("1")
-    j.check("the Tree shows the three as cards, with the header counting them",
-            ui.sees("leads 1", "missions 1", "workers 1")
-            and ui.sees("TREE", lead, mission, worker, timeout=30))
+    j.require("the worker is selected", C.find(ui, worker), ui.screen())
+    C.to_tree(ui)
+    j.check("the tree shows the three, one under the other", j.wait(lambda: all(
+        any(name in line for line in C.view(ui)) for name in (lead, mission, worker)), 30), ui.screen())
+    j.check("the rail has a lead and a mission", ui.sees("LEADS", "MISSIONS"), ui.screen())
     ui.show("lead > mission > worker")
 
     # ---- x is refused while the worker works ----------------------------------
     j.require("the worker is working",
               j.wait(lambda: state(listed(j).get(worker)) == "working", 120))
-    ui.keys("/")
-    ui.type(worker)
-    ui.keys("Enter")
     ui.keys("Space", "a", "c")
     j.check("x is refused with the reason: the worker is working",
             ui.sees("Not closed, nothing changed", worker + " is working"))
@@ -113,11 +112,7 @@ def run(j):
     rest_for_good(j, "the coordinator rests", [mission], [worker])
     say_done(j, mission)
     ui.keys("Escape")
-    ui.keys("3")
-    ui.keys("/")
-    ui.keys(*(["BSpace"] * 40))
-    ui.type(mission)
-    ui.keys("Enter")
+    j.require("the mission is selected", C.find(ui, mission), ui.screen())
     time.sleep(2)
     ui.keys("o")
     j.require("o opens the finished work of the mission on its coordinator", ui.sees("SUMMARY", "feat: add ok", timeout=60))
@@ -131,15 +126,13 @@ def run(j):
     j.check("the coordinator was not asked for a report: it is still idle",
             state(listed(j).get(mission)) in REST)
     ui.show("merged from the screen")
-    # The window, the work, then out of Messages: only what waits is listed there.
-    ui.keys("Escape", "Escape", "q", "2")
-    j.check("All reads merged into main", ui.sees("merged → main", timeout=20))
+    # The window, then the work.
+    ui.keys("Escape", "Escape")
+    C.to_list(ui)
+    j.check("the list reads merged into main", ui.sees("merged → main", timeout=20))
 
     # ---- a worker that delivered everything ends: it leaves the list -----------
-    ui.keys("/")
-    ui.keys(*(["BSpace"] * 40))
-    ui.type(worker)
-    ui.keys("Enter")
+    j.require("the worker is selected again", C.find(ui, worker), ui.screen())
     time.sleep(1)
     ui.keys("Space", "a", "k")
     j.check("X asks before it ends the worker", ui.sees("end " + worker + "?", "y yes"))
@@ -149,11 +142,8 @@ def run(j):
             j.wait(lambda: worker not in listed(j), 60), listed(j).get(worker))
     j.check("the worktree of the mission stays", os.path.isdir(os.path.dirname(os.path.dirname(done))))
     j.check("the mission is still open", mission in j.volee("mission", "ls").stdout)
-    ui.keys("Escape", "2")
-    ui.keys("/")
-    ui.keys(*(["BSpace"] * 40))
-    ui.type(mission)
-    ui.keys("Enter")
+    ui.keys("Escape")
+    j.require("the mission is selected again", C.find(ui, mission), ui.screen())
     ui.show("the worker ended")
 
     # ---- x is accepted when nothing works --------------------------------------
@@ -181,7 +171,7 @@ def run(j):
             j.wait(lambda: not listed(j).get(mission, {}).get("alive", False), 60),
             j.volee("ls").stdout[:400])
     ui.keys("Escape", "Escape")
-    ui.keys("1")
+    C.to_tree(ui)
     j.check("the rail folds it into closed (1)", ui.sees("closed (1)"))
     ui.show("closed")
     day = time.strftime("%Y-%m-%d")
@@ -193,8 +183,7 @@ def run(j):
     ui.show("unfolded")
     ui.keys(".")
     j.check("`.` folds them again", j.wait(lambda: day not in rail(ui), 10))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

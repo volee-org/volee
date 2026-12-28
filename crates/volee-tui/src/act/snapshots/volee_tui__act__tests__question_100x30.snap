@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
-│  ╔═ api-orders asks · the terminal asks in 9:59 ══════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│  ║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
-│ ▾║                                                                                            ║  ┃
-│  ║  Which format?                                                                             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  ▸ 1 [ ] JSON                                                                              ║  ┃
-│  ║      as the rest                                                                           ║  ┃
-│  ║    2 [ ] CSV                                                                               ║  ┃
-│  ║    3 Other answer…                                                                         ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  space tick   ↵ send   t answer in its terminal   esc later                                ║  ┃
-│  ║                                                                                            ║  ┃
-╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
-╭─ ▸ worker · api-orders · question ────────────────────────────────────────────────────── 12 min ─╮
-│ Which format?                                                                                    │
-│   JSON  ·  CSV                                                                                   │
-│ o answer here  ↵ answer in its view                                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  ANSWER   api-orders                                                           esc later   ? help
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════ esc close ═╗
+║  ▌ For you  1 to answer · 1 to read     Between agents                       tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
+║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a question · 12 min                   ║
+║  ▌  AO   Which format?              │           its terminal asks too: the first answer wins     ║
+║                                     │                                                            ║
+║   TO READ · 1                       │ Which format?                                              ║
+║     ^>   ✓ docs-api         26 min  │                                                            ║
+║     DA   +40 −0 · 2 files · 1…      │    1 [ ] JSON                                              ║
+║                                     │          as the rest                                       ║
+║                                     │                                                            ║
+║                                     │    2 [ ] CSV                                               ║
+║                                     │                                                            ║
+║                                     │    i [ ] answer in your own words                          ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │ This just came: read it first.                             ║
+╚═ ↑↓ 1-2 choose   space tick   i write   n next, it comes back   o its conversation ══════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

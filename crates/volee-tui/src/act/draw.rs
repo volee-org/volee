@@ -11,13 +11,14 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
+use volee_proto::ui::{DecisionCard, UiAgent};
 
-use super::{Mode, asked};
-use crate::app::{App, Status, View, Zone};
+use super::Mode;
+use crate::app::{App, Status};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, split_columns, window, wrap};
-use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
+use crate::draw::{Frame, boxed, fit, put};
+use crate::drawer::Drawer;
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -85,12 +86,6 @@ fn write_from(buffer: &mut Buffer, inside: Rect, lines: &[Line], from: usize, ro
     }
 }
 
-/// `m:ss` left of a held question.
-fn countdown(millis: i64) -> String {
-    let seconds = millis.max(0) / 1000;
-    format!("{}:{:02}", seconds / 60, seconds % 60)
-}
-
 /// What a request asks to do, every field of it.
 pub(crate) fn request_text(card: &DecisionCard) -> String {
     if let Some(command) = card.tool_input.get("command").and_then(Value::as_str) {
@@ -107,28 +102,6 @@ pub(crate) fn request_text(card: &DecisionCard) -> String {
             .collect::<Vec<_>>()
             .join("\n"),
         _ => card.summary.clone(),
-    }
-}
-
-/// Whose the request is: its name, and the line under the title.
-fn whose(app: &App, card: &DecisionCard) -> (String, String) {
-    match app.agent(&card.session_id) {
-        Some(agent) => {
-            let mut parts = vec![place_named(agent)];
-            parts.extend(
-                app.branch_of(agent)
-                    .map(|branch| format!("branch {branch}")),
-            );
-            parts.push(role(agent).to_owned());
-            parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
-            (App::name(agent), parts.join(" · "))
-        }
-        None => (
-            card.asked_by
-                .clone()
-                .unwrap_or_else(|| card.session_id.chars().take(8).collect()),
-            String::new(),
-        ),
     }
 }
 
@@ -198,165 +171,6 @@ pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
             rest = after;
         }
     }
-}
-
-/// The tool a request is for, and all it is asked to do.
-fn asked_of_the_tool(lines: &mut Vec<Line>, card: &DecisionCard, width: usize) {
-    title_line(lines, &card.tool_name.to_uppercase());
-    wrapped(lines, &request_text(card), width, fg(theme::TEXT));
-    if let Some(why) = card.tool_input.get("description").and_then(Value::as_str) {
-        wrapped(lines, why, width, fg(theme::DIM));
-    }
-}
-
-fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
-    let width = text_width(area);
-    let (name, under) = whose(app, card);
-    let mut lines = Vec::new();
-    wrapped(&mut lines, &under, width, fg(theme::DIM));
-    blank(&mut lines);
-    asked_of_the_tool(&mut lines, card, width);
-    if let Some(first) = card.suggestions.first() {
-        blank(&mut lines);
-        title_line(&mut lines, "IF YOU ALLOW ALWAYS");
-        wrapped(&mut lines, &first.label, width, fg(theme::TEXT));
-    }
-    let answers = app.offered(&[
-        ("y allow once", Do::Allow),
-        ("a allow always", Do::AllowAlways),
-        ("n deny", Do::Deny),
-        ("r deny with a reason", Do::Deny),
-    ]);
-    let mut others = app.offered(&[
-        ("t answer in its terminal", Do::Terminal),
-        ("↵ view the agent", Do::View),
-    ]);
-    others.push("esc later");
-    let footer = [
-        "The terminal shows its own dialog too: the first answer wins.",
-        &answers.join("   "),
-        &others.join("   "),
-    ];
-    let what = if card.tool_name == "Bash" {
-        "wants to run a command".to_owned()
-    } else {
-        format!("wants to use {}", card.tool_name)
-    };
-    let left = (card.expires_at - app.now).max(0);
-    let title = format!("{name} {what} · terminal asks in {}", age(left));
-    let from = usize::from(app.act.scroll);
-    let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
-    app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
-    app.act.whole = whole.then(|| card.id.clone());
-}
-
-fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
-    let width = text_width(area);
-    let (name, under) = whose(app, card);
-    let Some(form) = app.act.form.as_ref() else {
-        return;
-    };
-    let questions = asked(card);
-    let Some(current) = questions.get(form.step) else {
-        return;
-    };
-    let mut lines = Vec::new();
-    wrapped(&mut lines, &under, width, fg(theme::DIM));
-    blank(&mut lines);
-    if questions.len() > 1 {
-        title_line(
-            &mut lines,
-            &format!(
-                "QUESTION {} of {} {}",
-                form.step + 1,
-                questions.len(),
-                current.header
-            ),
-        );
-    }
-    wrapped(&mut lines, &current.question, width, fg(theme::TEXT));
-    blank(&mut lines);
-    let mut cursor_line = 0;
-    for (at, (label, description)) in current.options.iter().enumerate() {
-        let here = form.cursor == at && form.typing.is_none();
-        if here {
-            cursor_line = lines.len();
-        }
-        let mark = if here { "▸" } else { " " };
-        let tick = match (current.multi, form.ticked.contains(&at)) {
-            (false, _) => "",
-            (true, true) => "[x] ",
-            (true, false) => "[ ] ",
-        };
-        let style = if here {
-            bold(theme::LAVENDER)
-        } else {
-            fg(theme::TEXT)
-        };
-        wrapped(
-            &mut lines,
-            &format!("{mark} {} {tick}{label}", at + 1),
-            width,
-            style,
-        );
-        if !description.is_empty() {
-            wrapped(
-                &mut lines,
-                &format!("    {description}"),
-                width,
-                fg(theme::DIM),
-            );
-        }
-    }
-    let other = current.options.len();
-    match &form.typing {
-        Some(text) => {
-            title_line(&mut lines, "YOUR ANSWER");
-            typed_box(&mut lines, text, width);
-            cursor_line = lines.len().saturating_sub(1);
-        }
-        None => {
-            let here = form.cursor == other;
-            if here {
-                cursor_line = lines.len();
-            }
-            let style = if here {
-                bold(theme::LAVENDER)
-            } else {
-                fg(theme::TEXT)
-            };
-            let mark = if here { "▸" } else { " " };
-            lines.push((format!("{mark} {} Other answer…", other + 1), style));
-        }
-    }
-    let keys = match (&form.typing, current.multi, card.expires_at > 0) {
-        (Some(_), _, _) => "↵ send   ^u clear   esc back to the choices",
-        (None, true, true) => "space tick   ↵ send   t answer in its terminal   esc later",
-        (None, true, false) => "space tick   ↵ send   esc later",
-        (None, false, true) => "↵ send   1-9 go to a line   t answer in its terminal   esc later",
-        (None, false, false) => "↵ send   1-9 go to a line   esc later",
-    };
-    let agent = app.agent(&card.session_id);
-    let aside = agent.is_some_and(|agent| app.may_set_aside(agent).is_some());
-    let keys = if aside && form.typing.is_none() {
-        keys.replace("esc later", "x it does not wait   esc later")
-    } else {
-        keys.to_owned()
-    };
-    let footer = [keys.as_str()];
-    let title = if card.expires_at > 0 {
-        format!(
-            "{name} asks · the terminal asks in {}",
-            countdown(card.expires_at - app.now)
-        )
-    } else {
-        format!("{name} asks · it waits for your answer")
-    };
-    // Keep what the cursor is on in sight.
-    let height = usize::from(area.height.saturating_sub(2));
-    let rows = height.saturating_sub(footer.len() + 3);
-    let from = (cursor_line + 2).saturating_sub(rows);
-    framed(buffer, area, &title, &lines, &footer, from);
 }
 
 /// What is put away, what stays, and how to take it up again.
@@ -449,31 +263,20 @@ fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
 /// The window over the screen, when this module has one open.
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
-    if app.reply_typed().is_some() {
-        // Typed under the request, on the screen itself.
-        return;
-    }
     match app.act.mode.clone() {
-        Mode::None | Mode::Work(_) | Mode::Next(_) => {}
+        // The words are written in the request itself, or on the first line of
+        // the list they filter.
+        Mode::None | Mode::Work(_) | Mode::Next(_) | Mode::Words(_) | Mode::Find { .. } => {}
         Mode::Ask(ask) => crate::missions::window::draw_ask(app, buffer, area, &ask),
         Mode::Release(mission) => {
             crate::missions::window::draw_release(app, buffer, area, &mission);
         }
-        Mode::Request(_) => {
-            let Some(card) = app.request().cloned() else {
-                return;
-            };
-            match card.kind {
-                DecisionKind::Permission => permission(app, buffer, area, &card),
-                DecisionKind::Question => {
-                    question(app, buffer, area, &card);
-                    app.act.whole = Some(card.id);
-                }
-            }
+        Mode::Entry(super::lists::Entry::Done(id)) => {
+            super::journal::entry(app, buffer, area, id);
         }
-        Mode::Message { message, .. } if app.conversing() => {
-            crate::messages::conversation::draw(app, buffer, area, &message);
-        }
+        Mode::Entry(super::lists::Entry::Tree(_)) => super::trees::entry(app, buffer, area),
+        // It is in the window of the messages.
+        Mode::Message { .. } if app.conversing() => {}
         Mode::Message { message, when } => {
             let mut lines = Vec::new();
             let mission = message.mission.as_ref();
@@ -500,33 +303,6 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let (_, from) = framed(buffer, area, &title, &lines, &footer, from);
             // Scrolled past the end, the next `k` moves at once.
             app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
-        }
-        Mode::Reason { id, text } => {
-            let mut lines = Vec::new();
-            // Written from the list: the request is read here.
-            let unread = app.written_unread(&id);
-            if let Some(card) = app.request().filter(|_| unread) {
-                asked_of_the_tool(&mut lines, card, width);
-                blank(&mut lines);
-            }
-            wrapped(
-                &mut lines,
-                "Claude reads this as the reason of your refusal.",
-                width,
-                fg(theme::DIM),
-            );
-            typed_box(&mut lines, &text, width);
-            // All of it, as `small` counts.
-            if unread && lines.len() + 6 <= usize::from(area.height) {
-                app.read_above(&id);
-            }
-            small(
-                buffer,
-                area,
-                "deny with a reason",
-                &lines,
-                "↵ deny   ^u clear   esc back",
-            );
         }
         Mode::Gone {
             title, lines, text, ..
@@ -981,15 +757,7 @@ pub(crate) fn takes_view(app: &App) -> bool {
     matches!(
         app.act.mode,
         Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. } | Mode::Next(_)
-    ) || matches!(app.view, View::Messages | View::Journal | View::Worktrees)
-}
-
-pub(super) fn frame_of(app: &App) -> Frame {
-    if app.zone == Zone::View {
-        Frame::Focused
-    } else {
-        Frame::Plain
-    }
+    )
 }
 
 /// The view area.
@@ -1003,19 +771,25 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let next = next.clone();
             crate::missions::window::draw_next(app, buffer, area, &next);
         }
-        _ if app.view == View::Messages => {
-            let area = crate::messages::for_you::top(app, buffer, area);
-            if app.talk.on {
-                crate::messages::story::draw(app, buffer, area);
-            } else {
-                crate::messages::for_you::draw(app, buffer, area);
-            }
-        }
-        _ => match app.view {
-            View::Journal => journal(app, buffer, area),
-            View::Worktrees => super::trees::view(app, buffer, area),
-            View::Tree | View::All | View::Messages => {}
-        },
+        _ => {}
+    }
+}
+
+/// `drawer`, in its frame over a screen of `area`.
+pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Drawer) {
+    let width = crate::drawer::place(area).width.saturating_sub(6);
+    let keys = match drawer {
+        Drawer::Messages => app.message_keys(width).unwrap_or_default(),
+        Drawer::Journal => app.journal_keys(),
+        Drawer::Worktrees => app.tree_keys(),
+    };
+    let mut presses = std::mem::take(&mut app.presses);
+    let room = crate::drawer::frame(buffer, area, drawer, &keys, &mut presses);
+    app.presses = presses;
+    match drawer {
+        Drawer::Messages => crate::messages::for_you::draw(app, buffer, room),
+        Drawer::Journal => super::journal::view(app, buffer, room),
+        Drawer::Worktrees => super::trees::view(app, buffer, room),
     }
 }
 
@@ -1245,92 +1019,21 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
     }
 }
 
-fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(buffer, area, "JOURNAL", frame_of(app));
-    if inside.height < 5 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    let entries = &app.act.journal;
-    if entries.is_empty() {
-        put(
-            buffer,
-            inside.x + 2,
-            inside.y + 1,
-            width,
-            "Nothing was done yet.",
-            fg(theme::DIM),
-        );
-        return;
-    }
-    // The last three lines say the whole of the selected entry.
-    let visible = usize::from(inside.height - 4);
-    let cursor = app.act.cursor.min(entries.len() - 1);
-    let skip = (cursor + 1).saturating_sub(visible);
-    for (row, entry) in entries.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(row).unwrap_or(0);
-        let selected = skip + row == cursor;
-        let repo = entry.repo.rsplit('/').next().unwrap_or_default();
-        // Who did it: volee by itself, or the person.
-        let by = match (entry.automatic, entry.kind.as_str()) {
-            // A mission an agent closed because the person asked it to.
-            (true, "close") => "agent",
-            // A question the lead answered for the person (ADR 0031), and
-            // what it did as the person asked it (ADR 0036).
-            (true, "answer" | "tidy" | "aside") => "lead",
-            (true, "merge") if entry.message.contains("by agent ") => "lead",
-            (true, _) => "auto",
-            (false, _) => "you",
-        };
-        let line = format!(
-            "{} {:<7} {:<8.8} {by:<5} {repo:<12.12} {:<18.18} {}",
-            if entry.ok { "✓" } else { "✗" },
-            age(app.now - entry.at),
-            entry.kind,
-            entry.branch,
-            honest(&entry.message).replace('\n', " ")
-        );
-        let style = match (selected, entry.ok) {
-            (true, _) => bold(theme::LAVENDER),
-            (false, true) => fg(theme::TEXT),
-            (false, false) => fg(theme::RED),
-        };
-        if selected {
-            put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
-        }
-        put(buffer, inside.x + 2, y, width, &line, style);
-    }
-    let mut whole = Vec::new();
-    wrapped(
-        &mut whole,
-        &entries[cursor].message,
-        usize::from(width),
-        fg(theme::DIM),
-    );
-    let under = Rect::new(inside.x, inside.bottom() - 3, inside.width, 3);
-    write_from(buffer, under, &whole, 0, 3);
-}
-
 /// The mode, its color and its keys for the status line.
 pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
-    let typing = app.act.form.as_ref().is_some_and(|f| f.typing.is_some());
     Some(match &app.act.mode {
         Mode::None => return None,
-        Mode::Request(_) if typing => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
-        Mode::Request(_) => match app.request().map(|c| c.kind) {
-            Some(DecisionKind::Question) => ("ANSWER", theme::RED.into(), "esc later   ? help"),
-            _ => ("DECIDE", theme::RED.into(), "esc later   ? help"),
-        },
-        Mode::Reason { .. } | Mode::Fix { .. } => {
+        Mode::Words(_) | Mode::Fix { .. } | Mode::Ask(_) => {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
         Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),
         Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
         Mode::Next(_) => ("RESULT", theme::GREEN.into(), "esc later   ? help"),
-        Mode::Ask(_) => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
-        Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
+        Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
+        Mode::Find { .. } => ("FILTER", theme::YELLOW.into(), "↵ keep   esc as it was"),
+        Mode::Entry(_) => ("READ", theme::LAVENDER.into(), "esc back"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
         Mode::CloseOver {

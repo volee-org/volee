@@ -30,6 +30,7 @@ mod chime;
 pub mod close;
 mod demo;
 pub mod draw;
+pub mod drawer;
 mod end;
 mod focus;
 mod gestures;
@@ -61,6 +62,7 @@ mod saver;
 pub mod see;
 mod select;
 pub mod setup;
+mod sift;
 pub mod stale;
 mod talk;
 mod teach;
@@ -85,6 +87,8 @@ mod guard;
 mod left_tests;
 #[cfg(test)]
 mod screen_tests;
+#[cfg(test)]
+mod shell_tests;
 
 pub use chime::Setup as SoundSetup;
 pub use run::{Options, RunError, demo, run};

@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · checkout-slow · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃  checkout-slow · Why is the checkout slow?       asked by you, 07:46  ┃
-│   ◆ lead             ○ │ ┃  mission/checkout-slow  Not published yet.           shop-api → main  ┃
-│                        │ ┃                                                                       ┃
-│ ▾ MISSIONS ─────────── │ ┃    ✓ 1  Find why the checkout is slow           opus medium    9 min  ┃
-│▸ ╔═ one more action for checkout-slow ════════════════════════════════════════════════════════╗  ┃
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃  checkout-slow · Why is the checkout slow?      asked by you, 07:46  ┃
+│   ◆ lead               ○ │┃  mission/checkout-slow  Not published yet.          shop-api → main  ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃    ✓ 1  Find why the checkout is slow          opus medium    9 min  ┃
+│▸  ◆ checkout-slow      ● │┃         The cart reads each product alone: 41 queries for 40 lines.  ┃
+│   ◆ volee 0.25.1       ● │┃    ● 2  Read the products in one query         opus medium    4 min  ┃
+│  ╔═ one more action for checkout-slow ════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║  │ Rename the two config files▏                                                            ║  ┃
 │  ║                                                                                            ║  ┃
 │  ║    model   ‹ haiku ›                                                                       ║  ┃
 │  ║    effort  ‹ low ›                                                                         ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  new agent · haiku low · prepares or tidies                                                ║  ┃
-│  ║  It starts when what is in progress is done.                                               ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  ↵ ask   tab model and effort   ← → change   esc cancel                                    ║  ┃
-│  ║                                                                                            ║  ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃  ↵ view the agent   w write to it   esc back                          ┃
-╰─ ? keys ───────────────╯ ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  INSERT   checkout-slow                                                         ↵ send   esc back
+╰─ ║                                                                                            ║  ┃
+╭─ ║  new agent · haiku low · prepares or tidies                                                ║  ┃
+│ ●║  It starts when what is in progress is done.                                               ║  ┃
+│ r║                                                                                            ║  ┃
+│ b║  ↵ ask   tab model and effort   ← → change   esc cancel                                    ║  ┃
+│ c║                                                                                            ║  ┃
+│ m╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ role     mission         │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│ ◇ product reads          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃  ↵ view the agent   w write to it   esc back                         ┃
+╰ ↵ open  d diff ──────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ INSERT   ↵ send   esc back

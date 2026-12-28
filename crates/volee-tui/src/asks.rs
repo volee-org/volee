@@ -1,5 +1,7 @@
 //! What waits for the person while they are in an agent's view: the red badge
-//! of the bottom line, and the window its key opens over the conversation.
+//! of the bottom line, and the window its key opens over the conversation. What
+//! it shows and its keys are those of Messages (`messages::answer`); here is
+//! what is about being over something else.
 //!
 //! The window never opens by itself and never closes by itself: only the
 //! person's own keys do, so a key meant for the agent never answers a
@@ -9,18 +11,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
-use ratatui::layout::Rect;
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::{Position, Rect};
 use unicode_width::UnicodeWidthStr;
 use volee_core::chord::{Chord, ChordKey};
-use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::ui::DecisionKind;
 
-use crate::act::{Act, Call, GUARD_MS, Kept, Mode};
+use crate::act::{Act, Kept, Mode};
 use crate::app::{App, Effect, Overlay, Status};
-use crate::draw::{age, put, windows};
+use crate::draw::{put, windows};
 use crate::live::{LiveView, ViewMode, is};
-use crate::theme::{self, bold, fg};
+use crate::messages::{fitted, for_you, request};
+use crate::theme::{self, fg};
 
 /// How long the name of who just asked stays beside the badge.
 const NEWS_MS: i64 = 6_000;
@@ -43,12 +47,6 @@ pub(crate) struct Ask {
     name: String,
     /// `question`, `permission`, or that it waits for the person.
     what: &'static str,
-    summary: String,
-    since: Option<i64>,
-    /// Whether it can be answered here.
-    held: bool,
-    /// Since when it waits, when `x` sets that aside.
-    aside: Option<i64>,
 }
 
 #[cfg(test)]
@@ -61,34 +59,30 @@ impl Ask {
 /// The window, while it is open.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Asks {
-    /// The line the arrows are on.
+    /// The line of the request in it, as in Messages.
     on: Option<String>,
-    /// It opened on the only request, with no list before it.
-    direct: bool,
     /// What the keys acted on before, given back at the end.
     kept: Kept,
     /// Why a request left, or why a key did nothing.
     said: Option<String>,
-    /// When the list last changed under the person's fingers.
-    changed: Option<i64>,
-    /// The reason written from the list, for a request nobody opened yet.
-    words: Option<Words>,
-}
-
-/// A reason written before its request was read.
-#[derive(Clone, Debug)]
-struct Words {
-    id: String,
-    /// What was typed, while the request itself is on screen.
-    text: String,
-    /// The whole request was on screen, above the field.
-    seen: bool,
+    /// The lines it had last: it does not shrink under the person's eyes.
+    rows: u16,
 }
 
 impl Asks {
-    /// The line the arrows are on.
-    pub(crate) fn line(&self) -> Option<&String> {
-        self.on.as_ref()
+    /// The line of the request in it.
+    pub(crate) fn line(&self) -> Option<&str> {
+        self.on.as_deref()
+    }
+
+    /// Shows the request on `line`.
+    pub(crate) fn turn_to(&mut self, line: Option<String>) {
+        self.on = line;
+    }
+
+    /// Says `words` in it, until the next key.
+    pub(crate) fn tell(&mut self, words: String) {
+        self.said = Some(words);
     }
 }
 
@@ -170,6 +164,7 @@ impl App {
         let held = self
             .cards()
             .filter(|card| card.session_id != front && !lead_has(&card.id))
+            .filter(|card| !self.answered_here(&card.id))
             .map(|card| Ask {
                 id: card.id.clone(),
                 session: card.session_id.clone(),
@@ -184,12 +179,6 @@ impl App {
                     DecisionKind::Question => "question",
                     DecisionKind::Permission => "permission",
                 },
-                summary: card.summary.clone(),
-                since: Some(card.created_at),
-                held: true,
-                aside: self
-                    .agent(&card.session_id)
-                    .and_then(|agent| self.may_set_aside(agent)),
             });
         // Those volee does not hold are asked in the agent's own terminal.
         let elsewhere = self.snapshot.agents.iter().filter_map(|agent| {
@@ -200,27 +189,13 @@ impl App {
             {
                 return None;
             }
-            let elsewhere = || {
-                let there = "asked in its own terminal: ↵ opens it";
-                let mut lapsed = self.snapshot.lapsed.iter();
-                let asked = lapsed.find(|l| l.card.session_id == agent.session_id);
-                asked.map_or_else(
-                    || there.to_owned(),
-                    |lapsed| format!("{} ({there})", lapsed.card.summary),
-                )
-            };
-            let (what, summary) = match self.own_status(agent) {
-                Status::Question => ("question", elsewhere()),
-                Status::Permission => ("permission", elsewhere()),
-                Status::InWords { declared } => {
-                    let what = if declared {
-                        "waits for you"
-                    } else {
-                        "seems to wait for you"
-                    };
-                    let why = agent.waits_for_person.as_ref();
-                    (what, why.map(|w| w.why.clone()).unwrap_or_default())
-                }
+            let what = match self.own_status(agent) {
+                Status::Question => "question",
+                Status::Permission => "permission",
+                Status::InWords { declared: false } => "seems to wait for you",
+                // Nothing volee can show, for the last one, but the person is
+                // waited for there.
+                Status::InWords { declared: true } | Status::Waiting => "waits for you",
                 _ => return None,
             };
             Some(Ask {
@@ -228,16 +203,30 @@ impl App {
                 session: agent.session_id.clone(),
                 name: Self::name(agent),
                 what,
-                summary,
-                since: agent
-                    .waits_for_person
-                    .as_ref()
-                    .map_or(agent.since, |w| Some(w.since)),
-                held: false,
-                aside: self.may_set_aside(agent),
             })
         });
         held.chain(elsewhere).collect()
+    }
+
+    /// The lines of the window: those of what waits, then the opinions, as in
+    /// Messages.
+    pub(crate) fn asks_lines(&self) -> Vec<String> {
+        let Some(front) = self.in_front() else {
+            return Vec::new();
+        };
+        let mut lines: Vec<String> = Vec::new();
+        for ask in self.asks_waiting() {
+            if !lines.contains(&ask.session) && self.item(&ask.session).is_some() {
+                lines.push(ask.session);
+            }
+        }
+        let opinions = self
+            .opinions
+            .iter()
+            .filter(|card| card.session_id.as_deref() != Some(front) || front.is_empty());
+        let opinions = opinions.map(|card| crate::messages::opinion_numbered(card.id));
+        lines.extend(opinions.filter(|line| !self.answered_here(line)));
+        lines
     }
 
     fn just_answered(&self, session: &str) -> bool {
@@ -279,11 +268,14 @@ impl App {
         self.watch.known = Some(waiting.iter().map(|ask| ask.id.clone()).collect());
         // The line under the cursor left: another took its place, and a key on
         // its way was not meant for it.
-        if let Some(asks) = &mut self.asks
-            && !waiting.iter().any(|ask| Some(&ask.id) == asks.on.as_ref())
-        {
-            asks.on = waiting.first().map(|ask| ask.id.clone());
-            asks.changed = Some(self.now);
+        if self.asks.is_some() && self.flown().is_none() {
+            let lines = self.asks_lines();
+            if let Some(asks) = &mut self.asks
+                && !lines.iter().any(|line| Some(line) == asks.on.as_ref())
+            {
+                asks.on = lines.into_iter().next();
+                self.arm();
+            }
         }
     }
 
@@ -308,7 +300,7 @@ impl App {
     /// just was.
     pub(crate) fn opens_asks(&self, key: KeyEvent) -> bool {
         is(self.requests_key(), key)
-            && (!self.asks_waiting().is_empty()
+            && (!self.asks_lines().is_empty()
                 || self
                     .watch
                     .waited
@@ -318,32 +310,22 @@ impl App {
     pub(crate) fn open_asks(&mut self) {
         // `n` may be the first letter of a word that has a `y`.
         self.hold_the_rest();
-        let waiting = self.asks_waiting();
+        let on = self.asks_lines().into_iter().next();
         let kept = self.act.put_aside();
         self.asks = Some(Asks {
-            on: waiting.first().map(|ask| ask.id.clone()),
-            direct: waiting.len() == 1,
+            on,
             kept,
             ..Asks::default()
         });
-        if let [only] = waiting.as_slice()
-            && only.held
-        {
-            self.open_ask(&only.id);
-        }
-    }
-
-    /// Opens one request. It may have been the selection under the view for a
-    /// while: here nobody read it yet.
-    fn open_ask(&mut self, id: &str) {
-        self.open_card(id);
-        self.act.whole = None;
+        // It may have been the selection under the view for a while: here nobody
+        // read it yet.
+        self.inbox.read_again();
         self.act.armed = None;
         self.arm();
     }
 
     /// Back to the agent, by `key`: its keys are its own again in a moment.
-    fn close_asks(&mut self, key: KeyEvent) {
+    pub(crate) fn close_asks(&mut self, key: KeyEvent) {
         if let Some(asks) = self.asks.take() {
             self.act.take_back(asks.kept);
         }
@@ -367,18 +349,6 @@ impl App {
         })
     }
 
-    /// The open request left without an answer of this window: the window
-    /// stays, says how, and no key reaches the agent.
-    pub(crate) fn ask_is_gone(&mut self, how: &str) -> bool {
-        let Some(asks) = &mut self.asks else {
-            return false;
-        };
-        asks.said = Some(format!("That request is gone: it was {how}."));
-        asks.direct = false;
-        asks.changed = Some(self.now);
-        true
-    }
-
     /// A key while the window is open. None of them reaches the agent.
     pub(crate) fn asks_key(&mut self, key: KeyEvent) -> Option<Effect> {
         if is(self.back_key(), key) || is(self.requests_key(), key) {
@@ -395,295 +365,161 @@ impl App {
             return None;
         }
         self.asks.as_mut()?.said = None;
-        if matches!(self.act.mode, Mode::None) {
-            return self.asks_list_key(key);
-        }
-        let dead = matches!(self.act.mode, Mode::Gone { .. });
-        let typing = self.act.typing();
-        // `p` and `?` would leave for another place.
-        if !typing && matches!(key.code, KeyCode::Char('p' | '?')) {
-            return None;
-        }
-        let back = !typing && matches!(key.code, KeyCode::Esc | KeyCode::Char('q'));
-        let effect = self.act_key(key).flatten();
-        // What it says is said in this window.
+        // What was said by itself stays in the bottom line.
+        let heard = self.note.take();
+        let effect = if matches!(self.act.mode, Mode::None) {
+            self.asks_key_on_it(key)
+        } else {
+            let dead = matches!(self.act.mode, Mode::Gone { .. });
+            // `p` and `?` would leave for another place.
+            if !self.act.typing() && matches!(key.code, KeyCode::Char('p' | '?')) {
+                self.note = heard;
+                return None;
+            }
+            let effect = self.act_key(key).flatten();
+            // The text was given back, and nothing else waits.
+            let over = dead && matches!(self.act.mode, Mode::None);
+            if over && self.asks_lines().is_empty() && self.flown().is_none() {
+                self.close_asks(key);
+            }
+            effect
+        };
+        // What a key says is said in this window, while it is open.
         let said = match self.overlay.take() {
             Some(Overlay::Told(report)) => Some(report.lines.join(" ")),
             other => {
                 self.overlay = other;
-                self.note.take()
+                None
             }
         };
-        // A request has no room for it: the bottom line says it.
-        if let Some(said) = said
-            .clone()
-            .filter(|_| !matches!(self.act.mode, Mode::None))
-        {
-            self.mention(said);
-        }
         if let Some(asks) = &mut self.asks {
-            asks.said = said;
-        }
-        let opened = matches!(effect, Some(Effect::View(_) | Effect::Terminal(..)));
-        let listed = if dead {
-            !self.asks_waiting().is_empty()
-        } else {
-            back && self.asks.as_ref().is_some_and(|asks| !asks.direct)
-        };
-        if opened {
-            // What it says of the one before is read under the new one.
-            self.note = self.asks.as_mut().and_then(|asks| asks.said.take());
-            self.close_asks(key);
-            // What is typed next, however fast, is for the agent just opened.
-            self.watch.closed = None;
-        } else if matches!(self.act.mode, Mode::None) && !listed {
-            self.close_asks(key);
+            if let Some(said) = said.or_else(|| self.note.take()) {
+                asks.said = Some(said);
+            }
+            self.note = heard;
+        } else if let Some(said) = said {
+            self.mention(said);
+        } else if self.note.is_none() {
+            self.note = heard;
         }
         effect
     }
 
-    fn asks_list_key(&mut self, key: KeyEvent) -> Option<Effect> {
-        if !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
+    /// A key on the request in the window. Any other than those of Messages does
+    /// nothing: here they are not those of the tree.
+    fn asks_key_on_it(&mut self, key: KeyEvent) -> Option<Effect> {
+        let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q' | 'M') if plain => {
+                self.close_asks(key);
+                None
+            }
+            KeyCode::Char('u') if plain && self.can_undo() => {
+                self.undo();
+                None
+            }
+            KeyCode::Char('n') if plain => self.beside_asks(true),
+            KeyCode::Char('N') if plain => self.beside_asks(false),
+            code => {
+                let done = self.box_key(key);
+                if done.is_none() && plain && matches!(code, KeyCode::Char(_)) {
+                    // The first letter of a sentence for the agent under it.
+                    self.hold_the_sentence();
+                }
+                done.flatten()
+            }
+        }
+    }
+
+    /// The next request of the window, or the one before.
+    fn beside_asks(&mut self, forward: bool) -> Option<Effect> {
+        let lines = self.asks_lines();
+        let Some(last) = lines.len().checked_sub(1) else {
+            self.say("Nothing else waits for you.".to_owned());
+            self.hold_the_sentence();
+            return None;
+        };
+        let on = self.asks.as_ref().and_then(Asks::line);
+        let at = lines.iter().position(|line| Some(line.as_str()) == on);
+        if last == 0 && at.is_some() {
+            self.say("It is the only one left.".to_owned());
+            self.hold_the_sentence();
             return None;
         }
-        let waiting = self.asks_waiting();
-        let now = self.now;
-        let alone = self.on_its_own();
-        let asks = self.asks.as_mut()?;
-        let at = waiting
-            .iter()
-            .position(|ask| Some(&ask.id) == asks.on.as_ref())
-            .unwrap_or(0);
-        let last = waiting.len().saturating_sub(1);
-        match key.code {
-            KeyCode::Up | KeyCode::Char('k') => {
-                asks.on = waiting.get(at.saturating_sub(1)).map(|a| a.id.clone());
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                asks.on = waiting.get((at + 1).min(last)).map(|a| a.id.clone());
-            }
-            KeyCode::Esc | KeyCode::Char('q') => self.close_asks(key),
-            KeyCode::Enter | KeyCode::Char('o') => {
-                let recent = asks.changed.is_some_and(|at| now - at < GUARD_MS);
-                let Some(ask) = waiting.get(at).filter(|_| !recent) else {
-                    // What follows was for one that is not there, or just came.
-                    self.dropped("key");
-                    self.hold_what_follows();
-                    return None;
-                };
-                if ask.held {
-                    self.open_ask(&ask.id);
-                } else {
-                    let session = ask.session.clone();
-                    if !self.text_in_the_way() {
-                        self.close_asks(key);
-                    }
-                    let opened = self.view_agent(session, ViewMode::Normal);
-                    if opened.is_some() {
-                        self.watch.closed = None;
-                    } else if let Some(asks) = &mut self.asks {
-                        asks.said = self.note.take();
-                    }
-                    return opened;
-                }
-            }
-            KeyCode::Char('i') => {
-                let recent = asks.changed.is_some_and(|at| now - at < GUARD_MS);
-                let ask = waiting.get(at).filter(|_| !recent);
-                let Some(ask) = ask else {
-                    // The words were for one that is not there, or just came.
-                    self.dropped("key");
-                    self.hold_what_follows();
-                    return None;
-                };
-                if ask.held {
-                    if alone {
-                        return self.words_from_the_list(&ask.id);
-                    }
-                    self.drop_the_word(key);
-                    return None;
-                }
-                let session = ask.session.clone();
-                if alone && !self.text_in_the_way() {
-                    self.close_asks(key);
-                }
-                let opened = self.write_to(session);
-                if opened.is_some() {
-                    self.watch.closed = None;
-                } else if let Some(asks) = &mut self.asks {
-                    asks.said = self.note.take();
-                }
-                return opened;
-            }
-            // A letter of a word sets nothing aside.
-            KeyCode::Char('x') if !alone => self.drop_the_word(key),
-            KeyCode::Char('x') => {
-                if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
-                    return None;
-                }
-                let ask = waiting.get(at)?;
-                let Some(since) = ask.aside else {
-                    let why = "Only a guess, or what an ended session asked, is set aside: this \
-                               one is there for your answer.";
-                    asks.said = Some(why.to_owned());
-                    return None;
-                };
-                let call = Call::NotWaiting(ask.session.clone(), since);
-                return Some(Effect::Call(call));
-            }
-            _ => {}
-        }
+        let next = match (at, forward) {
+            (Some(at), true) => (at + 1) % (last + 1),
+            (Some(0) | None, false) => last,
+            (Some(at), false) => at - 1,
+            (None, true) => 0,
+        };
+        self.come_to(lines.get(next).cloned());
         None
     }
 
-    /// `i` on a request volee holds: the field for the person's own words, as in
-    /// Messages. When it takes none, that is said, and what follows is held: the
-    /// `o` of a sentence would open the request, and its `a` allow it always.
-    fn words_from_the_list(&mut self, id: &str) -> Option<Effect> {
-        self.open_ask(id);
-        match self.words_for_it() {
-            Ok(effect) => {
-                if let Some(asks) = &mut self.asks {
-                    asks.words = Some(Words {
-                        id: id.to_owned(),
-                        text: String::new(),
-                        seen: false,
-                    });
-                }
-                effect
-            }
-            Err(why) => {
-                if !why.is_empty() {
-                    self.close();
-                    if let Some(asks) = &mut self.asks {
-                        asks.said = Some(why);
-                    }
-                }
+    /// Goes to the conversation of `session`, in the place of the one under the
+    /// window when there is one.
+    pub(crate) fn over_to(&mut self, session: String, mode: ViewMode) -> Option<Effect> {
+        if self.asks.is_some() {
+            if self
+                .agent(&session)
+                .is_some_and(|a| a.preparation.is_some())
+            {
+                // It has no conversation yet: its window opens over this one.
+                self.open_preparation(&session);
                 self.hold_the_sentence();
+                return None;
+            }
+            if !self.text_in_the_way() {
+                self.close_asks(KeyCode::Enter.into());
+            }
+        }
+        let opened = if mode == ViewMode::Insert {
+            self.write_to(session)
+        } else {
+            self.view_agent(session, mode)
+        };
+        if opened.is_some() {
+            // What is typed next, however fast, is for the agent just opened.
+            self.watch.closed = None;
+        }
+        opened
+    }
+
+    /// The wheel and the clicks are those of the window, and of nothing under
+    /// it.
+    pub(crate) fn asks_mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        match mouse.kind {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                self.wheel(mouse.kind == MouseEventKind::ScrollDown);
                 None
             }
-        }
-    }
-
-    fn words_of(&mut self, id: &str) -> Option<&mut Words> {
-        let words = self.asks.as_mut()?.words.as_mut()?;
-        (words.id == id).then_some(words)
-    }
-
-    /// Whether the reason being written is for a request that was not opened:
-    /// it is then drawn above the field.
-    pub(crate) fn written_unread(&self, id: &str) -> bool {
-        let words = self.asks.as_ref().and_then(|asks| asks.words.as_ref());
-        words.is_some_and(|words| words.id == id)
-    }
-
-    /// Notes that the request `id` was whole on screen above its field.
-    pub(crate) fn read_above(&mut self, id: &str) {
-        if let Some(words) = self.words_of(id) {
-            words.seen = true;
-        }
-    }
-
-    /// Whether `text`, a reason for the request `id`, has to wait: as in
-    /// Messages, nobody answers what was not whole on screen for a moment. The
-    /// request opens, and `r` there gives the text back.
-    pub(crate) fn read_first(&mut self, id: &str, text: &str) -> bool {
-        let armed = self.armed(id);
-        let Some(seen) = self.words_of(id).map(|words| words.seen) else {
-            return false;
-        };
-        if !armed {
-            self.dropped("key");
-        } else if !seen {
-            self.keep_words(id, text);
-            self.act.mode = Mode::Request(id.to_owned());
-            self.arm();
-            self.say("Read it to its end first: j goes down, r has your words.".to_owned());
-            self.hold_the_sentence();
-        }
-        !armed || !seen
-    }
-
-    /// Keeps a reason written before its request was read, which shows now.
-    pub(crate) fn keep_words(&mut self, id: &str, text: &str) {
-        let Some(words) = self.words_of(id) else {
-            return;
-        };
-        text.clone_into(&mut words.text);
-        if !words.seen {
-            self.act.whole = None;
-            self.act.armed = None;
-        }
-    }
-
-    /// The reason kept for the request `id`, now that it was read.
-    pub(crate) fn take_words(&mut self, id: &str) -> String {
-        if !self.written_unread(id) {
-            return String::new();
-        }
-        let words = self.asks.as_mut().and_then(|asks| asks.words.take());
-        words.map(|words| words.text).unwrap_or_default()
-    }
-
-    /// The wheel moves the window's list or text, and nothing under it.
-    pub(crate) fn asks_mouse(&mut self, mouse: MouseEvent) {
-        let code = match mouse.kind {
-            MouseEventKind::ScrollUp => KeyCode::Up,
-            MouseEventKind::ScrollDown => KeyCode::Down,
-            _ => return,
-        };
-        if !self.act.typing() {
-            self.asks_key(KeyEvent::new(code, KeyModifiers::NONE));
+            MouseEventKind::Down(MouseButton::Left) => {
+                let click = self.inbox_hit(Position::new(mouse.column, mouse.row))?;
+                self.inbox_click(click).flatten()
+            }
+            _ => None,
         }
     }
 }
+
+/// The widest and the highest the window gets, its frame included.
+const WIDEST: u16 = 124;
+const HIGHEST: u16 = 28;
 
 /// Draws the window over `body`.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, body: Rect) {
     if app.asks.is_none() {
         return;
     }
-    if matches!(app.act.mode, Mode::None) {
-        list(app, buffer, body);
-    } else {
+    if !matches!(app.act.mode, Mode::None | Mode::Words(_)) {
         crate::act::draw::overlay(app, buffer, body);
-    }
-}
-
-fn list(app: &App, buffer: &mut Buffer, body: Rect) {
-    let Some(asks) = &app.asks else {
         return;
-    };
-    let waiting = app.asks_waiting();
-    let rows = u16::try_from(waiting.len().max(1) * 2).unwrap_or(u16::MAX);
-    let said = u16::from(asks.said.is_some()) * 2;
-    let width = body.width.saturating_sub(4).min(96);
+    }
+    app.arm();
     let to = app
         .live
         .as_ref()
-        .map_or("the birds", |view| view.name.as_str());
-    let foot = if waiting.is_empty() {
-        format!("esc back to {to}")
-    } else {
-        let on = waiting.iter().find(|ask| Some(&ask.id) == asks.on.as_ref());
-        let on = on.or(waiting.first());
-        let write = match on {
-            // What prepares a project takes no words.
-            Some(ask) if ask.id.starts_with(CARD_PREFIX) => "",
-            _ => "   i write",
-        };
-        let aside = match on {
-            Some(ask) if ask.aside.is_some() => "   x it does not wait for me",
-            _ => "",
-        };
-        let keys = format!("↑↓ choose   ↵ open{write}{aside}   esc back");
-        let whole = format!("{keys} to {to}");
-        // The name goes first where all of it does not fit.
-        let room = usize::from(width.saturating_sub(4));
-        if whole.width() > room { keys } else { whole }
-    };
-    let title = format!("FOR YOU · {}", waiting.len());
-    let rows = rows.saturating_add(2 + said);
+        .map_or_else(|| "the birds".to_owned(), |view| view.name.clone());
     // All of the body when it is long: a window leaves a line on each side.
     let around = Rect::new(
         body.x,
@@ -692,69 +528,80 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         body.height + 2,
     );
     let around = around.intersection(buffer.area);
-    let inside = windows::window(buffer, around, width, rows, &title);
+    let width = body.width.min(WIDEST);
+    let several = app.asks_lines().len() > 1;
+    let said = app.asks.as_ref().and_then(|asks| asks.said.clone());
+    // The frame has two columns, and the text two more on each side.
+    let wide = width.saturating_sub(6);
+    // The list, what was said, an empty line and the keys.
+    let more = u16::from(several) * 2 + u16::from(said.is_some()) * 2 + 2;
+    let needed = request::rows(app, wide).unwrap_or(1).saturating_add(more);
+    let most = around.height.min(HIGHEST).saturating_sub(2);
+    let before = app.asks.as_ref().map_or(0, |asks| asks.rows);
+    let rows = needed.max(before).min(most);
+    if let Some(asks) = &mut app.asks {
+        asks.rows = rows;
+    }
+    let inside = windows::window(buffer, around, width, rows, &title(app));
+    let foot = keys(app, &to, usize::from(inside.width.saturating_sub(4)));
     windows::foot(buffer, inside, &foot);
-    let wide = inside.width.saturating_sub(4);
-    let mut y = inside.y;
-    if let Some(said) = &asks.said {
-        put(buffer, inside.x + 2, y, wide, said, fg(theme::YELLOW));
-        y += 2;
+    let mut area = Rect::new(
+        inside.x + 2,
+        inside.y,
+        inside.width.saturating_sub(4),
+        inside.height.saturating_sub(1),
+    );
+    if several && area.height > 6 {
+        for_you::line_of_the_list(app, buffer, Rect { height: 1, ..area });
+        area.y += 2;
+        area.height -= 2;
     }
-    if waiting.is_empty() {
-        let words = "Nothing waits for you any more.";
-        put(buffer, inside.x + 2, y, wide, words, fg(theme::TEXT));
-        return;
-    }
-    let shown = usize::from(inside.bottom().saturating_sub(y + 1) / 2).max(1);
-    let on = waiting
-        .iter()
-        .position(|ask| Some(&ask.id) == asks.on.as_ref())
-        .unwrap_or(0);
-    for (index, ask) in waiting
-        .iter()
-        .enumerate()
-        .skip((on + 1).saturating_sub(shown))
-        .take(shown)
+    if let Some(said) = &said
+        && area.height > 6
     {
-        let (mark, style) = if index == on {
-            ("▸", bold(theme::LAVENDER))
-        } else {
-            (" ", fg(theme::TEXT))
-        };
-        let x = put(
-            buffer,
-            inside.x + 2,
-            y,
-            wide,
-            &format!("{mark} {}", ask.name),
-            style,
-        );
-        let since = ask.since.map(|at| age(app.now - at)).unwrap_or_default();
-        put(
-            buffer,
-            x,
-            y,
-            (inside.right() - 2).saturating_sub(x),
-            &format!("   {}   {since}", ask.what),
-            fg(theme::RED),
-        );
-        put(
-            buffer,
-            inside.x + 4,
-            y + 1,
-            wide.saturating_sub(2),
-            &ask.summary,
-            fg(theme::DIM),
-        );
-        y += 2;
+        put(buffer, area.x, area.y, area.width, said, fg(theme::YELLOW));
+        area.y += 2;
+        area.height -= 2;
     }
+    if !request::draw(app, buffer, area) {
+        let words = "Nothing waits for you any more.";
+        put(buffer, area.x, area.y, area.width, words, fg(theme::TEXT));
+    }
+}
+
+fn title(app: &App) -> String {
+    if let Some(given) = app.flown() {
+        return format!("{} has your answer", given.name);
+    }
+    match app.inbox_item() {
+        Some(item) if !item.waits() => format!("What {} shows you", item.name),
+        Some(item) => format!("What {} asks you", item.name),
+        None => "FOR YOU".to_owned(),
+    }
+}
+
+/// The keys of the window on `width` columns; the name of where `esc` goes back
+/// to is left out first.
+fn keys(app: &App, to: &str, width: usize) -> String {
+    if matches!(app.act.mode, Mode::Words(_)) {
+        return fitted(app.box_keys(), u16::try_from(width).unwrap_or(u16::MAX));
+    }
+    let end = format!("esc back to {to}");
+    let end = if end.width() * 3 > width {
+        "esc back".to_owned()
+    } else {
+        end
+    };
+    let mut keys = app.box_keys();
+    // The last thing said, and the last to go.
+    keys.push((0, end));
+    fitted(keys, u16::try_from(width).unwrap_or(u16::MAX))
 }
 
 impl Act {
     /// Whether a line of text is being typed.
     pub(crate) fn typing(&self) -> bool {
-        matches!(self.mode, Mode::Reason { .. } | Mode::Gone { .. })
-            || self.form.as_ref().is_some_and(|form| form.typing.is_some())
+        matches!(self.mode, Mode::Words(_) | Mode::Gone { .. })
     }
 }
 

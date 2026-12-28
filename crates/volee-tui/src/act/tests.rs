@@ -9,11 +9,13 @@ use volee_proto::act::{
 };
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 
+use super::trees::Group;
 use super::{Call, GUARD_MS, Mode, Open, Reply, WORK_PACE_MS};
 use crate::app::{App, Effect};
 use crate::draw::draw;
 use crate::end::Target as EndTarget;
 use crate::fixture::{NOW, snapshot};
+use crate::messages::{READ_MS, UNDO_MS};
 
 pub(crate) fn screen(app: &mut App) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 100, 30));
@@ -39,6 +41,22 @@ fn app_with(snapshot: Snapshot) -> App {
 
 fn app() -> App {
     app_with(snapshot())
+}
+
+/// The request of the selected agent, open in Messages and read.
+fn opened(mut app: App) -> App {
+    keys(&mut app, "o");
+    assert!(app.on_the_inbox());
+    app.now += READ_MS;
+    screen(&mut app);
+    app
+}
+
+/// Sends what is chosen, and lets its time come.
+fn sent(app: &mut App) -> Option<Effect> {
+    assert_eq!(key(app, KeyCode::Enter), None, "it can be taken back");
+    app.now += UNDO_MS;
+    app.answer_due()
 }
 
 fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
@@ -68,32 +86,25 @@ fn allow() -> Option<Effect> {
 }
 
 #[test]
-fn no_key_decides_in_the_first_half_second() {
-    let mut app = App::new("volee-dev");
-    app.now = NOW;
-    app.take(snapshot());
-    screen(&mut app);
-    app.now += GUARD_MS - 1;
-    for typed in ["y", "a", "n", "t"] {
-        assert_eq!(keys(&mut app, typed), None, "{typed}");
-    }
-    app.now += 1;
-    assert_eq!(keys(&mut app, "y"), allow());
-}
-
-#[test]
-fn the_half_second_starts_again_for_another_request() {
+fn no_key_decides_as_a_request_appears() {
     let mut app = app();
     let mut next = snapshot();
-    next.decisions[0].id = "d2".to_owned();
+    next.decisions[0].id = "d1-again".to_owned();
     app.take(next);
+    keys(&mut app, "o");
+    app.now += READ_MS - 1;
+    for typed in ["1", "y", "a", "t"] {
+        assert_eq!(keys(&mut app, typed), None, "{typed}");
+        assert_eq!(key(&mut app, KeyCode::Enter), None, "{typed}");
+    }
+    assert!(!app.can_undo());
+    app.now += 60_000;
     screen(&mut app);
-    assert_eq!(keys(&mut app, "y"), None);
-    app.now += GUARD_MS;
+    keys(&mut app, "y");
     assert_eq!(
-        keys(&mut app, "y"),
+        sent(&mut app),
         Some(Effect::Call(Call::Decide(
-            "d2".to_owned(),
+            "d1-again".to_owned(),
             Decision::Allow { suggestion: None }
         )))
     );
@@ -101,106 +112,67 @@ fn the_half_second_starts_again_for_another_request() {
 
 #[test]
 fn deny_and_leave_to_the_terminal() {
-    assert_eq!(
-        keys(&mut app(), "n"),
-        decided(Decision::Deny { message: None })
-    );
-    assert_eq!(keys(&mut app(), "t"), decided(Decision::Terminal));
+    let mut app = opened(app());
+    keys(&mut app, "2");
+    assert_eq!(sent(&mut app), decided(Decision::Deny { message: None }));
+    let mut app = opened(self::app());
+    keys(&mut app, "t");
+    assert_eq!(sent(&mut app), decided(Decision::Terminal));
 }
 
 #[test]
 fn a_reason_is_typed_then_sent_with_the_denial() {
-    let mut app = app();
-    assert_eq!(keys(&mut app, "rrun it with -x, yaq"), None);
+    let mut app = opened(app());
+    assert_eq!(keys(&mut app, "irun it with -x, yaq"), None);
     assert_eq!(
-        key(&mut app, KeyCode::Enter),
+        sent(&mut app),
         decided(Decision::Deny {
             message: Some("run it with -x, yaq".to_owned())
         })
     );
 }
 
+/// The request is read whole in Messages before anything answers it (ADR 0071).
 #[test]
-fn a_command_that_is_not_whole_on_screen_opens_first() {
-    let mut long = snapshot();
-    let command = (1..80)
-        .map(|n| format!("echo line {n}"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    long.decisions[0].tool_input = json!({ "command": command });
-    let mut app = app_with(long);
-    // The panel cuts it: the first `y` only opens the window.
-    assert_eq!(keys(&mut app, "y"), None);
-    assert_eq!(app.act.mode, Mode::Request("d1".to_owned()));
-    // Its end is not in sight yet.
-    assert_eq!(keys(&mut app, "y"), None);
-    for _ in 0..90 {
-        key(&mut app, KeyCode::Char('j'));
-    }
-    assert!(screen(&mut app).contains("echo line 79"));
-    assert_eq!(keys(&mut app, "y"), allow());
-}
-
-#[test]
-fn a_key_typed_as_the_panel_opens_answers_nothing() {
-    let asked = snapshot();
-    let session = asked.decisions[0].session_id.clone();
-    let mut before = asked.clone();
-    before.decisions.clear();
-    for agent in &mut before.agents {
-        if agent.session_id == session {
-            (agent.state, agent.finished) = (None, false);
+fn no_letter_answers_a_permission_from_the_tree_or_from_the_list() {
+    for shape in ["", "v"] {
+        let mut app = app();
+        let session = snapshot().decisions[0].session_id.clone();
+        keys(&mut app, shape);
+        app.selected = Some(session);
+        screen(&mut app);
+        app.now += 2 * GUARD_MS;
+        for typed in ["y", "a", "t", "r"] {
+            assert_eq!(keys(&mut app, typed), None, "{typed}");
+            assert_eq!(app.act.mode, Mode::None, "{typed}");
+            let note = app.note.clone().unwrap_or_default();
+            assert!(note.contains("M opens the request"), "{typed}: {note}");
+            app.now += 5_000;
         }
+        assert_eq!(app.snapshot.decisions.len(), snapshot().decisions.len());
     }
-    let mut app = app_with(before);
-    app.selected = Some(session.clone());
-    screen(&mut app);
-    app.now += GUARD_MS;
-    assert!(!crate::draw::panel::serves(&app));
-    // The request comes, and the panel with it, under a key on its way.
-    app.by_itself(|app| app.take(asked));
-    screen(&mut app);
-    assert!(crate::draw::panel::serves(&app));
-    assert_eq!(app.selected.as_ref(), Some(&session));
-    for typed in ["y", "a", "n", "r"] {
-        assert_eq!(keys(&mut app, typed), None, "{typed}");
-        assert_eq!(app.act.mode, Mode::None, "{typed}");
-    }
-    app.now += 2 * GUARD_MS;
-    assert_eq!(keys(&mut app, "y"), allow());
 }
 
 #[test]
-fn the_panel_has_the_size_of_what_it_says() {
-    let mut app = app();
-    screen(&mut app);
-    let short = app.zoom.panel;
-    let mut long = snapshot();
-    let command = (1..80).map(|n| format!("echo {n}")).collect::<Vec<_>>();
-    long.decisions[0].tool_input = json!({ "command": command.join("\n") });
-    let mut app = app_with(long);
-    screen(&mut app);
-    assert!(short > 0 && short < app.zoom.panel, "{short}");
-    // Never more than two fifths of the screen under the header.
-    assert!(app.zoom.panel <= 26 * 2 / 5);
-}
-
-#[test]
-fn a_line_wider_than_the_panel_is_not_read_yet() {
+fn a_line_wider_than_the_window_is_read_whole() {
     let mut wide = snapshot();
     let command = format!("echo {} && rm -r build", "x".repeat(150));
     wide.decisions[0].tool_input = json!({ "command": command });
-    let mut app = app_with(wide);
-    assert_eq!(keys(&mut app, "y"), None);
-    assert!(screen(&mut app).contains("rm -r build"));
-    assert_eq!(keys(&mut app, "y"), allow());
+    let mut app = opened(app_with(wide));
+    // Cut between two words, never inside one.
+    let shown = screen(&mut app);
+    let (first, rest) = shown.split_once("&& rm -r ").expect("the end of it");
+    assert!(first.contains("$ echo"), "{shown}");
+    assert!(rest.contains(" build "), "{shown}");
+    keys(&mut app, "y");
+    assert_eq!(sent(&mut app), allow());
 }
 
 #[test]
 fn hidden_characters_are_written_out() {
     let mut odd = snapshot();
     odd.decisions[0].tool_input = json!({ "command": "ls \u{202e}txt.sh\u{1b}[2K" });
-    let mut app = app_with(odd);
+    let mut app = opened(app_with(odd));
     let shown = screen(&mut app);
     assert!(shown.contains("\\u{202e}"), "{shown}");
     assert!(shown.contains("\\x1b[2K"), "{shown}");
@@ -208,12 +180,14 @@ fn hidden_characters_are_written_out() {
 
 #[test]
 fn a_paste_is_text_never_a_key() {
-    let mut app = app();
-    assert_eq!(app.paste("y"), None);
-    keys(&mut app, "r");
+    let mut app = opened(app());
+    assert_eq!(app.paste("1"), None);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo());
+    keys(&mut app, "i");
     assert_eq!(app.paste("because\r\nof this"), None);
     assert_eq!(
-        key(&mut app, KeyCode::Enter),
+        sent(&mut app),
         decided(Decision::Deny {
             message: Some("because\nof this".to_owned())
         })
@@ -230,16 +204,17 @@ fn a_paste_into_the_launch_dialog_is_typed_and_never_launches() {
 }
 
 #[test]
-fn a_request_that_goes_away_closes_its_window() {
-    let mut app = app();
-    keys(&mut app, "o");
+fn a_request_that_goes_away_is_said_and_takes_no_key() {
+    let mut app = opened(app());
+    keys(&mut app, "1");
     let mut gone = snapshot();
     gone.decisions.clear();
     app.take(gone);
     assert_eq!(app.act.mode, Mode::None);
-    assert!(screen(&mut app).contains("This request is gone"));
-    // And the keys that decided it do nothing.
-    assert_eq!(keys(&mut app, "y"), None);
+    assert!(screen(&mut app).contains("That request is gone"));
+    // And the key that decided it does nothing.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo());
 }
 
 fn question(questions: serde_json::Value) -> Snapshot {
@@ -278,64 +253,33 @@ fn answers(pairs: &[(&str, &str)]) -> Option<Effect> {
 
 #[test]
 fn one_choice_answers() {
-    let mut app = app_with(question(json!([asking(false)])));
-    keys(&mut app, "o");
-    keys(&mut app, "j");
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "CSV")])
-    );
+    let mut app = opened(app_with(question(json!([asking(false)]))));
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Down);
+    assert_eq!(sent(&mut app), answers(&[("Which format?", "CSV")]));
 }
 
 #[test]
 fn several_choices_are_ticked_then_sent() {
-    let mut app = app_with(question(json!([asking(true)])));
-    keys(&mut app, "o");
-    // Nothing ticked: nothing is sent.
+    let mut app = opened(app_with(question(json!([asking(true)]))));
+    // An arrow ticks nothing: nothing is sent.
+    key(&mut app, KeyCode::Down);
     assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo());
     keys(&mut app, " j ");
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "JSON, CSV")])
-    );
+    assert_eq!(sent(&mut app), answers(&[("Which format?", "JSON, CSV")]));
 }
 
 #[test]
 fn another_answer_is_typed_and_asks_for_more_time() {
-    let mut app = app_with(question(json!([asking(false)])));
-    keys(&mut app, "o3");
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        Some(Effect::Call(Call::Extend("d1".to_owned())))
-    );
+    let mut app = opened(app_with(question(json!([asking(false)]))));
+    let extend = || Some(Effect::Call(Call::Extend("d1".to_owned())));
+    assert_eq!(keys(&mut app, "i"), extend());
     assert_eq!(keys(&mut app, "XML, yaq"), None);
     app.now += 30_000;
-    assert_eq!(
-        keys(&mut app, "!"),
-        Some(Effect::Call(Call::Extend("d1".to_owned())))
-    );
+    assert_eq!(keys(&mut app, "!"), extend());
     assert!(screen(&mut app).contains("XML, yaq!▏"));
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "XML, yaq!")])
-    );
-}
-
-#[test]
-fn several_questions_are_steps() {
-    let mut second = asking(false);
-    second["question"] = json!("And the name?");
-    let mut app = app_with(question(json!([asking(false), second])));
-    keys(&mut app, "o");
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    // The second one is read before it is answered.
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    assert!(screen(&mut app).contains("QUESTION 2 of 2"));
-    app.now += GUARD_MS;
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "JSON"), ("And the name?", "JSON")])
-    );
+    assert_eq!(sent(&mut app), answers(&[("Which format?", "XML, yaq!")]));
 }
 
 #[test]
@@ -346,21 +290,18 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     snapshot.decisions[0].asked_by = Some("reviewer".to_owned());
     snapshot.decisions[0].expires_at = 0;
     let mut app = app_with(snapshot);
-    keys(&mut app, "3");
-    app.selected = Some("ask:1".to_owned());
-    app.arm();
-    assert!(screen(&mut app).contains("reviewer"));
-    keys(&mut app, "o");
-    app.now += GUARD_MS;
+    keys(&mut app, "M");
+    app.come_to(Some("ask:1".to_owned()));
     let shown = screen(&mut app);
-    assert!(shown.contains("it waits for your answer"), "{shown}");
+    assert!(shown.contains("reviewer"), "{shown}");
+    app.now += READ_MS;
     // It has no terminal to leave it to.
     assert_eq!(keys(&mut app, "t"), None);
-    // On Messages, an answer can be taken back for a moment.
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    app.now += crate::messages::UNDO_MS;
+    assert!(!screen(&mut app).contains("in its own terminal"));
+    app.now += 60_000;
+    keys(&mut app, "1");
     assert!(matches!(
-        app.answer_due(),
+        sent(&mut app),
         Some(Effect::Call(Call::Decide(id, _))) if id == "msg:1"
     ));
 }
@@ -628,7 +569,7 @@ fn the_diff_and_the_editors_are_asked_for() {
 #[test]
 fn a_worktree_goes_only_with_proof_and_a_yes() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     let row = |branch: &str, kept: Option<&str>| WorktreeRow {
         repo: "/w/shop".into(),
         repo_name: "shop".to_owned(),
@@ -665,7 +606,8 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     assert!(words.contains("lab/ (3 files, 6.1 KB)") && words.contains("press c again"));
     key(&mut app, KeyCode::Esc);
     app.act.worktrees.rows.pop();
-    keys(&mut app, "kc");
+    // The one that took its place is under the cursor.
+    keys(&mut app, "c");
     insta::assert_snapshot!("tidy_100x30", screen(&mut app));
     assert_eq!(
         yes(&mut app),
@@ -680,7 +622,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
 #[test]
 fn a_worktree_that_only_lacks_a_proof_can_be_set_aside() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     let row = |branch: &str, only: bool| WorktreeRow {
         repo: "/w/shop".into(),
         repo_name: "shop".to_owned(),
@@ -745,7 +687,7 @@ fn the_request_windows() {
     keys(&mut app, "o");
     insta::assert_snapshot!("question_100x30", screen(&mut app));
     let mut app = app_with(snapshot());
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     insta::assert_snapshot!("messages_100x30", screen(&mut app));
 }
 
@@ -753,7 +695,7 @@ fn the_request_windows() {
 fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
     let mut snapshot = snapshot();
     let mut app = app_with(snapshot.clone());
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     let before = app.messages();
     assert!(before.len() > 1, "{before:?}");
     assert_eq!(app.selected.as_ref(), before.first());
@@ -764,12 +706,18 @@ fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
         .map(|a| a.session_id.clone())
         .collect();
     let merged = finished.first().unwrap().clone();
-    while app.selected.as_ref() != Some(&merged) {
-        keys(&mut app, "j");
+    for _ in &before {
+        if app.selected.as_ref() != Some(&merged) {
+            keys(&mut app, "n");
+        }
     }
     let at = before.iter().position(|id| *id == merged).unwrap();
     // Its work is read, then merged from the card: the card stays.
-    keys(&mut app, "o");
+    screen(&mut app);
+    app.now += READ_MS;
+    keys(&mut app, "2");
+    key(&mut app, KeyCode::Enter);
+    assert!(matches!(app.act.mode, Mode::Work(_)));
     for agent in &mut snapshot.agents {
         if agent.session_id == merged {
             agent.finished = false;
@@ -781,14 +729,14 @@ fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
     let after = app.messages();
     assert!(!after.contains(&merged));
     assert_eq!(app.selected.as_ref(), after.get(at.min(after.len() - 1)));
-    assert!(screen(&mut app).contains('▸'), "a line is highlighted");
+    assert!(screen(&mut app).contains('▌'), "a line is highlighted");
 }
 
 #[test]
 fn a_line_that_leaves_while_nothing_is_open_hands_over_the_cursor_at_once() {
     let mut snapshot = snapshot();
     let mut app = app_with(snapshot.clone());
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     let before = app.messages();
     // Its session is gone altogether, not only off the list.
     let gone = before[0].clone();
@@ -824,7 +772,7 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
     let read = Some(Effect::Call(Call::Worktrees));
     let mut snapshot = snapshot();
     let mut app = app_with(snapshot.clone());
-    assert_eq!(keys(&mut app, "5"), read);
+    assert_eq!(keys(&mut app, "W"), read);
     app.reply(worktree_list(&["done"]));
     assert_eq!(app.refresh(), None, "no timer reads them");
 
@@ -841,7 +789,7 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
     assert_eq!(app.reply(worktree_list(&["done"])), None);
 
     // Elsewhere, nothing is read: entering the view reads.
-    keys(&mut app, "1");
+    keys(&mut app, "W");
     snapshot.agents[0].alive = true;
     assert_eq!(app.take(snapshot), None);
 }
@@ -849,7 +797,7 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
 #[test]
 fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(worktree_list(&["first", "done", "next"]));
     screen(&mut app);
     keys(&mut app, "jc");
@@ -874,7 +822,7 @@ fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
 #[test]
 fn a_refused_removal_keeps_the_row() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(worktree_list(&["done"]));
     screen(&mut app);
     keys(&mut app, "cy");
@@ -893,7 +841,7 @@ fn a_refused_removal_keeps_the_row() {
 #[test]
 fn cancelling_a_removal_leaves_the_cursor_on_its_row() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(worktree_list(&["first", "done"]));
     screen(&mut app);
     keys(&mut app, "jc");
@@ -1020,6 +968,49 @@ fn r_moves_the_risk_up_from_what_is_shown() {
     );
 }
 
+/// Each of its keys does one thing there, `R` too, whatever `R` is elsewhere.
+#[test]
+fn finished_work_keeps_its_keys_and_n_leaves_it_for_the_next_one() {
+    let opened = || {
+        let mut app = reading();
+        app.now += 2 * GUARD_MS;
+        app
+    };
+    let id = || "docs-api".to_owned();
+    let calls = |typed: &str| keys(&mut opened(), typed);
+    assert!(matches!(calls("d"), Some(Effect::Open(Open::Diff { .. }))));
+    assert_eq!(calls("r"), Some(Effect::Call(Call::Review(id()))));
+    assert_eq!(calls("m"), Some(Effect::Call(Call::MergeRead(id()))));
+    let risk = Call::Risk(id(), Some("medium".to_owned()));
+    assert_eq!(calls("R"), Some(Effect::Call(risk)));
+    let mut app = opened();
+    assert_eq!(keys(&mut app, "f"), None);
+    assert!(matches!(app.act.mode, Mode::Fix { .. }));
+    for typed in ["y", "a", "t"] {
+        let mut app = opened();
+        assert_eq!(keys(&mut app, typed), None, "{typed}");
+        assert!(matches!(app.act.mode, Mode::Work(_)), "{typed}");
+    }
+    let mut app = opened();
+    keys(&mut app, "n");
+    assert_eq!(app.act.mode, Mode::None);
+    assert!(app.drawn(crate::drawer::Drawer::Messages));
+}
+
+#[test]
+fn n_neither_merges_nor_leaves_the_merge() {
+    let mut app = reading();
+    app.reply(Reply::MergeWork(Box::new(work())));
+    screen(&mut app);
+    let asks = app.act.mode.clone();
+    assert!(matches!(asks, Mode::Merge { .. }));
+    app.now += 2 * GUARD_MS;
+    assert_eq!(keys(&mut app, "n"), None);
+    assert_eq!(app.act.mode, asks);
+    key(&mut app, KeyCode::Esc);
+    assert!(matches!(app.act.mode, Mode::Work(_)));
+}
+
 #[test]
 fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() {
     use volee_proto::act::{ProjectList, ProjectRow};
@@ -1034,8 +1025,10 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
         "{window}"
     );
     insta::assert_snapshot!("ignore_100x30", window);
-    // Another key than y sends nothing.
+    // Another key than y sends nothing, and `n` is no answer.
     assert_eq!(keys(&mut app, "n"), None);
+    assert!(screen(&mut app).contains("ignore the project"));
+    assert_eq!(key(&mut app, KeyCode::Esc), None);
     assert!(!screen(&mut app).contains("ignore the project"));
     keys(&mut app, "Z");
     let sent = yes(&mut app);
@@ -1152,7 +1145,7 @@ fn the_worktrees_show_themselves_while_they_are_read() {
         })
     };
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(step(Vec::new(), true));
     assert!(screen(&mut app).contains("reading the worktrees…"));
     let named = |name: &str| WorktreeRow {
@@ -1187,7 +1180,7 @@ fn the_worktrees_show_themselves_while_they_are_read() {
         "weighed once the list is read"
     );
     let shown = screen(&mut app);
-    assert!(shown.contains("━ WORKTREES · 3 can go ━"), "{shown}");
+    assert!(shown.contains("3 worktrees · 3 can go "), "{shown}");
     assert!(shown.contains("▸ named"), "{shown}");
 }
 
@@ -1234,7 +1227,7 @@ fn grouped() -> Reply {
 #[test]
 fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(grouped());
     insta::assert_snapshot!("worktrees_grouped_100x30", screen(&mut app));
     assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("done"));
@@ -1263,13 +1256,43 @@ fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
     assert_eq!(on.as_deref(), Some("before-records"));
     key(&mut app, KeyCode::Left);
     app.reply(grouped());
-    assert!(app.worktree().is_none() && app.act.cursor == 2);
+    assert!(app.worktree().is_none() && app.list_at() == 2);
+}
+
+#[test]
+fn a_worktree_reached_by_a_link_is_with_the_mission_of_its_agent() {
+    let mut app = app();
+    let mut agents = app.snapshot.agents.iter();
+    let at = agents.position(|a| a.alive && a.mission.is_some());
+    let at = at.unwrap();
+    // git says where the link leads, the agent the path it was started in.
+    app.snapshot.agents[at].cwd = "/link/shop-linked".into();
+    let mission = app.snapshot.agents[at].mission.clone().unwrap();
+    let row = WorktreeRow {
+        agents: vec![App::name(&app.snapshot.agents[at])],
+        ..worktree_row("linked")
+    };
+    assert_eq!(app.group_of(&row), Group::Mission(mission));
+
+    // Another agent of that name works for nobody: which one is in it?
+    let mut twin = app.snapshot.agents[at].clone();
+    twin.session_id = "twin".to_owned();
+    twin.mission = None;
+    app.snapshot.agents.push(twin);
+    assert_eq!(app.group_of(&row), Group::Own);
+
+    // Nobody volee lists has the name.
+    let row = WorktreeRow {
+        agents: vec!["somebody else".to_owned()],
+        ..row
+    };
+    assert_eq!(app.group_of(&row), Group::Own);
 }
 
 #[test]
 fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(grouped());
     screen(&mut app);
     keys(&mut app, "C");
@@ -1307,7 +1330,7 @@ fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
 #[test]
 fn a_daemon_that_stops_answering_ends_the_removals() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(grouped());
     screen(&mut app);
     keys(&mut app, "C");

@@ -4,7 +4,7 @@
   [0055](0055-the-tree-is-a-tree-at-every-level.md) for the shape of the cards,
   [0046](0046-all-is-a-tree-that-folds.md) for where All lives, and
   [0069](0069-messages-is-a-box-and-a-story.md) for where Messages lives and how it
-  answers. Builds on [0060](0060-one-frame-for-every-window.md) and on the windows of a
+  answers, and [0062](0062-one-colour-per-agent.md), point 4, for the colours on the cards and in the list. Builds on [0060](0060-one-frame-for-every-window.md) and on the windows of a
   conversation (0064).
 - Date: 2026-12-28
 
@@ -58,8 +58,15 @@ when there is no room, and to see what is running in the tree, but not what has 
    menu gains the three windows.
 7. **Choosing is not sending.** In Messages a digit or an arrow chooses, `Enter` sends, and
    `Enter` with nothing chosen sends nothing. The answer leaves five seconds later instead of
-   three, and `u` takes it back until then, from any screen. The next request arrives with
-   nothing chosen. Guards of ADRs 0041 and 0057 stand.
+   three, and `u` takes it back until then, from any screen: the last one first, when several
+   wait. Another answer or another screen no longer makes one leave; leaving volee and
+   giving the terminal to another program still do. A request that would end within that
+   time gets its answer at once, and the line of `Enter` says so before. The same box
+   answers everywhere, over a conversation too. The next request arrives with nothing
+   chosen, and so does one that the person comes back to after they closed the window: a
+   choice made minutes ago must not leave with an `Enter` typed for something else. The
+   request they were on, the text they typed and the answers they already kept, in a form of
+   several questions, are still there. Guards of ADRs 0041 and 0057 stand.
 
 ### One tree, made of cards
 
@@ -78,10 +85,14 @@ when there is no room, and to see what is running in the tree, but not what has 
     the places get shorter together, down to three rows. Then missions at rest for ten minutes
     become one card, the longest at rest first; one that waits, works, asks for an opinion or has
     something to read never does. Then the tree scrolls, up and down only, and the frame says how many agents
-    are hidden on each side and how many of them wait.
+    are hidden on each side and how many of them wait. Selecting an agent of a mission shown as
+    one card opens it again, and it stays open while the selection is in that mission. Passing
+    on its card with the arrows does not.
 12. The arrows follow the drawing, and the points still run along the branches to who works.
     volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
-    gives the overview of ADR 0055.
+    gives the overview of ADR 0055, with every lead, one under the other: less detail never
+    shows fewer agents. An agent that is in no tree, such as what is left of a closed mission,
+    is shown with its group alone when it is selected, and the frame says so.
 
 ### What a card says
 
@@ -90,7 +101,9 @@ when there is no room, and to see what is running in the tree, but not what has 
 
     1. the curve of activity;
     2. the model;
-    3. the gauge of the context: its percentage stays, right of the diff;
+    3. the gauge of the context: its percentage stays, right of the diff, else right of how
+       many agents work, wait or rest; with neither, on a line of its own that goes before the
+       repository does;
     4. the repository or the branch, already left out when it is the mission's;
     5. what the agent is for, its second line before all the rest;
     6. the second and the third thing it runs, which are then counted on the frame (`▷2`);
@@ -104,6 +117,20 @@ when there is no room, and to see what is running in the tree, but not what has 
     so a short card is a tall one cut at its bottom. Today what it does is the last line. A card with less to say than its place is
     shorter than it: no empty line in a frame. This order is one list in the code, tested at
     every height from 3 to 13.
+
+    **An agent has its colour here too**, the coat the daemon chose for it
+    ([0062](0062-one-colour-per-agent.md)): on its name, on the link that goes to it and,
+    fainter, on the frame of its card when no state speaks there. The list has it on the name.
+    This replaces point 4 of ADR 0062, as in the mock-up the person accepted: an agent is then
+    the same on its card, in its messages and among the birds. The frame is red when it waits
+    for the person, yellow when it asks for an opinion, green when its work is finished. Red
+    stays for who waits and for what failed: a colour that a theme draws too close to its red is
+    not used on a card, name included. One that a theme draws close to its green or its yellow
+    is not used on the frame, which is grey then; the name and the link keep it. The full tones
+    are compared, not the faint ones, which are all far from them: a green or a yellow frame
+    always tells a state. A test measures both in each theme. A state is always written with a
+    word or a sign as well, never told by a colour alone, and where a card is narrow the word of
+    an agent that waits is the last thing to go: the name is cut before it, then the marks.
 14. **What runs is shown under the card of who launched it**: commands, subagents, monitors,
     programs left on their own. Three lines at most, each with a name a person understands and since
     when. The name is the description the agent gave, else the program and its own argument

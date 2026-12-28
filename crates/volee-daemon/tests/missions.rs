@@ -37,11 +37,13 @@ use volee_proto::records::{
     RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
-use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
+use volee_proto::trees::{
+    DeliverParams, MissionDeliver, MissionRelease, MissionSeat, ReleaseParams, ReleaseStep,
+};
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
-    MissionDone, MissionFix, NewAgent, Origin, Step,
+    MissionDone, MissionFix, NewAgent, Origin, Step, VersionCard,
 };
 use volee_store::Store;
 
@@ -684,6 +686,109 @@ async fn what_was_asked_follows_and_what_was_proposed_waits_for_a_yes() {
     );
 }
 
+/// Two agents at work in one mission: the action goes to the one the answer named,
+/// though the other is free first, and to that other once the first is released.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_goes_to_the_agent_that_was_named() {
+    use AgentState::{Idle, Working};
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let pids = [common::a_process(), common::a_process()];
+    let by = common::run_by(boss);
+    let given = world.launched("cart", Some("boss"), pids[0]).await;
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        parent: Some("boss".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    let folders = [given.seat.unwrap().folder, seat.folder];
+    let seen = async |states: [AgentState; 2]| {
+        for (at, state) in states.iter().enumerate() {
+            world.list(["cart", "web"][at], &folders[at], state.clone(), pids[at]);
+        }
+        let all = |s: &Snapshot| {
+            ["cart", "web"].iter().zip(&states).all(|(id, state)| {
+                let mut agents = s.agents.iter();
+                agents.any(|a| a.session_id == *id && a.state.as_ref() == Some(state))
+            })
+        };
+        world.snapshot(all).await;
+    };
+    let doing = |m: &MissionCard| [1, 2].iter().all(|id| step(m, *id) == Some(Step::Doing));
+    seen([Working, Working]).await;
+    world.mission("cart", doing).await;
+    drop(by);
+    // What it proposed itself, while it goes on working.
+    {
+        let _by = common::run_by(pids[0]);
+        assert!(world.done("Right", &["Fix the tax"], None).await.ok);
+    }
+    {
+        // The action of the other one is not its own to end: it is told whose it is.
+        let _by = common::run_by(pids[0]);
+        let said = world.done("Right too", &[], Some(("cart", 2))).await;
+        let why = "action 2 is web's: only web, the person or the lead above the mission says that \
+                   it is done. If you did the work, tell web and the lead above the mission";
+        assert!(!said.ok && said.message.contains(why), "{said:?}");
+    }
+    let _by = common::run_by(boss);
+    let started = world.act("cart", begin(3)).await;
+    assert!(started.message.contains("cart gets it when"), "{started:?}");
+    let card = world.mission("cart", |m| of(m, 3).named.is_some()).await;
+    let chosen = of(&card, 3);
+    assert_eq!(chosen.waits_for(), Some("cart"));
+    assert_eq!(chosen.started_by, Some(Asker::agent("boss", "boss")));
+    // The other one is done, and rests, first.
+    assert!(world.done("Right", &[], Some(("cart", 2))).await.ok);
+    seen([Working, Idle]).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 3).agent, None, "given to another one");
+    seen([Idle, Idle]).await;
+    let card = world.mission("cart", |m| of(m, 3).agent.is_some()).await;
+    assert_eq!(of(&card, 3).agent.as_deref(), Some("cart"));
+    assert_eq!(of(&card, 3).named, None);
+}
+
+/// The agent that was named is stopped: another one gets the action, and who
+/// started it is told once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_started_an_action_is_told_when_another_agent_gets_it() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let pids = [common::a_process(), common::a_process()];
+    let _by = common::run_by(boss);
+    let given = world.launched("cart", Some("boss"), pids[0]).await;
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        parent: Some("boss".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Working, pids[0]);
+    world.list("web", &seat.folder, AgentState::Working, pids[1]);
+    let works = |s: &Snapshot| {
+        let works = |a: &&UiAgent| a.state == Some(AgentState::Working);
+        s.agents.iter().filter(works).count() == 2
+    };
+    world.snapshot(works).await;
+    let asked = world.act("cart", ask("Fix the tax")).await;
+    assert!(asked.message.contains("cart gets it when"), "{asked:?}");
+    let ended = EndingParams::ends("cart");
+    world.client.call::<RecordsEnding>(ended).await.unwrap();
+    let named = |m: &MissionCard| of(m, 3).named.as_deref() == Some("web");
+    world.mission("cart", named).await;
+    let card = world.mission("cart", named).await;
+    let key = format!("again:mission-cart:3:{}:cart", of(&card, 3).at);
+    let told = world.store.letter_of(&key).unwrap();
+    let told = told.expect("who started it is not told");
+    assert_eq!(told.session_id, "boss");
+    assert!(told.text.contains("does not go to cart"), "{}", told.text);
+    assert!(told.text.contains("web gets it instead"), "{}", told.text);
+}
+
 /// It ends its turn with "it waits for your yes": what holds what else is asked is
 /// said, and the yes, which is to start what it proposed, reaches it at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1300,6 +1405,319 @@ async fn a_coordinator_starts_what_others_ask_and_what_it_asks_itself() {
     let agent = own.launch.unwrap();
     assert_eq!(agent.record.parent.as_deref(), Some("coord"));
     assert_eq!(agent.record.name, "refunds-2");
+}
+
+/// The coordinator linked to a mission that a worker opened: it leads it as one that was
+/// launched for it, until it is linked to nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_linked_to_an_open_mission_leads_it() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let [coordinator, second] = [common::a_process(), common::a_process()];
+    let by = common::run_by(boss);
+    let given = world
+        .launched("cart", Some("boss"), common::a_process())
+        .await;
+    drop(by);
+    let folder = given.seat.unwrap().folder;
+    let works = common::a_process();
+    world.list("cart", &folder, AgentState::Working, works);
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world.list("second", &world.repo, AgentState::Idle, second);
+    let there = |s: &Snapshot| ["coord", "second"].iter().all(|id| place(s, id).is_some());
+    world.snapshot(there).await;
+    let worker = |name: &str| LaunchRecord {
+        mission: Some("cart".to_owned()),
+        parent: Some("coord".to_owned()),
+        ..world.worker(name)
+    };
+    let link = |session: &str, role: Role| LinkParams {
+        session: session.to_owned(),
+        role,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    let coordinates = || Role::Coordinator {
+        mission: "cart".to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let linked = async |session: &str, role: Role| {
+        let said = world.client.call::<RolesLink>(link(session, role)).await;
+        said.map(|_| ()).map_err(|error| error.to_string())
+    };
+    {
+        // It takes the role from nobody, and has no right before it has it.
+        let _by = common::run_by(coordinator);
+        assert!(linked("coord", coordinates()).await.is_err());
+        assert!(world.seat(worker("web")).await.is_err());
+        assert!(!world.act("cart", ask("Fix the tax")).await.ok);
+    }
+    {
+        let _by = common::run_by(boss);
+        let why = linked("boss", coordinates()).await.unwrap_err();
+        assert!(why.contains("does not make itself"), "{why}");
+        linked("coord", coordinates()).await.unwrap();
+        let why = linked("second", coordinates()).await.unwrap_err();
+        assert!(why.contains("coord coordinates the mission cart"), "{why}");
+        assert!(why.contains("volee link coord alone"), "{why}");
+    }
+    let under = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        let cart = agents.find(|a| a.session_id == "cart");
+        cart.is_some_and(|a| a.parent.as_deref() == Some("coord"))
+    };
+    world.snapshot(under).await;
+    {
+        let _by = common::run_by(coordinator);
+        world.seat(worker("web")).await.unwrap();
+        for goal in ["Fix the tax", "Fix the title"] {
+            let asked = world.act("cart", ask(goal)).await;
+            assert!(asked.ok, "{asked:?}");
+        }
+        let before = Change::Move {
+            id: 4,
+            before: Some(3),
+        };
+        for change in [before, begin(4), Change::Drop { id: 4 }] {
+            let said = world.act("cart", change).await;
+            assert!(said.ok, "{said:?}");
+        }
+        assert!(world.close("cart").await.is_err(), "it closes nothing");
+    }
+    {
+        let _by = common::run_by(second);
+        assert!(!world.act("cart", ask("Fix the date")).await.ok);
+    }
+    // What others ask is told to it, and goes to nobody by itself.
+    let asked = world.act("cart", ask("Fix the date")).await;
+    let id = asked.action.as_ref().unwrap().id;
+    assert!(asked.message.contains("the coordinator"), "{asked:?}");
+    let card = world.mission("cart", |m| of(m, id).told_at.is_some()).await;
+    assert_eq!(of(&card, id).named, None);
+    let key = format!("asked:mission-cart:{id}:{}", of(&card, id).at);
+    let told = world.store.letter_of(&key).unwrap().unwrap();
+    assert_eq!(told.session_id, "coord");
+    // Linked to nothing, it leads nothing, and the mission is what it was.
+    linked("coord", Role::Alone).await.unwrap();
+    {
+        let _by = common::run_by(coordinator);
+        assert!(!world.act("cart", ask("Fix the name")).await.ok);
+    }
+    let asked = world.act("cart", ask("Fix the name")).await;
+    assert!(!asked.message.contains("the coordinator"), "{asked:?}");
+}
+
+/// The agent in the worktree of the mission, linked since as its coordinator: its tests
+/// and its work are still those of the mission, and it still says that its action is done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_agent_of_a_mission_linked_as_its_coordinator_loses_nothing() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let name = "shop-1.2.1";
+    let opened = world.fix("The total is wrong").await;
+    let pid = common::a_process();
+    let given = world
+        .follow(*opened.launch.unwrap(), "a", pid)
+        .await
+        .unwrap();
+    let folder = given.seat.unwrap().folder;
+    let doing = |m: &MissionCard| step(m, 1) == Some(Step::Doing);
+    world.mission(name, doing).await;
+    let role = Role::Coordinator {
+        mission: name.to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let link = LinkParams {
+        session: "a".to_owned(),
+        role,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let is = |s: &Snapshot| place(s, "a") == Some(Place::Mission);
+    world.snapshot(is).await;
+    commit_in(&world, name).await;
+    {
+        let _by = common::run_by(pid);
+        let deliver = world
+            .client
+            .call::<MissionDeliver>(DeliverParams::default());
+        let said = deliver.await.unwrap();
+        assert!(said.ok && said.message.contains("already"), "{said:?}");
+        let said = world.done("Right", &[], None).await;
+        assert!(said.ok, "{said:?}");
+    }
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = ran_in(&folder, "cargo test --workspace", "2099-01-01T00:00:00Z");
+    std::fs::write(dir.join("a.jsonl"), text).unwrap();
+    world.list("a", &folder, AgentState::Idle, pid);
+    world.hook("a", "UserPromptSubmit").await;
+    world.hook("a", "Stop").await;
+    let ready = |m: &MissionCard| m.version.as_ref().is_some_and(VersionCard::ready);
+    world.mission(name, ready).await;
+    assert!(finished_work(&world, true).await, "nobody shows the work");
+}
+
+/// A worker with a worktree of its own, linked since as the coordinator of its mission: it
+/// says that its action is done, and what it did not deliver has a way out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_linked_as_coordinator_is_told_how_its_commits_get_out() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    let pid = common::a_process();
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    assert!(seat.own);
+    // What `claude --worktree` makes.
+    let path = seat.folder.to_str().unwrap();
+    let made = [
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "worktree-web",
+        path,
+        &seat.branch,
+    ];
+    git(&world.repo, &made);
+    world.list("web", &seat.folder, AgentState::Working, pid);
+    let doing = |m: &MissionCard| step(m, 2) == Some(Step::Doing);
+    world.mission("cart", doing).await;
+    let link = async |role: Role, place_now: Place| {
+        let params = LinkParams {
+            session: "web".to_owned(),
+            role,
+            source: RoleSource::Linked,
+            by: None,
+        };
+        world.client.call::<RolesLink>(params).await.unwrap();
+        let is = |s: &Snapshot| place(s, "web") == Some(place_now);
+        world.snapshot(is).await;
+    };
+    let coordinator = || Role::Coordinator {
+        mission: "cart".to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let deliver = async || {
+        let _by = common::run_by(pid);
+        let said = world
+            .client
+            .call::<MissionDeliver>(DeliverParams::default());
+        said.await.unwrap()
+    };
+    link(coordinator(), Place::Mission).await;
+    let said = deliver().await;
+    assert!(!said.ok && !said.message.contains("volee link"), "{said:?}");
+    std::fs::write(seat.folder.join("web.rs"), "1\n").unwrap();
+    git(&seat.folder, &["add", "."]);
+    git(&seat.folder, &["commit", "-qm", "web"]);
+    let said = deliver().await;
+    for way in [
+        "volee link web worker --mission cart",
+        "volee link web mission cart",
+    ] {
+        assert!(!said.ok && said.message.contains(way), "{said:?}");
+    }
+    {
+        let _by = common::run_by(pid);
+        let said = world.done("Right", &[], None).await;
+        assert!(said.ok, "{said:?}");
+    }
+    // The way out it was told.
+    let worker = Role::Worker {
+        mission: Some("cart".to_owned()),
+        lead: None,
+    };
+    link(worker, Place::Worker).await;
+    let said = deliver().await;
+    assert!(said.ok, "{said:?}");
+    link(coordinator(), Place::Mission).await;
+    let said = deliver().await;
+    assert!(!said.ok && !said.message.contains("volee link"), "{said:?}");
+}
+
+/// Whoever asks for something in a mission may leave at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_is_asked_in_a_mission_is_there_when_its_client_left() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    let socket = Paths::rooted(world.repo.parent().unwrap().join("volee")).socket;
+    let asked = ActParams {
+        mission: "cart".to_owned(),
+        what: ask("Fix the tax"),
+        by: None,
+        key: String::new(),
+    };
+    common::ask_and_leave::<MissionAct>(&socket, asked).await;
+    let there = |m: &MissionCard| m.actions.iter().any(|a| a.goal == "Fix the tax");
+    world.mission("cart", there).await;
+}
+
+/// Two links to one mission, left in the file: nobody can tell which came first, and the
+/// person ends it with the command they are told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_person_gets_out_of_two_coordinators_of_one_mission() {
+    let world = start().await;
+    world.lead("boss").await;
+    world.launched("cart", None, common::a_process()).await;
+    let pids = [common::a_process(), common::a_process()];
+    let coordinates = || Role::Coordinator {
+        mission: "cart".to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let path = found(world.repo.parent().unwrap(), "roles.json");
+    let mut file: RolesFile =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for (name, pid) in ["one", "two"].into_iter().zip(pids) {
+        world.list(name, &world.repo, AgentState::Idle, pid);
+        file.roles.push(RoleRecord {
+            session_id: name.to_owned(),
+            name: None,
+            role: coordinates(),
+            source: RoleSource::Linked,
+            at: i64::MAX,
+        });
+    }
+    std::fs::write(path, serde_json::to_string(&file).unwrap()).unwrap();
+    let both = |s: &Snapshot| {
+        let is = |id: &&str| place(s, id) == Some(Place::Mission);
+        ["one", "two"].iter().all(is)
+    };
+    world.snapshot(both).await;
+    let link = |session: &str, role: Role| LinkParams {
+        session: session.to_owned(),
+        role,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    {
+        let _by = common::run_by(pids[1]);
+        let said = world.act("cart", ask("Fix the tax")).await;
+        let way = "volee link one alone";
+        assert!(!said.ok && said.message.contains(way), "{said:?}");
+    }
+    let again = world.client.call::<RolesLink>(link("two", coordinates()));
+    let why = again.await.unwrap_err().to_string();
+    assert!(why.contains("volee link one alone"), "{why}");
+    let alone = world.client.call::<RolesLink>(link("one", Role::Alone));
+    alone.await.unwrap();
+    let _by = common::run_by(pids[1]);
+    let said = world.act("cart", ask("Fix the tax")).await;
+    assert!(said.ok, "{said:?}");
+}
+
+/// Where the session `id` stands, once it is listed.
+fn place(snapshot: &Snapshot, id: &str) -> Option<Place> {
+    let mut agents = snapshot.agents.iter();
+    agents.find(|a| a.session_id == id).map(|a| a.place)
 }
 
 /// Work nobody took, in a mission that is only that: setting it aside closes the

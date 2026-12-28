@@ -15,6 +15,7 @@ import os
 import time
 import re
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -143,12 +144,11 @@ def run(j):
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the sessions",
-            ui.lacks("you're set") and ui.sees(agent.name, "daemon ok"))
-    ui.keys("q")
-    j.require("q quits", ui.sees("volee-ended 0"))
+            ui.lacks("you're set") and C.joined(ui) and ui.sees(agent.name))
+    j.require("q quits", C.quits(ui))
 
     again = j.interface(cwd=box.path)
-    j.require("volee opens again", again.sees(agent.name, "daemon ok", timeout=30))
+    j.require("volee opens again", C.joined(again) and again.sees(agent.name, timeout=30))
     j.check("the setup does not open by itself a second time",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 

@@ -9,7 +9,7 @@ volee watches them all, shows who works for whom, and puts what needs you one
 key away.
 
 <figure class="tour">
-  <img src="images/tour/hero.gif" alt="volee demo: moving along the tree of agents, the All view, a filter, Messages">
+  <img src="images/tour/hero.gif" alt="volee demo: moving along the tree of agents, the list, a filter, Messages">
   <figcaption><code>volee demo</code>: the real interface on invented agents. Try it now, it touches nothing.</figcaption>
 </figure>
 

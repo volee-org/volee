@@ -227,11 +227,13 @@ pub(crate) async fn dispatch(
             let params = parse::<waits::WaitsSetAside>(params)?;
             respond(crate::waits::set_aside(shared, peer, params).await)
         }
-        other => Err(RpcError::new(
-            rpc::METHOD_NOT_FOUND,
-            format!("unknown method `{other}`"),
-        )),
+        other => Err(unknown(other)),
     }
+}
+
+/// The error for a method this daemon does not have.
+pub(crate) fn unknown(method: &str) -> RpcError {
+    RpcError::new(rpc::METHOD_NOT_FOUND, format!("unknown method `{method}`"))
 }
 
 /// Parses parameters; `null` counts as an empty object, so methods without

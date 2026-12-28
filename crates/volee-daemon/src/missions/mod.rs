@@ -31,7 +31,7 @@ pub(crate) use launched::{
 };
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
-pub(crate) use rights::{asker, may_lead};
+pub(crate) use rights::{asker, called, coordinators, led, linked_coordinator, may_lead, unlink};
 pub(crate) use under_way::{Launches, preparations, starts};
 pub(crate) use version::fix;
 
@@ -192,7 +192,7 @@ pub(crate) fn add(
 pub(crate) fn begin(record: &mut LaunchRecord, id: u32, launch: &str, by: Asker, at: i64) {
     if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
         action.state = Step::Next;
-        action.agent = Some(launch.to_owned());
+        (action.agent, action.named) = (Some(launch.to_owned()), None);
         (action.started_by, action.started_at) = (Some(by), Some(at));
         (action.reminded_at, action.silent_at, action.missed) = (None, None, None);
     }

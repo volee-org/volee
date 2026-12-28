@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · search-cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃  search-cart · Search inside the cart           asked by lead, 07:40  ┃
-│   ◆ lead             ○ │ ┃  mission/search-cart                                 shop-api → main  ┃
-│                        │ ┃                                                                       ┃
-│ ▾ MISSIONS ─────────── │ ┃  ▸ ● 1  Index the cart lines                    opus medium   20 min  ┃
-│   ◆ checkout-slow    ● │ ┃    ● 2  Draw the search box                     opus medium   18 min  ┃
-│   ◆ volee 0.25.1     ● │ ┃  n new action   esc back                                              ┃
-│   ◆ login-times      ○ │ ┃                          ▸◆ search-cart  ●                            ┃
-│▸  ◆ search-cart      ● │ ┃ ┌─────────────────────────────────┤                                   ┃
-│                        │ ┃ │ ╭─ box ───────────────────────────────────────────────────────────╮ ┃
-│                        │ ┃ │ │ ○ idle · 3 min                                                  │ ┃
-│                        │ ┃ │ │ shop-web                                                        │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃ └──────────────────────────────────┐                                  ┃
-│                        │ ┃   ╭─ index ─────────────────────────────────────────────────────────╮ ┃
-│                        │ ┃   │ ● working · 20 min                                              │ ┃
-│                        │ ┃   │ shop-api                                                        │ ┃
-│                        │ ┃   ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   search-cart                                           / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃  search-cart · Search inside the cart          asked by lead, 07:40  ┃
+│   ◆ lead               ○ │┃  mission/search-cart                                shop-api → main  ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃  ▸ ● 1  Index the cart lines                   opus medium   20 min  ┃
+│   ◆ checkout-slow      ● │┃    ● 2  Draw the search box                    opus medium   18 min  ┃
+│   ◆ volee 0.25.1       ● │┃  a add an action   esc back                                          ┃
+│   ◆ login-times 3 next ○ │┃                          ▸◆ search-cart  ●                           ┃
+│▸  ◆ search-cart        ● │┃ ┌─────────────────────────────────┤                                  ┃
+│                          │┃ │ ╭─ box ──────────────────────────────────────────────────────────╮ ┃
+│                          │┃ │ │ ○ idle · 3 min                                                 │ ┃
+│                          │┃ │ │ shop-web                                                       │ ┃
+│                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+╰─ ? keys ─────────────────╯┃ └──────────────────────────────────┐                                 ┃
+╭─ search-cart ────────────╮┃   ╭─ index ────────────────────────────────────────────────────────╮ ┃
+│ ● working                │┃   │ ● working · 20 min                                             │ ┃
+│ repo     shop-api        │┃   │ shop-api                                                       │ ┃
+│ mission  search-cart     │┃   ╰────────────────────────────────────────────────────────────────╯ ┃
+│ role     mission         │┃                                                                      ┃
+│ ctx      ?               │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰──────────────────────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

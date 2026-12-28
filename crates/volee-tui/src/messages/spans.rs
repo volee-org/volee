@@ -31,9 +31,13 @@ pub(crate) struct Line {
     /// On the right edge.
     pub(crate) right: Vec<Span>,
     pub(crate) ground: Option<Color>,
-    /// The portrait that starts on this line.
-    pub(crate) face: Option<crate::portrait::Crop>,
+    /// The line of a portrait that is on this one.
+    pub(crate) face: Option<(crate::portrait::Crop, u16)>,
     pub(crate) click: Option<Click>,
+    /// Which part of a request it is: all of them are read before an answer.
+    pub(crate) part: Option<usize>,
+    /// The answer it belongs to.
+    pub(crate) choice: Option<usize>,
 }
 
 impl Line {

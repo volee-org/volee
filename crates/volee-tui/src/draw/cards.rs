@@ -62,20 +62,25 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Level::Zoom => upright(app, buffer, inside, level),
     };
     let left = levels(app, buffer, area, level, out);
-    // A zoom hides nothing.
-    let hidden = if level == Level::Zoom {
-        0
-    } else {
-        app.hidden()
+    // What is not in this tree, in full then in fewer words: first who the
+    // filter shows elsewhere, else what is hidden. A zoom hides nothing.
+    let missing = match (level, tree::elsewhere(app), app.hidden()) {
+        (Level::Zoom, _, _) | (_, 0, 0) => None,
+        (_, 0, hidden) => Some((
+            format!(" {} hidden · . show ", app.hidden_words()),
+            format!(" {hidden} hidden · . show "),
+        )),
+        (_, more, _) => Some((
+            format!(" {more} more in another tree · v lists all "),
+            format!(" {more} more · v lists all "),
+        )),
     };
-    let brief = format!(" {hidden} hidden · . show ");
-    let brief_width = u16::try_from(brief.width()).unwrap_or(0);
-    let kept = if hidden > 0 { brief_width + 2 } else { 0 };
+    let kept = missing.as_ref().map_or(0, |(_, brief)| {
+        u16::try_from(brief.width()).unwrap_or(0) + 2
+    });
     let left = left + edges(buffer, area, left, kept, out);
     crate::demo::notes(app, buffer, inside);
-    if hidden > 0 {
-        let words = app.hidden_words();
-        let mut text = format!(" {words} hidden · . show ");
+    if let Some((mut text, brief)) = missing {
         if area.width <= u16::try_from(text.width()).unwrap_or(0) + 4 + left {
             text = brief;
         }
@@ -922,6 +927,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         }
     };
     line(&mut own, &state, fg(color(status)));
+    if let Some(card) = app.opinion_of(agent) {
+        let about = card.about.as_deref().unwrap_or("your opinion");
+        line(&mut own, &format!("◐ {about}"), fg(theme::YELLOW));
+    }
     let context = format!(
         "ctx {} {}",
         gauge(agent.context_percent, if big { 12 } else { 8 }),

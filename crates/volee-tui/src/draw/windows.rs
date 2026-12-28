@@ -457,15 +457,19 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  M  J  W      Messages, Journal, Worktrees: open, close",
             text,
         ),
         (
-            "  tab esc      next zone, rail   ← →  fold, tabs of Messages",
+            "  n  N         who waits for you: the next, the one before",
             text,
         ),
         (
-            "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
+            "  v tab ← →    tree or list; the rail, other part; fold, unfold",
+            text,
+        ),
+        (
+            "  + - 0  . /   tree: closer, whole, auto; show ended; filter",
             text,
         ),
         (
@@ -490,10 +494,24 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         (theme_line.as_str(), text),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("A PERMISSION OR A QUESTION", head),
-        ("  o            read the whole of it, answer it", text),
-        ("  y a n        allow once, always, deny", text),
         (
-            "  r t          deny with a reason, leave it to the terminal",
+            "  ↑↓ 1-9       in Messages: choose an answer; space ticks",
+            text,
+        ),
+        (
+            "  ↵  i         send what is chosen; answer in your own words",
+            text,
+        ),
+        (
+            "  u            take the last answer back, for 5 seconds",
+            text,
+        ),
+        (
+            "  ctrl-d -u    scroll what is long   h l  its questions",
+            text,
+        ),
+        (
+            "  e  x  c      an opinion: see it, set it aside; the context",
             text,
         ),
         ("FINISHED WORK", head),
@@ -514,18 +532,18 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  n  v  1      one more; a version: its number, its release",
+            "  a  V  1      one more; a version: its number, its release",
             text,
         ),
         (
-            "  f F  p       Worktrees: free its builds, all; its setup",
+            "  z Z  p       Worktrees: free its builds, all; its setup",
             text,
         ),
     ]
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
-    let note = "No key decides in the first half second.";
+    let note = "What just came takes no key for a moment.";
     listed(buffer, area, "keys", scroll, note, lines);
 }
 

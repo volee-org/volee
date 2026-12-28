@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ ╔═ remove 3 worktrees? ══════════════════════════════════════════════════════════════════════╗━━┓
-│ ▾║                                                                                            ║  ┃
-│  ║  Their branches stay. The daemon reads each one again before it removes it.                ║  ┃
-│  ║                                                                                            ║  ┃
-│ ▾║  GOES IF YOU SAY SO · volee did not note that it made it                                   ║  ┃
-│  ║    shop before-records                                                                     ║  ┃
-│  ║      held by pull request #9, merged into main                                             ║  ┃
-│  ║                                                                                            ║  ┃
-│ ▾║  GOES · 2                                                                                  ║  ┃
-│  ║    shop done                                                                               ║  ┃
-│  ║      merged into main                                                                      ║  ┃
-│  ║    shop last-year                                                                          ║  ┃
-│  ║      merged into main                                                                      ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  STAYS · 2                                                                                 ║  ┃
-│  ║    shop writing                                                                            ║  ┃
-│  ║      no proof that its work landed                                                         ║  ┃
-│  ║    shop lost                                                                               ║  ┃
-╰─ ║      uncommitted changes                                                                   ║━━┛
-╭─ ║                                                                                            ║ ─╮
-│ B║  y remove 3   ↑↓ scroll   esc cancel                                                       ║  │
-│  ║                                                                                            ║  │
-│ 1╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ L Link    o Open its card    / Filter                                                            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  CONFIRM   api-orders                                                              y yes   esc no
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
+║  ╔═ remove 3 worktrees? ══════════════════════════════════════════════════════════════════════╗  ║
+║  ║                                                                                            ║  ║
+║  ║  Their branches stay. The daemon reads each one again before it removes it.                ║  ║
+║  ║                                                                                            ║  ║
+║  ║  GOES IF YOU SAY SO · volee did not note that it made it                                   ║  ║
+║  ║    shop before-records                                                                     ║  ║
+║  ║      held by pull request #9, merged into main                                             ║  ║
+║  ║                                                                                            ║  ║
+║  ║  GOES · 2                                                                                  ║  ║
+║  ║    shop done                                                                               ║  ║
+║  ║      merged into main                                                                      ║  ║
+║  ║    shop last-year                                                                          ║  ║
+║  ║      merged into main                                                                      ║  ║
+║  ║                                                                                            ║  ║
+║  ║  STAYS · 2                                                                                 ║  ║
+║  ║    shop writing                                                                            ║  ║
+║  ║      no proof that its work landed                                                         ║  ║
+║  ║    shop lost                                                                               ║  ║
+║  ║      uncommitted changes                                                                   ║  ║
+║  ║                                                                                            ║  ║
+║  ║  y remove 3   ↑↓ scroll   esc cancel                                                       ║  ║
+║  ║                                                                                            ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ║
+║  against main                                                                                    ║
+║  can go: merged into main                                                                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ CONFIRM   y yes   esc no

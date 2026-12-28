@@ -11,6 +11,7 @@ Claude Code took the timeout volee writes (a day) and did not cut it at an hour.
 import os
 import time
 
+import common as C
 import journey as J
 from sound import DIALOG
 
@@ -42,11 +43,11 @@ def run(j):
     j.check("the hook of a question is written with a day", "86400" in settings)
     agent = j.agent("long", ASK)
     ui = j.interface()
-    j.require("the question shows in the panel", ui.card("Which tree?", "Pine"))
+    j.require("the question shows in Messages", C.request(ui, "Which tree?", "2 Pine"), ui.screen())
     call = lambda: next(iter(agent.tool_calls("AskUserQuestion")), {})
     began = time.time()
     until = began + MINUTES * 60
-    held = lambda: ui.sees("Which tree?", "answer here", timeout=5)
+    held = lambda: ui.sees("Which tree?", "2 Pine", "its terminal asks too", timeout=5)
     while time.time() < until and call().get("result") is None and held():
         time.sleep(min(60, max(1, until - time.time())))
     waited = (time.time() - began) / 60
@@ -55,12 +56,11 @@ def run(j):
         let_go(j, agent, ui, call, waited)
         return
     j.check("and its dialog is still open", agent.pane.sees("Which tree?", DIALOG))
-    ui.keys("o")
-    j.require("o opens it", ui.sees("Oak", "Pine", "Other answer"))
-    ui.keys("2", "Enter")
+    j.require("the second answer is chosen, then sent", C.answer(ui, "2"), ui.screen())
     j.check("the answer is the result of the tool, Pine",
             j.wait(lambda: "Pine" in str(call().get("result")), 40), call())
     j.check("and no message was written to the agent", len(agent.prompts()) == 1, agent.prompts())
+    C.back(ui)
     ui.keys("q")
 
 

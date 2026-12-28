@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees           rex
-▌ For you  nothing waits for you, 1 to read     Between agents
-
-▌ ✓ How long does a login last?                                           6 min
-  ▸ Settled in the last day · 0
-────────────────────────────────────────────────────────────────────────────────
-     ->     login-times
-     LT     mission · shop-web
-            ✓ finished · 6 min
-
-  How long does a login last?
-
-  And then?
-
-   1   Read the result
-       → It opens here.
-
-   i   Write to it
-
-
-
-
-
-  MESSAGES     1 choose   i write   ↵ view   l between agents   ␣ menu   ? help
+ VOLEE   ✓ 1 to read
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  1 to read     Between agents                 tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ✓ login-times                                                              ║
+║                                                                              ║
+║     ->     login-times · mission · shop-web                                  ║
+║     LT     ✓ has finished · 6 min                                            ║
+║                                                                              ║
+║                                                                              ║
+║  How long does a login last?                                                 ║
+║                                                                              ║
+║     1 Read the result                                                        ║
+║       It opens here.                                                         ║
+║                                                                              ║
+║     i write to it                                                            ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║  This just came: read it first.                                              ║
+╚═ 1 choose   i write   o its conversation   tab between agents ═══════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

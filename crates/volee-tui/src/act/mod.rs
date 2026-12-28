@@ -7,13 +7,15 @@ mod again;
 pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
+mod journal;
+pub(crate) mod lists;
 pub(crate) mod over;
 pub(crate) mod trees;
 
 #[cfg(test)]
 pub(crate) mod tests;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -26,8 +28,9 @@ use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 pub(crate) use again::Named;
 
-use crate::app::{App, Effect, Overlay, Report, Status, View};
+use crate::app::{App, Effect, Overlay, Report, Status};
 use crate::can::Do;
+use crate::drawer::Drawer;
 use crate::end::Target;
 
 /// How often the open work is read again while its agent moves.
@@ -36,8 +39,21 @@ const WORK_PACE_MS: i64 = 5_000;
 /// No key decides anything this long after a request appears or changes
 /// under the cursor: it was meant for what was there before.
 pub(crate) const GUARD_MS: i64 = 500;
+/// In Worktrees: removes the builds of the one under the cursor.
+const BUILDS: char = 'z';
+/// The same, of all those no agent is in.
+const ALL_BUILDS: char = 'Z';
+
+/// Whether `c` is a key of Worktrees that acts on one of them or on all.
+fn is_tree_key(c: char) -> bool {
+    matches!(
+        c,
+        'd' | 'c' | 's' | 'C' | 'e' | 'E' | 'p' | BUILDS | ALL_BUILDS
+    )
+}
+
 /// How often typing an answer asks for more time.
-const EXTEND_EVERY_MS: i64 = 30_000;
+pub(crate) const EXTEND_EVERY_MS: i64 = 30_000;
 
 /// A request of the daemon, answered later by a [`Reply`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +62,10 @@ pub enum Call {
     Decide(String, Decision),
     /// More time for a question.
     Extend(String),
+    /// What the person thinks, for the agent that asked and went on.
+    Opinion(volee_proto::questions::FeedbackAnswer),
+    /// No opinion will come: the agent is told nothing.
+    OpinionAside(i64),
     /// An agent's finished work.
     Work(String),
     /// The same read, asked by `m`: the merge confirmation is built from its
@@ -192,15 +212,19 @@ pub enum Open {
 pub(crate) enum Mode {
     #[default]
     None,
-    /// The whole of a permission or a question.
-    Request(String),
+    /// The word that filters the Journal or Worktrees is typed; `was` is the
+    /// one `esc` gives back.
+    Find { was: String },
+    /// A line of one of the two, in full.
+    Entry(lists::Entry),
+    /// The person writes an answer in their own words, to the request in front
+    /// of them; the words are with what they chose for it.
+    Words(String),
     /// The whole of a message between agents, as read, and when it left.
     Message {
         message: Box<volee_proto::between::AgentMessage>,
         when: String,
     },
-    /// The reason of a denial.
-    Reason { id: String, text: String },
     /// What was being written about went away. The text stays, for the person
     /// to copy or to read again, and goes nowhere; only `esc` closes.
     Gone {
@@ -285,24 +309,10 @@ pub(crate) enum Mode {
     },
 }
 
-/// The answers being given to a question.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Form {
-    pub(crate) id: String,
-    pub(crate) step: usize,
-    pub(crate) cursor: usize,
-    pub(crate) ticked: BTreeSet<usize>,
-    pub(crate) answers: BTreeMap<String, String>,
-    /// The line of "Other answer" while it is typed.
-    pub(crate) typing: Option<String>,
-    pub(crate) extended_at: i64,
-}
-
 /// What the keys acted on, put aside while something else takes them.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Kept {
     mode: Mode,
-    form: Option<Form>,
     scroll: u16,
     cursor: usize,
 }
@@ -324,7 +334,6 @@ impl Act {
     pub(crate) fn put_aside(&mut self) -> Kept {
         Kept {
             mode: std::mem::take(&mut self.mode),
-            form: self.form.take(),
             scroll: std::mem::take(&mut self.scroll),
             cursor: std::mem::take(&mut self.cursor),
         }
@@ -333,7 +342,6 @@ impl Act {
     /// Gives it back.
     pub(crate) fn take_back(&mut self, kept: Kept) {
         self.mode = kept.mode;
-        self.form = kept.form;
         self.scroll = kept.scroll;
         self.cursor = kept.cursor;
     }
@@ -345,11 +353,8 @@ impl Act {
 #[allow(clippy::struct_excessive_bools)]
 pub struct Act {
     pub(crate) mode: Mode,
-    pub(crate) form: Option<Form>,
     /// What a key answers, a request or a line without one, and since when.
     pub(crate) armed: Option<(String, i64)>,
-    /// The request whose whole text is on screen, as last drawn.
-    pub(crate) whole: Option<String>,
     /// Editors and diff tool.
     pub(crate) settings: Settings,
     /// The diff opened last, offered first.
@@ -407,7 +412,9 @@ pub struct Act {
     removed: Option<PathBuf>,
     /// The line of Messages the selection was on, and its place.
     line: Option<(String, usize)>,
-    /// The row of the journal or of the worktrees, the file of the work.
+    /// Where the person is in the Journal and in Worktrees.
+    pub(crate) lists: lists::Lists,
+    /// The file of the work.
     pub(crate) cursor: usize,
     /// How far a long text is scrolled.
     pub(crate) scroll: u16,
@@ -454,18 +461,17 @@ pub(crate) fn asked(card: &DecisionCard) -> Vec<Asked> {
 }
 
 impl App {
-    /// The held request the keys act on: the open card's, else the
-    /// selection's.
+    /// The held request the keys act on: the one in front of the person, else
+    /// the selection's.
     pub(crate) fn request(&self) -> Option<&DecisionCard> {
-        match &self.act.mode {
-            Mode::Request(id) | Mode::Reason { id, .. } => {
-                let late = self.snapshot.lapsed.iter().map(|late| &late.card);
-                let mut cards = self.snapshot.decisions.iter().chain(late);
-                cards.find(|d| &d.id == id)
-            }
-            _ if self.on_the_inbox() => self.inbox_card(self.selected.as_deref()?),
-            _ => self.decision(self.selected.as_deref()?),
-        }
+        let id = match &self.act.mode {
+            Mode::Words(id) => id.clone(),
+            _ if self.answers_here() => self.inbox_item()?.card?,
+            _ => return self.decision(self.selected.as_deref()?),
+        };
+        let late = self.snapshot.lapsed.iter().map(|late| &late.card);
+        let mut cards = self.snapshot.decisions.iter().chain(late);
+        cards.find(|card| card.id == id)
     }
 
     /// Held requests and questions of no listed agent (`ask_human`).
@@ -510,20 +516,20 @@ impl App {
         }
     }
 
-    /// What a key would answer now: the request, or the line of « For you » that
-    /// has none.
+    /// What a key would answer now: the page in front of the person, or the
+    /// request of the selection.
     fn subject(&self) -> Option<String> {
         // Nothing, under a conversation: what came there meanwhile was not seen.
         if self.live.is_some() && self.asks.is_none() {
             return None;
         }
-        if self.act.mode == Mode::None && self.on_the_inbox() {
-            return self.inbox_item().map(|item| item.subject());
+        if self.answers_here() {
+            return self.page_here();
         }
         self.request().map(|card| card.id.clone())
     }
 
-    /// Starts the 500 ms again when what is under the cursor is another one.
+    /// Starts the delay of a key again when what is under the cursor is another one.
     /// Called after every key, click and snapshot.
     pub(crate) fn arm(&mut self) {
         self.follow_lines();
@@ -539,10 +545,11 @@ impl App {
     /// When the selected line of Messages leaves the list (merged, answered,
     /// read), the line that took its place is selected.
     pub(crate) fn follow_lines(&mut self) {
-        if self.view != View::Messages || self.talk.on || !matches!(self.act.mode, Mode::None) {
+        let on = self.on_the_inbox() && matches!(self.act.mode, Mode::None);
+        if !on || self.flown().is_some() {
             return;
         }
-        let ids = self.messages();
+        let ids = self.requests();
         if let Some((id, at)) = &self.act.line
             && self.selected.as_ref() == Some(id)
             && !ids.contains(id)
@@ -566,8 +573,9 @@ impl App {
         Some(Effect::Call(Call::Worktrees))
     }
 
-    pub(crate) fn armed(&self, id: &str) -> bool {
-        matches!(&self.act.armed, Some((armed, since)) if armed == id && self.now - since >= GUARD_MS)
+    /// Whether `page` has been under the keys for `ms`.
+    pub(crate) fn armed_for(&self, page: &str, ms: i64) -> bool {
+        matches!(&self.act.armed, Some((armed, since)) if armed == page && self.now - since >= ms)
     }
 
     pub(crate) fn told(&mut self, title: &str, line: &str) {
@@ -587,43 +595,13 @@ impl App {
 
     pub(crate) fn close(&mut self) {
         self.act.mode = Mode::None;
-        self.act.form = None;
         self.act.scroll = 0;
         self.act.cursor = 0;
     }
 
-    /// What a new snapshot changes: cards that are gone close.
+    /// What a new snapshot changes: the requests that are gone take no answer.
     pub(crate) fn settle(&mut self) {
-        let gone = match &self.act.mode {
-            Mode::Request(id) | Mode::Reason { id, .. }
-                if self.request().is_none_or(|card| &card.id != id) =>
-            {
-                Some(id.clone())
-            }
-            _ => None,
-        };
-        if let Some(id) = gone {
-            let written = self.typed().map(std::mem::take);
-            self.close();
-            let how = self
-                .snapshot
-                .settled
-                .iter()
-                .rev()
-                .find(|settled| settled.id == id)
-                .map_or(
-                    "answered in the terminal, or its hold ran out and the terminal asks now",
-                    |settled| settled.how.as_str(),
-                )
-                .to_owned();
-            let words = format!("This request is gone: it was {how}.");
-            let over_a_view = self.ask_is_gone(&how);
-            if let Some(text) = written.filter(|text| !text.is_empty()) {
-                self.keep_text("gone", vec![words], text);
-            } else if !over_a_view {
-                self.told("gone", &words);
-            }
-        }
+        self.settle_picks();
         self.arm();
     }
 
@@ -651,14 +629,20 @@ impl App {
         let selected = self.selected.clone()?;
         // An agent can ask twice, and what was just answered on « For you » is
         // still held for a moment.
-        let card = if self.on_the_inbox() {
+        let inbox = self.on_the_inbox();
+        let card = if inbox {
             self.inbox_card(&selected)
         } else {
             self.decision(&selected)
         };
         if let Some(id) = card.map(|card| card.id.clone()) {
-            self.open_card(&id);
-            return Some(None);
+            if self.open_prepare_card(&id) {
+                return Some(None);
+            }
+            if !inbox {
+                // It is read and answered in Messages.
+                return Some(self.go_to(&selected));
+            }
         }
         if self.open_preparation(&selected) || self.open_action() || self.open_newest_result() {
             return Some(None);
@@ -668,24 +652,6 @@ impl App {
             return None;
         }
         Some(Some(self.open_work(selected)))
-    }
-
-    /// Opens the held request `id`, whole.
-    pub(crate) fn open_card(&mut self, id: &str) {
-        if self.open_prepare_card(id) {
-            return;
-        }
-        let Some(kind) = self.cards().find(|c| c.id == id).map(|c| c.kind) else {
-            return;
-        };
-        self.close();
-        if kind == DecisionKind::Question {
-            self.act.form = Some(Form {
-                id: id.to_owned(),
-                ..Form::default()
-            });
-        }
-        self.act.mode = Mode::Request(id.to_owned());
     }
 
     fn open_work(&mut self, session: String) -> Effect {
@@ -703,226 +669,17 @@ impl App {
         Effect::Call(Call::Work(session))
     }
 
-    /// Answers the request `id`: at once, but on « For you », where an answer
-    /// can be taken back for a moment.
-    pub(crate) fn decide(&mut self, id: String, decision: Decision) -> Option<Effect> {
-        let inbox = self.on_the_inbox();
-        self.close();
-        if inbox {
-            return self.give(id, decision);
-        }
-        Some(Effect::Call(Call::Decide(id, decision)))
-    }
-
-    /// `y`, `a`, `n`, `r`, `t` on a permission.
-    fn permission_key(&mut self, c: char) -> Option<Effect> {
-        let what = match c {
-            'y' => Do::Allow,
-            'a' => Do::AllowAlways,
-            't' => Do::Terminal,
-            _ => Do::Deny,
-        };
-        if let Err(why) = self.can_press(what) {
-            self.say(why);
-            return None;
-        }
-        let card = self.request()?.clone();
-        if !self.armed(&card.id) {
-            self.dropped("key");
-            return None;
-        }
-        if self.act.whole.as_deref() != Some(&card.id) {
-            // Nobody approves what they cannot read.
-            self.close();
-            self.act.mode = Mode::Request(card.id);
-            return None;
-        }
-        match c {
-            'y' => self.decide(card.id, Decision::Allow { suggestion: None }),
-            'a' => {
-                let suggestion = Some(card.suggestions.first()?.index);
-                self.decide(card.id, Decision::Allow { suggestion })
-            }
-            'n' => self.decide(card.id, Decision::Deny { message: None }),
-            'r' => {
-                self.close();
-                self.act.mode = Mode::Reason {
-                    text: self.take_words(&card.id),
-                    id: card.id,
-                };
-                None
-            }
-            't' => self.decide(card.id, Decision::Terminal),
-            _ => None,
-        }
-    }
-
-    /// `r` on a permission: when it opens no line for the reason, the reason is
-    /// typed all the same, and answers nothing.
-    fn reason_key(&mut self) -> Option<Effect> {
-        let effect = self.permission_key('r');
-        self.hold_unless_it_writes();
-        effect
-    }
-
-    /// The keys of an open question.
-    fn question_key(&mut self, code: KeyCode) -> Option<Effect> {
-        let card = self.request()?.clone();
-        let questions = asked(&card);
-        let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
-        let question = questions.get(form.step)?;
-        // The options, then "Other answer".
-        let last = question.options.len();
-        match code {
-            KeyCode::Up | KeyCode::Char('k') => form.cursor = form.cursor.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(last),
-            KeyCode::Char(c @ '1'..='9') => {
-                let at = usize::from(c as u8 - b'1');
-                if at <= last {
-                    form.cursor = at;
-                    if question.multi && at < last && !form.ticked.remove(&at) {
-                        form.ticked.insert(at);
-                    }
-                }
-            }
-            KeyCode::Char(' ') if question.multi && form.cursor < last => {
-                if !form.ticked.remove(&form.cursor) {
-                    form.ticked.insert(form.cursor);
-                }
-            }
-            KeyCode::Char('x') => {
-                let since = self.may_set_aside(self.agent(&card.session_id)?)?;
-                if !self.armed(&card.id) {
-                    self.dropped("key");
-                    return None;
-                }
-                self.act.mode = Mode::None;
-                return Some(Effect::Call(Call::NotWaiting(card.session_id, since)));
-            }
-            KeyCode::Char('t') if card.expires_at > 0 => {
-                if !self.armed(&card.id) {
-                    return None;
-                }
-                return self.decide(card.id, Decision::Terminal);
-            }
-            KeyCode::Char('i') if !self.on_its_own() => {
-                self.drop_the_word(code.into());
-                return None;
-            }
-            KeyCode::Char('i') => {
-                if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
-                    self.dropped("key");
-                    self.hold_what_follows();
-                    return None;
-                }
-                return self.answer_in_words();
-            }
-            KeyCode::Enter => {
-                // Nobody answers what was not on screen.
-                if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
-                    self.dropped("key");
-                    if form.cursor == last {
-                        self.hold_the_sentence();
-                    }
-                    return None;
-                }
-                if form.cursor == last {
-                    return self.answer_in_words();
-                }
-                let answer = if question.multi {
-                    form.ticked
-                        .iter()
-                        .filter_map(|at| question.options.get(*at))
-                        .map(|(label, _)| label.clone())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                } else {
-                    question.options.get(form.cursor)?.0.clone()
-                };
-                if answer.is_empty() {
-                    return None;
-                }
-                return self.answered(&card, &questions, form, answer);
-            }
-            _ => {}
-        }
-        self.act.form = Some(form);
-        None
-    }
-
-    /// Opens the field of "Other answer", under the question that is open.
-    fn answer_in_words(&mut self) -> Option<Effect> {
-        let card = self.request()?.clone();
-        let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
-        form.cursor = asked(&card).get(form.step)?.options.len();
-        form.typing = Some(self.typed_before(&card.id, form.step));
-        form.extended_at = self.now;
-        self.act.form = Some(form);
-        (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)))
-    }
-
-    /// Opens the field for the person's own words on the request just opened:
-    /// the reason of a refusal, or an answer. Why not, when it takes none.
-    pub(crate) fn words_for_it(&mut self) -> Result<Option<Effect>, String> {
-        // What prepares a project takes no words: its window is there instead.
-        let Mode::Request(id) = &self.act.mode else {
-            return Err(String::new());
-        };
-        let id = id.clone();
-        if matches!(self.connection, crate::app::Connection::Offline(_)) {
-            return Err(crate::can::UNREACHABLE.to_owned());
-        }
-        if self.request().map(|card| card.kind) == Some(DecisionKind::Question) {
-            return Ok(self.answer_in_words());
-        }
-        self.can_press(Do::Deny)?;
-        self.act.mode = Mode::Reason {
-            id,
-            text: String::new(),
-        };
-        Ok(None)
-    }
-
-    /// Takes the answer of the current step, sends when it was the last.
-    pub(crate) fn answered(
-        &mut self,
-        card: &DecisionCard,
-        questions: &[Asked],
-        mut form: Form,
-        answer: String,
-    ) -> Option<Effect> {
-        form.answers
-            .insert(questions.get(form.step)?.question.clone(), answer);
-        if form.step + 1 < questions.len() {
-            form.step += 1;
-            form.cursor = 0;
-            form.ticked.clear();
-            form.typing = None;
-            self.act.form = Some(form);
-            // Another question under the same request: it is read first, from
-            // its top, like one that just came.
-            self.act.armed = Some((card.id.clone(), self.now));
-            self.act.whole = None;
-            self.act.scroll = 0;
-            self.inbox.scroll = 0;
-            return None;
-        }
-        let answers = form.answers;
-        self.decide(card.id.clone(), Decision::Answer { answers })
-    }
-
     /// A key while a line of text is typed: an answer, a reason, a fix.
     fn text_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
         let text_mode = matches!(
             self.act.mode,
-            Mode::Reason { .. }
+            Mode::Words(_)
                 | Mode::Fix { .. }
                 | Mode::Write { .. }
                 | Mode::CloseMission { .. }
                 | Mode::Gone { .. }
         );
-        if !typing && !text_mode {
+        if !text_mode {
             return None;
         }
         if let Some(done) = self.write_key(key) {
@@ -931,15 +688,7 @@ impl App {
         let clear = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('u');
         match key.code {
             KeyCode::Esc => {
-                if self.reply_typed().is_some() {
-                    // Typed under the request itself, which is there again.
-                    self.close();
-                    return Some(None);
-                }
-                match &mut self.act.form {
-                    Some(form) if typing => form.typing = None,
-                    _ => self.back_from_text(),
-                }
+                self.back_from_text();
                 return Some(None);
             }
             KeyCode::Enter => return Some(self.send_text()),
@@ -965,45 +714,32 @@ impl App {
             KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => text.push(c),
             _ => {}
         }
-        Some(self.keep_waiting())
+        Some(self.wait_for_the_words())
     }
 
     fn typed(&mut self) -> Option<&mut String> {
+        if let Mode::Words(id) = &self.act.mode {
+            let id = id.clone();
+            return self.words_of(&id);
+        }
         match &mut self.act.mode {
-            Mode::Reason { text, .. }
-            | Mode::Fix { text, .. }
-            | Mode::CloseMission { text, .. }
-            | Mode::Gone { text, .. } => Some(text),
+            Mode::Fix { text, .. } | Mode::CloseMission { text, .. } | Mode::Gone { text, .. } => {
+                Some(text)
+            }
             Mode::Ask(ask) => Some(&mut ask.text),
             Mode::Write { session, .. } => Some(self.drafts.text_mut(session)),
             Mode::Prepare(window) => match window {
                 crate::prepare::Window::Project(p) if p.typing => Some(&mut p.commands),
                 _ => None,
             },
-            _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
+            _ => None,
         }
-    }
-
-    /// While the person types an answer, the hold is extended.
-    fn keep_waiting(&mut self) -> Option<Effect> {
-        let card = self.request()?;
-        if card.kind != DecisionKind::Question || card.expires_at == 0 {
-            return None;
-        }
-        let id = card.id.clone();
-        let now = self.now;
-        let form = self.act.form.as_mut()?;
-        (now - form.extended_at >= EXTEND_EVERY_MS).then(|| {
-            form.extended_at = now;
-            Effect::Call(Call::Extend(id))
-        })
     }
 
     fn back_from_text(&mut self) {
         match self.act.mode.clone() {
-            Mode::Reason { id, text } => {
-                self.keep_words(&id, &text);
-                self.act.mode = Mode::Request(id);
+            Mode::Words(_) => {
+                self.leave_the_field();
                 self.arm();
             }
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
@@ -1018,41 +754,18 @@ impl App {
         }
     }
 
-    /// Notes a text on its way. The texts written for one request (a question
-    /// with several parts) are one.
+    /// Notes a text on its way.
     fn sent(&mut self, title: &'static str, about: &str, text: &str) {
-        let same = |sent: &&mut Sent| title == "decision" && sent.about == about;
-        if let Some(sent) = self.act.sent.iter_mut().find(same) {
-            sent.text = format!("{}\n{text}", sent.text);
-        } else {
-            self.act.sent.push(Sent {
-                title,
-                about: about.to_owned(),
-                text: text.to_owned(),
-            });
-        }
-    }
-
-    /// Takes back the text written for the request `id`, which did not leave:
-    /// left there, it would be joined to the next one.
-    pub(crate) fn unsent_text(&mut self, id: &str) -> Option<String> {
-        let mut sent = self.act.sent.iter();
-        let at = sent.position(|sent| sent.title == "decision" && sent.about == id)?;
-        Some(self.act.sent.remove(at).text)
+        self.act.sent.push(Sent {
+            title,
+            about: about.to_owned(),
+            text: text.to_owned(),
+        });
     }
 
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
-            Mode::Reason { id, text } => {
-                if self.read_first(&id, &text) {
-                    return None;
-                }
-                let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
-                if let Some(text) = &message {
-                    self.sent("decision", &id, text);
-                }
-                self.decide(id, Decision::Deny { message })
-            }
+            Mode::Words(_) => self.send_words(),
             Mode::Fix { session, text } => {
                 if text.trim().is_empty() {
                     return None;
@@ -1087,32 +800,7 @@ impl App {
                 self.sent("close", &name, &text);
                 Some(Effect::Close(Box::new(plan), text))
             }
-            Mode::Gone { .. } => None,
-            _ => {
-                let card = self.request()?.clone();
-                let mut form = self.act.form.clone()?;
-                let typed = form.typing.take()?.trim().to_owned();
-                if typed.is_empty() {
-                    return None;
-                }
-                let questions = asked(&card);
-                let question = questions.get(form.step)?;
-                // Ticked options of a multiple choice go with the text.
-                let answer = form
-                    .ticked
-                    .iter()
-                    .filter_map(|at| question.options.get(*at))
-                    .map(|(label, _)| label.clone())
-                    .chain(std::iter::once(typed))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                if form.answers.is_empty() {
-                    // The first part: what an attempt given up left is not it.
-                    self.unsent_text(&card.id);
-                }
-                self.sent("decision", &card.id, &answer);
-                self.answered(&card, &questions, form, answer)
-            }
+            _ => None,
         }
     }
 
@@ -1130,7 +818,7 @@ impl App {
         }
         let clean: String = pasted.replace("\r\n", "\n").replace('\r', "\n");
         if self.filtering {
-            self.filter.push_str(clean.trim_end_matches('\n'));
+            self.sift_text(clean.trim_end_matches('\n'));
             return None;
         }
         // The setup has no field to type in.
@@ -1148,8 +836,13 @@ impl App {
         if self.overlay.is_some() {
             return None;
         }
+        if matches!(self.act.mode, Mode::Find { .. }) {
+            let line = clean.trim_end_matches('\n').replace('\n', " ");
+            self.list_word_mut()?.push_str(&line);
+            return None;
+        }
         self.typed()?.push_str(&clean);
-        let effect = self.keep_waiting();
+        let effect = self.wait_for_the_words();
         self.played(effect)
     }
 
@@ -1190,8 +883,8 @@ impl App {
             's' => Do::RowAside,
             'C' => Do::RowsRemove,
             'p' => Do::RowPrepare,
-            'f' => Do::RowClean,
-            'F' => Do::RowsClean,
+            BUILDS => Do::RowClean,
+            ALL_BUILDS => Do::RowsClean,
             _ => Do::RowEdit,
         };
         if let Err(why) = self.can_press(what) {
@@ -1208,13 +901,13 @@ impl App {
             self.ask_tidy_all();
             return None;
         }
-        if c == 'F' {
+        if c == ALL_BUILDS {
             self.ask_clean(None);
             return None;
         }
         let row = self.worktree()?.clone();
         match c {
-            'f' => {
+            BUILDS => {
                 self.ask_clean(Some(&row.path));
                 None
             }
@@ -1418,7 +1111,7 @@ impl App {
     }
 
     /// Opens an editor, asking which one when there are several.
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         session_id: Option<String>,
         dir: Option<PathBuf>,
@@ -1537,15 +1230,24 @@ impl App {
     /// A letter that acts on the agent in front: it does it, or says why it
     /// cannot. `None` for any other key.
     fn agent_key(&mut self, c: char) -> Option<Option<Effect>> {
-        // `r` denies with a reason where a permission waits, and reviews
-        // finished work elsewhere.
+        // These answered a permission before 0.30, and `r` reviews finished
+        // work elsewhere.
         let permission = self
             .request()
             .is_some_and(|card| card.kind == DecisionKind::Permission)
             && self.mode_work().is_none();
+        if permission && matches!(c, 'y' | 'a' | 't' | 'r') {
+            // Nobody answers what they have not read whole (ADR 0071).
+            self.say(
+                "Nothing is answered from here: M opens the request, to read it first.".into(),
+            );
+            if c == 'r' {
+                self.hold_the_sentence();
+            }
+            return Some(None);
+        }
         let what = match c {
-            'y' | 'a' | 'n' | 't' => return Some(self.permission_key(c)),
-            'r' if permission => return Some(self.reason_key()),
+            'y' | 'a' | 't' => Do::Answer,
             'd' => Do::Diff,
             'r' => Do::Review,
             'f' => Do::Fix,
@@ -1560,15 +1262,6 @@ impl App {
             Ok(()) if what == Do::Write => {
                 self.open_write();
                 self.hold_unless_it_writes();
-                None
-            }
-            // As its digit: the key may be meant for the line that was there.
-            Ok(())
-                if what == Do::NotWaiting
-                    && self.on_the_inbox()
-                    && !self.subject().is_some_and(|id| self.armed(&id)) =>
-            {
-                self.dropped("key");
                 None
             }
             Ok(()) if what == Do::NotWaiting => {
@@ -1598,6 +1291,7 @@ impl App {
     pub(crate) fn act_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
         if let Some(done) = self
             .ask_key(key)
+            .or_else(|| self.list_key(key))
             .or_else(|| self.text_key(key))
             .or_else(|| self.prepare_key(key))
             .or_else(|| self.conversation_key(key))
@@ -1627,6 +1321,12 @@ impl App {
             self.say(crate::can::UNREACHABLE.to_owned());
             return Some(None);
         }
+        let asks_again = matches!(&self.act.mode, Mode::Again { ask, .. } if !ask.is_empty());
+        if code == KeyCode::Char('n') && (confirming || asks_again) {
+            // It meant no before 0.30: the window stays, and says what does.
+            self.say("n answers nothing here: y confirms, esc cancels.".to_owned());
+            return Some(None);
+        }
         // Windows of this module take every key.
         match self.act.mode.clone() {
             Mode::Merge { session, tip, base } => {
@@ -1635,7 +1335,7 @@ impl App {
                     self.act.busy = Some("working… merging");
                     return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::Work(session);
                 }
                 return Some(None);
@@ -1664,7 +1364,7 @@ impl App {
                         self.act.mode = Mode::None;
                         return Some(self.tidy_all(go));
                     }
-                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    KeyCode::Esc | KeyCode::Char('q') => self.act.mode = Mode::None,
                     KeyCode::Up | KeyCode::Char('k') => {
                         self.act.scroll = self.act.scroll.saturating_sub(1);
                     }
@@ -1683,7 +1383,7 @@ impl App {
                         self.act.mode = Mode::None;
                         return Some(self.clean_all(these));
                     }
-                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    KeyCode::Esc | KeyCode::Char('q') => self.act.mode = Mode::None,
                     code => {
                         self.scrolled(code);
                     }
@@ -1700,7 +1400,7 @@ impl App {
                     self.act.removing = Some(path.clone());
                     return Some(Some(Effect::Call(Call::Tidy(repo, path, agreed.is_some()))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::None;
                 }
                 return Some(None);
@@ -1717,7 +1417,7 @@ impl App {
                     };
                     return Some(Some(Effect::Call(Call::Aside(asked))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::None;
                 }
                 return Some(None);
@@ -1728,7 +1428,7 @@ impl App {
                     self.act.mode = after;
                     return Some(Some(Effect::Call(Call::Ignore(path))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = after;
                 }
                 return Some(None);
@@ -1798,7 +1498,7 @@ impl App {
                 if code == KeyCode::Char('y') {
                     self.dropped("key");
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::None;
                 }
                 return Some(None);
@@ -1817,71 +1517,16 @@ impl App {
                 }
                 return Some(None);
             }
-            Mode::Request(_) => {
-                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
-                    self.close();
-                    return Some(None);
-                }
-                if code == KeyCode::Char('?') {
-                    return None;
-                }
-                let question = self
-                    .request()
-                    .is_some_and(|c| c.kind == DecisionKind::Question);
-                if offline {
-                    self.say(crate::can::UNREACHABLE.to_owned());
-                    // The keys that words may follow, for the answer or for the
-                    // agent.
-                    if matches!(code, KeyCode::Enter | KeyCode::Char('i' | 'r')) {
-                        self.hold_the_sentence();
-                    }
-                    return Some(None);
-                }
-                if question {
-                    return Some(self.question_key(code));
-                }
-                return Some(match code {
-                    KeyCode::Up | KeyCode::Char('k') => {
-                        self.act.scroll = self.act.scroll.saturating_sub(1);
-                        None
-                    }
-                    KeyCode::Down | KeyCode::Char('j') => {
-                        self.act.scroll = self.act.scroll.saturating_add(1);
-                        None
-                    }
-                    KeyCode::Char('r') => self.reason_key(),
-                    KeyCode::Char(c @ ('y' | 'a' | 'n' | 't')) => self.permission_key(c),
-                    KeyCode::Enter => {
-                        let session = self.request().map(|c| c.session_id.clone());
-                        // It can still be answered when nothing opens.
-                        if !self.text_in_the_way() {
-                            self.close();
-                        }
-                        session.and_then(|session| {
-                            self.view_agent(session, crate::live::ViewMode::Normal)
-                        })
-                    }
-                    KeyCode::Char('i') => {
-                        let session = self.request().map(|c| c.session_id.clone());
-                        if self.on_its_own() && !self.text_in_the_way() {
-                            self.close();
-                        }
-                        session.and_then(|session| self.write_to(session))
-                    }
-                    KeyCode::Char('p') => {
-                        // The card stays open when there is only a reason to say.
-                        if self.there().is_some() {
-                            self.close();
-                        }
-                        self.go_there()
-                    }
-                    _ => None,
-                });
-            }
             Mode::Work(session) => match code {
-                KeyCode::Esc => {
+                KeyCode::Esc | KeyCode::Char('q') => {
                     self.close();
+                    self.closed_by_a_key();
                     return Some(None);
+                }
+                // They act on what this work hides.
+                KeyCode::Char('v' | '/') => {
+                    self.close();
+                    return None;
                 }
                 KeyCode::Up | KeyCode::Char('k') => {
                     if self.act.cursor == 0 {
@@ -1905,23 +1550,22 @@ impl App {
                 }
                 KeyCode::Char('i') => return Some(self.write_to(session)),
                 KeyCode::Char(c) => {
-                    if matches!(c, 'y' | 'a' | 'n' | 't') {
-                        self.say("Nothing is decided here: esc goes back.".to_owned());
+                    if matches!(c, 'y' | 'a' | 't') {
+                        self.say("Nothing is answered here: M opens what waits.".to_owned());
                         return Some(None);
                     }
                     if let Some(effect) = self.agent_key(c) {
                         return Some(effect);
                     }
-                    // Views, help and quit keep working from here.
-                    if matches!(c, '1'..='5') {
-                        self.close();
-                    }
+                    // The help and the menu keep working from here.
                     return None;
                 }
                 _ => return None,
             },
             Mode::None
-            | Mode::Reason { .. }
+            | Mode::Find { .. }
+            | Mode::Entry(_)
+            | Mode::Words(_)
             | Mode::Fix { .. }
             | Mode::Write { .. }
             | Mode::Prepare(_)
@@ -1940,35 +1584,6 @@ impl App {
         }
         if self.talking() {
             return self.other_key(code, offline);
-        }
-        if self.on_a_list() {
-            let rows = match self.view {
-                View::Journal => self.act.journal.len(),
-                _ => self.tree_stops().len(),
-            };
-            let last = rows.saturating_sub(1);
-            let moved = match code {
-                KeyCode::Up | KeyCode::Char('k') => Some(self.act.cursor.saturating_sub(1)),
-                KeyCode::Down | KeyCode::Char('j') => Some((self.act.cursor + 1).min(last)),
-                KeyCode::Char('g') => Some(0),
-                KeyCode::Char('G') => Some(last),
-                _ => None,
-            };
-            if let Some(cursor) = moved {
-                self.act.cursor = cursor.min(last);
-                return Some(None);
-            }
-            if self.view == View::Worktrees {
-                match code {
-                    KeyCode::Char(c @ ('d' | 'c' | 's' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
-                        return Some(self.worktree_key(c));
-                    }
-                    KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
-                    KeyCode::Right | KeyCode::Char('l') | KeyCode::Enter => self.fold_trees(false),
-                    _ => return self.other_key(code, offline),
-                }
-                return Some(None);
-            }
         }
         self.other_key(code, offline)
     }
@@ -2069,10 +1684,10 @@ impl App {
             && acted.ok
         {
             // It leaves now, not when the list is next read.
-            let place = self.tree_place();
             self.act.worktrees.rows.retain(|row| row.path != path);
-            if self.view == View::Worktrees {
-                self.back_to_place(place);
+            self.settle_entry();
+            if self.drawn(Drawer::Worktrees) {
+                self.note_place();
             }
             if self.act.reading {
                 self.act.removed = Some(path);
@@ -2105,11 +1720,8 @@ impl App {
         if let Mode::Work(session) = &self.act.mode {
             return Some(Effect::Call(Call::Work(session.clone())));
         }
-        if self.view == View::Worktrees {
+        if self.drawn(Drawer::Worktrees) {
             return self.read_worktrees();
-        }
-        if title == "decision" && self.on_the_inbox() {
-            return Some(Effect::Call(Call::Journal));
         }
         None
     }
@@ -2131,7 +1743,7 @@ impl App {
                 let mut sent = self.act.sent.iter();
                 let at = sent.position(|sent| sent.title == title && sent.about == about);
                 let text = at.map(|at| self.act.sent.remove(at).text);
-                if title == "decision" {
+                if matches!(title, "decision" | "opinion") {
                     self.answer_said(&about, &acted);
                 }
                 return self.acted(title, &acted, text.filter(|_| !acted.ok));
@@ -2171,12 +1783,7 @@ impl App {
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
-                if self.view == View::Journal {
-                    self.act.cursor = self
-                        .act
-                        .cursor
-                        .min(self.act.journal.len().saturating_sub(1));
-                }
+                self.settle_entry();
             }
             Reply::Worktrees(mut list) => {
                 self.act.reading = list.reading;
@@ -2186,17 +1793,17 @@ impl App {
                 if !list.reading {
                     self.act.removed = None;
                 }
-                let place = self.tree_place();
                 let list_reads = list.reading;
                 self.act.worktrees = list;
                 self.act.worktrees_read |= !list_reads;
-                if self.view == View::Worktrees {
-                    self.back_to_place(place);
+                self.settle_entry();
+                if self.drawn(Drawer::Worktrees) {
+                    self.note_place();
                 }
                 if list_reads {
                     return None;
                 }
-                if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
+                if std::mem::take(&mut self.act.again) && self.drawn(Drawer::Worktrees) {
                     return self.read_worktrees();
                 }
                 return self.weigh();
@@ -2236,22 +1843,20 @@ impl App {
     /// The view changed: what it shows is read.
     pub fn entered(&mut self) -> Option<Effect> {
         self.act.cursor = 0;
-        match self.view {
-            View::Journal => Some(Effect::Call(Call::Journal)),
-            View::Worktrees => self.read_worktrees(),
-            View::Messages => {
+        self.leave_find();
+        match self.drawer()? {
+            Drawer::Journal => Some(Effect::Call(Call::Journal)),
+            Drawer::Worktrees => self.read_worktrees(),
+            Drawer::Messages => {
                 self.talk.on = false;
-                let ids = self.messages();
-                if !ids.iter().any(|id| Some(id) == self.selected.as_ref())
-                    && let Some(first) = ids.first()
-                {
-                    self.selected = Some(first.clone());
+                self.inbox.read_again();
+                let on = self.selected.as_deref().and_then(|id| self.inbox_line(id));
+                if let Some(line) = on.or_else(|| self.requests().into_iter().next()) {
+                    self.selected = Some(line);
                 }
                 self.arm();
-                // What was settled is folded under the requests.
-                Some(Effect::Call(Call::Journal))
+                None
             }
-            _ => None,
         }
     }
 
@@ -2298,7 +1903,7 @@ impl App {
     pub fn refresh(&self) -> Option<Effect> {
         match &self.act.mode {
             Mode::Work(session) => Some(Effect::Call(Call::Work(session.clone()))),
-            _ if self.view == View::Journal || self.on_the_inbox() => {
+            _ if self.drawn(Drawer::Journal) || self.on_the_inbox() => {
                 Some(Effect::Call(Call::Journal))
             }
             _ => None,
@@ -2308,15 +1913,10 @@ impl App {
     /// Whether something on screen moves on its own, and how often it is
     /// drawn again then: a countdown, a review that runs.
     pub fn pace_ms(&self) -> Option<u64> {
-        let counting = matches!(self.act.mode, Mode::Request(_))
-            && self
-                .request()
-                .is_some_and(|c| c.kind == DecisionKind::Question && c.expires_at > 0);
         let reading = u64::try_from(crate::talk::PACE_MS).unwrap_or(2_000);
         // What the bottom line says of a dropped key goes away in time.
         self.dropped_words()
             .map(|_| 250)
-            .or_else(|| counting.then_some(1000))
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
             .or_else(|| self.act.work_moved.then_some(1000))

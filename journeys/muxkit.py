@@ -15,6 +15,7 @@ import time
 import uuid
 
 import common
+import common as C
 import journey as J
 import ours
 import livekit as K
@@ -330,5 +331,4 @@ def steps(j, mux):
     j.check("and opens no other", set(mux.panes()) - before == {tab}, mux.panes())
     mux.focus(volee)
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))

@@ -107,7 +107,9 @@ pub(crate) enum Doubt {
 impl std::fmt::Display for Doubt {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Unread => "the running programs could not be read. Try again",
+            Self::Unread => {
+                "the running programs could not be read, or it ended before they were. Try again"
+            }
             Self::Unlisted => {
                 "this comes from an agent it does not list. One just started, or resumed, is \
                  listed in a few seconds: wait, then try again"

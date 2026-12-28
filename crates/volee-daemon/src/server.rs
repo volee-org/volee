@@ -10,7 +10,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 use volee_core::time::Timestamp;
 use volee_git::Git;
@@ -20,10 +20,11 @@ use volee_proto::paths::Paths;
 use volee_proto::rpc::{self, Id, Outcome, Request, Response, RpcError, Version2};
 use volee_proto::ui::UiSubscribe;
 
+use crate::asked::{Arrived, Fate, Requests};
 use crate::clock::Clock;
 use crate::error::DaemonError;
 use crate::evidence::EvidenceSources;
-use crate::handlers::dispatch;
+use crate::handlers::{dispatch, unknown};
 
 /// What the daemon needs to run.
 pub struct Config {
@@ -72,6 +73,10 @@ pub(crate) struct Shared {
     pub(crate) programs: volee_mux::programs::ReadMachine,
     /// How a caller's process and its ancestors are read.
     pub(crate) callers: volee_mux::process::ReadLine,
+    /// Who the open interfaces are.
+    openers: crate::asked::Openers,
+    /// What was asked and is being done.
+    pub(crate) under_way: crate::asked::UnderWay,
     /// What the interfaces show in their live views.
     pub(crate) views: crate::release::Views,
     /// The list of the worktrees, as far as it is read.
@@ -186,6 +191,8 @@ impl Daemon {
             forge_client: config.evidence.forge.clone(),
             programs: config.evidence.programs,
             callers: config.evidence.callers,
+            openers: crate::asked::Openers::default(),
+            under_way: crate::asked::UnderWay::default(),
             views: crate::release::Views::default(),
             worktrees: crate::worktrees::Board::default(),
             weights: Arc::default(),
@@ -294,7 +301,12 @@ impl Daemon {
                 accepted = listener.accept() => match accepted {
                     Ok((stream, _)) => {
                         let shared = Arc::clone(&shared);
-                        connections.spawn(serve_connection(stream, shared, uncut.clone()));
+                        // Which process is at the other end: an agent's command is known
+                        // by it. Asked at once, the system forgets it when it leaves.
+                        let peer = stream.peer_cred().ok();
+                        let peer = peer.and_then(|peer| u32::try_from(peer.pid()?).ok());
+                        let cut = uncut.clone();
+                        connections.spawn(serve_connection(stream, peer, shared, cut));
                     }
                     Err(error) => tracing::warn!(%error, "accept failed"),
                 },
@@ -312,7 +324,8 @@ impl Daemon {
         let _ = cut.send(true);
         let written = async { while connections.join_next().await.is_some() {} };
         if tokio::time::timeout(LAST_WORDS, written).await.is_err() {
-            tracing::info!("a client does not read: its last answers are dropped");
+            tracing::info!("a client does not read, or what it asked is not done: it is cut");
+            crate::asked::note_cut(&shared);
         }
         connections.abort_all();
         for task in [
@@ -603,6 +616,7 @@ fn spawn_post(
                     machine: shared.programs,
                     halves: std::sync::Mutex::default(),
                     preparations: shared.preparations.get().cloned(),
+                    unseen: std::sync::Mutex::default(),
                 },
                 stop.clone(),
             ));
@@ -836,28 +850,34 @@ fn warn_if_others_can_enter(dir: &Path) {
     }
 }
 
-/// How long a daemon that stops waits for its clients to read what it answered.
+/// How long a daemon that stops waits for what was asked to be done, and for its clients
+/// to read what it answered. What still runs then is cut.
 const LAST_WORDS: Duration = Duration::from_secs(2);
 
 /// Answers one client until it leaves, or until the daemon stops (`cut`): then
-/// what is answered already is still written.
-async fn serve_connection(stream: UnixStream, shared: Arc<Shared>, mut cut: watch::Receiver<bool>) {
-    // Which process is at the other end: an agent's command is known by it.
-    let peer = stream
-        .peer_cred()
-        .ok()
-        .and_then(|peer| u32::try_from(peer.pid()?).ok());
+/// what is answered already is still written. What acts for somebody goes to its end
+/// all the same ([`crate::asked`]).
+async fn serve_connection(
+    stream: UnixStream,
+    peer: Option<u32>,
+    shared: Arc<Shared>,
+    mut cut: watch::Receiver<bool>,
+) {
+    let known = shared.openers.of(peer);
+    let mut opened = None;
     let (read, mut write) = stream.into_split();
-    let (outgoing, mut lines_out) = mpsc::unbounded_channel::<String>();
+    let (outgoing, mut lines_out) = mpsc::unbounded_channel::<Out>();
     let writer = tokio::spawn(async move {
-        while let Some(line) = lines_out.recv().await {
+        while let Some((line, heard)) = lines_out.recv().await {
             if write.write_all(line.as_bytes()).await.is_err() {
                 break;
             }
+            if let Some(heard) = heard {
+                let _ = heard.send(());
+            }
         }
     });
-    // Requests of a connection die with it.
-    let mut tasks = JoinSet::new();
+    let mut requests = Requests::default();
     let mut lines = BufReader::new(read).lines();
     loop {
         let line = tokio::select! {
@@ -883,32 +903,80 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>, mut cut: watc
                 continue;
             }
         };
+        let Some(fate) = crate::asked::fate_of(&request.method) else {
+            if let Some(id) = request.id {
+                let error = unknown(&request.method);
+                send(&outgoing, &response(Some(id), Err(error)));
+            }
+            continue;
+        };
         if request.method == UiSubscribe::NAME {
-            tasks.spawn(crate::ui::subscribe(
-                shared.ui.get().cloned(),
-                request,
-                peer,
-                outgoing.clone(),
-            ));
+            if opened.is_none() {
+                opened = shared.openers.enter(shared.callers, peer);
+            }
+            let ui = shared.ui.get().cloned();
+            requests.start(
+                fate,
+                crate::ui::subscribe(ui, request, peer, outgoing.clone()),
+            );
             continue;
         }
-        let shared = Arc::clone(&shared);
-        let outgoing = outgoing.clone();
-        tasks.spawn(async move {
-            let result = dispatch(&shared, peer, &request.method, request.params).await;
-            let stops = request.method == Shutdown::NAME && result.is_ok();
-            if let Some(id) = request.id {
-                send(&outgoing, &response(Some(id), result));
-            }
-            // After the answer: the stop ends this connection.
-            if stops {
-                shared.request_shutdown();
-            }
-        });
+        let work = answer(
+            Arc::clone(&shared),
+            peer,
+            request,
+            (fate, known.clone()),
+            outgoing.clone(),
+        );
+        requests.start(fate, work);
     }
-    tasks.abort_all();
+    drop(opened);
+    requests.finish().await;
     drop(outgoing);
     let _ = writer.await;
+}
+
+/// A line for a client, and who hears that it was written.
+type Out = (String, Option<oneshot::Sender<()>>);
+/// The way to a client.
+pub(crate) type Outgoing = mpsc::UnboundedSender<Out>;
+
+/// Answers one request: what becomes of it, and who asks, when it is an interface that is
+/// open.
+async fn answer(
+    shared: Arc<Shared>,
+    peer: Option<u32>,
+    request: Request,
+    (fate, known): (Fate, Option<Arrived>),
+    outgoing: Outgoing,
+) {
+    let work = dispatch(&shared, peer, &request.method, request.params);
+    let result = match fate {
+        Fate::ToItsEnd(what) => {
+            let who = Arrived::read(shared.callers, peer, known);
+            let _doing = shared.under_way.begin(what);
+            who.doing(work).await
+        }
+        Fate::WithItsClient => work.await,
+    };
+    let stops = request.method == Shutdown::NAME && result.is_ok();
+    let (says, heard) = oneshot::channel();
+    if let Some(id) = request.id {
+        queue(&outgoing, &response(Some(id), result.clone()), Some(says));
+    } else {
+        drop(says);
+    }
+    // Once the answer is queued: the stop ends this connection. A client that does not read
+    // it holds nothing.
+    if stops {
+        shared.request_shutdown();
+    }
+    // Nobody reads the answer: the client left.
+    if let Fate::ToItsEnd(what) = fate
+        && heard.await.is_err()
+    {
+        crate::asked::note(&shared, what, &result);
+    }
 }
 
 pub(crate) fn response(id: Option<Id>, result: Result<Value, RpcError>) -> Response {
@@ -923,14 +991,20 @@ pub(crate) fn response(id: Option<Id>, result: Result<Value, RpcError>) -> Respo
 }
 
 /// Queues one JSON line; returns `false` when the connection is gone.
-pub(crate) fn send<T: serde::Serialize>(
-    outgoing: &mpsc::UnboundedSender<String>,
+pub(crate) fn send<T: serde::Serialize>(outgoing: &Outgoing, message: &T) -> bool {
+    queue(outgoing, message, None)
+}
+
+/// [`send`], where `heard` is told once the line is written.
+fn queue<T: serde::Serialize>(
+    outgoing: &Outgoing,
     message: &T,
+    heard: Option<oneshot::Sender<()>>,
 ) -> bool {
     match serde_json::to_string(message) {
         Ok(mut line) => {
             line.push('\n');
-            outgoing.send(line).is_ok()
+            outgoing.send((line, heard)).is_ok()
         }
         Err(error) => {
             tracing::error!(%error, "cannot serialize a response");

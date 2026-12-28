@@ -55,6 +55,7 @@ pub(crate) fn may(
     snapshot: &Snapshot,
     caller: &Caller,
     record: &LaunchRecord,
+    mission: Option<&LaunchRecord>,
     taken: bool,
 ) -> Result<(), String> {
     let session = match caller {
@@ -66,7 +67,10 @@ pub(crate) fn may(
     };
     let asks = snapshot.agents.iter().find(|a| a.session_id == *session);
     let coordinates = asks.is_some_and(|a| {
-        a.place == Place::Mission && a.mission.is_some() && a.mission == record.mission
+        a.place == Place::Mission
+            && a.mission.is_some()
+            && a.mission == record.mission
+            && mission.is_none_or(|m| !m.no_session && m.session_id.as_ref() == Some(session))
     });
     let worker = record.session_id.as_deref().unwrap_or_default();
     let leads = asks.is_some_and(|a| a.place == Place::Lead)
@@ -207,7 +211,9 @@ pub(crate) async fn release(
         Err(why) => return refused(format!("refused: {why}")),
     };
     let taken_by = taken_by.as_deref();
-    if let Err(why) = may(&snapshot, &caller, &record, taken_by.is_some()) {
+    let mission = record.mission.as_deref();
+    let mission = mission.and_then(|name| crate::missions::record_of(&launches, name));
+    if let Err(why) = may(&snapshot, &caller, &record, mission, taken_by.is_some()) {
         return refused(why);
     }
     if taken_by == Some(record.name.as_str()) {

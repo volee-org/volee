@@ -4,18 +4,24 @@ use std::collections::BTreeMap;
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use volee_proto::act::{Acted, Decision};
 use volee_proto::prepare::{Phase, Preparation};
+use volee_proto::questions::{FeedbackAnswer, FeedbackCard};
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_proto::waits::{Lapsed, Lost};
 
 use super::night::{in_words, journal, night, nothing_to_do};
 use super::*;
-use crate::act::{GUARD_MS, Reply};
+use crate::act::{Call, GUARD_MS, Reply, asked};
 use crate::draw::draw;
+use crate::drawer::{Drawer, Shape};
 use crate::fixture::NOW;
 
 /// The four sizes the screen was made for.
-pub(super) const SIZES: [(u16, u16); 4] = [(190, 50), (120, 40), (80, 24), (48, 36)];
+pub(super) const SIZES: [(u16, u16); 4] = [(280, 84), (200, 56), (120, 40), (80, 24)];
+/// The one the tests look at when the size does not matter.
+pub(super) const USUAL: (u16, u16) = SIZES[2];
+const SMALL: (u16, u16) = SIZES[3];
 
 pub(crate) fn screen(app: &mut App, (width, height): (u16, u16)) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
@@ -32,29 +38,48 @@ pub(crate) fn inbox(snapshot: Snapshot) -> App {
     let mut app = App::new("volee-dev");
     app.now = NOW;
     app.take(snapshot);
-    screen(&mut app, SIZES[1]);
-    key(&mut app, KeyCode::Char('3'));
+    screen(&mut app, USUAL);
+    key(&mut app, KeyCode::Char('M'));
     app.reply(Reply::Journal(journal()));
-    later(&mut app, GUARD_MS);
+    later(&mut app, READ_MS);
     app
 }
 
 fn later(app: &mut App, ms: i64) {
-    screen(app, SIZES[1]);
+    screen(app, USUAL);
     app.now += ms;
-    screen(app, SIZES[1]);
+    screen(app, USUAL);
 }
 
 pub(super) fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
     let effect = app.key(KeyEvent::new(code, KeyModifiers::NONE));
-    screen(app, SIZES[1]);
+    screen(app, USUAL);
     effect
 }
 
+/// Chooses with `c`, and lets the screen show it.
 fn digit(app: &mut App, c: char) -> Option<Effect> {
     let effect = key(app, KeyCode::Char(c));
     later(app, GUARD_MS);
     effect
+}
+
+/// Chooses with `c`, then sends.
+fn answer(app: &mut App, c: char) -> Option<Effect> {
+    assert_eq!(digit(app, c), None, "choosing sends nothing");
+    key(app, KeyCode::Enter)
+}
+
+/// Goes on to the next request, and reads it.
+fn next(app: &mut App) {
+    assert_eq!(key(app, KeyCode::Enter), None);
+    later(app, READ_MS);
+}
+
+fn nothing_left(app: &mut App) {
+    assert!(!app.can_undo());
+    app.now += 60_000;
+    assert_eq!(app.answer_due(), None);
 }
 
 #[allow(clippy::unnecessary_wraps)] // Compared with what a key returns.
@@ -67,20 +92,26 @@ fn allow() -> Decision {
 }
 
 fn select(app: &mut App, session: &str) {
-    app.selected = Some(session.to_owned());
-    app.arm();
-    later(app, GUARD_MS);
+    app.come_to(Some(session.to_owned()));
+    later(app, READ_MS);
 }
 
 #[test]
-fn a_digit_answers_and_goes_to_the_next_request() {
+fn a_digit_chooses_and_enter_sends_then_goes_on() {
     let mut app = inbox(night());
-    assert_eq!(app.messages().len(), 5);
+    assert_eq!(app.requests().len(), 5);
     select(&mut app, "volee-0-25-0");
-    assert_eq!(digit(&mut app, '1'), None, "it can be taken back first");
-    assert_eq!(app.messages().len(), 4);
-    let next = app.selected.clone();
-    assert!(next.as_deref().is_some_and(|id| id != "volee-0-25-0"));
+    assert_eq!(digit(&mut app, '1'), None);
+    assert_eq!(app.requests().len(), 5, "nothing is sent");
+    assert!(!app.can_undo());
+    assert_eq!(key(&mut app, KeyCode::Enter), None, "it can be taken back");
+    assert!(app.can_undo());
+    assert_eq!(app.requests().len(), 4);
+    assert_eq!(app.selected.as_deref(), Some("volee-0-25-0"), "it is shown");
+    next(&mut app);
+    let item = app.inbox_item().unwrap();
+    assert_ne!(item.line, "volee-0-25-0");
+    assert_eq!(item.chosen(), Chosen::Nothing, "nothing is chosen there");
     assert_eq!(app.answer_due(), None);
     app.now += UNDO_MS;
     let question = "Everything is green, but for 7 minor defects. Do I publish 0.25.0?\nYou said \
@@ -95,81 +126,343 @@ fn a_digit_answers_and_goes_to_the_next_request() {
     assert_eq!(app.answer_due(), None, "once");
 }
 
+fn opinion(id: i64, session: Option<&str>) -> FeedbackCard {
+    FeedbackCard {
+        id,
+        session_id: session.map(str::to_owned),
+        asked_by: "shop-design".to_owned(),
+        text: "Which of the two covers do you prefer?".to_owned(),
+        about: Some("The cover of the page".to_owned()),
+        answers: vec!["The oak".to_owned(), "The birch".to_owned()],
+        look: Some("https://example.com/covers".to_owned()),
+        since: NOW - 600_000,
+    }
+}
+
+/// One screen for each kind of request, by its name.
+fn every_kind() -> Vec<(&'static str, App)> {
+    use volee_core::state::{AgentState, InputRequest};
+    let on = |snapshot: Snapshot, line: &str| {
+        let mut app = inbox(snapshot);
+        select(&mut app, line);
+        assert_eq!(
+            app.inbox_item().map(|item| item.line),
+            Some(line.to_owned())
+        );
+        app
+    };
+    let late = |only_there: Option<&str>| {
+        let mut snapshot = night();
+        let card = snapshot.decisions.remove(2);
+        snapshot.lapsed = vec![Lapsed {
+            card,
+            at: NOW - 60_000,
+            only_there: only_there.map(str::to_owned),
+            typed: BTreeMap::new(),
+            lost: None,
+        }];
+        snapshot
+    };
+    let mut elsewhere = in_words(false);
+    elsewhere.agents[3].waits_for_person = None;
+    elsewhere.agents[3].state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut thinks = inbox(night());
+    thinks.opinions = vec![opinion(7, Some("shop-design"))];
+    select(&mut thinks, &opinion_numbered(7));
+    vec![
+        ("question", on(night(), "volee-0-25-0")),
+        ("permission", on(night(), "actions-daemon")),
+        ("two questions", two_parts(false)),
+        ("several answers", two_parts(true)),
+        ("late", on(late(None), "birds-nests")),
+        (
+            "late, there",
+            on(late(Some("Its terminal asks.")), "birds-nests"),
+        ),
+        ("in words", on(in_words(false), "review-daemon")),
+        ("said", on(in_words(true), "review-daemon")),
+        ("elsewhere", on(elsewhere, "review-daemon")),
+        ("to read", on(night(), "absent-birds")),
+        ("opinion", thinks),
+    ]
+}
+
+/// Point 7 of ADR 0071, for every kind of request and every key that chooses.
 #[test]
-fn an_answer_is_taken_back_with_u() {
-    let mut app = inbox(night());
-    select(&mut app, "actions-daemon");
-    assert_eq!(digit(&mut app, '1'), None);
-    let shown = screen(&mut app, SIZES[1]);
-    assert!(shown.contains("it waits"), "{shown}");
-    key(&mut app, KeyCode::Char('u'));
-    assert_eq!(app.selected.as_deref(), Some("actions-daemon"));
-    app.now += 60_000;
-    assert_eq!(app.answer_due(), None);
-    assert!(app.messages().contains(&"actions-daemon".to_owned()));
+fn no_key_but_enter_ever_sends() {
+    let mut keys: Vec<KeyCode> = "123456789yathjkl ".chars().map(KeyCode::Char).collect();
+    keys.extend([KeyCode::Up, KeyCode::Down, KeyCode::Left, KeyCode::Right]);
+    for (kind, app) in every_kind() {
+        for code in &keys {
+            let mut app = app.clone();
+            let before = app.requests();
+            for _ in 0..3 {
+                assert_eq!(key(&mut app, *code), None, "{kind}: {code:?}");
+                later(&mut app, READ_MS);
+            }
+            assert_eq!(app.requests(), before, "{kind}: {code:?}");
+            assert_eq!(app.act.mode, Mode::None, "{kind}: {code:?}");
+            nothing_left(&mut app);
+        }
+    }
 }
 
 #[test]
-fn a_refusal_leaves_at_once() {
-    let mut app = inbox(night());
-    select(&mut app, "actions-daemon");
-    let denied = Decision::Deny { message: None };
-    assert_eq!(digit(&mut app, '2'), decided("d-push", denied));
-    assert!(!app.can_undo());
+fn enter_with_nothing_chosen_sends_nothing_and_says_so() {
+    for (kind, mut app) in every_kind() {
+        let before = app.requests();
+        for _ in 0..3 {
+            assert_eq!(key(&mut app, KeyCode::Enter), None, "{kind}");
+            let said = app.note.clone().unwrap_or_default();
+            assert!(said.contains("sends nothing"), "{kind}: {said}");
+            later(&mut app, READ_MS);
+        }
+        assert_eq!(app.requests(), before, "{kind}");
+        nothing_left(&mut app);
+    }
 }
 
+/// A half choice, a tick, words, and which question was on screen.
 #[test]
-fn the_next_answer_and_another_screen_send_the_one_that_waits() {
-    let mut app = inbox(night());
-    select(&mut app, "actions-daemon");
-    digit(&mut app, '1');
+fn going_to_another_request_and_back_loses_nothing() {
+    let mut app = inbox(two_parts(true).snapshot);
     select(&mut app, "birds-nests");
-    assert_eq!(digit(&mut app, '1'), decided("d-push", allow()));
+    digit(&mut app, '2');
+    key(&mut app, KeyCode::Char('l'));
+    later(&mut app, READ_MS);
+    digit(&mut app, '1');
+    select(&mut app, "volee-0-25-0");
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Char('i'));
+    slowly(&mut app, "after lunch");
     key(&mut app, KeyCode::Esc);
-    assert_eq!(app.view, View::Tree);
-    assert!(matches!(
-        app.answer_due(),
-        Some(Effect::Call(Call::Decide(id, _))) if id == "d-tree"
-    ));
+    let (choice, words) = (app.inbox_item().unwrap(), "after lunch");
+    assert_eq!(choice.chosen(), Chosen::Words(words.to_owned()));
+    key(&mut app, KeyCode::Char('n'));
+    later(&mut app, READ_MS);
+    select(&mut app, "birds-nests");
+    let item = app.inbox_item().unwrap();
+    assert_eq!((item.step, item.chosen()), (1, Chosen::Several(vec![0])));
+    key(&mut app, KeyCode::Char('h'));
+    let item = app.inbox_item().unwrap();
+    assert_eq!((item.step, item.chosen()), (0, Chosen::Several(vec![1])));
+    select(&mut app, "volee-0-25-0");
+    assert_eq!(app.inbox_item(), Some(choice));
+    // The words are left for a choice, and are there all the same.
+    digit(&mut app, '1');
+    let item = app.inbox_item().unwrap();
+    assert_eq!((item.chosen(), &*item.words), (Chosen::One(0), words));
+    nothing_left(&mut app);
+}
+
+#[test]
+fn an_answer_is_taken_back_until_it_leaves() {
+    for c in ['1', '2'] {
+        // A refusal waits as long as a yes.
+        let mut app = inbox(night());
+        select(&mut app, "actions-daemon");
+        assert_eq!(answer(&mut app, c), None);
+        let sent = app.now;
+        let shown = screen(&mut app, USUAL);
+        assert!(shown.contains("leaves in 5 s"), "{shown}");
+        app.now = sent + 4_900;
+        assert_eq!(app.answer_due(), None);
+        assert!(app.can_undo());
+        key(&mut app, KeyCode::Char('u'));
+        assert_eq!(app.selected.as_deref(), Some("actions-daemon"));
+        let at = usize::from(c == '2');
+        assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::One(at));
+        assert!(app.requests().contains(&"actions-daemon".to_owned()));
+        nothing_left(&mut app);
+        // Sent again, and too late.
+        later(&mut app, READ_MS);
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+        app.now += 5_100;
+        assert!(!app.can_undo());
+        key(&mut app, KeyCode::Char('u'));
+        let said = app.note.clone().unwrap_or_default();
+        assert!(said.contains("not taken back"), "{said}");
+        let id = "d-push";
+        let decision = if c == '1' {
+            allow()
+        } else {
+            Decision::Deny { message: None }
+        };
+        assert_eq!(app.answer_due(), decided(id, decision));
+    }
+}
+
+#[test]
+fn the_screen_says_when_an_answer_cannot_be_taken_back_any_more() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    answer(&mut app, '1');
+    app.now += UNDO_MS;
+    assert!(app.answer_due().is_some());
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("on its way"), "{shown}");
+    app.reply(sent("d-push", true));
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("cannot be taken back"), "{shown}");
+}
+
+/// What the daemon says of the answer to `id`.
+fn sent(id: &str, ok: bool) -> Reply {
+    Reply::Sent {
+        title: "decision",
+        about: id.to_owned(),
+        acted: Acted {
+            ok,
+            message: if ok { "" } else { "the daemon is gone" }.to_owned(),
+        },
+    }
+}
+
+/// Each answer keeps its own five seconds, and `u` takes the last one first.
+#[test]
+fn several_answers_wait_each_for_its_own_time() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    answer(&mut app, '1');
+    let first = app.now;
+    select(&mut app, "birds-nests");
+    answer(&mut app, '1');
+    assert_eq!(app.on_their_way(), 2, "another answer sends none");
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("2 answers wait to leave"), "{shown}");
+    assert_eq!(
+        app.leaving().map(|(name, _)| name).as_deref(),
+        Some("birds-nests")
+    );
+    key(&mut app, KeyCode::Char('u'));
+    assert_eq!(app.selected.as_deref(), Some("birds-nests"));
+    assert_eq!(app.on_their_way(), 1);
+    // Nor does another screen.
+    key(&mut app, KeyCode::Esc);
+    assert!(app.uncovered(Shape::Tree));
+    assert_eq!(app.answer_due(), None);
+    assert!(app.can_undo());
+    app.now = first + UNDO_MS;
+    assert_eq!(app.answer_due(), decided("d-push", allow()));
+    assert_eq!(app.answer_due(), None);
 }
 
 #[test]
 fn quitting_sends_what_waits() {
     let mut app = inbox(night());
+    app.opinions = vec![opinion(7, Some("shop-design"))];
     select(&mut app, "actions-daemon");
-    digit(&mut app, '1');
+    answer(&mut app, '1');
+    select(&mut app, &opinion_numbered(7));
+    answer(&mut app, '2');
     assert_eq!(app.answer_left(), decided("d-push", allow()));
+    let words = FeedbackAnswer {
+        id: 7,
+        answer: "The birch".to_owned(),
+    };
+    assert_eq!(app.answer_left(), Some(Effect::Call(Call::Opinion(words))));
     assert_eq!(app.answer_left(), None);
 }
 
 #[test]
-fn a_request_about_to_end_is_answered_at_once() {
-    let mut snapshot = night();
-    snapshot.decisions[1].expires_at = NOW + 4_000;
-    let mut app = inbox(snapshot);
-    select(&mut app, "actions-daemon");
-    assert_eq!(digit(&mut app, '1'), decided("d-push", allow()));
+fn a_request_about_to_end_is_answered_at_once_and_says_so_before() {
+    for (left, now) in [(6_000, true), (30_000, false)] {
+        let mut snapshot = night();
+        snapshot.decisions[1].expires_at = NOW + left;
+        let mut app = inbox(snapshot);
+        select(&mut app, "actions-daemon");
+        digit(&mut app, '1');
+        let shown = screen(&mut app, USUAL);
+        assert_eq!(shown.contains("leaves at once"), now, "{shown}");
+        let effect = key(&mut app, KeyCode::Enter);
+        assert_eq!(effect == decided("d-push", allow()), now);
+        assert_eq!(app.can_undo(), !now);
+    }
 }
 
 #[test]
 fn what_is_typed_as_a_request_arrives_answers_nothing() {
     let mut app = inbox(nothing_to_do());
-    assert_eq!(app.selected.as_deref(), Some(SETTLED));
+    assert_eq!(app.inbox_item(), None);
     app.take(night());
-    screen(&mut app, SIZES[1]);
-    for c in ['1', '2', '1'] {
-        assert_eq!(key(&mut app, KeyCode::Char(c)), None);
+    screen(&mut app, USUAL);
+    for code in [
+        KeyCode::Char('1'),
+        KeyCode::Down,
+        KeyCode::Enter,
+        KeyCode::Char('1'),
+    ] {
+        assert_eq!(key(&mut app, code), None);
+        assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
     }
-    app.now += 10 * UNDO_MS;
-    assert_eq!(app.answer_due(), None);
-    assert_eq!(app.messages().len(), 5);
+    assert_eq!(app.requests().len(), 5);
+    nothing_left(&mut app);
+}
+
+/// `1` and `Enter` again and again, faster than anyone reads: one answer goes.
+#[test]
+fn a_burst_of_keys_answers_one_request_only() {
+    let mut app = inbox(night());
+    select(&mut app, "volee-0-25-0");
+    for _ in 0..12 {
+        for code in [KeyCode::Char('1'), KeyCode::Enter] {
+            assert_eq!(key(&mut app, code), None);
+            app.now += 25;
+        }
+    }
+    assert_eq!(app.on_their_way(), 1);
+    assert_eq!(app.requests().len(), 4);
+    let next = app.inbox_item();
+    assert!(next.is_none_or(|item| item.chosen() == Chosen::Nothing));
+    // The same when the change comes from the machine.
+    let mut app = inbox(night());
+    select(&mut app, "volee-0-25-0");
+    digit(&mut app, '1');
+    let mut gone = night();
+    gone.decisions.remove(0);
+    app.by_itself(|app| app.take(gone));
+    screen(&mut app, USUAL);
+    for _ in 0..6 {
+        for code in [KeyCode::Enter, KeyCode::Char('1')] {
+            assert_eq!(key(&mut app, code), None);
+            app.now += 25;
+        }
+    }
+    assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
+    nothing_left(&mut app);
+}
+
+#[test]
+fn a_request_answered_elsewhere_while_one_chooses_is_said_and_sends_nothing() {
+    for words in [false, true] {
+        let mut app = inbox(night());
+        select(&mut app, "birds-nests");
+        if words {
+            key(&mut app, KeyCode::Char('i'));
+            slowly(&mut app, "the old oak");
+        } else {
+            digit(&mut app, '1');
+        }
+        let mut gone = night();
+        gone.decisions.remove(2);
+        app.by_itself(|app| app.take(gone));
+        let shown = screen(&mut app, USUAL);
+        assert!(shown.contains("That request is gone"), "{shown}");
+        // What was written is given back whole.
+        assert_eq!(kept(&app), words.then_some("the old oak"));
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+        nothing_left(&mut app);
+    }
 }
 
 #[test]
 fn a_request_gone_before_its_answer_left_is_said() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
-    digit(&mut app, '1');
+    answer(&mut app, '1');
     let mut gone = night();
     gone.decisions.remove(1);
     app.take(gone);
@@ -179,22 +472,17 @@ fn a_request_gone_before_its_answer_left_is_said() {
 }
 
 #[test]
-fn a_refused_answer_comes_back() {
+fn a_refused_answer_comes_back_with_what_was_chosen() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
-    digit(&mut app, '1');
+    answer(&mut app, '1');
     app.now += UNDO_MS;
-    app.answer_due();
-    assert!(!app.messages().contains(&"actions-daemon".to_owned()));
-    app.reply(Reply::Sent {
-        title: "decision",
-        about: "d-push".to_owned(),
-        acted: Acted {
-            ok: false,
-            message: "the daemon is gone".to_owned(),
-        },
-    });
-    assert!(app.messages().contains(&"actions-daemon".to_owned()));
+    assert!(app.answer_due().is_some());
+    assert!(!app.requests().contains(&"actions-daemon".to_owned()));
+    app.reply(sent("d-push", false));
+    assert!(app.requests().contains(&"actions-daemon".to_owned()));
+    let item = app.item("actions-daemon").unwrap();
+    assert_eq!(item.chosen(), Chosen::One(0));
 }
 
 #[test]
@@ -204,12 +492,24 @@ fn a_command_cut_by_the_screen_is_read_before_it_is_answered() {
     snapshot.decisions[1].tool_input = serde_json::json!({ "command": command.join("\n") });
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
-    assert_eq!(digit(&mut app, '2'), None);
-    assert!(app.note.as_deref().is_some_and(|note| note.contains('J')));
-    for _ in 0..80 {
-        key(&mut app, KeyCode::Char('J'));
+    assert_eq!(answer(&mut app, '2'), None);
+    assert!(!app.can_undo());
+    let said = app.note.clone().unwrap_or_default();
+    assert!(said.contains("ctrl-d"), "{said}");
+    // Choosing went down to the choice: what is above it is read too.
+    for up in [true, false] {
+        for _ in 0..30 {
+            turn(&mut app, if up { 'u' } else { 'd' });
+        }
     }
-    assert!(digit(&mut app, '2').is_some());
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(app.can_undo());
+}
+
+/// `ctrl` and `c`, then the screen.
+fn turn(app: &mut App, c: char) {
+    app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL));
+    screen(app, USUAL);
 }
 
 #[test]
@@ -220,10 +520,11 @@ fn an_answer_in_words_is_typed_under_the_request() {
     for c in "the old oak".chars() {
         key(&mut app, KeyCode::Char(c));
     }
-    let shown = screen(&mut app, SIZES[1]);
+    let shown = screen(&mut app, USUAL);
     assert!(shown.contains("the old oak"), "{shown}");
-    assert!(shown.contains("The great oak") && shown.contains("Your answer"));
+    assert!(shown.contains("The great oak"), "{shown}");
     assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert_eq!(app.act.mode, Mode::None);
     app.now += UNDO_MS;
     assert!(matches!(
         app.answer_due(),
@@ -245,9 +546,10 @@ fn a_wait_volee_only_guessed_is_set_aside() {
         let shown = screen(&mut app, SIZES[0]);
         if declared {
             // It said so itself: there is nothing to correct.
-            assert_ne!(digit(&mut app, '2'), aside);
+            digit(&mut app, '2');
+            assert_ne!(key(&mut app, KeyCode::Enter), aside);
         } else {
-            assert_eq!(digit(&mut app, '2'), aside);
+            assert_eq!(answer(&mut app, '2'), aside);
         }
         assert_eq!(shown.contains("volee thinks so"), !declared, "{shown}");
     }
@@ -270,17 +572,17 @@ fn a_question_whose_time_ran_out_is_still_answered() {
         app
     };
     let mut app = lapsed(None);
-    assert_eq!(digit(&mut app, '1'), None);
+    assert_eq!(answer(&mut app, '1'), None);
     app.now += UNDO_MS;
     assert!(matches!(
         app.answer_due(),
         Some(Effect::Call(Call::Decide(id, _))) if id == "d-tree"
     ));
     let mut app = lapsed(Some("It asks in its terminal, which volee cannot reach."));
-    let shown = screen(&mut app, SIZES[1]);
+    let shown = screen(&mut app, USUAL);
     assert!(shown.contains("volee cannot reach"), "{shown}");
-    app.now += UNDO_MS;
     digit(&mut app, '2');
+    key(&mut app, KeyCode::Enter);
     app.now += UNDO_MS;
     assert_eq!(app.answer_due(), None);
 }
@@ -303,11 +605,10 @@ fn an_answer_that_did_not_arrive_is_typed_already() {
     }];
     let mut app = inbox(snapshot);
     select(&mut app, "birds-nests");
-    let shown = screen(&mut app, SIZES[1]);
+    let shown = screen(&mut app, USUAL);
     assert!(shown.contains("did not arrive"), "{shown}");
     key(&mut app, KeyCode::Char('i'));
-    let form = app.act.form.as_ref().unwrap();
-    assert_eq!(form.typing.as_deref(), Some("As a tree"));
+    assert_eq!(app.inbox_item().unwrap().words, "As a tree");
 }
 
 #[test]
@@ -327,12 +628,12 @@ fn a_question_whose_answer_was_lost_is_asked_again() {
         }];
         snapshot
     };
-    let there = |app: &App| app.messages().contains(&"birds-nests".to_owned());
+    let there = |app: &App| app.requests().contains(&"birds-nests".to_owned());
     let mut app = inbox(night(None));
     // The same reason twice: each loss brings it back, and none does it twice.
     for (before, after) in [(None, NOW + 1), (Some(NOW + 1), NOW + 2)] {
         select(&mut app, "birds-nests");
-        digit(&mut app, '1');
+        answer(&mut app, '1');
         app.take(night(before));
         assert!(!there(&app), "it waits to leave");
         app.now += UNDO_MS;
@@ -346,41 +647,35 @@ fn a_question_whose_answer_was_lost_is_asked_again() {
 }
 
 #[test]
-fn a_click_answers_and_takes_back() {
+fn a_click_chooses_and_another_sends_or_takes_back() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
-    let click = |app: &mut App, wanted: &Click| {
-        let hits = app.inbox.hits.clone();
-        let (area, _) = hits.iter().find(|(_, click)| click == wanted).unwrap();
-        app.mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: area.x + 1,
-            row: area.y,
-            modifiers: KeyModifiers::NONE,
-        });
-        screen(app, SIZES[1]);
-    };
-    click(&mut app, &Click::Choice("actions-daemon".to_owned(), 0));
+    let line = || "actions-daemon".to_owned();
+    click(&mut app, &Click::Choice(line(), 0));
+    assert!(!app.can_undo(), "it chooses");
+    assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::One(0));
+    later(&mut app, GUARD_MS);
+    click(&mut app, &Click::Send(line()));
     assert!(app.can_undo());
     click(&mut app, &Click::Undo);
     assert!(!app.can_undo());
     assert_eq!(app.selected.as_deref(), Some("actions-daemon"));
     click(&mut app, &Click::Tab(true));
     assert!(app.talk.on);
+    click(&mut app, &Click::Tab(false));
+    assert!(!app.talk.on);
 }
 
-#[test]
-fn what_was_settled_unfolds() {
-    let mut app = inbox(night());
-    key(&mut app, KeyCode::Char('G'));
-    assert_eq!(app.selected.as_deref(), Some(SETTLED));
-    key(&mut app, KeyCode::Enter);
-    let shown = screen(&mut app, SIZES[1]);
-    assert!(shown.contains("git merge"), "{shown}");
-    key(&mut app, KeyCode::Char('G'));
-    assert_ne!(app.selected.as_deref(), Some(SETTLED));
-    key(&mut app, KeyCode::Esc);
-    assert!(app.selected_agent().is_some(), "an agent is selected again");
+fn click(app: &mut App, wanted: &Click) {
+    let hits = app.inbox.hits.clone();
+    let (area, _) = hits.iter().find(|(_, click)| click == wanted).unwrap();
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: area.x + 1,
+        row: area.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    screen(app, USUAL);
 }
 
 /// The night, where the question of the tree has two parts.
@@ -399,22 +694,29 @@ fn two_parts(several: bool) -> App {
     app
 }
 
+/// Three keys and a last look: `Enter` keeps each answer, then sends them all.
 #[test]
-fn a_part_that_was_not_read_is_not_answered() {
+fn the_answers_to_several_questions_leave_together() {
     let mut app = two_parts(false);
-    assert_eq!(key(&mut app, KeyCode::Char('1')), None);
-    assert_eq!(key(&mut app, KeyCode::Char('1')), None);
-    assert!(!app.can_undo(), "the second part was just drawn");
-    assert!(screen(&mut app, SIZES[1]).contains("Which nest?"));
-    // Two keys read together, with no screen between them.
-    let mut app = two_parts(false);
-    for _ in 0..2 {
-        app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
-        app.now += GUARD_MS;
+    assert_eq!(answer(&mut app, '1'), None);
+    assert!(!app.can_undo(), "the second one has no answer");
+    // What just came takes no key.
+    for code in [KeyCode::Char('1'), KeyCode::Enter] {
+        assert_eq!(key(&mut app, code), None);
     }
-    assert!(!app.can_undo(), "the second part was never drawn");
-    later(&mut app, GUARD_MS);
-    digit(&mut app, '2');
+    let item = app.inbox_item().unwrap();
+    assert_eq!((item.step, item.chosen()), (1, Chosen::Nothing));
+    assert!(screen(&mut app, USUAL).contains("Which nest?"));
+    later(&mut app, READ_MS);
+    assert_eq!(answer(&mut app, '2'), None);
+    assert!(!app.can_undo(), "they are read again first");
+    let shown = screen(&mut app, USUAL);
+    for words in ["Which tree?", "One", "Which nest?", "Two"] {
+        assert!(shown.contains(words), "{words}: {shown}");
+    }
+    later(&mut app, READ_MS);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(app.can_undo());
     app.now += UNDO_MS;
     let answers = [("Which tree?", "One"), ("Which nest?", "Two")];
     let answers = answers.map(|(ask, said)| (ask.to_owned(), said.to_owned()));
@@ -425,29 +727,57 @@ fn a_part_that_was_not_read_is_not_answered() {
     );
 }
 
+/// The words beside what is ticked are one more answer.
 #[test]
-fn what_is_ticked_is_sent_for_one_part_only() {
+fn several_answers_and_words_leave_in_one() {
+    let mut snapshot = two_parts(true).snapshot;
+    let one = snapshot.decisions[2].questions[0].clone();
+    snapshot.decisions[2].questions = serde_json::json!([one]);
+    let mut app = inbox(snapshot);
+    select(&mut app, "birds-nests");
+    assert_eq!(digit(&mut app, '2'), None);
+    assert_eq!(digit(&mut app, '1'), None);
+    assert_eq!(digit(&mut app, '1'), None, "ticked, then not");
+    assert_eq!(digit(&mut app, '1'), None);
+    write_an_answer(&mut app, "and the birch");
+    app.now += UNDO_MS;
+    let answers = [(
+        "Which tree?".to_owned(),
+        "One, Two, and the birch".to_owned(),
+    )];
+    let answers = BTreeMap::from(answers);
+    assert_eq!(
+        app.answer_due(),
+        decided("d-tree", Decision::Answer { answers })
+    );
+}
+
+#[test]
+fn what_is_ticked_is_kept_for_one_part_only() {
     let mut app = two_parts(true);
-    digit(&mut app, '1');
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    key(&mut app, KeyCode::Char('2'));
+    assert_eq!(answer(&mut app, '1'), None);
+    later(&mut app, READ_MS);
+    assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
     assert_eq!(key(&mut app, KeyCode::Enter), None);
     assert!(!app.can_undo());
 }
 
 #[test]
-fn a_digit_meant_for_a_request_sets_no_other_line_aside() {
+fn a_key_meant_for_a_request_sets_no_other_line_aside() {
     let mut snapshot = in_words(false);
     snapshot.decisions = vec![night().decisions.remove(1)];
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
-    assert!(key(&mut app, KeyCode::Char('2')).is_some(), "denied");
+    assert_eq!(answer(&mut app, '2'), None, "denied, in a moment");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
     assert_eq!(app.selected.as_deref(), Some("review-daemon"));
-    assert_eq!(key(&mut app, KeyCode::Char('2')), None);
-    assert_eq!(app.messages().first().unwrap(), "review-daemon");
-    later(&mut app, GUARD_MS);
+    for code in [KeyCode::Char('2'), KeyCode::Enter, KeyCode::Char('x')] {
+        assert_eq!(key(&mut app, code), None);
+    }
+    assert_eq!(app.requests().first().unwrap(), "review-daemon");
+    later(&mut app, READ_MS);
     assert!(matches!(
-        key(&mut app, KeyCode::Char('2')),
+        answer(&mut app, '2'),
         Some(Effect::Call(Call::NotWaiting(..)))
     ));
 }
@@ -468,19 +798,23 @@ fn kept(app: &App) -> Option<&str> {
 }
 
 #[test]
-fn the_words_of_an_answer_taken_back_are_given_back() {
+fn the_words_of_an_answer_taken_back_are_there_again() {
     let mut app = inbox(night());
     select(&mut app, "birds-nests");
     write_an_answer(&mut app, "the old oak");
     key(&mut app, KeyCode::Char('u'));
-    assert_eq!(kept(&app), Some("the old oak"));
-    assert_eq!(app.act.sent, []);
-    // The next one goes alone.
-    app.now += GUARD_MS;
-    key(&mut app, KeyCode::Esc);
-    later(&mut app, GUARD_MS);
-    write_an_answer(&mut app, "the birch");
-    assert_eq!(app.act.sent[0].text, "the birch");
+    let item = app.inbox_item().unwrap();
+    assert_eq!(item.chosen(), Chosen::Words("the old oak".to_owned()));
+    assert_eq!(kept(&app), None);
+    // Changed, then sent.
+    later(&mut app, READ_MS);
+    write_an_answer(&mut app, " tree");
+    app.now += UNDO_MS;
+    assert!(matches!(
+        app.answer_due(),
+        Some(Effect::Call(Call::Decide(_, Decision::Answer { answers })))
+            if answers.values().any(|words| words == "the old oak tree")
+    ));
 }
 
 #[test]
@@ -492,8 +826,7 @@ fn the_words_of_an_answer_that_could_not_leave_are_given_back() {
     gone.decisions.remove(2);
     app.take(gone);
     assert_eq!(kept(&app), Some("the old oak"));
-    assert_eq!(app.act.sent, []);
-    let shown = screen(&mut app, SIZES[1]);
+    let shown = screen(&mut app, USUAL);
     assert!(shown.contains("not sent"), "{shown}");
 }
 
@@ -501,7 +834,7 @@ fn the_words_of_an_answer_that_could_not_leave_are_given_back() {
 fn an_answer_leaves_before_a_program_takes_the_terminal() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
-    digit(&mut app, '1');
+    answer(&mut app, '1');
     let sent = std::cell::RefCell::new(Vec::new());
     let before = app.step_aside(
         |call| sent.borrow_mut().push(call.clone()),
@@ -525,7 +858,7 @@ fn the_end_of_a_wide_command_is_read_before_it_is_allowed() {
         let mut seen = String::new();
         for _ in 0..40 {
             seen.push_str(&screen(&mut app, size));
-            key(&mut app, KeyCode::Char('J'));
+            app.turn_text(true);
         }
         assert!(seen.contains("src"), "{size:?}: {seen}");
         for c in &wide {
@@ -542,38 +875,33 @@ fn a_command_keeps_its_indentation() {
     snapshot.decisions[1].tool_input = serde_json::json!({ "command": command });
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
-    let shown = screen(&mut app, SIZES[1]);
-    assert!(shown.contains("       echo one"), "{shown}");
+    let shown = screen(&mut app, USUAL);
+    assert!(
+        shown.contains("       echo one") && shown.contains(" $ for f"),
+        "{shown}"
+    );
 }
 
+/// On the smallest screen, all of it can be read, and is before it is sent.
 #[test]
 fn what_an_answer_does_is_never_cut() {
-    let size = (48, 24);
-    let mut app = inbox(night());
-    select(&mut app, "volee-0-25-0");
-    let shown = screen(&mut app, size);
-    app.now += GUARD_MS;
-    app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
-    assert!(!app.can_undo(), "the last effect was not on screen");
-    let mut seen = shown;
-    for _ in 0..30 {
-        app.key(KeyEvent::new(KeyCode::Char('J'), KeyModifiers::NONE));
-        seen.push_str(&screen(&mut app, size));
-    }
-    // The last words of the longest one.
-    assert!(seen.contains("published meanwhile."), "{seen}");
-    app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
-    assert!(app.can_undo());
-    // What the agent says of its command is, and the key that shows it is there.
     let mut snapshot = night();
-    snapshot.decisions[1].tool_input = serde_json::json!({
-        "command": "make migrate",
-        "description": "Apply the new tables to the local database, then read them again",
-    });
+    let long = "It merges, then publishes, then installs. ".repeat(20) + "Nobody waits meanwhile.";
+    snapshot.decisions[0].questions[0]["options"][2]["description"] = serde_json::json!(long);
     let mut app = inbox(snapshot);
-    select(&mut app, "actions-daemon");
-    let shown = screen(&mut app, size);
-    assert!(shown.contains("o whole request"), "{shown}");
+    app.come_to(Some("volee-0-25-0".to_owned()));
+    let mut seen = screen(&mut app, SMALL);
+    app.now += READ_MS;
+    let plain = |code| KeyEvent::new(code, KeyModifiers::NONE);
+    app.key(plain(KeyCode::Char('3')));
+    seen.push_str(&screen(&mut app, SMALL));
+    for _ in 0..30 {
+        app.turn_text(true);
+        seen.push_str(&screen(&mut app, SMALL));
+    }
+    assert!(seen.contains("waits meanwhile."), "{seen}");
+    app.key(plain(KeyCode::Enter));
+    assert!(app.can_undo(), "{seen}");
 }
 
 #[test]
@@ -596,13 +924,15 @@ fn a_preparation_opens_its_own_window() {
             questions: serde_json::json!([{ "question": words, "options": [] }]),
             ..snapshot.decisions[0].clone()
         }];
-        for code in [KeyCode::Char('1'), KeyCode::Char('i')] {
+        for code in [KeyCode::Enter, KeyCode::Char('o')] {
             let mut app = inbox(snapshot.clone());
             select(&mut app, "review-daemon");
-            let shown = screen(&mut app, SIZES[1]);
+            let shown = screen(&mut app, USUAL);
             assert!(shown.contains(words), "{shown}");
             assert!(!shown.contains("own words"), "{shown}");
             assert!(!shown.contains("i write"), "{shown}");
+            digit(&mut app, '1');
+            assert_eq!(app.act.mode, Mode::None);
             assert_eq!(key(&mut app, code), None);
             assert!(
                 matches!(&app.act.mode, Mode::Prepare(crate::prepare::Window::Agent(launch)) if launch == "l1"),
@@ -618,7 +948,7 @@ fn a_preparation_opens_its_own_window() {
 #[test]
 fn a_conversation_opened_from_a_line_comes_back_to_it() {
     use volee_core::state::{AgentState, InputRequest};
-    for code in [KeyCode::Char('1'), KeyCode::Enter, KeyCode::Char('i')] {
+    for code in [KeyCode::Char('o'), KeyCode::Enter, KeyCode::Char('i')] {
         let mut snapshot = in_words(false);
         let agent = &mut snapshot.agents[3];
         agent.waits_for_person = None;
@@ -627,9 +957,12 @@ fn a_conversation_opened_from_a_line_comes_back_to_it() {
         });
         let mut app = inbox(snapshot);
         select(&mut app, "review-daemon");
-        let shown = screen(&mut app, SIZES[1]);
+        let shown = screen(&mut app, USUAL);
         assert!(shown.contains("i write"), "{shown}");
         let view = Some(Effect::View("review-daemon".to_owned()));
+        if code == KeyCode::Enter {
+            digit(&mut app, '1');
+        }
         assert_eq!(key(&mut app, code), view, "{code:?}");
         let writes = code == KeyCode::Char('i');
         for c in "go on".chars() {
@@ -640,12 +973,12 @@ fn a_conversation_opened_from_a_line_comes_back_to_it() {
         while app.live.is_some() {
             app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
         }
-        assert_eq!(app.view, View::Messages);
+        assert!(app.drawn(Drawer::Messages));
         assert_eq!(app.selected.as_deref(), Some("review-daemon"));
-        // What is there again is read before a digit acts on it.
-        assert_eq!(key(&mut app, KeyCode::Char('1')), None);
-        later(&mut app, GUARD_MS);
-        assert_eq!(key(&mut app, KeyCode::Char('1')), view);
+        // What is there again is read before it is acted on.
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+        later(&mut app, READ_MS);
+        assert_eq!(answer(&mut app, '1'), view);
     }
 }
 
@@ -658,12 +991,15 @@ fn a_sentence_after_an_i_that_was_refused_does_nothing() {
     just_come.selected = Some("actions-daemon".to_owned());
     just_come.arm();
     for mut app in [just_come, inbox(nothing_to_do())] {
-        let (lines, on) = (app.messages(), app.selected.clone());
+        let (lines, on) = (app.requests(), app.selected.clone());
         assert_eq!(key(&mut app, KeyCode::Char('i')), None);
         assert_eq!(app.act.mode, Mode::None);
         slowly(&mut app, "yes 1, merge it now q");
-        assert_eq!((app.messages(), app.selected.clone()), (lines, on));
-        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert_eq!((app.requests(), app.selected.clone()), (lines, on));
+        assert_eq!(
+            (app.drawer(), &app.act.mode),
+            (Some(Drawer::Messages), &Mode::None)
+        );
         assert!(!app.can_undo() && app.overlay.is_none());
     }
 }
@@ -680,15 +1016,18 @@ fn a_sentence_after_an_i_that_was_dropped_does_nothing() {
         app.by_itself(|app| app.take(next));
         assert_ne!(app.selected.as_deref(), Some("actions-daemon"));
         app.now += 100;
-        screen(&mut app, SIZES[1]);
+        screen(&mut app, USUAL);
         assert_eq!(key(&mut app, KeyCode::Char('i')), None);
-        let (lines, on) = (app.messages(), app.selected.clone());
+        let (lines, on) = (app.requests(), app.selected.clone());
         for c in "yes 1, no 2: merge a quiet one".chars() {
             app.now += every;
             assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
         }
-        assert_eq!((app.messages(), app.selected.clone()), (lines, on));
-        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert_eq!((app.requests(), app.selected.clone()), (lines, on));
+        assert_eq!(
+            (app.drawer(), &app.act.mode),
+            (Some(Drawer::Messages), &Mode::None)
+        );
         assert!(!app.can_undo() && app.overlay.is_none());
     }
 }
@@ -715,6 +1054,7 @@ fn a_sentence_after_a_conversation_that_did_not_open_does_nothing() {
         });
         let mut app = inbox(snapshot);
         select(&mut app, "review-daemon");
+        digit(&mut app, '1');
         app
     };
     for case in 0..5 {
@@ -727,24 +1067,24 @@ fn a_sentence_after_a_conversation_that_did_not_open_does_nothing() {
             app.arm();
         }
         let asked = match case {
-            0 | 3 => key(&mut app, KeyCode::Char('1')),
+            0 | 3 => key(&mut app, KeyCode::Char('o')),
             1 | 4 => key(&mut app, KeyCode::Enter),
             _ => {
-                let effect = app.inbox_click(Click::Choice("review-daemon".to_owned(), 0));
+                let effect = app.inbox_click(Click::Send("review-daemon".to_owned()));
                 app.carry_the_hold();
                 effect.expect("a click of this screen")
             }
         };
         assert_eq!(asked, None, "{case}");
         assert!(app.live.is_none(), "{case}");
-        let before = (app.view, app.selected.clone(), app.act.mode.clone());
+        let before = (app.whats_on(), app.selected.clone(), app.act.mode.clone());
         slowly(&mut app, "yes, quit any 2, i would");
-        let after = (app.view, app.selected.clone(), app.act.mode.clone());
+        let after = (app.whats_on(), app.selected.clone(), app.act.mode.clone());
         assert_eq!(after, before, "{case}");
         // After a pause its keys work again.
         later(&mut app, GUARD_MS);
         key(&mut app, KeyCode::Char('q'));
-        assert_ne!(app.view, View::Messages, "{case}");
+        assert!(!app.drawn(Drawer::Messages), "{case}");
     }
 }
 
@@ -755,7 +1095,7 @@ fn a_sentence_after_a_click_that_was_refused_does_nothing() {
         select(app, "birds-nests");
         app.selected = Some("actions-daemon".to_owned());
         app.arm();
-        screen(app, SIZES[1]);
+        screen(app, USUAL);
         let wanted = Click::Reply("actions-daemon".to_owned());
         let hits = app.inbox.hits.clone();
         let (area, _) = hits.iter().find(|(_, click)| *click == wanted).unwrap();
@@ -784,25 +1124,29 @@ fn a_sentence_after_a_click_that_was_refused_does_nothing() {
             }
         }
         assert_eq!(app.mouse(mouse), None, "{case}");
-        let (lines, on) = (app.messages(), app.selected.clone());
+        let (lines, on) = (app.requests(), app.selected.clone());
         assert_eq!(app.act.mode, Mode::None, "{case}");
         slowly(&mut app, "yes, n, a quiet 1 or 2");
         assert_eq!(
-            (app.messages(), app.selected.clone()),
+            (app.requests(), app.selected.clone()),
             (lines, on),
             "{case}"
         );
-        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert_eq!(
+            (app.drawer(), &app.act.mode),
+            (Some(Drawer::Messages), &Mode::None)
+        );
         assert!(!app.can_undo() && app.overlay.is_none(), "{case}");
     }
     // One that is taken opens the field, which has the first letter.
     let mut app = inbox(night());
     let mouse = on(&mut app);
-    later(&mut app, GUARD_MS);
+    later(&mut app, READ_MS);
     app.pressed(mouse);
     app.mouse(mouse);
     slowly(&mut app, "no");
-    assert!(matches!(&app.act.mode, Mode::Reason { text, .. } if text == "no"));
+    assert_eq!(app.act.mode, Mode::Words("d-push".to_owned()));
+    assert_eq!(app.inbox_item().unwrap().words, "no");
 }
 
 #[test]
@@ -813,16 +1157,16 @@ fn a_session_that_ended_has_no_conversation_to_open() {
         snapshot.agents[3].background = false;
         let mut app = inbox(snapshot);
         select(&mut app, "review-daemon");
-        let shown = screen(&mut app, SIZES[1]);
+        let shown = screen(&mut app, USUAL);
         assert!(!shown.contains("Open its conversation"), "{shown}");
-        assert!(!shown.contains("1 open"), "{shown}");
         assert_eq!(digit(&mut app, '1'), None);
+        assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
         // Declared or not: nobody is there any more to say it again.
-        assert!(shown.contains(" 2   It does not wait for me"), "{shown}");
-        assert!(shown.contains("2 answer"), "{shown}");
+        assert!(shown.contains("2 It does not wait for me"), "{shown}");
+        assert!(shown.contains("2 choose"), "{shown}");
         assert_eq!(shown.contains("volee thinks so"), !declared, "{shown}");
         assert!(matches!(
-            digit(&mut app, '2'),
+            answer(&mut app, '2'),
             Some(Effect::Call(Call::NotWaiting(..)))
         ));
     }
@@ -846,20 +1190,18 @@ fn a_question_whose_session_ended_can_be_set_aside() {
         }];
         let mut app = inbox(snapshot);
         select(&mut app, "birds-nests");
-        let shown = screen(&mut app, SIZES[1]);
-        let words = " It does not wait for me";
-        assert_eq!(shown.contains(words), !alive, "{shown}");
+        let shown = screen(&mut app, USUAL);
         // What can still be answered keeps its digits for the answers.
-        let row = shown.lines().find(|line| line.contains(words));
-        let its = if only_there { " 2 " } else { " x " };
-        assert!(row.is_none_or(|row| row.contains(its)), "{shown}");
+        let words = "2 It does not wait for me";
+        assert_eq!(shown.contains(words), only_there && !alive, "{shown}");
+        assert_eq!(shown.contains("x it does not"), !alive, "{shown}");
         let aside = Some(Effect::Call(Call::NotWaiting(
             "birds-nests".to_owned(),
             since,
         )));
         let mut by_digit = app.clone();
         assert_eq!(
-            digit(&mut by_digit, '2') == aside,
+            answer(&mut by_digit, '2') == aside,
             only_there && !alive,
             "{only_there} {alive}"
         );
@@ -879,43 +1221,41 @@ fn a_session_that_ends_under_a_key_is_not_set_aside_by_it() {
     select(&mut app, "review-daemon");
     for c in ['1', '2', 'x'] {
         let mut app = app.clone();
+        digit(&mut app, c.min('2'));
         let mut ended = in_words(false);
         ended.agents[3].alive = false;
         ended.agents[3].background = false;
         app.take(ended);
-        screen(&mut app, SIZES[1]);
-        assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
-        later(&mut app, GUARD_MS);
-        let aside = key(&mut app, KeyCode::Char(c));
+        screen(&mut app, USUAL);
+        let code = if c == 'x' {
+            KeyCode::Char('x')
+        } else {
+            KeyCode::Enter
+        };
+        assert_eq!(key(&mut app, code), None, "{c}");
+        later(&mut app, READ_MS);
+        assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
+        if c != 'x' {
+            digit(&mut app, c);
+        }
+        let aside = key(&mut app, code);
         let aside = matches!(aside, Some(Effect::Call(Call::NotWaiting(..))));
         assert_eq!(aside, c != '1', "{c}");
     }
 }
 
+/// `Enter` twice, or once too many: the second one does nothing of its own.
 #[test]
-fn enter_for_the_part_before_does_not_open_the_agent() {
-    // The first part is ticked, the second one has a single answer.
-    let mut snapshot = two_parts(true).snapshot;
-    snapshot.decisions[2].questions[1]["multiSelect"] = serde_json::json!(false);
-    let mut app = inbox(snapshot);
-    select(&mut app, "birds-nests");
-    digit(&mut app, '1');
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    assert!(screen(&mut app, SIZES[1]).contains("Which nest?"));
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    assert_eq!(app.act.mode, Mode::None);
-    later(&mut app, GUARD_MS);
-    let opens = key(&mut app, KeyCode::Enter);
-    assert!(opens.is_some(), "read, it opens the agent");
-    // Nor the line that takes the place of the one just answered.
+fn enter_for_what_was_there_before_does_nothing() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
-    assert!(key(&mut app, KeyCode::Char('2')).is_some());
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    // Where the person went themselves, it does not wait.
-    later(&mut app, GUARD_MS);
-    key(&mut app, KeyCode::Char('j'));
-    assert!(key(&mut app, KeyCode::Enter).is_some());
+    answer(&mut app, '2');
+    for _ in 0..4 {
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+    }
+    assert_ne!(app.selected.as_deref(), Some("actions-daemon"));
+    assert_eq!(app.on_their_way(), 1);
+    assert_eq!((&app.act.mode, app.live.is_none()), (&Mode::None, true));
 }
 
 #[test]
@@ -938,11 +1278,10 @@ fn a_question_is_never_cut() {
     }];
     let mut app = inbox(snapshot);
     select(&mut app, "birds-nests");
-    let size = (48, 24);
-    let mut seen = screen(&mut app, size);
+    let mut seen = screen(&mut app, SMALL);
     for _ in 0..40 {
-        key(&mut app, KeyCode::Char('J'));
-        seen.push_str(&screen(&mut app, size));
+        app.turn_text(true);
+        seen.push_str(&screen(&mut app, SMALL));
     }
     for word in rest.split(' ').chain(why.split(' ')) {
         assert!(seen.contains(word), "{word}: {seen}");
@@ -950,17 +1289,81 @@ fn a_question_is_never_cut() {
 }
 
 #[test]
-fn the_second_request_of_an_agent_opens_and_not_the_one_just_answered() {
+fn the_second_request_of_an_agent_is_not_the_one_just_answered() {
     let mut snapshot = night();
     let mut second = snapshot.decisions[1].clone();
     second.id = "d-second".to_owned();
     snapshot.decisions.push(second);
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
-    assert_eq!(digit(&mut app, '1'), None);
-    assert_eq!(app.selected.as_deref(), Some("actions-daemon"));
-    key(&mut app, KeyCode::Char('o'));
-    assert_eq!(app.act.mode, Mode::Request("d-second".to_owned()));
+    assert_eq!(answer(&mut app, '1'), None);
+    assert!(app.requests().contains(&"actions-daemon".to_owned()));
+    select(&mut app, "actions-daemon");
+    let item = app.inbox_item().unwrap();
+    assert_eq!(item.card.as_deref(), Some("d-second"));
+    assert_eq!(item.chosen(), Chosen::Nothing);
+}
+
+#[test]
+fn an_opinion_is_answered_set_aside_and_never_counted() {
+    let ready = || {
+        let mut app = inbox(night());
+        app.opinions = vec![opinion(7, Some("shop-design")), opinion(8, None)];
+        app
+    };
+    let mut app = ready();
+    // After what waits, before what is to read.
+    let lines = app.requests();
+    assert_eq!(lines[3..5], [opinion_numbered(7), opinion_numbered(8)]);
+    let waits = lines.iter().filter(|line| app.item(line).unwrap().waits());
+    assert_eq!(waits.count(), 3);
+    for line in &lines[3..5] {
+        select(&mut app, line);
+        for size in SIZES {
+            let shown = screen(&mut app, size);
+            assert!(shown.contains("asks your opinion, and goes on"), "{shown}");
+            assert!(shown.contains("https://example.com/covers"), "{shown}");
+        }
+    }
+    // One of the answers it offers, as the agent wrote it, then words.
+    select(&mut app, &opinion_numbered(7));
+    assert_eq!(answer(&mut app, '2'), None);
+    select(&mut app, &opinion_numbered(8));
+    write_an_answer(&mut app, "neither");
+    app.now += UNDO_MS;
+    for (id, words) in [(7, "The birch"), (8, "neither")] {
+        let answer = FeedbackAnswer {
+            id,
+            answer: words.to_owned(),
+        };
+        assert_eq!(app.answer_due(), Some(Effect::Call(Call::Opinion(answer))));
+    }
+    let mut app = ready();
+    select(&mut app, &opinion_numbered(7));
+    let look = Effect::Look("https://example.com/covers".to_owned());
+    assert_eq!(key(&mut app, KeyCode::Char('e')), Some(look));
+    let aside = key(&mut app, KeyCode::Char('x'));
+    assert_eq!(aside, Some(Effect::Call(Call::OpinionAside(7))));
+    let said = app.note.clone().unwrap_or_default();
+    assert!(said.contains("Nothing is sent"), "{said}");
+    assert!(!app.requests().contains(&opinion_numbered(7)));
+}
+
+/// An opinion has a line of its own, which is no agent of the tree.
+#[test]
+fn leaving_an_opinion_selects_its_agent_in_the_tree() {
+    for session in [Some("shop-design"), None] {
+        let mut app = inbox(night());
+        key(&mut app, KeyCode::Esc);
+        let before = app.selected.clone();
+        app.opinions = vec![opinion(7, session)];
+        app.go_to(&opinion_numbered(7));
+        assert_eq!(app.selected.as_deref(), Some(&*opinion_numbered(7)));
+        key(&mut app, KeyCode::Esc);
+        assert!(app.uncovered(Shape::Tree));
+        let on = session.map(str::to_owned).or(before);
+        assert_eq!(app.selected, on);
+    }
 }
 
 #[test]
@@ -968,12 +1371,12 @@ fn a_digit_past_the_answers_does_nothing_and_says_so() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
     assert_eq!(digit(&mut app, '9'), None);
-    assert_eq!(app.view, View::Messages);
+    assert!(app.drawn(Drawer::Messages));
     assert!(!app.can_undo());
-    let shown = screen(&mut app, SIZES[1]);
+    let shown = screen(&mut app, USUAL);
     let last = app.inbox_item().unwrap().choices.len();
     assert!(
-        shown.contains(&format!("Its last answer is {last}: q goes")),
+        shown.contains(&format!("the last one is {last}")),
         "{shown}"
     );
 }
@@ -982,20 +1385,18 @@ fn a_digit_past_the_answers_does_nothing_and_says_so() {
 fn q_goes_to_the_tree_with_a_filter_too() {
     for between in [false, true] {
         let mut app = inbox(night());
-        app.filter = "api".to_owned();
+        app.filter = "api".into();
         if between {
-            key(&mut app, KeyCode::Char('l'));
+            key(&mut app, KeyCode::Tab);
         }
-        // `esc` clears the filter first.
-        let mut cleared = app.clone();
-        key(&mut cleared, KeyCode::Esc);
-        assert_eq!(
-            (cleared.view, cleared.filter.as_str()),
-            (View::Messages, "")
-        );
+        // So does `esc`: only the tree takes the filter away.
+        let mut closed = app.clone();
+        key(&mut closed, KeyCode::Esc);
+        assert!(closed.uncovered(Shape::Tree));
+        assert_eq!(closed.filter, "api".into());
         assert_eq!(key(&mut app, KeyCode::Char('q')), None);
-        assert_eq!(app.view, View::Tree);
-        assert_eq!(app.filter, "api");
+        assert!(app.uncovered(Shape::Tree));
+        assert_eq!(app.filter, "api".into());
     }
 }
 
@@ -1003,22 +1404,26 @@ fn q_goes_to_the_tree_with_a_filter_too() {
 fn the_screens_of_the_night() {
     for size in SIZES {
         let (width, height) = size;
+        let named = |name: &str| format!("{name}_{width}x{height}");
         let mut app = inbox(night());
+        app.opinions = vec![opinion(7, Some("shop-design"))];
         select(&mut app, "volee-0-25-0");
-        insta::assert_snapshot!(
-            format!("night_question_{width}x{height}"),
-            screen(&mut app, size)
-        );
+        insta::assert_snapshot!(named("night_question"), screen(&mut app, size));
+        digit(&mut app, '1');
+        insta::assert_snapshot!(named("night_chosen"), screen(&mut app, size));
+        key(&mut app, KeyCode::Enter);
+        insta::assert_snapshot!(named("night_answered"), screen(&mut app, size));
         select(&mut app, "actions-daemon");
-        insta::assert_snapshot!(
-            format!("night_permission_{width}x{height}"),
-            screen(&mut app, size)
-        );
+        insta::assert_snapshot!(named("night_permission"), screen(&mut app, size));
+        select(&mut app, &opinion_numbered(7));
+        insta::assert_snapshot!(named("night_opinion"), screen(&mut app, size));
+        select(&mut app, "absent-birds");
+        insta::assert_snapshot!(named("night_to_read"), screen(&mut app, size));
+        let mut app = two_parts(true);
+        digit(&mut app, '1');
+        insta::assert_snapshot!(named("several"), screen(&mut app, size));
         let mut app = inbox(nothing_to_do());
-        insta::assert_snapshot!(
-            format!("nothing_to_do_{width}x{height}"),
-            screen(&mut app, size)
-        );
+        insta::assert_snapshot!(named("nothing_to_do"), screen(&mut app, size));
     }
 }
 
@@ -1031,7 +1436,7 @@ fn volee_does_not_say_that_one_that_may_go_on_elsewhere_ended() {
         agent.doubt = doubt.then(volee_proto::ui::Doubt::default);
         let mut app = inbox(snapshot);
         select(&mut app, "review-daemon");
-        assert_eq!(digit(&mut app, '1'), None);
+        assert_eq!(key(&mut app, KeyCode::Char('1')), None);
         let said = app.note.clone().unwrap_or_default();
         assert_eq!(said.contains("It ended"), !doubt, "{said}");
         assert!(said.contains("no conversation to open"), "{said}");
@@ -1060,11 +1465,140 @@ fn an_agent_that_may_go_on_elsewhere_says_which_commands_settle_it() {
     let mut whole = 0;
     for command in commands {
         assert!(item.ask.lines().any(|line| line == command), "{}", item.ask);
-        for size in &SIZES[..2] {
+        for size in &SIZES[..3] {
             let shown = screen(&mut app, *size);
             assert!(shown.contains(command), "{command}\n{shown}");
             whole += 1;
         }
     }
-    assert_eq!(whole, 4);
+    assert_eq!(whole, 6);
+}
+
+#[test]
+fn what_an_opinion_shows_is_checked_before_it_opens() {
+    let opens = |look: &str| {
+        let mut app = inbox(night());
+        let card = FeedbackCard {
+            look: Some(look.to_owned()),
+            ..opinion(7, Some("web-checkout"))
+        };
+        app.by_itself(|app| app.opinions = vec![card]);
+        select(&mut app, &opinion_numbered(7));
+        let effect = key(&mut app, KeyCode::Char('e'));
+        let said = app.overlay.is_some() || app.note.is_some();
+        (effect, said)
+    };
+    let shown = |what: &str| Some(Effect::Look(what.to_owned()));
+    assert_eq!(
+        opens("HTTPS://example.com/covers").0,
+        shown("https://example.com/covers")
+    );
+    assert_eq!(
+        opens("/work/shop/cover.png").0,
+        shown("/work/shop/cover.png")
+    );
+    for refused in [
+        "https://example.com@elsewhere.test/",
+        "file:///work/shop/cover.png",
+        "--args.png",
+        "cover.png",
+    ] {
+        assert_eq!(opens(refused), (None, true), "{refused}");
+    }
+}
+
+/// Finished work, or a result, in the place of the request: nobody reads it there.
+#[test]
+fn nothing_answers_a_request_under_another_view() {
+    let mut next = crate::missions::window::Next::default();
+    next.session = "actions-daemon".to_owned();
+    for over in [Mode::Work("absent-birds".to_owned()), Mode::Next(next)] {
+        let mut app = inbox(night());
+        select(&mut app, "actions-daemon");
+        digit(&mut app, '1');
+        app.by_itself(|app| app.act.mode = over.clone());
+        app.arm();
+        later(&mut app, 60_000);
+        assert!(!app.answers_here(), "{over:?}");
+        for code in "1ya".chars().map(KeyCode::Char).chain([KeyCode::Enter]) {
+            key(&mut app, code);
+            assert!(!app.can_undo(), "{over:?}: {code:?}");
+            app.act.mode = over.clone();
+            // Enter there opens the conversation of its agent.
+            app.live = None;
+        }
+        // Back on it, it is read again before a key answers it.
+        app.by_itself(|app| app.act.mode = Mode::None);
+        app.arm();
+        assert!(!app.armed_for(&app.page_here().unwrap(), READ_MS));
+        later(&mut app, READ_MS);
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+        assert!(app.can_undo(), "what was chosen is still there: {over:?}");
+    }
+}
+
+#[test]
+fn quitting_the_demo_sends_nothing_to_the_daemon() {
+    let mut app = crate::demo::app("volee", NOW);
+    app.by_itself(|app| app.opinions = vec![opinion(1, None)]);
+    key(&mut app, KeyCode::Char('M'));
+    select(&mut app, &opinion_numbered(1));
+    assert_eq!(answer(&mut app, '1'), None);
+    assert!(app.can_undo());
+    assert_eq!(app.last_answers(), []);
+    assert!(!app.can_undo());
+    // The real one sends it.
+    let mut app = inbox(night());
+    app.by_itself(|app| app.opinions = vec![opinion(7, None)]);
+    select(&mut app, &opinion_numbered(7));
+    answer(&mut app, '1');
+    assert!(matches!(app.last_answers()[..], [Call::Opinion(_)]));
+}
+
+/// The top line, the window and `n` agree on who still waits.
+#[test]
+fn who_was_answered_waits_no_more_until_the_answer_is_taken_back() {
+    for size in SIZES {
+        let mut app = inbox(night());
+        let top = |app: &mut App| {
+            let shown = screen(app, size);
+            shown.lines().next().unwrap_or_default().to_owned()
+        };
+        assert!(top(&mut app).contains("◉ 3 wait for you"), "{size:?}");
+        select(&mut app, "volee-0-25-0");
+        digit(&mut app, '1');
+        assert!(top(&mut app).contains("◉ 3 wait for you"), "only chosen");
+        key(&mut app, KeyCode::Enter);
+        let shown = screen(&mut app, size);
+        assert!(top(&mut app).contains("◉ 2 wait for you"), "{shown}");
+        assert!(shown.contains("2 to answer"), "{shown}");
+        for _ in 0..6 {
+            key(&mut app, KeyCode::Char('n'));
+            assert_ne!(app.selected.as_deref(), Some("volee-0-25-0"));
+        }
+        key(&mut app, KeyCode::Char('u'));
+        let shown = screen(&mut app, size);
+        assert!(top(&mut app).contains("◉ 3 wait for you"), "{shown}");
+        assert!(shown.contains("3 to answer"), "{shown}");
+    }
+}
+
+/// Claude Code shows its own dialog while volee holds the request.
+#[test]
+fn a_held_request_says_that_its_terminal_asks_too() {
+    for size in SIZES {
+        let mut app = inbox(night());
+        select(&mut app, "actions-daemon");
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("its terminal asks too"), "{shown}");
+        let ends = app.inbox_item().and_then(|item| item.ends).unwrap();
+        app.now = ends - 40_000;
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("40 s"), "{shown}");
+        assert!(!shown.contains("asks too"), "{shown}");
+        // An agent that asked with `ask_human` has no dialog.
+        select(&mut app, "volee-0-25-0");
+        let shown = screen(&mut app, size);
+        assert!(!shown.contains("asks too"), "{shown}");
+    }
 }

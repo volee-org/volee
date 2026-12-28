@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ╔═ new mission ══════════════════════════════════════════════════════════════╗1
-─║  ▸ what         Is the checkout slow? Look at the cart queries▏            ║─
-┏║    repository   ‹ shop-api ›   /work/shop-api                              ║┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║  ▸ what         Is the checkout slow? Look at the cart queries▏            ║┓
+┃║    repository   ‹ shop-api ›   /work/shop-api                              ║┃
 ┃║    name         checkout-slow   from your words                            ║┃
 ┃║    agents       ‹ one ›   or a coordinator that starts several             ║┃
 ┃║    under        ‹ nobody ›                                                 ║┃
@@ -17,12 +17,12 @@ expression: shown
 ┃║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opu…  ║┃
 ┃║            ctrl+o the whole command                                        ║┃
 ┃║                                                                            ║┃
-┗║                                                                            ║┛
-╭║                                                                            ║╮
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║  tab next field   ↵ launch   esc cancel                                    ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  NEW   api-orders                                                   esc close
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  tab next field   ↵ launch   esc cancel                                    ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

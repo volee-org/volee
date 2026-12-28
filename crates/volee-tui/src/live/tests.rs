@@ -10,6 +10,7 @@ use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 use super::{Early, LiveView, Moved, NOT_SENT, Said, Sight, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
+use crate::drawer::Shape;
 use crate::fixture::{NOW, snapshot};
 
 fn app() -> App {
@@ -278,14 +279,14 @@ fn an_agent_without_a_view_is_told_about_as_before() {
 
 /// Types `text` slowly: no letter of it does anything.
 fn nothing_acts(app: &mut App, text: &str, said: &str) {
-    let before = (app.view, app.selected.clone(), app.act.mode.clone());
+    let before = (app.whats_on(), app.selected.clone(), app.act.mode.clone());
     for c in text.chars() {
         app.now += 400;
         let effect = press(app, KeyCode::Char(c), KeyModifiers::NONE);
         assert_eq!(effect, None, "{c}, {said}");
         screen(app, 100, 30);
     }
-    let after = (app.view, app.selected.clone(), app.act.mode.clone());
+    let after = (app.whats_on(), app.selected.clone(), app.act.mode.clone());
     assert_eq!(after, before, "{said}");
     assert!(app.live.is_none() && app.asks.is_none(), "{said}");
 }
@@ -293,7 +294,6 @@ fn nothing_acts(app: &mut App, text: &str, said: &str) {
 #[test]
 fn a_sentence_after_an_enter_that_opened_nothing_does_nothing() {
     use crate::act::Mode;
-    use crate::app::View;
     use volee_proto::prepare::{Phase, Preparation};
     for origin in ["tree", "all", "birds", "its work", "ended", "prepares"] {
         let mut app = app();
@@ -308,7 +308,7 @@ fn a_sentence_after_an_enter_that_opened_nothing_does_nothing() {
                     ..Preparation::default()
                 });
             }
-            "all" => app.view = View::All,
+            "all" => app.put_shape(Shape::List),
             "birds" => {
                 app.open_birds();
             }
@@ -336,7 +336,7 @@ fn a_letter_held_down_after_a_refused_enter_moves_and_the_others_still_wait() {
     let refused = || {
         let mut app = app();
         // A list: in the Tree, nothing may be under the selection.
-        app.view = crate::app::View::All;
+        app.put_shape(Shape::List);
         app.lost();
         pause(&mut app);
         assert_eq!(press(&mut app, KeyCode::Enter, KeyModifiers::NONE), None);
@@ -945,7 +945,7 @@ fn still_there(app: &App) {
     assert_eq!(mode(app), Some(ViewMode::Insert));
     assert!(app.live.as_ref().is_some_and(LiveView::bereft));
     assert!(app.asks.is_none() && app.overlay.is_none() && app.popup.is_none());
-    assert_eq!(app.view, crate::app::View::Tree);
+    assert!(app.uncovered(Shape::Tree));
     assert_eq!(app.selected.as_deref(), Some("api-orders"));
 }
 
@@ -1031,7 +1031,7 @@ fn only_a_key_nobody_types_in_a_text_leaves_it() {
         assert!(app.live.is_none(), "{code:?} leaves at once");
         // The end of the sentence is still not for the tree.
         assert_eq!(burst(&mut app, "\nquit 2 r", 100), "");
-        assert!(app.live.is_none() && app.view == crate::app::View::Tree);
+        assert!(app.live.is_none() && app.uncovered(Shape::Tree));
         // And once the person stopped, it opens it again.
         pause(&mut app);
         assert!(matches!(
@@ -1670,7 +1670,7 @@ fn what_is_typed_before_the_agent_is_reached_waits_for_it_or_is_said_lost() {
 #[test]
 fn the_filter_of_the_list_hides_nobody_from_the_conversations() {
     let mut app = app();
-    app.filter = "api-orders".to_owned();
+    app.filter = "api-orders".into();
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     pause(&mut app);
     let opened = press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE);
@@ -1777,7 +1777,7 @@ fn a_word_typed_once_the_view_ended_does_one_thing_at_most() {
     // An Enter closes it, and what follows is not for the tree.
     let mut app = ended(Update::Gone("closed".to_owned()));
     assert_eq!(burst(&mut app, "\nquit, 2 of them", 60), "");
-    assert!(app.live.is_none() && app.view == crate::app::View::Tree);
+    assert!(app.live.is_none() && app.uncovered(Shape::Tree));
 }
 
 #[test]

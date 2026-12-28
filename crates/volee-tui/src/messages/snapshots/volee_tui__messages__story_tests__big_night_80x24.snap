@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
-  For you  3 wait for you, 2 to read   ▌ Between agents  216 messages
-
-  All 216   volee-0-25-0 72   birds-nests 72   shop-design 72          f filter
-
-   04:35 ●  Launches on their way: nothing to fix                 3 messages ▸↑
-   04:42 ●  Nests: nothing to fix                                 3 messages ▸
-   04:49 ●  Palette: nothing to fix                               3 messages ▸
-   05:01 ●  Sounds: nothing to fix                                3 messages ▸
-   05:08 ●  80x24: nothing to fix                                 3 messages ▸
-   05:15 ●  Menu: nothing to fix                                  3 messages ▸
-   05:34 ●  Closing missions: nothing to fix                      3 messages ▸
-   05:41 ●  Branches in the void: nothing to fix                  3 messages ▸
-   05:48 ●  Page of the offers: nothing to fix                    3 messages ▸
-   05:59 ●  Screen saver: nothing to fix                          3 messages ▸
-   06:06 ●  Names: nothing to fix                                 3 messages ▸
-   06:13 ●  Sign in: nothing to fix                               3 messages ▸
-   06:25 ●  Launches on their way: nothing to fix                 3 messages ▸
-   06:32 ●  Nests: nothing to fix                                 3 messages ▸
-   06:39 ●  Palette: nothing to fix                               3 messages ▸
-   06:51 ●  Sounds: nothing to fix                                3 messages ▸
-   06:58 ●  80x24: nothing to fix                                 3 messages ▸
- ▌ 07:05 ●  Menu: nothing to fix                                  3 messages ▸
-  MESSAGES     ↵ unfold   i write to review-daemon   h for you   ␣ menu   ? help
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1       ✓ 2 to read
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║    For you  3 to answer · 2 to read   ▌ Between agents  216 messages         ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║    All 216   volee-0-25-0 72   birds-nests 72   shop-design 72    / filter   ║
+║                                                                              ║
+║     04:49 ●  Palette: nothing to fix                         3 messages ▸↑   ║
+║     05:01 ●  Sounds: nothing to fix                          3 messages ▸    ║
+║     05:08 ●  80x24: nothing to fix                           3 messages ▸    ║
+║     05:15 ●  Menu: nothing to fix                            3 messages ▸    ║
+║     05:34 ●  Closing missions: nothing to fix                3 messages ▸    ║
+║     05:41 ●  Branches in the void: nothing to fix            3 messages ▸    ║
+║     05:48 ●  Page of the offers: nothing to fix              3 messages ▸    ║
+║     05:59 ●  Screen saver: nothing to fix                    3 messages ▸    ║
+║     06:06 ●  Names: nothing to fix                           3 messages ▸    ║
+║     06:13 ●  Sign in: nothing to fix                         3 messages ▸    ║
+║     06:25 ●  Launches on their way: nothing to fix           3 messages ▸    ║
+║     06:32 ●  Nests: nothing to fix                           3 messages ▸    ║
+║     06:39 ●  Palette: nothing to fix                         3 messages ▸    ║
+║     06:51 ●  Sounds: nothing to fix                          3 messages ▸    ║
+║     06:58 ●  80x24: nothing to fix                           3 messages ▸    ║
+║   ▌ 07:05 ●  Menu: nothing to fix                            3 messages ▸    ║
+╚═ ↑↓ choose   ↵ unfold   i write to review-daemon   / filter   tab for you ═══╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

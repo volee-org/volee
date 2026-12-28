@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ╔═ new mission ══════════════════════════════════════════════════════════════╗1
-─║  ▸ what         ▏                                                          ║─
-┏║    repositories [ ] api  [ ] web  + a path                                 ║┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║  ▸ what         ▏                                                          ║┓
+┃║    repositories [ ] api  [ ] web  + a path                                 ║┃
 ┃║    name                                                                    ║┃
 ┃║    agents       ‹ a coordinator ›   it starts one agent per action         ║┃
 ┃║    under        ‹ nobody ›                                                 ║┃
@@ -17,12 +17,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃║  The coordinator splits it, starts one agent per action and reports.       ║┃
 ┃║  Each agent spends your quota.                                             ║┃
 ┃║                                                                            ║┃
-┗║  WILL RUN  (choose a repository)                                           ║┛
-╭║            ctrl+o the whole command                                        ║╮
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║  tab next field   ↵ launch   esc cancel                                    ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  NEW   api-orders                                                   esc close
+┃║  WILL RUN  (choose a repository)                                           ║┃
+┃║            ctrl+o the whole command                                        ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  tab next field   ↵ launch   esc cancel                                    ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

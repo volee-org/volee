@@ -593,13 +593,14 @@ impl App {
             KeyCode::Char('j') if plain => return self.look_back(false, 1),
             KeyCode::Char('q') if plain => self.leave_view(key),
             KeyCode::Char('f') if plain => self.kept.full = !self.kept.full,
-            KeyCode::Char('n') if plain => {
-                if self.asks_waiting().is_empty() {
+            KeyCode::Char('n' | 'N' | 'M') if plain => {
+                if self.asks_lines().is_empty() {
                     self.mention("Nothing else waits for you.".to_owned());
                 } else {
                     self.open_asks();
                 }
             }
+            KeyCode::Char('u') if plain && self.can_undo() => self.undo(),
             KeyCode::Char('d') if plain => return self.diff_of_the_view(),
             KeyCode::Char(']') if plain => return self.view_beside(1),
             KeyCode::Char('[') if plain => return self.view_beside(-1),
@@ -796,10 +797,15 @@ impl App {
             })
         };
         let selected = self.selected.as_deref().and_then(after);
+        let under = self.drawers.selected_under();
+        let under = under.and_then(|was| Some((was.to_owned(), after(was)?.0)));
         let front = self.live.as_ref().map(LiveView::agent_session);
         let front = front.and_then(after);
         if let Some((now, _)) = selected {
             self.selected = Some(now);
+        }
+        if let Some((was, now)) = under {
+            self.drawers.follow(&was, &now);
         }
         let (Some((now, same)), Some(view)) = (front, &mut self.live) else {
             return;

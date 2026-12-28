@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
-▌ For you  3 wait for you, 2 to read     Between agents
-
-▌ ! git push origin mission/volee-0-25-0                                  4 min
-  ? Do I keep "The great oak" for the screen of the birds?               21 min
-  ? Do I publish 0.25.0?                                                 12 min
-  ✓ A stopped lead leaves the tree at last                                  6 h
-  ✓ The design to take over is written down                                 9 d
-  ▸ Settled in the last day · 2
-────────────────────────────────────────────────────────────────────────────────
-  actions-daemon   ! permission · 4 min
-  It wants to run a command.
-  The tests on Linux only run there.
-   $ git push origin mission/volee-0-25-0
-  ▲ Risk: medium. It sends commits to "origin": whoever can read it will see
-    them.
-   1   Allow, this time only
-       → The command runs at once, then it goes on.
-   2   Deny
-       → Nothing runs. It is told no, and goes on without it.
-   3   Allow, and do not ask again
-       → Always allow git push in this repository
-   i   Deny, and say why in your own words
-  MESSAGES           1-3 answer   i write   ↵ view   l between agents   ? help
+ VOLEE   ◉ 2 wait for you  actions-daemon   +1       ◐ 1 opinion   ✓ 2 to read
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents           ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ◉ actions-daemon   ◉   ◐   ✓   ✓   ◷                               n next  ║
+║                                                                              ║
+║   O>    actions-daemon · worker of volee-0-25-0                              ║
+║   AD    ◉ asks you a permission · 4 min   its terminal asks too              ║
+║                                                                              ║
+║  It wants to run this command:                                               ║
+║   $ git push origin mission/volee-0-25-0                                     ║
+║  The tests on Linux only run there.                                          ║
+║  It sends commits to "origin": whoever can read it will see them.            ║
+║                                                                              ║
+║     1 Allow, this time only                                                  ║
+║     2 Deny                                                                   ║
+║     3 Allow, and do not ask again                                            ║
+║     4 Answer it in its own terminal                                          ║
+║     i deny it, and say why in your own words                                 ║
+║                                                                              ║
+║                                                                              ║
+║  Choose with ↓ or a digit: nothing leaves without ↵.                         ║
+╚═ ↑↓ 1-4 choose   i write   u undo   n next, it comes back ═══════════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

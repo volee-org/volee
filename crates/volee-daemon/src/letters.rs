@@ -424,6 +424,20 @@ impl Post {
         self.ui.look_again();
     }
 
+    /// Says in the Journal what volee did by itself with an action of `mission`.
+    pub(crate) fn note_action(&self, mission: &str, said: &str) {
+        self.actions.note(&NewJournalEntry {
+            at: now_ms(),
+            repo: "",
+            branch: mission,
+            tip: "",
+            kind: "action",
+            ok: true,
+            automatic: true,
+            message: said,
+        });
+    }
+
     fn lost(&self, letter: &StoredLetter, why: &str) -> Result<(), StoreError> {
         let session = &letter.session_id;
         if self

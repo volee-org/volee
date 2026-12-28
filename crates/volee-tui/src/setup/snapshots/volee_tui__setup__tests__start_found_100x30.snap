@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: found
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  setup · nothing has been written
-────────────────────────────────────────────────────────────────────────────────────────────────────
   ┏━ welcome to volee · what it found ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  volee watches your coding agents and puts what needs you on one screen.                     ┃
   ┃                                                                                              ┃
@@ -29,6 +28,7 @@ expression: found
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃  ↵ colors   c check again   D demo   esc skip                                                ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   1 of 4 · found                                                         ↵ next   esc skip
+ SETUP   1 of 4 · found                                                          ↵ next   esc skip
