@@ -73,7 +73,8 @@ async function followTheGuide(page, press, next) {
   await test.step("read, then merge", async () => {
     await next();
     await select(page, press, "docs-fix");
-    for (const key of ["o", "d", "Escape", "m", "m"]) await press(key);
+    // Only `q` leaves the changes in volee: every other key goes to them.
+    for (const key of ["o", "d", "q", "m", "m"]) await press(key);
     await page.waitForTimeout(700);
     await press("y");
     await expect(done(page)).toHaveCount(4);
