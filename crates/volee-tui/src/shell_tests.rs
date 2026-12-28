@@ -746,7 +746,7 @@ fn a_card_and_the_panel_say_one_key_to_answer() {
 }
 
 /// The machine of the fixture, where one on its own asks for a permission, and
-/// another would like an opinion and has a letter that did not arrive.
+/// another would like an opinion and has a letter that waits.
 fn one_opinion(name: &str) -> App {
     let mut machine = snapshot();
     let mut ask = machine.decisions[0].clone();
@@ -761,7 +761,7 @@ fn one_opinion(name: &str) -> App {
         id: 1,
         session_id: "nightly-deps".to_owned(),
         text: "Use the new client.".to_owned(),
-        state: LetterState::NotArrived,
+        state: LetterState::Waiting,
         ..Letter::default()
     });
     machine.opinions = vec![FeedbackCard {
@@ -796,8 +796,12 @@ fn row(app: &mut App, size: (u16, u16), columns: Range<u16>, word: &str) -> Vec<
             .collect::<Vec<_>>()
     });
     let mut rows = rows.filter(|row| words(row).contains(word));
-    rows.next()
-        .unwrap_or_else(|| panic!("{word} is not at {size:?}"))
+    rows.next().unwrap_or_else(|| {
+        panic!(
+            "{word} is not at {size:?}:\n{}",
+            screen(app, size.0, size.1)
+        )
+    })
 }
 
 fn words(row: &[(String, Color)]) -> String {
@@ -820,6 +824,7 @@ fn the_rail_marks_an_opinion_beside_the_state() {
         for name in ["nightly-deps", long] {
             let mut app = one_opinion(name);
             if narrow {
+                screen(&mut app, size.0, size.1);
                 key(&mut app, KeyCode::Tab);
                 assert_eq!(app.overlay, Some(Overlay::Rail));
             }
@@ -844,7 +849,7 @@ fn the_rail_marks_an_opinion_beside_the_state() {
             assert_ne!(asks[state].0, " ", "{size:?}: {text}");
             let mark = sign(&asks, "◐", crate::theme::YELLOW);
             assert_eq!(mark, Some(state - 2), "{size:?}: {text}");
-            let letter = sign(&asks, "✉", crate::theme::RED);
+            let letter = sign(&asks, "✉", crate::theme::YELLOW);
             let there = (name != long).then_some(state - 4);
             assert_eq!(letter, there, "{size:?}: {text}");
             assert_eq!(text.contains('…'), name == long, "{size:?}: {text}");
@@ -868,10 +873,12 @@ fn the_rail_marks_an_opinion_beside_the_state() {
 #[test]
 fn the_list_marks_an_opinion_and_moves_no_column() {
     for size in SIZES {
-        let left = if size.0 < crate::draw::NARROW { 0 } else { 40 };
-        let columns = left..size.0;
         let mut app = one_opinion("nightly-deps");
         app.put_shape(Shape::List);
+        screen(&mut app, size.0, size.1);
+        // The list is drawn after the rail.
+        let listed = app.hits.iter().rfind(|hit| hit.1 == "lead-shop");
+        let columns = listed.unwrap().0.x..size.0;
         let asks = row(&mut app, size, columns.clone(), "nightly-deps");
         let titles = words(&row(&mut app, size, columns.clone(), "STATE"));
         let text = words(&asks);
