@@ -232,7 +232,8 @@ pub(crate) fn left(
 
 /// Who does `action`. The agent named for it, while it can. Else the same agent
 /// goes on, unless the action names another model or effort, or cannot wait (`now`)
-/// while it works. With several, the one with the least to do before.
+/// while it works. With several, the one with the least to do before, and who
+/// proposed the action before the others that have as much.
 pub(crate) fn who<'a>(
     snapshot: &Snapshot,
     mission: &LaunchRecord,
@@ -266,8 +267,15 @@ pub(crate) fn who<'a>(
             None => fit.push((launch, agent)),
         }
     }
-    // The one in the worktree of the mission first: the others deliver there.
-    fit.sort_by_key(|(launch, _)| launch.seat.as_ref().is_none_or(|seat| seat.own));
+    // Who proposed it knows what it is about. Then the one in the worktree of the
+    // mission: the others deliver there.
+    let proposed = |agent: &UiAgent| {
+        action.origin == Origin::Proposed && action.by.session.as_ref() == Some(&agent.session_id)
+    };
+    fit.sort_by_key(|(launch, agent)| {
+        let elsewhere = launch.seat.as_ref().is_none_or(|seat| seat.own);
+        (!proposed(agent), elsewhere)
+    });
     let is_now = |(launch, agent): &(&LaunchRecord, &UiAgent)| {
         !does_one(mission, launch) && is_free(snapshot, agent, action)
     };
@@ -903,6 +911,58 @@ mod tests {
         m.no_session = false;
         name_one(&first, &mut m, 3, &crew, false);
         assert_eq!(m.actions[2].named, None);
+    }
+
+    /// The step an agent proposed is its own to do, once somebody chose it: another one
+    /// that rests too, even in the worktree of the mission, does not get it.
+    #[test]
+    fn what_an_agent_proposed_goes_to_it_while_it_rests() {
+        let crew = [launch("api", false), launch("web", true)];
+        let by = |session: &str| Asker::agent(session, session);
+        let action = Action {
+            origin: Origin::Proposed,
+            by: by("web"),
+            started_by: Some(by("boss")),
+            chosen_at: Some(1),
+            ..named(None, None)
+        };
+        let seen = |api: AgentState, web: AgentState| Snapshot {
+            agents: vec![agent("api", api, "Opus 5.6"), agent("web", web, "Opus 5.6")],
+            ..Snapshot::default()
+        };
+        let m = mission(vec![action.clone()]);
+        let of = |snapshot: &Snapshot, action: &Action| match who(snapshot, &m, action, &crew, false)
+        {
+            Who::Free(launch) => format!("{} now", launch.name),
+            Who::Busy(launch) => format!("{} later", launch.name),
+            Who::New(why) => why,
+        };
+        let both = seen(AgentState::Idle, AgentState::Idle);
+        assert_eq!(of(&both, &action), "web now");
+        // Said, then written: it is the one that is announced.
+        let mut said = m.clone();
+        name_one(&both, &mut said, 2, &crew, false);
+        assert_eq!(said.actions[0].named.as_deref(), Some("l-web"));
+        // Stopped at rest, it starts again for it.
+        let stopped = seen(AgentState::Idle, AgentState::Stopped);
+        assert_eq!(of(&stopped, &action), "web now");
+        // It works: the one that is free does not wait for it.
+        let works = seen(AgentState::Idle, AgentState::Working);
+        assert_eq!(of(&works, &action), "api now");
+        // Both work: as much to do, and it is the one that proposed it.
+        let busy = seen(AgentState::Working, AgentState::Working);
+        assert_eq!(of(&busy, &action), "web later");
+        // What the agent asked for, or what somebody else proposed, is not kept for it.
+        let asked = Action {
+            origin: Origin::Asked,
+            ..action.clone()
+        };
+        assert_eq!(of(&both, &asked), "api now");
+        let others = Action {
+            by: by("gone"),
+            ..action
+        };
+        assert_eq!(of(&both, &others), "api now");
     }
 
     /// One the person opened by hand gets nothing of volee's: it is not said to.
