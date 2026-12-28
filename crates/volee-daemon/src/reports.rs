@@ -582,6 +582,10 @@ fn ended_turn(child: &UiAgent, who: &str, name: &str, rest: &str) -> (String, St
         );
         return (format!("{name} asks you something"), text);
     }
+    if child.interrupted.is_some() {
+        let how = "was interrupted, and did not go on after what the person told it";
+        return (format!("{name} {how}"), format!("The {who} {how}{rest}"));
+    }
     let text = format!("The {who} ended its turn{rest}");
     (format!("{name} ended its turn"), text)
 }

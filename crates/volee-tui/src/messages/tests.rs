@@ -12,7 +12,7 @@ use volee_proto::questions::{FeedbackAnswer, FeedbackCard};
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_proto::waits::{Lapsed, Lost};
 
-use super::night::{asked_above, in_words, journal, night, nothing_to_do};
+use super::night::{asked_above, in_words, interrupted, journal, night, nothing_to_do};
 use super::*;
 use crate::act::{Call, GUARD_MS, Reply, asked};
 use crate::draw::draw;
@@ -190,6 +190,7 @@ fn every_kind() -> Vec<(&'static str, App)> {
         ("in words", on(in_words(false), "review-daemon")),
         ("said", on(in_words(true), "review-daemon")),
         ("above", on(asked_above(), "review-daemon")),
+        ("interrupted", on(interrupted(), "review-daemon")),
         ("elsewhere", on(elsewhere, "review-daemon")),
         ("to read", on(night(), "absent-birds")),
         ("opinion", thinks),
@@ -609,6 +610,32 @@ fn a_question_for_the_agent_above_is_a_line_and_no_call() {
     assert!(shown.contains("ANOTHER AGENT ANSWERS · 1"), "{shown}");
     assert!(shown.contains("has it first"), "{shown}");
     assert!(!shown.contains("to answer"), "{shown}");
+}
+
+/// It is said, and one answer starts it again. The other takes the line away.
+#[test]
+fn an_agent_whose_turn_was_cut_is_told_to_go_on() {
+    let mut app = inbox(interrupted());
+    let agent = app.agent("review-daemon").unwrap().clone();
+    let status = app.own_status(&agent);
+    assert_eq!(status, crate::app::Status::Interrupted);
+    assert!(status.waits_for_you());
+    select(&mut app, "review-daemon");
+    let shown = screen(&mut app, SIZES[0]);
+    assert!(shown.contains("TO ANSWER · 1"), "{shown}");
+    assert!(shown.contains("it did not go on after what"), "{shown}");
+    assert_eq!(answer(&mut app.clone(), '2'), {
+        let since = agent.interrupted.unwrap();
+        Some(Effect::Call(Call::NotWaiting(
+            "review-daemon".to_owned(),
+            since,
+        )))
+    });
+    let Some(Effect::Call(Call::Write(session, words, _))) = answer(&mut app, '1') else {
+        panic!("nothing is sent");
+    };
+    assert_eq!(session, "review-daemon");
+    assert!(words.contains("Go on"), "{words}");
 }
 
 #[test]

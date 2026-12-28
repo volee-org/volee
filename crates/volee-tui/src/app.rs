@@ -139,6 +139,9 @@ pub enum Status {
     /// It ended its turn with a question that the agent above it reads first
     /// (ADR 0065).
     AsksAbove,
+    /// Its turn was cut after the person told it something, and it did not go on
+    /// (ADR 0065).
+    Interrupted,
     /// It stopped and left commits to read.
     Finished,
     /// It said what came of its action, and the person did not read it.
@@ -162,7 +165,12 @@ impl Status {
     pub(crate) fn waits_for_you(self) -> bool {
         matches!(
             self,
-            Self::Permission | Self::Question | Self::Waiting | Self::InWords { .. } | Self::Failed
+            Self::Permission
+                | Self::Question
+                | Self::Waiting
+                | Self::InWords { .. }
+                | Self::Interrupted
+                | Self::Failed
         )
     }
 
@@ -186,6 +194,7 @@ impl Status {
             Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
             Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::AsksAbove => "asked above".to_owned(),
+            Self::Interrupted => "interrupted".to_owned(),
             Self::Finished => "finished".to_owned(),
             Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
@@ -205,6 +214,7 @@ impl Status {
             | Self::Waiting
             | Self::InWords { .. }
             | Self::AsksAbove
+            | Self::Interrupted
             | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
@@ -219,7 +229,7 @@ impl Status {
         match self {
             Self::Permission => 0,
             Self::Question => 1,
-            Self::Waiting | Self::InWords { .. } => 2,
+            Self::Waiting | Self::InWords { .. } | Self::Interrupted => 2,
             Self::Failed => 3,
             Self::AsksAbove => 4,
             Self::Finished => 5,
@@ -717,6 +727,7 @@ impl App {
         let declared = match self.own_status(agent) {
             Status::InWords { declared } => declared,
             Status::AsksAbove => return agent.asks_above.as_ref().map(|asked| asked.since),
+            Status::Interrupted => return agent.interrupted,
             _ => return None,
         };
         let wait = agent.waits_for_person.as_ref()?;
@@ -780,6 +791,7 @@ impl App {
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
+            _ if agent.interrupted.is_some() => Status::Interrupted,
             _ if agent.finished => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a

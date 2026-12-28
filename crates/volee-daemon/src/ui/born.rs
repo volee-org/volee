@@ -599,6 +599,7 @@ mod tests {
             waiting_for: None,
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
             repo: None,
             git: None,
             git_error: None,

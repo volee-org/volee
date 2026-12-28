@@ -271,6 +271,19 @@ impl App {
         Some(Effect::Call(Call::Write(session, text, key)))
     }
 
+    /// The message that starts again an agent whose turn was cut. The draft for it stays.
+    pub(crate) fn tell_to_go_on(&mut self, session: &str) -> Option<Effect> {
+        if matches!(self.connection, crate::app::Connection::Offline(_)) {
+            self.note = Some("The daemon does not answer: nothing is sent.".to_owned());
+            return None;
+        }
+        self.keys += 1;
+        let key = format!("tui-{}-{}-{}", std::process::id(), self.now, self.keys);
+        self.act.busy = Some("handing the message to volee…");
+        let words = "You were interrupted. Go on with what I last told you.".to_owned();
+        Some(Effect::Call(Call::Write(session.to_owned(), words, key)))
+    }
+
     /// What the daemon said of the message `key` for `session`.
     pub(crate) fn letter_said(
         &mut self,

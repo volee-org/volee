@@ -119,6 +119,16 @@ fn a_report_says_that_the_worker_waits_for_the_person() {
     let said = of(Some(true), false);
     assert!(said.contains("says that it waits for the person: \"I wait for your go.\". It ended"));
     let guess = of(Some(false), false);
+    let mut cut = rested("api", "coord", 10_000);
+    cut.interrupted = Some(NOW - 10_000);
+    let found = events(
+        &mission_tree(cut),
+        &no_stops(),
+        &HashSet::new(),
+        "volee",
+        NOW,
+    );
+    assert!(found[0].text.contains("was interrupted, and did not go on"));
     let words = "waits for the person, in words: \"I wait for your go.\". It ended its turn";
     assert!(guess.contains(words), "{guess}");
     assert!(guess.contains("volee thinks that it waits for the person"));

@@ -412,6 +412,7 @@ impl App {
                 Go::Merge => return "read, then merge",
                 Go::Fix => return "write",
                 Go::NotWaiting(_) => return "set aside",
+                Go::GoOn => return "tell it",
                 _ => {}
             },
             Chosen::All => return "send",

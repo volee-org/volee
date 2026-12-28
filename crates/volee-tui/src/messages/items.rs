@@ -17,6 +17,7 @@ use crate::act::draw::{honest, request_text};
 use crate::act::{Asked, asked};
 use crate::app::{App, Status};
 use crate::draw::panel;
+use crate::draw::panel::INTERRUPTED;
 
 /// How the line of an opinion starts: its agent may ask something else too, so
 /// it has a line of its own, by its number.
@@ -45,6 +46,8 @@ pub(crate) enum Kind {
     },
     /// The agent above has its question first.
     AsksAbove,
+    /// Its turn was cut after the person told it something.
+    Interrupted,
     /// Its own terminal asks, and only it can take the answer.
     Elsewhere,
     Failed,
@@ -71,6 +74,8 @@ pub(crate) enum Go {
     Open,
     /// It does not wait for the person: the wait that began then.
     NotWaiting(i64),
+    /// Its turn was cut: it is told to go on.
+    GoOn,
 }
 
 /// An answer that a digit chooses.
@@ -497,6 +502,21 @@ impl App {
                 }
                 self.aside(&mut item, agent);
             }
+            Status::Interrupted => {
+                item.kind = Kind::Interrupted;
+                item.since = agent.interrupted;
+                item.title = "interrupted: tell it to go on?".to_owned();
+                item.ask = INTERRUPTED.to_owned();
+                item.why = "Its turn was cut (esc in its terminal), and nothing came after. \
+                            volee does not start it by itself."
+                    .to_owned();
+                item.choices = vec![choice(
+                    "Tell it to go on",
+                    "A message of yours starts its turn again.",
+                    Go::GoOn,
+                )];
+                self.aside(&mut item, agent);
+            }
             _ if self.own_status(agent) == Status::AsksAbove => {
                 let asked = agent.asks_above.as_ref()?;
                 let who = self.above_it(agent);
@@ -549,7 +569,7 @@ impl App {
         if let Some(since) = self.may_set_aside(agent) {
             item.first = 2 - item.choices.len();
             let words = match item.kind {
-                Kind::AsksAbove => "Set it aside",
+                Kind::AsksAbove | Kind::Interrupted => "Set it aside",
                 _ => "It does not wait for me",
             };
             item.choices.push(choice(

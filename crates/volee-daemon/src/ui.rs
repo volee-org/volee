@@ -219,6 +219,8 @@ struct CachedMeta {
     path: PathBuf,
     stamp: Option<(SystemTime, u64)>,
     meta: Option<Meta>,
+    /// When its last turn was cut.
+    cut: Option<i64>,
 }
 
 impl Ui {
@@ -2598,6 +2600,7 @@ impl Sources {
     fn agent(&self, card: &AgentCard) -> UiAgent {
         let seen = self.digest(&card.session_id);
         let meta = self.meta(&card.session_id, &card.cwd);
+        let interrupted = self.cut_at(&card.session_id).filter(|_| card.alive);
         let since = match &card.state {
             AgentState::NeedsInput { .. } => card.hooks.last_event_at,
             AgentState::Working | AgentState::Launching => seen.prompted_at,
@@ -2689,8 +2692,18 @@ impl Sources {
             doing_for: seen.doing_for.clone().filter(|_| busy),
             sent: seen.sent.clone(),
             hooks_lead,
+            interrupted,
             ..UiAgent::default()
         }
+    }
+
+    /// When the last turn of `session` was cut, as [`Self::meta`] last read it.
+    fn cut_at(&self, session: &str) -> Option<i64> {
+        let cache = self
+            .transcripts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        cache.get(session)?.cut
     }
 
     /// The model and context of `session`, read again only when its
@@ -2708,6 +2721,7 @@ impl Sources {
                 path: transcript::locate(projects, cwd, session)?,
                 stamp: None,
                 meta: None,
+                cut: None,
             },
         };
         let stamp = std::fs::metadata(&entry.path)
@@ -2718,6 +2732,7 @@ impl Sources {
             // A reply that scrolled out of the tail does not erase what was
             // known.
             entry.meta = transcript::meta(&entry.path).or(entry.meta);
+            entry.cut = transcript::cut_at(&entry.path);
         }
         let meta = entry.meta.clone();
         cache.insert(session.to_owned(), entry);
@@ -2926,6 +2941,7 @@ mod tests {
             waiting_for: None,
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
             repo: None,
             git: None,
             git_error: None,

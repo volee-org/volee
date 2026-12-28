@@ -20,6 +20,8 @@ use crate::can::Do;
 use crate::drawer::Press;
 use crate::theme::{self, fg};
 
+/// An agent whose turn was cut, and that did not go on.
+pub(crate) const INTERRUPTED: &str = "Interrupted: it did not go on after what you told it.";
 /// What is said of an agent that was stopped for a change of its settings, and not
 /// seen since (ADR 0067).
 pub(crate) const OUT_OF_SIGHT: &str = "Stopped for a change of its settings, and not seen since.";
@@ -128,6 +130,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
                 theme::RED.into(),
             ));
         }
+        Status::Interrupted => lines.push((INTERRUPTED.to_owned(), theme::RED.into())),
         Status::AsksAbove => {
             let why = agent.asks_above.as_ref().map(|w| w.why.as_str());
             let who = app.above_it(agent);
