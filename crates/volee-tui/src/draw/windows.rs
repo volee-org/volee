@@ -409,6 +409,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
+        key(",", "its settings: model, effort, permissions"),
         key("] [", "the next agent, the one before"),
         key("f", "the whole screen, or a window: it is remembered"),
         key("q  esc", "close: the agent goes on"),

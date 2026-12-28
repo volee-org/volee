@@ -141,7 +141,9 @@ impl App {
                 return None;
             }
             KeyCode::Char('q') => return Some(Effect::Quit),
-            KeyCode::Tab if self.selected_agent().is_some() => return self.open_agent_settings(),
+            KeyCode::Tab if self.live.is_some() || self.selected_agent().is_some() => {
+                return self.open_agent_settings();
+            }
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
             KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
             KeyCode::Left | KeyCode::Char('h') => {

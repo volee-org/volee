@@ -134,6 +134,8 @@ pub(crate) enum Message {
     Outdated(PathBuf),
     /// What became of a selection, or of a web address.
     Handed(select::desk::Done),
+    /// What was left to do after the last effect.
+    Then(Box<Effect>),
     /// What a look at the versions found: `None` when they all agree.
     Versions(Option<crate::stale::Stale>),
 }
@@ -389,6 +391,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             }
             let snapshot = matches!(message, Message::Snapshot(_));
             let effect = received(&mut app, &mut demo, message, (viewed.number, tools));
+            if let Some(then) = app.then.take() {
+                let _ = sender.send(Message::Then(Box::new(then)));
+            }
             if snapshot && app.act.settings.editors.is_empty() {
                 fetch_settings(&options.socket, &sender);
             }
@@ -971,6 +976,7 @@ fn received(
         // The loop takes what the mouse gave away.
         Message::Input(_) | Message::Handed(_) => None,
         Message::Snapshot(snapshot) => app.take(*snapshot),
+        Message::Then(effect) => Some(*effect),
         Message::Reply(reply) => app.reply(*reply),
         Message::Lost => {
             app.lost();
