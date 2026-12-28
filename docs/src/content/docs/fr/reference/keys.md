@@ -179,7 +179,7 @@ Si vous avez plusieurs éditeurs, une fenêtre les liste : choisissez avec `1` �
 
 ## Les changements
 
-`d` vous laisse choisir l'outil qui montre les changements.
+`d` vous laisse choisir l'outil qui montre les changements. Une fois la vue de volee ouverte, seul `q` la ferme.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |

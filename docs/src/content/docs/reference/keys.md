@@ -181,7 +181,7 @@ With several editors, a window lists them: `1` to `9` chooses.
 
 ## Changes
 
-`d` lets you choose what shows them.
+`d` lets you choose what shows them. Once volee's own view is open, only `q` closes it.
 
 | Key | What it does |
 | --- | --- |
