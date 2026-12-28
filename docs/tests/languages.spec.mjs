@@ -21,9 +21,10 @@ for (const [path, name, asked, lang] of [["start/security/", "Search", "decision
     await page.getByRole("button", { name, exact: false }).first().click();
     await page.getByRole("dialog").getByRole("textbox").fill(asked);
     const results = page.getByRole("dialog").getByRole("link");
-    const said = page.getByRole("dialog").locator(".pagefind-ui__message, [role=status], pagefind-summary").first();
-    await expect(results.first().or(said)).toBeVisible();
-    // The count comes with the first results: then what is there is all there is.
+    const said = page.getByRole("dialog").locator(".pagefind-ui__message");
+    // It says how many it found, then shows them.
+    await expect(said).toContainText(asked);
+    if (lang === "fr") await expect(said).toContainText("résultat");
     await page.waitForTimeout(500);
     const addresses = await results.evaluateAll((links) => [...new Set(links.map((one) => one.href.split("#")[0]))]);
     if (asked !== "architecture") expect(addresses.length, "pages found").toBeGreaterThan(0);
