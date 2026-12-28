@@ -930,9 +930,8 @@ pub(crate) fn launch_of<'a>(
     placed.find(is).or_else(|| launches.iter().rev().find(is))
 }
 
-/// The launch `session` works by: [`launch_of`], when it is a worker's. One that works
-/// in the worktree of a mission, and was linked since as its coordinator, still does what
-/// it was launched for.
+/// The launch `session` works by: [`launch_of`], when it is a worker's. One that was
+/// linked since as the coordinator of its mission still does what it was launched for.
 pub(crate) fn work_of<'a>(
     launches: &'a [LaunchRecord],
     snapshot: &Snapshot,
@@ -947,12 +946,35 @@ pub(crate) fn work_of<'a>(
                 && record.mission.is_some()
                 && record.mission == agent.mission
                 && record.session_id.as_deref() == Some(session)
-                && record.seat.as_ref().is_some_and(|seat| !seat.own)
         })
     };
     launch_of(launches, snapshot, session)
         .filter(works)
         .or_else(coordinates)
+}
+
+/// Why the coordinator of a mission does not deliver from a worktree of its own
+/// (ADR 0050), though it was launched as the worker of `record`. What it left there has
+/// a way out, which it is told.
+fn delivers(record: &LaunchRecord, snapshot: &Snapshot, session: &str) -> Result<(), String> {
+    let mut agents = snapshot.agents.iter();
+    let coordinates = agents.find(|a| a.session_id == session && a.place == Place::Mission);
+    let seat = record.seat.as_ref().filter(|seat| seat.own);
+    let (Some(agent), Some(seat)) = (coordinates, seat) else {
+        return Ok(());
+    };
+    let refused = "refused: only a worker of a mission delivers, and you coordinate this one";
+    if crate::release::undelivered(&GitCli::new(), seat, false).is_ok() {
+        return Err(refused.to_owned());
+    }
+    let who = missions::called(agent, &snapshot.agents);
+    let mission = volee_mux::shell::quote(record.mission.as_deref().unwrap_or_default());
+    Err(format!(
+        "{refused}. What you did in your worktree is not all in {}. For that, the person, or the \
+         lead above, makes you a worker again: `volee link {who} worker --mission {mission}`. \
+         Commit, deliver, then they link you back: `volee link {who} mission {mission}`",
+        seat.branch
+    ))
 }
 
 /// A delivery that moved the branch.
@@ -1121,6 +1143,7 @@ pub(crate) async fn deliver(
         let record = work_of(&launches, &snapshot, &session)
             .filter(|record| record.mission.is_some())
             .ok_or("refused: only a worker of a mission delivers")?;
+        delivers(record, &snapshot, &session)?;
         let moved = deliver_from(&GitCli::new(), record, &launches)?;
         Ok::<_, String>((record.clone(), moved))
     })

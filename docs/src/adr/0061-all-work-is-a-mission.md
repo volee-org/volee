@@ -60,7 +60,9 @@ worker for it, and their branches met at the merge.
    coordinator is an agent started for that, with `volee launch mission`, or one that the
    person, or the lead above the mission, links to it later. That one has the same rights
    and reads the same reports while it runs, and no agent gives itself this role. A mission
-   has one coordinator at a time. When it leaves, the mission is again what it was.
+   has one coordinator at a time. When it leaves, the mission is again what it was. A worker
+   that becomes the coordinator still says that its own action is done; it delivers no more
+   from a worktree of its own (ADR 0050), and is told how what it left there gets out.
 7. **The agent works in the worktree of the mission from the start**, since a session
    cannot be moved. The branch is shown once it has a commit or a change.
 8. **An agent is called a worker once it wrote code.**

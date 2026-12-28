@@ -40,15 +40,18 @@ pub(crate) fn coordinators<'a>(
     })
 }
 
+/// What names `agent` in a command: its name, unless another one has it too.
+pub(crate) fn called(agent: &UiAgent, agents: &[UiAgent]) -> String {
+    let name = display_name(agent);
+    let same = agents.iter().filter(|a| display_name(a) == name).count();
+    volee_mux::shell::quote(if same == 1 { &name } else { &agent.session_id })
+}
+
 /// What takes the role of coordinator back from `agent`, for the person.
 pub(crate) fn unlink(agent: &UiAgent, agents: &[UiAgent]) -> String {
-    let name = display_name(agent);
-    // Its name, unless another one has it too.
-    let same = agents.iter().filter(|a| display_name(a) == name).count();
-    let called = if same == 1 { &name } else { &agent.session_id };
     format!(
         "press `L` on it and choose \"on its own\", or run `volee link {} alone`",
-        volee_mux::shell::quote(called)
+        called(agent, agents)
     )
 }
 

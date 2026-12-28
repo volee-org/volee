@@ -1561,6 +1561,88 @@ async fn the_agent_of_a_mission_linked_as_its_coordinator_loses_nothing() {
     assert!(finished_work(&world, true).await, "nobody shows the work");
 }
 
+/// A worker with a worktree of its own, linked since as the coordinator of its mission: it
+/// says that its action is done, and what it did not deliver has a way out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_linked_as_coordinator_is_told_how_its_commits_get_out() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    let pid = common::a_process();
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    assert!(seat.own);
+    // What `claude --worktree` makes.
+    let path = seat.folder.to_str().unwrap();
+    let made = [
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "worktree-web",
+        path,
+        &seat.branch,
+    ];
+    git(&world.repo, &made);
+    world.list("web", &seat.folder, AgentState::Working, pid);
+    let doing = |m: &MissionCard| step(m, 2) == Some(Step::Doing);
+    world.mission("cart", doing).await;
+    let link = async |role: Role, place_now: Place| {
+        let params = LinkParams {
+            session: "web".to_owned(),
+            role,
+            source: RoleSource::Linked,
+            by: None,
+        };
+        world.client.call::<RolesLink>(params).await.unwrap();
+        let is = |s: &Snapshot| place(s, "web") == Some(place_now);
+        world.snapshot(is).await;
+    };
+    let coordinator = || Role::Coordinator {
+        mission: "cart".to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let deliver = async || {
+        let _by = common::run_by(pid);
+        let said = world
+            .client
+            .call::<MissionDeliver>(DeliverParams::default());
+        said.await.unwrap()
+    };
+    link(coordinator(), Place::Mission).await;
+    let said = deliver().await;
+    assert!(!said.ok && !said.message.contains("volee link"), "{said:?}");
+    std::fs::write(seat.folder.join("web.rs"), "1\n").unwrap();
+    git(&seat.folder, &["add", "."]);
+    git(&seat.folder, &["commit", "-qm", "web"]);
+    let said = deliver().await;
+    for way in [
+        "volee link web worker --mission cart",
+        "volee link web mission cart",
+    ] {
+        assert!(!said.ok && said.message.contains(way), "{said:?}");
+    }
+    {
+        let _by = common::run_by(pid);
+        let said = world.done("Right", &[], None).await;
+        assert!(said.ok, "{said:?}");
+    }
+    // The way out it was told.
+    let worker = Role::Worker {
+        mission: Some("cart".to_owned()),
+        lead: None,
+    };
+    link(worker, Place::Worker).await;
+    let said = deliver().await;
+    assert!(said.ok, "{said:?}");
+    link(coordinator(), Place::Mission).await;
+    let said = deliver().await;
+    assert!(!said.ok && !said.message.contains("volee link"), "{said:?}");
+}
+
 /// Two links to one mission, left in the file: nobody can tell which came first, and the
 /// person ends it with the command they are told.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
