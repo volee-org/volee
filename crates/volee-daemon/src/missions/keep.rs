@@ -35,6 +35,8 @@ enum Need {
     Leave,
     /// Its agent did not get it, or gives no sign of it, and why.
     Missed(String),
+    /// The agent it was said to go to does not get it: choose again, and say so.
+    Again(next::Left),
     /// Tell the coordinator, whose session this is, that somebody asks for it.
     Tell(String),
     /// Remind the agent, whose session this is.
@@ -156,8 +158,12 @@ fn needs(
                 continue;
             }
         }
-        if (mission.no_session || action.started_by.is_some())
-            && let Who::Free(launch) = next::who(snapshot, mission, action, launches, false)
+        if !mission.no_session && action.started_by.is_none() {
+            continue;
+        }
+        if let Some(left) = next::left(snapshot, mission, action, launches) {
+            found.push((action.id, Need::Again(left)));
+        } else if let Who::Free(launch) = next::who(snapshot, mission, action, launches, false)
             && given.insert(launch.id.clone())
         {
             found.push((action.id, Need::Hand(launch.id.clone())));
@@ -249,7 +255,12 @@ pub(crate) struct Keeper {
     pub(crate) machine: volee_mux::programs::ReadMachine,
     pub(crate) halves: std::sync::Mutex<super::Halves>,
     pub(crate) preparations: Option<Arc<crate::prepare::Preparations>>,
+    pub(crate) unseen: std::sync::Mutex<Unseen>,
 }
+
+/// The agents that have to get an action and that volee does not see, by mission and
+/// action, and since when.
+pub(crate) type Unseen = HashMap<(String, u32), i64>;
 
 impl Keeper {
     fn stops(
@@ -332,12 +343,24 @@ impl Keeper {
             .filter_map(|l| l.session_id.as_deref())
             .collect();
         let stops = self.stops(&snapshot, &sessions)?;
+        let mut before = self.unseen.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut unseen = Unseen::new();
         for mission in missions {
             let ways = self.ways(mission, &launches)?;
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
+                if matches!(&need, Need::Again(left) if left.unseen) {
+                    // It may only not be listed yet, by a daemon that just started.
+                    let key = (mission.id.clone(), id);
+                    let since = *before.get(&key).unwrap_or(&now);
+                    if now - since < STARTS_MS {
+                        unseen.insert(key, since);
+                        continue;
+                    }
+                }
                 changed |= self.meet(&snapshot, mission, &launches, id, &need, now)?;
             }
         }
+        *before = unseen;
         Ok(changed)
     }
 
@@ -363,6 +386,54 @@ impl Keeper {
             nonce: String::new(),
             at: now,
         })
+    }
+
+    /// Chooses who does `action` again, and says so to who started it and in the
+    /// Journal: nothing that was said to go to one agent goes to another in silence.
+    fn again(
+        &self,
+        snapshot: &Snapshot,
+        mission: &LaunchRecord,
+        launches: &[LaunchRecord],
+        action: &Action,
+        left: &next::Left,
+        now: i64,
+    ) -> Result<bool, String> {
+        let mut after = mission.clone();
+        next::name_one(snapshot, &mut after, action.id, launches, false);
+        let named = after.actions.iter().find(|a| a.id == action.id);
+        let named = named.and_then(|a| a.named.clone());
+        let to = launches.iter().find(|l| Some(&l.id) == named.as_ref());
+        let to = to.map(|l| l.name.as_str());
+        let text = next::renamed(mission, action, left, to, &self.program);
+        // One that was stopped is not woken for that.
+        let there = |id: &str| {
+            let mut agents = snapshot.agents.iter();
+            agents.any(|a| a.session_id == id && a.ended.is_none())
+        };
+        let by = action.started_by.as_ref().unwrap_or(&action.by);
+        if let Some(by) = by.session.as_deref().filter(|id| there(id)) {
+            let of = action.named.as_deref().unwrap_or_default();
+            let at = action.chosen_at.unwrap_or(action.at);
+            let key = format!("again:{}:{}:{at}:{of}", mission.id, action.id);
+            self.leave(
+                snapshot,
+                by,
+                (key, VOLEE),
+                format!("From volee: {text}"),
+                now,
+            )?;
+        }
+        let written = self.store.rewrite(&mission.id, |record| {
+            if let Some(action) = record.actions.iter_mut().find(|a| a.id == action.id) {
+                action.named = named;
+            }
+        })?;
+        if written {
+            let of = mission.mission.as_deref().unwrap_or(&mission.name);
+            self.post.note_action(of, &text);
+        }
+        Ok(written)
     }
 
     /// Does what one action needs. A letter has one key, so that a daemon that
@@ -429,6 +500,7 @@ impl Keeper {
                     next::letter(mission, action, &self.program),
                 )
             }
+            Need::Again(left) => self.again(snapshot, mission, launches, action, left, now),
             Need::Got(at) => change(&|action| received(action, *at)),
             Need::Missed(why) => {
                 let written = change(&|action| action.missed = Some(why.clone()))?;
@@ -610,6 +682,57 @@ mod tests {
             let found = needs(&snapshot, &none, &of, &[launch()], &HashMap::new(), NOW);
             assert_eq!(found, []);
         }
+    }
+
+    /// Two agents at work, an action said to go to the first one, and the other is
+    /// free before: it gets nothing. Once the first one cannot, somebody is told.
+    #[test]
+    fn an_action_goes_to_no_other_agent_than_the_one_named() {
+        let web = LaunchRecord {
+            id: "w".to_owned(),
+            name: "web".to_owned(),
+            session_id: Some("web".to_owned()),
+            ..launch()
+        };
+        let crew = [launch(), web];
+        let seen = |api: AgentState, web: AgentState| Snapshot {
+            agents: [("api", api), ("web", web)]
+                .map(|(id, state)| UiAgent {
+                    session_id: id.to_owned(),
+                    alive: true,
+                    state: Some(state),
+                    ..UiAgent::default()
+                })
+                .into(),
+            ..Snapshot::default()
+        };
+        let asked = Action {
+            id: 2,
+            by: Asker::person(),
+            named: Some("l".to_owned()),
+            ..Action::default()
+        };
+        let of = |snapshot: &Snapshot, first: Action| {
+            let m = mission(vec![first, asked.clone()], true);
+            let found = needs(snapshot, &HashMap::new(), &m, &crew, &HashMap::new(), NOW);
+            let mut found = found.into_iter().filter(|(id, _)| *id == 2);
+            found.next().map(|(_, need)| need)
+        };
+        let done = Action {
+            state: Step::Done,
+            ..doing(None, None)
+        };
+        let first = seen(AgentState::Working, AgentState::Idle);
+        assert_eq!(of(&first, doing(None, None)), None);
+        let then = seen(AgentState::Idle, AgentState::Idle);
+        assert_eq!(of(&then, done.clone()), Some(Need::Hand("l".to_owned())));
+        let failed = of(&seen(AgentState::Failed, AgentState::Idle), done);
+        let left = next::Left {
+            name: "api".to_owned(),
+            why: "api failed".to_owned(),
+            unseen: false,
+        };
+        assert_eq!(failed, Some(Need::Again(left)));
     }
 
     #[test]

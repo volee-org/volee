@@ -319,7 +319,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
             action.state = Step::Done;
             action.result = Some(result);
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
-            (action.silent_at, action.missed) = (None, None);
+            (action.silent_at, action.missed, action.named) = (None, None, None);
         }
         if !closed {
             for goal in &proposed {
@@ -502,6 +502,7 @@ fn ask(
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id && own) {
             action.started_by = Some(here.by.clone());
         }
+        next::name_one(here.snapshot, record, id, here.launches, now);
     })?;
     Ok(said(here, &after, id, now, "asked"))
 }
@@ -588,6 +589,7 @@ fn start(
                 version.began_at.get_or_insert(here.now);
             }
         }
+        next::name_one(here.snapshot, record, id, here.launches, now);
     })?;
     Ok(said(here, &after, id, now, "started"))
 }

@@ -684,6 +684,101 @@ async fn what_was_asked_follows_and_what_was_proposed_waits_for_a_yes() {
     );
 }
 
+/// Two agents at work in one mission: the action goes to the one the answer named,
+/// though the other is free first, and to that other once the first is released.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_goes_to_the_agent_that_was_named() {
+    use AgentState::{Idle, Working};
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let pids = [common::a_process(), common::a_process()];
+    let by = common::run_by(boss);
+    let given = world.launched("cart", Some("boss"), pids[0]).await;
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        parent: Some("boss".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    let folders = [given.seat.unwrap().folder, seat.folder];
+    let seen = async |states: [AgentState; 2]| {
+        for (at, state) in states.iter().enumerate() {
+            world.list(["cart", "web"][at], &folders[at], state.clone(), pids[at]);
+        }
+        let all = |s: &Snapshot| {
+            ["cart", "web"].iter().zip(&states).all(|(id, state)| {
+                let mut agents = s.agents.iter();
+                agents.any(|a| a.session_id == *id && a.state.as_ref() == Some(state))
+            })
+        };
+        world.snapshot(all).await;
+    };
+    let doing = |m: &MissionCard| [1, 2].iter().all(|id| step(m, *id) == Some(Step::Doing));
+    world.mission("cart", doing).await;
+    seen([Working, Working]).await;
+    drop(by);
+    // What it proposed itself, while it goes on working.
+    {
+        let _by = common::run_by(pids[0]);
+        assert!(world.done("Right", &["Fix the tax"], None).await.ok);
+    }
+    let _by = common::run_by(boss);
+    let started = world.act("cart", begin(3)).await;
+    assert!(started.message.contains("cart gets it when"), "{started:?}");
+    let card = world.mission("cart", |m| of(m, 3).named.is_some()).await;
+    let chosen = of(&card, 3);
+    assert_eq!(chosen.waits_for(), Some("cart"));
+    assert_eq!(chosen.started_by, Some(Asker::agent("boss", "boss")));
+    // The other one is done, and rests, first.
+    assert!(world.done("Right", &[], Some(("cart", 2))).await.ok);
+    seen([Working, Idle]).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 3).agent, None, "given to another one");
+    seen([Idle, Idle]).await;
+    let card = world.mission("cart", |m| of(m, 3).agent.is_some()).await;
+    assert_eq!(of(&card, 3).agent.as_deref(), Some("cart"));
+    assert_eq!(of(&card, 3).named, None);
+}
+
+/// The agent that was named is stopped: another one gets the action, and who
+/// started it is told once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_started_an_action_is_told_when_another_agent_gets_it() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let pids = [common::a_process(), common::a_process()];
+    let _by = common::run_by(boss);
+    let given = world.launched("cart", Some("boss"), pids[0]).await;
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        parent: Some("boss".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Working, pids[0]);
+    world.list("web", &seat.folder, AgentState::Working, pids[1]);
+    let works = |s: &Snapshot| {
+        let works = |a: &&UiAgent| a.state == Some(AgentState::Working);
+        s.agents.iter().filter(works).count() == 2
+    };
+    world.snapshot(works).await;
+    let asked = world.act("cart", ask("Fix the tax")).await;
+    assert!(asked.message.contains("cart gets it when"), "{asked:?}");
+    let ended = EndingParams::ends("cart");
+    world.client.call::<RecordsEnding>(ended).await.unwrap();
+    let named = |m: &MissionCard| of(m, 3).named.as_deref() == Some("web");
+    world.mission("cart", named).await;
+    let card = world.mission("cart", named).await;
+    let key = format!("again:mission-cart:3:{}:cart", of(&card, 3).at);
+    let told = world.store.letter_of(&key).unwrap();
+    let told = told.expect("who started it is not told");
+    assert_eq!(told.session_id, "boss");
+    assert!(told.text.contains("does not go to cart"), "{}", told.text);
+    assert!(told.text.contains("web gets it instead"), "{}", told.text);
+}
+
 /// It ends its turn with "it waits for your yes": what holds what else is asked is
 /// said, and the yes, which is to start what it proposed, reaches it at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -526,6 +526,7 @@ impl App {
             );
             rows.push(line(fit(text.trim(), under), style));
         };
+        let waits_for = self.waits_for(action);
         // Somebody else than the person chose what an agent proposed.
         if let Some(by) = &action.started_by
             && action.origin == Origin::Proposed
@@ -533,7 +534,8 @@ impl App {
             let by = by.spoken();
             // Another one is in progress: said only while it is what it waits for.
             let busy = listed(card).any(|a| a.state == Step::Doing);
-            let waits = if action.state == Step::Next && action.missed.is_none() && busy {
+            let next = action.state == Step::Next && action.missed.is_none();
+            let waits = if next && busy && waits_for.is_none() {
                 ", once its agent is free"
             } else {
                 ""
@@ -543,7 +545,7 @@ impl App {
                 fg(theme::PEACH),
             );
         }
-        let held = self.holds(card).filter(|_| is_chosen(action));
+        let held = self.holds(card, action).filter(|_| is_chosen(action));
         match action.state {
             Step::Done => {
                 // Its beginning, on two lines at most: `o` has the rest.
@@ -588,6 +590,10 @@ impl App {
                 say("on its way to its agent", fg(theme::DIM));
             }
             Step::Next if held.is_some() => say(held.unwrap_or_default(), fg(theme::YELLOW)),
+            Step::Next if waits_for.is_some() => {
+                let name = waits_for.as_deref().unwrap_or_default();
+                say(&format!("waits for {name}"), fg(theme::DIM));
+            }
             Step::Next if here && action.started_by.is_none() => {
                 say(&self.doer_of(card, action, None).words(), fg(theme::DIM));
             }
@@ -597,9 +603,14 @@ impl App {
         rows
     }
 
-    /// Why the agent of a mission gets nothing more yet, and how that ends.
-    fn holds(&self, card: &MissionCard) -> Option<&'static str> {
-        Some(match unanswered(&self.snapshot, self.hand_of(card)?)? {
+    /// Why the agent an action goes to gets nothing more yet, and how that ends.
+    fn holds(&self, card: &MissionCard, action: &Action) -> Option<&'static str> {
+        let named = action.waits_for().and_then(|launch| {
+            let mut agents = self.snapshot.agents.iter();
+            agents.find(|a| a.launch.as_deref() == Some(launch))
+        });
+        let agent = named.or_else(|| self.hand_of(card))?;
+        Some(match unanswered(&self.snapshot, agent)? {
             Unanswered::Asked(_) => "held until its agent has an answer: o opens it",
             Unanswered::InWords(wait) if wait.declared => {
                 "held: its agent waits for you · w write · x it does not"

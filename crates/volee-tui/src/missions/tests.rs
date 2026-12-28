@@ -745,6 +745,24 @@ fn an_action_that_is_held_says_by_what_and_how_it_ends() {
 }
 
 #[test]
+fn an_action_that_waits_for_its_agent_says_which() {
+    for (width, height) in [(280, 84), (200, 56), (120, 40), (80, 24)] {
+        let mut app = zoomed("login-times");
+        change(&mut app, |machine| {
+            let mut agents = machine.agents.iter_mut();
+            let agent = agents.find(|a| a.session_id == "login-times").unwrap();
+            agent.launch = Some("l-login".to_owned());
+            let action = &mut machine.missions[1].actions[1];
+            action.started_by = Some(volee_proto::work::Asker::person());
+            action.named = Some("l-login".to_owned());
+        });
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("waits for login-times"), "{shown}");
+        assert!(!shown.contains("once its agent is free"), "{shown}");
+    }
+}
+
+#[test]
 fn the_zoom_stays_on_the_mission_when_another_agent_goes_on() {
     let mut app = zoomed("login-times");
     assert!(app.sheet().is_some());

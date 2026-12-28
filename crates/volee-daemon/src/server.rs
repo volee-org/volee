@@ -603,6 +603,7 @@ fn spawn_post(
                     machine: shared.programs,
                     halves: std::sync::Mutex::default(),
                     preparations: shared.preparations.get().cloned(),
+                    unseen: std::sync::Mutex::default(),
                 },
                 stop.clone(),
             ));

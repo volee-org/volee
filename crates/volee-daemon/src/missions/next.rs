@@ -131,8 +131,106 @@ pub(crate) fn does_one(mission: &LaunchRecord, launch: &LaunchRecord) -> bool {
     mission.actions.iter().any(its)
 }
 
-/// Who does `action`. The same agent goes on, unless the action names another
-/// model or effort, or cannot wait (`now`) while it works.
+/// How much the agent of `launch` has before it gets `action`: what it does, and
+/// what waits for it by name.
+fn load(mission: &LaunchRecord, launch: &LaunchRecord, action: &Action) -> usize {
+    let its = |a: &&Action| {
+        a.id != action.id
+            && a.agent.is_none()
+            && is_wanted(a)
+            && a.named.as_ref() == Some(&launch.id)
+    };
+    usize::from(does_one(mission, launch)) + mission.actions.iter().filter(its).count()
+}
+
+/// Why `agent`, the one of `launch`, does not get `action`, however long it waits.
+fn cannot(
+    snapshot: &Snapshot,
+    mission: &LaunchRecord,
+    action: &Action,
+    (launch, agent): (&LaunchRecord, &UiAgent),
+) -> Option<String> {
+    let name = &launch.name;
+    if let Some(ended) = &agent.ended {
+        return Some(match ended {
+            Ended::ByThePerson | Ended::ByAnAgent { .. } if agent.alive => {
+                format!("{name} is being stopped")
+            }
+            Ended::ByAnAgent { name: by, .. } => {
+                format!("{by} stopped {name}, and only they or the person open it again")
+            }
+            Ended::ByThePerson => {
+                format!("the person stopped {name}, and only they open it again")
+            }
+            Ended::WithItsMission => format!("{name} is stopped with its mission"),
+        });
+    }
+    // One that asked goes on with the answer: nobody takes its place.
+    if agent.state == Some(AgentState::Failed)
+        && !does_one(mission, launch)
+        && unanswered(snapshot, agent).is_none()
+    {
+        return Some(format!("{name} failed"));
+    }
+    other(action, launch, agent)
+}
+
+/// The agent named for an action, which does not get it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Left {
+    /// What it is called, in a sentence.
+    pub(crate) name: String,
+    /// Why, in words.
+    pub(crate) why: String,
+    /// Only that volee does not see it, which may be for a moment.
+    pub(crate) unseen: bool,
+}
+
+/// Whether the agent named for `action` cannot get it any more. `None` too when
+/// nobody is named.
+pub(crate) fn left(
+    snapshot: &Snapshot,
+    mission: &LaunchRecord,
+    action: &Action,
+    launches: &[LaunchRecord],
+) -> Option<Left> {
+    let named = action.named.as_ref()?;
+    let here = |l: &&LaunchRecord| l.id == *named && l.mission == mission.mission;
+    let launch = launches.iter().find(here);
+    let launch = launch.or_else(|| launches.iter().find(|l| l.id == *named));
+    let gone = |name: &str, why: String| Left {
+        name: name.to_owned(),
+        why,
+        unseen: false,
+    };
+    let Some(launch) = launch else {
+        let why = "its launch is closed".to_owned();
+        return Some(gone("the agent it was to go to", why));
+    };
+    let name = &launch.name;
+    if launch.done_at.is_some() {
+        return Some(gone(name, format!("{name} was released")));
+    }
+    if launch.mission != mission.mission {
+        return Some(gone(
+            name,
+            format!("{name} is not in this mission any more"),
+        ));
+    }
+    let agent = agent_of(snapshot, launch).filter(|a| a.state != Some(AgentState::Lost));
+    let Some(agent) = agent else {
+        // One that starts now is not listed yet.
+        return (!does_one(mission, launch)).then(|| Left {
+            unseen: true,
+            ..gone(name, format!("volee does not see {name} any more"))
+        });
+    };
+    cannot(snapshot, mission, action, (launch, agent)).map(|why| gone(name, why))
+}
+
+/// Who does `action`. The agent named for it, while it can. Else the same agent
+/// goes on, unless the action names another model or effort, or cannot wait (`now`)
+/// while it works. With several, the one with the least to do before.
 pub(crate) fn who<'a>(
     snapshot: &Snapshot,
     mission: &LaunchRecord,
@@ -140,53 +238,47 @@ pub(crate) fn who<'a>(
     launches: &'a [LaunchRecord],
     now: bool,
 ) -> Who<'a> {
-    let there: Vec<_> = crew(mission, launches)
-        .into_iter()
+    // What volee gives to nobody the person opened is not said to be theirs.
+    let crew = || {
+        let all = crew(mission, launches).into_iter();
+        all.filter(|launch| !crate::trees::is_by_hand(launch))
+    };
+    let there: Vec<_> = crew()
         .filter_map(|launch| Some((launch, agent_of(snapshot, launch)?)))
         .filter(|(_, agent)| agent.state != Some(AgentState::Lost))
         .collect();
     // One that starts now is not listed yet: it has the mission's folder.
-    let starting = crew(mission, launches)
-        .into_iter()
-        .find(|launch| agent_of(snapshot, launch).is_none() && does_one(mission, launch));
+    let starting =
+        crew().find(|launch| agent_of(snapshot, launch).is_none() && does_one(mission, launch));
     let mut why = "the mission has no agent left".to_owned();
     let mut fit = Vec::new();
     for (launch, agent) in there {
-        if let Some(ended) = &agent.ended {
-            let name = &launch.name;
-            why = match ended {
-                Ended::ByThePerson | Ended::ByAnAgent { .. } if agent.alive => {
-                    format!("{name} is being stopped")
-                }
-                Ended::ByAnAgent { name: by, .. } => {
-                    format!("{by} stopped {name}, and only they or the person open it again")
-                }
-                Ended::ByThePerson => {
-                    format!("the person stopped {name}, and only they open it again")
-                }
-                Ended::WithItsMission => format!("{name} is stopped with its mission"),
-            };
-            continue;
-        }
-        // One that asked goes on with the answer: nobody takes its place.
-        if agent.state == Some(AgentState::Failed)
-            && !does_one(mission, launch)
-            && unanswered(snapshot, agent).is_none()
-        {
-            why = format!("{} failed", launch.name);
-            continue;
-        }
-        match other(action, launch, agent) {
-            Some(names) => why = names,
+        match cannot(snapshot, mission, action, (launch, agent)) {
+            Some(cannot) => why = cannot,
             None => fit.push((launch, agent)),
         }
     }
     // The one in the worktree of the mission first: the others deliver there.
     fit.sort_by_key(|(launch, _)| launch.seat.as_ref().is_none_or(|seat| seat.own));
-    let free = fit
+    let is_now = |(launch, agent): &(&LaunchRecord, &UiAgent)| {
+        !does_one(mission, launch) && is_free(snapshot, agent, action)
+    };
+    let is_named = |launch: &LaunchRecord| action.named.as_ref() == Some(&launch.id);
+    if let Some(named) = fit
         .iter()
-        .find(|(launch, agent)| !does_one(mission, launch) && is_free(snapshot, agent, action));
-    match (free, fit.first()) {
+        .find(|(launch, _)| is_named(launch))
+        .filter(|_| !now)
+    {
+        return if is_now(named) {
+            Who::Free(named.0)
+        } else {
+            Who::Busy(named.0)
+        };
+    }
+    let has = |launch: &LaunchRecord| load(mission, launch, action);
+    let free = fit.iter().find(|one| has(one.0) == 0 && is_now(one));
+    let least = fit.iter().min_by_key(|(launch, _)| has(launch));
+    match (free, least) {
         (Some((launch, _)), _) => Who::Free(launch),
         (None, Some(_)) if now => Who::New("it cannot wait".to_owned()),
         (None, Some((launch, _))) => Who::Busy(launch),
@@ -195,6 +287,30 @@ pub(crate) fn who<'a>(
             None => Who::New(why),
         },
     }
+}
+
+/// Writes on the action `id` the agent it goes to, for what is said of it and what
+/// is done later to be the same. Nobody while a coordinator has to start it, or when
+/// it needs a new one.
+pub(crate) fn name_one(
+    snapshot: &Snapshot,
+    mission: &mut LaunchRecord,
+    id: u32,
+    launches: &[LaunchRecord],
+    now: bool,
+) {
+    let Some(at) = mission.actions.iter().position(|a| a.id == id) else {
+        return;
+    };
+    mission.actions[at].named = None;
+    if !mission.no_session && mission.actions[at].started_by.is_none() {
+        return;
+    }
+    let named = match who(snapshot, mission, &mission.actions[at], launches, now) {
+        Who::Free(launch) | Who::Busy(launch) => Some(launch.id.clone()),
+        Who::New(_) => None,
+    };
+    mission.actions[at].named = named;
 }
 
 /// What nobody's words in a mission are, whatever they say.
@@ -398,6 +514,33 @@ pub(crate) fn missed(
         cited(action),
         name = name_of(mission),
         id = action.id,
+    )
+}
+
+/// What becomes of an action whose agent does not get it: who was named, why, and
+/// who gets it now, or how a new one does.
+pub(crate) fn renamed(
+    mission: &LaunchRecord,
+    action: &Action,
+    left: &Left,
+    to: Option<&str>,
+    program: &str,
+) -> String {
+    let (name, id) = (name_of(mission), action.id);
+    let then = to.map_or_else(
+        || {
+            format!(
+                "Nobody in the mission can do it now: {program} mission start {name} {id} starts \
+                 a new agent for it"
+            )
+        },
+        |to| format!("{to} gets it instead"),
+    );
+    format!(
+        "{} of the mission \"{name}\" does not go to {}: {}. {then}.",
+        cited(action),
+        left.name,
+        left.why
     )
 }
 
@@ -703,6 +846,122 @@ mod tests {
             };
             assert!(!given(&guess, &other_words));
         }
+    }
+
+    /// Who is said to get an action keeps it, and the next one goes to who has less.
+    #[test]
+    fn the_agent_named_for_an_action_is_the_one_that_gets_it() {
+        let seen = |api: AgentState, web: AgentState| Snapshot {
+            agents: vec![agent("api", api, "Opus 5.6"), agent("web", web, "Opus 5.6")],
+            ..Snapshot::default()
+        };
+        let does = |id: u32, launch: &str| Action {
+            id,
+            state: Step::Doing,
+            agent: Some(launch.to_owned()),
+            ..Action::default()
+        };
+        let asked = |id: u32| Action {
+            id,
+            ..named(None, None)
+        };
+        let crew = [launch("web", true), launch("api", false)];
+        let mut both = vec![does(1, "l-api"), does(2, "l-web")];
+        both.extend([asked(3), asked(4), asked(5)]);
+        let mut m = mission(both);
+        let works = seen(AgentState::Working, AgentState::Working);
+        for id in [3, 4, 5] {
+            name_one(&works, &mut m, id, &crew, false);
+        }
+        assert_eq!(m.actions[2].named.as_deref(), Some("l-api"));
+        assert_eq!(m.actions[3].named.as_deref(), Some("l-web"));
+        assert_eq!(m.actions[4].named.as_deref(), Some("l-api"));
+        // web is free first: what was said to be for api stays for it.
+        m.actions[1].state = Step::Done;
+        let first = seen(AgentState::Working, AgentState::Idle);
+        let of = |m: &LaunchRecord, at: usize| who(&first, m, &m.actions[at], &crew, false);
+        assert_eq!(of(&m, 2), Who::Busy(&crew[1]));
+        assert_eq!(of(&m, 3), Who::Free(&crew[0]));
+        // Nobody was named, by an older volee: the first that is free.
+        m.actions[2].named = None;
+        m.actions.truncate(3);
+        assert_eq!(of(&m, 2), Who::Free(&crew[0]));
+        // Who coordinates starts it: nobody is named before.
+        m.no_session = false;
+        name_one(&first, &mut m, 3, &crew, false);
+        assert_eq!(m.actions[2].named, None);
+    }
+
+    /// One the person opened by hand gets nothing of volee's: it is not said to.
+    #[test]
+    fn an_agent_opened_by_hand_is_never_named() {
+        let snapshot = Snapshot {
+            agents: vec![agent("api", AgentState::Idle, "Opus 5.6")],
+            ..Snapshot::default()
+        };
+        let hand = LaunchRecord {
+            id: "by-hand:api".to_owned(),
+            ..launch("api", false)
+        };
+        let found = who(
+            &snapshot,
+            &mission(vec![]),
+            &named(None, None),
+            &[hand],
+            false,
+        );
+        assert!(matches!(found, Who::New(_)), "{found:?}");
+    }
+
+    #[test]
+    fn a_named_agent_that_cannot_get_it_any_more_is_said_with_why() {
+        use volee_proto::ui::Ended;
+        let action = Action {
+            named: Some("l-api".to_owned()),
+            ..named(Some("opus"), None)
+        };
+        let m = mission(vec![action.clone()]);
+        let crew = [launch("api", false)];
+        let of = |agent: Option<UiAgent>, launches: &[LaunchRecord]| {
+            let snapshot = Snapshot {
+                agents: agent.into_iter().collect(),
+                ..Snapshot::default()
+            };
+            left(&snapshot, &m, &action, launches).map(|left| (left.why, left.unseen))
+        };
+        let api = |state| agent("api", state, "Opus 5.6");
+        for can in [AgentState::Idle, AgentState::Working, AgentState::Stopped] {
+            assert_eq!(of(Some(api(can.clone())), &crew), None, "{can:?}");
+        }
+        let said = |why: &str, unseen| Some((why.to_owned(), unseen));
+        let unseen = said("volee does not see api any more", true);
+        assert_eq!(of(None, &crew), unseen);
+        assert_eq!(of(Some(api(AgentState::Lost)), &crew), unseen);
+        let failed = of(Some(api(AgentState::Failed)), &crew);
+        assert_eq!(failed, said("api failed", false));
+        let stopped = UiAgent {
+            alive: false,
+            ended: Some(Ended::ByThePerson),
+            ..api(AgentState::Stopped)
+        };
+        let why = "the person stopped api, and only they open it again";
+        assert_eq!(of(Some(stopped), &crew), said(why, false));
+        let sonnet = agent("api", AgentState::Idle, "Sonnet 5.6");
+        let model = said("it names the model opus", false);
+        assert_eq!(of(Some(sonnet), &crew), model);
+        let idle = || Some(api(AgentState::Idle));
+        let released = LaunchRecord {
+            done_at: Some(1),
+            ..launch("api", false)
+        };
+        assert_eq!(of(idle(), &[released]), said("api was released", false));
+        let moved = LaunchRecord {
+            mission: Some("refunds".to_owned()),
+            ..launch("api", false)
+        };
+        let why = "api is not in this mission any more";
+        assert_eq!(of(idle(), &[moved]), said(why, false));
+        assert_eq!(of(idle(), &[]), said("its launch is closed", false));
     }
 
     /// Its action keeps no result, and the next one does not wait for ever.
