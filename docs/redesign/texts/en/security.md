@@ -14,7 +14,7 @@ This page is about volee with Claude Code, the agent it supports today.
 | --- | --- |
 | Can it allow a command without me? | **No.** Silence is never a yes, and volee refuses an agent that tries |
 | Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, if the automatic review is on. Never to us: volee has no server |
-| Can it merge without me? | **Not unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It does not wait for the checks of your [code host](code-hosts.md) |
+| Can it merge without me? | **Not unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It does not wait for the checks of your [code host](code-hosts.md): before you turn it on, make them required there, for the base branch |
 | Can an agent merge? | **Only a lead**, an agent you put in charge of others, and only their work |
 | Can someone on the network reach it? | **No.** It listens on your machine only |
 | Does it stop an agent that goes wrong? | **No.** volee is not a sandbox. See [what it cannot prevent](#what-volee-cannot-prevent) |

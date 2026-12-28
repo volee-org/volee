@@ -52,9 +52,11 @@ work once `gh` is signed in there: `gh auth login --hostname <your host>`. We ha
 ### State of the checks
 
 volee does not show it: look at the pull request before you merge. Your own merge, and an
-[automatic one](read-and-merge.md), do not wait for the checks. What
-GitHub itself requires still holds. A [lead](work-with-a-lead.md) is refused while they fail or
-still run.
+[automatic one](read-and-merge.md), do not wait for the checks. What GitHub itself requires still
+holds. A [lead](work-with-a-lead.md) is refused while they fail or still run.
+
+**Before you turn on automatic merging**, make these checks required on GitHub, for the base branch.
+Then nothing goes in without them.
 
 ### Tidy up
 

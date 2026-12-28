@@ -112,6 +112,8 @@ If you chose colors for delta or for git's diff in your git settings, yours are 
 Off, for every project. You turn it on in a [rules file](rules.md), project by project. With the
 usual rules, only a low risk change is merged; your own rules can allow more, never one rated
 high. It does not wait for the checks of your code host, unless the host itself requires them.
+**Before you turn it on**, make these checks required on [your code
+host](code-hosts.md#state-of-the-checks), for the base branch.
 
 </details>
 

@@ -227,6 +227,19 @@ and 0.31.0 is to correct it.
 In it, only "even if the window said *a merge commit on this machine* just before" goes. The need
 for a pull request stays.
 
+**Sentences that go with 0.30.1.** Decided on 28 December 2026: from 0.30.1 on, an automatic merge
+is to wait for the checks of the pull request. Until then these say that it does not, and advise to
+make the checks required on the code host. To change that day, once read in the code:
+
+- "Code hosts": "State of the checks", under GitHub.
+- "Read and merge its work": "Let volee merge by itself".
+- "Is it safe?", in English and in French: the row "Can it merge without me?".
+- `SECURITY.md`, at the root: "An automatic merge never applies to a change rated high risk".
+- [facts.md](../facts.md), section 6: the paragraph on the checks of a pull request.
+
+The advice was not tried: it rests on what GitHub does with a required check, and on volee never
+passing `--admin`.
+
 **The rule of the merge is the same everywhere**: a project with a remote is merged through an
 open pull request, by `gh`; one on the machine only, by a merge commit; one hosted elsewhere, not
 at all. It is said in full on the page "Code hosts", and once in "What it works with" (home), "What

@@ -15,7 +15,7 @@ charge aujourd'hui.
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Un silence ne vaut jamais un oui, et volee refuse un agent qui essaie |
 | Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans qu'on le lui demande : le début de la tâche de chaque agent. Les changements eux-mêmes, si la relecture automatique est activée. Jamais à nous : volee n'a pas de serveur |
-| Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../en/code-hosts.md) (en anglais) |
+| Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../en/code-hosts.md) (en anglais) : avant d'activer cette fusion, rendez-les obligatoires chez lui, pour la branche de base |
 | Un agent peut-il fusionner ? | **Seulement un « lead »**, un agent que vous avez mis à la tête des autres, et seulement leur travail |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
