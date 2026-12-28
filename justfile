@@ -45,13 +45,13 @@ deny:
 typos:
     typos
 
-# Build the documentation site into docs/book
+# Build the site into docs/dist, without the API reference (needs Node.js)
 docs:
-    mdbook build docs
+    cd docs && npm ci && npm run build
 
-# Serve the documentation site with live reload
+# Serve the site with live reload
 docs-serve:
-    mdbook serve docs --open
+    cd docs && npm ci && npm run dev -- --open
 
 # Check the minimum supported Rust version
 msrv:

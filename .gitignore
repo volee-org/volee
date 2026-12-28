@@ -1,6 +1,5 @@
 # Build output
 /target/
-/docs/book/
 
 # Local state and editor files
 *.db

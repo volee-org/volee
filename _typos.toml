@@ -2,10 +2,6 @@
 [files]
 extend-exclude = [
     "target/",
-    "docs/book/",
-    "docs/theme/",
-    "docs/mermaid.min.js",
-    "docs/mermaid-init.js",
     "*.gif",
     "*.svg",
     "crates/*/tests/fixtures/",

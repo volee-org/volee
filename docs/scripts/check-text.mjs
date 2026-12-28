@@ -50,7 +50,7 @@ const look = (name, text) => {
 
 // What is written: the pages, the code of the site, the README.
 const files = git("ls-files", "--cached", "--others", "--exclude-standard", "docs", "README.md")
-  .filter((name) => !/^docs\/(redesign|theme)\/|\.min\.js$|package-lock\.json$/.test(name))
+  .filter((name) => !name.endsWith("package-lock.json"))
   .filter((name) => /\.(mdx?|astro|[cm]?[jt]s|css|json|html|svg|txt|yml|toml)$/.test(name));
 for (const name of files) {
   try {
