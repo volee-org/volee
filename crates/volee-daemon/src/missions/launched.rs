@@ -14,7 +14,9 @@ use volee_proto::work::{Origin, Step, frozen};
 
 use super::rights::open_one;
 use super::under_way::{Launches, STARTS_MS};
-use super::{add, asker, begin, is_only, is_open, is_taken, may_lead, new, next, opened_by};
+use super::{
+    add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
+};
 use super::{put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
@@ -29,6 +31,14 @@ const STARTS: &str = "starts work in it";
 /// An agent is left from a mission of this name.
 fn taken(name: &str) -> String {
     format!("an agent is still there from another mission called {name}: choose another name")
+}
+
+/// The open mission opened as `holder` is, or was, called `name` (ADR 0068).
+fn shown_so(holder: &str, name: &str) -> String {
+    format!(
+        "{name} is a name of the open mission {holder}: launch it with --mission {name} to work \
+         there, or choose another name"
+    )
 }
 
 /// Why nobody is started in the mission `name`: no open one has that name.
@@ -186,6 +196,9 @@ fn free_name(
     if !is_taken(store, launches, name) {
         return Ok(name.clone());
     }
+    if let Some(holder) = shown_by(store, launches, name) {
+        return Err(shown_so(&holder, name));
+    }
     let repo = match GitCli::new().repo_info(&worker.cwd) {
         Ok(Some(info)) => info.main_checkout,
         _ => worker.cwd.clone(),
@@ -298,6 +311,7 @@ pub(crate) fn joined<'a>(
     if release && !frozen(&mission.actions) {
         return Err("the release did not start: volee mission start starts it".to_owned());
     }
+    let led = led(mission, snapshot);
     // Whoever asked for something starts the first agent of the mission, and
     // only that: the one of who opened it may never have come.
     let opens = never_had_one(mission, launches)
@@ -307,7 +321,7 @@ pub(crate) fn joined<'a>(
                 && action.by == asker(snapshot, caller)
         });
     if !is_new && !opens {
-        may_lead(snapshot, caller, mission, release, STARTS).map_err(|why| {
+        may_lead(snapshot, caller, &led, release, STARTS).map_err(|why| {
             let script = if *caller == Caller::Unknown(Doubt::NoTerminal) {
                 ". A script with no terminal (cron, launchd) may open a mission, and adds nothing \
                  to one that is open"
@@ -319,7 +333,7 @@ pub(crate) fn joined<'a>(
             )
         })?;
     }
-    if mission.no_session && worker.parent != mission.parent {
+    if led.no_session && worker.parent != mission.parent {
         worker.launched_by = worker.parent.take();
         worker.parent.clone_from(&mission.parent);
     }
@@ -343,7 +357,8 @@ fn may_add(
         Place::Mission if is_open(store, launches, name) => Err(format!(
             "an open mission is already called {name}: choose another name"
         )),
-        Place::Mission if is_taken(store, launches, name) => Err(taken(name)),
+        Place::Mission if is_taken(store, launches, name) => Err(shown_by(store, launches, name)
+            .map_or_else(|| taken(name), |holder| shown_so(&holder, name))),
         Place::Worker => {
             let mission = open_one(snapshot, launches, name)
                 .ok_or_else(|| not_open(launches, name, &record.cwd))?;

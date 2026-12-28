@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · checkout-slow · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃  checkout-slow · Why is the checkout slow?       asked by you, 07:46  ┃
-│   ◆ lead             ○ │ ┃  mission/checkout-slow  Not published yet.           shop-api → main  ┃
-│                        │ ┃                                                                       ┃
-│ ▾ MISSIONS ─────────── │ ┃    ✓ 1  Find why the checkout is slow           opus medium    9 min  ┃
-│▸  ◆ checkout-slow    ● │ ┃         The cart reads each product alone: 41 queries for 40 lines.   ┃
-│   ◆ volee 0.25.1     ● │ ┃  ▸ ● 2  Read the products in one query          opus medium    4 min  ┃
-│   ◆ login-times      ○ │ ┃         Now: changes query.rs.                                        ┃
-│   ◆ search-cart      ● │ ┃         ◇ Explore: product reads                             ● 1 min  ┃
-│                        │ ┃    ○ 3  Add a test that counts the queries                            ┃
-│                        │ ┃         asked by you, 07:58 · after 2                                 ┃
-│                        │ ┃    ? 4  Do the same for the order page     proposed by checkout-slow  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃  ↵ view the agent   n new action   w write to it   esc back           ┃
-╰─ ? keys ───────────────╯ ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   checkout-slow                       ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃  checkout-slow · Why is the checkout slow?      asked by you, 07:46  ┃
+│   ◆ lead               ○ │┃  mission/checkout-slow  Not published yet.          shop-api → main  ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃    ✓ 1  Find why the checkout is slow          opus medium    9 min  ┃
+│▸  ◆ checkout-slow      ● │┃         The cart reads each product alone: 41 queries for 40 lines.  ┃
+│   ◆ volee 0.25.1       ● │┃  ▸ ● 2  Read the products in one query         opus medium    4 min  ┃
+│   ◆ login-times 3 next ○ │┃         Now: changes query.rs.                                       ┃
+│   ◆ search-cart        ● │┃         ◇ Explore: product reads                            ● 1 min  ┃
+│                          │┃    ○ 3  Add a test that counts the queries                           ┃
+│                          │┃         asked by you, 07:58 · after 2                                ┃
+│                          │┃    ? 4  Do the same for the order page    proposed by checkout-slow  ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ checkout-slow ──────────╮┃                                                                      ┃
+│ ● working · 4 min        │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ branch   mission/checko… │┃                                                                      ┃
+│ changes  +36 −8 ↑1       │┃                                                                      ┃
+│ mission  checkout-slow   │┃                                                                      ┃
+│ role     mission         │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│ ◇ product reads          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃  ↵ view the agent   a add an action   w write to it   esc back       ┃
+╰ ↵ open  d diff ──────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

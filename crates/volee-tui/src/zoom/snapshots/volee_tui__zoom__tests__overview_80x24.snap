@@ -2,10 +2,9 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
 ┃ 13 agents, too tall with details here: + shows them                          ┃
 ┃                               ▸◆ lead-shop  ●                                ┃
 ┃             ┌─────────────────────┬───┴────────────────────┐                 ┃
@@ -24,5 +23,6 @@ expression: "screen(&mut app, size)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
 ┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   lead-shop                  ↵ view   o open   ␣ menu   ? help   q quit
+ TREE   M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

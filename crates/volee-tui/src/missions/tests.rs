@@ -2,7 +2,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::facts::is_node;
 use crate::act::{Call, Mode};
-use crate::app::{App, Effect, Section, Status, View};
+use crate::app::{App, Effect, Section, Status};
+use crate::drawer::Shape;
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
 use volee_proto::ui::MissionCard;
@@ -16,7 +17,7 @@ fn app(on: &str) -> App {
     app.now = NOW;
     app.take(missions());
     app.now += crate::act::GUARD_MS;
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     app.selected = Some(on.to_owned());
     app
 }
@@ -43,9 +44,9 @@ fn look(app: &mut App, what: &str) {
 fn a_mission_with_one_agent_is_one_line_everywhere() {
     let mut app = app("checkout-slow");
     look(&mut app, "tree");
-    app.view = View::All;
+    app.put_shape(Shape::List);
     look(&mut app, "all");
-    app.view = View::Messages;
+    press(&mut app, "M");
     look(&mut app, "messages");
     let rail = app.section(Section::Missions);
     let titles: Vec<String> = rail.iter().map(|a| app.title(a)).collect();
@@ -357,6 +358,29 @@ fn a_version_says_what_it_waits_for_then_offers_its_release() {
 }
 
 #[test]
+fn what_nothing_undoes_waits_for_the_answer_to_its_agent() {
+    // A `y` meant for that request closes no mission.
+    for (tagged, c) in [(false, '1'), (true, 'y')] {
+        let mut app = zoomed("jumps");
+        version(&mut app, tagged);
+        let mut asks = crate::fixture::snapshot().decisions.remove(0);
+        asks.session_id = "jumps".to_owned();
+        app.snapshot.decisions = vec![asks];
+        screen(&mut app, 200, 56);
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
+        assert_eq!(app.act.mode, Mode::None, "{c}");
+        let why = format!("{:?} {:?}", app.note, app.overlay);
+        assert!(why.contains("your answer first"), "{c} {why}");
+        // Another action may be written there all the same.
+        app.overlay = None;
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char('a')), None);
+        assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    }
+}
+
+#[test]
 fn the_yes_to_a_release_does_not_answer_a_list_that_changed() {
     let mut app = zoomed("jumps");
     version(&mut app, false);
@@ -482,7 +506,7 @@ fn a_mission_that_wrote_nothing_closes_at_once_and_only_then() {
 #[test]
 fn one_more_action_is_asked_with_who_would_do_it() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "n");
+    press(&mut app, "a");
     app.paste("Rename the two config files");
     look(&mut app, "ask");
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
@@ -505,7 +529,7 @@ fn one_more_action_is_asked_with_who_would_do_it() {
 #[test]
 fn the_number_of_a_version_is_changed_from_its_zoom() {
     let mut app = zoomed("jumps");
-    press(&mut app, "v");
+    press(&mut app, "V");
     key(&mut app, KeyCode::Backspace);
     press(&mut app, "2");
     look(&mut app, "number");
@@ -745,6 +769,24 @@ fn an_action_that_is_held_says_by_what_and_how_it_ends() {
 }
 
 #[test]
+fn an_action_that_waits_for_its_agent_says_which() {
+    for (width, height) in [(280, 84), (200, 56), (120, 40), (80, 24)] {
+        let mut app = zoomed("login-times");
+        change(&mut app, |machine| {
+            let mut agents = machine.agents.iter_mut();
+            let agent = agents.find(|a| a.session_id == "login-times").unwrap();
+            agent.launch = Some("l-login".to_owned());
+            let action = &mut machine.missions[1].actions[1];
+            action.started_by = Some(volee_proto::work::Asker::person());
+            action.named = Some("l-login".to_owned());
+        });
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("waits for login-times"), "{shown}");
+        assert!(!shown.contains("once its agent is free"), "{shown}");
+    }
+}
+
+#[test]
 fn the_zoom_stays_on_the_mission_when_another_agent_goes_on() {
     let mut app = zoomed("login-times");
     assert!(app.sheet().is_some());
@@ -791,7 +833,7 @@ fn the_band_counts_the_missions_listed() {
 #[test]
 fn who_does_it_never_changes_under_the_enter_of_an_ask() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     app.now += 2_000;
     app.by_itself(|app| {
@@ -815,7 +857,7 @@ fn nothing_goes_while_a_request_is_on_its_way() {
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('s')) else {
         panic!("asked");
     };
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     assert_eq!(key(&mut app, KeyCode::Enter), None, "one at a time");
     assert!(matches!(&app.act.mode, Mode::Ask(ask) if ask.text == "Fix the names"));
@@ -854,7 +896,7 @@ fn an_action_never_reads_default() {
         let agent = agent.expect("there");
         (agent.model, agent.effort) = (None, None);
     });
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     let shown = screen(&mut app, 100, 30);
     assert!(
@@ -899,11 +941,11 @@ fn one_that_hands_its_work_over_says_where_it_is() {
 #[test]
 fn the_panel_says_a_result_is_cut_only_when_it_is() {
     let mut app = app("login-times");
-    let more = "opens the whole of it";
+    let more = "M shows the whole of it";
     for (result, cut) in [
         ("One line.".to_owned(), false),
         ("1\n2\n3\n4".to_owned(), true),
-        ("wide ".repeat(60), true),
+        ("wide ".repeat(120), true),
     ] {
         change(&mut app, |m| {
             let mut cards = m.missions.iter_mut();
@@ -914,7 +956,7 @@ fn the_panel_says_a_result_is_cut_only_when_it_is() {
                 }
             }
         });
-        for (width, height) in [(80, 24), (190, 50)] {
+        for (width, height) in [(190, 50), (280, 84)] {
             let shown = screen(&mut app, width, height);
             assert_eq!(shown.matches(more).count(), usize::from(cut), "{shown}");
         }
@@ -1319,4 +1361,81 @@ fn a_mission_whose_coordinator_left_keeps_a_line() {
     let mut choices = form.choices.iter();
     let taxes = choices.find(|c| c.label.contains("taxes")).unwrap();
     assert_eq!(taxes.detail, "no coordinator listed yet");
+}
+
+#[test]
+fn a_mission_is_given_another_name() {
+    let mut app = app("checkout-slow");
+    press(&mut app, " an");
+    look(&mut app, "name");
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("slow checkout");
+    // What is wrong with it is said, and it goes nowhere.
+    assert!(screen(&mut app, 100, 30).contains("a name is up to 40 letters"));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("checkout-fast");
+    let Some(Effect::Call(Call::Rename(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    assert_eq!(
+        (asked.mission.as_str(), asked.name.as_str()),
+        ("checkout-slow", "checkout-fast")
+    );
+    // Refused, the name is given back with why.
+    let refused = Answer {
+        message: "an open mission is called checkout-fast already".to_owned(),
+        ..Answer::default()
+    };
+    let mut other = app.clone();
+    other.reply(crate::act::Reply::Renamed(asked.clone(), Box::new(refused)));
+    assert!(screen(&mut other, 100, 30).contains("is called checkout-fast already"));
+    let done = Answer {
+        ok: true,
+        message: "renamed from checkout-slow to checkout-fast".to_owned(),
+        ..Answer::default()
+    };
+    app.reply(crate::act::Reply::Renamed(asked, Box::new(done)));
+    assert!(screen(&mut app, 100, 30).contains("renamed from checkout-slow"));
+}
+
+#[test]
+fn the_name_the_person_gave_is_shown_with_the_version_beside() {
+    let mut app = app("checkout-slow");
+    let titles = |app: &App| -> Vec<String> {
+        let rail = app.section(Section::Missions);
+        rail.iter().map(|a| app.title(a)).collect()
+    };
+    change(&mut app, |machine| {
+        for card in &mut machine.missions {
+            card.shown = Some(format!("my-{}", card.name));
+        }
+    });
+    let shown = titles(&app);
+    assert!(shown.contains(&"my-checkout-slow".to_owned()), "{shown:?}");
+    let version = shown.iter().find(|t| t.ends_with(" · volee 0.25.1"));
+    assert!(version.is_some_and(|t| t.starts_with("my-")), "{shown:?}");
+    assert_eq!(app.mission_called("checkout-slow"), "my-checkout-slow");
+    // Both names find it.
+    for wanted in ["my-checkout", "checkout-slow"] {
+        app.filter = wanted.into();
+        assert!(titles(&app).contains(&"my-checkout-slow".to_owned()));
+    }
+}
+
+#[test]
+fn a_mission_without_a_version_is_given_one_from_its_zoom() {
+    let mut app = zoomed("checkout-slow");
+    press(&mut app, "V0.4.0");
+    look(&mut app, "first_number");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    assert_eq!(asked.mission, "checkout-slow");
+    assert_eq!(
+        asked.what,
+        Change::Version {
+            number: "0.4.0".to_owned()
+        }
+    );
 }

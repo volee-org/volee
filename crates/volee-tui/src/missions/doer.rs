@@ -189,6 +189,14 @@ impl App {
         )
     }
 
+    /// The agent an action waits for, by name.
+    pub(crate) fn waits_for(&self, action: &Action) -> Option<String> {
+        let launch = action.waits_for()?;
+        let mut agents = self.snapshot.agents.iter();
+        let agent = agents.find(|a| a.launch.as_deref() == Some(launch));
+        Some(agent.map_or_else(|| "its agent".to_owned(), Self::name))
+    }
+
     /// The agent of an action, while it is listed.
     pub(crate) fn agent_of(&self, action: &Action) -> Option<&UiAgent> {
         let launch = action.agent.as_ref()?;

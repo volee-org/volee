@@ -3,6 +3,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::ui::Snapshot;
 
 use super::*;
+use crate::drawer::Shape;
 use crate::fixture::{NOW, big, snapshot, team};
 
 fn on(selected: &str, machine: Snapshot, (width, height): (u16, u16)) -> App {
@@ -147,8 +148,8 @@ fn a_zoom_on_a_lead_shows_all_its_missions_with_who_works_there() {
 #[test]
 fn the_level_keys_say_where_they_act() {
     let mut app = on("lead-shop", snapshot(), WIDE);
-    press(&mut app, "2+");
-    assert!(app.note.as_deref().unwrap().contains("1 goes there"));
+    press(&mut app, "v+");
+    assert!(app.note.as_deref().unwrap().contains("v goes there"));
     assert_eq!(app.zoom.on, [""; 0]);
 }
 
@@ -172,12 +173,10 @@ fn the_selected_agent_says_its_gestures_at_every_level_and_size() {
 }
 
 #[test]
-fn a_panel_that_opens_does_not_change_the_level() {
-    for size in [WIDE, (100, 30), (80, 24)] {
+fn what_is_selected_or_asked_never_changes_the_size_of_the_tree() {
+    for size in [(280, 84), (200, 56), (120, 40), (80, 24)] {
         let mut app = on("web-checkout", snapshot(), size);
-        assert!(!crate::draw::panel::serves(&app));
-        let level = app.level();
-        let whole = app.zoom.lines();
+        let (level, area) = (app.level(), app.zoom.area);
         app.by_itself(|app| {
             let agents = app.snapshot.agents.iter_mut();
             for agent in agents.filter(|a| a.session_id == "web-checkout") {
@@ -186,10 +185,14 @@ fn a_panel_that_opens_does_not_change_the_level() {
             }
         });
         screen(&mut app, size);
-        assert!(crate::draw::panel::serves(&app), "{size:?}");
-        assert!(app.zoom.panel > 0, "{size:?}");
-        assert_eq!((app.level(), app.zoom.lines()), (level, whole), "{size:?}");
+        assert_eq!((app.level(), app.zoom.area), (level, area), "{size:?}");
         assert_eq!(app.selected.as_deref(), Some("web-checkout"));
+        let sessions = app.snapshot.agents.iter().map(|a| a.session_id.clone());
+        for session in sessions.collect::<Vec<_>>() {
+            app.selected = Some(session.clone());
+            screen(&mut app, size);
+            assert_eq!(app.zoom.area, area, "{size:?} {session}");
+        }
     }
 }
 
@@ -236,9 +239,9 @@ fn a_zoom_ends_with_its_agent_or_when_the_person_goes_elsewhere() {
     assert_eq!(app.zoomed()[0], "mission-search");
     assert_eq!(app.selected.as_deref(), Some("mission-search"));
     // Chosen in another view: the Tree shows it.
-    press(&mut app, "2");
+    press(&mut app, "v");
     app.selected = Some("invoices".to_owned());
-    press(&mut app, "1");
+    press(&mut app, "v");
     assert_eq!(app.zoom.on, [""; 0]);
 }
 
@@ -265,7 +268,7 @@ fn the_overview_never_goes_sideways() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("lead-shop", big(), size);
         let shown = screen(&mut app, size);
-        assert!(shown.contains("overview"), "{size:?}\n{shown}");
+        assert_eq!(app.level(), Level::Overview, "{size:?}\n{shown}");
         assert!(!shown.contains('◂'), "{size:?}");
         for id in tree::rows(&app).iter().filter_map(|row| row.id.clone()) {
             app.selected = Some(id.clone());
@@ -342,8 +345,9 @@ fn left_in_the_overview_goes_to_a_parent_that_is_listed() {
     key(&mut app, KeyCode::Enter);
     press(&mut app, "-");
     assert_eq!(app.selected.as_deref(), Some("invoices"));
+    // A filter keeps what is above each match.
     key(&mut app, KeyCode::Left);
-    assert_eq!(app.selected.as_deref(), Some("invoices"));
+    assert_eq!(app.selected.as_deref(), Some("mission-billing"));
 }
 
 #[test]
@@ -372,7 +376,7 @@ fn a_level_key_works_at_once_when_volee_opens() {
     let mut app = App::new("volee-dev");
     app.now = NOW;
     app.by_itself(|app| app.take(snapshot()));
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     screen(&mut app, WIDE);
     assert_eq!(app.level(), Level::Cards);
     app.now += 350;
@@ -512,7 +516,7 @@ fn an_agent_linked_to_a_mission_is_in_it_everywhere() {
         assert!(linked.before_missions && !linked.outside_missions());
         assert_ne!(app.section_of(linked), Some(crate::app::Section::Before));
         assert_eq!(crate::draw::role_in(&app, linked), "worker");
-        for view in ['1', '2', '3'] {
+        for view in ['0', 'v', 'M'] {
             // Messages asks the daemon for what it shows.
             let _ = app.key(KeyEvent::new(KeyCode::Char(view), KeyModifiers::NONE));
             let shown = screen(&mut app, size);
@@ -746,6 +750,29 @@ fn one_that_works_right_on_the_mission_branch_has_no_number_of_its_own() {
     let said = crate::draw::sentences::commits(&app, app.agent("cart-api").unwrap());
     let all = "11 commits delivered to the mission, none left to deliver.";
     assert_eq!(said.as_deref(), Some(all));
+}
+
+#[test]
+fn an_agent_not_seen_since_a_change_of_its_settings_says_why_it_waits() {
+    use volee_proto::tune::{Change, Progress, Wanted};
+    let mut machine = team(1, false);
+    let id = machine.agents[2].session_id.clone();
+    let agent = &mut machine.agents[2];
+    (agent.waits_for_person, agent.waiting_for) = (None, None);
+    agent.state = Some(volee_core::AgentState::Stopped);
+    agent.change = Some(Change {
+        wanted: Wanted::default(),
+        by: None,
+        asked_at: NOW,
+        since: NOW,
+        progress: Progress::Stopped,
+        doubt: Some("nobody lists it".to_owned()),
+        gone: false,
+    });
+    let app = on("cart", machine, (200, 56));
+    let said = crate::draw::sentences::waits(&app, app.agent(&id).unwrap());
+    let why = "Waits for you: Stopped for a change of its settings, and not seen since.";
+    assert_eq!(said.as_deref(), Some(why));
 }
 
 #[test]

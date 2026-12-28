@@ -70,7 +70,11 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0063](0063-an-agent-keeps-its-role-in-a-new-session.md) | An agent keeps its role when its conversation has a new session |
 | [0064](0064-a-conversation-has-two-modes.md) | A conversation opens in a window, with two modes |
 | [0065](0065-an-agent-never-waits-in-silence.md) | An agent never waits for the person in silence |
+| [0066](0066-settings-volee-writes.md) | The person's choices go in a file volee writes, and no agent changes them |
+| [0067](0067-the-settings-of-one-agent.md) | The settings of an agent change while it lives |
+| [0068](0068-a-mission-has-another-name.md) | A mission is shown with another name, and keeps its own |
 | [0069](0069-messages-is-a-box-and-a-story.md) | Messages is a box to answer in, and a story to read |
+| [0070](0070-agents-share-the-work.md) | Agents work at the same time, in small deliveries, unless the person says otherwise |
 | [0071](0071-the-tree-is-the-only-screen.md) | The tree is the only screen, the rest opens over it |
 | [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
 | [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |

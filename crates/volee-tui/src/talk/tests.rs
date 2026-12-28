@@ -77,7 +77,7 @@ fn messages() -> App {
     app.now = NOW;
     app.width = 100;
     app.take(snapshot());
-    key(&mut app, KeyCode::Char('3'));
+    key(&mut app, KeyCode::Char('M'));
     app
 }
 
@@ -88,7 +88,7 @@ fn nothing_is_read_before_the_tab_opens_and_never_twice_at_once() {
     let mut app = messages();
     assert!(!app.talking(), "for you opens first");
     assert_eq!(app.next_read(), None);
-    assert_eq!(key(&mut app, KeyCode::Right), Some(READ));
+    assert_eq!(key(&mut app, KeyCode::Tab), Some(READ));
     app.take(snapshot());
     app.now += PACE_MS;
     assert_eq!(app.next_read(), None, "one is on its way");
@@ -103,7 +103,7 @@ fn nothing_is_read_before_the_tab_opens_and_never_twice_at_once() {
     assert_eq!(app.next_read(), Some(READ));
     app.reply(Reply::Between(Ok(some())));
     assert_eq!(app.next_read(), None, "nothing moved");
-    key(&mut app, KeyCode::Left);
+    key(&mut app, KeyCode::Tab);
     app.take(snapshot());
     app.now += DAY;
     assert_eq!(app.next_read(), None, "the tab is closed");
@@ -120,7 +120,7 @@ fn a_time_is_the_one_of_this_machine_that_day() {
 #[test]
 fn a_daemon_that_cannot_answer_is_said_in_the_tab() {
     let mut app = messages();
-    key(&mut app, KeyCode::Right);
+    key(&mut app, KeyCode::Tab);
     assert!(screen(&mut app, 100, 30).contains("Reading the messages"));
     app.reply(Reply::Between(Err("The daemon is older.".to_owned())));
     assert!(screen(&mut app, 100, 30).contains("The daemon is older."));

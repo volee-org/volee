@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ╔═ new mission ══════════════════════════════════════════════════════════════╗1
-─║    what                                                                    ║─
-┏║    repositories +4  [ ] sandbox  [x] one  + a path                         ║┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║    what                                                                    ║┓
+┃║    repositories +4  [ ] sandbox  [x] one  + a path                         ║┃
 ┃║  ▸ path         ▏                                                          ║┃
 ┃║    name                                                                    ║┃
 ┃║    agents       ‹ a coordinator ›   it starts one agent per action         ║┃
@@ -17,12 +17,12 @@ expression: shown
 ┃║    [x] remember the repositories added by their path                       ║┃
 ┃║                                                                            ║┃
 ┃║  The coordinator splits it, starts one agent per action and reports.       ║┃
-┗║  Each agent spends your quota.                                             ║┛
-╭║                                                                            ║╮
-│║  WILL RUN  '' --bg --name name --model opus --effort medium…               ║│
-│║            ctrl+o the whole command                                        ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║  path of one more repository   ↵ launch   tab next field   esc cancel      ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  NEW   api-orders                                                   esc close
+┃║  Each agent spends your quota.                                             ║┃
+┃║                                                                            ║┃
+┃║  WILL RUN  '' --bg --name name --model opus --effort medium…               ║┃
+┃║            ctrl+o the whole command                                        ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  path of one more repository   ↵ launch   tab next field   esc cancel      ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

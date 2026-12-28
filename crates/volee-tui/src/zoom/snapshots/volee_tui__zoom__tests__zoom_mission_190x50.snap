@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃        ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓         ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead-shop              ● │ ┃        ┃ ○ idle · 9 min                                                                                   ┃         ┃│                                    │
-│                              │ ┃        ┃ Coordinates search                                                                               ┃         ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃        ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛         ┃│ push-notices  finished      6 min  │
-│   ◆ mission-billing        ○ │ ┃                   ┌──────────────────────────────────────┼──────────────────────────────────────┐                   ┃│   +172 −18 ↑2                      │
-│   ◆ mission-mobile         ○ │ ┃ ╭─ index ───────────────────────────╮  ╭─ results-page ────────────────────╮  ╭─ typo-tolerance ──────────────────╮ ┃│ results-page  finished      6 min  │
-│▸  ◆ mission-search         ○ │ ┃ │ ● working · 2 min                 │  │ ✓ finished · 6 min                │  │ ● working · 10 min                │ ┃│   +172 −18 ↑2                      │
-│                              │ ┃ │ Builds the index of search        │  │ Builds the results-page of search │  │ Builds the typo-tolerance of      │ ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃ │ 2 commits, not in main yet.       │  │ 2 commits, not in main yet.       │  │ search                            │ ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃ │ ◇ subagent: reads part 0    2 min │  │ ◇ subagent: reads part 0    2 min │  │ 2 commits, not in main yet.       │ ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃ │   of index                        │  │   of results-page                 │  │ ◇ subagent: reads part 0    2 min │ ┃│                                    │
-│                              │ ┃ ╰───────────────────────────────────╯  │ ◇ subagent: reads part 2    4 min │  │   of typo-tolerance               │ ┃│                                    │
-│                              │ ┃                                        │   of results-page                 │  │ ◇ subagent: reads part 2    4 min │ ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                        ╰───────────────────────────────────╯  │   of typo-tolerance               │ ┃│                                    │
-╭─ mission · mission-search ───╮ ┃                                                                               │ ◇ subagent: reads part 4    6 min │ ┃│                                    │
-│ repo     shop                │ ┃                                                                               │   of typo-tolerance               │ ┃│                                    │
-│ branch   main                │ ┃                                                                               ╰───────────────────────────────────╯ ┃│                                    │
-│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
-│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
-│ state    ○ idle 9 min        │ ┃                                                                                                                     ┃│                                    │
-│ mission  search              │ ┃                                                                                                                     ┃│                                    │
-│ role     mission             │ ┃                                                                                                                     ┃│                                    │
-│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
-  TREE   mission-search                                                                                                                ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 3 to read                                                                                                                                                  7 at work · 3 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                           ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                           ┃
+│   ◆ lead-shop                ● │┃                           ┃ ○ idle · 9 min                                                                                   ┃                           ┃
+│                                │┃                           ┃ Coordinates search                                                                               ┃                           ┃
+│ ▾ MISSIONS ─────────────────── │┃                           ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                           ┃
+│   ◆ mission-billing          ○ │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
+│   ◆ mission-mobile           ○ │┃ ╭─ index ───────────────────────────────────────╮  ╭─ results-page ────────────────────────────────╮  ╭─ typo-tolerance ──────────────────────────────╮  ┃
+│▸  ◆ mission-search           ○ │┃ │ ● working · 2 min                             │  │ ✓ finished · 6 min                            │  │ ● working · 10 min                            │  ┃
+│                                │┃ │ Builds the index of search                    │  │ Builds the results-page of search             │  │ Builds the typo-tolerance of search           │  ┃
+│ ▾ ON THEIR OWN ─────────────── │┃ │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  ┃
+│   ○ nightly-deps             ○ │┃ │ ◇ subagent: reads part 0 of index       2 min │  │ ◇ subagent: reads part 0 of             2 min │  │ ◇ subagent: reads part 0 of             2 min │  ┃
+│   ○ try-ratatui              ○ │┃ ╰───────────────────────────────────────────────╯  │   results-page                                │  │   typo-tolerance                              │  ┃
+│                                │┃                                                    │ ◇ subagent: reads part 2 of             4 min │  │ ◇ subagent: reads part 2 of             4 min │  ┃
+│                                │┃                                                    │   results-page                                │  │   typo-tolerance                              │  ┃
+│                                │┃                                                    ╰───────────────────────────────────────────────╯  │ ◇ subagent: reads part 4 of             6 min │  ┃
+│                                │┃                                                                                                       │   typo-tolerance                              │  ┃
+│                                │┃                                                                                                       ╰───────────────────────────────────────────────╯  ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ mission-search ───────────────╮┃                                                                                                                                                          ┃
+│ ○ idle · 9 min                 │┃                                                                                                                                                          ┃
+│ repo     shop                  │┃                                                                                                                                                          ┃
+│ branch   main                  │┃                                                                                                                                                          ┃
+│ mission  search                │┃                                                                                                                                                          ┃
+│ role     mission               │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  o detail ──────────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -6,17 +6,18 @@ use volee_proto::letters::{Letter, LetterState};
 use super::night::night;
 use super::night_talk::{big_night, talked};
 use super::steps::{Filter, Node};
-use super::tests::{SIZES, inbox, key, screen, slowly};
+use super::tests::{SIZES, USUAL, inbox, key, screen, slowly};
 use super::*;
 use crate::act::{GUARD_MS, Reply};
+use crate::drawer::Shape;
 use crate::fixture::minutes;
 use crate::talk::Page;
 
 fn story(page: Page) -> App {
     let mut app = inbox(night());
-    key(&mut app, KeyCode::Char('l'));
+    key(&mut app, KeyCode::Tab);
     app.reply(Reply::Between(Ok(page)));
-    screen(&mut app, SIZES[1]);
+    screen(&mut app, USUAL);
     app
 }
 
@@ -76,8 +77,7 @@ fn it_opens_on_the_newest_step_folded_and_told_by_what_went_up() {
 #[test]
 fn what_is_behind_the_story_holds_none_of_its_keys() {
     let mut app = inbox(night());
-    app.selected = Some(SETTLED.to_owned());
-    key(&mut app, KeyCode::Char('l'));
+    key(&mut app, KeyCode::Tab);
     app.reply(Reply::Between(Ok(talked())));
     app.now += GUARD_MS;
     // Nothing changes on this screen.
@@ -115,6 +115,23 @@ fn enter_unfolds_a_step_then_opens_the_conversation() {
 }
 
 #[test]
+fn a_mission_has_the_name_the_person_gave_it() {
+    let mut snapshot = night();
+    snapshot.missions = vec![volee_proto::ui::MissionCard {
+        name: "volee-0-25-0".to_owned(),
+        shown: Some("the-nests".to_owned()),
+        ..Default::default()
+    }];
+    let mut app = inbox(snapshot);
+    key(&mut app, KeyCode::Char('l'));
+    app.reply(Reply::Between(Ok(talked())));
+    let mission = Filter::Mission("volee-0-25-0".to_owned());
+    assert_eq!(app.filter_shown(Some(&mission)).0, "the-nests");
+    let shown = screen(&mut app, SIZES[0]);
+    assert!(shown.contains("the-nests"), "{shown}");
+}
+
+#[test]
 fn the_choice_stays_when_new_messages_come() {
     let mut app = story(talked());
     key(&mut app, KeyCode::Up);
@@ -142,7 +159,7 @@ fn a_conversation_writes_to_either_of_its_agents_and_comes_back() {
     assert_eq!(to(&app), "actions-daemon", "who wrote it");
     key(&mut app, KeyCode::Esc);
     assert!(app.conversing(), "back to the conversation");
-    key(&mut app, KeyCode::Tab);
+    key(&mut app, KeyCode::Char('l'));
     key(&mut app, KeyCode::Char('i'));
     assert_eq!(to(&app), "volee-0-25-0");
 }
@@ -160,7 +177,7 @@ fn what_the_person_wrote_is_in_the_conversation_as_you() {
         ..Letter::default()
     });
     let mut app = inbox(snapshot);
-    key(&mut app, KeyCode::Char('l'));
+    key(&mut app, KeyCode::Tab);
     app.reply(Reply::Between(Ok(talked())));
     app.open_conversation("m13");
     let shown = screen(&mut app, SIZES[0]);
@@ -196,7 +213,7 @@ fn i_writes_to_the_agent_of_the_line_and_says_why_it_cannot() {
 /// does not close it, nor act on what is under it.
 #[test]
 fn a_sentence_after_a_refused_click_to_write_does_nothing() {
-    let size = SIZES[1];
+    let size = USUAL;
     for closed in [false, true] {
         let mut app = story(talked());
         app.open_node();
@@ -234,11 +251,11 @@ fn a_filter_shows_one_mission_one_agent_or_what_was_lost() {
     let filters = app.filters();
     assert_eq!(filters[0], (None, 11));
     assert_eq!(filters[1], (Some(Filter::Lost), 1));
-    key(&mut app, KeyCode::Char('f'));
-    assert!(screen(&mut app, SIZES[2]).contains("SHOW ONLY"));
+    key(&mut app, KeyCode::Char('/'));
+    assert!(screen(&mut app, USUAL).contains("SHOW ONLY"));
     key(&mut app, KeyCode::Char('j'));
     key(&mut app, KeyCode::Enter);
-    let shown = screen(&mut app, SIZES[2]);
+    let shown = screen(&mut app, USUAL);
     assert!(shown.contains("Where is the design?"), "{shown}");
     assert!(!shown.contains("Sixth pass"), "{shown}");
     key(&mut app, KeyCode::Char('q'));
@@ -247,7 +264,7 @@ fn a_filter_shows_one_mission_one_agent_or_what_was_lost() {
         "q shows all again"
     );
     key(&mut app, KeyCode::Char('q'));
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
 }
 
 #[test]

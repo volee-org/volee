@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/shell_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                     ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ ╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
+│   ║                                                                                                              ║%  ┃
+│   ║    Nothing was done yet.                                                                                     ║%  ┃
+│ ▾ ║                                                                                                              ║%  ┃
+│   ║                                                                                                              ║%  ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│ ▾ ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║n  ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║%  ┃
+│   ║                                                                                                              ║%  ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                                                                                              ║   ┃
+╰─ ?║                                                                                                              ║   ┃
+╭─ a║                                                                                                              ║   ┃
+│ ◉ ║                                                                                                              ║   ┃
+│ Ba║                                                                                                              ║   ┃
+│ te║                                                                                                              ║   ┃
+│ Ru║                                                                                                              ║   ┃
+│ re║                                                                                                              ║   ┃
+│ br║                                                                                                              ║   ┃
+│ ch║                                                                                                              ║   ┃
+│ mi║                                                                                                              ║   ┃
+│ ro║                                                                                                              ║   ┃
+│ mo║                                                                                                              ║   ┃
+│ ct║                                                                                                              ║   ┃
+│ wh╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════╝   ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ JOURNAL   esc back to the tree  │ M Messages 4  W Worktrees  │ ? keys

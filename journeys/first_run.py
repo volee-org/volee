@@ -15,6 +15,7 @@ import os
 import time
 import re
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -94,21 +95,24 @@ def run(j):
     nothing_written("with the choices on screen")
 
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 2 changes?"))
+    j.require("Enter asks before writing", ui.sees("Write 3 changes?"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 2 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
     nothing_written("after that key")
 
     ui.keys("Enter")
-    j.require("the question comes back", ui.sees("Write 2 changes?"))
+    j.require("the question comes back", ui.sees("Write 3 changes?"))
     ui.keys("y")
     j.require("y writes and says so",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
 
     written = J.read_text(j.config_file) or ""
-    j.check("config.lua holds the choices and no project", box.path not in written
+    j.check("config.lua holds no project", box.path not in written
             and "repos = {" not in written, written[-200:])
+    settings = json.loads(J.read_text(os.path.join(j.config_dir, "settings.json")) or "{}")
+    j.check("the daemon keeps the no to the automatic review in settings.json",
+            settings.get("review") == {"auto": False} and "review =" not in written, settings)
     checked = j.volee("config", "check")
     j.check("`volee config check` accepts it",
             checked.returncode == 0 and "is valid" in checked.stdout,
@@ -129,7 +133,14 @@ def run(j):
     j.check("the person's own ~/.claude/settings.json did not change", J.account_left_alone(real))
     j.config()  # the journey's own config.lua says the hook port again
 
-    ui.keys("m")
+    # That step came by itself: volee holds the keys for a moment and says so (ADR 0041). A key
+    # it says it held is pressed again, as a person does; one that does nothing else is a failure.
+    def taken():
+        ui.keys("m")
+        answer = j.wait(lambda: next((words for words in ("your projects ·", "just changed")
+                                      if words in ui.screen()), None), 15)
+        return answer != "just changed" or not ui.lacks("just changed")
+    j.wait(taken, 30)
     j.require("m lists the projects volee saw, the one a session runs in ticked",
               ui.sees("your projects", os.path.basename(box.path)[:10]))
     j.check("it is ticked", any("[x]" in line and "] " + os.path.basename(box.path)[:10] in line
@@ -143,12 +154,11 @@ def run(j):
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the sessions",
-            ui.lacks("you're set") and ui.sees(agent.name, "daemon ok"))
-    ui.keys("q")
-    j.require("q quits", ui.sees("volee-ended 0"))
+            ui.lacks("you're set") and C.joined(ui) and ui.sees(agent.name))
+    j.require("q quits", C.quits(ui))
 
     again = j.interface(cwd=box.path)
-    j.require("volee opens again", again.sees(agent.name, "daemon ok", timeout=30))
+    j.require("volee opens again", C.joined(again) and again.sees(agent.name, timeout=30))
     j.check("the setup does not open by itself a second time",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 

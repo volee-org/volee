@@ -24,7 +24,7 @@ you one key away. It works in a plain terminal: Rex, tmux, tuios and herdr are
 optional adapters.
 
 <p align="center">
-  <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the All view, a filter, Messages" width="860">
+  <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the list, a filter, Messages" width="860">
 </p>
 
 That is `volee demo`: the real interface on invented agents, with no setup,
@@ -58,11 +58,11 @@ steps.
 
 ### 1. See every agent, who works for whom
 
-<img src="docs/src/images/tour/screen.gif" alt="the five views, then the levels of the Tree" width="860">
+<img src="docs/src/images/tour/screen.gif" alt="the tree, the list, the three windows, then the levels of the tree" width="860">
 
-Leads, missions, workers and subagents as a tree (`1`), or one line each with
-the most urgent first (`2`). `3` is what waits for you, `4` the journal of
-what was decided, `5` the worktrees.
+Leads, missions, workers and subagents as a tree, or one line each with the
+most urgent first (`v`). Three windows open over it: `M` is what waits for you,
+`J` the journal of what was decided, `W` the worktrees.
 
 ### 2. Open an agent, and come back
 
@@ -76,8 +76,9 @@ stops writing, `q` closes.
 
 <img src="docs/src/images/tour/question.gif" alt="a permission allowed, a question answered" width="860">
 
-`y` allows a permission, `n` denies it, a number picks the answer to a
-question. Claude Code shows its own dialog too: the first answer wins.
+`M` opens Messages, where everything that waits for you is answered. A digit or an
+arrow chooses, `↵` sends, `i` answers in your own words, and `u` takes the answer
+back for five seconds. Claude Code shows its own dialog too: the first answer wins.
 
 ### 4. Hand out work
 
@@ -110,12 +111,13 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | Key | |
 | --- | --- |
 | `?` | every key of the screen you are on |
-| `1` to `5` | Tree, All, Messages, Journal, Worktrees |
+| `v`, `M` `J` `W` | tree or list; Messages, Journal, Worktrees over it |
+| `n` | the next request that waits for you |
 | `↑↓←→` or `hjkl` | move |
 | `↵`, `i` | open the agent's conversation to read it, or to write (`ctrl+q` stops writing, then closes) |
 | `p` | show it in Rex, tmux, tuios or herdr, when volee runs in one: its pane, else a new tab |
 | `o` | open: the whole request, or the finished work |
-| `y` `a` `n` | allow once, always, deny |
+| `1` to `9`, then `↵` | in Messages: choose an answer, then send it (`u` takes it back for five seconds) |
 | `space a w` `a m` `a l` | new mission, mission with a coordinator, or lead |
 | `space u s` | setup and repositories |
 | `q` | quit (the daemon keeps running) |

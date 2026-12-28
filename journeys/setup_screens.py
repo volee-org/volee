@@ -21,6 +21,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -147,11 +148,11 @@ def run(j):
     j.require("Enter keeps the theme and shows the choices", ui.sees("your choices", "catppuccin-latte"))
     j.check("the theme chosen is a line of the choices",
             "[x]" in line_of(ui, "catppuccin-latte"), line_of(ui, "catppuccin-latte"))
-    j.check("config.lua is said to be new, holding only the choices",
-            ui.sees(j.config_file.replace(j.home, "~"), "new file, only your choices"))
+    j.check("config.lua is said to be new, for the person to fill",
+            ui.sees(j.config_file.replace(j.home, "~"), "new file, for you to fill"))
     ui.keys("o")
     j.check("o shows the file that would be written: no repository in it",
-            ui.sees("the whole file", "return {", "review = { auto = false }")
+            ui.sees("the whole file", "return {", "settings.json: review.auto = false")
             and "repos = {" not in ui.screen() and "path =" not in ui.screen(), ui.screen()[-600:])
     j.check("o names, in full on its own line, the account file the connection touches",
             any(re.fullmatch(r"[┃│║ ]*([/~]\S*settings\.json)[┃│║ ]*", line)
@@ -159,13 +160,13 @@ def run(j):
     ui.keys("Escape")
     nothing_written("with the choices on screen")
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 3 changes?", "y yes"))
+    j.require("Enter asks before writing", ui.sees("Write 4 changes?", "y yes"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 4 changes?"))
     nothing_written("after that key")
     ui.keys("Enter")
-    ui.sees("Write 3 changes?")
+    ui.sees("Write 4 changes?")
     ui.keys("y")
     j.require("y writes and goes on to the AIs",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
@@ -177,6 +178,11 @@ def run(j):
     checked = j.volee("config", "check")
     j.check("`volee config check` accepts it", checked.returncode == 0 and "is valid" in checked.stdout,
             (checked.stdout + checked.stderr).strip()[:200])
+    j.check("config.lua holds no choice either: it would win over the next one",
+            "review =" not in written, written[-300:])
+    settings = json.loads(J.read_text(os.path.join(j.config_dir, "settings.json")) or "{}")
+    j.check("the daemon keeps the no to the automatic review in settings.json",
+            settings.get("review") == {"auto": False}, settings)
     try:
         theme = json.loads(J.read_text(tui_json) or "{}")
     except json.JSONDecodeError:
@@ -234,10 +240,9 @@ def run(j):
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
-    ui.keys("q")
-    j.require("q quits", ui.sees("volee-ended 0"))
+    j.require("q quits", C.quits(ui))
     again = j.interface(cwd=j.workdir, cols=200, rows=40)
-    j.require("volee opens again", again.sees("no agent yet", "daemon ok", timeout=30))
+    j.require("volee opens again", C.joined(again) and again.sees("no agent yet"))
     j.check("with a config.lua the setup does not open by itself",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 

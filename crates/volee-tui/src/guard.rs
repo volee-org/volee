@@ -15,8 +15,9 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::act::{GUARD_MS, Mode};
-use crate::app::{App, Overlay, View};
+use crate::app::{App, Overlay};
 use crate::draw::put;
+use crate::drawer::Drawer;
 use crate::live::is;
 use crate::setup::Step;
 use crate::theme::{self, bold};
@@ -49,8 +50,9 @@ enum Surface {
     /// The rail over a narrow screen, and the session it selects.
     Rail(Option<String>),
     Window(Window),
-    /// The views: the session selected, and the row under the cursor.
-    Views(Option<String>, Option<String>),
+    /// The tree, the list or the drawer over them: the session selected, and the
+    /// row under the cursor.
+    Views(Option<Drawer>, Option<String>, Option<String>),
 }
 
 /// Whose the keys are in a conversation.
@@ -153,8 +155,9 @@ fn same_place(old: &Surface, new: &Surface) -> bool {
     };
     let lists = [discriminant(&Mode::Projects), discriminant(&again)];
     match (old, new) {
-        (Surface::Views(..), Surface::Views(..))
-        | (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
+        // A drawer is another place than what it covers.
+        (Surface::Views(old, ..), Surface::Views(new, ..)) => old == new,
+        (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
         | (Surface::Menu(_), Surface::Menu(_))
         | (Surface::Rail(_), Surface::Rail(_))
         | (Surface::Asks(None, _), Surface::Asks(None, _)) => true,
@@ -170,7 +173,7 @@ impl App {
     pub(crate) fn window(&self) -> Option<Window> {
         let about = match &self.act.mode {
             Mode::None => return None,
-            Mode::Request(id) | Mode::Reason { id, .. } => id.clone(),
+            Mode::Words(id) => id.clone(),
             Mode::Work(session)
             | Mode::Merge { session, .. }
             | Mode::Fix { session, .. }
@@ -196,7 +199,10 @@ impl App {
                 row.map(|row| row.path.display().to_string())
                     .unwrap_or_default()
             }
-            Mode::Message { .. } | Mode::Editors(_) | Mode::Gone { .. } => String::new(),
+            Mode::Entry(entry) => format!("{entry:?}"),
+            Mode::Find { .. } | Mode::Message { .. } | Mode::Editors(_) | Mode::Gone { .. } => {
+                String::new()
+            }
         };
         Some((discriminant(&self.act.mode), about))
     }
@@ -208,8 +214,12 @@ impl App {
             return Surface::Popup;
         }
         if let Some(asks) = &self.asks {
-            let line = asks.line().filter(|_| open.is_none());
-            return Surface::Asks(open, line.cloned());
+            // Another request on the same line, or another question of it, is
+            // another place.
+            let page = self.page_here();
+            let line = page.or_else(|| asks.line().map(str::to_owned));
+            let line = line.filter(|_| open.is_none());
+            return Surface::Asks(open, line);
         }
         // A window over the conversation has the keys.
         if let Some(view) = self.live.as_ref().filter(|_| self.overlay.is_none()) {
@@ -235,12 +245,14 @@ impl App {
             (Some(overlay), _) => Surface::Overlay(discriminant(overlay)),
             _ => open.map_or_else(
                 || {
-                    let row = (self.view == View::Worktrees)
+                    let row = self
+                        .drawn(Drawer::Worktrees)
                         .then(|| self.tree_place())
                         .flatten()
                         .map(|place| format!("{place:?}"))
+                        .or_else(|| self.on_the_inbox().then(|| self.page_here()).flatten())
                         .or_else(|| self.sheet_row());
-                    Surface::Views(self.selected.clone(), row)
+                    Surface::Views(self.drawer(), self.selected.clone(), row)
                 },
                 Surface::Window,
             ),
@@ -262,6 +274,7 @@ impl App {
                             | Mode::CloseMission { .. }
                             | Mode::Write { .. }
                             | Mode::Ask(_)
+                            | Mode::Find { .. }
                     )
             }
             Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,
@@ -289,8 +302,8 @@ impl App {
         // What is read for the first time takes nobody's place.
         let row = |old: &Option<String>, new: &Option<String>| old.is_none() || old == new;
         let same = match (&before.surface, &after) {
-            (Surface::Views(session, at), Surface::Views(now, there)) => {
-                row(session, now) && row(at, there)
+            (Surface::Views(was, session, at), Surface::Views(is, now, there)) => {
+                was == is && row(session, now) && row(at, there)
             }
             (Surface::Rail(session), Surface::Rail(now)) => row(session, now),
             // Nothing was taken while the machine was read, and the first screen
@@ -587,10 +600,12 @@ impl App {
             KeyCode::Tab
             | KeyCode::BackTab
             | KeyCode::Char(
-                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0'..='5' | '+' | '-' | '=' | '_',
+                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0' | '+' | '-' | '=' | '_' | 'v' | 'n'
+                | 'N' | 'M' | 'J' | 'W',
             ) => in_views,
-            // It closed the window that went, if one did.
-            KeyCode::Char('q') => held == Held::Row,
+            // It closed the window that went, if one did. The requests over a
+            // conversation stay open on the next one: it is a letter there.
+            KeyCode::Char('q') => held == Held::Row && !matches!(now, Surface::Asks(..)),
             _ => false,
         }
     }
@@ -670,10 +685,17 @@ impl App {
 
 /// Says over the bottom line that keys were dropped, while it is fresh.
 pub(crate) fn draw(app: &App, buffer: &mut Buffer) {
+    if let Some(words) = app.dropped_words() {
+        over_the_bottom(&words, buffer);
+    }
+}
+
+/// Writes `words` in place of the bottom line.
+pub(crate) fn over_the_bottom(words: &str, buffer: &mut Buffer) {
     let area = buffer.area;
-    let Some(words) = app.dropped_words().filter(|_| area.height > 0) else {
+    if area.height == 0 {
         return;
-    };
+    }
     let y = area.bottom() - 1;
     for x in area.left()..area.right() {
         buffer[(x, y)].reset();

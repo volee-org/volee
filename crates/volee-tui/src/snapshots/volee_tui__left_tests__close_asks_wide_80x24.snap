@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ ╔═ close mission checkout? ══════════════════════════════════════════════╗
-───║                                                                        ║───
-┏━ ║  0-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作   ║━━┓
-┃  ║  業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 : no proof      ║  ┃
-┃ ▸║  that its work landed.                                                 ║  ┃
+ VOLEE   ✓ nothing waits for you
+ ◇ ╔═ close mission checkout? ══════════════════════════════════════════════╗
+┏ T║                                                                        ║━━┓
+┃  ║  0-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作   ║  ┃
+┃ ▸║  業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 : no proof      ║  ┃
+┃  ║  that its work landed.                                                 ║  ┃
 ┃  ║  ▸ stays, under checkout                                               ║  ┃
 ┃  ║    1-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║  ┃
 ┃  ║    2-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║  ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
 ┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
-  CONFIRM   try-ratatui                                   ↵ close   esc cancel
+ CONFIRM   ↵ close   esc cancel

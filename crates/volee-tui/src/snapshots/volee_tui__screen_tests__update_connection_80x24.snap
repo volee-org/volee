@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
 ┃                                                                              ┃
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
+┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
 ┃╔═ Claude Code connection ═══════════════════════════════════════════════════╗┃
 ┃║                                                                            ║┃
 ┃║  Update the Claude Code connection?                                        ║┃
@@ -17,12 +17,12 @@ expression: "screen(&mut app, width, height)"
 ┃║  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ║┃
 ┃║  own entries change.                                                       ║┃
 ┃║                                                                            ║┃
-┗║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║┛
-╭║                                                                            ║╮
-│╚════════════════════════════════════════════════════════════════════════════╝│
-│       Run the order tests                                                    │
-│ y allow once  n deny  r reason  t terminal  o whole                          │
-│ repo shop-api · branch feat/orders · worker of checkout                      │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  UPDATE   api-orders                                                esc close
+┃║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║┃
+┃║                                                                            ║┃
+┃╚════════════════════════════════════════════════════════════════════════════╝┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ UPDATE   esc close

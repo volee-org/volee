@@ -17,7 +17,7 @@ use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
-use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
+use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource, UiAgent};
 
 thread_local! {
     // The window drawn last, which is on top; of the thread that draws.
@@ -289,6 +289,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Wait(window)) => crate::saver::draw(app, window, buffer, area),
         Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
+        Some(Overlay::Settings(window)) => crate::settings::draw(app, &window, buffer, area),
+        Some(Overlay::AgentSettings(window)) => {
+            crate::settings::agent::draw(app, &window, buffer, area);
+        }
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
@@ -405,6 +409,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
+        key(",", "its settings: model, effort, permissions"),
         key("] [", "the next agent, the one before"),
         key("f", "the whole screen, or a window: it is remembered"),
         key("q  esc", "close: the agent goes on"),
@@ -457,15 +462,19 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  M  J  W      Messages, Journal, Worktrees: open, close",
             text,
         ),
         (
-            "  tab esc      next zone, rail   ← →  fold, tabs of Messages",
+            "  n  N         who waits for you: the next, the one before",
             text,
         ),
         (
-            "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
+            "  v tab ← →    tree or list; the rail, other part; fold, unfold",
+            text,
+        ),
+        (
+            "  + - 0  . /   tree: closer, whole, auto; show ended; filter",
             text,
         ),
         (
@@ -481,7 +490,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  space        the menu: agents, git, interface, search",
+            "  space  ,     the menu: agents, git, interface; the settings",
             text,
         ),
         (new.as_str(), text),
@@ -490,10 +499,24 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         (theme_line.as_str(), text),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("A PERMISSION OR A QUESTION", head),
-        ("  o            read the whole of it, answer it", text),
-        ("  y a n        allow once, always, deny", text),
         (
-            "  r t          deny with a reason, leave it to the terminal",
+            "  ↑↓ 1-9       in Messages: choose an answer; space ticks",
+            text,
+        ),
+        (
+            "  ↵  i         send what is chosen; answer in your own words",
+            text,
+        ),
+        (
+            "  u            take the last answer back, for 5 seconds",
+            text,
+        ),
+        (
+            "  ctrl-d -u    scroll what is long   h l  its questions",
+            text,
+        ),
+        (
+            "  e  x  c      an opinion: see it, set it aside; the context",
             text,
         ),
         ("FINISHED WORK", head),
@@ -514,18 +537,18 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  n  v  1      one more; a version: its number, its release",
+            "  a  V  1      one more; a version: its number, its release",
             text,
         ),
         (
-            "  f F  p       Worktrees: free its builds, all; its setup",
+            "  z Z  p       Worktrees: free its builds, all; its setup",
             text,
         ),
     ]
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
-    let note = "No key decides in the first half second.";
+    let note = "What just came takes no key for a moment.";
     listed(buffer, area, "keys", scroll, note, lines);
 }
 
@@ -570,7 +593,24 @@ fn listed(
     foot(buffer, room, more);
 }
 
+/// The mission of an agent, with the name its branch has when that is another one.
+fn mission_line(app: &App, agent: &UiAgent) -> String {
+    let called = app.mission_named(agent);
+    match agent.mission.as_deref() {
+        Some(name) if name != called => format!("{called} (opened as {name})"),
+        _ => called.to_owned(),
+    }
+}
+
 #[allow(clippy::too_many_lines)] // One line per field, in reading order.
+/// The other name of an agent, when Claude Code or the person gave its session
+/// one there.
+pub(crate) fn session_name(agent: &UiAgent) -> Option<String> {
+    let now = agent.session_name.as_ref()?;
+    Some(format!("called {now} in Claude Code"))
+}
+
+#[allow(clippy::too_many_lines)] // One line per field.
 fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         return;
@@ -589,6 +629,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("role", panel::role_line(app, agent)),
         ("", panel::left_by(app, agent).unwrap_or_default()),
+        ("name", session_name(agent).unwrap_or_default()),
         (
             "told",
             agent
@@ -606,7 +647,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 since(app, agent)
             ),
         ),
-        ("mission", agent.mission.clone().unwrap_or_default()),
+        ("mission", mission_line(app, agent)),
         ("repo", place_of(agent)),
         (
             "branch",

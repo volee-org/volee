@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "portable_paths(&shown, &name)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
   ┏━ your projects · space takes or leaves one ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
   ┃ ▸ [x] shop TMP/shop a shop ┃
@@ -29,6 +28,7 @@ expression: "portable_paths(&shown, &name)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃  space take/leave   Z ignore   ↵ validate   ← back   esc skip                                ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   your projects                                                      ↵ validate   esc skip
+ SETUP   your projects                                                       ↵ validate   esc skip

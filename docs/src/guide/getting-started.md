@@ -39,8 +39,10 @@ where you are.
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
    to the AIs it works with (today Claude Code: volee's hooks go in its own
    settings, once, for every session of your account), and the automatic AI
-   review of finished work (off: it uses your Claude quota). A `config.lua`
-   holding only these choices is written when there is none. `o` reads the
+   review of finished work (off: it uses your Claude quota; kept in `settings.json`,
+   like in [the settings](interface.md#settings)). A `config.lua` for you to fill is
+   written when there is none; one that is there is never touched, and what it says of
+   the review wins. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
    in this version. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
@@ -157,8 +159,8 @@ the setup's first screen shows the mode it found). Then ask for something that
 needs a permission, such as running a shell command. In volee:
 
 - the agent appears within seconds, **working**, then waiting;
-- select it: the panel at the bottom shows the request. `y` allows it once,
-  `n` denies it, `o` reads all of it;
+- `M` opens Messages on its request: `1` chooses to allow it once, `2` to deny
+  it, `↵` sends your choice, and `u` takes it back for five seconds;
 - the agent goes on, and you did not touch its terminal. `↵` shows you its
   screen if you want to see.
 

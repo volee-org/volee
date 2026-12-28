@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
                                                ┏━ your sessions · what is known, what the AI proposes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
                                                ┃                                                                                              ┃
                                                ┃  YOU HAVE NO LEAD YET                                                                        ┃
@@ -49,6 +48,7 @@ expression: shown
                                                ┃                                                                                              ┃
                                                ┃                                                                                              ┃
                                                ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
                                                ┃  space take/leave   ←/→ role   tab mission   e name   m model   ↵ apply all   esc skip       ┃
                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   your sessions · 5 to record                                                                                                                                 ↵ apply all   esc skip
+ SETUP   your sessions · 5 to record                                                                                                                                  ↵ apply all   esc skip

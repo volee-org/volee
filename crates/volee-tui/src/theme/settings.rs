@@ -6,6 +6,7 @@ use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value};
+use volee_config::chosen::{change, read};
 
 use crate::idle::After;
 
@@ -40,14 +41,6 @@ pub struct Settings {
     pub background: Background,
 }
 
-fn read(path: &Path) -> io::Result<Map<String, Value>> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).map_err(io::Error::from),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
-        Err(error) => Err(error),
-    }
-}
-
 /// What the file says; the defaults when it is missing or cannot be read.
 pub fn load(path: &Path) -> Settings {
     let map = read(path).unwrap_or_else(|error| {
@@ -72,9 +65,9 @@ pub fn load_diff(path: &Path) -> Option<String> {
 
 /// Remembers the diff opened last, keeping the other keys of the file.
 pub fn save_diff(path: &Path, shown: &str) -> io::Result<()> {
-    let mut map = read(path)?;
-    map.insert("diff".to_owned(), Value::from(shown));
-    write(path, &map)
+    change(path, |map| {
+        map.insert("diff".to_owned(), Value::from(shown));
+    })
 }
 
 /// How the birds were drawn last.
@@ -92,13 +85,13 @@ pub fn load_birds(path: &Path) -> crate::aviary::Taste {
 
 /// Remembers how the birds are drawn, keeping the other keys of the file.
 pub fn save_birds(path: &Path, taste: crate::aviary::Taste) -> io::Result<()> {
-    let mut map = read(path)?;
     let birds = serde_json::json!({
         "feathers": taste.plumage.name(),
         "pixels": taste.pixels.name(),
     });
-    map.insert("birds".to_owned(), birds);
-    write(path, &map)
+    change(path, |map| {
+        map.insert("birds".to_owned(), birds);
+    })
 }
 
 /// The wait before the birds come by themselves, when one was chosen here.
@@ -108,35 +101,23 @@ pub fn load_birds_after(path: &Path) -> Option<After> {
 
 /// Remembers that wait, keeping the other keys of the file.
 pub fn save_birds_after(path: &Path, after: After) -> io::Result<()> {
-    let mut map = read(path)?;
-    map.insert("birds_after".to_owned(), after.written());
-    write(path, &map)
+    change(path, |map| {
+        map.insert("birds_after".to_owned(), after.written());
+    })
 }
 
 /// Writes `settings`, keeping the other keys of the file. A file that cannot
 /// be read is left as it is.
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
-    let mut map = read(path)?;
-    if let Some(theme) = &settings.theme {
-        map.insert("theme".to_owned(), Value::from(theme.as_str()));
-    }
-    map.insert(
-        "background".to_owned(),
-        Value::from(settings.background.word()),
-    );
-    write(path, &map)
-}
-
-fn write(path: &Path, map: &Map<String, Value>) -> io::Result<()> {
-    let mut text = serde_json::to_string_pretty(map)?;
-    text.push('\n');
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    // Whole or not at all.
-    let half = path.with_extension("json.tmp");
-    std::fs::write(&half, text)?;
-    std::fs::rename(&half, path)
+    change(path, |map| {
+        if let Some(theme) = &settings.theme {
+            map.insert("theme".to_owned(), Value::from(theme.as_str()));
+        }
+        map.insert(
+            "background".to_owned(),
+            Value::from(settings.background.word()),
+        );
+    })
 }
 
 #[cfg(test)]

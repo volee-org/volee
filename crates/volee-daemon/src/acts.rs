@@ -52,7 +52,7 @@ async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonE
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
 }
 
-fn acted(ok: bool, message: impl Into<String>) -> Acted {
+pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
     Acted {
         ok,
         message: message.into(),
@@ -79,6 +79,9 @@ pub(crate) async fn decide(
     }
     if params.id.starts_with(crate::waits::CARD_PREFIX) {
         return crate::waits::answer(shared, peer, params).await;
+    }
+    if params.id.starts_with(volee_proto::tune::CARD_PREFIX) {
+        return crate::tune::card::answer(shared, peer, params).await;
     }
     let services = services(shared)?;
     let card = services
@@ -141,7 +144,11 @@ pub(crate) async fn caller_of(
         .unwrap_or_default();
     let read = shared.callers;
     let line = match peer {
-        Some(pid) => blocking(move || read(pid)).await.unwrap_or_default(),
+        // As it was when it asked: it may have left since.
+        Some(pid) => match crate::asked::who().await {
+            Some(seen) => seen.0,
+            None => blocking(move || read(pid)).await.unwrap_or_default(),
+        },
         None => None,
     };
     let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());
@@ -185,7 +192,8 @@ pub(crate) async fn answer_agent(
         Ok(session) => session,
         Err(why) => return Ok(acted(false, why)),
     };
-    let lead = match delegation::may_answer(&snapshot, &caller, &child, shared.delegation.on()) {
+    let on = crate::tune::lead_answers_now(shared, child.clone()).await?;
+    let lead = match delegation::may_answer(&snapshot, &caller, &child, on) {
         Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
         Err(why) => return Ok(acted(false, why)),
     };
@@ -902,7 +910,7 @@ pub(crate) async fn settings(shared: &Arc<Shared>) -> Result<Settings, DaemonErr
             .unwrap_or_else(|| "delta".to_owned()),
         back: shared.settings.view.back.clone().unwrap_or_default(),
         requests: shared.settings.view.requests.clone().unwrap_or_default(),
-        animations: shared.settings.animations.unwrap_or(true),
+        animations: shared.live.on("animations"),
     })
     .await
 }
@@ -1493,12 +1501,8 @@ pub(crate) fn agents_in(
 /// What removing the worktree would lose, in words: the rule of every removal,
 /// closing a mission too (ADR 0028). Asked right before one.
 pub(crate) fn would_lose(path: &Path) -> Option<String> {
-    ignored_there(path).or_else(|| volee_git::hidden(path))
-}
-
-/// What git ignores in the worktree and nothing else keeps, in words.
-pub(crate) fn ignored_there(path: &Path) -> Option<String> {
-    volee_git::sensitive::inspect(path, None).lost_words()
+    let ignored = volee_git::sensitive::inspect(path, None).lost_words();
+    ignored.or_else(|| volee_git::hidden(path))
 }
 
 /// The base that can prove something: a known one, or a guessed one volee
@@ -1631,7 +1635,10 @@ async fn may_tidy_after(
     });
     let closes = delegation::may_close(&snapshot, &caller, mission);
     let allowed = match released {
-        Some(record) => closes.or_else(|_| crate::release::may(&snapshot, &caller, record, false)),
+        Some(record) => closes.or_else(|_| {
+            let of = crate::missions::record_of(&launches, mission);
+            crate::release::may(&snapshot, &caller, record, of, false)
+        }),
         None => closes,
     };
     if let Err(why) = allowed {
@@ -1740,7 +1747,9 @@ pub(crate) async fn tidy(
         // Reading every repository took a moment: a file may have come since.
         // Agreeing to lose what git ignores says nothing of the rest.
         let would_go = if params.lose_ignored {
-            volee_git::hidden(&row.path)
+            // Nor of what volee could not read.
+            let there = volee_git::sensitive::inspect(&row.path, None);
+            there.unknown().or_else(|| volee_git::hidden(&row.path))
         } else {
             would_lose(&row.path)
         };
@@ -1748,13 +1757,20 @@ pub(crate) async fn tidy(
             return acted(false, &format!("Kept: {why}{key}"));
         }
         // An agent started again since the list was read, for the same reason.
-        if let (Some(store), Some(snapshot)) = (&store, &snapshot)
+        let _going = if let (Some(store), Some(snapshot)) = (&store, &snapshot)
             && !params.dry_run
         {
             let all = crate::missions::Launches {
                 store,
                 snapshot,
                 preparations: &[],
+            };
+            // One stopped for a moment comes back there, and none starts there from here
+            // to the end.
+            let agents = crate::missions::agents_of(&all, &row.path);
+            let going = match actions.go_with_their_folder(&agents) {
+                Ok(going) => going,
+                Err(why) => return acted(false, &format!("Kept: {why}{key}")),
             };
             let there = match crate::missions::Alive::read(harness.as_deref()) {
                 Ok(alive) => crate::missions::lives_in(&all, &row.path, &alive)
@@ -1764,7 +1780,10 @@ pub(crate) async fn tidy(
             if let Some(why) = there {
                 return acted(false, &format!("Kept: {why}{key}"));
             }
-        }
+            going
+        } else {
+            Vec::new()
+        };
         // Whoever asks: the interface, a command or another client.
         if let Some(why) = volee_mux::programs::why_occupied(&row.path, programs) {
             return acted(false, &format!("Kept: {why}{key}"));

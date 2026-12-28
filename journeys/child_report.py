@@ -18,6 +18,7 @@ Proved by transcripts, `volee ls --json` and git, never by what an agent says.
 import json
 import os
 
+import common as C
 import journey as J
 from common import listed, state
 
@@ -78,7 +79,7 @@ def run(j):
     j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     objective = (
         "Never release a worker. Launch exactly one worker named {first} in the repository {repo} with this task: create "
@@ -205,11 +206,10 @@ def run(j):
     j.check("nothing loops: no new report in the next 90 s",
             len(turns_with(coordinator, REPORT)) == settled,
             (settled, len(turns_with(coordinator, REPORT))))
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal has the report lines", ui.sees("report to " + mission, timeout=30))
     ui.show("the Journal")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

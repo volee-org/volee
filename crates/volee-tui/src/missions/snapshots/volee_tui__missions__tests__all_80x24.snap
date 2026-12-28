@@ -2,10 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees           rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+ VOLEE   ✓ 1 to read
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
 ┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
 ┃                                                                              ┃
 ┃  ▾ ◆ lead              idle         5 min   shop       38%                   ┃
@@ -24,5 +22,7 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   checkout-slow               ↵ view   o open   ␣ menu   ? help   q quit
+ LIST   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

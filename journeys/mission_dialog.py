@@ -11,6 +11,7 @@ whom) and from the screen (the Tree), never from what an agent says.
 import os
 import re
 
+import common as C
 import journey as J
 from common import REST, arguments, launch, listed, new_lead, new_mission, state
 
@@ -21,7 +22,7 @@ def run(j):
     done = os.path.join(sandbox, ".claude", "worktrees", mission, "trials", worker + ".txt")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     # ---- a lead to put the mission under -----------------------------------------
     new_lead(j, ui, lead, "")
@@ -74,10 +75,11 @@ def run(j):
             coordinator["parent"] == boss["session_id"]
             and working["parent"] == coordinator["session_id"]
             and working["mission"] == mission and coordinator["mission"] == mission)
-    ui.keys("1")
-    j.check("the Tree shows the three, the header counting them",
-            ui.sees("leads 1", "missions 1", "workers 1")
-            and ui.sees("TREE", lead, mission, worker, timeout=30))
+    j.require("the worker is selected", C.find(ui, worker), ui.screen())
+    C.to_tree(ui)
+    j.check("the tree shows the three, one under the other", j.wait(lambda: all(
+        any(name in line for line in C.view(ui)) for name in (lead, mission, worker)), 30), ui.screen())
+    j.check("the rail has a lead and a mission", ui.sees("LEADS", "MISSIONS"), ui.screen())
     ui.show("lead > mission > worker")
 
     # ---- what the worker was started with ---------------------------------------------
@@ -95,8 +97,7 @@ def run(j):
             j.wait(lambda: len(j.events(working["session_id"])) > 0, 30))
     j.wait(lambda: all(state(listed(j).get(n)) in REST for n in (lead, mission, worker)),
            240, 2)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

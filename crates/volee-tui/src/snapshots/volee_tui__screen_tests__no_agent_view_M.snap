@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: text
+---
+ VOLEE   no session open
+
+    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════ esc close ═╗
+    ║  ▌ For you  nothing waits     Between agents                         tab the other part  ║
+    ║  ──────────────────────────────────────────────────────────────────────────────────────  ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                  Nobody waits for you.                                   ║
+    ║                                   No agent works now.                                    ║
+    ║              You can look away: this window fills when an agent needs you.               ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ╚═ tab between agents ═════════════════════════════════════════════════════════════════════╝
+
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

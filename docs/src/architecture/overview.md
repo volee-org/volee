@@ -11,7 +11,9 @@ choice has a [decision record](../adr/index.html).
   types into none. Claude Code says what happens through its own hooks, and a
   decision goes back as a hook response. The client starts an agent when you,
   or a lead you started, ask
-  ([ADR 0015](../adr/0015-launching-and-proposing.md)). The one exception to
+  ([ADR 0015](../adr/0015-launching-and-proposing.md)). The daemon stops an agent
+  and starts it again only to change its settings, when that was asked
+  ([ADR 0067](../adr/0067-the-settings-of-one-agent.md)). The one exception to
   typing is the [live view](../adr/0017-live-view.md) (also [a terminal of volee's own](../adr/0024-terminal-inside-volee.md)), where you type into an
   agent's pane. Besides what you ask it to send, a fix request or
   [a message](../adr/0051-writing-to-an-agent.md), the daemon sends two on its

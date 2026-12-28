@@ -35,6 +35,8 @@ fn drawn(app: &mut App, width: u16, height: u16) -> Buffer {
 
 fn opened(who: &str, keys: &str, width: u16, height: u16) -> (App, Buffer, Buffer) {
     let mut app = crate::demo::app("volee", NOW);
+    // What pulses would change by itself.
+    app.act.settings.animations = false;
     drawn(&mut app, width, height);
     app.selected = Some(who.to_owned());
     let before = drawn(&mut app, width, height);
@@ -102,7 +104,9 @@ fn the_screen_behind_a_window_fades_and_its_last_line_does_not() {
         let at = window_of(&after).expect(name);
         for position in after.area.positions() {
             let (was, is) = (&before[position], &after[position]);
-            if at.contains(position) || position.y == 39 || was.fg == Color::Reset {
+            // A label is dark on its ground: it is the ground that fades.
+            let label = was.bg != Color::Reset;
+            if at.contains(position) || position.y == 39 || was.fg == Color::Reset || label {
                 continue;
             }
             // The colors of a theme being looked at are the point.
@@ -351,13 +355,12 @@ fn a_long_window_gives_its_room_to_the_text_and_keeps_its_keys() {
             .collect()
     };
     let lines = text(&drawn(&mut app, 80, 24));
-    // The screen but its last line, one above, the frame.
-    assert_eq!(lines.len(), 20, "{lines:#?}");
-    assert!(!lines[17].is_empty(), "{lines:#?}");
-    assert!(lines[18].contains("more lines"), "{lines:#?}");
-    assert!(lines[19].starts_with("↵ send"), "{lines:#?}");
-    // Down to the last answer, all of them come in sight.
+    // The screen but its first and last lines, and the frame, which has the keys.
+    assert_eq!(lines.len(), 19, "{lines:#?}");
+    assert!(lines.iter().any(|line| line == "9 answer 9"), "{lines:#?}");
+    // Down to the last answer, each says what it does.
     let mut seen = lines;
+    app.now += crate::messages::READ_MS;
     for _ in 0..9 {
         app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
         seen.extend(text(&drawn(&mut app, 80, 24)));

@@ -1,4 +1,4 @@
-"""What agents write to one another is read in the second tab of Messages (`3`, then right).
+"""What agents write to one another is read in the second part of Messages (`M`, then tab).
 
 Two haiku sessions in windows of their own: the first sends a message to the second, whose
 transcript has it, then one to a session that does not exist. A mission is launched too: its
@@ -10,6 +10,7 @@ transcripts, never from what an agent says of it.
 
     python3 journeys/between_agents.py
 """
+import common as C
 import journey as J
 from common import launch, listed_session, new_mission
 
@@ -53,13 +54,13 @@ def run(j):
     j.require("it tried to write to a session that does not exist", lost, writer.pane.screen()[-1200:])
     print("what Claude Code answered: {}".format(str(lost)[:600]))
 
-    ui.keys("3")
-    j.check("For you opens first", ui.sees("nothing waits for you", "l between agents"),
-            ui.screen()[:600])
-    j.check("no message of an agent is there", "HELLO-" not in ui.screen())
-    ui.keys("Right")
-    j.require("the second tab opens on the last step, folded",
-              ui.sees("h for you", "↵ unfold", timeout=20), ui.screen())
+    C.show(ui, "Messages")
+    j.check("For you opens first", ui.sees("▌ For you", "nothing waits", "tab the other part"),
+            ui.screen())
+    j.check("no message of an agent is there", "HELLO-" not in "\n".join(C.inside(ui)))
+    ui.keys("Tab")
+    j.require("the second part opens on the last step, folded",
+              ui.sees("▌ Between agents", "↵ unfold", timeout=20), ui.screen())
     ui.show("between agents")
     j.check("the step says that a message did not arrive", "1 not delivered" in ui.screen(), ui.screen())
     # Outside a mission, each pair of agents has a step of its own: two steps here.
@@ -79,7 +80,7 @@ def run(j):
             writer.name in row and "not delivered" not in row, row)
     ui.keys("Down", "Enter")
     j.check("Enter on a message opens the conversation of the two",
-            ui.sees("⇄", "HELLO-READER", SECOND, "tab"), ui.screen())
+            ui.sees("⇄", "HELLO-READER", SECOND, "esc the story"), ui.screen())
     ui.show("the conversation")
     j.check("with the lines of the message", "HELLO-READER" not in line(ui, SECOND), line(ui, SECOND))
     ui.keys("Escape")
@@ -90,7 +91,7 @@ def run(j):
     mission, worker = j.prefix + "-m", j.prefix + "-mw"
     goal = ("Launch exactly one worker named {} in the repository {} with this task: reply with the "
             "single word ok, use no tool. Then end your turn.").format(worker, sandbox)
-    ui.keys("1")
+    C.back(ui)
     new_mission(j, ui, mission, goal, sandbox, under_steps=0)
     launch(j, ui, mission)
     found = j.wait(lambda: listed_session(j, worker), 240, 2)
@@ -98,9 +99,11 @@ def run(j):
     if found["sessionId"] not in j.ids:
         j.ids.append(found["sessionId"])
         j._write_allowed()
-    ui.keys("3", "Right")
-    j.require("the step of the mission arrives in the open tab, by itself",
-              j.wait(lambda: mission in ui.screen(), 240, 2), ui.screen())
+    C.show(ui, "Messages")
+    if "▌ Between agents" not in ui.screen():
+        ui.keys("Tab")
+    j.require("the step of the mission arrives while it is open, by itself",
+              j.wait(lambda: any(mission in line for line in C.inside(ui)), 240, 2), ui.screen())
     ui.keys("G")
     ui.show("with the mission")
     if "↵ unfold" in ui.screen():

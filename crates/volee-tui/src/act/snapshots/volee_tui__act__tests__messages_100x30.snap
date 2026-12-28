@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
-▌ For you  1 waits for you · 1 to read     Between agents
-
-▌ ! Bash: pytest tests/orders -q                                                             12 min
-  ✓ Documents the orders endpoints                                                           26 min
-  ▸ Settled in the last day · 0
-────────────────────────────────────────────────────────────────────────────────────────────────────
-     O>     api-orders
-     AO     worker, mission checkout · shop-api
-            ! permission · 12 min   its terminal asks in 9 min
-
-  It wants to run a command.
-
-  Run the order tests
-
-   $ pytest tests/orders -q
-  volee does not know what this does: read it before you allow it.
-
-  Your answer
-
-   1   Allow, this time only
-       → The command runs at once, then it goes on.
-
-   2   Deny
-       → Nothing runs. It is told no, and goes on without it.
-
-   i   Deny, and say why in your own words
-
-
-  MESSAGES             1-2 answer   i write   ↵ view   l between agents   ␣ menu   ? help   q tree
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════ esc close ═╗
+║  ▌ For you  1 to answer · 1 to read     Between agents                       tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
+║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a permission · 12 min                 ║
+║  ▌  AO   Bash: pytest…              │           its terminal asks too: the first answer wins     ║
+║                                     │                                                            ║
+║   TO READ · 1                       │ It wants to run this command:                              ║
+║     ^>   ✓ docs-api         26 min  │                                                            ║
+║     DA   +40 −0 · 2 files · 1…      │  $ pytest tests/orders -q                                  ║
+║                                     │                                                            ║
+║                                     │ Run the order tests                                        ║
+║                                     │                                                            ║
+║                                     │    1 Allow, this time only                                 ║
+║                                     │                                                            ║
+║                                     │    2 Deny                                                  ║
+║                                     │                                                            ║
+║                                     │    3 Answer it in its own terminal                         ║
+║                                     │      Its terminal asks it already. volee sends nothing,    ║
+║                                     │      and holds it no more.                                 ║
+║                                     │                                                            ║
+║                                     │    i deny it, and say why in your own words                ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │ This just came: read it first.                             ║
+╚═ ↑↓ 1-3 choose   i write   n next, it comes back   o its conversation   tab between agents ══════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

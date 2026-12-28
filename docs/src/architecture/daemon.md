@@ -15,6 +15,13 @@ nothing to redraw while nothing changes.
 Any process of your user can reach the socket. That is the trust boundary:
 whoever can run programs as you can also decide in your place.
 
+A client may leave before its answer: a terminal closed, a command cut. What it asked for
+that acts (a decision, a merge, a message, a change of a mission) goes to its end, and the
+Journal says how it ended. Who asked is read when the request arrives; when nobody can be
+named, it is refused, and the Journal says so. Readings, and what is held for the client
+alone, end with it. A daemon that stops gives what it is doing two seconds,
+then writes in the Journal what it cuts.
+
 ## Agents
 
 The daemon lists Claude Code's sessions with `claude agents --json` every
@@ -181,11 +188,22 @@ and stores nothing.
 says who may answer a held question: the caller is found from the process at
 the other end of the socket and its ancestors, against the processes of the
 listed agents. No agent is the person. The lead above the agent that asks
-passes when `lead.answers` is set, read again each time `config.lua` changes;
+passes when `lead.answers` is set, which `settings.rs` says at that moment;
 any other agent is refused.
 
 The same module says who may merge and tidy besides the person: a lead, for
 what is under it ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
+
+## Settings
+
+`settings.rs` ([ADR 0066](../adr/0066-settings-volee-writes.md)) holds the settings of
+the moment: `config.lua`, then what was chosen in volee, then the defaults. It looks
+at the files each time a value is needed and reads them again when one changed. The
+reports, the reviews, the notifications and the rights ask it, never the
+configuration read at the start. It is what writes `settings.json`, for the person
+only, and remembers in the database what it accepted: a right found in the file and
+not there does not count. The table of the settings, their order and their
+defaults are in `volee-config` (`settings.rs`), without any file.
 
 ## Leads and missions
 
@@ -193,6 +211,13 @@ What volee launches is recorded: who is a lead, a coordinator or a worker, for
 whom, and which missions are closed. A mission is closed by you, or by an
 agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
 [ADR 0028](../adr/0028-closing-a-mission-tidies.md)).
+
+A mission is told apart by the name it was opened with, everywhere and for good. The name
+it is shown with is a list of its own (`missions/names.rs`, kept under
+`mission-names` in the database): the snapshot says it on the card of the mission, and
+a request that names a mission by another of its names gets the first one before its
+handler reads it (`handlers.rs`). Nothing else in the daemon knows that a mission has
+two names ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
 ## Store
 

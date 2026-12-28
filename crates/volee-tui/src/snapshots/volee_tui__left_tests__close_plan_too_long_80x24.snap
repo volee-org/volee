@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ ╔═ close mission checkout? ══════════════════════════════════════════════╗
-───║  ↑ 18 more lines                                                       ║───
-┏━ ║  Kept the worktree of worker-18: uncommitted changes.                  ║━━┓
-┃  ║  Kept the worktree of worker-19: uncommitted changes.                  ║  ┃
-┃ ▸║  Kept the worktree of worker-20: uncommitted changes.                  ║  ┃
+ VOLEE   ✓ nothing waits for you
+ ◇ ╔═ close mission checkout? ══════════════════════════════════════════════╗
+┏ T║  ↑ 18 more lines                                                       ║━━┓
+┃  ║  Kept the worktree of worker-18: uncommitted changes.                  ║  ┃
+┃ ▸║  Kept the worktree of worker-19: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-20: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-21: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-22: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-23: uncommitted changes.                  ║  ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↵ close   ^u clear   esc cancel                                       ║  ┃
 ┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
-  CONFIRM   try-ratatui                                   ↵ close   esc cancel
+ CONFIRM   ↵ close   esc cancel

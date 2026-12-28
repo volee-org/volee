@@ -15,6 +15,7 @@ so is the branch volee created for it, which the lead is told how to bring back.
 import os
 import time
 
+import common as C
 import journey as J
 from common import REST, closes, launch, listed, new_lead, state, tab_of
 
@@ -29,7 +30,7 @@ def run(j):
     git = j.sandbox.git
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: create '
@@ -87,16 +88,13 @@ def run(j):
     j.require("the words reached the lead's transcript", j.wait(
         lambda: any(text.strip() == "close the mission" for text in boss.prompts()[before:]), 30))
 
-    ui.keys("1")
-    asked = j.wait(lambda: bool(closes(boss)) or ui.sees("Close the mission?", timeout=2), 150, 1)
+    C.to_tree(ui)
+    asked = j.wait(lambda: bool(closes(boss)) or C.waiting(ui), 150, 1)
     j.require("the lead closes at once, or asks \"Close the mission?\" in volee", asked)
     if not closes(boss):
+        j.require("M opens the question", C.request(ui, "Close the mission?"), ui.screen())
         ui.show("the lead's question")
-        time.sleep(1)  # Keys wait for half a second when the selection moves by itself.
-        ui.keys("o")
-        j.require("o opens the question", ui.sees("Close the mission?"))
-        ui.keys("1")
-        ui.keys("Enter")
+        j.require("1 then enter answers it", C.answer(ui, "1"), ui.screen())
     j.require("the lead ran `volee mission close`", j.wait(lambda: bool(closes(boss)), 120, 2))
     j.require("and the mission is closed", j.wait(
         lambda: mission not in j.volee("mission", "ls").stdout, 90, 2))
@@ -150,12 +148,11 @@ def run(j):
     j.check("git no longer lists the worktree",
             tree not in git("worktree", "list", "--porcelain").stdout)
     ui.keys("Escape")
-    ui.keys("4")
-    j.check("the Journal (tab 4) shows the closure, done by the lead",
+    C.show(ui, "Journal")
+    j.check("the Journal shows the closure, done by the lead",
             ui.sees("closed by agent " + lead, timeout=30), ui.screen()[:600])
     ui.show("the Journal after the lead closed the mission")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

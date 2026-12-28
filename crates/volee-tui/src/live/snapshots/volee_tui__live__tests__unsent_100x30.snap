@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, columns, rows)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉╔═ ◌ gone  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders ════════════════════╗
-──║                                                                                             ║───
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇╔═ ◌ gone  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders ════════════════════╗
 ╭─║                                                                                             ║━━┓
+│ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
@@ -17,18 +17,18 @@ expression: "screen(&mut app, columns, rows)"
 │ ║        ║  Hello. The orders are counted twice when the page is loaded again:      ║         ║  ┃
 │ ║        ║  look at the total first, then quit the shop and tell me.                ║         ║  ┃
 │ ║        ║                                                                          ║         ║  ┃
-│ ║        ║      let total = 2;                                                      ║         ║  ┃
-│ ║        ║  and do it                                                               ║         ║  ┃
+╰─║        ║      let total = 2;                                                      ║         ║  ┃
+╭─║        ║  and do it                                                               ║         ║  ┃
 │ ║        ║                                                                          ║         ║  ┃
 │ ║        ║  esc closes, and this text goes with it                                  ║         ║  ┃
 │ ║        ║                                                                          ║         ║  ┃
 │ ║        ╚══════════════════════════════════════════════════════════════════════════╝         ║  ┃
-╰─║                                                                                             ║ ━┛
-╭─║                                                                                             ║ ─╮
-│ ║                                                                                             ║  │
-│ ║                                                                                             ║  │
-│ ║                                                                                             ║  │
-│ ║                                                                                             ║  │
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ║                                                                                             ║  ┃
+│ ║                                                                                             ║  ┃
+│ ║                                                                                             ║  ┃
+│ ║                                                                                             ║  ┃
+│ ║                                                                                             ║  ┃
+│ ║                                                                                             ║  ┃
+│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
   GONE   nothing you type is sent                                esc closes, then ↵ opens it again

@@ -138,18 +138,15 @@ def program(j, name, script):
 
 
 def shows(j, ui, *marks, timeout=60):
-    """Whether the screen shows one of `marks` (a running drone's mark blinks)."""
-    return j.wait(lambda: any(mark in ui.screen() for mark in marks), timeout)
+    """Whether the tree shows one of `marks` (a running drone's mark blinks)."""
+    return j.wait(lambda: any(mark in line for line in C.view(ui) for mark in marks), timeout)
 
 
 def select(j, ui, name):
-    for key in ("Escape", "Escape", "/"):
-        ui.keys(key)
-    ui.type(name)
-    ui.keys("Enter")
-    j.require(name + " is listed and selected", ui.sees(name, timeout=60))
-    # The filter leaves the view on All (2): the drones are drawn in the Tree (1).
-    ui.keys("1")
+    ui.keys("Escape")
+    j.require(name + " is listed and selected", C.find(ui, name, timeout=60), ui.screen())
+    # The drones are drawn in the tree.
+    C.to_tree(ui)
 
 
 def open_sheet(ui):
@@ -300,7 +297,7 @@ def run(j):
     try:
         j.require("the journey's daemon starts", j.start_daemon())
         ui = j.interface()
-        j.require("the Tree is up", ui.sees("1 Tree"))
+        j.require("the Tree is up", C.up(ui))
         failed = False
         try:
             foreground(j, ui, release)
@@ -311,8 +308,7 @@ def run(j):
         background(j, ui, release)
         ui.keys("Escape")
         ui.keys("Escape")
-        ui.keys("q")
-        j.check("q quits", ui.sees("volee-ended 0"))
+        j.check("q quits", C.quits(ui))
         if failed:
             raise J.Stop()
     finally:

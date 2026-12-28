@@ -5,6 +5,7 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
+mod born;
 mod plumage;
 pub(crate) mod programs;
 mod records;
@@ -17,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
-use tokio::sync::{Notify, mpsc, watch};
+use tokio::sync::{Notify, watch};
 use volee_core::state::AgentState;
 use volee_proto::act::Acted;
 use volee_proto::again::Start;
@@ -114,6 +115,11 @@ impl Open {
         !self.windows().open.is_empty()
     }
 
+    /// Whether one is open in the process `pid`.
+    fn is_in(&self, pid: u32) -> bool {
+        self.windows().open.values().any(|open| *open == Some(pid))
+    }
+
     /// What the terminal of `pid` says of its focus.
     fn focus(&self, pid: u32, focused: bool) {
         let mut windows = self.windows();
@@ -163,6 +169,12 @@ impl Ui {
     pub(crate) fn launches(&self) -> watch::Receiver<u64> {
         self.launched.subscribe()
     }
+
+    /// Whether the process `peer` has an open interface: what the daemon sees, not
+    /// what the process says of itself.
+    pub(crate) fn is_open_in(&self, peer: Option<u32>) -> bool {
+        peer.is_some_and(|pid| self.open.is_in(pid))
+    }
 }
 
 /// Where a snapshot comes from, besides the view and the held requests.
@@ -175,6 +187,8 @@ struct Sources {
     /// The launched sessions this daemon saw listed: once one is not, it
     /// ended, and keeps the repository and the branch it was last seen on.
     listed: Mutex<HashMap<String, Seen>>,
+    /// The listed sessions that nothing proves to be of their launch.
+    doubts: Mutex<born::Doubts>,
     /// The process table and when it was last read.
     processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
     /// The programs each session's agent launched, running and ended.
@@ -196,6 +210,13 @@ struct CachedMeta {
 }
 
 impl Ui {
+    /// Whether somebody ended `session` since `at`.
+    pub(crate) fn was_ended(&self, session: &str, at: i64) -> bool {
+        self.sources
+            .reports()
+            .is_some_and(|reports| reports.was_ended(session, at))
+    }
+
     /// Something the snapshot shows moved outside the hooks: a message
     /// (ADR 0051), an agent resumed or left ended (ADR 0052).
     pub(crate) fn look_again(&self) {
@@ -212,6 +233,7 @@ impl Ui {
                 store: Some(Mutex::new(store)),
                 digests: Arc::default(),
                 transcripts: Mutex::default(),
+                doubts: Mutex::default(),
                 listed: Mutex::default(),
                 processes: Mutex::default(),
                 programs: Mutex::default(),
@@ -247,6 +269,8 @@ impl Ui {
             roles::apply(&self.sources.roles(), &mut now.agents, &mut now.missions);
             self.sources.mark_ended(&mut now.agents);
         }
+        self.sources
+            .mark_names(&mut Arc::make_mut(&mut snapshot).missions);
         Some(snapshot)
     }
 
@@ -302,6 +326,7 @@ pub(crate) fn start(
         store,
         digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
+        doubts: Mutex::default(),
         listed: Mutex::default(),
         processes: Mutex::default(),
         programs: Mutex::default(),
@@ -419,6 +444,7 @@ async fn feed(
         {
             receiver.borrow_and_update();
         }
+        let settings_read = shared.live.stamps();
         let (view, whole) = current(&agents, &mut readings).await;
         let failed = view.agents.iter().filter(|card| card.git_error.is_some());
         let git = GitRead {
@@ -442,20 +468,20 @@ async fn feed(
         let watched = open.any();
         let all = preparations.clone();
         let settings = Arc::clone(&shared);
-        let sound = chime.clone();
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
-            built.unreadable = sound.and_then(|sound| sound.trouble());
-            built
+            let settled = settings.live.read_now();
+            built.unreadable = settled.trouble();
+            built.lead_answers = settled.on(crate::settings::ANSWERS);
+            built.settings = settled.rows().to_vec();
+            (built, settled)
         })
         .await;
         match built {
-            Ok(mut snapshot) => {
-                snapshot.lead_answers = shared.delegation.on();
-                snapshot.lead_first =
-                    crate::delegation::lead_first(&snapshot, shared.settings.reports);
+            Ok((mut snapshot, settings)) => {
+                snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -468,6 +494,7 @@ async fn feed(
                         && a.again == b.again
                         && a.rested == b.rested
                         && a.lead_answers == b.lead_answers
+                        && a.settings == b.settings
                         && a.lead_first == b.lead_first
                         && a.disk_low == b.disk_low
                         && a.unreadable == b.unreadable
@@ -482,7 +509,7 @@ async fn feed(
                 // lead has first (ADR 0031) becomes new to them when it is due.
                 let (calls, next) = crate::delegation::calls_the_person(
                     &published,
-                    shared.settings.reports,
+                    settings.reports(),
                     crate::acts::now_ms(),
                 );
                 let mut rung = Rung::default();
@@ -497,9 +524,10 @@ async fn feed(
                 }
                 rings_at = next.into_iter().chain(rung.next).min();
                 if let Some(notifier) = &notifier {
-                    let anywhere = chime.as_ref().is_none_or(Chime::notifies_unfocused);
+                    let anywhere = settings.on(crate::settings::UNFOCUSED);
                     let watching = open.any() && (open.looked_at() || !anywhere);
-                    told.tell(notifier, &calls, watching, rung.quiet);
+                    let silent = watching || !settings.on("notifications.enabled");
+                    told.tell(notifier, &calls, silent, rung.quiet);
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -513,6 +541,7 @@ async fn feed(
             () = changed(&mut asked) => {}
             () = changed(&mut described) => {}
             () = until(rings_at) => {}
+            () = shared.live.edited(&settings_read) => {}
             () = opened.notified() => {}
             // Nothing tells that a program started or ended: while someone
             // looks, the process table is read again now and then.
@@ -543,7 +572,7 @@ pub(crate) async fn subscribe(
     ui: Option<Arc<Ui>>,
     request: volee_proto::rpc::Request,
     peer: Option<u32>,
-    outgoing: mpsc::UnboundedSender<String>,
+    outgoing: crate::server::Outgoing,
 ) {
     let answer = |snapshot: &Snapshot| {
         serde_json::to_value(snapshot)
@@ -658,6 +687,8 @@ pub(crate) async fn may_put_record(
 ) -> Result<(), DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     let known = known_launch(shared, &record.id).await;
+    crate::tune::may_launch_with(&caller, record, known.as_ref())
+        .map_err(DaemonError::InvalidParams)?;
     let past = past_of(shared, record, known.as_ref()).await?;
     crate::delegation::may_put(&snapshot, &caller, record, known.as_ref(), past)
         .map_err(DaemonError::InvalidParams)
@@ -674,51 +705,12 @@ async fn past_of(
     let sources = ui
         .map(|ui| Arc::clone(&ui.sources))
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
-    let named = record.session_id.clone();
     let before = known.and_then(|known| known.session_id.clone());
-    let (id, cwd) = (record.id.clone(), record.cwd.clone());
-    tokio::task::spawn_blocking(move || {
-        let store = sources.store().ok_or(NO_RECORDS)?;
-        let failed = |error: volee_store::StoreError| error.to_string();
-        let heard = |session: &str| {
-            let digest = sources.digests.advance(&store, session).map_err(failed)?;
-            Ok::<_, String>(digest.first_at.or(digest.last.as_ref().map(|last| last.at)))
-        };
-        let came = before
-            .as_deref()
-            .map(heard)
-            .transpose()?
-            .flatten()
-            .is_some();
-        let Some(named) = named.filter(|named| before.as_ref() != Some(named)) else {
-            return Ok(crate::delegation::Past { taken: false, came });
-        };
-        let opened = store.launch_opened_at(&id).map_err(failed)?;
-        let before = |at: i64| opened.is_none_or(|opened| at < opened);
-        // Its conversation, when volee heard nothing of it.
-        let projects = sources.files.projects.as_deref();
-        let begun = projects
-            .and_then(|projects| transcript::locate(projects, &cwd, &named))
-            .is_some_and(|file| transcript::begun_at(&file).is_none_or(before));
-        let older = begun || heard(&named)?.is_some_and(before);
-        let launches = crate::launches::open(&store).map_err(failed)?;
-        let of_another = launches
-            .iter()
-            .any(|l| l.id != id && l.session_id.as_ref() == Some(&named));
-        let linked = sources.files.roles_file.as_deref().is_some_and(|path| {
-            roles::read(path)
-                .roles
-                .iter()
-                .any(|r| r.session_id == named)
-        });
-        Ok(crate::delegation::Past {
-            taken: older || of_another || linked,
-            came,
-        })
-    })
-    .await
-    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
-    .map_err(DaemonError::Unavailable)
+    let record = record.clone();
+    tokio::task::spawn_blocking(move || sources.past(&record, before.as_deref()))
+        .await
+        .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+        .map_err(DaemonError::Unavailable)
 }
 
 /// The launches in the database, for work that must not hold it meanwhile.
@@ -738,6 +730,26 @@ impl LaunchStore {
         self.with(crate::launches::open)
     }
 
+    /// The summary of the hooks of `session`.
+    pub(crate) fn digest(&self, session: &str) -> Arc<Digest> {
+        self.0.digest(session)
+    }
+
+    /// The first prompt `session` was given after `at`, whole.
+    pub(crate) fn prompt_after(&self, session: &str, at: i64) -> Result<Option<String>, String> {
+        let mut found = None;
+        self.with(|store| {
+            store.each_hook_event(session, 0, |event| {
+                if found.is_none() && event.received_at > at && event.event == "UserPromptSubmit" {
+                    let payload = serde_json::from_str::<Value>(&event.payload).ok();
+                    let prompt = payload.as_ref().and_then(|p| p.get("prompt")?.as_str());
+                    found = prompt.map(str::to_owned);
+                }
+            })
+        })?;
+        Ok(found)
+    }
+
     /// Whether a hook of `session` was ever received.
     pub(crate) fn was_heard(&self, session: &str) -> bool {
         self.0.digest(session).last.is_some()
@@ -753,6 +765,50 @@ impl LaunchStore {
         let named =
             |role: &Role| matches!(role, Role::Coordinator { mission: m, .. } if m == mission);
         self.0.roles().roles.iter().any(|r| named(&r.role))
+    }
+
+    /// The names missions are shown with.
+    pub(crate) fn names(&self) -> Result<crate::missions::Names, String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        crate::missions::Names::read(&store)
+    }
+
+    /// Every mission, as it is now: the open ones of `seen`, a snapshot, and all
+    /// that were closed, with their names.
+    pub(crate) fn missions(&self, seen: &[MissionCard]) -> Result<Vec<MissionCard>, String> {
+        let mut all = records::open_missions(&self.open()?);
+        for card in seen.iter().filter(|card| card.closed_on.is_none()) {
+            // One that links alone make has no launch.
+            if self.is_linked(&card.name) && !all.iter().any(|m| m.name == card.name) {
+                all.push(card.clone());
+            }
+        }
+        let closed = self.with(|store| store.closed_missions(u32::MAX))?;
+        all.extend(closed.into_iter().map(closed_card));
+        self.names()?.mark(&mut all);
+        Ok(all)
+    }
+
+    /// Who asked for the mission `name`, the newest closed one.
+    pub(crate) fn closed_parent(&self, name: &str) -> Option<String> {
+        let all = self.with(Store::all_launches).ok()?;
+        let all = all.iter().rev();
+        all.filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .find(|l| l.kind == Place::Mission && l.mission.as_deref() == Some(name))?
+            .parent
+    }
+
+    /// Calls the mission opened as `mission` by another name from now on, or since
+    /// it was closed.
+    pub(crate) fn name(
+        &self,
+        mission: &str,
+        shown: &str,
+        closed_at: Option<i64>,
+    ) -> Result<(), String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        let at = closed_at.unwrap_or_else(crate::acts::now_ms);
+        crate::missions::give(&store, mission, shown, at)
     }
 
     /// The message left with `key`.
@@ -850,7 +906,6 @@ pub(crate) fn launches_changed(shared: &Shared) {
 /// caller knows to be the same agent (ADR 0063): everything kept for it goes
 /// with it, before anything is handed to it. Whether something moved: `false`
 /// with [`crate::follow::Via::Settings`] says that it is there already.
-#[allow(dead_code)] // Its caller comes with the settings of a running agent.
 pub(crate) async fn go_on(
     shared: &Arc<Shared>,
     from: String,
@@ -873,6 +928,76 @@ pub(crate) async fn go_on(
     Ok(moved.is_some())
 }
 
+/// Whether `role` can be the one of `session`, asked by `caller`; the reason when not.
+fn fits(
+    snapshot: &Snapshot,
+    caller: &crate::delegation::Caller,
+    session: &str,
+    role: &Role,
+) -> Result<(), String> {
+    let (agents, missions) = (&snapshot.agents, &snapshot.missions);
+    if let Role::Coordinator { mission, .. } = role {
+        if *caller == crate::delegation::Caller::Agent(session.to_owned()) {
+            return Err(
+                "refused: an agent does not make itself the coordinator of a mission: the person, \
+                 or the lead above, links it"
+                    .to_owned(),
+            );
+        }
+        let mut there = crate::missions::coordinators(agents, mission);
+        if let Some(first) = there.find(|a| a.session_id != session) {
+            return Err(format!(
+                "{} coordinates the mission {mission} already. To take that back: {}. Then link \
+                 this one",
+                volee_proto::mission::display_name(first),
+                crate::missions::unlink(first, agents)
+            ));
+        }
+    }
+    match role {
+        Role::Coordinator {
+            lead: Some(lead), ..
+        }
+        | Role::Worker {
+            lead: Some(lead), ..
+        } => {
+            let found =
+                roles::lead_of(lead, agents).ok_or_else(|| format!("{lead} is not a lead"))?;
+            if volee_proto::roles::circles(session, &found, agents) {
+                return Err(format!(
+                    "{lead} works under this session: linked to it, neither would lead"
+                ));
+            }
+        }
+        _ => {}
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = role
+        && !missions.iter().any(|m| &m.name == mission)
+    {
+        return Err(format!("there is no mission named {mission}"));
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = role
+        && agents.iter().any(|a| {
+            a.place == Place::Mission
+                && a.mission.as_ref() == Some(mission)
+                // Linked to lead it, it goes back to work for it: the link is replaced.
+                && !(a.session_id == session && crate::trees::is_linked(a))
+                && volee_proto::roles::circles(session, &a.session_id, agents)
+        })
+    {
+        return Err(format!(
+            "the mission {mission} is led by this session: it cannot work for it"
+        ));
+    }
+    Ok(())
+}
+
 /// `roles.link`: records the role of a session in `roles.json` and tells the
 /// interfaces. Nothing is typed into the session and it is not moved.
 pub(crate) async fn link_role(
@@ -889,57 +1014,20 @@ pub(crate) async fn link_role(
         .clone()
         .ok_or_else(unavailable)?;
     let snapshot = ui.with_roles().ok_or_else(unavailable)?;
-    let (agents, missions) = (&snapshot.agents, &snapshot.missions);
+    let agents = &snapshot.agents;
     let bad = |why: String| DaemonError::InvalidParams(why);
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
     let (caller, now) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     crate::delegation::may_link(&now, &caller, &session).map_err(bad)?;
-    match &params.role {
-        Role::Coordinator {
-            lead: Some(lead), ..
-        }
-        | Role::Worker {
-            lead: Some(lead), ..
-        } => {
-            let found =
-                roles::lead_of(lead, agents).ok_or_else(|| bad(format!("{lead} is not a lead")))?;
-            if volee_proto::roles::circles(&session, &found, agents) {
-                return Err(bad(format!(
-                    "{lead} works under this session: linked to it, neither would lead"
-                )));
-            }
-        }
-        _ => {}
-    }
-    if let Role::Worker {
-        mission: Some(mission),
-        ..
-    } = &params.role
-        && !missions.iter().any(|m| &m.name == mission)
-    {
-        return Err(bad(format!("there is no mission named {mission}")));
-    }
-    if let Role::Worker {
-        mission: Some(mission),
-        ..
-    } = &params.role
-        && agents.iter().any(|a| {
-            a.place == Place::Mission
-                && a.mission.as_ref() == Some(mission)
-                && volee_proto::roles::circles(&session, &a.session_id, agents)
-        })
-    {
-        return Err(bad(format!(
-            "the mission {mission} is led by this session: it cannot work for it"
-        )));
-    }
-    let name = agents
-        .iter()
-        .find(|a| a.session_id == session)
-        .and_then(|a| a.name.clone());
-    let at = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    fits(&snapshot, &caller, &session, &params.role).map_err(bad)?;
+    let linked = agents.iter().find(|a| a.session_id == session);
+    let name = linked.and_then(|a| a.name.clone());
+    // The person says that it is the agent of a launch nothing was heard of.
+    let launch = linked
+        .and_then(|a| a.may_be.clone())
+        .filter(|launch| caller == crate::delegation::Caller::Person && is_as(launch, &params.role))
+        .map(|launch| launch.launch);
+    let at = crate::acts::now_ms();
     let record = RoleRecord {
         session_id: session.clone(),
         name: name.clone(),
@@ -957,6 +1045,9 @@ pub(crate) async fn link_role(
     .await
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
     .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
+    if let Some(launch) = launch {
+        is_it(shared, launch, session.clone()).await?;
+    }
     ui.launched.send_modify(|count| *count += 1);
     let (told, notice) = notify_role(
         shared,
@@ -974,6 +1065,30 @@ pub(crate) async fn link_role(
         told,
         notice,
     })
+}
+
+/// Writes down that `session` is the one `launch` started.
+async fn is_it(shared: &Shared, launch: String, session: String) -> Result<(), DaemonError> {
+    let store = launch_store(shared)?;
+    tokio::task::spawn_blocking(move || {
+        store.with(|store| crate::launches::is_it(store, &launch, &session))
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)?;
+    Ok(())
+}
+
+/// Whether `role` is what `launch` started.
+fn is_as(launch: &volee_proto::ui::MayBe, role: &Role) -> bool {
+    match role {
+        Role::Lead => launch.place == Place::Lead,
+        Role::Coordinator { mission, .. } => {
+            launch.place == Place::Mission && launch.mission.as_ref() == Some(mission)
+        }
+        Role::Worker { mission, .. } => launch.place == Place::Worker && launch.mission == *mission,
+        Role::Alone => false,
+    }
 }
 
 /// The file of the notices, beside `roles.json`.
@@ -1028,7 +1143,12 @@ fn notify_role(
         }),
         _ => None,
     };
-    let text = crate::notices::text(role, lead.as_deref());
+    let now = shared.ui.get().and_then(|ui| ui.newest());
+    let role = crate::missions::as_called(role, |mission| {
+        let missions = &now.as_ref()?.missions;
+        Some(volee_proto::mission::called(missions, mission).to_owned())
+    });
+    let text = crate::notices::text(&role, lead.as_deref());
     let notice = crate::notices::Notice {
         session_id: session.to_owned(),
         name: name.map(str::to_owned),
@@ -1254,7 +1374,12 @@ pub(crate) async fn close_mission(
     } else {
         close_message(who.as_deref(), &line, &report)
     };
-    journal_close(shared, &name, who.is_some(), &message);
+    journal_close(
+        shared,
+        volee_proto::mission::called(&snapshot.missions, &name),
+        who.is_some(),
+        &message,
+    );
     shown_closed(shared, &name).await;
     // Once the view no longer shows its agents, so that nothing says it anew.
     if let Some(path) = reports_file(shared) {
@@ -1328,36 +1453,52 @@ async fn may_drop(
             let not_closed = volee_proto::mission::NOT_CLOSED;
             return Err(format!("{not_closed}\n{why}."));
         }
+        let not_closed = |why: String| format!("{}\n{why}", volee_proto::mission::NOT_CLOSED);
+        // volee was asked to start it again, and it runs in a moment.
+        let comes_back = || {
+            let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+            there.find_map(|agent| {
+                let name = volee_proto::mission::display_name(agent);
+                let why = actions.as_ref()?.comes_back(&agent.session_id, &name);
+                why.map(|why| format!("{why}."))
+            })
+        };
+        // An earlier volee, which does not say whom it knows of, is told that too.
+        if let Some(why) = comes_back() {
+            return Err(not_closed(why));
+        }
         let Some(knows) = told.knows else {
             return Ok(());
         };
-        let not_closed = volee_proto::mission::NOT_CLOSED;
-        // volee was asked to start it again, and it runs in a moment.
-        let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
-        if let Some(actions) = actions
-            && let Some(agent) = there.find(|a| actions.starts_again(&a.session_id))
-        {
-            let name = volee_proto::mission::display_name(agent);
-            return Err(format!(
-                "{not_closed}\n{name} is being started again. Try again in a moment."
-            ));
-        }
-        let until = std::time::Instant::now() + GONE;
-        loop {
-            let found = crate::missions::Alive::read(harness.as_deref())
-                .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive));
-            let why = match found {
-                Ok(None) => return Ok(()),
-                Ok(Some(why)) | Err(why) => why,
-            };
-            if !told.stopped || std::time::Instant::now() >= until {
-                return Err(format!("{not_closed}\n{why}"));
-            }
-            std::thread::sleep(Duration::from_millis(500));
-        }
+        let lives = || {
+            crate::missions::Alive::read(harness.as_deref())
+                .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive))
+        };
+        let patience = if told.stopped { GONE } else { Duration::ZERO };
+        nobody_left(&lives, &comes_back, patience).map_err(not_closed)
     })
     .await?
     .map_err(DaemonError::InvalidParams)
+}
+
+/// Waits for `patience` until nobody `lives` in a mission. One that was stopped for
+/// its settings meanwhile is not gone: who `comes_back` is asked once more then.
+fn nobody_left(
+    lives: &dyn Fn() -> Result<Option<String>, String>,
+    comes_back: &dyn Fn() -> Option<String>,
+    patience: Duration,
+) -> Result<(), String> {
+    let until = std::time::Instant::now() + patience;
+    loop {
+        let why = match lives() {
+            Ok(None) => return comes_back().map_or(Ok(()), Err),
+            Ok(Some(why)) | Err(why) => why,
+        };
+        if std::time::Instant::now() >= until {
+            return Err(why);
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
 }
 
 /// `records.ending`: what is ended on purpose is not started again for a
@@ -1486,6 +1627,17 @@ fn split_records(
     (taken, moved)
 }
 
+fn closed_card(mission: ClosedMission) -> MissionCard {
+    MissionCard {
+        name: mission.name,
+        objective: mission.objective,
+        closed_on: Some(mission.closed_on),
+        closed_at: Some(mission.closed_at),
+        summary: Some(mission.summary),
+        ..MissionCard::default()
+    }
+}
+
 /// What the journal says of a closed mission: who, the line, what was done.
 fn close_message(by: Option<&str>, line: &str, report: &str) -> String {
     let who = by.map_or_else(|| "you".to_owned(), |name| format!("agent {name}"));
@@ -1578,8 +1730,9 @@ fn prepared(
     views: &[Preparation],
     launches: &[LaunchRecord],
     agents: &mut Vec<UiAgent>,
+    said: &dyn Fn(&str) -> bool,
 ) -> Vec<DecisionCard> {
-    let (cards, started) = crate::prepare::cards::agents(views, launches, agents);
+    let (cards, started) = crate::prepare::cards::agents(views, launches, agents, said);
     let over = |launch: &String| {
         started.contains(launch) || !launches.iter().any(|record| record.id == *launch)
     };
@@ -1634,6 +1787,20 @@ impl Sources {
         let roles = self.files.roles_file.as_deref()?;
         let path = roles.with_file_name(crate::reports::FILE);
         Some(crate::reports::read(&path))
+    }
+
+    /// Says what each mission is called now (ADR 0068).
+    fn mark_names(&self, missions: &mut [MissionCard]) {
+        let Some(names) = self
+            .store()
+            .map(|store| crate::missions::Names::read(&store))
+        else {
+            return;
+        };
+        match names {
+            Ok(names) => names.mark(missions),
+            Err(why) => tracing::warn!(why, "the missions show the name they were opened with"),
+        }
     }
 
     /// Says which agents are left ended.
@@ -1783,26 +1950,30 @@ impl Sources {
         }
         // Before the launches: each preparation has its launch then.
         let views = preparations.map_or_else(Vec::new, Preparations::views);
-        let launches: Vec<LaunchRecord> = self
-            .store()
-            .and_then(|store| store.open_launches().ok())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|body| serde_json::from_str(body).ok())
-            .collect();
+        let started = |session: &str| {
+            let card = view.agents.iter().find(|card| card.session_id == session)?;
+            Some(card.started_at?.as_millis())
+        };
+        let linked = self.roles();
+        let launches = self.launches_of(&agents, &linked, &started);
         // Who stays once its session ended: the links of the person count too.
-        let known = roles::over(&self.roles(), &launches);
+        let known = roles::over(&linked, &launches);
         let ended = self.ended(&known, &agents);
         agents.extend(ended);
+        let said = |session: &str| linked.roles.iter().any(|r| r.session_id == session);
         let mut decisions = decisions;
         if let Some(all) = preparations {
-            decisions.extend(prepared(all, &views, &launches, &mut agents));
+            decisions.extend(prepared(all, &views, &launches, &mut agents, &said));
         }
         for session in records::link(&launches, &mut agents) {
             if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
+        records::doubt(&launches, &mut agents, &said, crate::acts::now_ms());
+        records::may_go_on(&mut agents, &said, &|session| {
+            self.followed().doubt(session)?.session
+        });
         for agent in &mut agents {
             let (folder, sure) = self.place_of(&launches, agent);
             agent.worked_in = (folder != agent.cwd).then_some(folder);
@@ -1848,6 +2019,7 @@ impl Sources {
                     .map(|n| n.view(now));
             }
         }
+        self.mark_names(&mut missions);
         self.former_leads(&launches, &mut agents);
         // What was left is its worktree: once that went, so does its line, though
         // Claude Code may still list the session.
@@ -1861,6 +2033,11 @@ impl Sources {
         self.dress(&mut agents);
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
+        }
+        if let Some(path) = self.files.roles_file.as_deref() {
+            let path = path.with_file_name(crate::tune::FILE);
+            crate::tune::show(&path, &launches, &|id| self.digest(id), &mut agents);
+            decisions.extend(crate::tune::card::requests(&agents));
         }
         let missions_closed = |name: &str| {
             let mut named = missions.iter().filter(|mission| mission.name == name);
@@ -1901,7 +2078,9 @@ impl Sources {
         );
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
-            if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
+            let asks =
+                |d: &&DecisionCard| d.session_id == agent.session_id && !d.is_about_settings();
+            if let Some(held) = decisions.iter().find(asks) {
                 agent.since = Some(held.created_at);
             }
         }
@@ -1927,6 +2106,7 @@ impl Sources {
             missions,
             settled,
             lead_answers: false,
+            settings: Vec::new(),
             lead_first: BTreeMap::new(),
             looks_again: true,
             again: rows(again),
@@ -2084,13 +2264,7 @@ impl Sources {
                 Vec::new()
             })
             .into_iter()
-            .map(|mission| MissionCard {
-                name: mission.name,
-                objective: mission.objective,
-                closed_on: Some(mission.closed_on),
-                summary: Some(mission.summary),
-                ..MissionCard::default()
-            })
+            .map(closed_card)
             .collect()
     }
 
@@ -2160,6 +2334,40 @@ impl Sources {
         let seat = launches.iter().rfind(of).and_then(|r| r.seat.as_ref());
         let digest = self.digest(&agent.session_id);
         crate::agents_view::place(seat.map(|s| s.folder.as_path()), &digest, &agent.cwd)
+    }
+
+    /// The open launches, the oldest first, each with the whole id of its session
+    /// as soon as `agents` show it and it is proven to be born of that launch
+    /// ([`Self::proven`]). The store is not held while that is looked for.
+    fn launches_of(
+        &self,
+        agents: &[UiAgent],
+        linked: &volee_proto::roles::RolesFile,
+        started: &dyn Fn(&str) -> Option<i64>,
+    ) -> Vec<LaunchRecord> {
+        let read = || crate::launches::open(&*self.store()?).ok();
+        let mut launches = read().unwrap_or_default();
+        if launches.iter().all(|r| born::listed(r, agents).is_empty()) {
+            return launches;
+        }
+        let linked = linked.roles.iter().map(|r| r.session_id.clone()).collect();
+        let proven = self.proven(&launches, agents, &linked, started);
+        if !proven.is_empty() {
+            let came = self
+                .store()
+                .map(|store| crate::launches::came(&store, &proven));
+            if let Some(Err(error)) = came {
+                tracing::warn!(%error, "cannot write down which session a launch started");
+            }
+            launches = read().unwrap_or(launches);
+        }
+        for record in &mut launches {
+            // Nothing proves that it is this one: it gets no role from it.
+            if !born::listed(record, agents).is_empty() {
+                record.short_id = None;
+            }
+        }
+        launches
     }
 
     /// The agents of an open mission whose session Claude Code no longer
@@ -2314,7 +2522,8 @@ impl Sources {
                 .as_ref()
                 .map(|meta| meta.model.clone())
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
-            context_percent: meta.map(|meta| meta.context_percent),
+            context_percent: meta.as_ref().map(|meta| meta.context_percent),
+            context_tokens: meta.map(|meta| meta.context_tokens),
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.clone().filter(|_| busy),
@@ -2520,10 +2729,177 @@ mod tests {
         let body = serde_json::json!({ "view": one }).to_string();
         store.put_preparation("l1", &body, 1).unwrap();
         let all = Preparations::open(&dir.path().join("db"), 1).unwrap();
-        prepared(&all, &[], &[], &mut Vec::new());
+        prepared(&all, &[], &[], &mut Vec::new(), &|_| false);
         assert_eq!(all.views().len(), 1);
         // Seen before, and its launch is over.
-        prepared(&all, &all.views(), &[], &mut Vec::new());
+        prepared(&all, &all.views(), &[], &mut Vec::new(), &|_| false);
         assert_eq!(all.views().len(), 0);
+    }
+
+    /// A session on its own that Claude Code lists.
+    fn listed(id: &str, name: &str) -> AgentCard {
+        AgentCard {
+            session_id: id.to_owned(),
+            name: Some(name.to_owned()),
+            background: true,
+            handle: None,
+            alive: true,
+            pid: None,
+            cwd: "/work".into(),
+            started_at: None,
+            state: AgentState::Idle,
+            waiting_for: None,
+            waits_for_person: None,
+            repo: None,
+            git: None,
+            git_error: None,
+            hooks: volee_proto::methods::HookFacts::default(),
+            finished_work: false,
+        }
+    }
+
+    /// Until it runs, the card is the agent: under its mission and whoever leads it, with
+    /// its colours and its settings, wherever its preparation is. A session that only has
+    /// its name gets nothing of that.
+    #[test]
+    #[allow(clippy::too_many_lines)] // One agent, in each of its states.
+    fn an_agent_that_did_not_start_is_in_its_mission() {
+        use volee_proto::prepare::Phase;
+
+        const CAME: &str = "28ea197e-1111-4222-8333-444455556666";
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open_in_memory().unwrap();
+        let launch = |id: &str, kind| LaunchRecord {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            cwd: "/work".into(),
+            mission: Some("cart".to_owned()),
+            kind,
+            ..LaunchRecord::default()
+        };
+        let coordinator = LaunchRecord {
+            session_id: Some("coord".to_owned()),
+            ..launch("chief", Place::Mission)
+        };
+        let worker = LaunchRecord {
+            parent: Some("coord".to_owned()),
+            options: vec!["--effort".to_owned(), "high".to_owned()],
+            permission_mode: Some("plan".to_owned()),
+            lead_answers: Some(false),
+            ..launch("till", Place::Worker)
+        };
+        for record in [coordinator, worker.clone()] {
+            crate::launches::told(&store, record, None, 1).unwrap();
+        }
+        let files = UiFiles {
+            roles_file: Some(dir.path().join("roles.json")),
+            ..UiFiles::default()
+        };
+        let ui = Ui::late(Snapshot::default(), files, store);
+        let view = |session: &str| AgentsView {
+            agents: vec![listed("coord", "chief"), listed(session, "till")],
+            ..AgentsView::default()
+        };
+        let mut worn = Vec::new();
+        for (phase, step) in [
+            (Phase::Queued, ""),
+            (Phase::Running, "bun install"),
+            (Phase::Ready, "bun install"),
+            (Phase::Asks, ""),
+            (Phase::Failed, "bun install"),
+            // It was starting, and nothing showed it.
+            (Phase::Failed, crate::prepare::STARTING),
+            (Phase::Cancelled, ""),
+        ] {
+            let one = Preparation {
+                launch: "till".to_owned(),
+                folder: "/work/.claude/worktrees/till".into(),
+                phase,
+                step: step.to_owned(),
+                ..Preparation::default()
+            };
+            let all = Preparations::holding(&dir.path().join("db"), one);
+            let sources = &ui.sources;
+            let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+            let of = |id: &str| now.agents.iter().find(|a| a.session_id == id).unwrap();
+            let card = of("launch:till");
+            let role = |a: &UiAgent| (a.place, a.mission.clone(), a.parent.clone());
+            let its = (
+                Place::Worker,
+                Some("cart".to_owned()),
+                Some("coord".to_owned()),
+            );
+            assert_eq!(role(card), its, "{phase:?}");
+            assert!(card.kept, "{phase:?}");
+            assert_eq!(card.effort.as_deref(), Some("high"), "{phase:?}");
+            assert_eq!(card.permission_mode.as_deref(), Some("plan"), "{phase:?}");
+            assert_eq!(card.lead_answers, Some(false), "{phase:?}");
+            let asks = now.decisions.iter().any(|d| d.session_id == "launch:till");
+            assert_eq!(asks, phase.needs_the_person(), "{phase:?}");
+            assert_eq!(now.missions.len(), 1, "{phase:?}");
+            worn.push(card.plumage);
+            // The person's own, of the same name.
+            assert_eq!(role(of("mine")), (Place::Own, None, None), "{phase:?}");
+            assert_eq!(of("mine").launch, None, "{phase:?}");
+        }
+        let came = LaunchRecord {
+            short_id: Some("28ea197e".to_owned()),
+            ..worker
+        };
+        crate::launches::told(&ui.sources.store().unwrap(), came, None, 2).unwrap();
+        let one = Preparation {
+            launch: "till".to_owned(),
+            phase: Phase::Ready,
+            ..Preparation::default()
+        };
+        let all = Preparations::holding(&dir.path().join("db"), one);
+        // The start of its id is written, and Claude Code does not list it yet.
+        let sources = &ui.sources;
+        let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+        let mut its = now.agents.iter().filter(|a| a.mission.is_some());
+        let its = its.find(|a| a.place == Place::Worker).unwrap();
+        assert_eq!((its.session_id.as_str(), its.kept), ("launch:till", true));
+        worn.push(its.plumage);
+        // It runs: the session takes the place of its card, in the same colours.
+        let mut runs = view(CAME);
+        runs.agents[1].started_at = Some(volee_core::time::Timestamp::from_millis(3));
+        let now = (ui.sources).snapshot(&runs, Vec::new(), Vec::new(), false, Some(&all));
+        let its: Vec<_> = (now.agents.iter())
+            .filter(|a| a.launch.as_deref() == Some("till"))
+            .collect();
+        assert_eq!(its.len(), 1);
+        assert_eq!(its[0].session_id, CAME);
+        assert_eq!(its[0].mission.as_deref(), Some("cart"));
+        assert!(worn.iter().all(|w| w.is_some() && *w == its[0].plumage));
+    }
+
+    /// Its agent was stopped for its settings between the two looks: the mission stays,
+    /// and closing it again works once the agent is let go.
+    #[test]
+    fn a_mission_waits_for_one_that_comes_back_since_it_was_looked_at() {
+        let nobody = || Ok(None);
+        let looks = std::cell::Cell::new(0);
+        let changed = std::cell::Cell::new(false);
+        let lives = || {
+            looks.set(looks.get() + 1);
+            if looks.get() == 1 {
+                return Ok(Some("cart runs in it".to_owned()));
+            }
+            changed.set(looks.get() == 2);
+            Ok(None)
+        };
+        let comes_back = || changed.get().then(|| "volee stopped cart".to_owned());
+        let patience = Duration::from_secs(60);
+        assert_eq!(comes_back(), None, "nothing at the first look");
+        let said = nobody_left(&lives, &comes_back, patience);
+        assert_eq!(said, Err("volee stopped cart".to_owned()));
+        assert_eq!(nobody_left(&lives, &comes_back, patience), Ok(()));
+        // Whoever lives there, or cannot be read, holds it; nothing is waited for.
+        for said in [Ok(Some("it runs".to_owned())), Err("it runs".to_owned())] {
+            let lives = || said.clone();
+            let found = nobody_left(&lives, &|| None, Duration::ZERO);
+            assert_eq!(found, Err("it runs".to_owned()));
+        }
+        assert_eq!(nobody_left(&nobody, &|| None, Duration::ZERO), Ok(()));
     }
 }

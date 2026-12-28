@@ -818,7 +818,7 @@ fn the_links_between_the_cards_are_a_drawing() {
 #[test]
 fn no_view_gives_its_frames() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        for view in '1'..='5' {
+        for view in ['0', 'v', 'M', 'J', 'W'] {
             let mut app = app();
             app.key(KeyEvent::new(KeyCode::Char(view), KeyModifiers::NONE));
             let mut select = Select::default();

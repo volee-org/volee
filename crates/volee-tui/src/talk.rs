@@ -7,7 +7,8 @@ use chrono::DateTime;
 use volee_proto::between::{AgentMessage, AgentMessages, DEFAULT_LIMIT, Delivery};
 
 use crate::act::{Call, Mode};
-use crate::app::{App, Effect, View};
+use crate::app::{App, Effect};
+use crate::drawer::Drawer;
 use crate::messages::steps::{Filter, Node};
 
 /// The shortest time between two reads.
@@ -113,7 +114,7 @@ pub(crate) fn whole(page: &Page, place: usize) -> Mode {
 impl App {
     /// Whether « Between agents » is on screen.
     pub(crate) fn talking(&self) -> bool {
-        self.view == View::Messages && self.talk.on
+        self.drawn(Drawer::Messages) && self.talk.on
     }
 
     /// Shows one tab of Messages or the other.

@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/saver.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────╔═ birds by themselves ════════════════════════════════╗◉ 1 waits       38%  ┃
-│   ◆ auth-refactor   ║                                                      ║◉ permission    38%  ┃
-│   ◆ checkout        ║    after 1 minute                                    ║           ● 2 min   ┃
-│                     ║  ▸ after 5 minutes ✓                                 ║           ● 4 min   ┃
-│ ▾ ON THEIR OWN ─────║    after 10 minutes                                  ║           ● 5 min   ┃
-│   ● nightly-deps    ║    after 30 minutes                                  ║           ● 30 min  ┃
-│   ○ try-ratatui     ║    never                                             ║           ✓ 3 min   ┃
-│                     ║                                                      ║✓ finished      38%  ┃
-│                     ║  With no key and no mouse for that long, the birds   ║● working       22%  ┃
-│                     ║  come. Anything you do brings back what was there,   ║                     ┃
-│                     ║  and does nothing else.                              ║                     ┃
-│                     ║                                                      ║                     ┃
-│                     ║  ↑↓ choose   b show them now                         ║                     ┃
-│                     ║  ↵ keep   esc back                                   ║                     ┃
-╰─ ? keys ────────────║                                                      ║━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orde╚══════════════════════════════════════════════════════╝──────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  BIRDS   api-orders                                                             ↵ keep   esc back
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor   ╔═ birds by themselves ════════════════════════════════╗◉ permission    38%  ┃
+│   ◆ checkout        ║                                                      ║           ● 2 min   ┃
+│                     ║    after 1 minute                                    ║           ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────║  ▸ after 5 minutes ✓                                 ║           ● 5 min   ┃
+│   ● nightly-deps    ║    after 10 minutes                                  ║           ● 30 min  ┃
+│   ○ try-ratatui     ║    after 30 minutes                                  ║           ✓ 3 min   ┃
+│                     ║    never                                             ║✓ finished      38%  ┃
+│                     ║                                                      ║● working       22%  ┃
+╰─ ? keys ────────────║  With no key and no mouse for that long, the birds   ║                     ┃
+╭─ api-orders ────────║  come. Anything you do brings back what was there,   ║                     ┃
+│ ◉ permission · 12 mi║  and does nothing else.                              ║                     ┃
+│ Bash  pytest        ║                                                      ║                     ┃
+│ tests/orders -q     ║  ↑↓ choose   b show them now                         ║                     ┃
+│ Run the order tests ║  ↵ keep   esc back                                   ║                     ┃
+│ repo     shop-api   ║                                                      ║                     ┃
+│ branch   feat/orders╚══════════════════════════════════════════════════════╝                     ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ BIRDS   ↵ keep   esc back

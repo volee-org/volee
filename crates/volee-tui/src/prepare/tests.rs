@@ -230,12 +230,12 @@ fn one_that_was_stopped_or_failed_stays_in_the_views() {
         let agent = app.agent("launch:l1").unwrap();
         assert!(app.listed(agent), "{phase:?}");
         assert!(app.own_status(agent).waits_for_you());
-        for view in ['1', '2'] {
-            press(&mut app, KeyCode::Char(view));
+        for view in ["tree", "list"] {
             assert!(
                 screen(&mut app, 190, 50).contains("fix"),
                 "{phase:?} {view}"
             );
+            press(&mut app, KeyCode::Char('v'));
         }
     }
 }

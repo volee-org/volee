@@ -151,20 +151,31 @@ pub(super) async fn alone(
         if let Ok(did) = &did {
             launches_one(&store, did, now)?;
         }
-        did.map(|did| (did, by))
+        did.map(|mut did| {
+            // The Journal says what the mission is called now.
+            if let Some(noted) = &mut did.noted
+                && let Some((name, rest)) = noted.split_once(": ")
+            {
+                let now = volee_proto::mission::called(&snapshot.missions, name);
+                *noted = format!("{now}: {rest}");
+            }
+            let of = did.answer.action.as_ref();
+            let title = of
+                .map(|of| volee_proto::mission::called(&snapshot.missions, &of.mission).to_owned());
+            (did, by, title)
+        })
     })
     .await?;
-    let (did, by) = match did {
+    let (did, by, title) = match did {
         Ok(did) => did,
-        Err(why) => (Did::refused(why), Asker::default()),
+        Err(why) => (Did::refused(why), Asker::default(), None),
     };
     if let Some(noted) = did.noted {
         if let Some(actions) = shared.services.get().and_then(|s| s.actions.clone()) {
-            let mission = did.answer.action.as_ref();
             actions.note(&NewJournalEntry {
                 at: crate::acts::now_ms(),
                 repo: "",
-                branch: mission.map_or("", |action| action.mission.as_str()),
+                branch: title.as_deref().unwrap_or_default(),
                 tip: "",
                 kind: "action",
                 ok: true,
@@ -206,8 +217,7 @@ fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), Stri
             return Err(format!("refused: volee cannot tell who asks: {doubt}"));
         }
     };
-    let launch = crate::trees::launch_of(here.launches, here.snapshot, id);
-    let launch = launch.filter(|l| l.kind == Place::Worker);
+    let launch = crate::trees::work_of(here.launches, here.snapshot, id);
     let mission = launch
         .and_then(|l| l.mission.as_deref())
         .and_then(|name| record_of(here.launches, name));
@@ -268,6 +278,27 @@ fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a 
     ))
 }
 
+/// Why an agent does not say that `action` is done, when another one has it, and
+/// what to do for one that did the work.
+fn not_its_own(here: &Here, mission: &LaunchRecord, action: &Action) -> Option<String> {
+    let Caller::Agent(caller) = here.caller else {
+        return None;
+    };
+    action.agent.as_ref()?;
+    let (id, name) = (action.id, name_of_agent(here, action));
+    let above = if !mission.no_session && mission.session_id.as_ref() != Some(caller) {
+        " and the coordinator of the mission"
+    } else if mission.parent.is_some() {
+        " and the lead above the mission"
+    } else {
+        ""
+    };
+    Some(format!(
+        "refused: action {id} is {name}'s: only {name}, the person or the lead above the mission \
+         says that it is done. If you did the work, tell {name}{above}"
+    ))
+}
+
 fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     let (mission, action, mine) = match &params.action {
         None => {
@@ -292,7 +323,8 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
                     mission,
                     true,
                     "says that the action of another is done",
-                )?;
+                )
+                .map_err(|why| not_its_own(here, mission, action).unwrap_or(why))?;
             }
             (mission, action, mine)
         }
@@ -319,7 +351,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
             action.state = Step::Done;
             action.result = Some(result);
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
-            (action.silent_at, action.missed) = (None, None);
+            (action.silent_at, action.missed, action.named) = (None, None, None);
         }
         if !closed {
             for goal in &proposed {
@@ -396,18 +428,28 @@ pub(crate) async fn act(
     params: ActParams,
 ) -> Result<Answer, DaemonError> {
     let says = params.by.clone();
-    let out = match super::version::out_on_origin(shared, &params).await? {
-        Ok(out) => out,
+    let origin = match super::version::out_on_origin(shared, &params).await? {
+        Ok(origin) => origin,
         Err(why) => return Ok(Did::refused(why).answer),
     };
-    alone(shared, peer, says, move |here| {
-        change(here, params, out.as_deref())
-    })
-    .await
+    let config = shared.settings.clone();
+    let done = alone(shared, peer, says, move |here| {
+        change(here, &config, params, origin.out.as_deref())
+    });
+    let mut answer = done.await?;
+    if let Some(unsure) = origin.unsure.filter(|_| answer.ok) {
+        answer.message = format!("{}. {unsure}", answer.message);
+    }
+    Ok(answer)
 }
 
 /// `out`: the tag this change needs, when `origin` has it already.
-fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, String> {
+fn change(
+    here: &Here,
+    config: &volee_config::Config,
+    params: ActParams,
+    out: Option<&str>,
+) -> Result<Did, String> {
     let mission = open(here, &params.mission)?;
     let id = match &params.what {
         Change::Start { id, .. } | Change::Drop { id } | Change::Move { id, .. } => Some(*id),
@@ -418,12 +460,22 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
         None => None,
     };
     let release = action.is_some_and(|action| action.release);
+    // It comes with a release, and with what others find wrong in the repository.
+    let versioned = matches!(params.what, Change::Version { .. }) && mission.version.is_none();
     let what = if release {
         "starts or drops a release"
+    } else if versioned {
+        "makes a mission the one of a version"
     } else {
         "changes what it has to do"
     };
-    may_lead(here.snapshot, here.caller, mission, release, what)?;
+    may_lead(
+        here.snapshot,
+        here.caller,
+        mission,
+        release || versioned,
+        what,
+    )?;
     match (params.what, action) {
         (
             Change::Ask {
@@ -451,12 +503,15 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
         }
         (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action, out),
         (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
-        (Change::Version { number }, _) => super::version::renumber(here, mission, &number, out),
+        (Change::Version { number }, _) => {
+            super::version::renumber(here, config, mission, &number, out)
+        }
         _ => Err("this action is gone".to_owned()),
     }
 }
 
-/// Rewrites a mission, and returns it as it is now.
+/// Rewrites a mission, and returns it as it is now. `change` sees it, and it is
+/// returned, with who leads it now, which is not written.
 pub(super) fn rewritten(
     here: &Here,
     mission: &LaunchRecord,
@@ -464,8 +519,11 @@ pub(super) fn rewritten(
 ) -> Result<LaunchRecord, String> {
     let mut after = mission.clone();
     let written = here.store.rewrite(&mission.id, |record| {
+        let opened = (record.session_id.clone(), record.no_session);
+        (record.session_id, record.no_session) = (mission.session_id.clone(), mission.no_session);
         change(record);
         after = record.clone();
+        (record.session_id, record.no_session) = opened;
     })?;
     if written {
         Ok(after)
@@ -502,6 +560,7 @@ fn ask(
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id && own) {
             action.started_by = Some(here.by.clone());
         }
+        next::name_one(here.snapshot, record, id, here.launches, now);
     })?;
     Ok(said(here, &after, id, now, "asked"))
 }
@@ -588,6 +647,7 @@ fn start(
                 version.began_at.get_or_insert(here.now);
             }
         }
+        next::name_one(here.snapshot, record, id, here.launches, now);
     })?;
     Ok(said(here, &after, id, now, "started"))
 }

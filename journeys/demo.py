@@ -1,6 +1,6 @@
 """The demo: `volee demo`, and `D` on the empty tree.
 
-The interface on invented agents. It answers its keys (y a n r, a question, finished work
+The interface on invented agents. It answers its keys (a permission, a question, finished work
 read, reviewed and merged, `+`, `X`, `x`, the worktrees, `T`), and it writes nothing
 anywhere: the files of the journey's home, configuration and state are the same after
 as before, and no daemon was asked anything. `q` leaves.
@@ -13,6 +13,7 @@ import hashlib
 import os
 import time
 
+import common as C
 import journey as J
 
 
@@ -43,8 +44,7 @@ def tree(*roots):
 
 
 def select(ui, name):
-    """Selects an agent by its name: the All view, filtered, then back to the tree."""
-    ui.keys("2")
+    """Selects an agent by its name, with the filter."""
     ui.keys("/")
     ui.type(name)
     ui.keys("Enter")
@@ -59,6 +59,8 @@ def scenes(j, opened, label, back=None):
 
     def leave(ui, what="q leaves"):
         """q leaves the demo: the process ends, or the real screen it was opened from is back."""
+        C.back(ui)
+        time.sleep(1)  # The q that closed a window, pressed twice, leaves nothing.
         ui.keys("q")
         if back:
             check(what + ", and the real (empty) tree is back", ui.sees(back), ui.screen()[-300:])
@@ -66,54 +68,60 @@ def scenes(j, opened, label, back=None):
         return check(what.replace("leaves", "ends the interface"), ui.sees("volee-ended 0"),
                      ui.screen()[-200:])
 
-    # ---- a permission: y, a, n, r ----------------------------------------------------
+    def there(ui):
+        """The demo is there: it opens on an agent that waits."""
+        return ui.card("M answer")
+
+    def asked(ui):
+        """The permission it opens on, in Messages."""
+        ui.keys("o")
+        return C.request(ui, "$ make migrate", "1 Allow", "2 Deny", "3 Allow, and do not ask again")
+
+    # ---- a permission: allowed, always allowed, denied, denied with a reason -----------
     ui = opened()
     check("it opens on the permission of refunds-api, as a demo",
-          ui.card("DEMO · invented agents", "refunds-api", "make migrate", "y allow once"),
+          ui.card("DEMO · invented agents", "refunds-api", "make migrate", "M answer"),
           ui.screen()[-500:])
-    ui.keys("y")
-    check("y allows once: the agent works on", ui.lacks("y allow once") and j.wait(
+    check("o shows it in Messages, with its answers", asked(ui), ui.screen())
+    check("the first is chosen, then sent", C.answer(ui, "1"), ui.screen())
+    C.back(ui)
+    check("it is allowed once: the agent works on", j.wait(
         lambda: any("refunds-api" in line and "working" in line
                     for line in ui.screen().splitlines()), 10), ui.screen()[-900:])
-    ui.keys("4")
+    C.show(ui, "Journal")
     check("the journal says it", ui.sees("Allowed: Bash: make migrate"))
     leave(ui)
 
-    for key, said in (("a", "Always allowed: Bash: make migrate"), ("n", "Denied: Bash: make migrate")):
+    for key, said in (("3", "Always allowed: Bash: make migrate"), ("2", "Denied: Bash: make migrate")):
         ui = opened()
-        ui.card("y allow once")
-        ui.keys(key)
-        ui.keys("4")
-        check("{} is written in the journal as {!r}".format(key, said), ui.sees(said))
+        check("it is asked again", there(ui) and asked(ui), ui.screen())
+        check("answer {} is sent".format(key), C.answer(ui, key), ui.screen())
+        C.show(ui, "Journal")
+        check("answer {} is written in the journal as {!r}".format(key, said), ui.sees(said))
         leave(ui)
 
     ui = opened()
-    ui.card("y allow once")
-    ui.keys("r")
-    check("r asks for a reason", ui.sees("deny with a reason", "Claude reads this as the reason"))
-    ui.type("not now")
-    ui.keys("Enter")
-    ui.keys("4")
+    check("it is asked again", there(ui) and asked(ui), ui.screen())
+    check("i denies it in the person's own words", C.in_words(ui, "not now"), ui.screen())
+    C.show(ui, "Journal")
     check("the reason is sent and the denial is journaled", ui.sees("Denied: Bash: make migrate"),
           ui.screen()[-400:])
     leave(ui)
 
     # ---- a question -------------------------------------------------------------------
     ui = opened()
-    ui.card("y allow once")
+    there(ui)
     check("search-spike can be selected", select(ui, "search-spike"))
     ui.keys("o")
-    check("o opens its question", ui.sees("search-spike asks", "Which search index should I try first?",
-                                           "A search server"))
-    time.sleep(1)  # No key decides in the first half second.
-    ui.keys("2")
-    ui.keys("Enter")
-    check("an answer is sent: the question is gone", ui.lacks("search-spike asks"))
+    check("o opens its question", ui.card("asks you a question", "Which search index should I try first?",
+                                          "2 A search server"), ui.screen())
+    check("an answer is sent: one waits less", C.answer(ui, "2")
+          and j.wait(lambda: C.waiting(ui) == 1, 10), ui.screen())
     leave(ui)
 
     # ---- finished work: read, review, merge ---------------------------------------------
     ui = opened()
-    ui.card("y allow once")
+    there(ui)
     select(ui, "docs-fix")
     ui.keys("o")
     check("o reads what came of it, with what can come next",
@@ -125,12 +133,13 @@ def scenes(j, opened, label, back=None):
     check("m asks before merging", ui.sees("merge docs-fix into main?", "y merge"))
     ui.keys("y")
     check("y merges (in the demo only)", ui.sees("Merged docs-fix into main."))
-    ui.keys("Escape")
+    ui.keys("Escape", "Escape", pause=1)  # What came of it, then the work.
+    check("esc, twice, goes back to the list", C.shape(ui) is not None, ui.screen())
     leave(ui)
 
     # ---- + : a new worker -----------------------------------------------------------------
     ui = opened()
-    ui.card("y allow once")
+    there(ui)
     ui.keys("Space", "a", "w")
     check("+ opens the dialog", ui.sees("new mission", "agents", "a coordinator", "WILL RUN"))
     ui.type("Show the empty state")
@@ -144,7 +153,7 @@ def scenes(j, opened, label, back=None):
 
     # ---- X, x ----------------------------------------------------------------------------------
     ui = opened()
-    ui.card("y allow once")
+    there(ui)
     ui.keys("Space", "a", "k")
     check("X asks before ending an agent", ui.sees("end refunds-api?", "y end"))
     ui.keys("y")
@@ -162,9 +171,9 @@ def scenes(j, opened, label, back=None):
 
     # ---- worktrees, themes -------------------------------------------------------------------------
     ui = opened()
-    ui.card("y allow once")
-    ui.keys("5")
-    check("5 lists the worktrees with what can go", ui.sees("WORKTREES · 1 can go", "▾ docs-fix"))
+    there(ui)
+    C.show(ui, "Worktrees")
+    check("W lists the worktrees with what can go", ui.sees("1 can go", "▾ docs-fix"), ui.screen())
     lines = ui.screen().splitlines()
     first = lambda words: next((n for n, line in enumerate(lines) if words in line), -1)
     check("the worktrees of the mission are under it",

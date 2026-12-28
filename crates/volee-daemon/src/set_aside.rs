@@ -122,9 +122,23 @@ pub(crate) async fn set_aside(
     let closes = entire.clone();
     let git = crate::support::git(shared)?;
     let actions = acts::actions(shared)?;
+    let store = crate::ui::launch_store(shared)?;
+    let shown = snapshot.clone();
     let programs = shared.programs;
     let removed = row.path.clone();
     let mut done = blocking(move || {
+        // One stopped for a moment comes back there, and none starts there from here to
+        // the end.
+        let all = crate::missions::Launches {
+            store: &store,
+            snapshot: &shown,
+            preparations: &[],
+        };
+        let agents = crate::missions::agents_of(&all, &row.path);
+        let _going = match actions.go_with_their_folder(&agents) {
+            Ok(going) => going,
+            Err(why) => return no(why),
+        };
         let (branch, tip) = match judge(git.as_ref(), &row, closes.as_deref(), programs) {
             Ok(found) => found,
             Err(why) => return no(why),
@@ -215,6 +229,12 @@ async fn whole_mission(
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
+    // Somebody may coordinate it since it was opened.
+    let launches = match &snapshot {
+        Some(snapshot) => crate::trees::with_links(launches, snapshot),
+        None => launches,
+    };
     let record = crate::missions::record_of(&launches, &name);
     let whole = record.is_some_and(|r| crate::missions::is_all_of(r, &launches, folder));
     Ok(whole.then_some(name))

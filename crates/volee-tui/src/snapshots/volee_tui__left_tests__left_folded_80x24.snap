@@ -2,10 +2,9 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees           rex
- ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ ALL · 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+ VOLEE   ✓ nothing waits for you
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
 ┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
 ┃                                                                              ┃
 ┃  ▾ ◆ lead-shop         idle         41 min  shop       38%                   ┃
@@ -24,5 +23,6 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   try-ratatui    . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit
+ LIST   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ ▸ finished · docs-api · docs/orders → main ━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃  SUMMARY                                                              ┃
-│   ◆ lead-shop        ◉ │ ┃  The orders endpoints are documented.                                 ┃
-│                        │ ┃                                                                       ┃
-│ ▾ MISSIONS ─────────── │ ┃  RISK LOW                                                             ┃
-│   ◆ auth-refactor    ● │ ┃  · documentation only                                                 ┃
-│   ◆ checkout         ◉ │ ┃                                                                       ┃
-│                        │ ┃  AI REVIEW · an opinion, never a gate                                 ┃
-│ ▾ ON THEIR OWN ─────── │ ┃  done · haiku                                                         ┃
-│   ● nightly-deps     ● │ ┃  minor  docs/orders.md:12  a link is broken                           ┃
-│   ○ try-ratatui      ○ │ ┃                                                                       ┃
-│                        │ ┃  FILES 1 · +40 −0 · no test run seen                                  ┃
-│                        │ ┃  ▸ A docs/orders.md  +40 −0                                           ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close          ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
-│ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
-│ repo shop-docs · branch docs/orders · worker of checkout                                         │
-│ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  REVIEW   docs-api                                                     esc back   ? help   q quit
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏━ ▸ finished · docs-api · docs/orders → main ━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃  SUMMARY                                                             ┃
+│   ◆ lead-shop          ◉ │┃  The orders endpoints are documented.                                ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃  RISK LOW                                                            ┃
+│   ◆ auth-refactor      ● │┃  · documentation only                                                ┃
+│   ◆ checkout           ◉ │┃                                                                      ┃
+│                          │┃  AI REVIEW · an opinion, never a gate                                ┃
+│ ▾ ON THEIR OWN ───────── │┃  done · haiku                                                        ┃
+│   ● nightly-deps       ● │┃  minor  docs/orders.md:12  a link is broken                          ┃
+│   ○ try-ratatui        ○ │┃                                                                      ┃
+│                          │┃  FILES 1 · +40 −0 · no test run seen                                 ┃
+│                          │┃  ▸ A docs/orders.md  +40 −0                                          ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ docs-api ───────────────╮┃                                                                      ┃
+│ ✓ finished · 26 min      │┃                                                                      ┃
+│ 2 files · 1 commit       │┃                                                                      ┃
+│ repo     shop-docs       │┃                                                                      ┃
+│ branch   docs/orders     │┃                                                                      ┃
+│ changes  +40 −0 ↑1       │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Haiku 4.5       │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close         ┃
+╰ M read  ↵ open  d diff ──╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ REVIEW   esc back   ? help

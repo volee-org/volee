@@ -768,7 +768,7 @@ pub(crate) async fn tidied(shared: &Arc<Shared>, folder: PathBuf) -> Result<(), 
 }
 
 /// Whether the person, or a lead, linked `agent` to what it is.
-fn is_linked(agent: &UiAgent) -> bool {
+pub(crate) fn is_linked(agent: &UiAgent) -> bool {
     matches!(
         agent.role_source,
         Some(RoleSource::Linked | RoleSource::Proposed)
@@ -778,9 +778,13 @@ fn is_linked(agent: &UiAgent) -> bool {
 /// The open launches and, after them, that of each agent launched for something
 /// else and linked since as a worker of a mission: it counts as that worker,
 /// with the place its worktree has there. `snapshot` has the roles as they are
-/// recorded: what an agent says of itself links nothing.
+/// recorded: what an agent says of itself links nothing. Each mission is as it is led
+/// now ([`missions::led`]).
 pub(crate) fn with_links(launches: Vec<LaunchRecord>, snapshot: &Snapshot) -> Vec<LaunchRecord> {
     let mut all = launches;
+    for record in all.iter_mut().filter(|l| l.kind == Place::Mission) {
+        *record = missions::led(record, snapshot);
+    }
     let linked = snapshot
         .agents
         .iter()
@@ -924,6 +928,53 @@ pub(crate) fn launch_of<'a>(
     // Another launch that names the session takes no place from it.
     let mut placed = launches.iter().rev().filter(|record| record.seat.is_some());
     placed.find(is).or_else(|| launches.iter().rev().find(is))
+}
+
+/// The launch `session` works by: [`launch_of`], when it is a worker's. One that was
+/// linked since as the coordinator of its mission still does what it was launched for.
+pub(crate) fn work_of<'a>(
+    launches: &'a [LaunchRecord],
+    snapshot: &Snapshot,
+    session: &str,
+) -> Option<&'a LaunchRecord> {
+    let works = |record: &&LaunchRecord| record.kind == Place::Worker;
+    let coordinates = || {
+        let mut agents = snapshot.agents.iter();
+        let agent = agents.find(|agent| agent.session_id == session)?;
+        launches.iter().rev().filter(works).find(|record| {
+            agent.place == Place::Mission
+                && record.mission.is_some()
+                && record.mission == agent.mission
+                && record.session_id.as_deref() == Some(session)
+        })
+    };
+    launch_of(launches, snapshot, session)
+        .filter(works)
+        .or_else(coordinates)
+}
+
+/// Why the coordinator of a mission does not deliver from a worktree of its own
+/// (ADR 0050), though it was launched as the worker of `record`. What it left there has
+/// a way out, which it is told.
+fn delivers(record: &LaunchRecord, snapshot: &Snapshot, session: &str) -> Result<(), String> {
+    let mut agents = snapshot.agents.iter();
+    let coordinates = agents.find(|a| a.session_id == session && a.place == Place::Mission);
+    let seat = record.seat.as_ref().filter(|seat| seat.own);
+    let (Some(agent), Some(seat)) = (coordinates, seat) else {
+        return Ok(());
+    };
+    let refused = "refused: only a worker of a mission delivers, and you coordinate this one";
+    if crate::release::undelivered(&GitCli::new(), seat, false).is_ok() {
+        return Err(refused.to_owned());
+    }
+    let who = missions::called(agent, &snapshot.agents);
+    let mission = volee_mux::shell::quote(record.mission.as_deref().unwrap_or_default());
+    Err(format!(
+        "{refused}. What you did in your worktree is not all in {}. For that, the person, or the \
+         lead above, makes you a worker again: `volee link {who} worker --mission {mission}`. \
+         Commit, deliver, then they link you back: `volee link {who} mission {mission}`",
+        seat.branch
+    ))
 }
 
 /// A delivery that moved the branch.
@@ -1089,9 +1140,10 @@ pub(crate) async fn deliver(
     let done = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = with_caller(store.open()?, &snapshot, &session);
-        let record = launch_of(&launches, &snapshot, &session)
-            .filter(|record| record.kind == Place::Worker && record.mission.is_some())
+        let record = work_of(&launches, &snapshot, &session)
+            .filter(|record| record.mission.is_some())
             .ok_or("refused: only a worker of a mission delivers")?;
+        delivers(record, &snapshot, &session)?;
         let moved = deliver_from(&GitCli::new(), record, &launches)?;
         Ok::<_, String>((record.clone(), moved))
     })
@@ -1437,6 +1489,23 @@ mod tests {
             let listed = git(&world.repo, &["worktree", "list"]);
             assert_eq!(listed.lines().count(), 1);
         }
+    }
+
+    /// The worktree of a mission closed meanwhile stays with what someone put in
+    /// it, under the name of a build too.
+    #[test]
+    fn what_is_taken_back_keeps_a_folder_filled_by_hand() {
+        let mut world = World::new(Some(Vec::new()));
+        world.launch("cart").unwrap();
+        let tree = world.launches[0].trees.as_ref().unwrap()[0].clone();
+        fs::write(world.repo.join(".git/info/exclude"), "dist\n").unwrap();
+        fs::create_dir(tree.folder.join("dist")).unwrap();
+        fs::write(tree.folder.join("dist/notes.md"), "x").unwrap();
+        unmake(&GitCli::new(), &tree);
+        assert!(tree.folder.join("dist/notes.md").is_file());
+        fs::remove_dir_all(tree.folder.join("dist")).unwrap();
+        unmake(&GitCli::new(), &tree);
+        assert!(!tree.folder.exists());
     }
 
     #[test]

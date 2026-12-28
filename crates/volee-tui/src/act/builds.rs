@@ -1,4 +1,4 @@
-//! What the worktrees weigh, and `f` and `F`: removing the builds of those no
+//! What the worktrees weigh, and `z` and `Z`: removing the builds of those no
 //! agent is in (ADR 0053). The daemon judges each folder again.
 
 use std::collections::VecDeque;
@@ -14,7 +14,8 @@ use volee_proto::disk::{Build, CleanParams, TreeWeight};
 use super::draw::{Line, blank, framed, honest, text_width, wrapped};
 use super::trees::name_of;
 use super::{Call, Effect, Mode};
-use crate::app::{App, View};
+use crate::app::App;
+use crate::drawer::Drawer;
 use crate::theme::{self, bold, fg};
 
 /// A worktree whose builds the person was asked about.
@@ -39,7 +40,7 @@ pub(super) fn short(bytes: u64) -> String {
 
 /// `at most 1.2 GB`: files shared with a store of the machine are counted
 /// whole, and removing them gives nothing back.
-fn at_most(bytes: u64, capped: bool) -> String {
+pub(super) fn at_most(bytes: u64, capped: bool) -> String {
     let size = human(bytes);
     if capped {
         format!("more than {size}")
@@ -74,7 +75,7 @@ impl App {
 
     /// Asks what the worktrees weigh, one reading at a time.
     pub(super) fn weigh(&mut self) -> Option<Effect> {
-        if self.act.weighing || self.view != View::Worktrees {
+        if self.act.weighing || !self.drawn(Drawer::Worktrees) {
             return None;
         }
         self.act.weighing = true;
@@ -129,7 +130,7 @@ impl App {
         found.into_iter().map(|(_, heavy)| heavy).collect()
     }
 
-    /// `f` and `F`: shows what would go, and asks.
+    /// `z` and `Z`: shows what would go, and asks.
     pub(super) fn ask_clean(&mut self, only: Option<&Path>) {
         self.act.scroll = 0;
         self.act.mode = Mode::Clean(self.heavy(only));
@@ -149,6 +150,12 @@ impl Cleaning {
     /// How many are not asked yet.
     pub(crate) fn left(&self) -> usize {
         self.left.len()
+    }
+
+    /// The worktrees of those.
+    pub(crate) fn names(&self) -> impl Iterator<Item = String> {
+        let folders = self.left.iter().map(|one| one.path.file_name());
+        folders.map(|name| name.unwrap_or_default().to_string_lossy().into_owned())
     }
 }
 
@@ -208,13 +215,26 @@ impl Heavy {
     }
 }
 
-/// The window of `f` and `F`.
+/// The window of `z` and `Z`.
 pub(super) fn ask(app: &mut App, buffer: &mut Buffer, area: Rect, these: &[Heavy]) {
     let width = text_width(area);
     let mut lines: Vec<Line> = Vec::new();
-    let said = "What a tool makes again, in worktrees no agent is in. Each folder goes whole, \
-                with anything else that was put in it. The next build there starts from nothing; \
-                packages are installed again.";
+    let all: u64 = these.iter().map(Heavy::bytes).sum();
+    let many: usize = these.iter().map(|one| one.builds.len()).sum();
+    let of = match these {
+        [one] => honest(&one.name),
+        these => format!("{} worktrees no agent is in", these.len()),
+    };
+    let what = format!(
+        "{many} build folder{} of {of}: at most {}.",
+        if many == 1 { "" } else { "s" },
+        human(all)
+    );
+    wrapped(&mut lines, &what, width, fg(theme::TEXT));
+    let stays = "The code, the commits and the branches stay.";
+    wrapped(&mut lines, stays, width, fg(theme::TEXT));
+    let said = "Each folder goes whole, with anything else that was put in it. The next build \
+                there starts from nothing; packages are installed again.";
     wrapped(&mut lines, said, width, fg(theme::DIM));
     for one in these {
         blank(&mut lines);
@@ -225,7 +245,6 @@ pub(super) fn ask(app: &mut App, buffer: &mut Buffer, area: Rect, these: &[Heavy
             wrapped(&mut lines, &line, width, fg(theme::PEACH));
         }
     }
-    let all: u64 = these.iter().map(Heavy::bytes).sum();
     let footer = ["y remove them   ↑↓ scroll   esc cancel"];
     let title = format!("free at most {}?", human(all));
     let from = usize::from(app.act.scroll);

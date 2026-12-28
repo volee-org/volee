@@ -14,6 +14,7 @@ by what an agent says.
 import os
 import time
 
+import common as C
 import journey as J
 from common import launch, listed, listed_session, new_lead, new_mission, pid_of, state
 
@@ -24,7 +25,7 @@ def run(j):
     done = os.path.join(sandbox, ".claude", "worktrees", mission, "trials", worker + ".txt")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     new_lead(j, ui, lead, "")
     launch(j, ui, lead)
@@ -55,12 +56,8 @@ def run(j):
               pids)
 
     def select(name):
-        ui.keys("2")
         ui.keys("Escape")
-        ui.keys("/")
-        ui.type(name)
-        ui.keys("Enter")
-        return ui.sees(name)
+        return C.find(ui, name)
 
     def end_dialog(name):
         """Presses X on `name`; returns whether the window names its own background session."""
@@ -76,7 +73,8 @@ def run(j):
     ui.show("X on the coordinator")
     time.sleep(1.2)
     ui.keys("n")
-    j.check("n closes the window", ui.lacks("session is stopped"))
+    j.check("n answers nothing: the window stays, and says which keys do",
+            ui.sees("y confirms, esc cancels", "session is stopped"), ui.screen())
     time.sleep(2)
     j.check("n: nothing ended", all(J.alive(p) for p in pids.values()))
 
@@ -121,8 +119,7 @@ def run(j):
             os.path.isdir(os.path.join(sandbox, ".claude", "worktrees", mission))
             and "mission/" + mission in j.sandbox.read_branches())
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

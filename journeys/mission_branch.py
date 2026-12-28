@@ -19,6 +19,7 @@ import os
 import sqlite3
 import time
 
+import common as C
 import journey as J
 from common import REST, launch, listed, new_lead, rest_for_good, say_done, state
 from resume import cut, running, to_resume
@@ -50,7 +51,7 @@ def run(j):
     git("commit", "-m", "chore: a file two workers change")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     clean = git("status", "--porcelain").stdout
     # The coordinator reads its objective in a file: two tasks do not fit in one command.
     goal = os.path.join(j.workdir, "goal.md")
@@ -136,13 +137,13 @@ def run(j):
     j.require("the coordinator rests", state(listed(j).get(mission)) in REST, listed(j).get(mission))
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
-        ui.keys("5", "1", pause=0.5)
+        C.back(ui)
         j.check("the mission is readable at {}x{}".format(cols, rows), ui.sees(mission), ui.screen())
         ui.show("the Tree, {}x{}".format(cols, rows))
-        ui.keys("5")
+        C.show(ui, "Worktrees")
         j.check("its one branch too", ui.sees(branch[:20]), ui.screen())
         ui.show("Worktrees, {}x{}".format(cols, rows))
-        ui.keys("1")
+        C.back(ui)
     j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "50")
     time.sleep(1)
 
@@ -193,9 +194,15 @@ def run(j):
     say_done(j, mission)
 
     # ---- the person reads, merges and closes ---------------------------------------------
-    ui.keys("/")
-    ui.type(mission)
-    ui.keys("Enter", "o")
+    j.require("the mission is selected", C.find(ui, mission), ui.screen())
+    # The last words of the coordinator may read as a wait: the person says that it is none.
+    if ui.sees("x not waiting", timeout=3):
+        j.say("WAIT GUESSED: volee read a wait in the last words of the coordinator; x puts it aside")
+        ui.show("the wait volee guessed")
+        time.sleep(1)
+        ui.keys("x")
+        j.check("x puts the guessed wait aside", ui.lacks("x not waiting"), ui.screen()[:3000])
+    ui.keys("o")
     j.require("the finished work of the mission opens on its coordinator",
               ui.sees("COMMITS", "feat: first", timeout=30), ui.screen()[:3000])
     ui.show("the work of the mission")

@@ -59,26 +59,15 @@ pub(super) fn lead_of(reference: &str, agents: &[UiAgent]) -> Option<String> {
 /// The one listed session `reference` names: its id, the start of its id or
 /// its name; an error says why when it names none or several.
 pub(super) fn session_of(reference: &str, agents: &[UiAgent]) -> Result<String, String> {
-    let exact: Vec<&UiAgent> = agents
-        .iter()
-        .filter(|a| a.session_id == reference || a.name.as_deref() == Some(reference))
-        .collect();
-    let found = if exact.is_empty() {
-        agents
-            .iter()
-            .filter(|a| !reference.is_empty() && a.session_id.starts_with(reference))
-            .collect()
-    } else {
-        exact
-    };
-    match found.as_slice() {
+    match volee_proto::mission::agents_named(agents, reference).as_slice() {
         [one] => Ok(one.session_id.clone()),
         [] => Err(format!(
             "no listed session is named or numbered {reference}"
         )),
         many => Err(format!(
-            "{reference} names {} sessions: use more of its id",
-            many.len()
+            "{reference} names {} sessions, {}: use the name of one, or more of its id",
+            many.len(),
+            volee_proto::mission::each_named(many)
         )),
     }
 }
@@ -147,6 +136,26 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
             .find(|a| a.session_id == record.session_id)
         {
             agent.parent = parent;
+        }
+    }
+    // Who was linked to a mission since it was opened leads those launched there.
+    for card in missions.iter_mut().filter(|m| m.closed_on.is_none()) {
+        let linked = crate::missions::linked_coordinator(agents, &card.name);
+        let Some(id) = linked.map(|agent| agent.session_id.clone()) else {
+            continue;
+        };
+        card.no_session = false;
+        // Linked under nobody, it is under who asked for the mission.
+        let lead = card
+            .parent
+            .as_deref()
+            .and_then(|lead| lead_of(lead, agents));
+        for agent in agents.iter_mut() {
+            if agent.session_id == id {
+                agent.parent = agent.parent.take().or_else(|| lead.clone());
+            } else if agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) {
+                agent.parent = Some(id.clone());
+            }
         }
     }
     // The launch alone said that it is in no mission.
@@ -319,6 +328,7 @@ mod tests {
             id: "l1".to_owned(),
             kind: Place::Mission,
             name: "coord".to_owned(),
+            session_id: Some("coord".to_owned()),
             mission: Some("m2".to_owned()),
             parent: Some("hand".to_owned()),
             cwd: "/work".into(),

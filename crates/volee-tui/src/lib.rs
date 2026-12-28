@@ -30,6 +30,7 @@ mod chime;
 pub mod close;
 mod demo;
 pub mod draw;
+pub mod drawer;
 mod end;
 mod focus;
 mod gestures;
@@ -42,6 +43,7 @@ pub mod link;
 
 pub use end::Target as EndTarget;
 pub mod launch;
+mod leaving;
 pub mod list;
 mod live;
 // The screens are moved to it one by one.
@@ -60,7 +62,9 @@ mod run;
 mod saver;
 pub mod see;
 mod select;
+mod settings;
 pub mod setup;
+mod sift;
 pub mod stale;
 mod talk;
 mod teach;
@@ -85,7 +89,10 @@ mod guard;
 mod left_tests;
 #[cfg(test)]
 mod screen_tests;
+#[cfg(test)]
+mod shell_tests;
 
 pub use chime::Setup as SoundSetup;
+pub use leaving::{Closed, Unconfirmed};
 pub use run::{Options, RunError, demo, run};
 pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};

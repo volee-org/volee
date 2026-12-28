@@ -31,6 +31,7 @@ import os
 import subprocess
 import time
 
+import common as C
 import journey as J
 from child_report import REPORT, report_of, turns_with
 from common import REST, listed, state
@@ -217,7 +218,7 @@ def run(j):
     rests(boss)
     update()
     ui = j.interface()
-    j.require("the interface is up", ui.sees("1 Tree"))
+    j.require("the interface is up", C.up(ui))
     now = {lead.name: lead.session_id, boss.name: boss.session_id}
     colours = {}
     for agent in (lead, boss):
@@ -396,12 +397,7 @@ def run(j):
     # ---- the person ends it ----------------------------------------------------------------------
     rests(boss)
     short = running(j, last)[0].get("id") or "?"
-    ui.keys("2")
-    ui.keys("Escape")
-    ui.keys("/")
-    ui.type(boss.name)
-    ui.keys("Enter")
-    j.require("it is selected", ui.sees(boss.name))
+    j.require("it is selected", C.find(ui, boss.name), ui.screen())
     ui.keys("Space", "a", "k")
     j.require("the window names the session in the background",
               ui.sees("claude stop " + short, timeout=20), ui.screen()[-900:])
@@ -423,7 +419,7 @@ def run(j):
 
     # ---- linked elsewhere than where it was launched ---------------------------------------------
     launched_elsewhere(j, mission)
-    ui.keys("Escape", "q")
+    j.check("q quits", C.quits(ui))
 
 
 def launched_elsewhere(j, mission):
