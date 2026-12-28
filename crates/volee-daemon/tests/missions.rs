@@ -507,8 +507,10 @@ async fn a_launch_that_never_came_leaves_nothing() {
     let folder = world.seat(retried).await.unwrap().seat.unwrap().folder;
     std::fs::write(folder.join("new.rs"), "1\n").unwrap();
     close("cart-b").await.unwrap();
-    let card = world.mission("cart", |m| of(m, 1).agent.is_none()).await;
-    assert_eq!(card.actions[0].state, Step::Next);
+    // A view made while it was launched may still be the last one: the mission is
+    // in it before its action.
+    let waits = |m: &MissionCard| step(m, 1) == Some(Step::Next) && of(m, 1).agent.is_none();
+    world.mission("cart", waits).await;
     assert!(folder.join("new.rs").is_file());
 }
 
@@ -593,7 +595,8 @@ fn ran_in(cwd: &Path, command: &str, at: &str) -> String {
     format!("{used}\n{answered}\n")
 }
 
-/// The action `id`, or an empty one.
+/// The action `id` of `card`, or an empty one when it is not there: what is waited
+/// for must not be true of that one.
 fn of(card: &MissionCard, id: u32) -> Action {
     let mut actions = card.actions.iter();
     let found = actions.find(|a: &&Action| a.id == id);
