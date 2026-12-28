@@ -164,10 +164,11 @@ def check_fence(root):
             J.write_text(path, "the person wrote this")
         return True
 
-    line = "kernel (Sandbox) Sandbox: claude(7) deny(1) signal others [{}(8)] signum:15"
-    told = {name: bool(fence.refusals(line.format(name), root)[0]) for name in ("ps", "psql", "volee")}
-    check("a signal to a program out of the fence is told, but not to a `ps`: the run's is one too",
-          told == {"ps": False, "psql": True, "volee": True}, told)
+    line = "kernel (Sandbox) Sandbox: claude(7) deny(1) signal {} [{}(8)] signum:15"
+    for whose in ("others", "children"):
+        told = {name: bool(fence.refusals(line.format(whose, name), root)[0]) for name in ("ps", "psql", "volee")}
+        check("a signal to a program out of the fence ({}) is told, but not to a `ps`: the run's is one "
+              "too".format(whose), told == {"ps": False, "psql": True, "volee": True}, told)
 
     acts = list(FAULTS.items())
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
