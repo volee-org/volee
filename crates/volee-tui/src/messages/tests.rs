@@ -636,6 +636,13 @@ fn an_agent_whose_turn_was_cut_is_told_to_go_on() {
     };
     assert_eq!(session, "review-daemon");
     assert!(words.contains("Go on"), "{words}");
+    // It goes on: that line was not answered elsewhere, and something was sent.
+    app.note = None;
+    app.take(night());
+    later(&mut app, READ_MS);
+    assert!(app.item("review-daemon").is_none());
+    let said = app.note.clone().unwrap_or_default();
+    assert!(!said.contains("That request is gone"), "{said}");
 }
 
 #[test]

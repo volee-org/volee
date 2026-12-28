@@ -174,6 +174,24 @@ even behind other windows.
     The report to the agent above starts with what the agent waits for, `waits for the person, in
     words: "..."`, and no more with the end of its turn.
 
+12. **A turn that was cut and did not go on is said** (2026-12-28). In the case of point 11, volee also
+    listed the agent as idle for the minutes after the cut: the person had answered, and nothing
+    said that the answer led nowhere. No hook tells a cut. The transcript does: its last entry is
+    `[Request interrupted by user]`, with its time, until something else happens in the session.
+    So, when the person had told the agent something in that turn (typed, or chosen in a
+    question), the agent rests, and a minute went by:
+
+    - the card, the list, Messages, `volee agents` and the report to the agent above say
+      `interrupted`. In Messages, one answer sends "go on" as the person's message, and another
+      sets the line aside. It goes by itself as soon as the agent works again;
+    - **it makes no sound and no notification.** The person pressed `esc`, most often to write
+      something else, and nothing tells volee whether they are writing it;
+    - **it holds nothing**: the next action, a release and a close go on as before. It is no
+      question, and what comes next is what ends it;
+    - a turn that another agent started, and in which the person said nothing, is not said:
+      nobody waits for its end. A request taken back before the agent began leaves no such entry,
+      and the text is back at the person's prompt: nothing is said either.
+
 ## The day, and the connections already written
 
 The hold of a question is the timeout written in the hook entry of `PermissionRequest`, in
@@ -213,9 +231,10 @@ nothing lets volee answer a hook that has ended.
   ever listed it (within seconds of its start), is not known, nor is its question.
 - A session that starts again while no daemon runs is told from the time Claude Code gives for
   its start. When it gives none, its question shows again only once that session ends.
-- A turn the person cuts with `esc` has no `Stop`, and nothing tells it later:
-  measured on 2.1.358, no hook came in three minutes, whether it ran a command, wrote or
-  asked. What another agent starts after that cut speaks to the person too (point 11): a call for
+- A turn the person cuts with `esc` has no `Stop`, and no hook tells it later:
+  measured on 2.1.358, none came in three minutes, whether it ran a command, wrote or
+  asked. Point 12 reads it in the transcript: if that entry changes its words, the agent
+  is said to be idle, as before. What another agent starts after that cut speaks to the person too (point 11): a call for
   nothing is possible, never a missed one.
 - Without a terminal that reports its focus, an open volee counts as looked at, as before.
 - Known limit: when the interface panics, the terminal is given back but goes on reporting its

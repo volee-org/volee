@@ -108,6 +108,9 @@ pub(crate) struct Inbox {
     /// What the person acted on, a session or a mission: a window says what
     /// comes of it.
     mine: Vec<String>,
+    /// The request that volee itself just did what was chosen for: it leaves the
+    /// list for that, and nobody else answered it.
+    done: Option<String>,
     /// What the person has in front of them: the request, and its page.
     asked: Option<Asked>,
     page: Option<String>,
