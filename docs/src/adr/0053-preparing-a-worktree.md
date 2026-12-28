@@ -198,6 +198,8 @@ When a command is not one volee guessed, or the install scripts were added, also
   elsewhere is not known to be used.
 - A folder of builds goes whole, with a file someone put in it. The window says
   so.
+- What goes with a worktree follows the same rule since 0.28.0, with a few more signs
+  ([0028](0028-closing-a-mission-tidies.md#what-a-build-makes-again)).
 - What is said to be free afterwards is the disk's own figure: another program
   writing at that moment changes it.
 

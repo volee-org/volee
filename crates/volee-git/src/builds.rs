@@ -1,9 +1,9 @@
 //! What a build or a package manager makes again, in a worktree: what may be
 //! removed to give the disk its room back (ADR 0053).
 //!
-//! Stricter than what a worktree may lose when it goes: the folder must be
-//! ignored by git, hold nothing git tracks, carry a known name, sit beside what
-//! makes it again, and be a folder itself, not a link to one.
+//! The folder must be ignored by git, hold nothing git tracks, carry a known
+//! name, sit beside what makes it again, and be a folder itself, not a link to
+//! one. [`crate::sensitive`] judges what goes with a worktree by the same rule.
 
 use std::fs;
 use std::io;
@@ -45,8 +45,14 @@ const BESIDE: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Whether `path`, relative to `dir`, is a folder a tool makes again.
-fn known(dir: &Path, path: &str) -> bool {
+/// Whether `name` is one a build gives its folders. The name proves nothing.
+pub(crate) fn named_as_a_build(name: &str) -> bool {
+    ALWAYS.contains(&name) || BESIDE.iter().any(|(known, _)| *known == name)
+}
+
+/// Whether `path`, relative to `dir`, is a folder a tool makes again: its name
+/// and what is beside it say so, or only its tool writes there.
+pub(crate) fn known(dir: &Path, path: &str) -> bool {
     let path = Path::new(path.trim_end_matches('/'));
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
         return false;
@@ -133,9 +139,7 @@ pub fn linked_folders(dir: &Path) -> io::Result<Vec<PathBuf>> {
                 found.extend(path.canonicalize().ok().filter(|real| real.is_dir()));
             } else if kind.is_dir() {
                 let name = entry.file_name();
-                let build = name.to_str().is_some_and(|name| {
-                    ALWAYS.contains(&name) || BESIDE.iter().any(|(known, _)| *known == name)
-                });
+                let build = name.to_str().is_some_and(named_as_a_build);
                 if !build && name != ".git" && !path.join(".git").exists() {
                     stack.push(path);
                 }

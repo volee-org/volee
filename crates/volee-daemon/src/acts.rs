@@ -1497,12 +1497,8 @@ pub(crate) fn agents_in(
 /// What removing the worktree would lose, in words: the rule of every removal,
 /// closing a mission too (ADR 0028). Asked right before one.
 pub(crate) fn would_lose(path: &Path) -> Option<String> {
-    ignored_there(path).or_else(|| volee_git::hidden(path))
-}
-
-/// What git ignores in the worktree and nothing else keeps, in words.
-pub(crate) fn ignored_there(path: &Path) -> Option<String> {
-    volee_git::sensitive::inspect(path, None).lost_words()
+    let ignored = volee_git::sensitive::inspect(path, None).lost_words();
+    ignored.or_else(|| volee_git::hidden(path))
 }
 
 /// The base that can prove something: a known one, or a guessed one volee
@@ -1744,7 +1740,9 @@ pub(crate) async fn tidy(
         // Reading every repository took a moment: a file may have come since.
         // Agreeing to lose what git ignores says nothing of the rest.
         let would_go = if params.lose_ignored {
-            volee_git::hidden(&row.path)
+            // Nor of what volee could not read.
+            let there = volee_git::sensitive::inspect(&row.path, None);
+            there.unknown().or_else(|| volee_git::hidden(&row.path))
         } else {
             would_lose(&row.path)
         };

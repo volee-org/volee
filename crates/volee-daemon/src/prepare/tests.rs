@@ -284,6 +284,14 @@ fn a_launch_given_up_takes_its_worktree_only_when_nothing_was_done_in_it() {
     fs::write(world.folder("noted").join(".env.local"), "A=2").unwrap();
     let why = remove_unused(&world.job("noted"), &copies, nobody).unwrap_err();
     assert!(why.contains(".env.local"), "{why}");
+    // Under the name of a build, with nothing there that makes it.
+    let made = world.folder("noted").join("venv");
+    fs::write(world.folder("noted").join(".env.local"), "A=1").unwrap();
+    fs::write(world.repo.join(".git/info/exclude"), "venv\n").unwrap();
+    fs::create_dir(&made).unwrap();
+    fs::write(made.join("notes.md"), "x").unwrap();
+    let why = remove_unused(&world.job("noted"), &copies, nobody).unwrap_err();
+    assert!(why.contains("venv/"), "{why}");
     let folder = world.folder("committed");
     git(&folder, &["commit", "-q", "--allow-empty", "-m", "work"]);
     assert!(remove_unused(&world.job("committed"), &copies, nobody).is_err());

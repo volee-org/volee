@@ -894,8 +894,8 @@ Closing tidies, and only by proof (ADR 0028):
   the command that ends one yourself (`kill <pid>`). A worktree where a program
   still runs is kept, and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
-  nothing else holds (a lab, a database, notes: not `target`, `node_modules`, the pages mdBook builds beside a `book.toml` or
-  other build outputs). The window says what, how many and where
+  nothing else holds (a lab, a database, notes: not [what a build makes
+  again](#what-a-build-makes-again)). The window says what, how many and where
   (`lab/ (1204 files, 19.0 GB)`). Only you can give them up, one worktree at a
   time, with `volee mission close <name> --remove <worktree>`: your yes to
   closing the mission is not that. Uncommitted changes and commits the base
@@ -1045,7 +1045,7 @@ how many can go.
 
 A worktree is removed only when its work is proven to have landed, its tree is
 clean, no agent is in it, no program runs in it and git ignores nothing in it
-that nothing else holds, the same rule as closing a mission. A program is named
+that nothing else holds ([builds aside](#what-a-build-makes-again)), the same rule as closing a mission. A program is named
 (`sh (pid 4242) runs in it`), looked for again right before the removal, and
 never stopped here: end it yourself, then press `c` again. When volee cannot
 read which programs run, nothing is removed. The row then says what and where
@@ -1075,6 +1075,23 @@ request says that there is no proof yet. When you come back to the view, the
 last list is there while it is read again: an agent that ends, moves or changes
 branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
 has the daemon read that worktree again, whole, before it removes it.
+
+### What a build makes again
+
+A worktree goes with its builds, its packages and its caches, without a word: a
+build makes them again. volee does not trust their name alone, since anyone can fill
+an `out/` by hand. It looks for what makes them, beside them (`target` and a
+`Cargo.toml`, `node_modules` or `dist` and a `package.json`, `out` and a
+`next.config.js`) or in them (`pyvenv.cfg` in a `venv`). `.next`, `__pycache__`,
+`.DS_Store` and the like need nothing more: only their tool writes them.
+
+- **What shows no such sign is said**, and keeps the worktree until you agree to
+  lose it, that worktree by name.
+- **A link** goes alone. What it points at stays where it is.
+- **A folder volee cannot read** keeps the worktree, whatever you agree to: nobody
+  knows what it holds. Make it readable, or move it.
+- **What volee does not see**: a file of yours inside a real build, such as notes in
+  the `target/` of a Rust project. It goes with it, so keep nothing there.
 
 ### Work nobody took
 

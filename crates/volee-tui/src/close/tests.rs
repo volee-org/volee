@@ -930,7 +930,7 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
         assert!(out.status.success(), "git {args:?}: {out:?}");
     };
     git(&main, &["init", "-q", "-b", "main"]);
-    fs::write(main.join(".gitignore"), "target/\nlab/\n").unwrap();
+    fs::write(main.join(".gitignore"), "target/\nlab/\nout/\n").unwrap();
     git(&main, &["add", "."]);
     git(&main, &["commit", "-q", "-m", "root"]);
     let wt = root.join("wt-api");
@@ -938,9 +938,11 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
         &main,
         &["worktree", "add", "-q", "-b", "api", wt.to_str().unwrap()],
     );
-    // Clean to git; a build output and a lab, both ignored.
+    // Clean to git; a build output, a lab, and an `out/` filled by hand, all ignored.
     fs::create_dir_all(wt.join("target")).unwrap();
-    fs::write(wt.join("target/x"), "build").unwrap();
+    fs::write(wt.join("target/CACHEDIR.TAG"), "build").unwrap();
+    fs::create_dir_all(wt.join("out")).unwrap();
+    fs::write(wt.join("out/notes.md"), "notes").unwrap();
     fs::create_dir_all(wt.join("lab")).unwrap();
     fs::write(wt.join("lab/results.db"), vec![1u8; 2048]).unwrap();
     let mut api = row(wt.to_str().unwrap(), "api");
@@ -960,7 +962,7 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
     assert_eq!(
         kept.kept[0].why,
         "it holds files git ignores and nothing else keeps, which removing it would lose: \
-         lab/ (1 file, 2.0 KB)"
+         lab/ (1 file, 2.0 KB), out/ (1 file, 5 B)"
     );
     // Named, it is let go.
     let agreed = super::plan(
@@ -973,6 +975,39 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
     .unwrap();
     assert_eq!(agreed.tidy.len(), 1);
     assert!(agreed.tidy[0].consented);
+}
+
+/// What could not be read is known to nobody: no yes covers it.
+#[test]
+fn a_folder_that_was_not_read_keeps_the_worktree_and_offers_nothing() {
+    let shut = Sensitive {
+        closed: vec!["lab/".to_owned()],
+        ..Sensitive::default()
+    };
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let allow = ["api".to_owned()];
+    let plan = plan_with(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &rows,
+        &|a| pane(&a.session_id),
+        &|_| shut.clone(),
+        &allow,
+    )
+    .unwrap();
+    assert!(plan.tidy.is_empty());
+    assert!(plan.kept[0].why.contains("could not read lab/"));
+    assert_eq!(plan.kept[0].consent, None);
+    let tidy = Tidy {
+        name: "api".to_owned(),
+        repo: "/r".into(),
+        path: "/r/.wt/api".into(),
+        branch: "api".to_owned(),
+        ..Tidy::default()
+    };
+    assert_eq!(guard(&tidy, &shut).unwrap().consent, None);
 }
 
 fn frozen_snapshot() -> Snapshot {
