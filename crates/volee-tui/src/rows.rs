@@ -165,7 +165,7 @@ impl<'a> Walk<'a> {
             return;
         }
         let (before, others): (Vec<&UiAgent>, Vec<&UiAgent>) =
-            children.into_iter().partition(|a| a.before_missions);
+            children.into_iter().partition(|a| a.outside_missions());
         let heading = format!("{BEFORE}{}", agent.session_id);
         let at = self.rank(&before, &others);
         for child in &others[..at] {
@@ -275,7 +275,7 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
                 && !walk.agents.iter().any(|b| app.hangs(b, a))
         });
     let (before, own): (Vec<&UiAgent>, Vec<&UiAgent>) =
-        own.into_iter().partition(|a| a.before_missions);
+        own.into_iter().partition(|a| a.outside_missions());
     // In a loop of the records nobody is on top: its lead is, or its most
     // urgent. Nobody is ever left out.
     let mut looped: Vec<&UiAgent> = agents

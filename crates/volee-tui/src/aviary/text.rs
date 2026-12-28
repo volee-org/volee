@@ -140,7 +140,7 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     let mut x = put(buffer, area.x, y, 7, " BIRDS ", badge(theme::MAUVE)) + 1;
     let waiting = app.asks_waiting().len();
     if waiting > 0 && app.asks.is_none() {
-        let mark = format!(" ● {waiting} FOR YOU · {} ", app.requests_key());
+        let mark = format!(" ● {waiting} FOR YOU · {} ", app.asks_opener());
         let end = put(buffer, x, y, left(x), &mark, badge(theme::RED));
         app.watch.at = Some(Rect::new(x, y, end - x, 1));
         x = end + 1;

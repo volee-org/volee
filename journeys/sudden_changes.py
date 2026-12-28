@@ -4,15 +4,16 @@ no text nor its start is lost.
 Real haiku sessions, volee at the keyboard in a private tmux, each case made to happen while
 keys are being typed:
 
-- `f2` closes the requests: what follows in the same burst is the agent's, all of it;
+- the key the person set for the requests (`view.requests`, here `alt+n`) closes them over a
+  conversation in INSERT: what follows in the same burst is the agent's, all of it;
 - two reasons for a denial are sent while the daemon does not answer (it is stopped with
   SIGSTOP, then goes on): both texts come back, one after the other;
 - the terminal of the agent in the live view is closed in the middle of a sentence: `esc`
   closes the view, and the letters after it change no view and do not quit;
 - in the rail of a narrow screen, the selected session ends: an Enter pressed at once does
   not choose the one that came in its place;
-- an agent opens by itself: a ctrl+c pressed at once does not interrupt its first turn, and
-  one pressed later does.
+- an agent opens by itself: an `i` and a ctrl+c pressed at once do not interrupt its first turn,
+  and a ctrl+c pressed later, in INSERT, does.
 
 Proved by the agents' own screens and transcripts, and by the screen of volee.
 
@@ -40,6 +41,7 @@ WAIT = ("Use the Bash tool to run exactly this command, once, in the foreground:
 
 def run(j):
     os.makedirs(j.sandbox.trials, exist_ok=True)
+    j.config("view = { requests = \"alt+n\" },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     talk, one, two = (K.start_agent(j, label) for label in ("talk", "one", "two"))
     j.require("the sessions rest at their prompt", all(K.rest(j, a) for a in (talk, one, two)))
@@ -68,20 +70,20 @@ def run(j):
             time.sleep(0.05)
         return False
 
-    # ---- what follows f2 is the agent's --------------------------------------------------
+    # ---- what follows the key that closes the requests is the agent's ---------------------
     for agent in (one, two):
         agent.pane.type(COMMAND.format(j.prefix + "-" + agent.name + ".txt"), pause=1)
         agent.pane.keys("Enter")
-    j.require("Enter opens the live view of the first", K.open_view(j, ui, talk))
-    j.require("two requests wait", ui.sees("● 2 FOR YOU", timeout=60))
-    ui.keys("F2")
-    j.require("f2 opens them", ui.sees(one.name, two.name, "permission"))
-    burst("F2", "g", "o", "o", "n")
-    j.check("f2 closes them, and the whole word typed at once is in the agent's prompt",
+    j.require("the first is written to", K.talk_to(j, ui, talk))
+    j.require("two requests wait, and the badge names the key that was set",
+              ui.sees("● 2 FOR YOU", "alt+n opens", timeout=60), ui.screen()[-300:])
+    ui.keys("M-n")
+    j.require("alt+n opens them, in INSERT", ui.sees(one.name, two.name, "permission"))
+    burst("M-n", "g", "o", "o", "n")
+    j.check("alt+n closes them, and the whole word typed at once is in the agent's prompt",
             j.wait(lambda: (prompt_line(talk) or "").replace("❯", "").strip() == "goon", 5),
             prompt_line(talk))
-    ui.keys("ctrl+q")
-    j.require("ctrl+q gives the list back", N.closed(ui, talk.name))
+    j.require("ctrl+q, twice, gives the list back", N.leave(ui, talk.name))
 
     # ---- two texts refused in a row ------------------------------------------------------
     texts = {one: "not in this folder", two: "ask me tomorrow"}
@@ -116,7 +118,7 @@ def run(j):
 
     # ---- the view ends in the middle of a sentence ----------------------------------------
     ui.keys("1")
-    j.require("the live view opens again", K.open_view(j, ui, talk))
+    j.require("the conversation opens again, to write", K.talk_to(j, ui, talk))
     burst("a", "a")
     j.tmux("kill-window", "-t", talk.pane.window)
     j.require("its terminal is closed while letters are typed",
@@ -159,11 +161,16 @@ def run(j):
     name = j.prefix + "-story"
     C.new_worker(j, ui, j.sandbox.path, name, STORY)
     ui.keys("Enter", pause=0)
-    j.require("it opens by itself", until(lambda s: "keys go to " + name in s, timeout=90))
+    j.require("it opens by itself", until(lambda s: "i writes to " + name in s, timeout=90))
+    burst("i")
     burst("C-c")
     time.sleep(0.2)
-    ui.show("ctrl+c at once")
-    j.check("the ctrl+c is held, and volee says so", "this just changed" in ui.screen(), ui.screen())
+    ui.show("i and ctrl+c at once")
+    # The foot says why first, then the mode again; an `i` that had acted would leave INSERT there.
+    j.check("volee says that it did not take them", "this just changed" in ui.screen(), ui.screen())
+    j.check("neither did anything: volee is there, in NORMAL",
+            until(lambda s: "just changed" not in s, timeout=15) and N.mode(ui, name) == "NORMAL",
+            ui.screen())
     session = j.wait(lambda: C.listed_session(j, name), 60, 1)
     j.require("Claude Code lists it", session)
     N.adopt_id(j, session)
@@ -174,6 +181,7 @@ def run(j):
 
     j.check("its first turn goes to its end", N.resting(j, name) and not interrupted())
     j.check("with its answer", "lighthouse" in json.dumps(agent.transcript()[2:]).lower())
+    j.require("i writes to it, after a pause", N.write(ui, name))
     ui.type(WAIT, pause=1)
     ui.keys("Enter")
     j.require("it runs a command that lasts",
@@ -182,8 +190,7 @@ def run(j):
     time.sleep(1)
     ui.keys("ctrl+c")
     j.check("a ctrl+c pressed later does interrupt it", j.wait(interrupted, 20))
-    ui.keys("ctrl+q")
-    j.check("ctrl+q gives the list back", N.closed(ui, name))
+    j.check("ctrl+q, twice, gives the list back", N.leave(ui, name))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you     leads 1  ·  missions 1  ·  workers 3  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+┃ ┃ ◉ 1 waits · 4 min                                                        ┃ ┃
+┃ ┃ Make the cart of 0.27.0 fast on a slow network.                          ┃ ┃
+┃ ┃ Last said: The two halves work together. The page of the orders comes    ┃ ┃
+┃ ┃ next, once cart-tests knows the currency.                                ┃ ┃
+┃ ┃ cart-tests waits for you: Which currency do the refunds use? cart-api    ┃ ┃
+┃ ┃ works, cart-web works.                                                   ┃ ┃
+┃ ┃ Not published yet.                                                       ┃ ┃
+┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃ ┌─────────────────────────────────────┤                                      ┃
+┃ │ ╭─ cart-api ─────────────────────────────────────────────────────────────╮ ┃
+┃ │ │ ● working · 12 min                                                     │ ┃
+┃ │ │ Does its part: cart-api                                                │ ┃
+┃ │ │ Last said: The cart reads its products in one query, which takes 12 ms │ ┃
+┃ │ │ instead of 480 on the largest cart we have. The page of the orders     │ ┃
+┃ │ │ still reads them one by one.                                           │ ┃
+┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.              │ ┃
+┃ │ │ ◇ subagent: reads the page of the orders                         2 min │ ┃
+┗━ esc back · 0 auto ━━ ▾ 3 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  TREE   cart          . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit

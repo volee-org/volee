@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.27.0] - 2026-12-28
+
+The conversation of an agent opens in a window, with two modes, as in Vim. You open it to read, go back in what was said and look at the next agent, and nothing you press reaches anyone. `i`, and you write. What you type goes to that agent, whole, or nowhere: when the agent goes away in the middle of your sentence, the sentence stays in sight and no letter of it becomes a command. And a mission seen from closer says in sentences where it is.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **The database does not change**: 0.26.0 opens it too. From an older version, read "Upgrading" of 0.26.0 as well.
+- **Your hands have three things to learn**:
+  - `↵` opens a conversation to read it. Press `i` to write, or `i` in place of `↵` to open it and write at once.
+  - `ctrl+q` stops writing, and pressed again it closes. `q` and `esc` close too, once you no longer write. `esc` still goes to the agent while you do.
+  - What waits for you opens with `n` when you are not writing, so `ctrl+q` then `n` when you are, and with `n` among the birds. `f2` is shown nowhere any more. It still works in this version, unless you choose another key, and will go in a later one.
+- **To choose other keys**, write `view = { back = "alt+q", requests = "alt+n" }` in `config.lua`. `back` replaces `ctrl+q`; `requests` adds a key that opens what waits for you while you write too. A function key that you had set still works.
+
+### Added
+
+- **tui**: Open a conversation in a window over volee, in NORMAL to read it (`↵`) or in INSERT to write (`i`). The name of the mode, the colour of the frame and the cursor say which one you are in, and a click never changes it
+- **tui**: Give a conversation the whole screen with `f`, and the window back with `f` again. volee remembers which
+- **tui**: Go from one conversation to the next with `]` and `[`, and open the diff of the agent with `d`, without closing anything first
+- **tui**: Go back in what an agent said with `j`, `k`, `ctrl+u`, `ctrl+d` or the wheel, and copy it with the mouse. What the agent prints meanwhile does not move what you read, and a tmux pane stays as it was
+- **tui**: Keep what you write to an agent that goes away in the middle of it: the window stays, says why, and shows what was not sent, for you to copy. Only `esc` and `ctrl+q` close it. volee writes that text nowhere else
+- **tui**: Answer in your own words, with `i`, a request that waits, from its line over a conversation. A refusal leaves only once you read the whole request: when it is too long to be above the field, `↵` opens it, and `r` there has your words
+- **tui**: Open an address that a program broke over several rows with a second `ctrl`+click, once volee has shown you the address it read
+- **cli**: Read in `volee ls --json` how many commits an agent delivered to its mission (`delivered`)
+
+### Changed
+
+- **tui**: Say in sentences, when you zoom on a mission (`+`), where it is and where each of its agents is: what it is for, what it does or said last, what it waits for and from whom, what became of its work, and whether the mission is ready to merge, merged or published. The raw commands are gone from there, and `↓` reads on when it does not all fit
+- **tui**: Offer no function key: many keyboards keep them for the screen and the sound
+
+### Fixed
+
+- **tui**: Do nothing with a sentence typed after `↵`, or after a click, when the conversation could not open: its letters were read as commands. The bottom line says that the keys wait, until you pause
+- **tui**: Send whole and in order what you type while a conversation opens in a terminal of volee's own: what came before its program was ready could change on the way
+- **tui**: Open the address under a `ctrl`+click when the pointer moved a little, when Claude Code broke the address over several rows, and in a terminal that calls it a right click. When nothing opens, volee says why
+- **daemon**: List an agent that you linked to a mission in that mission, everywhere. It stayed under **No mission**
+- **live**: Say that a tmux pane is gone when it closes with its program. With tmux 3.8, volee said that the agent had left a pane that was still there
+
+### Known limits
+
+- The first letter of a text typed or dictated in one go is a key like any other while you read: volee cannot know yet that more follows. The rest does nothing.
+- What you typed in the very last moment before an agent went away may have reached a program that never read it. volee cannot tell, and says so.
+- A program that draws the whole screen and does not read the mouse has no history that volee could show: it says so.
+- An address broken over several rows opens at the first click only when the program names its target, as Claude Code does, and in tmux from its version 3.4.
+
 ## [0.26.0] - 2026-12-28
 
 Nothing waits for you in silence any more. An agent that ends its turn with "I wait for your go" is counted, shown in red and heard like one that asks a question, and a question no longer runs out while you sleep. An agent keeps its role when you clear its conversation or send it to the background. And Messages is a new screen: whole requests that you answer with one digit, and the story of what your agents wrote to one another.
@@ -1171,6 +1216,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.27.0]: https://github.com/volee-org/volee/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/volee-org/volee/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/volee-org/volee/compare/v0.24.3...v0.25.0
 [0.24.3]: https://github.com/volee-org/volee/compare/v0.24.2...v0.24.3

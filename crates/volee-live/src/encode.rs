@@ -13,6 +13,7 @@ pub(crate) fn bytes(input: &Input, mode: TermMode) -> Vec<u8> {
         Input::Key(key) => key_bytes(*key, mode),
         Input::Paste(text) => paste_bytes(text, mode),
         Input::Wheel { up, column, row } => wheel_bytes(*up, *column, *row, mode),
+        Input::Scroll { .. } | Input::Follow => Vec::new(),
     }
 }
 

@@ -6,29 +6,29 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃            ┏━ lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓             ┃
-│▸  ◆ lead-shop        ● │ ┃            ┃ ● working · 12 min                         ┃             ┃
-│                        │ ┃            ┃ shop                                       ┃             ┃
-│ ▾ MISSIONS ─────────── │ ┃            ┃ missions 3  workers 9                      ┃             ┃
-│   ◆ mission-billing  ○ │ ┃            ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━┛             ┃
-│   ◆ mission-mobile   ○ │ ┃ ┌─────────────────┬───────────────┴─────────────────┐                 ┃
-│   ◆ mission-search   ○ │ ┃ │ ╭─ mission-billing ────────────╮  ╭─ mission-mobile ─────────────╮  ┃
-│                        │ ┃ │ │ ○ idle · 9 min               │  │ ○ idle · 9 min               │  ┃
-│ ▾ ON THEIR OWN ─────── │ ┃ │ │ Coordinates billing          │  │ Coordinates mobile           │  ┃
-│   ○ nightly-deps     ○ │ ┃ │ │ ● invoices           working │  │ ● offline-cart       working │  ┃
-│   ○ try-ratatui      ○ │ ┃ │ │ ● receipts           working │  │ ● onboarding         working │  ┃
-│                        │ ┃ │ │ ✓ taxes             finished │  │ ✓ push-notices      finished │  ┃
-│                        │ ┃ │ ╰──────────────────────────────╯  ╰──────────────────────────────╯  ┃
-│                        │ ┃ └─────────────────┐                                                   ┃
-│                        │ ┃   ╭─ mission-search ─────────────╮                                    ┃
-│                        │ ┃   │ ○ idle · 9 min               │                                    ┃
-│                        │ ┃   │ Coordinates search           │                                    ┃
-│                        │ ┃   │ ● index              working │                                    ┃
-│                        │ ┃   │ ✓ results-page      finished │                                    ┃
-│                        │ ┃   │ ● typo-tolerance     working │                                    ┃
-│                        │ ┃   ╰──────────────────────────────╯                                    ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│ ▾ LEADS ────────────── │ ┃ ┏━ lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│▸  ◆ lead-shop        ● │ ┃ ┃ ● working · 12 min                                                ┃ ┃
+│                        │ ┃ ┃ missions 3  workers 9                                             ┃ ┃
+│ ▾ MISSIONS ─────────── │ ┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ◆ mission-billing  ○ │ ┃ ┌─────────────────────────────────┤                                   ┃
+│   ◆ mission-mobile   ○ │ ┃ │ ╭─ mission-billing ───────────────────────────────────────────────╮ ┃
+│   ◆ mission-search   ○ │ ┃ │ │ ○ idle · 9 min                                                  │ ┃
+│                        │ ┃ │ │ Coordinates billing                                             │ ┃
+│ ▾ ON THEIR OWN ─────── │ ┃ │ │ ● invoices                                              working │ ┃
+│   ○ nightly-deps     ○ │ ┃ │ │ ● receipts                                              working │ ┃
+│   ○ try-ratatui      ○ │ ┃ │ │ ✓ taxes                                                finished │ ┃
+│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
+│                        │ ┃ ├──────────────────────────────────┐                                  ┃
+│                        │ ┃ │ ╭─ mission-mobile ────────────────────────────────────────────────╮ ┃
+│                        │ ┃ │ │ ○ idle · 9 min                                                  │ ┃
+│                        │ ┃ │ │ Coordinates mobile                                              │ ┃
+│                        │ ┃ │ │ ● offline-cart                                          working │ ┃
+│                        │ ┃ │ │ ● onboarding                                            working │ ┃
+│                        │ ┃ │ │ ✓ push-notices                                         finished │ ┃
+│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
+│                        │ ┃ └──────────────────────────────────┐                                  ┃
+│                        │ ┃   ╭─ mission-search ────────────────────────────────────────────────╮ ┃
+│                        │ ┃   │ ○ idle · 9 min                                                  │ ┃
+│                        │ ┃   │ Coordinates search                                              │ ┃
+╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   lead-shop                           ↵ view   o open   / filter   ␣ menu   ? help   q quit

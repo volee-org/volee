@@ -75,10 +75,10 @@ chose. It never expires, and the badge says all along that somebody waits.
 | Key | Effect |
 | --- | --- |
 | `↑↓←→` or `hjkl` | `↑` goes to who leads, `↓` to who is led, `←` `→` along the branches; a click chooses a bird too |
-| `↵` | [Open the agent](interface.md#the-live-view); the back key returns to the tree |
+| `↵` | [Open its conversation](interface.md#the-live-view) in NORMAL, `i` in INSERT; closing it returns to the tree |
 | `m` | The [whole message](#what-they-say) of the bubble, or the last one of the bird |
 | `p`, `shift+enter` | Its pane, in your multiplexer |
-| `f2`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree |
+| `n`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree |
 | `f` | The feathers: swallow, pompon, nightingale |
 | `x` | What it is drawn with: chosen by volee, octants, half blocks, words |
 | `r` | [The film](#the-film) |
@@ -98,7 +98,7 @@ mouse that is only pushed aside brings nothing back.
 
 They never come over a window, a text you are writing, a question, or the view of an agent. A
 request that arrives while they are there does not close them: its bird calls you, the badge counts
-it, and `f2` opens it over them; they go with it. A window that opens by itself is shown.
+it, and `n` opens it over them; they go with it. A window that opens by itself is shown.
 
 `space u b` says after how long: 1, 5, 10 or 30 minutes, or never. The choice is kept in
 [`tui.json`](configuration.md#tuijson); `birds_after` in

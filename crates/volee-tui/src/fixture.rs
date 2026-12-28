@@ -627,3 +627,147 @@ pub(crate) fn missions() -> Snapshot {
         ..Snapshot::default()
     })
 }
+
+/// The mission `cart` under a lead, with a coordinator and `workers` agents of
+/// every kind there is to read: with a branch of its own, right on the branch of
+/// the mission, waiting, silent, linked by hand since a daemon of before.
+#[allow(clippy::too_many_lines)] // One agent of each kind.
+pub(crate) fn team(workers: usize, actions: bool) -> Snapshot {
+    use AgentState::{Idle, Working};
+    use volee_proto::ui::{OnMission, Sent, WaitsForPerson};
+    let mut card = mission(
+        "cart",
+        "Make the cart of 0.27.0 fast on a slow network. At most three workers.",
+        "shop-api",
+        true,
+        Vec::new(),
+    );
+    card.no_session = false;
+    if actions {
+        card.actions = vec![
+            done(
+                asked(1, "Read the products in one query", 50),
+                "cart-api",
+                50,
+                20,
+                "One query instead of 41.",
+            ),
+            asked(2, "Do the same for the page of the orders", 20),
+        ];
+    }
+    let mut above = agent(
+        "cart",
+        Place::Mission,
+        Some("lead"),
+        "shop-api",
+        "main",
+        Idle,
+        4,
+    );
+    above.mission = Some("cart".to_owned());
+    above.last_said = Some(
+        "The two halves work together. The page of the orders comes next, once cart-tests knows \
+         the currency."
+            .to_owned(),
+    );
+    let mut agents = vec![
+        agent("lead", Place::Lead, None, "shop", "main", Idle, 5),
+        above,
+    ];
+    let names = [
+        "cart-api",
+        "cart-web",
+        "cart-tests",
+        "cart-docs",
+        "cart-linked",
+        "cart-images",
+        "cart-taxes",
+        "cart-prices",
+    ];
+    for name in names.into_iter().take(workers) {
+        let branch = "mission/cart";
+        let mut worker = agent(
+            name,
+            Place::Worker,
+            Some("cart"),
+            "shop-api",
+            branch,
+            Idle,
+            12,
+        );
+        worker.mission = Some("cart".to_owned());
+        worker.launch = Some(format!("launch-{name}"));
+        worker.wrote = true;
+        worker.on_mission = Some(OnMission::Beside);
+        worker.base = Some(branch.to_owned());
+        worker.changes = Some(Changes::default());
+        match name {
+            "cart-api" => {
+                worker.state = Some(Working);
+                worker.doing = Some("Bash: cd $J/int; export PATH=/opt/bin:$PATH; make".to_owned());
+                worker.last_said = Some(
+                    "The cart reads its products in one query, which takes 12 ms instead of 480 \
+                     on the largest cart we have. The page of the orders still reads them one by \
+                     one."
+                        .to_owned(),
+                );
+                worker.delivered = Some(11);
+                worker.changes = Some(changes(3, 60, 4, 2));
+                worker.drones = vec![
+                    subagent("s1", "Explore", "reads the page of the orders", 2, None),
+                    subagent("s2", "Explore", "reads the cart", 9, Some(6)),
+                ];
+            }
+            "cart-web" => {
+                worker.state = Some(Working);
+                worker.doing = Some("SendMessage".to_owned());
+                worker.sent = vec![Sent {
+                    to: "cart-api".to_owned(),
+                    at: minutes(1),
+                }];
+                worker.on_mission = Some(OnMission::Shared);
+                worker.base = Some("main".to_owned());
+                worker.changes = Some(changes(90, 3_100, 400, 322));
+            }
+            "cart-tests" => {
+                worker.last_said = Some("The refunds are tested in euros only.".to_owned());
+                worker.waits_for_person = Some(WaitsForPerson {
+                    since: minutes(3),
+                    why: "Which currency do the refunds use?".to_owned(),
+                    declared: true,
+                });
+            }
+            "cart-linked" => {
+                worker.before_missions = true;
+                worker.role_source = Some(volee_proto::roles::RoleSource::Linked);
+                worker.on_mission = None;
+                worker.base = Some("main".to_owned());
+                worker.branch = Some("feat/linked".to_owned());
+                worker.changes = Some(changes(2, 20, 1, 1));
+            }
+            "cart-images" => worker.state = Some(Working),
+            _ => {}
+        }
+        if name == "cart-docs" {
+            described(
+                &mut worker,
+                "Writes the guide of the cart",
+                DescribedBy::Model,
+            );
+        } else {
+            described(
+                &mut worker,
+                &format!("Does its part: {name}"),
+                DescribedBy::Model,
+            );
+        }
+        agents.push(worker);
+    }
+    dressed(Snapshot {
+        agents,
+        missions: vec![card],
+        updated_at: Some(NOW),
+        looks_again: true,
+        ..Snapshot::default()
+    })
+}

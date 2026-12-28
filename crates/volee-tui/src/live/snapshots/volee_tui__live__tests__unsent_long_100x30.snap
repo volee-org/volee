@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/live/tests.rs
+expression: "screen(&mut app, columns, rows)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉╔═ ◌ left  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders ═════ last screen ══╗
+──║line 0 ─────────────────────────────────────────────────────────────────────────             ║───
+╭─║line 1 ─╔═ the agent left the pane ════════════════════════════════════════════════╗         ║━━┓
+│ ║line 2 ─║  The agent's process ended.                                              ║         ║  ┃
+│ ║line 3 ─║                                                                          ║         ║  ┃
+│ ║line 4 ─║  Not sent, select it to copy it:   26 lines above, 0 below   ↑ ↓         ║         ║  ┃
+│ ║line 5 ─║  one more line                                                           ║         ║  ┃
+│ ║line 6 ─║  one more line                                                           ║         ║  ┃
+│ ║line 7 ─║  one more line                                                           ║         ║  ┃
+│ ║line 8 ─║  one more line                                                           ║         ║  ┃
+│ ║line 9 ─║  one more line                                                           ║         ║  ┃
+│ ║line 10 ║  one more line                                                           ║         ║  ┃
+│ ║line 11 ║  one more line                                                           ║         ║  ┃
+│ ║line 12 ║  one more line                                                           ║         ║  ┃
+│ ║line 13 ║  one more line                                                           ║         ║  ┃
+│ ║line 14 ║  one more line                                                           ║         ║  ┃
+│ ║line 15 ║  one more line                                                           ║         ║  ┃
+│ ║line 16 ║  one more line                                                           ║         ║  ┃
+│ ║line 17 ║  one more line                                                           ║         ║  ┃
+│ ║line 18 ║  one more line                                                           ║         ║  ┃
+╰─║line 19 ║                                                                          ║         ║ ━┛
+╭─║line 20 ║                                                                          ║         ║ ─╮
+│ ║line 21 ║  What you typed just before it went may be lost too: volee cannot tell.  ║         ║  │
+│ ║line 22 ║  esc closes, and this text goes with it                                  ║         ║  │
+│ ║line 23 ╚══════════════════════════════════════════════════════════════════════════╝         ║  │
+│ ║                                                                                             ║  │
+│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  LEFT   nothing you type is sent                                esc closes, then ↵ opens it again

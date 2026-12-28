@@ -37,7 +37,10 @@ def drag(pane, start, end):
 
 
 def click(pane, at, times=1, modifier=0):
-    send(pane, (report(modifier, at) + report(modifier, at, up=True)) * times)
+    # As a finger does: presses a few milliseconds apart are a button that bounces.
+    for _ in range(times):
+        send(pane, report(modifier, at) + report(modifier, at, up=True))
+        time.sleep(0.08)
     time.sleep(0.4)
 
 
