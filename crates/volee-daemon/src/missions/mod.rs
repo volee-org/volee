@@ -31,7 +31,7 @@ pub(crate) use launched::{
 };
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
-pub(crate) use rights::{asker, may_lead};
+pub(crate) use rights::{asker, coordinators, led, linked_coordinator, may_lead};
 pub(crate) use under_way::{Launches, preparations, starts};
 pub(crate) use version::fix;
 

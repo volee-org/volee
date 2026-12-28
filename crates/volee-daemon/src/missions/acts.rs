@@ -477,7 +477,8 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
     }
 }
 
-/// Rewrites a mission, and returns it as it is now.
+/// Rewrites a mission, and returns it as it is now. `change` sees it, and it is
+/// returned, with who leads it now, which is not written.
 pub(super) fn rewritten(
     here: &Here,
     mission: &LaunchRecord,
@@ -485,8 +486,11 @@ pub(super) fn rewritten(
 ) -> Result<LaunchRecord, String> {
     let mut after = mission.clone();
     let written = here.store.rewrite(&mission.id, |record| {
+        let opened = (record.session_id.clone(), record.no_session);
+        (record.session_id, record.no_session) = (mission.session_id.clone(), mission.no_session);
         change(record);
         after = record.clone();
+        (record.session_id, record.no_session) = opened;
     })?;
     if written {
         Ok(after)

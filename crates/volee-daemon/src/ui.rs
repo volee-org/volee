@@ -894,6 +894,23 @@ pub(crate) async fn link_role(
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
     let (caller, now) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     crate::delegation::may_link(&now, &caller, &session).map_err(bad)?;
+    if let Role::Coordinator { mission, .. } = &params.role {
+        if caller == crate::delegation::Caller::Agent(session.clone()) {
+            return Err(bad(
+                "refused: an agent does not make itself the coordinator of a mission: the person, \
+                 or the lead above, links it"
+                    .to_owned(),
+            ));
+        }
+        let mut there = crate::missions::coordinators(agents, mission);
+        if let Some(first) = there.find(|a| a.session_id != session) {
+            let first = volee_proto::mission::display_name(first);
+            return Err(bad(format!(
+                "{first} coordinates the mission {mission} already: `volee link {first} alone` \
+                 takes that back, then link this one"
+            )));
+        }
+    }
     match &params.role {
         Role::Coordinator {
             lead: Some(lead), ..

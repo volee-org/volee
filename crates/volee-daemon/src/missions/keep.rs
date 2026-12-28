@@ -151,14 +151,17 @@ fn needs(
                 continue;
             }
             let own = to.is_none() || action.by.session == to;
-            if let Some(to) = to.filter(|_| !own && action.started_by.is_none()) {
+            if let Some(to) =
+                to.filter(|_| !own && action.started_by.is_none() && action.named.is_none())
+            {
                 if action.told_at.is_none() {
                     found.push((action.id, Need::Tell(to)));
                 }
                 continue;
             }
         }
-        if !mission.no_session && action.started_by.is_none() {
+        // One that was said to go to an agent goes there, though somebody coordinates since.
+        if !mission.no_session && action.started_by.is_none() && action.named.is_none() {
             continue;
         }
         if let Some(left) = next::left(snapshot, mission, action, launches) {

@@ -768,7 +768,7 @@ pub(crate) async fn tidied(shared: &Arc<Shared>, folder: PathBuf) -> Result<(), 
 }
 
 /// Whether the person, or a lead, linked `agent` to what it is.
-fn is_linked(agent: &UiAgent) -> bool {
+pub(crate) fn is_linked(agent: &UiAgent) -> bool {
     matches!(
         agent.role_source,
         Some(RoleSource::Linked | RoleSource::Proposed)
@@ -778,9 +778,13 @@ fn is_linked(agent: &UiAgent) -> bool {
 /// The open launches and, after them, that of each agent launched for something
 /// else and linked since as a worker of a mission: it counts as that worker,
 /// with the place its worktree has there. `snapshot` has the roles as they are
-/// recorded: what an agent says of itself links nothing.
+/// recorded: what an agent says of itself links nothing. Each mission is as it is led
+/// now ([`missions::led`]).
 pub(crate) fn with_links(launches: Vec<LaunchRecord>, snapshot: &Snapshot) -> Vec<LaunchRecord> {
     let mut all = launches;
+    for record in all.iter_mut().filter(|l| l.kind == Place::Mission) {
+        *record = missions::led(record, snapshot);
+    }
     let linked = snapshot
         .agents
         .iter()
