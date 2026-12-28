@@ -43,5 +43,5 @@ const Wheel = (() => {
     const way = goal - here, now1 = running && Math.sign(speedNow) === Math.sign(way) ? Math.abs(speedNow) : 0, fair = Math.abs(way) / LAST; cancelAnimationFrame(running);
     from = here; to = goal; put = scrollY; speed = Math.sign(way) * Math.min(Math.max(now1, 1.8 * fair), 3 * fair); start = now - 8; running = requestAnimationFrame(step);
   }
-  return { begin() { addEventListener('wheel', turn, { passive: false }); for (const what of ['pointerdown', 'keydown', 'touchstart', 'hashchange', 'popstate']) addEventListener(what, () => { if (running) stop(); }, { capture: true, passive: true }); }, get running() { return !!running; } };
+  return { begin() { addEventListener('wheel', turn, { passive: false }); for (const what of ['pointerdown', 'keydown', 'touchstart', 'hashchange', 'popstate']) addEventListener(what, () => { if (running) stop(); }, { capture: true, passive: true }); }, get running() { return !!running; }, /* where the last notch left the page */ get put() { return put; } };
 })();
