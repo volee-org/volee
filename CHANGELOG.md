@@ -22,7 +22,7 @@ Upgrading:
 
 - **tui**: See the birds in a great oak, its trunk always in the middle. A mission is one branch, on one side, tied with a ribbon of its color, and a lead sits at the top. In every terminal: with finer pixels where volee knows that it draws them, with half blocks everywhere else
 - **tui**: Find a bird where you left it. A mission keeps its side and its height when agents come and go, and the tree is the same when you open the birds again, after you quit volee or closed its terminal
-- **tui**: Read every name in the tree: the name of a mission is beside its ribbon, never on it, and no name is under another bird
+- **tui**: Read the names in the tree: that of a mission is beside its ribbon, never on it, and none is under another bird
 - **tui**: Find a mission you give another name at the same place, with its new name at once, in the film too
 - **tui**: See in its nest what an agent launched, its subagents and its commands, red for one that failed. Choose the bird, and a small panel says each one in words, and for how long it has run
 - **tui**: See that a mission was closed: its birds leave in a V, its branch goes back into the trunk and leaves a cut, which gets darker as others close. A new mission may grow from it
