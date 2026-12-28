@@ -85,8 +85,8 @@ travail est déjà là-bas.
 Votre ordinateur a redémarré, ou un terminal s'est fermé ? Le haut de l'écran dit combien d'agents vous
 pouvez reprendre. **Rien ne redémarre tout seul.**
 
-`A` ouvre la liste. `↵` reprend l'agent sélectionné. `a`, puis `y`, reprend tous ceux dont volee est
-sûr que vous ne les avez pas arrêtés vous-même. Chacun retrouve sa conversation et reste au repos
+`A` ouvre la liste. `↵` reprend l'agent sélectionné. `a`, puis `y`, reprend tous les agents,
+sauf ceux que vous avez peut-être arrêtés vous-même. Chacun retrouve sa conversation et reste au repos
 jusqu'à ce que vous lui écriviez.
 
 Un agent que vous avez arrêté vous-même avec `espace`, `a`, `k` n'est pas dans la liste.

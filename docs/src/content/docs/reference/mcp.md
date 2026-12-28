@@ -58,7 +58,8 @@ An agent has three subjects open at most.
 ## Answer it
 
 Its question comes in Messages with the others, and [you answer it the same
-way](../guides/answer-an-agent.md). It waits as long as you want.
+way](../guides/answer-an-agent.md). It waits as long as you want: the limit
+of a day is only for the questions of Claude Code.
 
 **Nothing wakes the agent when you answer.** It reads your answer when it calls `read_answers`. volee
 asks it to do so when it starts a task, after a question, and before it ends.

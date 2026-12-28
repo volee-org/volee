@@ -70,7 +70,7 @@ agent](give-work.md)
 court compte rendu.
 
 **Faut-il lancer chaque étape ?** Non, pas celles que vous avez demandées. Écrivez-les toutes dans votre
-première phrase, ou ajoutez-en une plus tard : le worker les prend une par une. En revanche, une étape
+première demande, ou ajoutez-en une plus tard : le worker les prend une par une. En revanche, une étape
 qu'il *propose* attend votre choix.
 
 **Ce qu'il ne fait pas.** Il ne peut pas fusionner : volee le lui refuse. C'est vous qui lisez son
