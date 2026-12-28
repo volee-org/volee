@@ -1,0 +1,11 @@
+---
+// Above a page that is only in English, one line for who reads the site in French.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { englishOnly, pageIn } from '../../site/pages.mjs';
+const alone = englishOnly(Astro.locals.starlightRoute.id);
+---
+<Default />
+{alone && <p class="in-english not-content" lang="fr" data-reader="fr" data-pagefind-ignore hidden>Cette page est en anglais seulement. <a href={pageIn('fr', 'start/what-volee-is')}>Revenir à la documentation en français</a></p>}
+<style>
+  .in-english { margin-top: 1rem; padding: .625rem .75rem; background: var(--raise); font-size: .9375rem; }
+</style>

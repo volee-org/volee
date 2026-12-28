@@ -59,6 +59,13 @@ export const PAGES = GROUPS.flatMap(([, , pages]) => pages.map(([slug]) => slug)
 
 /** Turns to `true` once every page of the menu is written: a missing one then stops the build. */
 export const COMPLETE = true;
+/** Turns to `true` once every page a user of volee reads is also in French: a page without its
+    twin then stops the build. Until then, the French side shows the English one, with a notice. */
+export const TRANSLATED = false;
+/** How volee is built and how to take part: one page each, in English, for both sides. */
+export const englishOnly = (slug) => KEPT.includes(slug.split('/')[0]) || ['project/roadmap', 'project/contributing'].includes(slug);
+/** The address of a page, for a reader of that language. */
+export const pageIn = (lang, slug) => `${BASE}${lang === 'fr' && !englishOnly(slug) ? 'fr/' : ''}${slug}${slug && '/'}`;
 export const written = (slug) => existsSync(`${DOCS}${slug}.md`) || existsSync(`${DOCS}${slug}.mdx`);
 
 /** The first line `# Title` of a page that has no header of its own. */
@@ -70,6 +77,8 @@ const decisions = () => readdirSync(SRC + 'adr').filter((f) => /^\d{4}-/.test(f)
 export function sidebar() {
   const missing = PAGES.filter((slug) => !written(slug));
   if (missing.length && COMPLETE) throw new Error(`Pages of the menu that do not exist: ${missing.join(', ')}`);
+  const alone = PAGES.filter((slug) => !englishOnly(slug) && written(slug) && !written(`fr/${slug}`));
+  if (alone.length) { const said = `Pages without their French twin: ${alone.join(', ')}`; if (TRANSLATED) throw new Error(said); console.warn(said); }
   return [
     ...GROUPS.map(([label, fr, pages]) => ({ label, translations: { fr }, items: pages.filter(([slug]) => written(slug)).map(link) })).filter((g) => g.items.length),
     {

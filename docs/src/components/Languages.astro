@@ -1,13 +1,17 @@
 ---
-// The same page in the other language: two links, which also work without JavaScript.
+// The same page in the other language: two links, which also work without JavaScript. A page
+// that is only in English says so instead.
 import { inLang, langOf } from './lang.mjs';
 const now = langOf(Astro.url), names = { en: 'English', fr: 'Français' };
 ---
 <div class="lang" role="group" aria-label={now === 'fr' ? 'Langue' : 'Language'} data-testid="language">
-  {Object.entries(names).map(([lang, name]) => <a href={inLang(Astro.url, lang)} hreflang={lang} lang={lang} aria-label={`${lang.toUpperCase()}, ${name}`} aria-current={lang === now ? 'true' : undefined}>{lang.toUpperCase()}</a>)}
+  {Object.entries(names).map(([lang, name]) => !inLang(Astro.url, lang) ? <span class="none" lang="fr" title="Cette page est en anglais seulement">{lang.toUpperCase()}<span class="unseen"> : cette page est en anglais seulement</span></span> : <a href={inLang(Astro.url, lang)} hreflang={lang} lang={lang} aria-label={`${lang.toUpperCase()}, ${name}`} aria-current={lang === now ? 'true' : undefined}>{lang.toUpperCase()}</a>)}
 </div>
+<script>import './language.js';</script>
 <style is:global>
   .lang { display: flex; }
+  .lang .none { min-width: 2.25rem; height: 2.25rem; display: grid; place-items: center; color: var(--soft); font-weight: 650; font-size: .875rem; text-decoration: line-through; cursor: help; }
+  .lang .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .lang a { min-width: 2.25rem; height: 2.25rem; display: grid; place-items: center; color: var(--soft); font-weight: 650; font-size: .875rem; text-decoration: none; }
   .lang a:hover { color: var(--ink); text-decoration: underline; } .lang [aria-current] { color: var(--ink); box-shadow: inset 0 -2px var(--main); }
   @media (max-width: 699px) { .lang a { min-width: 2.5rem; height: 2.75rem; } }
