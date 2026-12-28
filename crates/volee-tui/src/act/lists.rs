@@ -360,6 +360,10 @@ impl App {
         if matches!(self.act.mode, Mode::Find { .. }) {
             return "↵ keep   ↑↓ choose   ctrl+u all of them   esc as it was".to_owned();
         }
+        if self.act.mode != Mode::None {
+            // The window over it has the keys, and says its own.
+            return String::new();
+        }
         let mut keys: Vec<&str> = Vec::new();
         keys.extend(Some(first).filter(|first| !first.is_empty()));
         let many = self.list_len();
@@ -444,12 +448,12 @@ pub(super) fn draw(
     }
     // Headings are no lines of the list: only what can be chosen is counted.
     let count = |lines: &[Row]| lines.iter().filter(|(_, row)| row.is_some()).count();
-    let last = (from + visible).min(lines.len());
+    let until = (from + visible).min(lines.len());
     app.head(
         buffer,
         room,
         said,
-        (count(&lines[..from]), count(&lines[last..])),
+        (count(&lines[..from]), count(&lines[until..])),
     );
     if lines.is_empty() {
         let word = app.list_word().trim();
@@ -468,13 +472,10 @@ pub(super) fn draw(
         );
         return;
     }
-    for (y, ((text, style), row)) in (list.y..list.bottom()).zip(&lines[from..last]) {
+    for (y, ((text, style), row)) in (list.y..list.bottom()).zip(&lines[from..until]) {
         let chosen = row.is_some() && *row == Some(at);
-        if chosen {
-            put(buffer, list.x, y, 1, "▸", bold(theme::LAVENDER));
-        }
-        // A heading starts where the cursor is.
-        let x = list.x + if row.is_some() { 2 } else { 0 };
+        // The first two columns are for the cursor.
+        let x = list.x + 2;
         let width = list.right().saturating_sub(x);
         let style = if chosen {
             bold(theme::LAVENDER)
@@ -482,6 +483,12 @@ pub(super) fn draw(
             *style
         };
         put(buffer, x, y, width, text, style);
+        if chosen {
+            // Right before the words, however far in they start.
+            let before = text.len() - text.trim_start_matches(' ').len();
+            let before = u16::try_from(before).unwrap_or(0);
+            put(buffer, list.x + before, y, 1, "▸", bold(theme::LAVENDER));
+        }
         if let Some(row) = row {
             let line = Rect::new(list.x, y, list.width, 1);
             app.presses.push((line, Press::Row(*row)));

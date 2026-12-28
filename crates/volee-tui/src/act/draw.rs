@@ -264,14 +264,13 @@ fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
     match app.act.mode.clone() {
-        // The words are written in the request itself.
-        Mode::None | Mode::Work(_) | Mode::Next(_) | Mode::Words(_) => {}
+        // The words are written in the request itself, or on the first line of
+        // the list they filter.
+        Mode::None | Mode::Work(_) | Mode::Next(_) | Mode::Words(_) | Mode::Find { .. } => {}
         Mode::Ask(ask) => crate::missions::window::draw_ask(app, buffer, area, &ask),
         Mode::Release(mission) => {
             crate::missions::window::draw_release(app, buffer, area, &mission);
         }
-        // The word is on the first line of the list.
-        Mode::Find { .. } => {}
         Mode::Entry(super::lists::Entry::Done(id)) => {
             super::journal::entry(app, buffer, area, id);
         }

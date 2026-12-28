@@ -11,9 +11,9 @@ expression: shown
 │ ▾ MISSIONS ─────────────────── │┃                                                           │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                             ┃
 │   ◆ auth-refactor            ● │┃                                                           │ shop                                     │                                                             ┃
 │   ◆ checkout        ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
-│                     ║  WORKTREES                                                                                                                                               ║                     ┃
-│ ▾ ON THEIR OWN ─────║                                                                                                                                                          ║                     ┃
-│   ● nightly-deps    ║    reading the worktrees…                                                                                                                                ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│ ▾ ON THEIR OWN ─────║    reading the worktrees…                                                                                                                                ║                     ┃
+│   ● nightly-deps    ║                                                                                                                                                          ║                     ┃
 │   ◉ try-ratatui     ║                                                                                                                                                          ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃

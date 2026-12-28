@@ -643,6 +643,6 @@ fn line(app: &App, row: &WorktreeRow, width: u16) -> Line {
         _ if app.act.disk.trees.is_empty() => String::new(),
         said => format!("{:>4} ", said.unwrap_or_default()),
     };
-    let line = format!("{branch} {weight}{:<12} {}", state(row), honest(&said));
+    let line = format!("  {branch} {weight}{:<12} {}", state(row), honest(&said));
     (line, fg(color))
 }

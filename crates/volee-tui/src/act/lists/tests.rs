@@ -391,15 +391,26 @@ fn no_key_of_the_border_has_two_meanings_and_each_one_acts() {
 }
 
 #[test]
+fn a_list_under_another_window_offers_no_key() {
+    for drawer in BOTH {
+        let mut app = on(drawer);
+        press(&mut app, KeyCode::Enter);
+        assert!(matches!(app.act.mode, Mode::Entry(_)), "{drawer:?}");
+        let shown = screen(&mut app, 80, 24);
+        assert_eq!(border(&shown), Vec::<String>::new(), "{shown}");
+    }
+}
+
+#[test]
 fn a_click_chooses_a_line_and_a_second_one_opens_it() {
     for drawer in BOTH {
         let mut app = on(drawer);
         screen(&mut app, 120, 40);
-        let rows = app.presses.iter().filter_map(|(area, press)| match press {
+        let mut rows = app.presses.iter().filter_map(|(area, press)| match press {
             Press::Row(2) => Some(*area),
             _ => None,
         });
-        let row = rows.last().unwrap();
+        let row = rows.next_back().unwrap();
         let click = |app: &mut App| {
             app.mouse(MouseEvent {
                 kind: MouseEventKind::Down(MouseButton::Left),

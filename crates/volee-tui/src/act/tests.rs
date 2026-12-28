@@ -605,7 +605,8 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     assert!(words.contains("lab/ (3 files, 6.1 KB)") && words.contains("press c again"));
     key(&mut app, KeyCode::Esc);
     app.act.worktrees.rows.pop();
-    keys(&mut app, "kc");
+    // The one that took its place is under the cursor.
+    keys(&mut app, "c");
     insta::assert_snapshot!("tidy_100x30", screen(&mut app));
     assert_eq!(
         yes(&mut app),

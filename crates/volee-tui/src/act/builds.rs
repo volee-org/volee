@@ -220,11 +220,13 @@ pub(super) fn ask(app: &mut App, buffer: &mut Buffer, area: Rect, these: &[Heavy
         these => format!("{} worktrees no agent is in", these.len()),
     };
     let what = format!(
-        "{many} build folder{} of {of}: at most {}. The code, the commits and the branches stay.",
+        "{many} build folder{} of {of}: at most {}.",
         if many == 1 { "" } else { "s" },
         human(all)
     );
     wrapped(&mut lines, &what, width, fg(theme::TEXT));
+    let stays = "The code, the commits and the branches stay.";
+    wrapped(&mut lines, stays, width, fg(theme::TEXT));
     let said = "Each folder goes whole, with anything else that was put in it. The next build \
                 there starts from nothing; packages are installed again.";
     wrapped(&mut lines, said, width, fg(theme::DIM));

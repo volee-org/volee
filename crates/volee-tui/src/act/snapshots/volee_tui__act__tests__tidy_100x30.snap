@@ -5,11 +5,11 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
-║  WORKTREES · 1 can go                                                                            ║
-║   ▾ no agent any more                                                                            ║
-║     shop                                                                                         ║
-║     busy                                  uncommitted changes                                    ║
-║   ▸ done                                  can go: merged into main                               ║
+║  2 worktrees · 1 can go                                                                          ║
+║    ▾ no agent any more                                                                           ║
+║      shop                                                                                        ║
+║      busy                                              uncommitted changes                       ║
+║    ▸ done                                              can go: merged into main                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
@@ -26,9 +26,9 @@ expression: screen(&mut app)
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
-║                                                                                                  ║
-║                                                                                                  ║
-║    /w/shop-done                                                                                  ║
-║    c remove   p prepare   C remove the one that can go                                           ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  /w/shop-done                                                                                    ║
+║  against main                                                                                    ║
+║  can go: merged into main                                                                        ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
  CONFIRM   y yes   esc no

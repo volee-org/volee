@@ -1,5 +1,7 @@
 //! The Journal: what was done, newest first, and by whom.
 
+use std::fmt::Write as _;
+
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_proto::act::JournalLine;
@@ -91,10 +93,15 @@ pub(super) fn view(app: &mut App, buffer: &mut Buffer, room: Rect) {
                 column(&entry.kind, 8)
             );
             if room.width >= WIDE {
-                line += &format!("{} {} ", column(by(entry), 5), column(repo(entry), 14));
+                let _ = write!(
+                    line,
+                    "{} {} ",
+                    column(by(entry), 5),
+                    column(repo(entry), 14)
+                );
             }
             let branch = if room.width >= WIDE { 26 } else { 18 };
-            line += &format!("{} ", column(&honest(&entry.branch), branch));
+            let _ = write!(line, "{} ", column(&honest(&entry.branch), branch));
             line += &honest(&entry.message).replace('\n', " ");
             let color = if entry.ok { theme::TEXT } else { theme::RED };
             ((line, fg(color)), Some(row))

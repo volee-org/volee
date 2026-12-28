@@ -5,12 +5,12 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
-║  WORKTREES · 3 can go                                                                            ║
-║   ▾ no agent any more                                                                            ║
-║     shop                                                                                         ║
-║     first                                 can go: merged into main                               ║
-║   ▸ done                                  working…                                               ║
-║     next                                  can go: merged into main                               ║
+║  working… removing the worktree                                                                  ║
+║    ▾ no agent any more                                                                           ║
+║      shop                                                                                        ║
+║      first                                             can go: merged into main                  ║
+║    ▸ done                                              working…                                  ║
+║      next                                              can go: merged into main                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
@@ -26,9 +26,9 @@ expression: screen(&mut app)
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
-║                                                                                                  ║
-║                                                                                                  ║
-║    /w/shop-done                                                                                  ║
-║    working… removing the worktree                                                                ║
-╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  /w/shop-done                                                                                    ║
+║  against main                                                                                    ║
+║  working…                                                                                        ║
+╚═ ↵ all of it   p prepare   / filter   j k choose   g G ends ═════════════════════════════════════╝
  WORKTREES   esc back to the tree  │ M Messages 2  J Journal  │ ? keys
