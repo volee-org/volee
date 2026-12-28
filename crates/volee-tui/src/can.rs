@@ -875,11 +875,10 @@ mod tests {
         everywhere(|app, place| {
             for (key, words, what) in SHOWN {
                 let mut app = app.clone();
-                // A list of worktrees has its own `d`, `e` and `f`.
+                // A list of worktrees has its own `d` and `e`.
                 let what = match key {
                     'd' if app.drawn(Drawer::Worktrees) => &Do::RowDiff,
                     'e' if app.drawn(Drawer::Worktrees) => &Do::RowEdit,
-                    'f' if app.drawn(Drawer::Worktrees) => &Do::RowClean,
                     // On a permission, `r` denies it with a reason.
                     'r' if app.can_press(Do::Deny).is_ok() => &Do::Deny,
                     _ => what,

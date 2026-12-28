@@ -116,6 +116,8 @@ pub(crate) enum Press {
     Line(usize),
     /// The request of this agent, in Messages.
     Request(String),
+    /// A row of the Journal or of Worktrees.
+    Row(usize),
     /// Closes the drawer.
     Close,
     /// Nothing: what is there takes the click from what is under it.
@@ -181,6 +183,7 @@ impl App {
         if self.drawers.open.take().is_none() {
             return;
         }
+        self.leave_find();
         let under = std::mem::take(&mut self.drawers.under);
         self.selected = under.selected;
         self.zone = under.zone;
@@ -344,6 +347,10 @@ impl App {
                 None
             }
             Press::Request(session) => self.go_to(session),
+            Press::Row(row) => {
+                self.list_click(row);
+                None
+            }
             Press::Close => {
                 self.close_drawer();
                 None

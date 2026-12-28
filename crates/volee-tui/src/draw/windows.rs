@@ -522,7 +522,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  f F  p       Worktrees: free its builds, all; its setup",
+            "  z Z  p       Worktrees: free its builds, all; its setup",
             text,
         ),
     ]

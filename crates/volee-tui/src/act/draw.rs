@@ -1005,9 +1005,8 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
     let width = crate::drawer::place(area).width.saturating_sub(6);
     let keys = match drawer {
         Drawer::Messages => app.message_keys(width).unwrap_or_default(),
-        // The worktrees say theirs under the list.
-        Drawer::Journal => "↑↓ choose".to_owned(),
-        Drawer::Worktrees => String::new(),
+        Drawer::Journal => app.journal_keys(),
+        Drawer::Worktrees => app.tree_keys(),
     };
     let mut presses = std::mem::take(&mut app.presses);
     let room = crate::drawer::frame(buffer, area, drawer, &keys, &mut presses);
@@ -1027,7 +1026,7 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
                 crate::messages::for_you::draw(app, buffer, under);
             }
         }
-        Drawer::Journal => journal(app, buffer, room),
+        Drawer::Journal => super::journal::view(app, buffer, room),
         Drawer::Worktrees => super::trees::view(app, buffer, room),
     }
 }
@@ -1258,71 +1257,6 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
     }
 }
 
-fn journal(app: &App, buffer: &mut Buffer, inside: Rect) {
-    if inside.height < 5 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    let entries = &app.act.journal;
-    if entries.is_empty() {
-        put(
-            buffer,
-            inside.x + 2,
-            inside.y + 1,
-            width,
-            "Nothing was done yet.",
-            fg(theme::DIM),
-        );
-        return;
-    }
-    // The last three lines say the whole of the selected entry.
-    let visible = usize::from(inside.height - 4);
-    let cursor = app.act.cursor.min(entries.len() - 1);
-    let skip = (cursor + 1).saturating_sub(visible);
-    for (row, entry) in entries.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(row).unwrap_or(0);
-        let selected = skip + row == cursor;
-        let repo = entry.repo.rsplit('/').next().unwrap_or_default();
-        // Who did it: volee by itself, or the person.
-        let by = match (entry.automatic, entry.kind.as_str()) {
-            // A mission an agent closed because the person asked it to.
-            (true, "close") => "agent",
-            // A question the lead answered for the person (ADR 0031), and
-            // what it did as the person asked it (ADR 0036).
-            (true, "answer" | "tidy" | "aside") => "lead",
-            (true, "merge") if entry.message.contains("by agent ") => "lead",
-            (true, _) => "auto",
-            (false, _) => "you",
-        };
-        let line = format!(
-            "{} {:<7} {:<8.8} {by:<5} {repo:<12.12} {:<18.18} {}",
-            if entry.ok { "✓" } else { "✗" },
-            age(app.now - entry.at),
-            entry.kind,
-            entry.branch,
-            honest(&entry.message).replace('\n', " ")
-        );
-        let style = match (selected, entry.ok) {
-            (true, _) => bold(theme::LAVENDER),
-            (false, true) => fg(theme::TEXT),
-            (false, false) => fg(theme::RED),
-        };
-        if selected {
-            put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
-        }
-        put(buffer, inside.x + 2, y, width, &line, style);
-    }
-    let mut whole = Vec::new();
-    wrapped(
-        &mut whole,
-        &entries[cursor].message,
-        usize::from(width),
-        fg(theme::DIM),
-    );
-    let under = Rect::new(inside.x, inside.bottom() - 3, inside.width, 3);
-    write_from(buffer, under, &whole, 0, 3);
-}
-
 /// The mode, its color and its keys for the status line.
 pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
     let typing = app.act.form.as_ref().is_some_and(|f| f.typing.is_some());
@@ -1343,6 +1277,8 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Ask(_) => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
+        Mode::Find { .. } => ("FILTER", theme::YELLOW.into(), "↵ keep   esc as it was"),
+        Mode::Entry(_) => ("READ", theme::LAVENDER.into(), "esc back"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
         Mode::CloseOver {
