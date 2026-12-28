@@ -28,7 +28,7 @@ import lanes
 import ours
 import run as R
 import nomux as N
-from lead_answers import rung_for
+from lead_answers import calling, rung_for
 
 FAKE = "fake-selftest-token-0123456789abcdef"
 results = []
@@ -300,6 +300,22 @@ def check_rung():
     check("the next one, with nobody new, is", rung_for(w, [[w, boss], [w, boss]]) == [[w, boss]])
     check("so is the first, alone or beside one that waits already",
           rung_for(w, [[w]]) == [[w]] and rung_for(w, [[boss], [boss, w]]) == [[boss, w]])
+
+    def ls(*states):
+        """What `volee ls` prints of `w` and the others, each with its state."""
+        return "NAME  ROLE  MISSION  STATE  REPOSITORY  BRANCH\n" + "".join(
+            "{}  worker  m  {}  beta  main\n".format(name, said) for name, said in states)
+    asks = (w, "question")
+    for said in ("question", "permission", "waits for you", "seems to wait", "question 3 min",
+                 "idle, would like your opinion"):
+        check("a sound made for one that is listed as `{}` is not for the one that waits".format(said),
+              rung_for(w, [calling(ls(asks, (boss, said)))]) == [], calling(ls(asks, (boss, said))))
+    for said in ("idle", "working", "finished", "1 waits", "2 wait", "ended"):
+        check("one listed as `{}` made no sound: it was for the one that asks".format(said),
+              rung_for(w, [calling(ls(asks, (boss, said)))]) == [[w]], calling(ls(asks, (boss, said))))
+    waits = ls(asks, (boss, "seems to wait"))
+    check("the sound after it is for the one that asks", rung_for(w, [calling(waits)] * 2)
+          == [[w, boss]], calling(waits))
 
 
 def check_signals():
