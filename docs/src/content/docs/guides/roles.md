@@ -12,18 +12,20 @@ Find your situation:
 | Your situation | What to take |
 | --- | --- |
 | One thing to do, and you follow it yourself | [One agent](#one-task-just-talk-to-an-agent), with no role |
-| Several things to do, which have nothing to do with each other | [One worker for each](#several-unrelated-tasks-one-worker-each) |
-| So much going on that you no longer want to start and follow agents yourself | [A lead](#you-no-longer-want-to-follow-it-all-a-lead) |
-| One goal, too big for one agent, or that touches several projects | [A coordinator](#one-big-goal-a-coordinator) |
+| Several things to do, which have nothing to do with each other | [One worker for each](#work-you-hand-out-a-worker) |
+| One long job, one step after the other | [One worker](#work-you-hand-out-a-worker) |
+| Several goals, for days, that you no longer want to follow one by one | [A lead](#you-no-longer-want-to-follow-it-all-a-lead) |
+| One goal, whose parts can move forward at the same time | [A coordinator](#one-big-goal-a-coordinator) |
 
-<!-- PICTURE: roles, the only drawing of the page. Four small drawings side by side, one for each
-line of the table, in the same order (two by two on a narrow screen). "You" is a round shape, an
+<!-- PICTURE: roles, the only drawing of the page. Four small drawings side by side, in the
+order of the page (two by two on a narrow screen). The line "one long job" of the table has none: it
+is a single worker. "You" is a round shape, an
 agent is a box, an arrow means "gives work to". Few words, large.
 1. "One task": you, one arrow, one box "agent".
 2. "Several unrelated tasks": you, three arrows, three boxes "worker", each with its task under it:
    "fix the menu", "update the packages", "correct the guide". Nothing links the boxes.
-3. "You stop following": you, one arrow, one box "lead"; from it, three arrows to the same three
-   boxes "worker". You have one arrow only.
+3. "You stop following": you, one arrow, one box "lead"; from it, three arrows to three boxes
+   "worker": "refunds", "search", "new packages". You have one arrow only.
 4. "One big goal": you, one arrow, one box "coordinator"; from it, two arrows to two boxes "worker",
    "in the site" and "in the API"; a thin line links these two. A frame named "mission: refunds"
    surrounds the coordinator and the workers.
@@ -32,7 +34,17 @@ tasks, you start one worker for each. With a lead, you talk to it only, and it s
 With one big goal, a coordinator splits it between workers, inside one mission." -->
 
 You can start with nothing and take a role later. Whatever the role, you can open any agent and talk
-to it. Each one uses your quota.
+to it.
+
+Four things to know before you choose:
+
+- **Each agent uses your quota**, the amount of work your subscription allows. Several
+  at work use it up sooner than one.
+- **To merge** is to bring finished work into the main branch of your project. Until then,
+  that branch has not changed.
+- **"volee refuses"** means that volee does not do it for that agent, whatever it asks.
+- **"It is told not to"** means an instruction that the agent reads. volee does not check that it
+  follows it.
 
 The keys on this page are pressed in volee, one after the other. A window opens: write your
 sentence on the line `what`, then press `↵`.
@@ -41,10 +53,10 @@ sentence on the line `what`, then press `↵`.
 
 **Take it when** you have one thing to do and you want to be there while it is done.
 
-**What it does.** What you ask it, in your project, in front of you.
+**How to start it.** Open your agent in a terminal, as usual. volee finds it.
 
-**What it does not do.** It gets no copy of your project: it works in the folder you opened it in,
-as you do.
+**What it does.** What you ask it, in your project, in front of you. It gets no copy of your project:
+it works in the folder you opened it in, as you do.
 
 **What you write to it.** What you would write today:
 
@@ -53,64 +65,65 @@ as you do.
 **What you see.** Its name in volee, under *ON THEIR OWN*. It turns red, with `◉`, when it waits for
 you.
 
-**How to start it.** Open your agent in a terminal, as usual. volee finds it.
-
-## Several unrelated tasks: one worker each
+## Work you hand out: a worker
 
 Three agents in the same folder overwrite each other's files. A **worker** has a copy of the project
-to itself, so three workers can work at the same time.
+to itself, so three workers can work at the same time, and your own folder stays free.
 
-**Take it when** you can say each task in a few sentences, and none waits for another. One worker is
-also right for a single task, when you want to keep your own folder free. A worker works in one
-project only.
+**Take it when** you can say the task in a few sentences. For several tasks that do not wait for one
+another, take one worker each. For one long job, take a single worker, which does the steps in turn.
+A worker works in one project only.
+
+**How to start it.** `space`, `a`, `w`, once for each worker. [Give work to an agent](give-work.md)
 
 **What it does.** It writes the code in its copy, runs the tests, commits, and stops with a short
-report. It goes on when you give it the next step.
+report.
 
-**What it does not do.** It cannot merge: volee refuses it. You read its work, and you merge it. It
-is told not to push, and volee does not check that. Nor does anything stop it from starting another
-agent.
+**Do you have to start each step?** Not those you asked for. Write them all in your first sentence, or
+add one later: the worker takes each in turn. A step that the worker *proposes* waits for your
+choice.
 
-**What you write to it.** One task, and what you want to see at the end:
+**What it does not do.** volee refuses to merge for it: you read its work, and you merge it. It is
+told not to push.
 
-> The order total leaves out refunded lines. Fix it, with a test that shows it.
+**What you write to it.** What to do, and what you want to see at the end:
+
+> The order total leaves out refunded lines. Fix it, with a test that shows it. Then do the same for
+> the invoice.
 
 **What you see.** Its name under *MISSIONS*: in volee, any work you hand out is a **mission**, even
 with a single agent. A green `✓` says that there is something to read.
-
-**How to start it.** `space`, `a`, `w`, once for each task. [Give work to an agent](give-work.md)
 
 ## You no longer want to follow it all: a lead
 
 With five workers, you spend your day starting them, reading them, and telling each one what comes
 next. A **lead** does that for you. You talk to it, and only to it if you like.
 
-**Take it when** you have several goals at once, or work that lasts for days. One lead is enough for
-all your projects.
+**Take it when** you have several goals at once, and they last for days. For three small tasks to do
+today, three workers are enough. One lead is enough for all your projects.
+
+**How to start it.** `space`, `a`, `l`. [Work with a lead](work-with-a-lead.md)
+
+**Your agents are already at work?** Select one, press `L` (`shift` and `l`), choose its place under the
+lead, then `↵`. It goes on where it is.
 
 **What it does.** It starts the workers, and tells you where things are. volee tells it when one of
 them stops, and wakes it if it rests. For a big goal, it starts a coordinator by itself.
 
-**It can also take over the agents you already have.** You put them [under
-it](work-with-a-lead.md#put-your-own-sessions-under-it), and they go on where they are.
+**What it does not do.** volee refuses to take a **permission** from it, which is the answer to an agent
+that asks to run a command: you answer. volee also refuses to let it answer a question for you, unless
+you [turn that on](work-with-a-lead.md#let-it-answer-questions-for-you), and to merge for it when the
+last tests failed. It is told not to write code, and to merge or close only when you ask.
 
-**What it does not do.**
+**What you write to it.** Everything you want, as it comes:
 
-- It does not allow a command for you: volee refuses it. Nor does it answer a question for you, unless
-  you [turn that on](work-with-a-lead.md#let-it-answer-questions-for-you).
-- It is told not to code, and to merge only when you ask. **volee does not check either.** It starts
-  the lead without its editing tools, but the lead keeps the terminal, and a command can write a
-  file. What volee does refuse is a merge when the last tests failed.
+> This week: customers can ask for a refund, the search answers faster, and the site moves to the new
+> version of its packages. Start with the refunds. Tell me each time there is something to read.
 
-**What you write to it.** Everything you want, in one go:
-
-> The menu is broken on a phone, the packages are out of date, and three links are dead in the
-> guide. Have it all done, and tell me when I can read it.
+On Wednesday, you add a goal in the same conversation. The lead knows the others.
 
 **What you see.** In the middle of the screen, the lead at the top, and under it all the agents it
 started. You ask, and it reports, in its conversation.
-
-**How to start it.** `space`, `a`, `l`. [Work with a lead](work-with-a-lead.md)
 
 ## One big goal: a coordinator
 
@@ -121,16 +134,16 @@ agents can write them at the same time. Somebody has to settle that, and see it 
 That is the **coordinator**: the agent in charge of one mission.
 
 **Take it when** it is *one* goal, and its parts can move forward together, in one project or
-several. If each part has to wait for the one before, in a single project, one worker does them in
-turn, and it is simpler.
+several. If each part has to wait for the one before, take one worker.
+
+**How to start it.** `space`, `a`, `m`, then tick the projects. If you have a lead, tell the lead
+instead. [Run a mission](run-a-mission.md)
 
 **What it does.** It makes the parts, starts a worker for each, checks what they deliver, and decides
 when two of them want the same file. The workers bring their work together in one change for each
 project.
 
-**What it does not do.** It cannot merge, nor close its mission, which means putting it away once it
-is over: volee refuses both. You do that, or your lead when you ask it to. Like a lead, it is told
-not to code, it keeps the terminal, and volee does not check.
+**What it does not do.** volee refuses to merge for it, and to close its mission for it. You do both, or your lead when you ask it to. Like a lead, it is told not to write code.
 
 **What you write to it.** The goal, not the parts:
 
@@ -140,8 +153,16 @@ not to code, it keeps the terminal, and volee does not check.
 **What you see.** The mission, and its workers side by side under it. At the end, one change to read
 for each project, however many workers there were.
 
-**How to start it.** `space`, `a`, `m`, then tick the projects. If you have a lead, tell the lead
-instead. [Run a mission](run-a-mission.md)
+## At the end of a mission
+
+It is the same with a worker, a lead or a coordinator:
+
+1. **Read.** `M` (`shift` and `m`) opens Messages: finished work is under **TO READ**.
+2. **Merge.** In the open work, `m`, then `y`. [Read and merge its work](read-and-merge.md)
+3. **Close.** Select the mission, then `space`, `a`, `c`. Closing stops its agents and puts away the
+   copies whose work is merged. [Tidy up](tidy-up.md#close-a-mission)
+
+With a lead, you can ask it for the last two: "merge the refunds, then close the mission".
 
 ## Lead or coordinator?
 
@@ -153,8 +174,6 @@ The two hand out work. The difference is what they look after:
 | Ends | When you end it | With its mission |
 | How many | One is enough | One for each big goal |
 | Reports to | You | The lead that started it, or you |
-
-They go together: you talk to a lead, which starts a coordinator when a goal is big.
 
 ## Go further
 
