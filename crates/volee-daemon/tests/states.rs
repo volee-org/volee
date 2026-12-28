@@ -61,7 +61,7 @@ fn start() -> World {
 
 /// One agent at work in a worktree with a commit to read, seen by the daemon, which
 /// waits for git for `patience` before it refuses an act, and stops a git command after
-/// `stopped`. git does not answer from the start when it is `held`.
+/// `stopped`. In a folder with a file `<folder>.hold` beside it, git hangs. git does not answer from the start when it is `held`.
 fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
     start_ruled(patience, stopped, held, None)
 }
@@ -83,7 +83,8 @@ fn start_ruled(patience: Duration, stopped: Duration, mute: bool, rules: Option<
     let hold = root.join("hold");
     let program = root.join("held-git");
     let script = format!(
-        "#!/bin/sh\nwhile [ -e '{}' ]; do sleep 0.02; done\nexec git \"$@\"\n",
+        "#!/bin/sh\nwhile [ -e '{}' ] || [ -e \"$2.hold\" ]; do sleep 0.02; done\n\
+         exec git \"$@\"\n",
         hold.display()
     );
     std::fs::write(&program, script).unwrap();
@@ -568,6 +569,61 @@ async fn a_question_git_leaves_open_is_said_before_it_is_given_up_on() {
     assert!(one(&shown).finished && one(&shown).git_silence.as_ref().unwrap().known);
     world.let_git_go();
     until(&mut updates, |agent| !silent_since(agent)).await;
+}
+
+/// One repository hangs, and the agents of the others are read and merged as ever.
+#[tokio::test]
+async fn a_repository_that_hangs_holds_back_no_act_in_another_one() {
+    const SILENT: &str = "44444444-2222-4333-8444-555555555555";
+    let world = start_with(Duration::from_secs(10), LONG, false);
+    let (client, mut updates) = world.interface().await;
+    let beta = world.repo.with_file_name("beta");
+    repository(&beta);
+    std::fs::write(beta.with_extension("hold"), "").unwrap();
+    let silent = ListedSession {
+        alive: true,
+        ..ListedSession::new(SessionKey::claude(SILENT), &beta, AgentState::Idle)
+    };
+    let both = |state| {
+        world
+            .harness
+            .set(vec![world.session(ID, state), silent.clone()])
+    };
+    both(AgentState::Working);
+    let marked = async {
+        loop {
+            let shown = read(updates.recv().await.unwrap());
+            let its = shown.agents.iter().find(|a| a.session_id == SILENT);
+            if let Some(silence) = its.and_then(|agent| agent.git_silence.clone()) {
+                assert!(!silent_since(one(&shown)), "the other one answers");
+                return silence;
+            }
+        }
+    };
+    let silence = tokio::time::timeout(Duration::from_secs(60), marked).await;
+    let silence = silence.expect("the silent one is never marked");
+    assert_eq!((silence.repo.as_str(), silence.known), ("beta", false));
+
+    world.says("Stop", AFTER + 100, "Done.");
+    both(AgentState::Idle);
+    until(&mut updates, |agent| agent.finished).await;
+    let merging = MergeParams {
+        session_id: SILENT.to_owned(),
+        tip: "0".repeat(40),
+        ..world.merging()
+    };
+    let asked = std::time::Instant::now();
+    let refused = client.call::<Merge>(merging);
+    let (refused, merged) = tokio::join!(refused, async { (world.merge().await, asked.elapsed()) });
+    let (merged, took) = merged;
+    assert!(merged.ok, "{merged:?}");
+    assert!(
+        took < Duration::from_secs(9),
+        "it waited for beta: {took:?}"
+    );
+    let refused = refused.unwrap();
+    assert!(!refused.ok && refused.message.contains("beta does not answer"));
+    std::fs::remove_file(beta.with_extension("hold")).unwrap();
 }
 
 /// A merge that failed is not tried again: none is tried while git is silent.

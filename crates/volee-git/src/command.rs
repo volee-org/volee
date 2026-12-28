@@ -60,6 +60,9 @@ const MAX_POLL_PAUSE: Duration = Duration::from_millis(20);
 /// before SIGKILL.
 const TERMINATION_GRACE: Duration = Duration::from_secs(2);
 
+/// How long a git command keeps the other repositories waiting for its place.
+const KEEPS_ITS_PLACE: Duration = Duration::from_secs(2);
+
 /// How a program learns which directory a command is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Style {
@@ -96,7 +99,7 @@ impl Runner {
             program,
             style,
             envs: Vec::new(),
-            limiter: Limiter::new(max_concurrent),
+            limiter: Limiter::new(max_concurrent, style),
         }
     }
 
@@ -115,7 +118,7 @@ impl Runner {
     }
 
     pub(crate) fn set_max_concurrent(&mut self, limit: NonZeroUsize) {
-        self.limiter = Limiter::new(limit);
+        self.limiter = Limiter::new(limit, self.style);
     }
 
     /// A command to run in `dir`, given `timeout` to finish.
@@ -168,7 +171,7 @@ impl Runner {
     fn execute(&self, request: &Request<'_>) -> Result<Completed, GitError> {
         let mut command = self.command(request.dir, &request.args, &request.envs);
         let rendered = render(&command);
-        let _permit = self.limiter.acquire();
+        let _permit = self.limiter.acquire(request.dir);
         let started = Instant::now();
         let mut child = command.spawn().map_err(|source| GitError::Spawn {
             program: self.program.clone(),
@@ -545,42 +548,87 @@ fn quote(arg: &OsStr) -> Cow<'_, str> {
     }
 }
 
-/// Lets at most a fixed number of git processes run at the same time.
+/// Lets at most a fixed number of git processes run at the same time. A git that
+/// takes long counts for its own repository only: one that hangs holds back
+/// nobody else, and never piles up.
 #[derive(Debug)]
 struct Limiter {
     max: usize,
-    running: Mutex<usize>,
+    /// How long a command counts for every repository. `None`: until it ends.
+    keeps: Option<Duration>,
+    running: Mutex<Running>,
     freed: Condvar,
 }
 
+#[derive(Debug, Default)]
+struct Running {
+    /// The next permit.
+    next: u64,
+    /// By permit: the repository, and since when.
+    commands: Vec<(u64, PathBuf, Instant)>,
+}
+
 impl Limiter {
-    fn new(max: NonZeroUsize) -> Self {
+    fn new(max: NonZeroUsize, style: Style) -> Self {
         Self {
             max: max.get(),
-            running: Mutex::new(0),
+            keeps: (style == Style::Git).then_some(KEEPS_ITS_PLACE),
+            running: Mutex::default(),
             freed: Condvar::new(),
         }
     }
 
-    /// Waits for a free slot and takes it until the permit is dropped.
-    fn acquire(&self) -> Permit<'_> {
-        // The lock guards a counter that is never left inconsistent, so a
+    /// Waits for a free slot for a command about `dir`, and takes it until the
+    /// permit is dropped.
+    fn acquire(&self, dir: &Path) -> Permit<'_> {
+        let repo = crate::place::main_checkout(dir).unwrap_or_else(|| dir.to_owned());
+        let repo = repo.canonicalize().unwrap_or(repo);
+        // The lock guards a list that is never left inconsistent, so a
         // poisoned lock is still safe to use.
         let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
-        while *running >= self.max {
-            running = self
-                .freed
-                .wait(running)
-                .unwrap_or_else(PoisonError::into_inner);
+        loop {
+            let mut counted = 0;
+            // When the next one stops to count.
+            let mut soonest: Option<Duration> = None;
+            for (_, of, since) in &running.commands {
+                let left = match self.keeps {
+                    Some(keeps) if *of != repo => {
+                        let left = keeps.saturating_sub(since.elapsed());
+                        if left.is_zero() {
+                            continue;
+                        }
+                        Some(left)
+                    }
+                    _ => None,
+                };
+                counted += 1;
+                soonest = soonest.into_iter().chain(left).min();
+            }
+            if counted < self.max {
+                break;
+            }
+            running = match soonest {
+                Some(left) => {
+                    let waited = self.freed.wait_timeout(running, left);
+                    waited.unwrap_or_else(PoisonError::into_inner).0
+                }
+                None => {
+                    let waited = self.freed.wait(running);
+                    waited.unwrap_or_else(PoisonError::into_inner)
+                }
+            };
         }
-        *running += 1;
-        Permit { limiter: self }
+        let id = running.next;
+        running.next += 1;
+        running.commands.push((id, repo, Instant::now()));
+        Permit { limiter: self, id }
     }
 }
 
 /// A slot taken from a [`Limiter`], given back on drop.
 struct Permit<'a> {
     limiter: &'a Limiter,
+    id: u64,
 }
 
 impl Drop for Permit<'_> {
@@ -590,8 +638,10 @@ impl Drop for Permit<'_> {
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        *running -= 1;
-        self.limiter.freed.notify_one();
+        running.commands.retain(|(id, ..)| *id != self.id);
+        drop(running);
+        // Who may go depends on its repository.
+        self.limiter.freed.notify_all();
     }
 }
 
@@ -717,14 +767,15 @@ mod tests {
 
     #[test]
     fn the_limiter_caps_concurrency() {
-        let limiter = Arc::new(Limiter::new(NonZeroUsize::new(2).unwrap()));
+        let two = NonZeroUsize::new(2).unwrap();
+        let limiter = Arc::new(Limiter::new(two, Style::Git));
         let running = Arc::new(AtomicUsize::new(0));
         let peak = Arc::new(AtomicUsize::new(0));
         let threads: Vec<_> = (0..8)
             .map(|_| {
                 let (limiter, running, peak) = (limiter.clone(), running.clone(), peak.clone());
                 thread::spawn(move || {
-                    let _permit = limiter.acquire();
+                    let _permit = limiter.acquire(Path::new("/work/shop"));
                     let now = running.fetch_add(1, Ordering::SeqCst) + 1;
                     peak.fetch_max(now, Ordering::SeqCst);
                     thread::sleep(Duration::from_millis(5));
@@ -737,6 +788,38 @@ mod tests {
         }
         let peak = peak.load(Ordering::SeqCst);
         assert!((1..=2).contains(&peak), "peak was {peak}");
-        assert_eq!(*limiter.running.lock().unwrap(), 0);
+        assert!(limiter.running.lock().unwrap().commands.is_empty());
+    }
+
+    #[test]
+    fn a_command_that_takes_long_holds_back_its_own_repository_only() {
+        let limiter = |style, keeps: Option<Duration>| Limiter {
+            keeps,
+            ..Limiter::new(NonZeroUsize::MIN, style)
+        };
+        let goes = |limiter: &Limiter, dir: &str| {
+            let (went, goes) = mpsc::channel();
+            thread::scope(|scope| {
+                let hangs = limiter.acquire(Path::new("/work/shop"));
+                scope.spawn(move || {
+                    let _permit = limiter.acquire(Path::new(dir));
+                    let _ = went.send(());
+                });
+                let gone = goes.recv_timeout(Duration::from_millis(400)).is_ok();
+                drop(hangs);
+                gone
+            })
+        };
+        let git = limiter(Style::Git, Some(Duration::from_millis(50)));
+        assert!(goes(&git, "/work/docs"));
+        assert!(!goes(&git, "/work/shop"), "it would hang as well");
+        let forge = limiter(Style::InDirectory, None);
+        assert!(!goes(&forge, "/work/docs"));
+        assert!(
+            Limiter::new(NonZeroUsize::MIN, Style::InDirectory)
+                .keeps
+                .is_none()
+        );
+        assert!(Limiter::new(NonZeroUsize::MIN, Style::Git).keeps.is_some());
     }
 }

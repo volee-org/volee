@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use volee_core::state::AgentState;
 
+use super::repos::Long;
 use super::{
     AgentCard, Arc, Digest, HookFacts, ListedSession, Listing, Memory, Now, Published, Sources,
     Timestamp, busy, cards, sort, waiting_for,
@@ -20,7 +21,7 @@ pub(super) struct Newest {
     /// The last one that differed from the one before it.
     pub(super) changed: u64,
     /// The last one each session of the listing differed in.
-    moved: HashMap<String, u64>,
+    pub(super) moved: HashMap<String, u64>,
     /// When it was asked for. `None`: nothing was listed yet.
     pub(super) asked_at: Option<Timestamp>,
     pub(super) listing: Option<Arc<Listing>>,
@@ -30,13 +31,14 @@ pub(super) struct Newest {
     complete: u64,
     /// The sessions it had, or a later listing.
     seen: HashSet<String>,
-    /// The folder git was silent about at the last listing.
-    silent: Option<std::path::PathBuf>,
+    /// The repositories git was silent about at the last listing.
+    silent: Vec<std::path::PathBuf>,
 }
 
 impl Newest {
-    /// Notes the folder git is silent about. Says whether that is new.
-    pub(super) fn hears(&mut self, silent: Option<std::path::PathBuf>) -> bool {
+    /// Notes where git is silent. Says whether that is new.
+    pub(super) fn hears(&mut self, silent: Vec<Long>) -> bool {
+        let silent: Vec<_> = silent.into_iter().map(|long| long.root).collect();
         let new = self.silent != silent;
         self.silent = silent;
         new
@@ -134,6 +136,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         view,
     };
     let agents = &mut now.view.agents;
+    now.unread.clone_from(&last.behind);
     if !last.whole {
         now.unread = agents.iter().map(|card| card.session_id.clone()).collect();
     }
@@ -174,7 +177,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         if now.living.contains(id) {
             continue;
         }
-        now.unread.insert(id.clone());
+        let was_read = now.unread.insert(id.clone());
         let went_on = card.pid.is_some() && living.iter().any(|one| one.pid == card.pid);
         let state = match listed.get(id.as_str()) {
             Some(session) => session.state.clone(),
@@ -182,7 +185,7 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
             None => continue,
         };
         let finished = card.finished_work;
-        let rested = !went_on && rested(card);
+        let rested = was_read && !went_on && rested(card);
         end(card, state);
         if rested {
             now.rested.insert(card.session_id.clone());
@@ -322,6 +325,7 @@ mod tests {
             count: 1,
             since: 1,
             unseen: Vec::new(),
+            behind: HashSet::new(),
             broken: None,
         }
     }

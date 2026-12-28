@@ -21,7 +21,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
 use crate::actions::{Actions, By, Made, MissionWorker};
-use crate::agents_view::Agents;
+use crate::agents_view::{About, Agents};
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -78,11 +78,12 @@ fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
 }
 
-/// The same, once git was read for every state listed before the call: the person
+/// The same, once git was read there for every state listed before the call: the person
 /// acts on the state they see, and nothing is done to an agent that went back to
 /// work. Refused when git does not answer in time.
 async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let agent = one_of(services(shared)?.agents.settled().await?, session)?;
+    let about = About::Agent(session.to_owned());
+    let agent = one_of(services(shared)?.agents.settled(&about).await?, session)?;
     // Read, and git gave up on it: what its work is now is not known.
     match &agent.git_error {
         Some(why) => Err(DaemonError::Unavailable(unread(&agent.cwd, why))),
@@ -174,7 +175,8 @@ fn settled(
 }
 
 /// The same, for an act that the state of an agent allows or refuses: first waits
-/// until the snapshot knows every state listed before the call.
+/// until the snapshot knows every state listed before the call, and what git says of
+/// what the act is `about`.
 ///
 /// # Errors
 ///
@@ -183,9 +185,10 @@ pub(crate) async fn caller_now(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     says: Option<String>,
+    about: &About,
 ) -> Result<(Caller, Arc<Snapshot>), DaemonError> {
     if let Some(ui) = shared.ui.get() {
-        ui.caught_up().await?;
+        ui.caught_up(about).await?;
     }
     Ok(caller_of(shared, peer, says).await)
 }
@@ -1791,7 +1794,8 @@ async fn may_tidy_after(
                 .to_owned(),
         ));
     }
-    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone()).await?;
+    let about = About::Folder(asked.repo.clone());
+    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone(), &about).await?;
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
@@ -1849,7 +1853,8 @@ pub(crate) async fn tidy(
         }
         None
     } else {
-        let (caller, snapshot) = caller_now(shared, peer, params.by.clone()).await?;
+        let about = About::Folder(params.repo.clone());
+        let (caller, snapshot) = caller_now(shared, peer, params.by.clone(), &about).await?;
         let lead = match delegation::acting_lead(&snapshot, &caller, TIDIES) {
             Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
             Err(why) => return Ok(acted(false, &why)),

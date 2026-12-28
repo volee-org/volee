@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use volee_core::finished::Activity;
 use volee_proto::reread::GitSilence;
 
-use super::{AgentCard, Bases, GitFacts, Now, RepoFacts, Timestamp, busy, git_root};
+use super::repos::Long;
+use super::{AgentCard, Bases, GitFacts, Now, RepoFacts, Timestamp, busy};
 
 /// A question git has not answered for this long is said, before git is given up on.
 pub(super) const SAID_AFTER: Duration = Duration::from_secs(5);
@@ -34,9 +35,13 @@ impl Asked {
         }
     }
 
+    pub(super) fn age(&self) -> Duration {
+        self.from.elapsed()
+    }
+
     /// Whether git has been silent for long enough to say so.
     pub(super) fn is_long(&self) -> bool {
-        !self.forge && self.from.elapsed() >= SAID_AFTER
+        !self.forge && self.age() >= SAID_AFTER
     }
 
     /// What is said once git gave nothing, or takes long.
@@ -72,15 +77,13 @@ struct Kept {
     did: Option<Did>,
 }
 
-/// The last answers of git, and since when it gives none.
+/// The last answers of git.
 #[derive(Debug, Default)]
 pub(super) struct Last {
     /// By session and folder: an agent that is elsewhere now keeps nothing.
     own: HashMap<(String, PathBuf), Kept>,
     /// The same for the work of a mission, shown on its coordinator.
     missions: HashMap<(String, PathBuf), Kept>,
-    /// By the top of a worktree.
-    since: HashMap<PathBuf, i64>,
 }
 
 /// Whose work a card says.
@@ -93,20 +96,6 @@ pub(super) enum Work<'a> {
 }
 
 impl Last {
-    /// Notes whether git answered for the worktree `top`. A silence that lasts has one
-    /// start.
-    pub(super) fn note(&mut self, top: &Path, failed: Option<&mut GitSilence>) {
-        match failed {
-            Some(silence) => {
-                let first = self.since.entry(top.to_owned());
-                silence.since = *first.or_insert(silence.since);
-            }
-            None => {
-                self.since.remove(top);
-            }
-        }
-    }
-
     fn of(&mut self, work: Work<'_>) -> &mut HashMap<(String, PathBuf), Kept> {
         match work {
             Work::Own => &mut self.own,
@@ -152,7 +141,7 @@ impl Last {
         card.git_silence = Some(silence);
     }
 
-    /// Forgets the sessions that have no card any more, and the folders that are gone.
+    /// Forgets the sessions that have no card any more.
     pub(super) fn forget(&mut self, cards: &[AgentCard]) {
         let there = |(session, _): &(String, PathBuf)| {
             let mut cards = cards.iter();
@@ -160,7 +149,6 @@ impl Last {
         };
         self.own.retain(|key, _| there(key));
         self.missions.retain(|key, _| there(key));
-        self.since.retain(|folder, _| folder.is_dir());
     }
 }
 
@@ -203,24 +191,20 @@ pub(super) fn crew(
     Some(found)
 }
 
-/// Says on the agents of its repository that git has been silent for a while, though
-/// it is not given up on yet: that takes longer than a person waits.
-pub(super) fn mark(now: &mut Now, asked: &Asked) {
-    if !asked.is_long() {
-        return;
-    }
-    let silence = asked.silence(false);
-    let root = volee_git::main_checkout(&asked.folder);
+/// Says on the agents whose numbers wait for it that git has been silent for a while,
+/// though it is not given up on yet: that takes longer than a person waits.
+pub(super) fn mark(now: &mut Now, long: &[Long]) {
     for card in &mut now.view.agents {
-        let its = match &card.repo {
-            Some(repo) => Some(&repo.root) == root.as_ref(),
-            None => git_root(&card.cwd).as_ref() == Some(&asked.folder),
-        };
+        let mut its = long
+            .iter()
+            .filter(|one| one.sessions.contains(&card.session_id));
         // One that is silent already says since when.
-        if its && card.git_silence.is_none() {
+        if card.git_silence.is_none()
+            && let Some(one) = its.next()
+        {
             card.git_silence = Some(GitSilence {
                 known: card.git.is_some(),
-                ..silence.clone()
+                ..one.silence.clone()
             });
         }
     }
@@ -319,21 +303,5 @@ mod tests {
         assert!(!finished(Some(&did(4))), "a worker did more");
         assert!(!finished(Some(&Vec::new())), "a worker is no more there");
         assert!(!finished(None), "a worker is at work");
-    }
-
-    #[test]
-    fn a_silence_that_lasts_starts_once_and_one_answer_ends_it() {
-        let top = Path::new("/nowhere/shop");
-        let mut last = Last::default();
-        let mut since = |at: i64| {
-            let mut silence = failure(at).silence;
-            last.note(top, Some(&mut silence));
-            silence.since
-        };
-        assert_eq!((since(7), since(9)), (7, 7));
-        last.note(top, None);
-        let mut silence = failure(11).silence;
-        last.note(top, Some(&mut silence));
-        assert_eq!(silence.since, 11);
     }
 }

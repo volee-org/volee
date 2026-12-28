@@ -48,7 +48,8 @@ const STABLE_DIFF: [&str; 5] = [
 /// overruns its timeout is stopped with everything it started: SIGTERM
 /// first, so git can clean up, then SIGKILL. At most
 /// [`max_concurrent`](GitCli::max_concurrent) commands run at the same time
-/// across all the threads that share one `GitCli`.
+/// across all the threads that share one `GitCli`; one that takes long then
+/// counts for its own repository only.
 ///
 /// # Example
 ///

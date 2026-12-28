@@ -37,7 +37,7 @@ use volee_proto::ui::{
 use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
-use crate::agents_view::{Agents, Now};
+use crate::agents_view::{About, Agents, Now};
 use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
@@ -293,23 +293,23 @@ impl Ui {
         Some(snapshot)
     }
 
-    /// Waits until git was read for every state listed before the call, and the
-    /// snapshot says so: the person acts on what they see, so an act is not refused
+    /// Waits until git was read for every state listed before the call, where the act is
+    /// made, and the snapshot says so: the person acts on what they see, so an act is not refused
     /// for a state that is over, nor made on an agent that went back to work.
     ///
     /// # Errors
     ///
     /// git did not answer in time, or the sessions cannot be listed: nothing is
     /// judged on what may be over.
-    pub(crate) async fn caught_up(&self) -> Result<(), DaemonError> {
-        self.agents.settled().await?;
+    pub(crate) async fn caught_up(&self, about: &About) -> Result<(), DaemonError> {
+        self.agents.settled(about).await?;
         let reading = self.agents.reading();
         let mut built = self.built.clone();
         let built = built.wait_for(|last| *last >= reading);
         match tokio::time::timeout(self.agents.patience(), built).await {
             Ok(Ok(_)) => Ok(()),
             // The other end goes only when the daemon stops.
-            _ => Err(self.agents.no_answer()),
+            _ => Err(self.agents.no_answer(about)),
         }
     }
 

@@ -22,6 +22,7 @@ use volee_store::{JournalEntry, NewJournalEntry, Store};
 
 use crate::agents_view::{Agents, Now};
 use crate::assess::Assessments;
+use crate::by_repo::ByRepo;
 use crate::follow::proof;
 use crate::review::Target;
 
@@ -125,8 +126,9 @@ pub(crate) struct Actions {
     assessments: Arc<Assessments>,
     agents: Arc<Agents>,
     projects: Option<PathBuf>,
-    /// One merge at a time: two merges of one repository must not race.
-    merging: Mutex<()>,
+    /// One merge at a time in a repository: two would race. By its main checkout; a
+    /// repository that does not answer holds back its own merges only.
+    merging: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
     /// The sessions a text is being handed to: two resumes of one session at
     /// the same time would start a copy of it.
     handing: Handing,
@@ -470,7 +472,7 @@ impl Actions {
             assessments: parts.assessments,
             agents: parts.agents,
             projects: parts.projects,
-            merging: Mutex::new(()),
+            merging: Mutex::default(),
             handing: Handing::default(),
             unread: Mutex::default(),
             counter: AtomicU64::new(0),
@@ -619,6 +621,13 @@ impl Actions {
         mission.is_some_and(|m| !volee_proto::work::undone(&m.actions, false).is_empty())
     }
 
+    /// What the merges of a repository take turns with, the same through a link.
+    fn turn_in(&self, repo: &Path) -> Arc<Mutex<()>> {
+        let repo = repo.canonicalize().unwrap_or_else(|_| repo.to_owned());
+        let mut merging = self.merging.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(merging.entry(repo).or_default())
+    }
+
     /// Merges the agent's finished work, or with `dry_run` only checks that
     /// it can be. Blocking.
     pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, dry_run: bool) -> Done {
@@ -659,7 +668,8 @@ impl Actions {
         let Some(git) = self.git.clone() else {
             return fail("git is not available to this daemon".to_owned());
         };
-        let _one_at_a_time = self.merging.lock().unwrap_or_else(PoisonError::into_inner);
+        let turn = self.turn_in(&target.repo_root);
+        let _one_at_a_time = turn.lock().unwrap_or_else(PoisonError::into_inner);
         let outcome = merge::merge(
             git.as_ref(),
             self.forge.as_deref(),
@@ -1160,7 +1170,8 @@ fn tail_has(path: &Path, from: u64, needle: &str) -> bool {
     String::from_utf8_lossy(&bytes).contains(needle)
 }
 
-/// Merges, by the rules, what they allow, each time the agents change.
+/// Merges, by the rules, what they allow, each time the agents change. One repository
+/// beside the other: git may be silent in one of them.
 pub(crate) async fn watch_auto_merge(
     actions: Arc<Actions>,
     agents: Arc<Agents>,
@@ -1169,17 +1180,18 @@ pub(crate) async fn watch_auto_merge(
     let mut revisions = agents.subscribe();
     // The rules changing (auto_merge turned on) is a reason to look again.
     let mut rules = actions.assessments.rules().subscribe();
+    let mut merging = ByRepo::default();
     loop {
         // Work that moved since git was read is not finished in it.
-        if let Some(Now { view, .. }) = agents.now().await
-            && view.agents.iter().any(|agent| agent.finished_work)
-        {
-            let actions = Arc::clone(&actions);
-            let (cards, stopping) = (view.agents, stop.clone());
-            let _ = tokio::task::spawn_blocking(move || actions.merge_by_rules(&cards, &stopping))
-                .await;
+        if let Some(Now { mut view, .. }) = agents.now().await {
+            view.agents.retain(|agent| agent.finished_work);
+            let (actions, stopping) = (Arc::clone(&actions), stop.clone());
+            merging.each(view.agents, move |cards| {
+                actions.merge_by_rules(cards, &stopping);
+            });
         }
         tokio::select! {
+            () = merging.over() => {}
             moved = revisions.changed() => if moved.is_err() { return },
             moved = rules.changed() => if moved.is_err() { return },
             _ = stop.changed() => return,
