@@ -121,5 +121,5 @@ volee mission close <name> --remove <copy>
 
 ## Next
 
-Every promise about removing is in [Is it safe?](../start/security.md#what-it-never-does-and-the-exceptions). To choose what
+[Who removes what](who-does-what.md), agent or volee? Every promise about removing is in [Is it safe?](../start/security.md#what-it-never-does-and-the-exceptions). To choose what
 volee looks and sounds like, [make it yours](make-it-yours.md).

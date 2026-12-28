@@ -124,6 +124,6 @@ volee mission close <name> --remove <copy>
 
 ## Ensuite
 
-Tout ce que volee s'engage à ne pas supprimer est dans [Est-ce sans
+[Qui supprime quoi](who-does-what.md), l'agent ou volee ? Tout ce que volee s'engage à ne pas supprimer est dans [Est-ce sans
 danger ?](../start/security.md#ce-quil-ne-fait-jamais-et-les-exceptions). Pour choisir ses couleurs et ses sons,
 [réglez volee à votre goût](make-it-yours.md).

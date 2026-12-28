@@ -80,7 +80,7 @@ function targetOf(href, from) {
   const index = titles ? idsOf(titles).indexOf(decodeURIComponent(anchor)) : -1;
   return { place: `${place}#${index < 0 ? anchor : `title ${index + 1}`}`, ...only };
 }
-const hasTwin = (name) => /^(start|guides|reference)\//.test(name) || name === LATEST_ONLY;
+const hasTwin = (name) => /^(start|guides|reference|project)\//.test(name) && !ENGLISH_ONLY.test(name);
 
 /** A command is the same in both; a comment, and what one says to an agent, are words. */
 const codeOf = ({ language, lines }) => {
