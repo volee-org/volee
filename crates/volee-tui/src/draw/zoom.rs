@@ -8,6 +8,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneSource, ENDED, How, Place, UiAgent};
 
 use super::cards::coat::coat;
+use super::cards::face::does_or_asks;
 use super::cards::{Window, border, leads_what, offer, subagent_mark};
 use super::{Frame, age, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
@@ -81,6 +82,8 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
 
 /// One line of a larger card: what is at the left, and at the right edge.
 struct Said {
+    /// The columns left free before it.
+    inset: u16,
     left: (String, Style),
     /// The mark before it.
     mark: Option<(&'static str, Style)>,
@@ -90,6 +93,7 @@ struct Said {
 impl Said {
     fn of(text: impl Into<String>, style: Style) -> Self {
         Self {
+            inset: 0,
             left: (text.into(), style),
             mark: None,
             right: None,
@@ -104,8 +108,17 @@ fn tell(lines: &mut Vec<Said>, sentence: Option<String>, room: usize, style: Sty
     lines.extend(cut.into_iter().map(|(text, style)| Said::of(text, style)));
 }
 
-/// The workers a mission names on its card in the zoom on its lead.
+/// The workers a mission names on its card in the zoom on its lead, when there is no
+/// room for all of them.
 const CREW: usize = 6;
+/// How much the cards say, from the least: for the missions in the zoom on a lead, all
+/// their agents, what each one does, the first thing it runs, then the others.
+const ALL: usize = 1;
+const DOES: usize = 2;
+const RUNS: usize = 3;
+const ALL_RUNS: usize = 4;
+/// The programs of an agent listed there at most, as under its card.
+const PROGRAMS: usize = 3;
 
 /// Whether `agent` is a mission in the zoom on its lead: who works there has no
 /// card of their own.
@@ -114,17 +127,19 @@ fn is_of_a_lead(app: &App, agent: &UiAgent) -> bool {
     on.is_some_and(|on| on.place == Place::Lead && on.session_id != agent.session_id)
 }
 
-/// What the card of a mission says there: how far it is, and who works in it.
-fn of_a_lead(app: &App, agent: &UiAgent) -> Vec<Said> {
+/// What the card of a mission says there: how far it is, and who works in it, those
+/// that wait for the person first, with as much on each as `parts` says.
+fn of_a_lead(app: &App, agent: &UiAgent, parts: usize) -> Vec<Said> {
     let mut lines = Vec::new();
     let counts = app.counts_of(agent, 26);
     if !counts.is_empty() {
         lines.push(Said::of(counts, fg(theme::DIM)));
     }
-    let crew = tree::subtree(app, agent).split_off(1);
+    let mut crew = tree::subtree(app, agent).split_off(1);
+    crew.sort_by_key(|worker| app.wanted(worker));
     // One more is named rather than counted.
-    let named = if crew.len() == CREW + 1 {
-        CREW + 1
+    let named = if parts >= ALL || crew.len() == CREW + 1 {
+        crew.len()
     } else {
         CREW
     };
@@ -132,14 +147,56 @@ fn of_a_lead(app: &App, agent: &UiAgent) -> Vec<Said> {
         let status = app.status(worker);
         let style = fg(color(status));
         lines.push(Said {
+            inset: 0,
             left: (app.title(worker), fg(theme::TEXT)),
             mark: Some((glyph(app, status), style)),
             right: Some((app.words(worker, status), style)),
         });
+        if parts >= DOES {
+            lines.extend(under_a_name(app, worker, parts));
+        }
     }
     if crew.len() > named {
         let more = format!("+{} more", crew.len() - named);
         lines.push(Said::of(more, fg(theme::DIM)));
+    }
+    lines
+}
+
+/// What an agent does, or asks, and what it runs, a line each, under its name.
+fn under_a_name(app: &App, agent: &UiAgent, parts: usize) -> Vec<Said> {
+    let programs = tree::programs(app, agent);
+    let shown = match parts {
+        ..RUNS => 0,
+        RUNS => 1,
+        _ => PROGRAMS,
+    };
+    let mut lines = Vec::new();
+    let listed = programs.iter().take(shown);
+    if let Some((what, asks)) = does_or_asks(app, agent, listed.clone().copied()) {
+        let style = if asks { theme::TEXT } else { theme::DIM };
+        lines.push(Said {
+            inset: 2,
+            ..Said::of(what, fg(style))
+        });
+    }
+    for (at, drone) in listed.enumerate() {
+        let (when, hue) = launched::end(drone).unwrap_or_else(|| {
+            let running = age(app.now - drone.started_at);
+            (running, theme::BLUE.into())
+        });
+        let more = programs.len() - shown.min(programs.len());
+        let left = match more {
+            1.. if at + 1 == shown => format!("{} +{more}", launched::name(drone)),
+            _ => launched::name(drone),
+        };
+        let failed = launched::failed(drone);
+        lines.push(Said {
+            inset: 2,
+            left: (left, fg(if failed { theme::RED } else { theme::DIM })),
+            mark: Some((subagent_mark(app, drone, at), fg(hue))),
+            right: Some((when, fg(hue))),
+        });
     }
     lines
 }
@@ -159,7 +216,7 @@ fn named(drone: &Drone) -> String {
 /// What a larger card says, always in this order: the state, what it is for,
 /// what it does or said last, what it waits for, what became of its work, then
 /// all that still runs. A line that would teach nothing is not there.
-fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
+fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
     let room = usize::try_from(width - 4).unwrap_or(0);
     let (text, dim) = (fg(theme::TEXT), fg(theme::DIM));
     let status = app.status(agent);
@@ -182,7 +239,7 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
     }
     let of_lead = is_of_a_lead(app, agent);
     if of_lead {
-        lines.extend(of_a_lead(app, agent));
+        lines.extend(of_a_lead(app, agent, parts));
     }
     let runs = tree::programs(app, agent);
     let does = sentences::does(app, agent);
@@ -241,6 +298,7 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
                 " "
             };
             lines.push(Said {
+                inset: 0,
                 left,
                 mark: Some((mark, fg(hue))),
                 right: first.then(|| (age.clone(), fg(hue))),
@@ -250,8 +308,8 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
     lines
 }
 
-/// How many parts [`more`] has.
-pub(crate) const MORE: usize = 2;
+/// The parts [`more`] has.
+const MORE: usize = 2;
 /// The columns from which how something ended is said whole beside its name.
 const ROOMY: usize = 56;
 
@@ -288,6 +346,7 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
             _ => "·",
         };
         ended.push(Said {
+            inset: 0,
             left: (named(drone), dim),
             mark: Some((mark, fg(hue))),
             right: Some((how, fg(hue))),
@@ -314,6 +373,7 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
                         None => ago(at),
                     };
                     Said {
+                        inset: 0,
                         left: (what, dim),
                         mark: None,
                         right: Some((when, style)),
@@ -327,12 +387,35 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
     [ended, calls]
 }
 
-/// The lines a larger card takes, its frame included, with as many `parts` of
-/// [`more`].
+/// The most that the cards of a zoom on `on` can say, for [`height`].
+pub(crate) fn most(on: &UiAgent) -> usize {
+    if on.place == Place::Lead {
+        // What it finished itself is worth less than what its missions do.
+        ALL_RUNS + MORE
+    } else {
+        MORE
+    }
+}
+
+/// All the lines of a larger card that says as much as `parts`.
+fn lines(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
+    let on = app.zoom.on.last().and_then(|id| app.agent(id));
+    let parts_more = if on.is_some_and(|on| on.place == Place::Lead) {
+        parts.saturating_sub(ALL_RUNS)
+    } else {
+        parts
+    };
+    let mut lines = said(app, agent, width, parts);
+    if parts_more > 0 {
+        let more = more(app, agent, width).into_iter().take(parts_more);
+        lines.extend(more.flatten());
+    }
+    lines
+}
+
+/// The lines a larger card that says as much as `parts` takes, its frame included.
 pub(crate) fn height(app: &App, agent: &UiAgent, width: i32, parts: usize) -> i32 {
-    let more = more(app, agent, width);
-    let more: usize = more.iter().take(parts).map(Vec::len).sum();
-    2 + i32::try_from(said(app, agent, width).len() + more).unwrap_or(0)
+    2 + i32::try_from(lines(app, agent, width, parts).len()).unwrap_or(0)
 }
 
 pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
@@ -365,16 +448,14 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
         offer(app, &mut own);
     }
     let mut joints = Vec::new();
-    // The height was chosen with what there is room for: the rest is left out.
-    let rest = more(app, agent, node.width).into_iter().flatten();
-    let lines = said(app, agent, node.width).into_iter().chain(rest);
-    for (y, line) in (1..height - 1).zip(lines) {
+    let lines = lines(app, agent, node.width, node.parts);
+    for (y, line) in (1..height).zip(lines) {
         let right = line.right.map_or(0, |(text, style)| {
             let long = size(i32::try_from(text.width()).unwrap_or(0)).min(room);
             put(&mut own, width - 2 - long, y, long, &text, style);
             long + 2
         });
-        let mut x = 2;
+        let mut x = 2 + line.inset;
         if let Some((mark, style)) = line.mark {
             put(&mut own, x, y, 1, mark, style);
             x += 2;
