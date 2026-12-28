@@ -159,7 +159,7 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
             x,
             y,
             left(x),
-            &format!("+{missing} in All"),
+            &format!("+{missing} in the list"),
             fg(theme::PEACH),
         ) + 2;
     }

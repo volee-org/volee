@@ -94,6 +94,8 @@ pub(crate) struct Aviary {
     closed: Option<BTreeSet<(String, Option<i64>)>>,
     /// What `n` said last, when it opened nothing.
     answer: String,
+    /// What was chosen in the window they came over, to give it back as it was.
+    under: Option<Option<String>>,
 }
 
 /// A message nobody saw yet.
@@ -193,6 +195,10 @@ fn rgb(ink: Ink) -> Color {
 impl App {
     /// Opens the birds' screen.
     pub(crate) fn open_birds(&mut self) -> Option<Effect> {
+        if !self.aviary.on {
+            let window = self.drawer().is_some();
+            self.aviary.under = window.then(|| self.selected.clone());
+        }
         self.aviary.on = true;
         self.aviary.heard = None;
         self.aviary.closed = None;
@@ -206,6 +212,11 @@ impl App {
     /// Closes it and forgets what it drew: nothing is left to run.
     pub(crate) fn close_birds(&mut self) {
         self.aviary.on = false;
+        if let Some(chosen) = self.aviary.under.take()
+            && self.drawer().is_some()
+        {
+            self.selected = chosen;
+        }
         self.aviary.clear();
         self.aviary.film = None;
         self.aviary.since = film::Since::default();
@@ -270,11 +281,13 @@ impl App {
                     self.hold_the_sentence();
                 }
             },
-            KeyCode::Char('n' | 'N') if self.asks_waiting().is_empty() => {
+            KeyCode::Char('n' | 'N') if self.asks_lines().is_empty() => {
                 self.aviary.answer = self.who_waits();
                 self.say(self.aviary.answer.clone());
             }
             KeyCode::Char('n' | 'N') => self.open_asks(),
+            // The last answer, while it did not leave: from any screen.
+            KeyCode::Char('u') if self.can_undo() => self.undo(),
             KeyCode::Char('m') => return self.whole_message(),
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
@@ -357,7 +370,7 @@ impl App {
             own.max_by_key(|m| m.at).map(|m| m.id.clone())
         };
         let Some(id) = shown.or_else(last) else {
-            self.say("no message of this bird: all of them are in Messages (3)".to_owned());
+            self.say("no message of this bird: all of them are in Messages (M)".to_owned());
             return None;
         };
         self.act.busy = Some("reading the message…");
@@ -367,6 +380,13 @@ impl App {
     /// What waits and what is to read, as every view counts it.
     fn birds_counts(&self) -> Vec<(String, Ink)> {
         let (waiting, to_read) = self.counts();
+        // Whoever has an answer given here waits no more, unless it is taken back.
+        let settled = self
+            .snapshot
+            .agents
+            .iter()
+            .filter(|a| self.status(a).waits_for_you() && self.just_settled(&a.session_id));
+        let waiting = waiting.saturating_sub(settled.count());
         let badge = self.asks_waiting().len();
         let mut counts = Vec::new();
         // The badge beside it already says it.
@@ -438,10 +458,14 @@ impl App {
         // An answer to `n` is false as soon as somebody else waits, or nobody.
         let stale = |note: &String| {
             *note == self.aviary.answer
-                && (!self.asks_waiting().is_empty() || *note != self.who_waits())
+                && (!self.asks_lines().is_empty() || *note != self.who_waits())
         };
         let note = || self.note.clone().filter(|note| !stale(note));
-        if let Some(words) = self.dropped_words().or_else(note) {
+        let leaving = || {
+            let room = if wide { 60 } else { 30 };
+            crate::draw::leaving_words(self, room).map(|words| words.trim_start().to_owned())
+        };
+        if let Some(words) = self.dropped_words().or_else(leaving).or_else(note) {
             return Some(words);
         }
         if let Some(player) = &self.aviary.film {
@@ -946,7 +970,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         None => stage.scene.unseated() + app.grounded(),
     };
     if missing > 0 {
-        counts.push((format!("+{missing} in All"), hue::PEACH));
+        counts.push((format!("+{missing} in the list"), hue::PEACH));
     }
     let missed = stage.scene.missed();
     if missed > 0 {

@@ -203,8 +203,8 @@ fn who_ended_outside_a_mission_has_no_bird_and_all_still_lists_it() {
             words || !has(&alone) && !has(&left) && has(&kept),
             "{screen}"
         );
-        assert!(screen.contains("+2 in All"), "{size:?}\n{screen}");
-        // Everybody All lists has a bird, or is counted: also under « closed ».
+        assert!(screen.contains("+2 in the list"), "{size:?}\n{screen}");
+        // Everybody in the list has a bird, or is counted: also under « closed ».
         for hidden in [false, true] {
             app.show_hidden = hidden;
             for id in app.snapshot.agents.iter().filter(|a| app.listed(a)) {
@@ -444,6 +444,127 @@ fn a_question_is_said_and_its_key_answers_it_here() {
             modifiers: KeyModifiers::NONE,
         });
         assert!(app.asks.is_some());
+    }
+}
+
+/// The birds opened over a window choose, open and write as they do over the tree, and the window
+/// comes back as it was left (ADR 0071).
+#[test]
+fn over_a_window_the_birds_have_their_keys_and_give_it_back() {
+    use crate::drawer::Drawer;
+    let windows = [
+        (Drawer::Messages, false),
+        (Drawer::Messages, true),
+        (Drawer::Journal, false),
+        (Drawer::Worktrees, false),
+    ];
+    for (drawer, between) in windows {
+        let on = format!("{drawer:?} {between}");
+        let mut app = app(snapshot());
+        press(&mut app, KeyCode::Esc);
+        app.now += 1_000;
+        draw_at(&mut app, (190, 50));
+        press(&mut app, KeyCode::Char(drawer.key()));
+        app.turn_to(between);
+        draw_at(&mut app, (190, 50));
+        app.now += 1_000;
+        let left = app.selected.clone();
+        press(&mut app, KeyCode::Char('b'));
+        assert!(app.birds_shown(), "{on}");
+        draw_at(&mut app, (190, 50));
+        app.selected = Some(worker(&app.snapshot).0);
+        press(&mut app, KeyCode::Up);
+        let chosen = app.selected.clone().expect("a bird");
+        assert_ne!(Some(&chosen), left.as_ref(), "{on}");
+        // Time and the news of the daemon leave the choice where it is.
+        app.now += 1_000;
+        draw_at(&mut app, (190, 50));
+        app.take(snapshot());
+        draw_at(&mut app, (190, 50));
+        assert_eq!(app.selected.as_ref(), Some(&chosen), "{on}");
+        let opened = press(&mut app, KeyCode::Enter);
+        assert_eq!(opened, Some(Effect::View(chosen.clone())), "{on}");
+        app.live = None;
+        assert_eq!(app.can_press(crate::can::Do::View), Ok(()), "{on}");
+        app.now += 1_000;
+        press(&mut app, KeyCode::Esc);
+        assert!(!app.birds_shown(), "{on}");
+        assert!(app.drawn(drawer), "{on}");
+        assert_eq!(app.selected, left, "{on}");
+    }
+}
+
+/// An opinion waits for nobody, and `n` opens it all the same, by the birds as in Messages.
+#[test]
+fn n_opens_an_opinion_when_nothing_else_waits() {
+    let mut facts = nobody_asks();
+    let (id, _) = worker(&facts);
+    facts.opinions = vec![volee_proto::questions::FeedbackCard {
+        id: 1,
+        session_id: Some(id),
+        asked_by: "a worker".to_owned(),
+        text: "Is this wording clear?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: NOW - 60_000,
+        lost: None,
+        typed: None,
+    }];
+    for size in SIZES {
+        for key in ['n', 'N'] {
+            let mut app = app(facts.clone());
+            draw_at(&mut app, size);
+            assert!(app.asks_waiting().is_empty());
+            press(&mut app, KeyCode::Char(key));
+            assert!(app.asks.is_some(), "{size:?} {key}");
+            let screen = seen(&mut app, size);
+            assert!(screen.contains("Is this wording clear?"), "{screen}");
+            assert!(!screen.contains(NOTHING), "{screen}");
+        }
+    }
+}
+
+/// Once its window is closed, an answer that did not leave is not one that waits, and `u` takes it
+/// back from the birds.
+#[test]
+fn u_takes_an_answer_back_from_the_birds_and_its_agent_is_not_counted() {
+    let mut facts = nobody_asks();
+    let (id, _) = worker(&facts);
+    agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut card = which_color(&id);
+    card.expires_at = NOW + 3_600_000;
+    facts.decisions.push(card);
+    for size in SIZES {
+        let mut app = app(facts.clone());
+        draw_at(&mut app, size);
+        app.now += 1_000;
+        press(&mut app, KeyCode::Char('n'));
+        draw_at(&mut app, size);
+        app.now += crate::messages::READ_MS;
+        press(&mut app, KeyCode::Char('1'));
+        press(&mut app, KeyCode::Enter);
+        app.now += 400;
+        if app.asks.is_some() {
+            press(&mut app, KeyCode::Esc);
+        }
+        assert!(app.asks.is_none() && app.birds_shown(), "{size:?}");
+        assert!(app.can_undo(), "{size:?}");
+        let last = |app: &mut App| {
+            let screen = seen(app, size);
+            screen.lines().last().unwrap_or_default().to_owned()
+        };
+        let line = last(&mut app);
+        assert!(!line.contains("1 waits"), "{size:?}: {line}");
+        assert!(line.contains("u undo"), "{size:?}: {line}");
+        app.now += 1_000;
+        press(&mut app, KeyCode::Char('u'));
+        assert!(!app.can_undo(), "{size:?}");
+        assert!(app.asks.is_some() && app.birds_shown(), "{size:?}");
+        let screen = seen(&mut app, size);
+        assert!(screen.contains("Which color?"), "{screen}");
     }
 }
 
@@ -1447,7 +1568,7 @@ fn a_mission_nobody_coordinates_has_one_bird_for_each_agent_and_no_other() {
         (None, vec!["box".to_owned(), "index".to_owned()])
     );
     assert_eq!(flock.missions.len(), 4);
-    // Its line above them is no agent: nobody looks for it in All.
+    // Its line above them is no agent: nobody looks for it in the list.
     assert_eq!(app.grounded(), 0);
     app.aviary.terminal = Terminal::default();
     for (width, height) in SIZES {

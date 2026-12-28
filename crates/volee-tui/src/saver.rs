@@ -194,7 +194,7 @@ impl App {
                 _ => Gesture::Wheel,
             },
         };
-        let waits = !self.asks_waiting().is_empty();
+        let waits = !self.asks_lines().is_empty();
         match self.saver.idle.gesture(self.now, gesture, waits) {
             Fate::Passes => false,
             Fate::Dropped => true,

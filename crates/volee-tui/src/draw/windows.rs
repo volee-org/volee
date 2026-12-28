@@ -365,7 +365,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  ,            the settings of volee", text),
-        ("  b  q  esc    back to the views", text),
+        ("  b  q  esc    back to what was there", text),
         ("THE FILM", head),
         ("  space  0     pause, from the start", text),
         ("  ←  →         the moment before, the next one", text),
