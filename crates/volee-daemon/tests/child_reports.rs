@@ -929,6 +929,8 @@ async fn the_system_notifies_when_no_interface_is_open_and_only_then() {
 /// The interface closes: nothing but a hook or a file wakes the daemon then.
 async fn closes(running: &mut Running) {
     use volee_proto::settings::{SetParams, SettingsSet};
+    // Only the person is told what is asked below.
+    called_by(running, "nobody").await;
     running.client = Client::connect(&running.socket).await.unwrap();
     running.updates.close();
     // The daemon hears it a little later: this is refused once no interface is open.
