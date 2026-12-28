@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::app::{App, SUBAGENT_LINGER_MS, Status};
+use crate::app::{App, Left, SUBAGENT_LINGER_MS, Status};
 use crate::trunk::{Kept, Team, Who};
 use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
 
@@ -98,7 +98,10 @@ pub(crate) fn group(app: &App) -> Option<Group<'_>> {
         let mut agents = of.map_or_else(|| vec![root], |m| m.agents);
         // One under another of them is drawn there.
         agents.retain(|a| parent_of(app, a).is_none());
-        let what = format!("left by {}", from.title());
+        let what = match from {
+            Left::Mission(name) => format!("left by {}", app.mission_called(name)),
+            Left::Lead(_) => format!("left by {}", from.title()),
+        };
         return Some(Group { agents, what });
     }
     apart(app, root).then(|| {

@@ -364,6 +364,28 @@ fn a_question_without_its_words_leaves_the_line_to_what_the_agent_does() {
 }
 
 #[test]
+fn an_agent_lost_in_a_change_of_its_settings_says_so_on_its_card() {
+    use volee_proto::tune::{Change, Progress, Wanted};
+    let mut machine = busy(1);
+    let id = "hand-00-0";
+    let hand = machine.agents.iter_mut().find(|a| a.session_id == id);
+    let hand = hand.unwrap();
+    hand.state = Some(AgentState::Stopped);
+    hand.change = Some(Change {
+        wanted: Wanted::default(),
+        by: None,
+        asked_at: NOW,
+        since: NOW,
+        progress: Progress::Stopped,
+        doubt: Some("nobody lists it".to_owned()),
+        gone: false,
+    });
+    let app = on("lead", machine);
+    let said = card_of(&app, id, 37, 8).join("\n");
+    assert!(said.contains("Stopped for a change of its"), "{said}");
+}
+
+#[test]
 fn a_card_says_the_most_useful_at_every_height() {
     let mut machine = busy(1);
     let hand = machine.agents.iter_mut().find(|a| a.place == Place::Worker);

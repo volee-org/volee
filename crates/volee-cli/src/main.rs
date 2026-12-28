@@ -247,6 +247,10 @@ enum Command {
         #[arg(long, conflicts_with_all = ["all", "agent"])]
         json: bool,
     },
+    /// Show the settings of an agent, or change them: it is stopped once it
+    /// rests, and goes on with its conversation. A lead changes the model and
+    /// the effort of the agents under it; the rest is yours.
+    Tune(TuneArgs),
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -425,6 +429,60 @@ enum SoundCommand {
     },
 }
 
+// Its words in the help are those of the command.
+#[derive(Debug, clap::Args)]
+struct TuneArgs {
+    /// The agent: its name, or the start of its session id.
+    agent: String,
+    /// Its model, as `claude --model` takes it.
+    #[arg(long)]
+    model: Option<String>,
+    /// Its effort: low, medium, high, xhigh or max.
+    #[arg(long)]
+    effort: Option<String>,
+    /// Its permission mode: manual, acceptEdits, auto or plan.
+    #[arg(long, value_name = "MODE")]
+    permission_mode: Option<String>,
+    /// Whether its lead answers its questions for you.
+    #[arg(long, value_name = "general|yes|no", value_parser = lead_answers)]
+    lead_answers: Option<volee_proto::tune::Answers>,
+    /// Agree to what runs with it and ends when it is stopped.
+    #[arg(long)]
+    yes: bool,
+    /// Let go of the change that waits, or say that an agent not seen since it was
+    /// stopped for a change is gone.
+    #[arg(long, conflicts_with_all = ["model", "effort", "permission_mode", "lead_answers", "yes", "json"])]
+    cancel: bool,
+    /// Without a change: print JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+async fn tune(args: TuneArgs) -> anyhow::Result<()> {
+    if args.cancel {
+        return cmd::tune::cancel(&args.agent).await;
+    }
+    let wanted = volee_proto::tune::Wanted {
+        model: args.model,
+        effort: args.effort,
+        permission_mode: args.permission_mode,
+        lead_answers: args.lead_answers,
+    };
+    cmd::tune::run(&args.agent, wanted, args.yes, args.json).await
+}
+
+// What only the person chooses for an agent (ADR 0067).
+#[derive(Debug, clap::Args)]
+struct Chosen {
+    /// Its permission mode, which only you choose: manual, acceptEdits, auto or plan.
+    #[arg(long, value_name = "MODE", value_parser = volee_proto::tune::MODES)]
+    permission_mode: Option<String>,
+    /// Whether its lead answers its questions for you, which only you choose; as
+    /// set for all when absent.
+    #[arg(long, value_name = "yes|no", value_parser = yes_or_no)]
+    lead_answers: Option<bool>,
+}
+
 #[derive(Debug, Subcommand)]
 enum LaunchCommand {
     /// One task in one repository: the mission of that name, with one agent. With
@@ -445,6 +503,8 @@ enum LaunchCommand {
         /// Claude Code's `--effort`, the same way.
         #[arg(long)]
         effort: Option<String>,
+        #[command(flatten)]
+        chosen: Chosen,
     },
     /// An objective over several repositories, led by a coordinator.
     Mission {
@@ -467,6 +527,8 @@ enum LaunchCommand {
         /// The effort of the workers it launches.
         #[arg(long)]
         worker_effort: Option<String>,
+        #[command(flatten)]
+        chosen: Chosen,
     },
     /// The agent that hands out the work.
     Lead {
@@ -489,6 +551,9 @@ enum LaunchCommand {
         /// The effort it gives what it launches; its own choice when absent.
         #[arg(long)]
         worker_effort: Option<String>,
+        /// Its permission mode, which only you choose: manual, acceptEdits, auto or plan.
+        #[arg(long, value_name = "MODE", value_parser = volee_proto::tune::MODES)]
+        permission_mode: Option<String>,
     },
 }
 
@@ -505,6 +570,8 @@ impl From<LaunchCommand> for cmd::launch::Asked {
             effort: None,
             worker_model: None,
             worker_effort: None,
+            permission_mode: None,
+            lead_answers: None,
         };
         match command {
             LaunchCommand::Worker {
@@ -514,11 +581,14 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 mission,
                 model,
                 effort,
+                chosen,
             } => Self {
                 repos: vec![repository],
                 mission,
                 model,
                 effort,
+                permission_mode: chosen.permission_mode,
+                lead_answers: chosen.lead_answers,
                 ..asked(Kind::Worker, name, task)
             },
             LaunchCommand::Mission {
@@ -529,8 +599,11 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 effort,
                 worker_model,
                 worker_effort,
+                chosen,
             } => Self {
                 repos,
+                permission_mode: chosen.permission_mode,
+                lead_answers: chosen.lead_answers,
                 model,
                 effort,
                 worker_model,
@@ -545,8 +618,10 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 effort,
                 worker_model,
                 worker_effort,
+                permission_mode,
             } => Self {
                 repos: repo.into_iter().collect(),
+                permission_mode,
                 model,
                 effort,
                 worker_model,
@@ -573,6 +648,23 @@ enum ConfigCommand {
     },
     /// Check the file and summarize what it sets.
     Check,
+    /// List the settings you can change in volee, their value and where each
+    /// comes from.
+    Ls,
+    /// Choose a setting: `config.lua` wins over it. An agent is refused. What
+    /// decides, spends or warns asks for a terminal of yours, and who answers
+    /// for you is chosen in the interface only.
+    Set {
+        /// Its name, as `ls` prints it.
+        key: String,
+        /// Its value, as `ls` prints it.
+        value: String,
+    },
+    /// Put a setting back to its default.
+    Reset {
+        /// Its name, as `ls` prints it.
+        key: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -739,8 +831,19 @@ enum MissionCommand {
         #[arg(long, value_name = "ACTION")]
         before: Option<u32>,
     },
-    /// Change the number of the version a mission prepares, until its release.
-    /// The name and the branch of the mission stay.
+    /// Give a mission another name to show: you, or the lead above it. Its agents,
+    /// its branch, its folder and its journal stay as they are, and every name it
+    /// had still means it. The name it was opened with takes the other one away.
+    Rename {
+        /// The mission, by any of its names.
+        mission: String,
+        /// The new name: up to 40 letters, digits, `-`, `_` or `.`.
+        name: String,
+    },
+    /// Change the number of the version a mission prepares, until its release, or
+    /// make it the mission of that version when it prepares none: `fix` finds it
+    /// then. That is for you or the lead above it. The name and the branch of the
+    /// mission stay.
     Version {
         /// The mission's name.
         mission: String,
@@ -791,6 +894,26 @@ fn cli(name: &str) -> clap::Command {
         .bin_name(name.to_owned())
 }
 
+/// Reads `general`, `yes` or `no`.
+fn lead_answers(word: &str) -> Result<volee_proto::tune::Answers, String> {
+    use volee_proto::tune::Answers;
+    match word {
+        "general" => Ok(Answers::General),
+        "yes" => Ok(Answers::Yes),
+        "no" => Ok(Answers::No),
+        _ => Err("general, yes or no".to_owned()),
+    }
+}
+
+/// Reads `yes` or `no`.
+fn yes_or_no(word: &str) -> Result<bool, String> {
+    match word {
+        "yes" => Ok(true),
+        "no" => Ok(false),
+        _ => Err("yes or no".to_owned()),
+    }
+}
+
 fn main() -> ExitCode {
     let mut matches = cli(&cmd::name()).get_matches();
     let cli = match Cli::from_arg_matches_mut(&mut matches) {
@@ -809,6 +932,9 @@ fn main() -> ExitCode {
                 no_auto_review,
             } => cmd::config::init(&repos, !no_auto_review),
             ConfigCommand::Check => cmd::config::check(),
+            ConfigCommand::Ls => cmd::settings::list(),
+            ConfigCommand::Set { key, value } => cmd::settings::set(&key, &value),
+            ConfigCommand::Reset { key } => cmd::settings::reset(&key),
         }),
         Command::Demo => cmd::tui::demo(),
         Command::Setup {
@@ -921,6 +1047,7 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             action: id,
             before,
         } => cmd::work::act(mission, Change::Move { id, before }).await,
+        MissionCommand::Rename { mission, name } => cmd::work::rename(mission, name).await,
         MissionCommand::Version { mission, number } => {
             cmd::work::act(mission, Change::Version { number }).await
         }
@@ -988,6 +1115,7 @@ fn async_main(command: Command) -> ExitCode {
                 yes,
                 json,
             } => cmd::resume::run(agent, all, yes, json).await,
+            Command::Tune(args) => tune(args).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
@@ -1251,6 +1379,24 @@ mod tests {
             Command::Config(super::ConfigCommand::Init { repos, no_auto_review: true })
                 if repos.len() == 2
         ));
+    }
+
+    #[test]
+    fn a_launch_names_the_mode_and_who_answers() {
+        let launch = |more: &[&str]| {
+            let mut args = vec!["volee", "launch", "worker", "web", "cart", "go"];
+            args.extend(more);
+            Cli::try_parse_from(args)
+        };
+        let cli = launch(&["--permission-mode", "plan", "--lead-answers", "no"]).unwrap();
+        let Some(Command::Launch(command)) = cli.command else {
+            panic!("not a launch");
+        };
+        let asked = super::cmd::launch::Asked::from(command);
+        assert_eq!(asked.permission_mode.as_deref(), Some("plan"));
+        assert_eq!(asked.lead_answers, Some(false));
+        assert!(launch(&["--permission-mode", "bypassPermissions"]).is_err());
+        assert!(launch(&["--lead-answers", "general"]).is_err());
     }
 
     #[test]

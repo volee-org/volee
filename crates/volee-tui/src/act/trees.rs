@@ -53,8 +53,8 @@ pub(crate) enum Stop {
 pub(crate) struct Going {
     pub(crate) repo: PathBuf,
     pub(crate) path: PathBuf,
-    name: String,
-    proof: String,
+    pub(crate) name: String,
+    pub(crate) proof: String,
     /// volee did not note that it made it: the person says that it goes.
     pub(crate) not_noted: bool,
 }
@@ -71,6 +71,11 @@ pub(crate) struct Tidying {
 }
 
 impl Tidying {
+    /// Those not asked yet.
+    pub(crate) fn names(&self) -> impl Iterator<Item = String> {
+        self.left.iter().map(|one| one.name.clone())
+    }
+
     /// How many are not asked yet.
     pub(crate) fn left(&self) -> usize {
         self.left.len()
@@ -112,13 +117,28 @@ impl App {
             return true;
         }
         let (name, path, said) = (name_of(row), row.path.to_string_lossy(), verdict(row));
-        let texts = [group.title(), &row.repo_name, &name, &path, &said];
+        let texts = [
+            self.group_title(group),
+            group.title(),
+            &row.repo_name,
+            &name,
+            &path,
+            &said,
+        ];
         lists::has(
             word,
             texts
                 .into_iter()
                 .chain(row.agents.iter().map(String::as_str)),
         )
+    }
+
+    /// Its name on screen: that of a mission is the one it is called by now.
+    fn group_title<'a>(&'a self, group: &'a Group) -> &'a str {
+        match group {
+            Group::Mission(name) => self.mission_called(name),
+            _ => group.title(),
+        }
     }
 
     pub(super) fn group_of(&self, row: &WorktreeRow) -> Group {
@@ -472,7 +492,7 @@ fn rows(app: &App, width: u16) -> Vec<Row> {
     // The rows of the cursor, in the order of `tree_stops`.
     let mut stop = 0..;
     for (group, rows, folded) in app.tree_groups() {
-        let mut head = honest(group.title());
+        let mut head = honest(app.group_title(&group));
         if folded {
             let _ = write!(head, " · {}", rows.len());
             let going = rows
@@ -551,7 +571,8 @@ pub(super) fn entry(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let mut lines: Vec<Line> = Vec::new();
     let path = honest(&row.path.display().to_string());
     wrapped(&mut lines, &path, width, fg(theme::TEXT));
-    let mission = row.mission.as_ref().map(|name| format!("mission {name}"));
+    let mission = row.mission.as_deref();
+    let mission = mission.map(|name| format!("mission {}", app.mission_called(name)));
     let state = state(row);
     let state = Some(state.trim().to_owned()).filter(|state| !state.is_empty());
     let facts = mission.into_iter().chain(state).chain(more_of(app, row));

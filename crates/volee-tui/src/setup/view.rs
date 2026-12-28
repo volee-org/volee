@@ -92,9 +92,9 @@ fn sample() -> Lines {
     ]
 }
 
-/// The `config.lua` the choices would write: only what the person chose.
-pub(crate) fn config_text(wizard: &Wizard, home: &Path, command: &str) -> String {
-    starting_config(&[], home, wizard.review(), command)
+/// The `config.lua` that would be written: nothing in it but where to start.
+pub(crate) fn config_text(home: &Path, command: &str) -> String {
+    starting_config(&[], home, true, command)
 }
 
 fn blank(lines: &mut Lines) {
@@ -341,7 +341,9 @@ fn footer(wizard: &Wizard, keys: Lines) -> Lines {
             // The files, by name: what is asked is what gets written.
             for task in wizard.tasks() {
                 let file = match task {
-                    Task::Config { .. } => "config.lua: your choices",
+                    Task::Config => "config.lua: a new file, for you to fill",
+                    Task::Review(false) => "settings.json: no automatic review",
+                    Task::Review(true) => "settings.json: the automatic review",
                     Task::Agents => "~/.claude/settings.json: volee's own hooks, nothing else",
                     Task::Theme(_) => "tui.json: the colors",
                     Task::Lazygit => "tui.json: the diff offered first",
@@ -720,7 +722,19 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
     blank(&mut lines);
     if !found.configuration.exists {
         let file = tilde(Path::new(&found.configuration.file), context);
-        text(&mut lines, format!("{file}  new file, only your choices"));
+        text(&mut lines, format!("{file}  new file, for you to fill"));
+    }
+    if let Some(review) = wizard.review_is_written() {
+        let at = review.lines.first();
+        let at = at.map_or_else(String::new, |line| format!(", line {}", line.number));
+        text(
+            &mut lines,
+            format!(
+                "config.lua says {} = {}{at}, and it wins: volee does not touch it",
+                review.key,
+                review.on()
+            ),
+        );
     }
     dim(
         &mut lines,
@@ -737,8 +751,10 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
         .iter()
         .filter_map(|(task, outcome)| match (task, outcome) {
             (_, Err(why)) => Some((format!("✗ {why}"), fg(theme::RED))),
-            (Task::Config { .. }, Ok(())) => {
-                Some(("✓ config.lua written".to_owned(), fg(theme::DIM)))
+            (Task::Config, Ok(())) => Some(("✓ config.lua written".to_owned(), fg(theme::DIM))),
+            (Task::Review(on), Ok(())) => {
+                let how = if *on { "on" } else { "off" };
+                Some((format!("✓ automatic review: {how}"), fg(theme::DIM)))
             }
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
             (Task::Lazygit, Ok(())) => {
@@ -1051,7 +1067,8 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
         let line = match task {
             Task::Ignore { name, .. } => format!("✗ ignoring {name}: {why}"),
             Task::Theme(_) | Task::Lazygit => format!("✗ {FILE}: {why}"),
-            Task::Config { .. } => format!("✗ config.lua: {why}"),
+            Task::Config => format!("✗ config.lua: {why}"),
+            Task::Review(_) => format!("✗ the automatic review: {why}"),
             Task::Agents => format!("✗ connecting the agents: {why}"),
             Task::Project { name, .. } => format!("✗ {name}: {why}"),
             Task::Roles(_) => format!("✗ recording the roles: {why}"),

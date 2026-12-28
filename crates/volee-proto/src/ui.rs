@@ -128,9 +128,12 @@ pub struct Snapshot {
     #[serde(default)]
     pub settled: Vec<Settled>,
     /// Whether the person lets a lead answer their questions for them now
-    /// (`lead.answers` in `config.lua`, ADR 0031).
+    /// (`lead.answers`, ADR 0031).
     #[serde(default)]
     pub lead_answers: bool,
+    /// The settings of volee (ADR 0066): each interface follows them at once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<crate::settings::Setting>,
     /// The held questions their lead has first (ADR 0031), by id, and until
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -174,12 +177,22 @@ pub struct Settled {
 /// A mission volee launched.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MissionCard {
-    /// Its name.
+    /// The name it was opened with: what tells it apart, whatever it is called
+    /// since (ADR 0068). Its branch and its folder have it.
     pub name: String,
+    /// The name somebody gave it since, when it is another one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+    /// The other names it was given in between: whoever says one means it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<String>,
     /// What it is for.
     pub objective: Option<String>,
     /// The day it was closed, as `YYYY-MM-DD`; `None` while it is open.
     pub closed_on: Option<String>,
+    /// That moment, in milliseconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<i64>,
     /// The line left when it was closed.
     pub summary: Option<String>,
     /// What it has to do, in order (ADR 0061). Empty for a mission opened before
@@ -246,8 +259,13 @@ impl TakenOver {
 pub struct UiAgent {
     /// The Claude Code session id.
     pub session_id: String,
-    /// The session's name, as `claude agents --json` gives it.
+    /// The name it was launched with; without a launch, the session's name, as
+    /// `claude agents --json` gives it.
     pub name: Option<String>,
+    /// The name `claude agents --json` gives its session, when it is another one
+    /// than the one it was launched with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_name: Option<String>,
     /// Its place in the tree of work.
     pub place: Place,
     /// The session above it, when there is one.
@@ -276,6 +294,11 @@ pub struct UiAgent {
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]
     pub launch: Option<String>,
+    /// A launch whose session volee does not know, when this one has its name
+    /// and its folder. That proves nothing, so it has no role from it: the
+    /// person says whether it is that agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub may_be: Option<MayBe>,
     /// What it does now, as Claude Code reports it.
     pub state: Option<AgentState>,
     /// What it waits for, in words, when it waits.
@@ -329,6 +352,9 @@ pub struct UiAgent {
     pub model: Option<String>,
     /// How much of the context window the last reply used, estimated.
     pub context_percent: Option<u8>,
+    /// The tokens the last reply read: its whole conversation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_tokens: Option<u64>,
     /// What it launched and that runs or just ended, oldest first: its
     /// subagents, background commands, monitors and programs. The name on the
     /// socket is the older one: a window older than the daemon reads it too.
@@ -395,9 +421,19 @@ pub struct UiAgent {
     /// before (ADR 0061).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrote: bool,
-    /// The effort it was launched with, when its launch named one.
+    /// The effort of its last turn, or the one it was last given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Its permission mode, known the same way (ADR 0067).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<String>,
+    /// Whether its lead answers for it, when the person said it of this agent;
+    /// `None` follows [`Snapshot::lead_answers`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_answers: Option<bool>,
+    /// The newest change of its settings, while it is not old news.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<crate::tune::Change>,
     /// The number of the action of its mission it does now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,
@@ -593,6 +629,54 @@ pub enum DroneEnd {
     Failed,
 }
 
+/// The launch a session may be of, when nothing proves it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MayBe {
+    /// The launch.
+    pub launch: String,
+    /// What it started.
+    pub place: Place,
+    /// The mission it leads or works for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<String>,
+    /// The session that agent had, when it may go on in this one (ADR 0063).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub went_from: Option<String>,
+}
+
+impl MayBe {
+    /// What it would be: `the worker of checkout`.
+    pub fn what(&self) -> String {
+        let place = match self.place {
+            Place::Lead => "the lead",
+            Place::Mission => "the coordinator",
+            _ => "the worker",
+        };
+        match &self.mission {
+            Some(mission) => format!("{place} of {mission}"),
+            None => place.to_owned(),
+        }
+    }
+
+    /// Why volee does nothing to it as that agent, after "it" and before a full
+    /// stop, and what the person can do.
+    pub fn why(&self) -> String {
+        if let Some(from) = &self.went_from {
+            let short: String = from.chars().take(8).collect();
+            return format!(
+                "{} volee launched may go on in it after its session {short}, and nothing proves \
+                 it. The person says what it is with L in volee",
+                self.what()
+            );
+        }
+        format!(
+            "it has the name and the folder of {} volee launched, and nothing proves that it is \
+             that one. The person says what it is with L in volee",
+            self.what()
+        )
+    }
+}
+
 /// Something an agent launched, below it in the tree: a subagent, a command
 /// in the background, a monitor or a program that still runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -607,6 +691,10 @@ pub struct Drone {
     /// What it is.
     #[serde(default)]
     pub source: DroneSource,
+    /// No program above it is the agent: only a mark it carries says whose it
+    /// is, and a mark can come from another agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncertain: bool,
     /// When it started, in milliseconds since the Unix epoch.
     pub started_at: i64,
     /// When it ended; `None` while it runs.
@@ -671,6 +759,15 @@ pub struct DecisionCard {
     /// of a Claude Code session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_by: Option<String>,
+}
+
+impl DecisionCard {
+    /// Whether volee asks it, about the settings of the agent: the agent itself
+    /// waits for nothing.
+    #[must_use]
+    pub fn is_about_settings(&self) -> bool {
+        self.id.starts_with(crate::tune::CARD_PREFIX)
+    }
 }
 
 #[cfg(test)]

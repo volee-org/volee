@@ -6,6 +6,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
 use volee_core::state::{AgentState, InputRequest};
+use volee_proto::tune::Change;
 use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
 
 use super::coat::{coat, pale};
@@ -90,6 +91,10 @@ fn question(app: &App, agent: &UiAgent) -> Option<String> {
     let held = app.decision(&agent.session_id).map(|d| d.summary.clone());
     held.or_else(|| agent.waits_for_person.as_ref().map(|w| w.why.clone()))
         .or_else(|| agent.waiting_for.clone().filter(|_| !said))
+        .or_else(|| {
+            let lost = agent.change.as_ref().is_some_and(Change::is_lost);
+            lost.then(|| crate::draw::panel::OUT_OF_SIGHT.to_owned())
+        })
 }
 
 /// What it does now; at rest, the last thing it said.

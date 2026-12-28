@@ -168,6 +168,12 @@ pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathB
     transcripts(projects, session).into_iter().next()
 }
 
+/// Whether Claude Code writes the conversation of `session` where it works in `cwd`.
+pub(crate) fn is_written(projects: &Path, cwd: &Path, session: &str) -> bool {
+    let file = file_of(session).map(|file| projects.join(encode_cwd(cwd)).join(file));
+    file.is_some_and(|file| file.is_file())
+}
+
 /// When the conversation in `file` began, in milliseconds since the Unix epoch:
 /// when the file was made, else when it was last written.
 pub(crate) fn begun_at(file: &Path) -> Option<i64> {
@@ -211,15 +217,7 @@ enum Before {
 /// one that none of the others comes from.
 pub(crate) fn origin(projects: &Path, cwd: &Path, session: &str) -> Origin {
     let read = |session: &str| {
-        let Some(file) = locate(projects, cwd, session).and_then(|p| std::fs::File::open(p).ok())
-        else {
-            return Before::Unread;
-        };
-        let mut bytes = Vec::new();
-        match file.take(ORIGIN_HEAD).read_to_end(&mut bytes) {
-            Ok(_) => before_in(&bytes, session),
-            Err(_) => Before::Unread,
-        }
+        head(projects, cwd, session).map_or(Before::Unread, |bytes| before_in(&bytes, session))
     };
     let named = match read(session) {
         Before::Named(named) => named,
@@ -245,6 +243,14 @@ pub(crate) fn origin(projects: &Path, cwd: &Path, session: &str) -> Origin {
         Some((from, via)) if via == "fork" => Origin::Forked(from.clone()),
         _ => Origin::None,
     }
+}
+
+/// The start of the transcript of `session`.
+fn head(projects: &Path, cwd: &Path, session: &str) -> Option<Vec<u8>> {
+    let file = std::fs::File::open(locate(projects, cwd, session)?).ok()?;
+    let mut bytes = Vec::new();
+    file.take(ORIGIN_HEAD).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
 }
 
 fn before_in(bytes: &[u8], session: &str) -> Before {
@@ -293,6 +299,36 @@ fn transcripts(projects: &Path, session: &str) -> Vec<PathBuf> {
         .map(|entry| entry.path().join(&file))
         .filter(|path| path.is_file())
         .collect()
+}
+
+/// The sessions with a transcript whose id starts with `start`, in any project
+/// directory, each once. What cannot be read is an error: a transcript may be there.
+pub(crate) fn sessions_starting(projects: &Path, start: &str) -> std::io::Result<Vec<String>> {
+    let gone = |error: &std::io::Error| {
+        // Removed meanwhile, or a file beside the directories.
+        matches!(
+            error.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+        )
+    };
+    let listed = |dir: &Path| match std::fs::read_dir(dir) {
+        Ok(entries) => entries
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect(),
+        Err(error) if gone(&error) => Ok(Vec::new()),
+        Err(error) => Err(error),
+    };
+    let mut found = std::collections::BTreeSet::new();
+    for project in listed(projects)? {
+        for file in listed(&project)? {
+            let is_one = file.extension().is_some_and(|kind| kind == "jsonl");
+            let session = file.file_stem().and_then(|stem| stem.to_str());
+            if let Some(session) = session.filter(|id| is_one && id.starts_with(start)) {
+                found.insert(session.to_owned());
+            }
+        }
+    }
+    Ok(found.into_iter().collect())
 }
 
 /// How much of the end of a transcript is searched for a message.
@@ -400,6 +436,8 @@ pub(crate) struct Meta {
     pub(crate) model: String,
     /// The share of the context window the last reply used, 0 to 100.
     pub(crate) context_percent: u8,
+    /// The tokens it read: all of the conversation.
+    pub(crate) context_tokens: u64,
 }
 
 /// How much of the end of a transcript is read for [`meta`]: a reply is a
@@ -453,6 +491,7 @@ fn meta_of(tail: &[u8]) -> Option<Meta> {
         (tokens > 0).then(|| Meta {
             model: model_label(model),
             context_percent: context_percent(tokens, model),
+            context_tokens: tokens,
         })
     })
 }
@@ -1269,7 +1308,8 @@ mod tests {
             meta_of(tail.as_bytes()),
             Some(Meta {
                 model: "Haiku 4.5".into(),
-                context_percent: 25
+                context_percent: 25,
+                context_tokens: 50_000,
             })
         );
         assert_eq!(model_label("claude-opus-5-5"), "Opus 5.5");

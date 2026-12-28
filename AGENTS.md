@@ -13,7 +13,9 @@ decision in front of you (permissions, questions, finished work) and does the
 actions (merge, fix request, editor). Rules and configuration are Lua. The
 daemon never starts an agent, holds a terminal or types into one; the client
 starts one only when the person, or a lead they started, asks (ADR 0015), and
-resumes one that was cut only when the person asks (ADR 0052). The
+resumes one that was cut only when the person asks (ADR 0052). The daemon
+starts one again itself in two cases: a report or a message for a stopped one
+(ADRs 0030, 0051), and a change of its settings that was asked (ADR 0067). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
@@ -92,7 +94,13 @@ installs nothing, says what is missing, and runs no test.
 - Observe, never own: the daemon never starts an agent, holds a terminal or
   types into one. Only the client starts one, when the person or a lead they
   started asks, and it types nothing into a session once it runs (ADR 0015). It ends one only when the
-  person confirms it, by a signal or `claude stop`, never by typing (ADR 0020). A
+  person confirms it, by a signal or `claude stop`, never by typing (ADR 0020).
+  One narrow exception (ADR 0067): to change the settings of an agent, the daemon stops
+  it at rest and starts it again on its conversation. It serves one written request of
+  the person, or of the lead above it for the model and the effort only, once, stops
+  only when the start is ready, and puts the old settings back once when it fails.
+  `claude rm` is never run on a session started with `-w`, and never with a force
+  option. No agent changes a permission mode or "the lead answers". A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
   messages volee sends are what the person writes (a fix request, ADR 0013; a

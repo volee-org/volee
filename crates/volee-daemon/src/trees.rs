@@ -1491,6 +1491,23 @@ mod tests {
         }
     }
 
+    /// The worktree of a mission closed meanwhile stays with what someone put in
+    /// it, under the name of a build too.
+    #[test]
+    fn what_is_taken_back_keeps_a_folder_filled_by_hand() {
+        let mut world = World::new(Some(Vec::new()));
+        world.launch("cart").unwrap();
+        let tree = world.launches[0].trees.as_ref().unwrap()[0].clone();
+        fs::write(world.repo.join(".git/info/exclude"), "dist\n").unwrap();
+        fs::create_dir(tree.folder.join("dist")).unwrap();
+        fs::write(tree.folder.join("dist/notes.md"), "x").unwrap();
+        unmake(&GitCli::new(), &tree);
+        assert!(tree.folder.join("dist/notes.md").is_file());
+        fs::remove_dir_all(tree.folder.join("dist")).unwrap();
+        unmake(&GitCli::new(), &tree);
+        assert!(!tree.folder.exists());
+    }
+
     #[test]
     fn a_folder_deleted_by_hand_is_said_with_the_way_out() {
         for event in [Event::None, Event::DiesMade] {

@@ -43,6 +43,7 @@ pub mod link;
 
 pub use end::Target as EndTarget;
 pub mod launch;
+mod leaving;
 pub mod list;
 mod live;
 // The screens are moved to it one by one.
@@ -61,6 +62,7 @@ mod run;
 mod saver;
 pub mod see;
 mod select;
+mod settings;
 pub mod setup;
 mod sift;
 pub mod stale;
@@ -89,5 +91,6 @@ mod screen_tests;
 mod shell_tests;
 
 pub use chime::Setup as SoundSetup;
+pub use leaving::{Closed, Unconfirmed};
 pub use run::{Options, RunError, demo, run};
 pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};

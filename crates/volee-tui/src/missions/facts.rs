@@ -109,7 +109,7 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
         let folder = card.trees.first().map(|tree| tree.folder.clone());
         nodes.push(UiAgent {
             session_id: id,
-            name: Some(card.name.clone()),
+            name: Some(card.called().to_owned()),
             place: Place::Mission,
             parent: card.parent.clone(),
             mission: Some(card.name.clone()),
@@ -137,13 +137,16 @@ pub(crate) fn folder_name(path: &std::path::Path) -> Option<String> {
     path.file_name().map(|n| n.to_string_lossy().into_owned())
 }
 
-/// The name of a mission on screen: that of the version it prepares, else its
-/// own.
+/// The name of a mission on screen: the one somebody gave it, with the version it
+/// prepares beside, else that of the version, else the one it was opened with.
 pub(crate) fn title_of(card: &MissionCard) -> String {
     let version = card.version.as_ref().map(|card| &card.version);
-    version
-        .and_then(|v| Some(format!("{} {}", folder_name(&v.repo)?, v.number)))
-        .unwrap_or_else(|| card.name.clone())
+    let version = version.and_then(|v| Some(format!("{} {}", folder_name(&v.repo)?, v.number)));
+    match (&card.shown, version) {
+        (Some(name), Some(version)) => format!("{name} · {version}"),
+        (None, Some(version)) => version,
+        (_, None) => card.called().to_owned(),
+    }
 }
 
 /// How many of its actions are done, in progress and not started, asked or
@@ -421,10 +424,29 @@ impl App {
         agent.place == Place::Lead || self.is_mission(agent)
     }
 
-    /// The name a line has: that of the mission it is, else the agent's.
+    /// The name a line has: that of the mission it is, else the agent's. The
+    /// session of a coordinator keeps its name when its mission is given another
+    /// one: its line has the new one.
     pub(crate) fn title(&self, agent: &UiAgent) -> String {
+        let renamed = || {
+            let name = agent.mission.as_deref();
+            let name = name.filter(|_| agent.place == Place::Mission)?;
+            self.card(name).filter(|card| card.shown.is_some())
+        };
         self.mission_shown(agent)
+            .or_else(renamed)
             .map_or_else(|| Self::name(agent), title_of)
+    }
+
+    /// What people call the mission opened as `name` (ADR 0068).
+    pub(crate) fn mission_called<'a>(&'a self, name: &'a str) -> &'a str {
+        volee_proto::mission::called(&self.snapshot.missions, name)
+    }
+
+    /// The same for the mission of `agent`, empty when it has none.
+    pub(crate) fn mission_named<'a>(&'a self, agent: &'a UiAgent) -> &'a str {
+        let name = agent.mission.as_deref();
+        name.map_or("", |name| self.mission_called(name))
     }
 
     /// The branch of an agent, once something is written on it: before that,

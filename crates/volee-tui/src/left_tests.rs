@@ -131,6 +131,19 @@ fn the_tree_shows_all_that_one_mission_left() {
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("left by  the mission checkout"), "{shown}");
     assert_eq!(crate::tree::roots(&app).len(), 2);
+    // By the name it was given since, in the Tree and where the closed ones are.
+    for card in &mut app.snapshot.missions {
+        if card.name == "checkout" {
+            card.shown = Some("faster-cart".to_owned());
+        }
+    }
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("left by  the mission faster-c"), "{shown}");
+    let group = crate::tree::group(&app).unwrap();
+    assert_eq!(group.what, "left by faster-cart");
+    app.selected = Some(CLOSED.to_owned());
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains(" faster-cart "), "{shown}");
 }
 
 /// Nothing that a filter shows is left out of the screen in silence: neither what

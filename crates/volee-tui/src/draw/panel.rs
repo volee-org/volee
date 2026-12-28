@@ -20,6 +20,13 @@ use crate::can::Do;
 use crate::drawer::Press;
 use crate::theme::{self, fg};
 
+/// What is said of an agent that was stopped for a change of its settings, and not
+/// seen since (ADR 0067).
+pub(crate) const OUT_OF_SIGHT: &str = "Stopped for a change of its settings, and not seen since.";
+/// Where the person says what became of it.
+pub(crate) const OUT_OF_SIGHT_DOES: &str =
+    "Its settings (, then tab) say where to look, and x there lets it go.";
+
 /// What `↵` does for an agent blocked on a question volee no longer holds
 /// (the hold ended, or the hook never reached volee): the answer is given in
 /// its own terminal, and `↵` opens it there.
@@ -88,7 +95,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
         }
         return lines;
     }
+    let lost = agent.change.as_ref().filter(|change| change.is_lost());
     match status {
+        Status::Waiting if lost.is_some() => {
+            lines.push((OUT_OF_SIGHT.to_owned(), theme::RED.into()));
+            lines.push((OUT_OF_SIGHT_DOES.to_owned(), theme::TEXT.into()));
+        }
         Status::Permission | Status::Question | Status::Waiting => {
             let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
             lines.push((
@@ -214,6 +226,11 @@ pub(super) fn role_line(app: &App, agent: &UiAgent) -> String {
             role_in(app, agent)
         );
     }
+    if let Some(launch) = &agent.may_be {
+        let mut launch = launch.clone();
+        launch.mission = launch.mission.map(|m| app.mission_called(&m).to_owned());
+        return format!("may be {}, not proven: L says what it is", launch.what());
+    }
     match (agent.role_source, agent.place) {
         (Some(source), _) => format!("{} · {}", role_in(app, agent), source.words()),
         (None, Place::Own) if app.left_by(agent).is_none() => {
@@ -238,7 +255,7 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
 /// What closed or went away above it, when it was left there.
 pub(super) fn left_by(app: &App, agent: &UiAgent) -> Option<String> {
     let mission = app.left_by(agent);
-    let mission = mission.map(|mission| format!("left by the mission {mission}"));
+    let mission = mission.map(|name| format!("left by the mission {}", app.mission_called(name)));
     mission.or_else(|| {
         let lead = agent.former_lead.as_ref()?;
         Some(format!("left by the former lead {lead}"))
@@ -284,7 +301,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
             text,
         ),
         ("changes", app.changes_of(agent, changes), text),
-        ("mission", agent.mission.clone().unwrap_or_default(), text),
+        ("mission", app.mission_named(agent).to_owned(), text),
         (
             "left by",
             left.strip_prefix("left by ").unwrap_or_default().to_owned(),
@@ -442,7 +459,7 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     let mut lines: Vec<Said> = Vec::new();
     for mission in app.closed_missions() {
         let day = mission.card.and_then(|m| m.closed_on.as_deref());
-        let head = format!("{} {}", day.unwrap_or("-"), mission.from.title());
+        let head = format!("{} {}", day.unwrap_or("-"), mission.title());
         lines.push((head, theme::TEXT.into()));
         let left = match mission.agents.len() {
             0 => mission.card.and_then(|m| m.summary.clone()),

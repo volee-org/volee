@@ -79,9 +79,13 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// that it is not asked at each start.
     fn keep_connection(&self) {}
 
-    /// Writes a `config.lua` with the person's choices when there is none;
-    /// returns its path.
-    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String>;
+    /// Writes a `config.lua` for the person to fill when there is none; returns
+    /// its path.
+    fn write_config(&self) -> Result<PathBuf, String>;
+
+    /// Asks the daemon to keep whether finished work is reviewed by itself, as
+    /// the window of the settings does.
+    fn write_review(&self, on: bool) -> Result<(), String>;
 
     /// Writes the theme chosen in volee's own `tui.json`.
     fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
