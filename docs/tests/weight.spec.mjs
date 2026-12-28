@@ -21,11 +21,17 @@ for (const [path, limits] of Object.entries(LIMITS)) {
     });
     await network.send("Emulation.setCPUThrottlingRate", { rate: isPhone(testInfo) ? 4 : 2 });
     await page.addInitScript(() => {
-      window.seen = { largest: 0, moved: 0 };
+      window.seen = { largest: 0, moved: 0, what: [] };
       new PerformanceObserver((list) => { window.seen.largest = list.getEntries().at(-1).startTime; })
         .observe({ type: "largest-contentful-paint", buffered: true });
       new PerformanceObserver((list) => {
-        for (const one of list.getEntries()) if (!one.hadRecentInput) window.seen.moved += one.value;
+        for (const one of list.getEntries()) {
+          if (one.hadRecentInput) continue;
+          window.seen.moved += one.value;
+          const moved = one.sources.map(({ node, previousRect: was, currentRect: is }) =>
+            `${node?.nodeName.toLowerCase()}.${node?.className ?? ""} from ${was.y | 0} (${was.height | 0} high) to ${is.y | 0} (${is.height | 0} high)`);
+          window.seen.what.push(`${one.value.toFixed(3)} at ${one.startTime | 0} ms: ${moved.join(", ")}`);
+        }
       }).observe({ type: "layout-shift", buffered: true });
     });
     const came = [];
@@ -40,10 +46,10 @@ for (const [path, limits] of Object.entries(LIMITS)) {
       if (request.resourceType() === "script") weight.script += size;
     }
     const sizes = Object.entries(weight).map(([name, size]) => `${name} ${Math.round(size)} kB`).join(", ");
-    console.log(`${path || "home"}: ${sizes}; largest at ${Math.round(seen.largest)} ms, moved ${seen.moved.toFixed(3)}`);
+    console.log(`${path || "home"}: ${sizes}; largest at ${Math.round(seen.largest)} ms, moved ${seen.moved.toFixed(3)}: ${seen.what.join(" | ")}`);
     for (const [name, limit] of Object.entries(limits)) expect.soft(weight[name], `kB of ${name}`).toBeLessThan(limit);
     expect.soft(seen.largest, "the largest piece was seen").toBeGreaterThan(0);
     expect.soft(seen.largest, "ms until the largest piece shows").toBeLessThan(2500);
-    expect.soft(seen.moved, "what moves while the page comes").toBeLessThan(0.1);
+    expect.soft(seen.moved, `what moves while the page comes: ${seen.what.join(" | ")}`).toBeLessThan(0.1);
   });
 }
