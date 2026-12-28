@@ -93,7 +93,7 @@ Everywhere:
 | `↵` | [Open the agent's conversation](#the-live-view), to read it |
 | `i` | Open it to write |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
-| `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
+| `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |

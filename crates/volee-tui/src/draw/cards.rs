@@ -267,16 +267,25 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) ->
     width + 2
 }
 
+/// What `o` opens of `agent`. A request opens in Messages, where `M` answers it:
+/// one key is said for that, and it is not this one.
+pub(super) fn opens(app: &App, agent: &UiAgent) -> Option<(&'static str, Do)> {
+    let words = match app.status(agent) {
+        _ if app.decision(&agent.session_id).is_some() => return None,
+        Status::Finished => "o read",
+        _ if app.has_result(agent) => "o result",
+        _ => "o detail",
+    };
+    Some((words, Do::Open))
+}
+
 /// What the person can do with the selected agent, the most useful first;
 /// `closer` is what `+` does here. A mission that is over is closed first.
 fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
     let agent = app.selected_agent();
-    let open = match agent.map(|agent| (agent, app.status(agent))) {
-        Some((agent, _)) if app.decision(&agent.session_id).is_some() => "o answer",
-        Some((_, Status::Finished)) => "o read",
-        Some((agent, _)) if app.has_result(agent) => "o result",
-        _ => "o detail",
-    };
+    let waits = agent.is_some_and(|agent| {
+        app.decision(&agent.session_id).is_some() || app.status(agent).waits_for_you()
+    });
     let mut keys = Vec::new();
     if app.on_one_over() && app.can_press(Do::SetAside).is_ok() {
         keys.push(("space a z close", Do::SetAside));
@@ -284,7 +293,10 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
         // On the line of the mission itself, that key has no agent to act on.
         keys.push(("space a c close", Do::CloseMission));
     }
-    keys.extend([(closer, Do::ZoomIn), (open, Do::Open), ("↵ open", Do::View)]);
+    keys.push((closer, Do::ZoomIn));
+    keys.extend(waits.then_some(("M answer", Do::Open)));
+    keys.extend(agent.map_or(Some(("o detail", Do::Open)), |agent| opens(app, agent)));
+    keys.push(("↵ open", Do::View));
     keys
 }
 

@@ -458,7 +458,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  o  b         open: all volee knows of the agent; b: the birds",
+            "  o  b         open: its request, work or card; b: the birds",
             text,
         ),
         (
