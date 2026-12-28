@@ -14,7 +14,7 @@ What you had to write in a file or start again, you now change while everything 
 Upgrading:
 
 - **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
-- **The database does not change**: 0.27.0 opens it too. It does not know what you chose with `,`, except the theme, the birds and the sounds, and shows a mission under its first name.
+- **The database does not change**: 0.27.0 opens it too, and your agents, missions and Journal are there. It shows a mission under its first name, and of what you chose with `,` it knows only the theme, the birds and the sounds: without a line in `config.lua`, the automatic review is on again and the lead no longer answers for you. 0.28.0 finds your choices again.
 - **Agents that run already keep the instructions they started with**, also when you resume them or change their settings. Only a lead, a coordinator or a worker launched from now on is told how to share the work.
 - **An agent may be shown as `may be the worker of checkout, not proven`**: volee did not write down which session it had started, and no longer guesses it from a name. Press `L` on it and say what it is: its role and its mission come back. Until then no agent can write to it through volee, and its settings cannot be changed.
 
