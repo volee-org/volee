@@ -420,7 +420,14 @@ impl App {
             }
             KeyCode::Char('n') if plain => self.beside_asks(true),
             KeyCode::Char('N') if plain => self.beside_asks(false),
-            _ => self.box_key(key).flatten(),
+            code => {
+                let done = self.box_key(key);
+                if done.is_none() && plain && matches!(code, KeyCode::Char(_)) {
+                    // The first letter of a sentence for the agent under it.
+                    self.hold_the_sentence();
+                }
+                done.flatten()
+            }
         }
     }
 
@@ -429,12 +436,14 @@ impl App {
         let lines = self.asks_lines();
         let Some(last) = lines.len().checked_sub(1) else {
             self.say("Nothing else waits for you.".to_owned());
+            self.hold_the_sentence();
             return None;
         };
         let on = self.asks.as_ref().and_then(Asks::line);
         let at = lines.iter().position(|line| Some(line.as_str()) == on);
         if last == 0 && at.is_some() {
             self.say("It is the only one left.".to_owned());
+            self.hold_the_sentence();
             return None;
         }
         let next = match (at, forward) {

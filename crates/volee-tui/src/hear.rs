@@ -232,10 +232,13 @@ mod tests {
     fn a_line_being_typed_survives_too() {
         // A fix request, a reason, a filter, and the answer to a question.
         let mut reason = app();
-        keys(&mut reason, "rbecause");
+        keys(&mut reason, "o");
+        reason.now += crate::messages::READ_MS;
+        keys(&mut reason, "ibecause");
         reason.hear(report());
         assert!(reason.overlay.is_none());
-        assert!(matches!(&reason.act.mode, Mode::Reason { text, .. } if text == "because"));
+        assert!(matches!(&reason.act.mode, Mode::Words(id) if id == "d1"));
+        assert_eq!(reason.inbox_item().unwrap().words, "because");
         assert_eq!(reason.launched_here(attach()), None);
 
         let mut filter = app();

@@ -147,16 +147,16 @@ mod tests {
             own: true,
             ..Part::default()
         };
-        assert!(part.says());
+        assert!(part.said(false).is_some());
         part.choose(1, false);
-        assert!(!part.says());
+        assert!(!part.said(false).is_some());
         assert_eq!(part.words, "as a tree");
         part.step(true, 2);
-        assert!(part.says(), "one more line down");
+        assert!(part.said(false).is_some(), "one more line down");
         part.step(true, 2);
-        assert!(part.says());
+        assert!(part.said(false).is_some());
         part.step(false, 2);
-        assert_eq!((part.at, part.says()), (Some(1), false));
+        assert_eq!((part.at, part.said(false).is_some()), (Some(1), false));
     }
 
     #[test]

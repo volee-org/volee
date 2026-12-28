@@ -14,6 +14,7 @@ use crate::app::{App, Effect};
 use crate::draw::draw;
 use crate::end::Target as EndTarget;
 use crate::fixture::{NOW, snapshot};
+use crate::messages::{READ_MS, UNDO_MS};
 
 pub(crate) fn screen(app: &mut App) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 100, 30));
@@ -41,11 +42,20 @@ fn app() -> App {
     app_with(snapshot())
 }
 
-/// The request of the selected agent, opened and read.
+/// The request of the selected agent, open in Messages and read.
 fn opened(mut app: App) -> App {
     keys(&mut app, "o");
-    app.now += GUARD_MS;
+    assert!(app.on_the_inbox());
+    app.now += READ_MS;
+    screen(&mut app);
     app
+}
+
+/// Sends what is chosen, and lets its time come.
+fn sent(app: &mut App) -> Option<Effect> {
+    assert_eq!(key(app, KeyCode::Enter), None, "it can be taken back");
+    app.now += UNDO_MS;
+    app.answer_due()
 }
 
 fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
@@ -75,24 +85,23 @@ fn allow() -> Option<Effect> {
 }
 
 #[test]
-fn no_key_decides_in_the_first_half_second() {
-    let mut app = App::new("volee-dev");
-    app.now = NOW;
-    app.take(snapshot());
-    screen(&mut app);
-    app.now += GUARD_MS;
+fn no_key_decides_as_a_request_appears() {
+    let mut app = app();
     let mut next = snapshot();
     next.decisions[0].id = "d1-again".to_owned();
     app.take(next);
-    screen(&mut app);
     keys(&mut app, "o");
-    app.now += GUARD_MS - 1;
-    for typed in ["y", "a", "n", "t"] {
+    app.now += READ_MS - 1;
+    for typed in ["1", "y", "a", "t"] {
         assert_eq!(keys(&mut app, typed), None, "{typed}");
+        assert_eq!(key(&mut app, KeyCode::Enter), None, "{typed}");
     }
-    app.now += 1;
+    assert!(!app.can_undo());
+    app.now += 60_000;
+    screen(&mut app);
+    keys(&mut app, "y");
     assert_eq!(
-        keys(&mut app, "y"),
+        sent(&mut app),
         Some(Effect::Call(Call::Decide(
             "d1-again".to_owned(),
             Decision::Allow { suggestion: None }
@@ -101,64 +110,25 @@ fn no_key_decides_in_the_first_half_second() {
 }
 
 #[test]
-fn the_half_second_starts_again_for_another_request() {
-    let mut app = app();
-    let mut next = snapshot();
-    next.decisions[0].id = "d2".to_owned();
-    app.take(next);
-    screen(&mut app);
-    keys(&mut app, "o");
-    assert_eq!(keys(&mut app, "y"), None);
-    app.now += GUARD_MS;
-    assert_eq!(
-        keys(&mut app, "y"),
-        Some(Effect::Call(Call::Decide(
-            "d2".to_owned(),
-            Decision::Allow { suggestion: None }
-        )))
-    );
-}
-
-#[test]
 fn deny_and_leave_to_the_terminal() {
-    assert_eq!(
-        keys(&mut opened(app()), "n"),
-        decided(Decision::Deny { message: None })
-    );
-    assert_eq!(keys(&mut opened(app()), "t"), decided(Decision::Terminal));
+    let mut app = opened(app());
+    keys(&mut app, "2");
+    assert_eq!(sent(&mut app), decided(Decision::Deny { message: None }));
+    let mut app = opened(self::app());
+    keys(&mut app, "t");
+    assert_eq!(sent(&mut app), decided(Decision::Terminal));
 }
 
 #[test]
 fn a_reason_is_typed_then_sent_with_the_denial() {
     let mut app = opened(app());
-    assert_eq!(keys(&mut app, "rrun it with -x, yaq"), None);
+    assert_eq!(keys(&mut app, "irun it with -x, yaq"), None);
     assert_eq!(
-        key(&mut app, KeyCode::Enter),
+        sent(&mut app),
         decided(Decision::Deny {
             message: Some("run it with -x, yaq".to_owned())
         })
     );
-}
-
-#[test]
-fn a_command_that_is_not_whole_on_screen_is_not_allowed() {
-    let mut long = snapshot();
-    let command = (1..80)
-        .map(|n| format!("echo line {n}"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    long.decisions[0].tool_input = json!({ "command": command });
-    let mut app = app_with(long);
-    keys(&mut app, "o");
-    app.now += GUARD_MS;
-    assert_eq!(app.act.mode, Mode::Request("d1".to_owned()));
-    // Its end is not in sight yet.
-    assert_eq!(keys(&mut app, "y"), None);
-    for _ in 0..90 {
-        key(&mut app, KeyCode::Char('j'));
-    }
-    assert!(screen(&mut app).contains("echo line 79"));
-    assert_eq!(keys(&mut app, "y"), allow());
 }
 
 /// The request is read whole in Messages before anything answers it (ADR 0071).
@@ -189,14 +159,15 @@ fn a_line_wider_than_the_window_is_read_whole() {
     wide.decisions[0].tool_input = json!({ "command": command });
     let mut app = opened(app_with(wide));
     assert!(screen(&mut app).contains("rm -r build"));
-    assert_eq!(keys(&mut app, "y"), allow());
+    keys(&mut app, "y");
+    assert_eq!(sent(&mut app), allow());
 }
 
 #[test]
 fn hidden_characters_are_written_out() {
     let mut odd = snapshot();
     odd.decisions[0].tool_input = json!({ "command": "ls \u{202e}txt.sh\u{1b}[2K" });
-    let mut app = app_with(odd);
+    let mut app = opened(app_with(odd));
     let shown = screen(&mut app);
     assert!(shown.contains("\\u{202e}"), "{shown}");
     assert!(shown.contains("\\x1b[2K"), "{shown}");
@@ -205,11 +176,13 @@ fn hidden_characters_are_written_out() {
 #[test]
 fn a_paste_is_text_never_a_key() {
     let mut app = opened(app());
-    assert_eq!(app.paste("y"), None);
-    keys(&mut app, "r");
+    assert_eq!(app.paste("1"), None);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo());
+    keys(&mut app, "i");
     assert_eq!(app.paste("because\r\nof this"), None);
     assert_eq!(
-        key(&mut app, KeyCode::Enter),
+        sent(&mut app),
         decided(Decision::Deny {
             message: Some("because\nof this".to_owned())
         })
@@ -226,16 +199,17 @@ fn a_paste_into_the_launch_dialog_is_typed_and_never_launches() {
 }
 
 #[test]
-fn a_request_that_goes_away_closes_its_window() {
-    let mut app = app();
-    keys(&mut app, "o");
+fn a_request_that_goes_away_is_said_and_takes_no_key() {
+    let mut app = opened(app());
+    keys(&mut app, "1");
     let mut gone = snapshot();
     gone.decisions.clear();
     app.take(gone);
     assert_eq!(app.act.mode, Mode::None);
-    assert!(screen(&mut app).contains("This request is gone"));
-    // And the keys that decided it do nothing.
-    assert_eq!(keys(&mut app, "y"), None);
+    assert!(screen(&mut app).contains("That request is gone"));
+    // And the key that decided it does nothing.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo());
 }
 
 fn question(questions: serde_json::Value) -> Snapshot {
@@ -274,64 +248,33 @@ fn answers(pairs: &[(&str, &str)]) -> Option<Effect> {
 
 #[test]
 fn one_choice_answers() {
-    let mut app = app_with(question(json!([asking(false)])));
-    keys(&mut app, "o");
-    keys(&mut app, "j");
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "CSV")])
-    );
+    let mut app = opened(app_with(question(json!([asking(false)]))));
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Down);
+    assert_eq!(sent(&mut app), answers(&[("Which format?", "CSV")]));
 }
 
 #[test]
 fn several_choices_are_ticked_then_sent() {
-    let mut app = app_with(question(json!([asking(true)])));
-    keys(&mut app, "o");
-    // Nothing ticked: nothing is sent.
+    let mut app = opened(app_with(question(json!([asking(true)]))));
+    // An arrow ticks nothing: nothing is sent.
+    key(&mut app, KeyCode::Down);
     assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo());
     keys(&mut app, " j ");
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "JSON, CSV")])
-    );
+    assert_eq!(sent(&mut app), answers(&[("Which format?", "JSON, CSV")]));
 }
 
 #[test]
 fn another_answer_is_typed_and_asks_for_more_time() {
-    let mut app = app_with(question(json!([asking(false)])));
-    keys(&mut app, "o3");
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        Some(Effect::Call(Call::Extend("d1".to_owned())))
-    );
+    let mut app = opened(app_with(question(json!([asking(false)]))));
+    let extend = || Some(Effect::Call(Call::Extend("d1".to_owned())));
+    assert_eq!(keys(&mut app, "i"), extend());
     assert_eq!(keys(&mut app, "XML, yaq"), None);
     app.now += 30_000;
-    assert_eq!(
-        keys(&mut app, "!"),
-        Some(Effect::Call(Call::Extend("d1".to_owned())))
-    );
+    assert_eq!(keys(&mut app, "!"), extend());
     assert!(screen(&mut app).contains("XML, yaq!▏"));
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "XML, yaq!")])
-    );
-}
-
-#[test]
-fn several_questions_are_steps() {
-    let mut second = asking(false);
-    second["question"] = json!("And the name?");
-    let mut app = app_with(question(json!([asking(false), second])));
-    keys(&mut app, "o");
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    // The second one is read before it is answered.
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    assert!(screen(&mut app).contains("QUESTION 2 of 2"));
-    app.now += GUARD_MS;
-    assert_eq!(
-        key(&mut app, KeyCode::Enter),
-        answers(&[("Which format?", "JSON"), ("And the name?", "JSON")])
-    );
+    assert_eq!(sent(&mut app), answers(&[("Which format?", "XML, yaq!")]));
 }
 
 #[test]
@@ -343,20 +286,17 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     snapshot.decisions[0].expires_at = 0;
     let mut app = app_with(snapshot);
     keys(&mut app, "M");
-    app.selected = Some("ask:1".to_owned());
-    app.arm();
-    assert!(screen(&mut app).contains("reviewer"));
-    keys(&mut app, "o");
-    app.now += GUARD_MS;
+    app.come_to(Some("ask:1".to_owned()));
     let shown = screen(&mut app);
-    assert!(shown.contains("it waits for your answer"), "{shown}");
+    assert!(shown.contains("reviewer"), "{shown}");
+    app.now += READ_MS;
     // It has no terminal to leave it to.
     assert_eq!(keys(&mut app, "t"), None);
-    // On Messages, an answer can be taken back for a moment.
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    app.now += crate::messages::UNDO_MS;
+    assert!(!screen(&mut app).contains("own terminal ask"));
+    app.now += 60_000;
+    keys(&mut app, "1");
     assert!(matches!(
-        app.answer_due(),
+        sent(&mut app),
         Some(Effect::Call(Call::Decide(id, _))) if id == "msg:1"
     ));
 }
