@@ -6,7 +6,8 @@
 //
 // Here the picture stays first, and `src/components/film.js` puts the film over it when it comes
 // into the window. A film is three files of `public/films`: a `.webp`, the still picture, and a
-// `.webm` and a `.mp4` of the same size. The build stops when one of them, or a text, is missing.
+// `.webm` (AV1) and a `.mp4` (H.264) of the same size, made by `docs/films`. They are recorded twice
+// as large as they are shown. The build stops when one of them, or a text, is missing.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +20,10 @@ const WORDS = {
   en: { play: ['Play', 'Play the film'], pause: ['Pause', 'Pause the film'] },
   fr: { play: ['Lire', 'Lire le film'], pause: ['Pause', 'Mettre le film en pause'] },
 };
+/** A browser that cannot read AV1 goes to the other file at once: it is told the whole kind. */
+export const AV1 = 'video/webm; codecs="av01.0.05M.08"';
 const escaped = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-const files = existsSync(FILMS) ? readdirSync(FILMS).filter((f) => !f.startsWith('.')) : [];
+const files = existsSync(FILMS) ? readdirSync(FILMS).filter((f) => /^[^.].*\.(webp|webm|mp4)$/.test(f)) : [];
 const sizes = new Map(await Promise.all(files.filter((f) => f.endsWith('.webp')).map(async (f) => [f.slice(0, -5), await imageMetadata(readFileSync(FILMS + f), f)])));
 const shown = new Set();
 
@@ -43,11 +46,10 @@ export function film(node, ctx, file, lang, root) {
   if (rest.length !== 1 || rest[0].type !== 'emphasis' || !ctx.textContent(rest[0]).trim()) wrong('needs its caption, alone on the next line: *What to look at.*');
   shown.add(name);
   const { width, height } = sizes.get(name), { play, pause } = WORDS[lang], from = `${BASE}films/${name}`, size = `width="${width}" height="${height}"`, said = `alt="${escaped(alt)}"`;
-  const sources = `<source src="${from}.webm" type="video/webm"><source src="${from}.mp4" type="video/mp4">`;
+  const sources = `<source src="${from}.webm" type='${AV1}'><source src="${from}.mp4" type="video/mp4">`;
   const html = (value) => ({ type: 'html', value });
-  ctx.replaceNode(node, { type: 'paragraph', data: { hName: 'figure', hProperties: { className: ['film'] } }, children: [
+  ctx.replaceNode(node, { type: 'paragraph', data: { hName: 'figure', hProperties: { className: ['film'], style: `--film: ${Math.round(width / 2)}px` } }, children: [
     html(`<span class="film-frame not-content" data-film="${from}"><img src="${from}.webp" ${size} ${said} loading="lazy" decoding="async"><noscript><video controls loop muted playsinline preload="none" poster="${from}.webp" ${size} aria-label="${escaped(alt)}">${sources}</video></noscript></span>`),
-    html(`<button class="film-button" type="button" hidden data-play="${play.join('|')}" data-pause="${pause.join('|')}" aria-label="${play[1]}">${play[0]}</button>`),
-    { type: 'emphasis', data: { hName: 'figcaption' }, children: rest[0].children },
+    { type: 'emphasis', data: { hName: 'figcaption' }, children: [{ type: 'emphasis', data: { hName: 'span' }, children: rest[0].children }, html(`<button class="film-button" type="button" hidden data-play="${play.join('|')}" data-pause="${pause.join('|')}" aria-label="${play[1]}">${play[0]}</button>`)] },
   ] });
 }

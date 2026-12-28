@@ -5,7 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { addressOf, builtPages, readPage } from "../scripts/check-site.mjs";
 import { expect, sideways, test } from "./site.mjs";
 
-const FIGURE = /<figure class="film">[^]*?<\/figure>/;
+const FIGURE = /<figure class="film"[^>]*>[^]*?<\/figure>/;
 const withFilms = builtPages().map(readPage).filter(({ html }) => FIGURE.test(html));
 const pathOf = ({ file }) => addressOf(file).replace("/volee/", "");
 const isFilm = (request) => /\/films\/[^/]+\.(webm|mp4)$/.test(new URL(request.url()).pathname);
@@ -131,7 +131,7 @@ test("every page that has a film has its three files, its text and its caption",
   for (const { file, html } of withFilms) {
     for (const [one] of html.matchAll(new RegExp(FIGURE, "g"))) {
       expect(one, file).toMatch(/ alt="[^"]{10,}"/);
-      expect(one, file).toMatch(/<figcaption>.*\S.*<\/figcaption>/);
+      expect(one, file).toMatch(/<figcaption><span>.*\S.*<\/span>/);
       for (const url of new Set([...one.matchAll(/(?:src|poster)="([^"]+)"/g)].map((found) => found[1]))) expect((await request.head(url)).status(), url).toBe(200);
     }
   }

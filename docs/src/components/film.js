@@ -19,7 +19,7 @@ function load(film) {
   const video = document.createElement('video'), from = film.frame.dataset.film;
   Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto' });
   video.setAttribute('aria-hidden', 'true'); // the picture under it says the same
-  for (const [kind, end] of [['video/webm', 'webm'], ['video/mp4', 'mp4']]) video.append(Object.assign(document.createElement('source'), { type: kind, src: `${from}.${end}` }));
+  for (const [kind, end] of [['video/webm; codecs="av01.0.05M.08"', 'webm'], ['video/mp4', 'mp4']]) video.append(Object.assign(document.createElement('source'), { type: kind, src: `${from}.${end}` }));
   for (const change of ['play', 'pause']) video.addEventListener(change, () => say(film));
   film.video = video; film.frame.append(video);
 }
