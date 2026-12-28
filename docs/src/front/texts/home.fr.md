@@ -64,6 +64,14 @@ questions, à tout moment :
 - **Qu'est-ce qui est fini ?** Avec ce qui a changé et ce qui reste à faire.
 - **Qui travaille sur quoi ?** Et pour qui.
 
+## Il trouve vos projets, vous choisissez
+
+1. volee regarde quels outils sont là, et où une IA a déjà travaillé.
+2. Si vous voulez, une IA complète la liste. Elle n'a aucun outil pour modifier un fichier.
+3. Vous validez chaque projet. Rien n'est ajouté avant.
+
+[Le premier démarrage, écran par écran](start/first-start.md)
+
 ## Une mission, une branche
 
 Une mission, c'est un résultat que vous voulez obtenir. Tapez `espace`, `a`, `w` et

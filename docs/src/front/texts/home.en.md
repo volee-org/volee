@@ -63,6 +63,14 @@ at any time:
 - **What is finished?** With what changed, and what was left open.
 - **Who is working on what?** And for whom.
 
+## It finds your projects, you choose
+
+1. volee looks at which tools are there, and where an AI has already worked.
+2. If you want, an AI completes the list. It has no tool to edit a file.
+3. You validate each project. Nothing is added before that.
+
+[The first start, screen by screen](start/first-start.md)
+
 ## One mission, one branch
 
 A mission is one thing you want done. Press `space`, `a`, `w` and say what: volee shows
