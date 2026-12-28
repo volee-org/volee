@@ -388,4 +388,12 @@ fn a_value_says_where_it_is_known_from() {
     assert_eq!(after[2], is("auto", Source::Turn), "said since");
     let before = read(&turn, Some(&given(5)), None);
     assert_eq!(before[0], is("Haiku 5.5", Source::Turn));
+    // The mode its conversation was left in was not set by the change.
+    let left = Given {
+        left_in: Some("plan".to_owned()),
+        at: 20,
+        ..Given::default()
+    };
+    assert_eq!(read(&none, Some(&left), None)[2], is("plan", Source::Turn));
+    assert_eq!(read(&turn, Some(&left), None)[2], is("auto", Source::Turn));
 }
