@@ -1,0 +1,471 @@
+//! The slots: which side, how tall, how wide, and who is reduced.
+
+use super::links::{self, Trunk};
+use super::{Kept, Plan, Side, Slot, Team, Who};
+
+/// The height of a slot: a frame around one line, up to all a card can say with
+/// what it runs.
+const LOW: i32 = 3;
+const TALL: i32 = 13;
+
+/// The widths of a card, when the view allows them.
+const COORDINATOR: (i32, i32) = (32, 52);
+const WORKER: (i32, i32) = (30, 60);
+/// A lead is as wide as this, and has another row rather than less than that.
+const LEAD: (i32, i32) = (24, 64);
+/// Columns between two leads.
+const APART: i32 = 2;
+
+/// How far from the trunk the first card starts: the link has the cells between.
+pub(super) const START: i32 = 3;
+/// Columns between two cards of a branch, where its link passes.
+pub(super) const GAP: i32 = 3;
+/// How much further from the trunk the workers under their coordinator are.
+pub(super) const INDENT: i32 = 3;
+
+/// Lengths of lists, as cells.
+fn cells(n: usize) -> i32 {
+    // Nobody has that many agents: the largest number is as good as any.
+    i32::try_from(n).unwrap_or(i32::MAX / 1024)
+}
+
+/// One branch to place. `Branch::team` is `None` for the sessions on their own.
+struct Branch<'a, 'w> {
+    team: Option<&'w Team<'a>>,
+    coordinator: Option<&'a str>,
+    workers: &'w [&'a str],
+    folded: bool,
+}
+
+impl<'a, 'w> Branch<'a, 'w> {
+    fn of(team: &'w Team<'a>) -> Self {
+        Self {
+            team: Some(team),
+            coordinator: team.coordinator,
+            workers: &team.workers,
+            folded: false,
+        }
+    }
+
+    /// The workers that have a slot.
+    fn shown(&self) -> &'w [&'a str] {
+        if self.folded { &[] } else { self.workers }
+    }
+
+    /// How many slots it has on top of each other.
+    fn rows(&self, widths: &Widths) -> i32 {
+        let workers = cells(self.shown().len());
+        match (self.coordinator, widths.beside) {
+            (None, _) => cells_up(workers, widths.free),
+            (Some(_), 0) => 1 + workers,
+            (Some(_), columns) => cells_up(workers, columns).max(1),
+        }
+    }
+}
+
+fn cells_up(n: i32, by: i32) -> i32 {
+    (n + by - 1) / by
+}
+
+/// How wide the cards are, and how many workers are side by side.
+#[derive(Clone, Copy, Debug)]
+struct Widths {
+    /// Workers in a row beside their coordinator; 0 when they go under it.
+    beside: i32,
+    /// Workers in a row where there is no coordinator.
+    free: i32,
+    coordinator: i32,
+    worker: i32,
+}
+
+/// Every way to share the columns `room` of a side, the one with most workers in
+/// a row last. There is always one.
+fn widths(room: i32, sides: &[Vec<Branch>; 2]) -> Vec<Widths> {
+    let all = || sides.iter().flatten();
+    let headed = all().any(|b| b.coordinator.is_some() && !b.shown().is_empty());
+    let most = cells(all().map(|b| b.shown().len()).max().unwrap_or(0)).max(1);
+    let of = |beside: i32, coordinator: i32, worker: i32| {
+        let worker = worker.clamp(1, WORKER.1);
+        Widths {
+            beside,
+            free: ((room + GAP) / (worker + GAP)).max(1),
+            coordinator: coordinator.clamp(1, COORDINATOR.1),
+            worker,
+        }
+    };
+    let mut ways = Vec::new();
+    for columns in 1..=most {
+        let head = if headed { COORDINATOR.0 + GAP } else { 0 };
+        let left = room - head - columns * (WORKER.0 + GAP) + GAP;
+        if left < 0 {
+            break;
+        }
+        // What is left is shared; what the coordinator cannot use goes to the workers.
+        let coordinator = if headed {
+            (COORDINATOR.0 + left / (columns + 1)).min(COORDINATOR.1)
+        } else {
+            room
+        };
+        let taken = if headed { coordinator + GAP } else { 0 };
+        let worker = (room - taken + GAP) / columns - GAP;
+        ways.push(of(columns, coordinator, worker));
+    }
+    if ways.is_empty() {
+        ways.push(of(0, room, if headed { room - INDENT } else { room }));
+    }
+    ways
+}
+
+/// The sizes of a plan.
+#[derive(Clone, Copy, Debug)]
+struct Size {
+    widths: Widths,
+    high: i32,
+    /// Rows between two branches.
+    between: i32,
+}
+
+/// The leads on their rows.
+struct Crown {
+    /// How many are side by side.
+    across: i32,
+    rows: i32,
+    /// Whether a row under each row of leads joins them to the trunk.
+    bar: i32,
+}
+
+impl Crown {
+    fn of(leads: i32, width: i32) -> Self {
+        let fit = (width + APART) / (LEAD.0 + APART);
+        // On more rows, the trunk goes up between two halves.
+        let across = if leads <= fit.max(1) {
+            leads
+        } else {
+            (fit / 2 * 2).max(2)
+        };
+        Self {
+            across,
+            rows: if leads == 0 {
+                0
+            } else {
+                cells_up(leads, across)
+            },
+            bar: i32::from(leads > 1),
+        }
+    }
+
+    /// The row where the branches start.
+    fn under(&self, high: i32, between: i32) -> i32 {
+        match (self.rows, self.bar) {
+            (0, _) => 0,
+            (rows, 0) => rows * high + between,
+            (rows, bar) => rows * (high + bar),
+        }
+    }
+
+    /// The slots, without a branch under them yet.
+    fn slots<'a>(&self, leads: &[&'a str], width: i32, high: i32) -> Vec<Slot<'a>> {
+        let trunk = width / 2;
+        let put = |(i, &id): (usize, &&'a str)| {
+            let (row, at) = (cells(i) / self.across, cells(i) % self.across);
+            let (x, wide) = if self.rows == 1 {
+                let wide = ((width + APART) / self.across - APART).clamp(1, LEAD.1);
+                let all = self.across * (wide + APART) - APART;
+                ((width - all) / 2 + at * (wide + APART), wide)
+            } else {
+                let half = self.across / 2;
+                let room = side_room(width) + START - APART;
+                let wide = ((room + APART) / half - APART).clamp(1, LEAD.1);
+                if at < half {
+                    let from = (half - at) * (wide + APART) - 1;
+                    (trunk - from, wide)
+                } else {
+                    (trunk + APART + (at - half) * (wide + APART), wide)
+                }
+            };
+            Slot {
+                id,
+                x,
+                y: row * (high + self.bar),
+                width: wide,
+                height: high,
+                side: None,
+                above: None,
+                link: Vec::new(),
+                hides: Vec::new(),
+                branch: 0,
+                first: false,
+            }
+        };
+        leads.iter().enumerate().map(put).collect()
+    }
+}
+
+/// The columns a side has for its cards.
+fn side_room(width: i32) -> i32 {
+    let trunk = width / 2;
+    (trunk.min(width - 1 - trunk) + 1 - START).max(1)
+}
+
+/// The side of every team: the one it had, else the one with fewer agents, the
+/// largest team first. It is the rule of the great oak of the birds. A team that
+/// comes goes under those of its side.
+fn share<'a, 'w>(who: &'w Who<'a>, kept: &Kept) -> [Vec<Branch<'a, 'w>>; 2] {
+    let mut sides: [Vec<Branch>; 2] = [Vec::new(), Vec::new()];
+    let mut weights = [0usize; 2];
+    let mut left: Vec<&Team> = who.teams.iter().collect();
+    left.retain(|t| t.coordinator.is_some() || !t.workers.is_empty());
+    for (s, keys) in [&kept.left, &kept.right].into_iter().enumerate() {
+        for key in keys {
+            if let Some(i) = left.iter().position(|t| t.key == key) {
+                let team = left.remove(i);
+                weights[s] += 1 + team.workers.len();
+                sides[s].push(Branch::of(team));
+            }
+        }
+    }
+    let own = (!who.alone.is_empty()).then(|| 1 + who.alone.len());
+    let alone = kept.alone.filter(|_| own.is_some()).map(index);
+    if let (Some(s), Some(own)) = (alone, own) {
+        weights[s] += own;
+    }
+    left.sort_by_key(|t| std::cmp::Reverse(t.workers.len()));
+    let mut turn = 1;
+    let mut lighter = |weights: &mut [usize; 2], own: usize| {
+        let s = match weights[1].cmp(&weights[0]) {
+            std::cmp::Ordering::Less => 1,
+            std::cmp::Ordering::Greater => 0,
+            std::cmp::Ordering::Equal => turn,
+        };
+        turn = 1 - s;
+        weights[s] += own;
+        s
+    };
+    for team in left {
+        let s = lighter(&mut weights, 1 + team.workers.len());
+        sides[s].push(Branch::of(team));
+    }
+    if let Some(own) = own {
+        let s = alone.unwrap_or_else(|| lighter(&mut weights, own));
+        sides[s].push(Branch {
+            team: None,
+            coordinator: None,
+            workers: &who.alone,
+            folded: false,
+        });
+    }
+    sides
+}
+
+fn index(side: Side) -> usize {
+    match side {
+        Side::Left => 0,
+        Side::Right => 1,
+    }
+}
+
+/// The sides, to be found again by the next plan.
+fn keep(sides: &[Vec<Branch>; 2]) -> Kept {
+    let keys = |side: &[Branch]| {
+        let teams = side.iter().filter_map(|b| b.team);
+        teams.map(|t| t.key.to_owned()).collect()
+    };
+    let alone = |side: &[Branch]| side.iter().any(|b| b.team.is_none());
+    Kept {
+        left: keys(&sides[0]),
+        right: keys(&sides[1]),
+        alone: if alone(&sides[0]) {
+            Some(Side::Left)
+        } else {
+            alone(&sides[1]).then_some(Side::Right)
+        },
+    }
+}
+
+/// The view, and the crown over the branches.
+struct View {
+    width: i32,
+    height: i32,
+    crown: Crown,
+}
+
+impl View {
+    /// The rows a side takes, the crown included.
+    fn rows(&self, side: &[Branch], scale: &Size) -> i32 {
+        let rows: i32 = side.iter().map(|b| b.rows(&scale.widths)).sum();
+        let gaps = (cells(side.len()) - 1).max(0) * scale.between;
+        self.crown.under(scale.high, scale.between) + rows * scale.high + gaps
+    }
+
+    fn fits(&self, side: &[Branch], scale: &Size) -> bool {
+        side.is_empty() || self.rows(side, scale) <= self.height
+    }
+
+    /// The sizes that give the most room to a card, among those with which nobody
+    /// is under the view: for each way to share the width, the tallest slots.
+    fn best(&self, sides: &[Vec<Branch>; 2]) -> Option<Size> {
+        let heights = (LOW..=TALL).rev().map(|high| (high, 1)).chain([(LOW, 0)]);
+        let workers = sides.iter().flatten().any(|b| !b.shown().is_empty());
+        let ways = widths(side_room(self.width), sides).into_iter();
+        let sized = ways.filter_map(|widths| {
+            let scale = |(high, between)| Size {
+                widths,
+                high,
+                between,
+            };
+            let fits = |scale: &Size| sides.iter().all(|side| self.fits(side, scale));
+            heights.clone().map(scale).find(fits)
+        });
+        // Of two alike, the last: more workers side by side.
+        sized.max_by_key(|scale| {
+            let width = if workers {
+                scale.widths.worker
+            } else {
+                scale.widths.coordinator
+            };
+            (scale.high * width, scale.between)
+        })
+    }
+
+    /// The smallest slots, with as many workers side by side as there can be.
+    fn least(&self, sides: &[Vec<Branch>; 2]) -> Size {
+        let ways = widths(side_room(self.width), sides);
+        Size {
+            // There is always one.
+            widths: ways[ways.len() - 1],
+            high: LOW,
+            between: 0,
+        }
+    }
+
+    /// Reduces the team at rest for longest among those that give rows back to a
+    /// side that lacks some. Says whether there was one.
+    fn fold(&self, sides: &mut [Vec<Branch>; 2]) -> bool {
+        let least = self.least(sides);
+        let short = sides.each_ref().map(|side| !self.fits(side, &least));
+        let all = sides.iter_mut().zip(short).filter(|(_, short)| *short);
+        let resting = all.flat_map(|(side, _)| side.iter_mut()).filter_map(|b| {
+            let since = b.team?.rest?;
+            let gains = b.coordinator.is_some() && b.rows(&least.widths) > 1;
+            gains.then_some((since, b))
+        });
+        let Some((_, longest)) = resting.min_by_key(|(since, _)| *since) else {
+            return false;
+        };
+        longest.folded = true;
+        true
+    }
+}
+
+/// Where everybody goes in a view of `width` by `height` cells. `kept` is what the
+/// plan before said, or the sides something else gives to the teams.
+pub(crate) fn plan<'a>(who: &Who<'a>, kept: &Kept, width: i32, height: i32) -> Plan<'a> {
+    let view = View {
+        width,
+        height,
+        crown: Crown::of(cells(who.leads.len()), width),
+    };
+    let mut sides = share(who, kept);
+    let kept = keep(&sides);
+    let scale = if sides.iter().all(Vec::is_empty) {
+        // The leads alone: a row joins those of a row to nothing.
+        let rows = view.crown.rows.max(1);
+        let high = ((height + view.crown.bar) / rows - view.crown.bar).clamp(LOW, TALL);
+        Size {
+            high,
+            ..view.least(&sides)
+        }
+    } else {
+        loop {
+            if let Some(best) = view.best(&sides) {
+                break best;
+            }
+            if !view.fold(&mut sides) {
+                break view.least(&sides);
+            }
+        }
+    };
+    let mut slots = view.crown.slots(&who.leads, width, scale.high);
+    let trunk = Trunk::of(width / 2, &slots);
+    let mut branch = 0;
+    for (side, branches) in [Side::Left, Side::Right].into_iter().zip(&sides) {
+        let mut y = view.crown.under(scale.high, scale.between);
+        for b in branches {
+            branch += 1;
+            hang(b, side, y, branch, &scale, &trunk, &mut slots);
+            y += b.rows(&scale.widths) * scale.high + scale.between;
+        }
+    }
+    Plan {
+        trunk: links::trunk(&trunk, &slots),
+        height: slots.iter().map(Slot::bottom).max().unwrap_or(0),
+        high: scale.high,
+        slots,
+        kept,
+    }
+}
+
+/// The slots of one branch, from the row `top`.
+fn hang<'a>(
+    b: &Branch<'a, '_>,
+    side: Side,
+    top: i32,
+    branch: usize,
+    scale: &Size,
+    trunk: &Trunk<'a>,
+    slots: &mut Vec<Slot<'a>>,
+) {
+    let widths = &scale.widths;
+    let lead = b.team.and_then(|t| t.lead).filter(|id| trunk.has(id));
+    let slot = |id, from, y, width| Slot {
+        id,
+        x: match side {
+            Side::Left => trunk.x - from - width + 1,
+            Side::Right => trunk.x + from,
+        },
+        y,
+        width,
+        height: scale.high,
+        side: Some(side),
+        above: b.coordinator.or(lead),
+        link: Vec::new(),
+        hides: Vec::new(),
+        branch,
+        first: false,
+    };
+    // How far the first column of workers is, how many there are, and the first row.
+    let (from, across, first) = match (b.coordinator, widths.beside) {
+        (None, _) => (START, widths.free, top),
+        (Some(_), 0) => (START + INDENT, 1, top + scale.high),
+        (Some(_), beside) => (START + widths.coordinator + GAP, beside, top),
+    };
+    if let Some(id) = b.coordinator {
+        let mut own = slot(id, START, top, widths.coordinator);
+        own.above = lead;
+        own.first = true;
+        own.link = trunk.branch(lead, side, top + 1);
+        if b.folded {
+            own.hides = b.workers.to_vec();
+        }
+        slots.push(own);
+    }
+    for (i, &id) in b.shown().iter().enumerate() {
+        let (row, column) = (cells(i) / across, cells(i) % across);
+        let step = widths.worker + GAP;
+        let y = first + row * scale.high;
+        let mut own = slot(id, from + column * step, y, widths.worker);
+        own.first = b.coordinator.is_none() && column == 0;
+        own.link = match (b.coordinator, widths.beside) {
+            (None, _) => trunk.branch(lead, side, y + 1),
+            (Some(_), 0) => trunk.under(side, first, y + 1),
+            (Some(_), _) => trunk.beside(side, from - GAP, top + 1, y + 1),
+        };
+        if !own.link.is_empty() && column > 0 {
+            // It passes behind the cards nearer to the trunk.
+            let gaps = (1..=column).map(|c| from + c * step - GAP);
+            let gaps = gaps.flat_map(|at| at..at + GAP);
+            own.link.extend(gaps.map(|d| trunk.at(side, d, y + 1)));
+        }
+        slots.push(own);
+    }
+}
