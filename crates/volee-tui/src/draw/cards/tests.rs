@@ -155,6 +155,64 @@ fn nobody_moves_when_states_change() {
     }
 }
 
+/// The places are given without looking at what runs, in the shortest ones where a
+/// row is kept free under it as in those just under them.
+#[test]
+fn a_command_that_starts_ends_or_fails_moves_nobody() {
+    let places = |app: &App| {
+        let (wide, high) = app.room();
+        let trunk = app.trunk(wide, high);
+        let slots = trunk.plan.slots.iter();
+        let slots = slots.map(|s| (s.id.to_owned(), (s.x, s.y, s.width, s.height)));
+        (trunk.plan.high, slots.collect::<Vec<_>>())
+    };
+    let command = |n: i64, ended: bool, end: DroneEnd| Drone {
+        id: n.to_string(),
+        kind: "bash".to_owned(),
+        task: Some(format!("Test part {n}")),
+        started_at: minutes(5) + n,
+        ended_at: ended.then(|| minutes(1)),
+        end,
+        ..Drone::default()
+    };
+    let mut seen = BTreeSet::new();
+    for rows in 24..84 {
+        let mut app = on("lead", busy(3));
+        draws(&mut app, (200, rows));
+        let (high, before) = places(&app);
+        seen.insert(high);
+        for (count, ended, end) in [
+            (1, false, DroneEnd::Done),
+            (2, false, DroneEnd::Done),
+            (4, false, DroneEnd::Done),
+            (4, true, DroneEnd::Failed),
+            (4, true, DroneEnd::Done),
+        ] {
+            let mut machine = busy(3);
+            for agent in &mut machine.agents {
+                agent.drones = (0..count).map(|n| command(n, ended, end)).collect();
+            }
+            app.take(machine);
+            draws(&mut app, (200, rows));
+            assert_eq!(
+                places(&app).1,
+                before,
+                "{rows} rows, {count} {ended} {end:?}"
+            );
+            let (wide, tall) = app.room();
+            for slot in &app.trunk(wide, tall).plan.slots {
+                let taken = Face::of(&app, slot).unwrap().taken();
+                assert!(
+                    taken <= slot.height,
+                    "{rows} rows: {} takes {taken}",
+                    slot.id
+                );
+            }
+        }
+    }
+    assert!([6, 7].iter().all(|high| seen.contains(high)), "{seen:?}");
+}
+
 #[test]
 fn the_arrows_reach_every_card_and_the_lead_again() {
     for missions in [1, 5, 12] {

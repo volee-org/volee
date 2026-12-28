@@ -708,12 +708,67 @@ fn a_question_is_never_left_out_and_no_row_is_lost() {
             assert!(what(&whole).starts_with(&what(&card)));
             // The percentage is said once.
             assert!(!(card.has(What::Gauge) && card.beside_percent().is_some()));
-            if card.height() + card.under < rows {
-                // Nothing is left to say.
-                assert_eq!(card, whole, "{rows}: {known:?}");
+            if card.height() + card.under < rows && card != whole {
+                // One row is free under what it runs, and only there.
+                assert_eq!(card.height() + card.under, rows - 1, "{rows}: {known:?}");
+                assert!(rows > 6 && card.under > 0, "{rows}: {known:?}");
             }
         }
     });
+}
+
+#[test]
+fn a_row_is_free_under_what_runs_unless_a_program_or_a_question_needs_it() {
+    use What::{Diff, Doing, Feedback, Purpose, Question};
+    every(|known| {
+        for rows in 7..=13 {
+            let card = said(known, rows);
+            if card.under == 0 || card.height() + card.under < rows {
+                continue;
+            }
+            // Every row is taken: a program would have been left out.
+            let one_less = Known {
+                programs: card.under - 1,
+                ..*known
+            };
+            assert_eq!(
+                said(&one_less, rows).inside,
+                card.inside,
+                "{rows} {known:?}"
+            );
+        }
+    });
+    let agent = Known {
+        question: 2,
+        feedback: true,
+        doing: 1,
+        purpose: 1,
+        diff: true,
+        programs: 1,
+        ..Known::default()
+    };
+    let of = |known: &Known, rows| (said(known, rows).inside, said(known, rows).under);
+    // Six rows are full, and the seventh is the free one.
+    let six = (vec![(Question, 2), (Feedback, 1)], 1);
+    assert_eq!(of(&agent, 6), six);
+    assert_eq!(of(&agent, 7), six);
+    let eight = (vec![(Question, 2), (Feedback, 1), (Diff, 1)], 1);
+    assert_eq!(of(&agent, 8), eight);
+    let works = Known {
+        question: 0,
+        feedback: false,
+        ..agent
+    };
+    let all = vec![(Doing, 1), (Diff, 1), (Purpose, 1)];
+    assert_eq!(of(&works, 6), (all.clone(), 1));
+    assert_eq!(of(&works, 7), (all, 1));
+    // The last line that fits is a second program: it takes the row.
+    let two = Known {
+        doing: 2,
+        programs: 2,
+        ..works
+    };
+    assert_eq!(of(&two, 7), (vec![(Doing, 2), (Diff, 1)], 2));
 }
 
 #[test]
@@ -793,10 +848,17 @@ fn a_card_at_every_height() {
     assert_eq!(said(&worker, 6).inside, [(Doing, 2), (Diff, 1)]);
     assert_eq!(of(&worker, 7), (vec![Doing, Diff], 2, 3));
     assert_eq!(of(&worker, 8), (vec![Doing, Diff], 3, 2));
-    assert_eq!(of(&worker, 9), (vec![Doing, Diff, Purpose], 3, 2));
-    assert_eq!(of(&worker, 10), (vec![Doing, Diff, Purpose, Branch], 3, 2));
+    // From here a row is free under what it runs.
+    assert_eq!(of(&worker, 9), (vec![Doing, Diff], 3, 2));
+    assert_eq!(of(&worker, 10), (vec![Doing, Diff, Purpose], 3, 2));
+    let most = vec![Doing, Diff, Purpose, Branch, Gauge, Model];
+    assert_eq!(of(&worker, 13), (most, 3, 2));
+    let quiet = Known {
+        programs: 0,
+        ..worker
+    };
     let all = vec![Doing, Diff, Purpose, Branch, Gauge, Model, Curve];
-    assert_eq!(of(&worker, 13), (all, 3, 2));
+    assert_eq!(of(&quiet, 13), (all, 0, 0));
     let mission = Known {
         mission: true,
         counts: true,

@@ -6,6 +6,8 @@
 
 /// Rows of the frame of a card.
 const FRAME: usize = 2;
+/// The tallest slot in which no row is kept free under what the agent runs.
+const SHORT: usize = 6;
 /// Lines of a question at most.
 const QUESTION: usize = 2;
 /// Lines of what it does at most.
@@ -145,12 +147,20 @@ fn ranking(known: &Known) -> Vec<Line> {
 }
 
 /// What a card says in a slot of `rows`: the first lines of the ranking that
-/// have a row, the second line of a text under its first one.
+/// have a row, the second line of a text under its first one. The slot of another
+/// agent may start right under it: what runs is told apart from that card by a free
+/// row, which the least useful line gives up. A program never does: it is worth more.
 pub(crate) fn said(known: &Known, rows: usize) -> Said {
     let room = rows.saturating_sub(FRAME);
     let mut inside: Vec<(What, usize)> = Vec::new();
     let mut under = 0;
-    for line in ranking(known).into_iter().take(room) {
+    let mut lines: Vec<Line> = ranking(known).into_iter().take(room).collect();
+    let runs = lines.contains(&Line::Program);
+    if rows > SHORT && runs && lines.len() == room && lines.last() != Some(&Line::Program) {
+        // A question and an opinion come before every program: never one of them.
+        lines.pop();
+    }
+    for line in lines {
         match line {
             Line::Program => under += 1,
             Line::Inside(what) => match inside.iter_mut().find(|(w, _)| *w == what) {
