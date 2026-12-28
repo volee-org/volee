@@ -17,6 +17,7 @@ fn starts(view: &Path, machine: Snapshot) -> App {
         colors: true,
         octants: true,
     };
+    app.aviary.begin(crate::aviary::shape(view));
     begin(&mut app, view);
     app.take(machine);
     draws(&mut app, SIZE);
@@ -286,7 +287,7 @@ fn a_great_oak_without_room_moves_a_mission_for_itself_alone() {
     let dir = tempfile::tempdir().unwrap();
     let view = view(&dir);
     let machine = four_missions();
-    let mut app = starts(&view, machine);
+    let mut app = starts(&view, machine.clone());
     std::fs::remove_file(view.with_file_name(FILE)).unwrap();
     // Everybody on one side: the least window has no room for that.
     let sides = &mut app.zoom.sides;
@@ -307,6 +308,157 @@ fn a_great_oak_without_room_moves_a_mission_for_itself_alone() {
     app.key(ratatui::crossterm::event::KeyCode::Esc.into());
     draws(&mut app, SIZE);
     assert_eq!(cards(&app), before);
+    // The next volee reads that tree too, and believes the file.
+    let mut again = starts(&view, machine);
+    assert_eq!(again.zoom.sides, sides);
+    assert_eq!(cards(&again), before);
+    // With room again, the oak has them where the cards do.
+    let oak = oak(&mut again, SIZE);
+    assert_eq!(astray(&oak, &sides), Vec::<String>::new());
+}
+
+/// The great oak of `app` in a window of this size, as it would be kept.
+fn oak(app: &mut App, size: (u16, u16)) -> String {
+    if !app.aviary.on {
+        app.key(ratatui::crossterm::event::KeyCode::Char('b').into());
+    }
+    draws(app, size);
+    app.aviary.oak().unwrap()
+}
+
+/// The missions that are not on that oak where `sides` says.
+fn astray(oak: &str, sides: &Kept) -> Vec<String> {
+    let there = crate::birds::sides(oak).into_iter();
+    let there = there.filter(|(_, key)| !key.starts_with(OWN));
+    let astray = there.filter(|(side, key)| sides.side_of(key).map(Side::sign) != Some(*side));
+    astray.map(|(_, key)| key).collect()
+}
+
+/// The tree volee 0.29 leaves once it showed these machines one after the other: nobody
+/// tells its oak a side, so all that places them is what 0.29 does.
+fn left_by_0_29(machines: &[Snapshot], (cols, rows): (u16, u16), before: Option<&str>) -> String {
+    let mut slots = crate::aviary::Slots::default();
+    let mut oak: Option<crate::birds::Scene> = None;
+    for machine in machines {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(machine.clone());
+        let flock = crate::aviary::flock_of(&app, &mut slots);
+        assert!(flock.missions.iter().all(|m| m.side.is_none()));
+        if let Some(oak) = &mut oak {
+            oak.update(flock);
+            oak.finish();
+        } else {
+            oak = crate::birds::Scene::planted(cols, rows, flock, before);
+        }
+    }
+    oak.unwrap().shape()
+}
+
+/// The window an oak was drawn for, from its first line.
+fn window_of(oak: &str) -> (u16, u16) {
+    let mut words = oak.split_whitespace().skip(1);
+    let mut next = || words.next().unwrap().parse::<u16>().unwrap();
+    let (cols, steps) = (next(), next());
+    (cols, steps / 2 + 1)
+}
+
+/// The first start after 0.29: the same oak to the last leaf, in every window, and the
+/// cards take its sides.
+#[test]
+fn the_oak_of_0_29_is_drawn_again_as_it_was() {
+    let lead = lead(&four_missions());
+    let mut machine = four_missions();
+    let mut story = vec![machine.clone()];
+    for name in ["zebra", "apple", "mango"] {
+        mission(&mut machine, name, &lead);
+        story.push(machine.clone());
+    }
+    let nowhere = tempfile::tempdir().unwrap();
+    let mut other = starts(&view(&nowhere), machine.clone());
+    let size = window_of(&oak(&mut other, SIZE));
+    // All those of the left are closed: the rule would never leave the others on one side.
+    for (side, key) in crate::birds::sides(&left_by_0_29(&story, size, None)) {
+        if side < 0 {
+            leaves(&mut machine, &key);
+        }
+    }
+    story.push(machine.clone());
+    let tree = left_by_0_29(&story, size, None);
+    let missions = crate::birds::sides(&tree).into_iter();
+    let missions: Vec<_> = missions.filter(|(_, key)| !key.starts_with(OWN)).collect();
+    assert!(missions.len() >= 2, "{missions:?}");
+    assert!(missions.iter().all(|(side, _)| *side > 0), "{missions:?}");
+
+    for window in [SIZE, (280, 84), (120, 40), (80, 24)] {
+        let dir = tempfile::tempdir().unwrap();
+        let view = view(&dir);
+        std::fs::create_dir_all(view.parent().unwrap()).unwrap();
+        std::fs::write(view.with_file_name("tree"), &tree).unwrap();
+        let mut app = starts(&view, machine.clone());
+        assert_eq!(astray(&tree, &app.zoom.sides), Vec::<String>::new());
+        assert_eq!(astray(&tree, &read(&view).unwrap()), Vec::<String>::new());
+        let shown = oak(&mut app, window);
+        let there = left_by_0_29(
+            std::slice::from_ref(&machine),
+            window_of(&shown),
+            Some(&tree),
+        );
+        assert_eq!(shown, there, "{window:?}");
+    }
+}
+
+#[test]
+fn a_mission_with_another_name_keeps_its_side_on_both_screens() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut app, mut machine) = one_by_one(&view(&dir));
+    let (sides, before) = (app.zoom.sides.clone(), cards(&app));
+    let tree = crate::birds::sides(&oak(&mut app, SIZE));
+    assert!(tree.iter().any(|(_, key)| key == "zebra"), "{tree:?}");
+    machine.missions.push(MissionCard {
+        name: "zebra".to_owned(),
+        shown: Some("a-first-name".to_owned()),
+        ..MissionCard::default()
+    });
+    app.take(machine.clone());
+    assert_eq!(crate::birds::sides(&oak(&mut app, SIZE)), tree);
+    crate::aviary::keep_tree(&mut app, &view(&dir), true);
+    keep(&mut app, &view(&dir), true);
+    let mut again = starts(&view(&dir), machine);
+    assert_eq!(cards(&again), before);
+    assert_eq!(crate::birds::sides(&oak(&mut again, SIZE)), tree);
+    assert_eq!(again.zoom.sides, sides);
+}
+
+/// The birds had it before the tree did: they do not move it when the tree has it.
+#[test]
+fn a_mission_the_oak_had_first_stays_on_its_side() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut machine = four_missions();
+    let mut app = starts(&view(&dir), machine.clone());
+    let lead = lead(&machine);
+    mission(&mut machine, "newest", &lead);
+    // What the rule says, then an oak that has it on the other side.
+    let nowhere = tempfile::tempdir().unwrap();
+    let mut other = starts(&view(&nowhere), four_missions());
+    other.take(machine.clone());
+    draws(&mut other, SIZE);
+    let rule = other.zoom.sides.side_of("newest").unwrap();
+    let Kept { left, right, .. } = &mut other.zoom.sides;
+    for keys in [&mut *left, &mut *right] {
+        keys.retain(|key| key != "newest");
+    }
+    match rule {
+        Side::Left => right.push("newest".to_owned()),
+        Side::Right => left.push("newest".to_owned()),
+    }
+    let tree = oak(&mut other, SIZE);
+    assert_eq!(astray(&tree, &other.zoom.sides), Vec::<String>::new());
+
+    app.aviary.begin(Some(tree));
+    app.take(machine);
+    draws(&mut app, SIZE);
+    assert_eq!(app.zoom.sides.side_of("newest"), Some(rule.other()));
 }
 
 #[test]

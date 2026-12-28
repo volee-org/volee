@@ -147,6 +147,11 @@ impl Aviary {
         live.map(|s| s.scene.shape())
     }
 
+    /// The great oak on screen, else the one there was last.
+    pub(crate) fn oak(&self) -> Option<String> {
+        self.drawn().or_else(|| self.shape.clone())
+    }
+
     /// The tree to keep, if this window showed one: another window may have kept a newer one than
     /// what was read when this one began.
     fn shape_now(&self) -> Option<String> {
