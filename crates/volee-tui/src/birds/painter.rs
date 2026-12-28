@@ -541,7 +541,9 @@ fn names(canvas: &mut Canvas, drawing: &super::oak::Drawing, scene: &Scene, labe
         };
         let mut x = l.x;
         for c in l.text.chars() {
-            let ground = ground.unwrap_or_else(|| backdrop::ground(canvas, drawing, x, l.row));
+            let ground = ground.unwrap_or_else(|| {
+                backdrop::under(ink, backdrop::ground(canvas, drawing, x, l.row))
+            });
             canvas.text(x, l.row, c.encode_utf8(&mut [0; 4]), ink, Some(ground));
             x += c.width().unwrap_or(0) as i32;
         }
@@ -734,6 +736,39 @@ mod tests {
             }
         }
         assert!(short > 0, "no window was narrow enough to see it");
+    }
+
+    /// The name of a mission nobody coordinates starts on its scarf, that of the last bird of a row on the
+    /// wood that goes up to it: every letter is read, at night and at dawn.
+    #[test]
+    fn every_letter_of_a_name_can_be_read() {
+        let mut on_dark = 0;
+        for (cols, rows_) in [(80, 24), (120, 40), (200, 56), (280, 84)] {
+            for (led, light) in [(true, 0), (false, 0), (false, 8)] {
+                let mut flock = long_names(6);
+                for m in flock.missions.iter_mut().filter(|_| !led) {
+                    (m.coordinator, m.led) = (None, false);
+                }
+                let mut scene = Scene::new(cols, rows_, flock).expect("a tree");
+                scene.light = light;
+                for fine in [Fineness::Half, Fineness::Octant] {
+                    let mut painter = Painter::new(Plumage::Swallow, fine);
+                    let cells = painter.frame(&scene, &line(&scene));
+                    let back = painter.back.as_ref().expect("what is behind");
+                    for l in labels(&scene) {
+                        for x in l.x..l.x + l.wide() {
+                            let cell = cells[(l.row * i32::from(cols) + x) as usize];
+                            let read = backdrop::contrast(cell.fg, cell.bg);
+                            let what = format!("{} at {cols}, {fine:?}, {light}", l.text);
+                            assert!(read >= backdrop::READABLE, "{what}: {read:.1}");
+                            let bare = backdrop::ground(&back.canvas, &back.drawing, x, l.row);
+                            on_dark += i32::from(cell.bg != bare && !l.calls && !l.plate);
+                        }
+                    }
+                }
+            }
+        }
+        assert_ne!(on_dark, 0, "no name was on its scarf");
     }
 
     #[test]

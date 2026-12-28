@@ -7,7 +7,7 @@ use super::canvas::{Canvas, Cell};
 use super::frames::Nook;
 use super::names::Label;
 use super::oak::{Change, Drawing, Plan, Step, Wave};
-use super::paint::{Fineness, Ink, WHITE};
+use super::paint::{Fineness, Ink, WHITE, mix};
 use super::scene::Scene;
 
 /// Under a name on the trunk.
@@ -204,6 +204,28 @@ pub(crate) fn sky(canvas: &mut Canvas, drawing: &Drawing, scene: &Scene, labels:
             canvas.dot(f64::from(x), f64::from(y), WHITE);
         }
     }
+}
+
+/// How much a letter has to differ from what is behind it, as a ratio of their light.
+pub(crate) const READABLE: f64 = 3.;
+
+/// How far apart the light of two colours is: 1 when it is the same, 21 from black to white.
+pub(crate) fn contrast(a: Ink, b: Ink) -> f64 {
+    let light = |c: Ink| {
+        let part = |shift: u32| (f64::from(c >> shift & 255) / 255.).powi(2);
+        0.21 * part(16) + 0.72 * part(8) + 0.07 * part(0) + 0.05
+    };
+    let (a, b) = (light(a), light(b));
+    a.max(b) / a.min(b)
+}
+
+/// What is behind a letter, darker where it could not be read: on the scarf of its own mission, on
+/// light wood.
+pub(crate) fn under(ink: Ink, ground: Ink) -> Ink {
+    (0..=8)
+        .map(|n| mix(ground, PLATE, f64::from(n) / 8.))
+        .find(|c| contrast(ink, *c) >= READABLE)
+        .unwrap_or(PLATE)
 }
 
 /// One colour under a letter: the darkest that counts, never a star.

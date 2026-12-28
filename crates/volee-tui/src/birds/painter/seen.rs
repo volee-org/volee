@@ -1,7 +1,7 @@
 //! What is really on the tree, measured on the pixels each bird and each nest paint: for teams of
 //! every size, nobody hangs in the air and nobody covers another.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::*;
 use crate::birds::demo::crowd;
@@ -54,6 +54,9 @@ fn team(n: usize, led: bool, among: Among) -> Flock {
             w
         })
         .collect();
+    // As people name them: the mission has a version, and one of its agents its name.
+    mission.name = "world-0-30-0".to_owned();
+    mission.workers[n - 1].member.name.clone_from(&mission.name);
     mission.launched = few("chief", 2);
     if !led {
         (mission.coordinator, mission.led) = (None, false);
@@ -90,6 +93,11 @@ const LOOSE: (i32, i32) = (3, 5);
 /// The same for the small nest at the feet of a coordinator, where its bough forks: what the
 /// tightest trees have, and a little more: a rounding differs from one system to another.
 const AT_THE_FORK: (i32, i32) = (7, 26);
+
+/// How many letters of a name may be on wood, darkened behind them, where the tree is so tight that no
+/// place is free, and how much of a crest may come over a name, in square steps.
+const ON_WOOD: usize = 3;
+const CREST: i32 = 2;
 
 fn loose(b: &Bird) -> (i32, i32) {
     if b.rank == Rank::Coordinator {
@@ -138,6 +146,31 @@ fn in_the_air(tree: &Tree, k: i32, cols: impl Iterator<Item = i32>, foot: f64) -
     let wood = |x: i32| (foot - 2 * k..foot + 5 * k).any(|y| tree.is_wood(x, y));
     let cols: HashSet<i32> = cols.collect();
     cols.into_iter().filter(|x| !wood(*x)).count() as i32
+}
+
+/// What is wrong with a name, for what the tree has behind its letters.
+fn on_the_tree(tree: &Tree, l: &Label<'_>, k: i32) -> Vec<String> {
+    let mut out = Vec::new();
+    let behind = |x: i32| {
+        let at = (0..2 * k * k).map(move |q| ((l.x + x) * k + q % k, l.row * 2 * k + q / k));
+        let (wood, scarf) = at.fold((0, 0), |(w, s), (x, y)| {
+            (
+                w + i32::from(tree.is_wood(x, y)),
+                s + i32::from(tree.is_scarf(x, y)),
+            )
+        });
+        (wood + scarf > k * k, scarf > k * k)
+    };
+    let letters = l.text.chars().zip(0..).filter(|(c, _)| c.is_alphanumeric());
+    let behind: Vec<_> = letters.map(|(_, x)| behind(x)).collect();
+    let on = behind.iter().filter(|b| b.0).count();
+    if on > ON_WOOD && !l.plate {
+        out.push(format!("{on} letters of {} are on wood", l.text));
+    }
+    if behind.iter().any(|b| b.1) {
+        out.push(format!("the name {} is on a scarf", l.text));
+    }
+    out
 }
 
 /// What is wrong in this tree, in words.
@@ -212,15 +245,17 @@ fn wrong(painter: &mut Painter, canvas: &mut Canvas, tree: &Tree, scene: &Scene)
     }
     for l in labels(scene) {
         let (left, top) = (l.x * k, l.row * 2 * k);
+        out.extend(on_the_tree(tree, &l, k));
         let under =
             (left..left + l.wide() * k).flat_map(|x| (top..top + 2 * k).map(move |y| (x, y)));
         let under = under.filter_map(|at| whose.get(&at)).flatten();
-        let others: HashSet<_> = under
-            .map(|n| all[*n].bird)
-            .filter(|b| l.bird.is_none_or(|own| own.id != b.id))
-            .map(|b| &b.name)
-            .collect();
-        for other in others {
+        let mut others: HashMap<&str, i32> = HashMap::new();
+        for bird in under.map(|n| all[*n].bird) {
+            if l.bird.is_none_or(|own| own.id != bird.id) {
+                *others.entry(&bird.name).or_default() += 1;
+            }
+        }
+        for (other, _) in others.iter().filter(|(_, n)| **n > CREST * k * k) {
             out.push(format!("the name {} is under {other}", l.text));
         }
     }

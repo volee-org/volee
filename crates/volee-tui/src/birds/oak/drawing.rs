@@ -153,6 +153,12 @@ impl Drawing {
         self.at(x, y).is_some_and(|q| self.wood.limb[q] != NONE)
     }
 
+    /// Whether this pixel is a scarf.
+    #[cfg(test)]
+    pub(crate) fn is_scarf(&self, x: i32, y: i32) -> bool {
+        self.at(x, y).is_some_and(|q| self.wood.ribbon[q] != 0)
+    }
+
     /// Whether this pixel is leaves.
     pub(crate) fn is_leaf(&self, x: i32, y: i32) -> bool {
         self.at(x, y)

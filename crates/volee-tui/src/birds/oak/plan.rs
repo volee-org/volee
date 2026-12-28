@@ -143,6 +143,8 @@ pub(crate) struct Plan {
     pub(super) owners: Vec<String>,
     /// Where each bough starts: its feet, and the side it grows to.
     buds: HashMap<String, (f64, f64, i32)>,
+    /// By step of the window: 1 where wood is, 2 where a scarf is.
+    solid: Vec<u8>,
 }
 
 type At = (f64, f64);
@@ -769,6 +771,7 @@ impl Plan {
                 stumps: Vec::new(),
                 owners: vec![String::new()],
                 buds: HashMap::new(),
+                solid: Vec::new(),
             },
             key: String::new(),
             keyed: String::new(),
@@ -807,7 +810,80 @@ impl Plan {
             .cloned()
             .collect();
         plan.names.sort_by_key(|n| !n.first);
+        plan.solid = plan.carve();
         plan
+    }
+
+    /// Where wood and scarves are, as they are painted.
+    fn carve(&self) -> Vec<u8> {
+        let (cols, rows) = (self.w, self.h);
+        let mut solid = vec![0; (cols * rows).max(0) as usize];
+        let mut fill = |what: u8, x: (f64, f64), y: (f64, f64)| {
+            // What is out of the window is nowhere.
+            let seen = |v: (f64, f64), most: i32| {
+                (v.0.floor() as i32).max(0)..(v.1.floor() as i32 + 1).min(most)
+            };
+            for row in seen(y, rows) {
+                for col in seen(x, cols) {
+                    solid[(row * cols + col) as usize] = what;
+                }
+            }
+        };
+        for limb in &self.limbs {
+            let reach = if limb.trunk { 9. } else { 3.5 + limb.flare };
+            let mut along = 0.;
+            for q in limb.points.windows(2) {
+                let ([ax, ay, ra], [bx, by, rb]) = (q[0], q[1]);
+                let long = (bx - ax).hypot(by - ay);
+                let steps = long.ceil().max(1.);
+                let mut n = 0.;
+                while n <= steps {
+                    let t = n / steps;
+                    let flare = limb.flare * (-(along + long * t) / reach).exp();
+                    let r = lerp(ra, rb, t) + flare + 0.3;
+                    let (x, y) = (lerp(ax, bx, t), lerp(ay, by, t));
+                    fill(1, (x - r * 0.7, x + r * 0.7), (y - r * 0.7, y + r * 0.7));
+                    fill(1, (x, x), (y - r, y + r));
+                    fill(1, (x - r, x + r), (y, y));
+                    n += 1.;
+                }
+                along += long;
+            }
+        }
+        for r in &self.ribbons {
+            let points = &self.limbs[r.on].points;
+            let near =
+                |a: &&[f64; 3], b: &&[f64; 3]| (a[0] - r.x).abs().total_cmp(&(b[0] - r.x).abs());
+            if let Some([x, y, thick]) = points.iter().min_by(near) {
+                // Its band, then the two ends that hang.
+                let wide = 1.7 * r.u + 2.5;
+                fill(
+                    2,
+                    (x - wide, x + wide),
+                    (y - thick, y + thick + 3. * r.u + 1.),
+                );
+            }
+        }
+        solid
+    }
+
+    /// How badly these characters are placed: 1 for each on wood, more on a scarf. Then how many touch some
+    /// at all.
+    pub(crate) fn on_wood(&self, x: i32, row: i32, wide: i32) -> (usize, usize) {
+        let at = |x: i32, y: i32| {
+            let at = usize::try_from(y * self.w + x).ok();
+            at.and_then(|at| self.solid.get(at)).copied().unwrap_or(0)
+        };
+        let cols = x.max(0)..(x + wide).min(self.w);
+        let both = cols.map(|x| (at(x, row * 2), at(x, row * 2 + 1)));
+        both.fold((0, 0), |(all, some), (up, low)| {
+            let bad = match (up.min(low), up.max(low)) {
+                (0, _) => 0,
+                (_, 2) => 4,
+                _ => 1,
+            };
+            (all + bad, some + usize::from(up.max(low) > 0))
+        })
     }
 
     /// Where the bud of a new bough shows: its feet, and the side it grows to.

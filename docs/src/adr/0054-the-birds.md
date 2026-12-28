@@ -99,6 +99,11 @@ the workers: it loses its version (`volee`, or `volee-24` beside `volee-25`), th
 it loses its name, then only its first words are left. It is never cut inside a word. Short of a column
 or two, it goes past its place on the side of the sky and stays whole.
 
+A name that would be on a scarf or on wood goes beside it, on the side away from the trunk or a few lines
+lower, where no bird and no other name is: the tree and the birds never move for it. Where the tree is too
+tight for a free place, a letter or two may stay on wood. What is behind a letter too close to its colour is
+darkened there.
+
 **One bubble, that can be read.** A bubble over each bird had room for one cut line. There is one for
 the whole screen, over the birds, with who speaks to whom and three to five lines. It does not follow
 the bird: it stays 6 to 15 seconds, by the length of its text, wherever the bird is by then. It is placed where it hides

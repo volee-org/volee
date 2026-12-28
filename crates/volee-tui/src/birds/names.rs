@@ -5,7 +5,7 @@ use unicode_width::{UnicodeWidthChar as _, UnicodeWidthStr as _};
 
 use super::flock::State;
 use super::look::Rank;
-use super::oak::Name;
+use super::oak::{Name, Seat};
 use super::paint::{Ink, hue, round};
 use super::scene::{Bird, Scene};
 
@@ -34,6 +34,10 @@ pub(super) const LEAST: usize = 8;
 
 /// The columns a mission may take past its room, away from the trunk, to have its whole name.
 const LEAN: usize = 2;
+
+/// How far a name goes to be on no wood: a mission nobody coordinates away from the trunk, any other name
+/// to either side, where it is still under its bird.
+const ASIDE: (i32, i32) = (20, 4);
 
 /// A name that looks for its place.
 struct Tag<'a> {
@@ -94,17 +98,21 @@ pub(crate) fn labels(scene: &Scene) -> Vec<Label<'_>> {
         let centred = round(t.name.x - f64::from(wide) / 2.) as i32;
         let x = leans.unwrap_or(centred);
         let x = x.min(scene.plan.w - wide).max(0);
-        let meets =
-            |l: &Label<'_>| l.row == t.name.row && x < l.x + l.wide() + 1 && x + wide > l.x - 1;
-        if t.name.row >= scene.rows() || out.iter().any(meets) {
+        let free = |&(x, row): &(i32, i32)| {
+            let meets =
+                |l: &Label<'_>| l.row == row && x < l.x + l.wide() + 1 && x + wide > l.x - 1;
+            row < scene.rows() && !out.iter().any(meets)
+        };
+        let place = beside_wood(scene, &tags, t, x, wide).filter(free);
+        let Some((x, row)) = place.or(Some((x, t.name.row)).filter(free)) else {
             continue;
-        }
+        };
         out.push(Label {
             bird: t.bird,
             text,
             ink: t.ink,
             x,
-            row: t.name.row,
+            row,
             plate: t.name.plate,
             calls: t.calls,
         });
@@ -133,6 +141,84 @@ fn leaning(scene: &Scene, tags: &[Tag<'_>], t: &Tag<'_>) -> Option<i32> {
             f64::from(end) + 1. < o.name.x - half || f64::from(x) - 1. > o.name.x + half
         });
     (free && x >= 0 && end <= scene.plan.w).then_some(x)
+}
+
+/// Where a name that would start at `x` on wood or on a scarf goes: where the fewest letters are on some,
+/// none as a rule, then the nearest. The tree and the birds stay. `None`: it is well where it is, or
+/// nowhere is better. Where the others are when nothing moved them is what counts, so that no choice of
+/// the person moves a name.
+fn beside_wood(
+    scene: &Scene,
+    tags: &[Tag<'_>],
+    t: &Tag<'_>,
+    x: i32,
+    wide: i32,
+) -> Option<(i32, i32)> {
+    let plan = scene.named();
+    if t.name.plate || plan.on_wood(x, t.name.row, wide).0 == 0 {
+        return None;
+    }
+    let away = if t.name.x < f64::from(plan.w) / 2. {
+        -1
+    } else {
+        1
+    };
+    let (rows, out, back) = match t.bird {
+        None => (0..=5, ASIDE.0, ASIDE.1),
+        Some(_) if t.sign => (0..=2, ASIDE.0 / 2, ASIDE.1),
+        Some(_) => (0..=0, ASIDE.1, ASIDE.1),
+    };
+    let named = |&(x, row): &(i32, i32)| {
+        let (left, right) = (f64::from(x) - 1., f64::from(x + wide) + 1.);
+        tags.iter().any(|o| {
+            let half = o.forms[0].width().min(room(o.name)) as f64 / 2.;
+            let there = o.name.row == row && o.name.id != t.name.id;
+            there && left < o.name.x + half && right > o.name.x - half
+        })
+    };
+    let near = |&(x, row): &(i32, i32)| {
+        let sides = (f64::from(x) - 1., f64::from(x + wide) + 1.);
+        let rows = (f64::from(row * 2), f64::from(row * 2 + 2));
+        let others = plan.seats.iter().filter(|(id, _)| **id != t.name.id);
+        others
+            .map(|(_, s)| nearness(s, sides, rows))
+            .max()
+            .unwrap_or(0)
+    };
+    let inside = |&(x, row): &(i32, i32)| x >= 0 && x + wide <= plan.w && row < scene.rows();
+    let on = plan.on_wood(x, t.name.row, wide).0;
+    let cost = |&(at, row): &(i32, i32)| {
+        let (all, _) = plan.on_wood(at, row, wide);
+        let (_, touched) = plan.on_wood(at - 1, row, wide + 2);
+        let far = (at - x).abs() + (row - t.name.row) * 2;
+        (all + 3 * near(&(at, row)), touched, far, at)
+    };
+    rows.flat_map(|down| (-back..=out).map(move |n| (x + away * n, t.name.row + down)))
+        .filter(|p| inside(p) && !named(p) && near(p) < 2 && cost(p).0 < on)
+        .min_by_key(cost)
+}
+
+/// How near a bird is: 0 out of its reach, 1 where only a crest, a wing or what its nest holds may come, 2
+/// where it is, itself or its nest. Its head and its nest are away from the trunk, its tail towards it,
+/// lower.
+fn nearness(s: &Seat, (left, right): (f64, f64), (top, low): (f64, f64)) -> usize {
+    let u = s.size;
+    let front = s
+        .nest
+        .map_or(9. * u, |n| ((n.x - s.x).abs() + 12. * n.size).max(9. * u));
+    let meets = |from: f64, to: f64, high: f64, deep: f64| {
+        let ends = (s.x + f64::from(s.dir) * from, s.x + f64::from(s.dir) * to);
+        let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
+        left < to && right > from && low > s.y - high && top < s.y + deep
+    };
+    let tail = |far: f64, high: f64| meets(-far * u, -2. * u, high, 5. * u);
+    let head = meets(-5. * u, 2. * u, 14.5 * u, 1.) || meets(2. * u, 9. * u, 17. * u, 1.);
+    if head || meets(0., front, 9. * u, 1.) || tail(12., 9. * u) {
+        2
+    } else {
+        let above = meets(-6. * u, 10. * u, 23.5 * u, 1.) || meets(0., front, 14. * u, 1.);
+        usize::from(above || tail(18., 12. * u))
+    }
 }
 
 fn room(name: &Name) -> usize {
