@@ -80,6 +80,25 @@ pub(crate) struct Kept {
     pub(crate) alone: Option<Side>,
 }
 
+impl Kept {
+    /// The sides to remember once `now` was drawn. A team that is not there but
+    /// still `known`, behind a filter for one, keeps its side and its rank.
+    pub(crate) fn after(&self, now: &Self, known: impl Fn(&str) -> bool) -> Self {
+        let side = |before: &[String], here: &[String]| {
+            let there = |key: &&String| here.contains(key) || known(key);
+            let mut keys: Vec<String> = before.iter().filter(there).cloned().collect();
+            let new = here.iter().filter(|key| !before.contains(key));
+            keys.extend(new.cloned());
+            keys
+        };
+        Self {
+            left: side(&self.left, &now.left),
+            right: side(&self.right, &now.right),
+            alone: now.alone.or(self.alone),
+        }
+    }
+}
+
 /// The place of one agent. Its card is at the top of it, and what it runs under
 /// the card, inside the slot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,5 +165,15 @@ impl<'a> Plan<'a> {
     pub(crate) fn slot(&self, id: &str) -> Option<&Slot<'a>> {
         let own = self.slots.iter().find(|s| s.id == id);
         own.or_else(|| self.slots.iter().find(|s| s.hides.contains(&id)))
+    }
+
+    /// Everybody, in the order of the drawing: the crown, the left side, the
+    /// right one. Those without a slot come after their coordinator.
+    pub(crate) fn everybody(&self) -> impl Iterator<Item = &'a str> + '_ {
+        let of = |slot: &'_ Slot<'a>| {
+            let hides = slot.hides.clone();
+            std::iter::once(slot.id).chain(hides)
+        };
+        self.slots.iter().flat_map(of)
     }
 }
