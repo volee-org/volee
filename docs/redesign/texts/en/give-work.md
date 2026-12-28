@@ -89,7 +89,7 @@ would be lost: words typed at its prompt, a server it left running.
 
 `space`, `a`, `m` starts a **coordinator** instead. It does not write code: it splits the goal
 between several agents, in one project or more. Each project still ends with
-[one branch to read and merge](how-it-works.md).
+one branch to read and merge. [Who does what](roles.md)
 
 To hand out several unrelated things from one conversation, [work with a lead](work-with-a-lead.md).
 

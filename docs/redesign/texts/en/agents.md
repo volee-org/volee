@@ -1,4 +1,4 @@
-<!-- Page 19 of plan.md. One part for each agent volee supports, all with the same
+<!-- Page 20 of plan.md. One part for each agent volee supports, all with the same
      headings: the other pages link here instead of repeating what is true of one agent.
      Written for 0.30.0; proofs at the end of ../../home-texts/proofs.md. -->
 

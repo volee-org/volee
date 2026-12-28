@@ -1,4 +1,4 @@
-<!-- Page 10 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
+<!-- Page 11 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
      "Work with a lead", and "Is it safe?" for the table. PICTURE: a note for the design says
      which screen to show. -->
 
@@ -7,8 +7,8 @@
 After this page you can let one agent hand out the work to others, and you know what it may do
 in your place.
 
-You need none. A lead helps from the day you follow more than two or three agents, or keep
-explaining to one what another is doing.
+You need none. [The roles](roles.md) says when a lead helps, and when a coordinator or a single
+agent is enough.
 
 ## Start one
 
@@ -19,8 +19,8 @@ explaining to one what another is doing.
 **Nothing to ask yet?** It then begins by looking around, and changes nothing: sessions without a
 role, copies already merged, finished work nobody read. It ends by asking what to do with them.
 
-It is an agent like the others, and it uses your quota like the others. volee starts it without
-its editing tools: it gives the work away.
+It is an agent like the others, and it uses your quota like the others. It hands out the work
+and writes no code: [what holds it to that](roles.md#the-lead).
 
 <!-- PICTURE: the tree with a lead, two missions, their workers, one that waits.
      Recorded screen: shell_tests__tree_120x40. -->
@@ -96,16 +96,8 @@ For one agent only, press `,` then `tab` on it: *the lead answers*, yes or no.
 
 ## Put your own sessions under it
 
-An agent you started by hand works for nobody. Select it, press `L`, and choose: under this lead,
-in this mission, or on its own. Nothing is typed into it. It is told its place in its next turn.
-
-<details><summary>A lead, or a mission with a coordinator?</summary>
-
-- One goal, several agents: a mission with a coordinator (`space`, `a`, `m`). It ends with the
-  goal.
-- Several goals, over days: a lead. It stays, and opens a mission for each.
-
-</details>
+An agent you started by hand works for nobody. Select it, press `L`, and choose this lead, or one of
+its missions. [What that changes](roles.md#make-a-role-yours)
 
 <details><summary>End a lead</summary>
 

@@ -1,4 +1,4 @@
-<!-- Page 12 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
+<!-- Page 13 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
      "Make it yours". PICTURE: a note for the design says which screen to show. -->
 
 # Make it yours

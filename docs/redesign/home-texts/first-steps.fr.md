@@ -130,6 +130,9 @@ Il s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répond
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
+Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs, [les rôles](roles.md)
+(en anglais) disent qui fait quoi.
+
 ## Lire son travail, puis fusionner
 
 Quand l'agent a fait son commit et s'arrête, la ligne du haut dit `1 to read` (1 à lire). `M`

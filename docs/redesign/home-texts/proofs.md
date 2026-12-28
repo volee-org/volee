@@ -253,9 +253,40 @@ at all. It is said in "Install" (home), "What you need" (First steps), "What lea
 | The lead opens a mission, its coordinator launches the workers | `tui/launch/lead.rs`, `brief`, "WHAT YOU LAUNCH"; `tui/launch/mod.rs`, `brief`, `Kind::Mission` |
 | Side by side | `tui/launch/together.rs`, `SHARING`: an instruction, not a lock |
 | Each agent is told when one below it stops | ADR 0030: a worker to its coordinator, a coordinator to its lead once all its workers rest |
-| You merge, one change by repository | ADR 0050; `tui/launch/mod.rs`, `finishing`. A lead may do it when you ask: the page "The roles" says so |
+| You merge, one change by repository | ADR 0050; `tui/launch/mod.rs`, `finishing`. A lead may do it when you ask: the page "Roles" says so |
 | A permission comes straight to you | `daemon/delegation.rs`, `may_decide`; it is told to the agent above, and wakes nobody |
 | The four agents and `make migrate` | [The demo](../home/demo/words.js) |
+
+## Roles
+
+[Its text](../texts/en/roles.md), read at `4402acc05`. The rights of a lead are proven under "Work
+with a lead".
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Opening | One agent needs no other session | ADR 0061; guide/concepts.md "Who works for whom" |
+| One example | Lead, mission, coordinator, workers | `tui/launch/lead.rs`, `brief`; `tui/launch/mod.rs`, `brief` |
+| | A permission is told to the agent above, wakes nobody, and is answered by the person only | guide/interface.md "Reports to the agent above"; `daemon/delegation.rs`, `may_decide` |
+| | Reports go up by themselves, and wake | ADR 0030; `reports.wake` can turn the waking off |
+| Three kinds | volee recognizes who asks | `daemon/delegation.rs`, `Caller`; ADR 0059 |
+| Worker | Refused: merge, close, answer, its own settings | `daemon/delegation.rs`, `acting_lead`, `may_close`, `may_answer`; `daemon/tune.rs`, `may_change` |
+| | Told: no push, no merge towards the base, no branch deleted, small parts | `tui/launch/mod.rs`, `WORKER_MOVES`; `tui/launch/together.rs`. **One exception, not in the text**: the release of a version, on the person's yes |
+| | Any agent can start another | [facts.md](../facts.md), section 6; ADR 0059 |
+| Coordinator | Refused: merge, close its own mission, answer, change a model | The same functions: each asks for a lead, or the person |
+| | Without Edit, Write and NotebookEdit; the terminal stays | `tui/launch/mod.rs`, `HANDS_OUT`, added for all but a worker. No other tool is taken away: **a terminal command can still write a file** |
+| | Three at once, files shared out, decides on a conflict | `tui/launch/together.rs`, `SHARING`; `tui/launch/mod.rs`, `Kind::Mission` |
+| | Ends those that delivered | `volee release`: guide/cli.md; `daemon/release.rs` |
+| Lead | Told never to change a file "in another way either" | `tui/launch/lead.rs`, `brief`, first lines |
+| On its own | "It is a role, not a gap" | `tui/launch/lead.rs`, `brief` |
+| Subagent | Started by an agent in its own session; what is shown, `◇` | guide/concepts.md "Agent" |
+| Make it yours | `L`: nothing typed, one sentence at the next turn | `daemon/notices.rs`, `text`; guide/interface.md "Telling the session its role" |
+| | A session made a lead has the rights, keeps its tools, has no instructions | `daemon/delegation.rs`, `may_link` ("the role is what gives a lead its rights"); a link starts nothing, so it takes no tool away |
+| | Model, effort, permission mode, who answers | guide/interface.md "The settings of an agent", "New mission or lead" |
+| | volee adds to what the agent reads | `tui/launch/mod.rs`, `plan`: `--append-system-prompt-file`. That Claude Code reads `CLAUDE.md` comes from its own documentation |
+| | What the person says about how to work comes first | `tui/launch/together.rs`, `SHARING` |
+| | The folder of the instructions, one `.md` for each start | `cli/cmd/launch.rs`, `setup`; `proto/paths.rs`, `STATE_SUBDIR`; `tui/launch/mod.rs`, `plan`. Elsewhere with `XDG_STATE_HOME` or `VOLEE_STATE_DIR` |
+| | A `.json` beside some: a worker with a copy apart from that of its mission | `tui/launch/run.rs`, `from_head`, `own_settings` |
+| | The text is in the program | `tui/launch/lead.rs`, `mod.rs`, `together.rs`: constants. Read in the code, not on a machine |
 
 ## Work with a lead
 
@@ -265,7 +296,7 @@ proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
 | Heading | Claim | Proof |
 | --- | --- | --- |
 | Start one | `space a l`; with nothing to do it takes stock, read-only, and ends with a question | `tui/launch/lead.rs:38`, `FIRST_MESSAGE`, and its brief. It is an instruction: nothing checks it |
-| | Without its editing tools | `tui/launch/mod.rs:51`, `:964`. It keeps its shell |
+| | Without its editing tools (said on "Roles") | `tui/launch/mod.rs:51`, `:964`. It keeps its shell |
 | Ask it | One mission for each thing; parts that do not block each other at the same time | `tui/launch/lead.rs`, brief; `tui/launch/together.rs`. Instructions too |
 | Follow | Reports to the lead, woken if it rests; the *reports* setting | ADR 0030; `config/settings.rs`, `ROWS`, `reports.wake` |
 | | `+`, `M` then `tab` | guide/interface.md "The actions of a mission", "Between agents" |

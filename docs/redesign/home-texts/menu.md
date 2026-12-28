@@ -1,6 +1,6 @@
 # The titles of the menu
 
-The twenty pages of [plan.md](../plan.md), section 1, in their order. The French column is
+The twenty-one pages of [plan.md](../plan.md), section 1, in their order. The French column is
 the title shown in the French menu. Only pages 1, 2, 5 and 6 exist in French: the others
 open in English, and the French menu marks them **EN**. The words of the interface stay in
 English.
@@ -23,22 +23,23 @@ English.
 | 7 | Answer an agent | Répondre à un agent | EN |
 | 8 | Give work to an agent | Confier un travail | EN |
 | 9 | Read and merge its work | Lire et fusionner | EN |
-| 10 | Work with a lead | Travailler avec un lead | EN |
-| 11 | Tidy up | Ranger | EN |
-| 12 | Make it yours | Régler à son goût | EN |
-| 13 | When something is wrong | Quand ça ne va pas | EN |
+| 10 | Roles | Les rôles | EN |
+| 11 | Work with a lead | Travailler avec un lead | EN |
+| 12 | Tidy up | Ranger | EN |
+| 13 | Make it yours | Régler à son goût | EN |
+| 14 | When something is wrong | Quand ça ne va pas | EN |
 
 ## Look it up · Chercher un détail
 
 | # | English | Français | Page in French |
 | --- | --- | --- | --- |
-| 14 | Keys | Les touches | EN |
-| 15 | Settings | Les réglages | EN |
-| 16 | Commands | Les commandes | EN |
-| 17 | Rules | Les règles | EN |
-| 18 | With tmux, Rex, tuios or herdr | Avec tmux, Rex, tuios ou herdr | EN |
-| 19 | Agents | Les agents | EN |
-| 20 | Update and go back | Mettre à jour, revenir en arrière | EN |
+| 15 | Keys | Les touches | EN |
+| 16 | Settings | Les réglages | EN |
+| 17 | Commands | Les commandes | EN |
+| 18 | Rules | Les règles | EN |
+| 19 | With tmux, Rex, tuios or herdr | Avec tmux, Rex, tuios ou herdr | EN |
+| 20 | Agents | Les agents | EN |
+| 21 | Update and go back | Mettre à jour, revenir en arrière | EN |
 
 ## The headings of "First steps"
 

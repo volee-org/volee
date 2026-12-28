@@ -123,6 +123,8 @@ inside volee. If it asks whether you trust the folder, answer there.
 
 Start small: "add a line about installation to the README, and commit it".
 
+One agent is enough to start. For the day you want several, [the roles](roles.md) say who does what.
+
 ## Read its work, then merge
 
 When the agent has committed and stops, the top line says `1 to read`. `M` lists it under

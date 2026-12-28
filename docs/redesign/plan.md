@@ -22,7 +22,7 @@ decision inside a sentence; a line "How to check" at the end of a section.
 agents"; name Claude Code only for a useful fact: a command, a setting, a file, a
 version, an account. A page that needs it says once that Claude Code is the agent
 supported today, and the home page says it beside the install command. No promise
-about another one. What is true of one agent is written on page 19, and the others
+about another one. What is true of one agent is written on page 20, and the others
 link to it.
 
 **When.** *Now* means that no key and no screen is needed. The rest waits for the
@@ -51,10 +51,11 @@ Tasks, in the order one meets them. All in English, all after 0.30.0.
 | 7 | **Answer an agent** ([written](texts/en/answer-an-agent.md)) | It asks me something: what now? | Answers a permission and a question, and knows what silence does | decisions.md; facts 6 |
 | 8 | **Give work to an agent** ([written](texts/en/give-work.md)) | How do I start one? | Launches a mission, reads the command first, writes to the agent later | interface.md, tour.md |
 | 9 | **Read and merge its work** ([written](texts/en/read-and-merge.md)) | Is it good, and how do I take it? | Reads the summary, the risk and the changes, asks for a fix, merges | decisions.md |
-| 10 | **Work with a lead** ([written](texts/en/work-with-a-lead.md)) | I have more than two agents | Lets one session hand out the work, and knows what it may do in their place | interface.md, concepts.md; facts 6 |
-| 11 | **Tidy up** ([written](texts/en/tidy-up.md)) | What is left behind, and can I remove it? | Ends an agent, closes a mission, removes a worktree without losing work | interface.md |
-| 12 | **Make it yours** ([written](texts/en/make-it-yours.md)) | Too loud, wrong colours? | Sets theme, sound and notifications; meets the birds | configuration.md, themes.md, birds.md (0.29.0) |
-| 13 | **When something is wrong** ([written](texts/en/when-something-is-wrong.md)) | It does not do what I expected | Finds the case by what they see; starts with `volee doctor` | troubleshooting.md |
+| 10 | **Roles** ([written](texts/en/roles.md)) | Who does what, and do I need them? | Knows that one agent is enough, picks a worker, a coordinator or a lead, and what holds each one | concepts.md, interface.md; ADR 0030, 0050 |
+| 11 | **Work with a lead** ([written](texts/en/work-with-a-lead.md)) | I have more than two agents | Lets one session hand out the work, and knows what it may do in their place | interface.md, concepts.md; facts 6 |
+| 12 | **Tidy up** ([written](texts/en/tidy-up.md)) | What is left behind, and can I remove it? | Ends an agent, closes a mission, removes a worktree without losing work | interface.md |
+| 13 | **Make it yours** ([written](texts/en/make-it-yours.md)) | Too loud, wrong colours? | Sets theme, sound and notifications; meets the birds | configuration.md, themes.md, birds.md (0.29.0) |
+| 14 | **When something is wrong** ([written](texts/en/when-something-is-wrong.md)) | It does not do what I expected | Finds the case by what they see; starts with `volee doctor` | troubleshooting.md |
 
 ### Look it up
 
@@ -62,17 +63,17 @@ English only.
 
 | # | Page | Holds | Comes from | When |
 | --- | --- | --- | --- | --- |
-| 14 | **Keys** | Every key, one table per screen | interface.md | 0.30.0 |
-| 15 | **Settings** | The ten most changed first, then all of them | configuration.md, environment.md | 0.28.0 |
-| 16 | **Commands** | Those a person types; those agents run | cli.md | 0.28.0 |
-| 17 | **Rules** | Three recipes, then the full list | rules.md | Now |
-| 18 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.30.0: the screens change again |
-| 19 | **Agents** | One part for each agent supported, all with the same headings: version, what volee writes in its settings, the sessions shown, permission modes, the background, the account. Claude Code is the first. Then what an AI that is not listed can do (ask you a question) | installation.md "Hooks"; getting-started.md; multiplexers.md; mcp.md | [Written](texts/en/agents.md), for 0.30.0 |
-| 20 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
+| 15 | **Keys** | Every key, one table per screen | interface.md | 0.30.0 |
+| 16 | **Settings** | The ten most changed first, then all of them | configuration.md, environment.md | 0.28.0 |
+| 17 | **Commands** | Those a person types; those agents run | cli.md | 0.28.0 |
+| 18 | **Rules** | Three recipes, then the full list | rules.md | Now |
+| 19 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.30.0: the screens change again |
+| 20 | **Agents** | One part for each agent supported, all with the same headings: version, what volee writes in its settings, the sessions shown, permission modes, the background, the account. Claude Code is the first. Then what an AI that is not listed can do (ask you a question) | installation.md "Hooks"; getting-started.md; multiplexers.md; mcp.md | [Written](texts/en/agents.md), for 0.30.0 |
+| 21 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
 
 ### What still depends on Claude Code
 
-If volee supports a second agent, page 19 gets one more part, and these places are read
+If volee supports a second agent, page 20 gets one more part, and these places are read
 again. The pages not written yet are judged by what they come from.
 
 | Page | What is true of Claude Code only |
@@ -84,13 +85,14 @@ again. The pages not written yet are judged by what they come from.
 | 6 Is it safe? | **The most, and on purpose**: what goes to Anthropic, the quota, the settings file, the record of a finished session, the copy started by mistake |
 | 8 Give work to an agent | The command shown before the launch, the models, the question about trusting the folder |
 | 9 Read and merge its work | The review: the program that runs it, its model, its quota |
-| 11 Tidy up | How a session in the background is ended |
-| 12 Make it yours | The model, the effort and the permission mode of one agent, and the restart they need |
-| 13 When something is wrong | The version, the lines missing from the settings, a mode that asks nothing |
-| 15 Settings, 16 Commands | The models by name; `--agent claude` |
-| 18 With tmux, Rex, tuios or herdr | What runs in the background, with no pane: a link to page 19 |
+| 10 Roles | The names of the three editing tools, in the proofs; the file `CLAUDE.md` |
+| 12 Tidy up | How a session in the background is ended |
+| 13 Make it yours | The model, the effort and the permission mode of one agent, and the restart they need |
+| 14 When something is wrong | The version, the lines missing from the settings, a mode that asks nothing |
+| 16 Settings, 17 Commands | The models by name; `--agent claude` |
+| 19 With tmux, Rex, tuios or herdr | What runs in the background, with no pane: a link to page 20 |
 
-Pages 7, 10, 14, 17 and 20 should need nothing but a link to page 19. How volee reads
+Pages 7, 11, 15, 18 and 21 should need nothing but a link to page 20. How volee reads
 Claude Code stays in the architecture pages.
 
 ### At the foot of the page, not in the menu
@@ -274,7 +276,7 @@ an argument one can check.
 2. **Once the look is chosen**: home and "Is it safe?" in both languages with
    Zola, on a branch, measured against the checklist. Then the other pages that
    can be written now, and the ones that only move.
-3. **Once 0.30.0 is out**: pages 7 to 16, the rest of First steps, the demo, the
+3. **Once 0.30.0 is out**: pages 7 to 17, the rest of First steps, the demo, the
    README's picture. Each task page is tried on that version while it is written.
 4. **Before switching**: links and old addresses checked, the trials of facts.md
    section 10 done, the demo tried by people who never saw volee.

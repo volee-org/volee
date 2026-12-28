@@ -1,4 +1,4 @@
-<!-- Page 11 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
+<!-- Page 12 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
      "Tidy up". PICTURE: a note for the design says which screen to show. -->
 
 # Tidy up

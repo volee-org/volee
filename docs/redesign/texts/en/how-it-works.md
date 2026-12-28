@@ -47,7 +47,7 @@ in its own copy of the project. A mission can have a single agent.
 **Lead.** An agent you talk to, which hands out the work instead of doing it. You
 need none to start.
 
-That is all you need. The other words come with the pages that use them.
+That is all you need. When several agents work together, [the roles](roles.md) say who does what.
 
 ## A story
 

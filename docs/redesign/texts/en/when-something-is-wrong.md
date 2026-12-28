@@ -1,4 +1,4 @@
-<!-- Page 13 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
+<!-- Page 14 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
      "When something is wrong". PICTURE: a note for the design says which screen to show. -->
 
 # When something is wrong
