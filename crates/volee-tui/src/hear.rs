@@ -234,7 +234,7 @@ mod tests {
         // A fix request, a reason, a filter, and the answer to a question.
         let mut reason = app();
         keys(&mut reason, "o");
-        reason.now += crate::act::GUARD_MS;
+        reason.now += GUARD_MS;
         keys(&mut reason, "rbecause");
         reason.hear(report());
         assert!(reason.overlay.is_none());

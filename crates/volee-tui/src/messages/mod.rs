@@ -488,7 +488,7 @@ impl App {
             KeyCode::Char('i') => {
                 let effect = self.reply_in_words();
                 self.hold_unless_it_writes();
-                return Some(effect);
+                Some(effect)
             }
             KeyCode::Char(c @ '1'..='9') => {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
@@ -504,7 +504,7 @@ impl App {
                     self.hold_the_sentence();
                     return Some(None);
                 };
-                return Some(self.choose(&item, at));
+                Some(self.choose(&item, at))
             }
             KeyCode::Enter => {
                 let item = self.inbox_item()?;
@@ -522,11 +522,10 @@ impl App {
                         None
                     });
                 }
-                return Some(self.send_ticked(&item));
+                Some(self.send_ticked(&item))
             }
-            _ => return None,
+            _ => None,
         }
-        Some(None)
     }
 
     /// The keys of the bottom line in `width` columns: only those that do
