@@ -207,11 +207,8 @@ impl Rule {
 pub(crate) struct GitRead {
     /// Whether the agents were read once with git, not only listed.
     pub(crate) whole: bool,
-    /// The agents git failed for.
+    /// The agents git failed for, or was not read for since they moved.
     pub(crate) failed: HashSet<String>,
-    /// The snapshot git was read for, when the one heard has newer states: work is
-    /// finished there, and what waits for the person waits here.
-    pub(crate) of: Option<Arc<Snapshot>>,
 }
 
 /// What was already heard. The first reading only tells where things stand: a
@@ -270,7 +267,7 @@ impl Heard {
         let before = self.finished.take().unwrap_or_default();
         let (mut finished, mut seen) = (HashSet::new(), HashSet::new());
         let mut news = false;
-        for agent in &git.of.as_deref().unwrap_or(snapshot).agents {
+        for agent in &snapshot.agents {
             let id = &agent.session_id;
             let was = before.contains(id);
             let known = self.seen.contains(id);
@@ -520,7 +517,7 @@ mod tests {
     fn read() -> GitRead {
         GitRead {
             whole: true,
-            ..GitRead::default()
+            failed: HashSet::new(),
         }
     }
 
@@ -737,28 +734,6 @@ mod tests {
         assert!(!rings(&mut heard, vec![ended], &read()));
     }
 
-    /// The states heard are ahead of git, and may stay so on a busy machine.
-    #[test]
-    fn work_finishes_as_git_read_it_though_the_states_heard_are_newer() {
-        let mut heard = Heard::new(100);
-        assert!(!rings(&mut heard, vec![agent("a", false)], &read()));
-        // git has not answered: nothing finished, and nothing is forgotten.
-        assert!(!rings(
-            &mut heard,
-            vec![agent("a", false)],
-            &GitRead::default()
-        ));
-        let answered = GitRead {
-            of: Some(Arc::new(Snapshot {
-                agents: vec![agent("a", true)],
-                ..Snapshot::default()
-            })),
-            ..read()
-        };
-        assert!(rings(&mut heard, vec![agent("a", false)], &answered));
-        assert!(!rings(&mut heard, vec![agent("a", false)], &answered));
-    }
-
     #[test]
     fn the_same_work_finishes_once_though_its_agent_worked_again() {
         let with = |finished: bool, ahead: u32| UiAgent {
@@ -785,7 +760,6 @@ mod tests {
         let failed = GitRead {
             whole: true,
             failed: HashSet::from(["a".to_owned()]),
-            of: None,
         };
         // Never read: the first answer says where it stands.
         let mut heard = Heard::new(100);

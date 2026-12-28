@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, OwnedMutexGuard, watch};
 use volee_core::delivery::PrState;
 use volee_core::finished::{BranchWork, is_finished_work};
 use volee_proto::work::waiting;
@@ -145,7 +145,7 @@ impl Sources {
 pub(crate) struct Agents {
     harness: Arc<dyn Harness>,
     sources: Arc<Sources>,
-    inner: tokio::sync::Mutex<Inner>,
+    inner: Arc<tokio::sync::Mutex<Inner>>,
     /// Held while the sessions are listed: never two listings at once. With when
     /// the last one started.
     listing: tokio::sync::Mutex<Option<Instant>>,
@@ -169,6 +169,36 @@ pub(crate) struct Agents {
     patience: Duration,
 }
 
+/// What is known of the agents now ([`Agents::now`]).
+pub(crate) struct Now {
+    /// The last reading, with the states of the newest listing.
+    pub(crate) view: AgentsView,
+    /// The sessions the newest listing says are alive. One that ended keeps its card
+    /// until git is read.
+    pub(crate) living: HashSet<String>,
+    /// The sessions that moved since git was read: their numbers are of before.
+    pub(crate) unread: HashSet<String>,
+    /// Whether git was read once: before that, no work is known.
+    pub(crate) whole: bool,
+    /// The first reading that says what this one says.
+    pub(crate) reading: u64,
+}
+
+/// A reading of git that is of the newest listing.
+#[cfg(test)]
+impl From<AgentsView> for Now {
+    fn from(view: AgentsView) -> Self {
+        let living = view.agents.iter().filter(|card| card.alive);
+        Self {
+            living: living.map(|card| card.session_id.clone()).collect(),
+            unread: HashSet::new(),
+            whole: true,
+            reading: 1,
+            view,
+        }
+    }
+}
+
 /// The last reading, as whoever does not wait for the next one takes it.
 #[derive(Clone)]
 struct Published {
@@ -179,8 +209,8 @@ struct Published {
     count: u64,
     /// The first reading that said the same.
     since: u64,
-    /// The living sessions with no card, because their project is ignored.
-    unseen: Vec<String>,
+    /// The living agents with no card, because their project is ignored.
+    unseen: Vec<AgentCard>,
 }
 
 impl std::fmt::Debug for Agents {
@@ -233,7 +263,7 @@ impl Agents {
                 settings,
                 ignored,
             }),
-            inner: tokio::sync::Mutex::default(),
+            inner: Arc::default(),
             listing: tokio::sync::Mutex::default(),
             newest: Mutex::default(),
             listed: watch::channel(0).0,
@@ -273,8 +303,8 @@ impl Agents {
         self.hooked.subscribe()
     }
 
-    /// A receiver that wakes when a listing changed a state: [`Agents::shown`] has
-    /// it before git was read.
+    /// A receiver that wakes when a listing changed a state: [`Agents::now`] has it
+    /// before git was read.
     pub(crate) fn subscribe_states(&self) -> watch::Receiver<u64> {
         self.states.subscribe()
     }
@@ -289,13 +319,7 @@ impl Agents {
     /// The last reading, if there is one, without waiting for a reading in
     /// progress.
     pub(crate) fn peek(&self) -> Option<AgentsView> {
-        self.peek_read().map(|(view, _)| view)
-    }
-
-    /// The same, with whether git was read once: before that, no work is
-    /// known, which does not mean that there is none.
-    pub(crate) fn peek_read(&self) -> Option<(AgentsView, bool)> {
-        self.published().map(|last| (last.view, last.whole))
+        self.published().map(|last| last.view)
     }
 
     fn published(&self) -> Option<Published> {
@@ -306,7 +330,6 @@ impl Agents {
     }
 
     fn publish(&self, inner: &Inner, whole: bool) {
-        let unseen = inner.unseen.iter().map(|card| card.session_id.clone());
         *self
             .published
             .lock()
@@ -315,7 +338,7 @@ impl Agents {
             whole,
             count: inner.count,
             since: inner.since,
-            unseen: unseen.collect(),
+            unseen: inner.unseen.clone(),
         });
     }
 
@@ -323,39 +346,45 @@ impl Agents {
         self.newest.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The last reading with the states listed since: what a person sees, and what
-    /// calls them. Nothing that acts takes it: its numbers may be those of before.
-    /// `None` when the last reading says it all.
-    pub(crate) fn shown(&self) -> Option<AgentsView> {
-        let last = self.published()?;
-        let newest = self.newest().clone();
-        let same_error = last.view.error == newest.error;
-        if !newest.is_ahead_of(last.count) && same_error {
-            return None;
+    /// What is known of the agents now: the last reading of git, with the states
+    /// listed since. `None` before the first listing.
+    pub(crate) async fn now(self: &Arc<Self>) -> Option<Now> {
+        let agents = Arc::clone(self);
+        let now = tokio::task::spawn_blocking(move || {
+            let last = agents.published()?;
+            // After it: a reading is never of a newer listing than this one.
+            let newest = agents.newest().clone();
+            Some(newest::now(&last, &newest, &agents.without_git()))
+        });
+        match now.await {
+            Ok(now) => now,
+            Err(error) => {
+                tracing::warn!(%error, "cannot put the agents together");
+                None
+            }
         }
-        let sources = self.without_git();
-        Some(newest::shown(
-            &last.view,
-            last.count,
-            &newest,
-            &last.unseen,
-            &sources,
-        ))
     }
 
-    /// The sessions the newest listing says are alive.
-    pub(crate) fn living(&self) -> Option<HashSet<String>> {
-        let listing = self.newest().listing.clone()?;
-        let living = listing.sessions.iter().filter(|listed| listed.alive);
-        Some(living.map(|listed| listed.key.id.clone()).collect())
+    /// Which reading the last one repeats: two that say the same have the same.
+    pub(crate) fn reading(&self) -> u64 {
+        self.published().map_or(0, |last| last.since)
     }
 
-    /// Whether the newest listing says that the session works, or waits for an
-    /// answer, whatever git was read for.
-    pub(crate) fn is_busy(&self, session: &str) -> bool {
-        let listing = self.newest().listing.clone();
-        let mut sessions = listing.iter().flat_map(|listing| &listing.sessions);
-        sessions.any(|listed| listed.alive && listed.key.id == session && busy(&listed.state))
+    /// Whether somebody works, or waits for an answer: one of `sessions`, or any
+    /// session in the same worktree as one of `folders`, since one goes on under
+    /// another id after `/clear`. Asked of the newest listing, whatever git was
+    /// read for; a listing that failed does not say that nobody does.
+    pub(crate) fn may_work(&self, sessions: &[String], folders: &[PathBuf]) -> bool {
+        let newest = self.newest().clone();
+        let Some(listing) = newest.listing.filter(|_| newest.error.is_none()) else {
+            return true;
+        };
+        let trees: HashSet<_> = folders.iter().filter_map(|at| git_root(at)).collect();
+        let mut works = (listing.sessions.iter()).filter(|one| one.alive && busy(&one.state));
+        works.any(|one| {
+            sessions.contains(&one.key.id)
+                || git_root(&one.cwd).is_some_and(|at| trees.contains(&at))
+        })
     }
 
     /// The state of a living session, listed at most `max_age` ago. Never waits for
@@ -370,13 +399,8 @@ impl Agents {
         found.map(|listed| listed.state.clone())
     }
 
-    /// Which reading the last one repeats: it changes with what it says.
-    pub(crate) fn reading(&self) -> u64 {
-        self.published().map_or(0, |last| last.since)
-    }
-
     /// The last reading, without reading again unless there is none yet.
-    pub(crate) async fn latest(&self) -> AgentsView {
+    pub(crate) async fn latest(self: &Arc<Self>) -> AgentsView {
         self.get(Duration::MAX).await
     }
 
@@ -415,35 +439,57 @@ impl Agents {
         ))
     }
 
-    /// The last reading, once it knows every state listed before the call: for
-    /// whoever acts on what a person sees, or must not act on an agent that went
-    /// back to work. Waits for git when something moved.
-    pub(crate) async fn settled(&self, max_age: Duration) -> AgentsView {
-        let wanted = self.newest().changed;
-        let mut inner = self.inner.lock().await;
-        let old = inner.read_at.is_none_or(|at| at.elapsed() > max_age);
-        if old {
-            self.list_after(Instant::now()).await;
-        }
-        if old || inner.count < wanted {
-            self.read(&mut inner).await;
-        }
-        inner.view.clone()
+    /// The last reading, once it knows every state listed before the call: for an
+    /// act judged on what git says of an agent. Only waits: the reading goes on when
+    /// whoever waits for it gives up.
+    ///
+    /// # Errors
+    ///
+    /// git did not answer in time, or the sessions cannot be listed: what is known
+    /// may be over.
+    pub(crate) async fn settled(self: &Arc<Self>) -> Result<AgentsView, DaemonError> {
+        let known = async {
+            let unknown = |newest: &Newest| newest.error.is_some() || newest.listing.is_none();
+            if unknown(&self.newest()) {
+                self.list_after(Instant::now()).await;
+            }
+            let (wanted, error) = {
+                let newest = self.newest();
+                (newest.changed, newest.error.clone())
+            };
+            if let Some(why) = error {
+                return Err(DaemonError::Unavailable(format!("{why}, try again")));
+            }
+            let mut inner = self.lock().await;
+            if inner.count < wanted {
+                inner = self.read(inner).await;
+            }
+            match &inner.view.error {
+                Some(why) => Err(DaemonError::Unavailable(format!("{why}, try again"))),
+                None => Ok(inner.view.clone()),
+            }
+        };
+        let known = tokio::time::timeout(self.patience, known).await;
+        known.unwrap_or_else(|_| Err(self.no_answer()))
+    }
+
+    async fn lock(&self) -> OwnedMutexGuard<Inner> {
+        Arc::clone(&self.inner).lock_owned().await
     }
 
     /// The living agents of the last reading that have no card, because their
     /// project is ignored: they work somewhere all the same.
-    pub(crate) async fn unseen(&self) -> Vec<AgentCard> {
-        self.inner.lock().await.unseen.clone()
+    pub(crate) fn unseen(&self) -> Vec<AgentCard> {
+        self.published().map(|last| last.unseen).unwrap_or_default()
     }
 
     /// The agents, read again first when the last reading is older than
     /// `max_age`.
-    pub(crate) async fn get(&self, max_age: Duration) -> AgentsView {
-        let mut inner = self.inner.lock().await;
+    pub(crate) async fn get(self: &Arc<Self>, max_age: Duration) -> AgentsView {
+        let mut inner = self.lock().await;
         if inner.read_at.is_none_or(|at| at.elapsed() > max_age) {
             self.list_after(Instant::now()).await;
-            self.read(&mut inner).await;
+            inner = self.read(inner).await;
         }
         inner.view.clone()
     }
@@ -455,7 +501,7 @@ impl Agents {
         if last.is_some_and(|started| started >= wanted) {
             return;
         }
-        *last = Some(Instant::now());
+        let started = Instant::now();
         let harness = Arc::clone(&self.harness);
         // Before the listing takes its time: whoever asks something meanwhile may
         // be another life of a session it says ended.
@@ -489,12 +535,32 @@ impl Agents {
         if news {
             self.states.send_modify(|count| *count += 1);
         }
+        // Only now: one whose caller went away listed nothing.
+        *last = Some(started);
         self.listed.send_modify(|count| *count += 1);
     }
 
-    /// Reads git for what was listed last.
-    async fn read(&self, inner: &mut Inner) {
+    /// Reads git for what was listed last, in a task of its own: whoever waits for
+    /// it may go away, and neither what it found nor what it remembers is lost.
+    async fn read(self: &Arc<Self>, mut inner: OwnedMutexGuard<Inner>) -> OwnedMutexGuard<Inner> {
+        let agents = Arc::clone(self);
+        let reading = tokio::spawn(async move {
+            agents.read_git(&mut inner).await;
+            inner
+        });
+        match reading.await {
+            Ok(inner) => inner,
+            Err(error) => {
+                tracing::warn!(%error, "reading the agents failed");
+                self.lock().await
+            }
+        }
+    }
+
+    async fn read_git(&self, inner: &mut Inner) {
         let newest = self.newest().clone();
+        // Those that moved are waited for, though git says the same of them.
+        let moved = newest.is_ahead_of(inner.count);
         if let Some(why) = newest.error {
             self.fail(inner, why);
             return;
@@ -534,7 +600,7 @@ impl Agents {
                 sort(&mut cards);
                 inner.unseen = unseen;
                 inner.memory = memory;
-                let changed = inner.view.agents != cards || inner.view.error.is_some();
+                let changed = moved || inner.view.agents != cards || inner.view.error.is_some();
                 inner.view = AgentsView {
                     updated_at: Some(asked_at),
                     error: None,
@@ -673,7 +739,7 @@ async fn list_often(agents: &Agents, interval: Duration, mut stop: watch::Receiv
     }
 }
 
-async fn read_after(agents: &Agents, mut stop: watch::Receiver<bool>) {
+async fn read_after(agents: &Arc<Agents>, mut stop: watch::Receiver<bool>) {
     let mut listed = agents.listed.subscribe();
     loop {
         tokio::select! {
@@ -681,7 +747,7 @@ async fn read_after(agents: &Agents, mut stop: watch::Receiver<bool>) {
             _ = stop.changed() => return,
         }
         listed.borrow_and_update();
-        let mut inner = agents.inner.lock().await;
+        let inner = agents.lock().await;
         let read = {
             let newest = agents.newest();
             newest.error.is_none() && newest.count <= inner.count
@@ -690,8 +756,7 @@ async fn read_after(agents: &Agents, mut stop: watch::Receiver<bool>) {
         if read {
             continue;
         }
-        agents.read(&mut inner).await;
-        drop(inner);
+        drop(agents.read(inner).await);
         tokio::select! {
             () = tokio::time::sleep(READING_GAP) => {}
             _ = stop.changed() => return,

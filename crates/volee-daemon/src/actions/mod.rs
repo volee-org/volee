@@ -746,9 +746,14 @@ impl Actions {
             {
                 continue;
             }
-            // It went back to work since git was read: the next reading says what
-            // there is to merge.
-            if self.agents.is_busy(&agent.session_id) {
+            // It, or one of its workers, went back to work since git was read: the
+            // next reading says what there is to merge.
+            let bases = crate::trees::Bases::read(&self.lock());
+            let mut sessions = bases.crew(&agent.session_id);
+            sessions.push(agent.session_id.clone());
+            let mut folders = bases.crew_folders(&agent.session_id);
+            folders.push(agent.cwd.clone());
+            if self.agents.may_work(&sessions, &folders) {
                 continue;
             }
             let done = self.merge(agent, By::Rule(&view.auto_merge.reason), false);

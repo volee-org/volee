@@ -1663,3 +1663,36 @@ fn a_release_never_takes_a_folder_filled_by_hand() {
         }
     }
 }
+
+/// git was silent before anything was done: nobody is stopped for a close that
+/// cannot say what would be lost, and nothing is said to be safe.
+#[test]
+fn a_close_stops_at_its_plan_when_git_does_not_answer_for_the_mission() {
+    let plan_with = |silent: &'static str, worker_in: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+            Some(if method == "worktrees.list" {
+                let list = WorktreeList {
+                    rows: vec![main_row(), row("/r/.wt/api", "api")],
+                    silent: vec![PathBuf::from(silent)],
+                    ..WorktreeList::default()
+                };
+                Ok(serde_json::to_value(list).unwrap())
+            } else {
+                at_rest(method)
+            })
+        });
+        let mut worker = agent("w1", "api", Place::Worker, worker_in);
+        worker.alive = false;
+        let snap = snapshot(vec![worker]);
+        plan_for(&snap, "m", None, &[], &reach_of(dir.path()))
+    };
+    for (silent, worker_in) in [("/r", "/r/.wt/api"), ("/s", "/elsewhere")] {
+        let lines = plan_with(silent, worker_in).unwrap_err();
+        let said = lines.join("\n");
+        assert!(said.starts_with("Not closed, nothing changed: "), "{said}");
+        assert!(said.contains("git did not answer in time"), "{said}");
+    }
+    // Another repository holds nothing back.
+    assert!(plan_with("/s", "/r/.wt/api").is_ok());
+}

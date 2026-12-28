@@ -820,8 +820,7 @@ impl App {
                     return None;
                 }
                 self.close();
-                self.act.busy =
-                    Some("reading git, then closing the mission, tidying what is done…");
+                self.act.busy = Some("closing the mission, tidying what is done…");
                 self.sent("close", &name, &text);
                 Some(Effect::Close(Box::new(plan), text))
             }
@@ -1071,8 +1070,7 @@ impl App {
             Ok(found) if at_once && !written && loses_nothing(&found) => {
                 let text = std::mem::take(text);
                 self.close();
-                self.act.busy =
-                    Some("reading git, then closing the mission, tidying what is done…");
+                self.act.busy = Some("closing the mission, tidying what is done…");
                 self.sent("close", mission, &text);
                 return Some(Effect::Close(Box::new(found), text));
             }

@@ -100,8 +100,6 @@ volee events [--session <id>] [--limit <n>] [--json]
 how many commits an agent handed over to the branch of its mission, when it works on one of
 its own. An agent that `would like your opinion` says so beside its state; with `--json`,
 `opinions_asked` gives the subject and the time of each. No word of a message is printed.
-While git is read, the interface may show a new state a few seconds before these commands say it:
-they print only what git was read for.
 
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a

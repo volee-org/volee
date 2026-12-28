@@ -142,8 +142,7 @@ impl App {
                     self.told("close", &left.join("\n"));
                     return None;
                 }
-                self.act.busy =
-                    Some("reading git, then closing the missions, tidying what is done…");
+                self.act.busy = Some("closing the missions, tidying what is done…");
                 return Some(Effect::CloseOver(go, left));
             }
             code => {

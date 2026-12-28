@@ -27,16 +27,22 @@ No single source knows everything about an agent:
   and reconciled with the events by session id.
 - The state of an agent never waits for git. A listing takes a tenth of a
   second, git takes seconds over many agents, so the sessions are listed while
-  git is read, one listing at a time. What the person sees and hears (an open
-  interface, the sound, the notifications) takes the newest state on the last
-  numbers git gave. Until git answers, an agent that moved has no finished work,
-  one that came has no number, and one that ended stays as it was. What acts
-  takes only a whole reading. An act that a state allows or refuses (to merge, to
-  release, to close, to tidy) first waits for the reading that
-  knows every state listed before it: it is judged on what the person saw, and
-  never made on an agent that went back to work. When git does not answer in 30
-  seconds it is refused, and says so: it is never judged on numbers of before. A fix
-  request merges and removes nothing: it takes the newest state and waits for no git.
+  git is read, one listing at a time. There is one snapshot, for the person and
+  for whoever acts: the newest states, on the last numbers git gave. Until git is
+  read again for an agent that moved, its work is not finished; one that came has
+  no number, and one that ended stays as it was. What the daemon does by itself
+  with the work of an agent (a report, the sound of finished work, the next
+  action, a merge the rules decide) waits for that reading.
+- An act of the person that a state allows or refuses (to merge, to release, to
+  tidy, to set aside) waits for the reading that knows every state listed before
+  it: it is judged on what the person saw, and never made on an agent that went
+  back to work. When git does not answer in 30 seconds, or the sessions cannot be
+  listed, it is refused and says so. A fix request merges and removes nothing: it
+  waits for no git.
+- A close asks git before anything is stopped: when git is silent for a
+  repository of the mission, nobody is stopped. Once the agents are stopped the
+  close goes to its end; a worktree or a branch git does not answer for then
+  stays, and the report names it.
 - Git and the forge are asked through the person's own `git`
   ([0005](0005-git-through-the-cli.md)) and `gh`.
 - volee reads no internal file of Claude Code. Transcripts are the one
@@ -51,8 +57,6 @@ No single source knows everything about an agent:
 - A change of Claude Code's internal files cannot break the list.
 - Listing sessions costs a process start every few seconds, and at most one
   every 0.6 second while hooks arrive.
-- For as long as git is read, the interface may show a state that `volee ls` does
-  not say yet: the first shows, the second is for scripts and agents that act.
 
 ## Alternatives considered
 

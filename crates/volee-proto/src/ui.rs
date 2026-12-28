@@ -30,34 +30,6 @@ impl Method for UiSubscribe {
     type Output = Snapshot;
 }
 
-/// The field of the parameters of [`UiSubscribe`] that [`UiSettled`] sets.
-pub const SETTLED: &str = "settled";
-
-/// The same request, for a command that acts on what it reads: the answer comes
-/// once git was read for every state listed before it. A daemon from before this
-/// one answers what it has.
-#[derive(Debug, Clone, Copy)]
-pub struct UiSettled;
-
-/// Parameters of [`UiSettled`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Settle {
-    /// Whether to wait for git.
-    pub settled: bool,
-}
-
-impl Default for Settle {
-    fn default() -> Self {
-        Self { settled: true }
-    }
-}
-
-impl Method for UiSettled {
-    const NAME: &'static str = UiSubscribe::NAME;
-    type Params = Settle;
-    type Output = Snapshot;
-}
-
 /// Where one agent's terminal is, as far as the daemon knows.
 #[derive(Debug, Clone, Copy)]
 pub struct AgentPanes;
@@ -381,6 +353,10 @@ pub struct UiAgent {
     pub merged_into: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
+    /// Whether it moved since git was read: its numbers are of before. Never sent:
+    /// what the daemon does by itself waits for them.
+    #[serde(skip)]
+    pub unread: bool,
     /// The model's short name, such as `Opus 5.5`.
     pub model: Option<String>,
     /// How much of the context window the last reply used, estimated.

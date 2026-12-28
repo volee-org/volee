@@ -1,12 +1,12 @@
-//! The newest listing, and what an interface shows from it while git is still
+//! The newest listing, and what is known of the agents from it while git is still
 //! read. A listing takes a tenth of a second, git takes seconds over many
-//! agents: a state that changed does not wait for a number. Nothing that acts
-//! takes its facts from here, only from a whole reading.
+//! agents: a state that changed does not wait for a number. What acts on a number
+//! asks which agents git was not read for since they moved.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::{
-    AgentCard, AgentsView, Arc, HookFacts, ListedSession, Listing, Memory, Sources, Timestamp,
+    AgentCard, Arc, HookFacts, ListedSession, Listing, Memory, Now, Published, Sources, Timestamp,
     cards, sort, waiting_for,
 };
 
@@ -83,8 +83,7 @@ fn by_id(sessions: &[ListedSession]) -> HashMap<&str, &ListedSession> {
         .collect()
 }
 
-/// The last whole reading `view`, of the listing `count`, with the states of the
-/// newest listing on it.
+/// The last reading, with the states of the newest listing on it.
 ///
 /// - An agent that did not move is as it was read.
 /// - One that moved has its new state and keeps its numbers. Its work is not
@@ -93,35 +92,45 @@ fn by_id(sessions: &[ListedSession]) -> HashMap<&str, &ListedSession> {
 /// - One that ended stays as it was: what became of its work is not known yet. But
 ///   not beside another session of its own program, the one it went on in after
 ///   `/clear`: it is over.
-pub(super) fn shown(
-    view: &AgentsView,
-    count: u64,
-    newest: &Newest,
-    unseen: &[String],
-    without_git: &Sources,
-) -> AgentsView {
-    let mut view = view.clone();
+pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> Now {
+    let mut view = last.view.clone();
     view.error.clone_from(&newest.error);
-    let Some(listing) = newest.listing.as_deref() else {
-        return view;
+    let mut now = Now {
+        living: HashSet::new(),
+        unread: HashSet::new(),
+        whole: last.whole,
+        reading: last.since,
+        view,
     };
-    view.updated_at = newest.asked_at;
+    let agents = &mut now.view.agents;
+    if !last.whole {
+        now.unread = agents.iter().map(|card| card.session_id.clone()).collect();
+    }
+    let Some(listing) = newest.listing.as_deref() else {
+        return now;
+    };
+    now.view.updated_at = newest.asked_at;
+    let living: Vec<_> = listing.sessions.iter().filter(|one| one.alive).collect();
+    now.living = living.iter().map(|one| one.key.id.clone()).collect();
     let mut came = Vec::new();
-    for session in listing.sessions.iter().filter(|session| session.alive) {
+    for &session in &living {
         let id = &session.key.id;
-        if !newest.moved_since(id, count) {
+        if !newest.moved_since(id, last.count) {
             continue;
         }
-        match view.agents.iter_mut().find(|card| card.session_id == *id) {
+        match agents.iter_mut().find(|card| card.session_id == *id) {
             Some(card) => put(session, card, without_git),
-            None if unseen.contains(id) => {}
+            None if last.unseen.iter().any(|card| card.session_id == *id) => continue,
             None => came.push(session.clone()),
         }
+        now.unread.insert(id.clone());
     }
-    let living: Vec<_> = listing.sessions.iter().filter(|one| one.alive).collect();
-    for card in view.agents.iter_mut().filter(|card| card.pid.is_some()) {
-        let here = living.iter().any(|one| one.key.id == card.session_id);
-        if !here && living.iter().any(|one| one.pid == card.pid) {
+    for card in agents.iter_mut().filter(|card| card.alive) {
+        if now.living.contains(&card.session_id) {
+            continue;
+        }
+        now.unread.insert(card.session_id.clone());
+        if card.pid.is_some() && living.iter().any(|one| one.pid == card.pid) {
             card.alive = false;
         }
     }
@@ -132,10 +141,10 @@ pub(super) fn shown(
         };
         let mut new = cards(&came, without_git, &mut Memory::default());
         new.retain(|card| !without_git.ignored.covers(&card.cwd));
-        view.agents.extend(new);
+        agents.extend(new);
     }
-    sort(&mut view.agents);
-    view
+    sort(agents);
+    now
 }
 
 /// Puts what the listing says of a living session on the card git was read for.
@@ -167,6 +176,7 @@ mod tests {
     use volee_core::state::AgentState;
     use volee_proto::methods::{GitFacts, RepoFacts};
 
+    use super::super::AgentsView;
     use super::super::tests::no_sources;
     use super::*;
 
@@ -209,8 +219,9 @@ mod tests {
         }
     }
 
-    /// What git said of the sessions of a listing: work to read when they rest.
-    fn whole(sessions: &[ListedSession]) -> AgentsView {
+    /// What git said of the sessions of the first listing: work to read when they
+    /// rest.
+    fn whole(sessions: &[ListedSession]) -> Published {
         let mut agents = cards(
             &listing(sessions),
             &no_sources(None),
@@ -228,18 +239,24 @@ mod tests {
             card.git = Some(ahead_by_three());
             card.finished_work = card.state == AgentState::Idle;
         }
-        AgentsView {
-            agents,
-            ..AgentsView::default()
+        Published {
+            view: AgentsView {
+                agents,
+                ..AgentsView::default()
+            },
+            whole: true,
+            count: 1,
+            since: 1,
+            unseen: Vec::new(),
         }
     }
 
-    fn on_screen(view: &AgentsView, count: u64, newest: &Newest) -> AgentsView {
-        shown(view, count, newest, &[], &no_sources(None))
+    fn on_screen(last: &Published, newest: &Newest) -> Now {
+        now(last, newest, &no_sources(None))
     }
 
-    fn one<'a>(view: &'a AgentsView, id: &str) -> &'a AgentCard {
-        let mut agents = view.agents.iter();
+    fn one<'a>(now: &'a Now, id: &str) -> &'a AgentCard {
+        let mut agents = now.view.agents.iter();
         agents.find(|card| card.session_id == id).expect("a card")
     }
 
@@ -260,7 +277,8 @@ mod tests {
         ];
         assert!(take(&mut newest, &after));
         assert!(newest.is_ahead_of(1));
-        let view = on_screen(&read, 1, &newest);
+        let view = on_screen(&read, &newest);
+        assert!(view.unread.contains("a") && view.unread.contains("b"));
         assert_eq!(one(&view, "a").state, AgentState::Idle);
         assert_eq!(one(&view, "a").git.as_ref().unwrap().ahead, 3);
         assert!(!one(&view, "a").finished_work, "git has not said so");
@@ -277,20 +295,23 @@ mod tests {
         let works = [session("a", AgentState::Working)];
         take(&mut newest, &rests);
         take(&mut newest, &works);
-        let late = whole(&rests);
+        let mut late = whole(&rests);
         assert_eq!(
-            one(&on_screen(&late, 1, &newest), "a").state,
+            one(&on_screen(&late, &newest), "a").state,
             AgentState::Working
         );
         // It changed twice, and is back where that reading saw it: what it did
         // meanwhile was not read.
         take(&mut newest, &rests);
-        let view = on_screen(&late, 1, &newest);
+        let view = on_screen(&late, &newest);
         assert_eq!(one(&view, "a").state, AgentState::Idle);
         assert!(!one(&view, "a").finished_work);
+        assert!(view.unread.contains("a"));
         // Read since.
         assert!(!newest.is_ahead_of(3));
-        assert!(one(&on_screen(&late, 3, &newest), "a").finished_work);
+        late.count = 3;
+        let view = on_screen(&late, &newest);
+        assert!(one(&view, "a").finished_work && view.unread.is_empty());
     }
 
     #[test]
@@ -302,7 +323,9 @@ mod tests {
             session("over", AgentState::Idle),
         ];
         take(&mut newest, &before);
-        let read = whole(&before);
+        let mut read = whole(&before);
+        read.unseen = whole(&[session("hidden", AgentState::Working)]).view.agents;
+        let before = read.clone();
         let mut over = session("over", AgentState::Stopped);
         over.alive = false;
         let after = [
@@ -312,14 +335,27 @@ mod tests {
             session("hidden", AgentState::Working),
         ];
         assert!(take(&mut newest, &after));
-        let hidden = ["hidden".to_owned()];
-        let view = shown(&read, 1, &newest, &hidden, &no_sources(None));
-        assert!(view.agents.iter().all(|card| card.session_id != "hidden"));
+        let view = on_screen(&read, &newest);
+        assert!(
+            view.view
+                .agents
+                .iter()
+                .all(|card| card.session_id != "hidden")
+        );
         let new = one(&view, "new");
         assert!(new.git.is_none() && new.repo.is_none() && !new.finished_work);
         for id in ["a", "gone", "over"] {
-            assert_eq!(one(&view, id), one(&read, id));
+            let was = before.view.agents.iter().find(|card| card.session_id == id);
+            assert_eq!(Some(one(&view, id)), was);
         }
+        let mut unread: Vec<_> = view.unread.iter().map(String::as_str).collect();
+        unread.sort_unstable();
+        assert_eq!(
+            unread,
+            ["gone", "new", "over"],
+            "git was not read for those"
+        );
+        assert!(view.living.contains("new") && !view.living.contains("gone"));
     }
 
     /// `/clear`: the same program, in another session.
@@ -334,10 +370,10 @@ mod tests {
         take(&mut newest, &before);
         let read = whole(&before);
         take(&mut newest, &[of("b", 10)]);
-        let view = on_screen(&read, 1, &newest);
+        let view = on_screen(&read, &newest);
         assert!(!one(&view, "a").alive);
         assert!(one(&view, "b").alive);
-        assert_eq!(one(&view, "quit"), one(&read, "quit"));
+        assert!(one(&view, "quit").alive);
     }
 
     #[test]
@@ -348,12 +384,39 @@ mod tests {
         let read = whole(&sessions);
         assert!(newest.fail("no answer"));
         assert!(!newest.fail("no answer"));
-        let view = on_screen(&read, 1, &newest);
-        assert_eq!(view.error.as_deref(), Some("no answer"));
-        assert_eq!(view.agents, read.agents);
+        let now = on_screen(&read, &newest);
+        assert_eq!(now.view.error.as_deref(), Some("no answer"));
+        assert_eq!(now.view.agents, read.view.agents);
         // It works again, and that is news though nobody moved.
         assert!(take(&mut newest, &sessions));
         assert!(!newest.is_ahead_of(1));
         assert!(!take(&mut newest, &sessions), "nothing to show again");
+    }
+
+    /// Work is merged by itself only when nobody who did it may be at it again.
+    #[test]
+    fn who_may_work_is_asked_of_the_whole_crew_and_of_whoever_is_in_its_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hers, other) = (dir.path().join("hers"), dir.path().join("other"));
+        for tree in [&hers, &other] {
+            std::fs::create_dir_all(tree.join(".git")).unwrap();
+        }
+        let agents = super::super::Agents::none();
+        let may = |works: &str, cwd: &std::path::Path| {
+            let at_work = ListedSession {
+                cwd: cwd.to_owned(),
+                ..session(works, AgentState::Working)
+            };
+            take(
+                &mut agents.newest(),
+                &[session("lead", AgentState::Idle), at_work],
+            );
+            agents.may_work(&["lead".to_owned(), "worker".to_owned()], &[hers.clone()])
+        };
+        assert!(may("worker", &other), "one of the crew");
+        assert!(may("came-by-clear", &hers), "another life of one");
+        assert!(!may("stranger", &other));
+        agents.newest().fail("no answer");
+        assert!(agents.may_work(&[], &[]), "nobody knows");
     }
 }

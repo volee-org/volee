@@ -52,11 +52,22 @@ async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonE
 /// The same with the state listed last, git read for it or not: for words of the
 /// person, which merge and remove nothing and wait for no git.
 async fn agent_shown(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let agents = services(shared)?.agents;
-    let last = Arc::clone(&agents);
-    match blocking(move || last.shown().or_else(|| last.peek())).await? {
-        Some(view) => one_of(view, session),
-        None => one_of(agents.latest().await, session),
+    one_shown(&services(shared)?.agents, session).await
+}
+
+/// The agent as the screen shows it.
+pub(crate) async fn one_shown(
+    agents: &Arc<Agents>,
+    session: &str,
+) -> Result<AgentCard, DaemonError> {
+    one_of(shown(agents).await, session)
+}
+
+/// The agents as the screen shows them.
+async fn shown(agents: &Arc<Agents>) -> AgentsView {
+    match agents.now().await {
+        Some(now) => now.view,
+        None => agents.latest().await,
     }
 }
 
@@ -71,15 +82,7 @@ fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
 /// acts on the state they see, and nothing is done to an agent that went back to
 /// work. Refused when git does not answer in time.
 async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let agents = services(shared)?.agents;
-    let known = agents.settled(Duration::MAX);
-    if tokio::time::timeout(agents.patience(), known)
-        .await
-        .is_err()
-    {
-        return Err(agents.no_answer());
-    }
-    agent(shared, session).await
+    one_of(services(shared)?.agents.settled().await?, session)
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -1111,8 +1114,9 @@ pub(crate) struct Facts {
 
 pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
     let services = services(shared)?;
-    let view = services.agents.latest().await;
-    let unseen = services.agents.unseen().await;
+    // Somebody may have come since git was read, and a worktree is not free then.
+    let view = shown(&services.agents).await;
+    let unseen = services.agents.unseen();
     let mut repos = BTreeMap::new();
     let mut live = Vec::new();
     for agent in &view.agents {
@@ -1775,6 +1779,9 @@ pub(crate) async fn tidy(
         .into_iter()
         .find(|row| same(&row.path, &params.path) && same(&row.repo, &params.repo))
     else {
+        if !list.silent.is_empty() {
+            return Ok(kept(&"git did not answer in time, try again"));
+        }
         return Ok(acted(false, "this worktree is gone"));
     };
     let agreed =

@@ -34,9 +34,7 @@ use volee_proto::questions::{AnswerFeedback, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::tune::{CancelParams, TuneAsk, TuneCancel, TuneRead};
-use volee_proto::ui::{
-    AgentPanes, PaneParams, Settle, Snapshot, UI_SNAPSHOT, UiSettled, UiSubscribe,
-};
+use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
@@ -1858,9 +1856,8 @@ fn close_over(
         let mut said = left;
         for plan in &plans {
             let name = &plan.mission;
-            // Judged on the states of now, once git was read for them.
-            let wait = Duration::from_secs(60);
-            let judged = blocking::call::<UiSettled>(&reach.socket, Settle::default(), wait)
+            let quick = Duration::from_secs(5);
+            let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
                 .map_err(|error| error.to_string())
                 .and_then(|now| {
                     let found = crate::close::plan_for(&now, name, None, &[], &reach);

@@ -36,7 +36,7 @@ pub(crate) async fn close(
     undone: Vec<u32>,
 ) -> Result<()> {
     use anyhow::{Context, bail};
-    let snapshot = crate::connect::settled().await?;
+    let snapshot = snapshot().await?;
     let name = volee_proto::mission::identity(&snapshot.missions, &name).to_owned();
     if !snapshot
         .missions

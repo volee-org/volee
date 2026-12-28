@@ -849,6 +849,10 @@ pub(crate) fn events(
             }
             _ => {}
         }
+        // The rest is told with what it did: git says it in a moment.
+        if child.unread {
+            continue;
+        }
         // Its process is gone and its turn never ended: it crashed, or
         // someone ended it.
         if let Some((seq, last)) = facts.and_then(|stop| stop.open)
@@ -1022,7 +1026,7 @@ pub(crate) fn events(
             };
             let all_rest = workers
                 .iter()
-                .all(|w| !busy(w.state.as_ref()) && !reminded(w));
+                .all(|w| !busy(w.state.as_ref()) && !reminded(w) && !w.unread);
             let latest = workers.iter().map(|w| ended(w)).max().unwrap_or_default();
             if all_rest && mine > latest {
                 let said: Vec<String> = workers

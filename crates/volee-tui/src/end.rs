@@ -17,9 +17,6 @@ use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
 const ANSWER: Duration = Duration::from_secs(10);
-/// How long the daemon has to say whether something may end: it reads git for the
-/// states of now before it judges, and no answer refuses nothing.
-const JUDGED: Duration = Duration::from_secs(60);
 /// How long a session has to quit.
 const QUIT: Duration = Duration::from_secs(10);
 
@@ -73,7 +70,7 @@ pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
 /// The same, when the daemon may say no: its refusal, in words. One that does
 /// not answer refuses nothing: why it did not is given, to be said.
 pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<Option<String>, String> {
-    match blocking::call::<RecordsEnding>(socket, params, JUDGED) {
+    match blocking::call::<RecordsEnding>(socket, params, ANSWER) {
         Err(BlockingError::Rpc(error)) if error.code == rpc::INVALID_PARAMS => Err(error.message),
         Err(error) => {
             tracing::warn!(%error, "the daemon was not told what ends");

@@ -67,6 +67,15 @@ impl Table {
             row.unread = true;
         }
         self.list.errors.clear();
+        self.list.silent.clear();
+    }
+
+    /// git did not answer in time in this repository.
+    fn is_silent(&mut self, root: &Path) {
+        let silent = &mut self.list.silent;
+        if !silent.iter().any(|known| known == root) {
+            silent.push(root.to_owned());
+        }
     }
 
     /// The worktrees git names in the repository, each with its commit. One
@@ -547,6 +556,9 @@ impl Reading<'_> {
             Err(error) => {
                 let mut table = lock(into);
                 table.listed(repo.root, Vec::new());
+                if matches!(error, GitError::TimedOut { .. }) {
+                    table.is_silent(repo.root);
+                }
                 let error = format!("{}: {error}", repo.root.display());
                 table.list.errors.push(error);
                 return;
@@ -610,7 +622,12 @@ impl Reading<'_> {
                     .filter(|_| row.main || !row.agents.is_empty())
                     .or_else(|| Some(format!("git could not read it: {why}")));
                 let error = format!("{}: {why}", worktree.path.display());
-                lock(into).list.errors.push(error);
+                let mut table = lock(into);
+                table.list.errors.push(error);
+                if repo.stuck.load(Ordering::Relaxed) {
+                    table.is_silent(repo.root);
+                }
+                drop(table);
                 (row, None)
             }
         };

@@ -26,12 +26,14 @@ use serde_json::{Value, json};
 use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
 use volee_proto::act::{
-    BranchFate, ListWorktrees, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy,
+    BranchFate, ListWorktrees, TidyWorktree, WorktreeList, WorktreeRow, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::blocking::{self, BlockingError};
+use volee_proto::methods::Empty;
 use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
 use volee_proto::records::{CloseMissionParams, EndingParams, LaunchRecord, RecordsCloseMission};
-use volee_proto::ui::{AgentPanes, PaneParams, Place, Settle, Snapshot, UiAgent, UiSettled};
+use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{self, Action, VersionCard};
 
 use crate::end::{self, Target};
@@ -497,6 +499,32 @@ const WORKTREES: &str = ".claude/worktrees";
 /// The directory of a last command proves nothing.
 fn known(agent: &UiAgent, row: &WorktreeRow, mission: &str) -> bool {
     !agent.place_guessed || row.mission.as_deref() == Some(mission)
+}
+
+/// A repository of the mission git did not answer for. An agent that no row places
+/// may be of any of them.
+fn silent_for<'a>(
+    snapshot: &Snapshot,
+    mission: &str,
+    listed: &'a WorktreeList,
+) -> Option<&'a Path> {
+    let cards = snapshot.missions.iter().filter(|card| card.name == mission);
+    let trees: Vec<&Path> = cards
+        .flat_map(|card| &card.trees)
+        .map(|tree| tree.repo.as_path())
+        .collect();
+    let agents: Vec<_> = parts(snapshot, mission)
+        .into_iter()
+        .filter(|agent| agent.place != Place::Lead)
+        .map(|agent| (agent.folder(), place_of(agent, &listed.rows)))
+        .collect();
+    let mut silent = listed.silent.iter().map(PathBuf::as_path);
+    silent.find(|repo| {
+        let is_there = |(folder, row): &(&Path, Option<&WorktreeRow>)| {
+            folder.starts_with(repo) || row.is_none_or(|row| row.repo == *repo)
+        };
+        trees.contains(repo) || agents.iter().any(is_there)
+    })
 }
 
 /// The worktree an agent works in, never that of its last command only.
@@ -1118,13 +1146,21 @@ pub fn plan_for(
     allow: &[String],
     reach: &Reach,
 ) -> Result<Plan, Vec<String>> {
-    let rows = blocking::call::<WorktreesList>(
+    let listed = blocking::call::<WorktreesList>(
         &reach.socket,
         ListWorktrees::default(),
         Duration::from_secs(180),
     )
-    .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?
-    .rows;
+    .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?;
+    // Nobody is stopped for a close that cannot say what would be lost.
+    if let Some(repo) = silent_for(snapshot, mission, &listed) {
+        return Err(vec![format!(
+            "Not closed, nothing changed: git did not answer in time in {}, so nothing says \
+             what would be lost. Try again.",
+            repo.display()
+        )]);
+    }
+    let rows = listed.rows;
     let find = finder(reach);
     let inspect = |row: &WorktreeRow| sensitive::inspect(&row.path, row.base.as_deref());
     let machine = Machine {
@@ -1388,7 +1424,7 @@ fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), St
         // Nothing to end: the daemon judges the close itself.
         return Ok(());
     }
-    let now = blocking::call::<UiSettled>(&reach.socket, Settle::default(), QUICK)
+    let now = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, QUICK)
         .map_err(|error| format!("Not closed, nothing changed: {error}"))?;
     if let Some(lines) = refusal(&now, &plan.mission, true) {
         return Err(lines.join("\n"));

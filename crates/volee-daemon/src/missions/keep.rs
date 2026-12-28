@@ -349,6 +349,14 @@ impl Keeper {
         let mut before = self.unseen.lock().unwrap_or_else(PoisonError::into_inner);
         let mut unseen = Unseen::new();
         for mission in missions {
+            // A state shows before git is read for it, and what an agent needs is told
+            // from both: the reading that is under way ends in another round.
+            let is_its = |agent: &&UiAgent| agent.mission == mission.mission;
+            if snapshot.agents.iter().filter(is_its).any(|a| a.unread) {
+                let its = before.iter().filter(|(key, _)| key.0 == mission.id);
+                unseen.extend(its.map(|(key, since)| (key.clone(), *since)));
+                continue;
+            }
             let ways = self.ways(mission, &launches)?;
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
                 if matches!(&need, Need::Again(left) if left.unseen) {

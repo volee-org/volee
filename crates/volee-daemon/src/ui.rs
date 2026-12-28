@@ -12,6 +12,7 @@ mod records;
 mod registry;
 pub(crate) mod roles;
 mod shown;
+mod shown;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -29,12 +30,12 @@ use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
-    PaneParams, Place, SETTLED, Snapshot, TakenOver, UI_SNAPSHOT, UiAgent, UiSubscribe,
+    PaneParams, Place, Snapshot, TakenOver, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
-use crate::agents_view::Agents;
+use crate::agents_view::{Agents, Now};
 use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
@@ -154,8 +155,9 @@ impl Drop for OpenGuard {
 
 /// What the connections read.
 pub(crate) struct Ui {
-    /// Whatever acts reads the whole snapshot, never the one shown.
-    views: shown::Views,
+    latest: watch::Receiver<Option<Arc<Snapshot>>>,
+    /// The reading of git the last snapshot was built from.
+    built: watch::Receiver<u64>,
     agents: Arc<Agents>,
     sources: Arc<Sources>,
     /// Grows when a launch record changes.
@@ -230,7 +232,8 @@ impl Ui {
     #[cfg(test)]
     pub(crate) fn late(snapshot: Snapshot, files: UiFiles, store: Store) -> Self {
         Self {
-            views: shown::given(snapshot),
+            latest: watch::channel(Some(Arc::new(snapshot))).1,
+            built: watch::channel(0).1,
             agents: Arc::new(Agents::none()),
             sources: Arc::new(Sources {
                 files,
@@ -256,23 +259,12 @@ impl Ui {
         LaunchStore(Arc::clone(&self.sources))
     }
 
-    /// What the screen shows now: what a person or an agent asks for is about the
-    /// agents they see. Its states are of the newest listing and its numbers of the
-    /// last reading of git, so an act that needs those waits for
-    /// [`Self::caught_up`] first.
+    /// The newest snapshot: what the screen shows. Its states are of the newest
+    /// listing and its numbers of the last reading of git. An act judged on those
+    /// waits for [`Self::caught_up`] first, and what acts by itself looks at
+    /// [`UiAgent::unread`].
     pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
-        let shown = self.views.shown.borrow().clone();
-        shown.or_else(|| self.views.whole.borrow().clone())
-    }
-
-    /// Waits until the whole snapshot knows every state listed before the call:
-    /// for an act that a state allows or refuses.
-    ///
-    /// # Errors
-    ///
-    /// git did not answer in time.
-    pub(crate) async fn caught_up(&self) -> Result<(), DaemonError> {
-        self.views.caught_up(&self.agents).await
+        self.latest.borrow().clone()
     }
 
     /// The newest snapshot, with the roles as they are recorded now: a role
@@ -292,9 +284,29 @@ impl Ui {
         Some(snapshot)
     }
 
-    /// The whole snapshots, as they are published.
+    /// Waits until git was read for every state listed before the call, and the
+    /// snapshot says so: the person acts on what they see, so an act is not refused
+    /// for a state that is over, nor made on an agent that went back to work.
+    ///
+    /// # Errors
+    ///
+    /// git did not answer in time, or the sessions cannot be listed: nothing is
+    /// judged on what may be over.
+    pub(crate) async fn caught_up(&self) -> Result<(), DaemonError> {
+        self.agents.settled().await?;
+        let reading = self.agents.reading();
+        let mut built = self.built.clone();
+        let built = built.wait_for(|last| *last >= reading);
+        match tokio::time::timeout(self.agents.patience(), built).await {
+            Ok(Ok(_)) => Ok(()),
+            // The other end goes only when the daemon stops.
+            _ => Err(self.agents.no_answer()),
+        }
+    }
+
+    /// The snapshots, as they are published.
     pub(crate) fn snapshots(&self) -> watch::Receiver<Option<Arc<Snapshot>>> {
-        self.views.whole.clone()
+        self.latest.clone()
     }
 }
 
@@ -351,7 +363,8 @@ pub(crate) fn start(
         followed: Mutex::default(),
         delivered: Mutex::default(),
     });
-    let (screens, views) = shown::channels();
+    let (sender, latest) = watch::channel(None);
+    let (built, last_built) = watch::channel(0);
     let (launched, seen_launches) = watch::channel(0);
     let opened = Arc::new(Notify::new());
     let open = Open::default();
@@ -360,7 +373,7 @@ pub(crate) fn start(
         Arc::clone(&agents),
         decisions,
         Arc::clone(&sources),
-        screens,
+        (sender, built),
         seen_launches,
         described,
         notifier,
@@ -371,7 +384,8 @@ pub(crate) fn start(
     ));
     Some((
         Arc::new(Ui {
-            views,
+            latest,
+            built: last_built,
             agents,
             sources,
             launched,
@@ -394,56 +408,17 @@ async fn changed(receiver: &mut Option<watch::Receiver<u64>>) {
     }
 }
 
-// Each argument is one thing that wakes the loop or feeds the snapshot.
-/// The last reading of the agents. Before the first one is over, the listing
-/// is published before git is read, and that is worth showing: the second
-/// value says whether git was read.
-async fn current(
-    agents: &Agents,
-    readings: &mut Option<watch::Receiver<u64>>,
-) -> (AgentsView, bool) {
-    if let Some(view) = agents.peek_read() {
-        return view;
-    }
-    tokio::select! {
-        () = changed(readings) => {}
-        _ = agents.latest() => {}
-    }
-    match agents.peek_read() {
-        Some(view) => view,
-        None => (agents.latest().await, false),
-    }
-}
-
-/// What a snapshot is built from, beside the agents.
-struct Looked {
-    sources: Arc<Sources>,
-    shared: Arc<Shared>,
-    preparations: Option<Arc<Preparations>>,
-    cards: Vec<DecisionCard>,
-    opinions: Vec<volee_proto::questions::FeedbackCard>,
-    settled: Vec<volee_proto::ui::Settled>,
-    watched: bool,
-}
-
-impl Looked {
-    /// The snapshot of `view`, once who went on in which session was followed.
-    fn build(&self, view: &AgentsView, now: &crate::settings::Now) -> Snapshot {
-        let mut built = self.sources.snapshot(
-            view,
-            self.cards.clone(),
-            self.settled.clone(),
-            self.watched,
-            self.preparations.as_deref(),
-        );
-        built.opinions.clone_from(&self.opinions);
-        let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
-        built.disk_low = crate::disk::low(&self.shared, roots.map(|repo| repo.root.clone()));
-        built.unreadable = now.trouble();
-        built.lead_answers = now.on(crate::settings::ANSWERS);
-        built.settings = now.rows().to_vec();
-        built.lead_first = crate::delegation::lead_first(&built, now.reports());
-        built
+/// What is known of the agents. Before the first reading is over, the listing is
+/// published before git is read, and that is worth showing.
+async fn current(agents: &Arc<Agents>, readings: &mut Option<watch::Receiver<u64>>) -> Now {
+    loop {
+        if let Some(now) = agents.now().await {
+            return now;
+        }
+        tokio::select! {
+            () = changed(readings) => {}
+            _ = agents.latest() => {}
+        }
     }
 }
 
@@ -453,7 +428,7 @@ async fn feed(
     agents: Arc<Agents>,
     decisions: Option<Arc<Decisions>>,
     sources: Arc<Sources>,
-    mut screens: shown::Screens,
+    (sender, built_from): (watch::Sender<Option<Arc<Snapshot>>>, watch::Sender<u64>),
     records: watch::Receiver<u64>,
     described: Option<watch::Receiver<u64>>,
     notifier: Option<Notifier>,
@@ -471,6 +446,8 @@ async fn feed(
     let mut launched = Some(records);
     let mut asked = Some(shared.questions.subscribe());
     let mut described = described;
+    let mut revision = 0;
+    let mut published = Snapshot::default();
     let started = shared.started_at.as_millis();
     let mut told = Told::new(started);
     let quiet_ended = sources.store().map(|store| crate::chime::read_end(&store));
@@ -478,15 +455,7 @@ async fn feed(
     // When a question left to its lead starts to call the person, or one that
     // nobody answered calls again, or the quiet hours end.
     let mut rings_at = None::<i64>;
-    // Whether nothing but a state moved: the whole snapshot is then as it was.
-    let mut states_only = false;
     loop {
-        states_only &= [
-            &readings, &hooks, &held, &launched, &preparing, &asked, &described,
-        ]
-        .into_iter()
-        .flatten()
-        .all(|receiver| !receiver.has_changed().unwrap_or(false));
         // Seen now: what changes while building wakes the loop again.
         for receiver in [
             &mut readings,
@@ -504,24 +473,18 @@ async fn feed(
             receiver.borrow_and_update();
         }
         let settings_read = shared.live.stamps();
-        // Before the reading: what is listed meanwhile wakes the loop again.
-        let newest = Arc::clone(&agents);
-        let ahead = tokio::task::spawn_blocking(move || newest.shown());
-        let ahead = ahead.await.unwrap_or_default();
-        // Listed since, or then: one that came meanwhile wakes the loop again.
-        let living = agents.living();
-        states_only &= ahead.is_some();
-        let reading = agents.reading();
-        let (view, whole) = current(&agents, &mut readings).await;
-        let failed = view.agents.iter().filter(|card| card.git_error.is_some());
-        let mut git = GitRead {
-            whole: whole && !states_only,
-            failed: failed.map(|card| card.session_id.clone()).collect(),
-            of: None,
+        let now = current(&agents, &mut readings).await;
+        let failed = now.view.agents.iter();
+        let failed = failed.filter(|card| card.git_error.is_some());
+        let failed = failed.map(|card| &card.session_id);
+        let git = GitRead {
+            whole: now.whole,
+            failed: failed.chain(&now.unread).cloned().collect(),
         };
+        let reading = now.reading;
         // A question it held is one whose hold ended by now.
         if let Some(decisions) = &decisions {
-            decisions.let_go(|card| crate::waits::left_behind(card, &view));
+            decisions.let_go(|card| crate::waits::left_behind(card, &now.view));
         }
         let mut cards = decisions
             .as_ref()
@@ -533,52 +496,33 @@ async fn feed(
             .as_ref()
             .map(|decisions| decisions.settled())
             .unwrap_or_default();
+        let reader = Arc::clone(&sources);
         let watched = open.any();
-        let looked = Looked {
-            sources: Arc::clone(&sources),
-            shared: Arc::clone(&shared),
-            preparations: preparations.clone(),
-            cards,
-            opinions,
-            settled,
-            watched,
-        };
-        let whole = (!states_only).then_some(view);
+        let all = preparations.clone();
+        let settings = Arc::clone(&shared);
         let built = tokio::task::spawn_blocking(move || {
-            let settings = looked.shared.live.read_now();
-            // First: a session that goes on from another one never shows apart, not
-            // even until git is read.
-            let newest = ahead.is_none();
-            let ahead = ahead.map(|view| {
-                // One that ended is still on its card, and proves nothing.
-                let mut now = view.clone();
-                now.agents.retain(|card| {
-                    living
-                        .as_ref()
-                        .is_some_and(|all| all.contains(&card.session_id))
-                });
-                looked.sources.follow(&now);
-                let mut built = looked.build(&view, &settings);
-                shown::unfinish(&mut built);
-                built
-            });
-            let whole = whole.map(|view| {
-                if newest {
-                    looked.sources.follow(&view);
-                }
-                looked.build(&view, &settings)
-            });
-            (whole, ahead, settings)
+            let mut built = reader.snapshot(&now, cards, settled, watched, all.as_deref());
+            built.opinions = opinions;
+            let roots = now.view.agents.iter();
+            let roots = roots.filter_map(|card| card.repo.as_ref());
+            built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            let settled = settings.live.read_now();
+            built.unreadable = settled.trouble();
+            built.lead_answers = settled.on(crate::settings::ANSWERS);
+            built.settings = settled.rows().to_vec();
+            (built, settled)
         })
         .await;
         match built {
-            Ok((whole, ahead, settings)) => {
-                // Work is finished when git says so, whatever moved since.
-                if ahead.is_some() {
-                    git.of = whole.clone().map(Arc::new);
+            Ok((mut snapshot, settings)) => {
+                snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
+                if revision == 0 || !shown::same(&snapshot, &published) {
+                    revision += 1;
+                    snapshot.revision = revision;
+                    published = snapshot.clone();
+                    sender.send_replace(Some(Arc::new(snapshot)));
                 }
-                let whole = whole.map(|whole| (whole, reading));
-                let published = screens.publish(whole, ahead).unwrap_or_default();
+                built_from.send_replace(reading);
                 // Both remember what they already said, and a question its
                 // lead has first (ADR 0031) becomes new to them when it is due.
                 let (calls, next) = crate::delegation::calls_the_person(
@@ -606,11 +550,10 @@ async fn feed(
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
         }
-        states_only = false;
         tokio::select! {
             () = changed(&mut readings) => {}
             () = changed(&mut hooks) => {}
-            () = changed(&mut states) => states_only = true,
+            () = changed(&mut states) => {}
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
             () = changed(&mut preparing) => {}
@@ -666,16 +609,9 @@ pub(crate) async fn subscribe(
         send(&outgoing, &response(request.id, answer(&none)));
         return;
     };
-    let mut latest = ui.views.whole.clone();
-    let mut shown = ui.views.shown.clone();
+    let mut latest = ui.latest.clone();
     let _open = ui.open.enter(peer);
     ui.opened.notify_one();
-    // Whoever acts on it asks for the states of now, and waits for git.
-    let asks = request.params.get(SETTLED).and_then(Value::as_bool) == Some(true);
-    if asks && let Err(why) = ui.caught_up().await {
-        send(&outgoing, &response(request.id, Err(why.into())));
-        return;
-    }
     let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
         return;
     };
@@ -684,23 +620,20 @@ pub(crate) async fn subscribe(
     };
     send(&outgoing, &response(request.id, answer(&first)));
     let mut last = first;
-    loop {
-        let next = shown.borrow_and_update().clone();
-        let next = next.filter(|next| !Arc::ptr_eq(next, &last) && !shown::same(next, &last));
-        if let Some(snapshot) = next {
-            let notification = Notification {
-                jsonrpc: Version2,
-                method: UI_SNAPSHOT.to_owned(),
-                params: serde_json::to_value(&*snapshot).unwrap_or(Value::Null),
-            };
-            if !send(&outgoing, &notification) {
-                return;
-            }
-            last = snapshot;
-        }
-        if shown.changed().await.is_err() {
+    while latest.changed().await.is_ok() {
+        let next = latest.borrow_and_update().clone();
+        let Some(snapshot) = next.filter(|next| !shown::looks_the_same(next, &last)) else {
+            continue;
+        };
+        let notification = Notification {
+            jsonrpc: Version2,
+            method: UI_SNAPSHOT.to_owned(),
+            params: serde_json::to_value(&*snapshot).unwrap_or(Value::Null),
+        };
+        if !send(&outgoing, &notification) {
             return;
         }
+        last = snapshot;
     }
 }
 
@@ -727,12 +660,7 @@ pub(crate) async fn panes(
             AgentPanes::NAME
         )));
     };
-    let view = agents.latest().await;
-    let agent = view
-        .agents
-        .iter()
-        .find(|agent| agent.session_id == params.session_id)
-        .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))?;
+    let agent = crate::acts::one_shown(agents, &params.session_id).await?;
     let (pid, cwd, background) = (agent.pid, agent.cwd.clone(), agent.background);
     let handle = agent.handle.clone();
     let sources = Arc::clone(&ui.sources);
@@ -1332,9 +1260,7 @@ pub(crate) async fn close_mission(
     params: CloseMissionParams,
 ) -> Result<Empty, DaemonError> {
     let unknown = format!("no open mission is called {}", params.name);
-    let (caller, snapshot) = crate::acts::caller_now(shared, peer, params.by.clone())
-        .await
-        .map_err(|why| not_closed(&why))?;
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     crate::delegation::may_close(&snapshot, &caller, &params.name)
         .map_err(DaemonError::InvalidParams)?;
     if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
@@ -1602,10 +1528,6 @@ fn nobody_left(
     }
 }
 
-fn not_closed(why: &DaemonError) -> DaemonError {
-    DaemonError::InvalidParams(format!("{}\n{why}.", volee_proto::mission::NOT_CLOSED))
-}
-
 /// `records.ending`: what is ended on purpose is not started again for a
 /// report. Only the person says so, or a lead of what is under it: it holds
 /// the reports of a mission, and marks a session as ended by the person.
@@ -1617,15 +1539,7 @@ pub(crate) async fn ending(
     let Some(path) = reports_file(shared) else {
         return Ok(Empty {});
     };
-    let ends_a_mission = params.mission.is_some() && params.ends;
-    let (caller, seen) = if ends_a_mission {
-        // A refusal, not a failure: past a failure, the client goes on.
-        crate::acts::caller_now(shared, peer, params.by.clone())
-            .await
-            .map_err(|why| not_closed(&why))?
-    } else {
-        crate::acts::caller_of(shared, peer, params.by.clone()).await
-    };
+    let (caller, seen) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     crate::delegation::may_end(&seen, &caller, &params).map_err(DaemonError::InvalidParams)?;
     let snapshot = shared
         .ui
@@ -1648,6 +1562,12 @@ pub(crate) async fn ending(
             },
         )
         .await?;
+        // Looked at last: one may have gone back to work since the person was asked.
+        let now = shared.ui.get().and_then(|ui| ui.with_roles());
+        let now = now.unwrap_or_default();
+        if let Some(lines) = volee_proto::mission::refusal(&now, mission, true) {
+            return Err(DaemonError::InvalidParams(lines.join("\n")));
+        }
     }
     let by = crate::reports::Ender {
         client: match peer {
@@ -1675,7 +1595,7 @@ async fn shown_closed(shared: &Arc<Shared>, mission: &str) {
     let Some(ui) = shared.ui.get() else {
         return;
     };
-    let mut latest = ui.snapshots();
+    let mut latest = ui.latest.clone();
     let shown = latest.wait_for(|snapshot| {
         snapshot.as_ref().is_some_and(|snapshot| {
             !snapshot
@@ -1937,8 +1857,8 @@ impl Sources {
     }
 
     /// Gives their work to the agents that go on in another session, as far as
-    /// the listing `view` proves it, and to those a write came too late for.
-    fn follow(&self, view: &AgentsView) {
+    /// the newest listing proves it, and to those a write came too late for.
+    fn follow(&self, now: &Now) {
         let Some(roles_file) = self.files.roles_file.as_deref() else {
             return;
         };
@@ -1952,13 +1872,13 @@ impl Sources {
             crate::follow::carry(&store, dir).map_err(warn).ok();
         }
         // What was listed before may be over.
-        let (Some(at), None) = (view.updated_at, &view.error) else {
+        let (Some(at), None) = (now.view.updated_at, &now.view.error) else {
             return;
         };
-        let listed: Vec<_> = view
-            .agents
-            .iter()
-            .filter(|card| card.alive)
+        let cards = now.view.agents.iter();
+        // One that ended keeps its card for a while, and proves nothing by it.
+        let listed: Vec<_> = cards
+            .filter(|card| card.alive && now.living.contains(&card.session_id))
             .filter_map(|card| {
                 Some(crate::follow::proof::Listed {
                     session: card.session_id.clone(),
@@ -2031,12 +1951,14 @@ impl Sources {
     #[allow(clippy::too_many_lines)] // Each fact is added in turn.
     fn snapshot(
         &self,
-        view: &AgentsView,
+        now: &Now,
         decisions: Vec<DecisionCard>,
         settled: Vec<volee_proto::ui::Settled>,
         watched: bool,
         preparations: Option<&Preparations>,
     ) -> Snapshot {
+        self.follow(now);
+        let view = &now.view;
         let store = self.store();
         let ways = store.as_deref().map(crate::follow::Ways::read);
         drop(store);
@@ -2047,6 +1969,9 @@ impl Sources {
         };
         let cards = view.agents.iter().filter(|card| !past(card));
         let mut agents: Vec<UiAgent> = cards.map(|card| self.agent(card)).collect();
+        for agent in &mut agents {
+            agent.unread = now.unread.contains(&agent.session_id);
+        }
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
             && let Ok(value) = serde_json::from_str::<Value>(&text)
@@ -2174,6 +2099,7 @@ impl Sources {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
             agent.last_said = digest.last_said();
         }
+        shown::unfinish(&mut agents);
         self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,
@@ -2941,7 +2867,13 @@ mod tests {
             };
             let all = Preparations::holding(&dir.path().join("db"), one);
             let sources = &ui.sources;
-            let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+            let now = sources.snapshot(
+                &view("mine").into(),
+                Vec::new(),
+                Vec::new(),
+                false,
+                Some(&all),
+            );
             let of = |id: &str| now.agents.iter().find(|a| a.session_id == id).unwrap();
             let card = of("launch:till");
             let role = |a: &UiAgent| (a.place, a.mission.clone(), a.parent.clone());
@@ -2976,7 +2908,13 @@ mod tests {
         let all = Preparations::holding(&dir.path().join("db"), one);
         // The start of its id is written, and Claude Code does not list it yet.
         let sources = &ui.sources;
-        let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+        let now = sources.snapshot(
+            &view("mine").into(),
+            Vec::new(),
+            Vec::new(),
+            false,
+            Some(&all),
+        );
         let mut its = now.agents.iter().filter(|a| a.mission.is_some());
         let its = its.find(|a| a.place == Place::Worker).unwrap();
         assert_eq!((its.session_id.as_str(), its.kept), ("launch:till", true));
@@ -2984,7 +2922,7 @@ mod tests {
         // It runs: the session takes the place of its card, in the same colours.
         let mut runs = view(CAME);
         runs.agents[1].started_at = Some(volee_core::time::Timestamp::from_millis(3));
-        let now = (ui.sources).snapshot(&runs, Vec::new(), Vec::new(), false, Some(&all));
+        let now = (ui.sources).snapshot(&runs.into(), Vec::new(), Vec::new(), false, Some(&all));
         let its: Vec<_> = (now.agents.iter())
             .filter(|a| a.launch.as_deref() == Some("till"))
             .collect();
