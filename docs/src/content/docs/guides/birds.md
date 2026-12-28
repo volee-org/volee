@@ -23,13 +23,16 @@ Three of them need you, and come first.
 
 ### Waiting for you
 
-- **You know it by:** wings that beat without leaving the branch, wide eyes. It is the only one that turns all red. What it asks shows
-  in a bubble.
+![A bird all red, eyes wide open, beats its wings on the branch. The light under it is red.](../../../../public/birds/waiting.webp)
+
+- **You know it by:** wings that beat on the spot. It is the only one all red. What it asks shows in a bubble.
 - **Its word:** *waiting for you*, or *seems to wait* when volee only guesses. Red light.
 - **Your agent:** wants to run something, or asked you a question.
 - **You:** [answer](answer-an-agent.md). `n` opens what it asks.
 
 ### Blocked
+
+![A gray bird, head down, all its feathers on end. An orange exclamation mark is above it, and the light under it is orange.](../../../../public/birds/blocked.webp)
 
 - **You know it by:** feathers on end, head down, and an orange `!` above it.
 - **Its word:** *blocked*. Orange light.
@@ -38,28 +41,36 @@ Three of them need you, and come first.
 
 ### To read
 
-- **You know it by:** chest out, beak up, beside a whole egg that shines in its nest.
+![A yellow bird stands proud, chest out, beside a whole white egg in its nest. The light under it is yellow.](../../../../public/birds/to-read.webp)
+
+- **You know it by:** chest out, beside a whole egg.
 - **Its word:** *to read*. Yellow light.
 - **Your agent:** has finished, and left commits.
 - **You:** [read its work](read-and-merge.md).
 
 ### Working
 
-- **You know it by:** the twig it holds in its beak, and bends down to lay in its nest.
+![A yellow bird takes a twig in its beak, then bends down to lay it in its nest. The light under it is green.](../../../../public/birds/working.webp)
+
+- **You know it by:** the twig it lays in its nest.
 - **Its word:** *working*. Green light.
 - **Your agent:** is at work.
 - **You:** nothing.
 
 ### Merged
 
-- **You know it by:** chest out, like the one before, but only half of a shell is left in its nest.
+![A yellow bird stands proud, chest out. Only half of a white shell is left in its nest. The light under it is blue-green.](../../../../public/birds/merged.webp)
+
+- **You know it by:** chest out too, but only half of a shell is left in its nest.
 - **Its word:** *merged*. Blue-green light.
 - **Your agent:** rests, and its work is in the base branch.
 - **You:** nothing. When its mission is over, [close it](tidy-up.md#close-a-mission).
 
 ### Resting
 
-- **You know it by:** a ball of feathers, eyes closed, with a `z` that rises.
+![A gray bird, round, eyes closed, with a small z that rises above it. The light under it is a faint blue.](../../../../public/birds/resting.webp)
+
+- **You know it by:** eyes closed, with a `z` that rises.
 - **Its word:** *resting*, where the tree says *idle*. A faint blue light.
 - **Your agent:** ended its turn. Or its session is over, and it keeps its place because its mission is open.
 - **You:** nothing, as a rule. **It also sleeps in two cases where there is something to see:** it gave you a result with
@@ -77,12 +88,12 @@ Do you know the signs of the tree better? [Each sign, with its bird](../referenc
 
 The size tells the role.
 
-| The bird | Your agent |
-| --- | --- |
-| The biggest, with a crest, at the top of the trunk | A [lead](roles.md), in charge of the others |
-| At the start of a branch, with a scarf | A coordinator, in charge of one goal |
-| Smaller, further along the same branch, by its nest | A worker of that goal |
-| At the start of a branch, without a scarf | The only agent of its mission |
+| Picture | The bird | Your agent |
+| --- | --- | --- |
+| ![](../../../../public/birds/lead.webp) | The biggest, with a crest, at the top of the trunk | A [lead](roles.md), in charge of the others |
+| ![](../../../../public/birds/coordinator.webp) | At the start of a branch, with a scarf | A coordinator, in charge of one goal |
+| ![](../../../../public/birds/worker.webp) | Smaller, further along the same branch, by its nest | A worker of that goal |
+| ![](../../../../public/birds/alone.webp) | At the start of a branch, without a scarf | The only agent of its mission |
 
 An agent has the same color in Messages and here. A pale cap tells two agents of the same color apart.
 
@@ -92,11 +103,11 @@ The nest is the work. It grows with each commit, up to twenty.
 
 The little ones in it are what the agent launched: a helper, a command.
 
-| The little one | What was launched |
-| --- | --- |
-| Calls, beak open | Still runs |
-| Eyes closed, low in the nest | Has ended |
-| Red, with a cross for an eye | Failed |
+| Picture | The little one | What was launched |
+| --- | --- | --- |
+| ![](../../../../public/birds/little-running.webp) | Calls, beak open | Still runs |
+| ![](../../../../public/birds/little-ended.webp) | Eyes closed, low in the nest | Has ended |
+| ![](../../../../public/birds/little-failed.webp) | Red, with a cross for an eye | Failed |
 
 When there are too many, a number on the nest says how many more. Choose the bird: a small frame names them, those that failed
 first, and says for how long the others have run.
@@ -106,13 +117,13 @@ still turns red there.
 
 ## The tree
 
-| On the tree | What it is |
-| --- | --- |
-| A branch with a ribbon | A mission. The ribbon has the color of its coordinator's scarf |
-| A branch without a ribbon | Agents outside a mission, such as those you opened yourself: up to three on each |
-| Birds that leave together, in a V | Their mission was just closed |
-| A pale cut on the trunk | The last mission closed. The cut gets darker with each mission closed after it, then becomes a knot in the bark |
-| A bird that flies to another with an envelope | A message from one agent to the other |
+| Picture | On the tree | What it is |
+| --- | --- | --- |
+| ![](../../../../public/birds/branch-ribbon.webp) | A branch with a ribbon | A mission. The ribbon has the color of its coordinator's scarf |
+| ![](../../../../public/birds/branch-plain.webp) | A branch without a ribbon | Agents outside a mission, such as those you opened yourself: up to three on each |
+| ![](../../../../public/birds/leaving.webp) | Birds that leave together, in a V | Their mission was just closed |
+| ![](../../../../public/birds/cut.webp) | A pale cut on the trunk | The last mission closed. The cut gets darker with each mission closed after it, then becomes a knot in the bark |
+| ![](../../../../public/birds/letter.webp) | A bird that flies to another with an envelope | A message from one agent to the other |
 
 A mission keeps its place on the tree from one day to the next, as long as there is room. A new branch may grow from an old cut.
 

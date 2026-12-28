@@ -11,18 +11,18 @@ Un seul tableau pour les deux écrans : l'arbre, et [les oiseaux](../guides/bird
 
 | Sur l'arbre | Ce que cela veut dire | Son oiseau | Vous |
 | --- | --- | --- | --- |
-| `◉` rouge, *permission* | Il demande à lancer quelque chose | [Rouge, il appelle](../guides/birds.md#il-vous-attend) | [Autorisez ou refusez](../guides/answer-an-agent.md#autoriser-ou-refuser-une-commande) |
+| `◉` rouge, *permission* | Il demande à lancer quelque chose | ![](../../../../../public/birds/waiting.webp) [Rouge, il appelle](../guides/birds.md#il-vous-attend) | [Autorisez ou refusez](../guides/answer-an-agent.md#autoriser-ou-refuser-une-commande) |
 | `◉` rouge, *question* | Il vous a demandé quelque chose | Rouge, il appelle | [Répondez](../guides/answer-an-agent.md#répondre-à-une-question) |
 | `◉` rouge, *waits for you* (vous attend) | Il a dit qu'il ne peut pas continuer sans vous, ou autre chose vous attend dans son terminal | Rouge, il appelle | Ouvrez sa conversation |
 | `◉` rouge, *seems to wait* (semble attendre) | Il a fini son tour par des mots qui semblent vous attendre. [C'est une supposition](../guides/answer-an-agent.md) | Rouge, il appelle | Regardez |
-| `✗` rouge, *failed* (échec) | Une erreur a interrompu son tour, par exemple la limite de votre quota | [Plumes hérissées, un `!`](../guides/birds.md#il-est-bloqué) | Allez voir |
-| `✓` vert, *finished* (fini) | Il a fini son tour et laissé des commits | [Fier, près d'un œuf](../guides/birds.md#il-y-a-à-lire) | [Lisez son travail](../guides/read-and-merge.md) |
+| `✗` rouge, *failed* (échec) | Une erreur a interrompu son tour, par exemple la limite de votre quota | ![](../../../../../public/birds/blocked.webp) [Plumes hérissées, un `!`](../guides/birds.md#il-est-bloqué) | Allez voir |
+| `✓` vert, *finished* (fini) | Il a fini son tour et laissé des commits | ![](../../../../../public/birds/to-read.webp) [Fier, près d'un œuf](../guides/birds.md#il-y-a-à-lire) | [Lisez son travail](../guides/read-and-merge.md) |
 | `✓` vert, *to read* (à lire) | Il a donné le résultat de sa tâche, sans commit à lire | Il dort | Lisez sa réponse |
 | `◉` jaune, *asked* (a demandé), et un nom | Il a posé une question à l'agent qui le dirige | Il dort | Rien. Après cinq minutes sans réponse, c'est à vous de répondre |
 | `◉` rouge, *1 waits*, *2 wait* (1 attend, 2 attendent) | Il est au repos, et des agents sous ses ordres vous attendent | Il dort. Ceux qui attendent sont rouges | Répondez-leur |
-| `●` *working* | Il est au travail | [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
-| `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
-| `○` *idle* (au repos) | Il est là, sans rien à faire | [Il dort](../guides/birds.md#il-est-au-repos) | Rien |
+| `●` *working* | Il est au travail | ![](../../../../../public/birds/working.webp) [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
+| `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | ![](../../../../../public/birds/merged.webp) [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
+| `○` *idle* (au repos) | Il est là, sans rien à faire | ![](../../../../../public/birds/resting.webp) [Il dort](../guides/birds.md#il-est-au-repos) | Rien |
 | `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un lead qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
 
 **Les deux écrans ne disent pas toujours la même chose.** L'œuf veut dire : des commits à lire. Un résultat sans

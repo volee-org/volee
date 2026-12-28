@@ -24,14 +24,17 @@ Trois d'entre eux ont besoin de vous : ils viennent en premier.
 
 ### Il vous attend
 
-- **À quoi le reconnaître :** il bat des ailes sans quitter la branche, les yeux grands ouverts. C'est le seul qui devient tout rouge. Ce
-  qu'il demande s'affiche dans une bulle.
+![Un oiseau tout rouge, les yeux grands ouverts, bat des ailes sur la branche. La lumière sous lui est rouge.](../../../../../public/birds/waiting.webp)
+
+- **À quoi le reconnaître :** il bat des ailes sur place. C'est le seul à être tout rouge. Ce qu'il demande s'affiche dans une bulle.
 - **Son mot :** *waiting for you* (vous attend), ou *seems to wait* (semble attendre) quand volee ne fait que le
   supposer. Lumière rouge.
 - **Votre agent :** veut lancer quelque chose, ou vous a posé une question.
 - **Vous :** [répondez](answer-an-agent.md). `n` ouvre ce qu'il demande.
 
 ### Il est bloqué
+
+![Un oiseau gris, tête basse, toutes les plumes hérissées. Un point d'exclamation orange est au-dessus de lui, et la lumière sous lui est orange.](../../../../../public/birds/blocked.webp)
 
 - **À quoi le reconnaître :** plumes hérissées, tête basse, et un `!` orange au-dessus de lui.
 - **Son mot :** *blocked* (bloqué). Lumière orange.
@@ -40,29 +43,36 @@ Trois d'entre eux ont besoin de vous : ils viennent en premier.
 
 ### Il y a à lire
 
-- **À quoi le reconnaître :** poitrine en avant, bec levé, près d'un œuf entier qui brille dans son nid.
+![Un oiseau jaune se tient fièrement, poitrine en avant, près d'un œuf blanc entier dans son nid. La lumière sous lui est jaune.](../../../../../public/birds/to-read.webp)
+
+- **À quoi le reconnaître :** poitrine en avant, près d'un œuf entier.
 - **Son mot :** *to read* (à lire). Lumière jaune.
 - **Votre agent :** a fini, et a laissé des commits.
 - **Vous :** [lisez son travail](read-and-merge.md).
 
 ### Il travaille
 
-- **À quoi le reconnaître :** la brindille qu'il tient dans son bec, et qu'il se penche pour poser dans son nid.
+![Un oiseau jaune prend une brindille dans son bec, puis se penche pour la poser dans son nid. La lumière sous lui est verte.](../../../../../public/birds/working.webp)
+
+- **À quoi le reconnaître :** la brindille qu'il pose dans son nid.
 - **Son mot :** *working* (au travail). Lumière verte.
 - **Votre agent :** est au travail.
 - **Vous :** rien à faire.
 
 ### Son travail est fusionné
 
-- **À quoi le reconnaître :** poitrine en avant, comme celui qui a un œuf, mais il ne reste dans son nid qu'une
-  moitié de coquille.
+![Un oiseau jaune se tient fièrement, poitrine en avant. Il ne reste dans son nid qu'une moitié de coquille blanche. La lumière sous lui est bleu-vert.](../../../../../public/birds/merged.webp)
+
+- **À quoi le reconnaître :** poitrine en avant aussi, mais il ne reste dans son nid qu'une moitié de coquille.
 - **Son mot :** *merged* (fusionné). Lumière bleu-vert.
 - **Votre agent :** est au repos, et son travail est dans la branche de base.
 - **Vous :** rien à faire. Quand sa mission est finie, vous pouvez [la clore](tidy-up.md#clore-une-mission).
 
 ### Il est au repos
 
-- **À quoi le reconnaître :** une boule de plumes, les yeux fermés, avec un `z` qui monte.
+![Un oiseau gris, tout rond, les yeux fermés, avec un petit z qui monte au-dessus de lui. La lumière sous lui est d'un bleu faible.](../../../../../public/birds/resting.webp)
+
+- **À quoi le reconnaître :** les yeux fermés, avec un `z` qui monte.
 - **Son mot :** *resting* (au repos), là où l'arbre dit *idle*. Une faible lumière bleue.
 - **Votre agent :** a fini son tour. Ou bien sa session est terminée, et il garde sa place parce que sa mission est ouverte.
 - **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a donné un
@@ -81,12 +91,12 @@ Vous connaissez mieux les signes de l'arbre ? [Chaque signe, avec son oiseau](..
 
 La taille dit le rôle.
 
-| L'oiseau | Votre agent |
-| --- | --- |
-| Le plus gros, avec une huppe, en haut du tronc | Un [lead](roles.md), à la tête des autres |
-| Au début d'une branche, avec une écharpe | Un coordinateur, responsable d'un objectif |
-| Plus petit, plus loin sur la même branche, près de son nid | Un worker, chargé d'une partie de cet objectif |
-| Au début d'une branche, sans écharpe | L'unique agent de sa mission |
+| Image | L'oiseau | Votre agent |
+| --- | --- | --- |
+| ![](../../../../../public/birds/lead.webp) | Le plus gros, avec une huppe, en haut du tronc | Un [lead](roles.md), à la tête des autres |
+| ![](../../../../../public/birds/coordinator.webp) | Au début d'une branche, avec une écharpe | Un coordinateur, responsable d'un objectif |
+| ![](../../../../../public/birds/worker.webp) | Plus petit, plus loin sur la même branche, près de son nid | Un worker, chargé d'une partie de cet objectif |
+| ![](../../../../../public/birds/alone.webp) | Au début d'une branche, sans écharpe | L'unique agent de sa mission |
 
 Un agent a la même couleur ici et dans Messages. Une calotte pâle distingue deux agents de la même couleur.
 
@@ -96,11 +106,11 @@ Le nid, c'est le travail. Il grossit à chaque commit, jusqu'à vingt.
 
 Les petits qui s'y trouvent sont ce que l'agent a lancé : un assistant, une commande.
 
-| Le petit | Ce qui a été lancé |
-| --- | --- |
-| Appelle, le bec ouvert | Tourne encore |
-| Les yeux fermés, au fond du nid | Est terminé |
-| Rouge, avec une croix à la place de l'œil | A échoué |
+| Image | Le petit | Ce qui a été lancé |
+| --- | --- | --- |
+| ![](../../../../../public/birds/little-running.webp) | Appelle, le bec ouvert | Tourne encore |
+| ![](../../../../../public/birds/little-ended.webp) | Les yeux fermés, au fond du nid | Est terminé |
+| ![](../../../../../public/birds/little-failed.webp) | Rouge, avec une croix à la place de l'œil | A échoué |
 
 Quand il y en a trop, un nombre sur le nid dit combien d'autres il contient. Choisissez l'oiseau : un petit cadre les
 nomme, ceux qui ont échoué d'abord, et dit depuis quand les autres tournent.
@@ -110,13 +120,13 @@ devient rouge aussi.
 
 ## L'arbre
 
-| Sur l'arbre | Ce que c'est |
-| --- | --- |
-| Une branche avec un ruban | Une mission. Le ruban a la couleur de l'écharpe de son coordinateur |
-| Une branche sans ruban | Des agents hors mission, comme ceux que vous avez ouverts vous-même : trois au plus sur chacune |
-| Des oiseaux qui partent ensemble, en V | Leur mission vient d'être close |
-| Une coupe pâle sur le tronc | La dernière mission close. La coupe fonce à chaque mission close après elle, puis devient un nœud dans l'écorce |
-| Un oiseau qui vole vers un autre avec une enveloppe | Un message d'un agent à l'autre |
+| Image | Sur l'arbre | Ce que c'est |
+| --- | --- | --- |
+| ![](../../../../../public/birds/branch-ribbon.webp) | Une branche avec un ruban | Une mission. Le ruban a la couleur de l'écharpe de son coordinateur |
+| ![](../../../../../public/birds/branch-plain.webp) | Une branche sans ruban | Des agents hors mission, comme ceux que vous avez ouverts vous-même : trois au plus sur chacune |
+| ![](../../../../../public/birds/leaving.webp) | Des oiseaux qui partent ensemble, en V | Leur mission vient d'être close |
+| ![](../../../../../public/birds/cut.webp) | Une coupe pâle sur le tronc | La dernière mission close. La coupe fonce à chaque mission close après elle, puis devient un nœud dans l'écorce |
+| ![](../../../../../public/birds/letter.webp) | Un oiseau qui vole vers un autre avec une enveloppe | Un message d'un agent à l'autre |
 
 Une mission garde sa place dans l'arbre d'un jour à l'autre, tant qu'il y a de la place. Une nouvelle branche peut pousser d'une ancienne
 coupe.
