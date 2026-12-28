@@ -247,9 +247,15 @@ pub(crate) fn who<'a>(
         .filter_map(|launch| Some((launch, agent_of(snapshot, launch)?)))
         .filter(|(_, agent)| agent.state != Some(AgentState::Lost))
         .collect();
+    let is_named = |launch: &LaunchRecord| action.named.as_ref() == Some(&launch.id);
     // One that starts now is not listed yet: it has the mission's folder.
-    let starting =
-        crew().find(|launch| agent_of(snapshot, launch).is_none() && does_one(mission, launch));
+    let starting: Vec<_> = crew()
+        .filter(|l| agent_of(snapshot, l).is_none() && does_one(mission, l))
+        .collect();
+    let named = starting.iter().copied().find(|launch| is_named(launch));
+    if let Some(launch) = named.filter(|_| !now) {
+        return Who::Busy(launch);
+    }
     let mut why = "the mission has no agent left".to_owned();
     let mut fit = Vec::new();
     for (launch, agent) in there {
@@ -263,7 +269,6 @@ pub(crate) fn who<'a>(
     let is_now = |(launch, agent): &(&LaunchRecord, &UiAgent)| {
         !does_one(mission, launch) && is_free(snapshot, agent, action)
     };
-    let is_named = |launch: &LaunchRecord| action.named.as_ref() == Some(&launch.id);
     if let Some(named) = fit
         .iter()
         .find(|(launch, _)| is_named(launch))
@@ -282,7 +287,7 @@ pub(crate) fn who<'a>(
         (Some((launch, _)), _) => Who::Free(launch),
         (None, Some(_)) if now => Who::New("it cannot wait".to_owned()),
         (None, Some((launch, _))) => Who::Busy(launch),
-        (None, None) => match starting.filter(|_| !now) {
+        (None, None) => match starting.first().copied().filter(|_| !now) {
             Some(launch) => Who::Busy(launch),
             None => Who::New(why),
         },
@@ -957,6 +962,32 @@ mod tests {
         let why = "api is not in this mission any more";
         assert_eq!(of(idle(), &[moved]), said(why, false));
         assert_eq!(of(idle(), &[]), said("its launch is closed", false));
+    }
+
+    /// Launched for its first action and not listed yet, it is not passed over for one that
+    /// is free.
+    #[test]
+    fn a_named_agent_that_starts_is_not_passed_over() {
+        let first = Action {
+            agent: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let action = Action {
+            id: 3,
+            named: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let m = mission(vec![first, action.clone()]);
+        let crew = [launch("api", true), launch("web", true)];
+        let snapshot = Snapshot {
+            agents: vec![agent("web", AgentState::Idle, "Opus 5.6")],
+            ..Snapshot::default()
+        };
+        assert_eq!(left(&snapshot, &m, &action, &crew), None);
+        let found = who(&snapshot, &m, &action, &crew, false);
+        assert!(matches!(&found, Who::Busy(launch) if launch.name == "api"));
+        let found = who(&snapshot, &m, &action, &crew, true);
+        assert!(matches!(found, Who::Free(_)), "it cannot wait: {found:?}");
     }
 
     /// Its action keeps no result, and the next one does not wait for ever.
