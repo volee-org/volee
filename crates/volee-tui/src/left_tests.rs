@@ -149,7 +149,8 @@ fn a_filter_says_how_many_it_shows_that_are_not_on_screen() {
                 for agent in &mut s.agents {
                     agent.repo = Some("deps".to_owned());
                 }
-                s.agents.retain(|a| a.place != Place::Lead && a.place != Place::Mission);
+                s.agents
+                    .retain(|a| a.place != Place::Lead && a.place != Place::Mission);
             });
             app.sift(Filter::Repository("deps".to_owned()));
             app.selected = Some(selected.to_owned());

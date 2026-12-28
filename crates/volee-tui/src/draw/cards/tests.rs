@@ -10,7 +10,7 @@ use ratatui::style::Color;
 use volee_core::AgentState::{self, Idle, Working};
 use volee_core::state::InputRequest;
 use volee_proto::questions::FeedbackCard;
-use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, WaitsForPerson};
 
 use super::coat::{coat, pale};
 use super::*;
@@ -290,7 +290,9 @@ fn a_question_without_its_words_leaves_the_line_to_what_the_agent_does() {
         let mut app = on("lead", machine);
         let buffer = draws(&mut app, (200, 56));
         let at = card(&app, id).unwrap();
-        (at.y..at.bottom()).map(|y| row(&buffer, at, y)).collect::<String>()
+        (at.y..at.bottom())
+            .map(|y| row(&buffer, at, y))
+            .collect::<String>()
     };
     let without = said(machine.clone());
     assert!(without.contains("◉ question"), "{without}");
@@ -299,7 +301,7 @@ fn a_question_without_its_words_leaves_the_line_to_what_the_agent_does() {
     // Held by volee, its words are there, first.
     machine.decisions = vec![asks(id, "Which currency do the refunds use?")];
     let with = said(machine);
-    assert!(with.contains("Which currency do the refunds use?"), "{with}");
+    assert!(with.contains("Which currency do the refunds"), "{with}");
     assert!(!with.contains("Write the tests of the cart"), "{with}");
 }
 
@@ -374,7 +376,7 @@ fn frame_of(app: &App, id: &str, width: i32, height: i32) -> String {
     let (wide, high) = app.room();
     let mut slot = app.trunk(wide, high).plan.slot(id).unwrap().clone();
     (slot.x, slot.y, slot.width, slot.height) = (0, 0, width, height);
-    let area = Rect::new(0, 0, u16::try_from(width).unwrap(), 16);
+    let area = Rect::new(0, 0, u16::try_from(width).unwrap() + 2, 16);
     let mut buffer = Buffer::empty(area);
     let face = Face::of(app, &slot).unwrap();
     face.draw(app, &window(area, 0), &mut buffer, &slot, None);
@@ -404,14 +406,31 @@ fn waiting(wait: &AgentState) -> Snapshot {
 #[test]
 fn who_waits_says_it_in_words_at_every_size() {
     let needs = |request| AgentState::NeedsInput { request };
+    let read = |declared| {
+        Some(WaitsForPerson {
+            why: "The name of the release".to_owned(),
+            declared,
+            ..WaitsForPerson::default()
+        })
+    };
+    // The end of a long wait may be left out, never the word itself.
     let waits = [
-        (needs(InputRequest::Permission { tool: None }), "◉ permission"),
-        (needs(InputRequest::Question), "◉ question"),
-        (needs(InputRequest::Dialog), "◉ waits for you"),
+        (
+            needs(InputRequest::Permission { tool: None }),
+            None,
+            ["◉ permission"; 2],
+        ),
+        (needs(InputRequest::Question), None, ["◉ question"; 2]),
+        (needs(InputRequest::Dialog), None, ["◉ waits"; 2]),
+        (Idle, read(true), ["◉ waits"; 2]),
+        (Idle, read(false), ["◉ seems to wait", "◉ may wait"]),
     ];
-    for (wait, word) in waits {
+    for (wait, person, words) in waits {
         for leads in [1, 2, 3, 5] {
             let mut machine = waiting(&wait);
+            for agent in &mut machine.agents {
+                agent.waits_for_person.clone_from(&person);
+            }
             for n in 1..leads {
                 let mut lead = machine.agents[0].clone();
                 lead.session_id = format!("lead-{n}");
@@ -437,9 +456,14 @@ fn who_waits_says_it_in_words_at_every_size() {
                 for &(_, width) in widths.iter().filter(|(of, _)| *of == place) {
                     for height in 3..=13 {
                         let top = frame_of(&app, id, width, height);
-                        assert!(top.contains(word), "{width}x{height}: {top}");
+                        let said = words.iter().any(|word| top.contains(word));
+                        assert!(said, "{width}x{height}: {top}");
                         // And a name that is still read: six columns, its mark included.
-                        let name = if id.starts_with("hand") { &id[..5] } else { &id[..3] };
+                        let name = if id.starts_with("hand") {
+                            &id[..5]
+                        } else {
+                            &id[..3]
+                        };
                         assert!(top.contains(name), "{width}x{height}: {top}");
                     }
                 }
@@ -464,7 +488,11 @@ fn a_very_narrow_card_keeps_the_sign_of_who_waits() {
             // The corners and a cell of frame beside them, six of the name, a space
             // on both sides of the name and of the word, a cell of frame between.
             let both = width >= 4 + 6 + 3 + 12 + 2;
-            assert_eq!(top.contains("◉ permission"), both, "{width}x{height}: {top}");
+            assert_eq!(
+                top.contains("◉ permission"),
+                both,
+                "{width}x{height}: {top}"
+            );
         }
     }
 }

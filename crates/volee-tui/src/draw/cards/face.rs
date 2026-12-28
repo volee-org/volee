@@ -430,6 +430,11 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
     };
     let brief = if let Some(words) = app.preparing_least(agent) {
         format!("{sign} {words}")
+    } else if let (Status::Waiting | Status::InWords { declared: true }, false) = (status, over) {
+        format!("{sign} waits")
+    } else if let (Status::InWords { declared: false }, false) = (status, over) {
+        // Still said to be a guess.
+        format!("{sign} may wait")
     } else if age.is_empty() || over || status.waits_for_you() {
         sign.to_owned()
     } else {
@@ -487,7 +492,9 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
     // Its word goes before the marks too: they give way from the last, and the
     // sign is there at any width.
     let word = ways[1..3].iter().find(|word| fits(&[], word, least));
-    let must = word.filter(|_| tells).map_or((&ways[3], 0), |word| (word, least));
+    let must = word
+        .filter(|_| tells)
+        .map_or((&ways[3], 0), |word| (word, least));
     let mut marks = marks;
     while !fits(marks, must.0, must.1) {
         let Some((_, rest)) = marks.split_last() else {
@@ -496,12 +503,11 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
         marks = rest;
     }
     let leaves = |state: &str, name: usize| fits(marks, state, name);
-    let whole = |state: &&String| leaves(state, name.width());
-    let cut = |state: &&String| tells && leaves(state, least);
-    let state = (ways[..2].iter().find(whole))
-        .or_else(|| ways[1..2].iter().find(cut))
-        .or_else(|| ways[2..].iter().find(whole))
-        .or_else(|| ways[2..].iter().find(cut))
+    // Beside the whole name if it can be, else beside what is left of it; the sign
+    // alone comes last.
+    let cut = if tells { least } else { name.width() };
+    let state = (ways[..2].iter().find(|state| leaves(state, name.width())))
+        .or_else(|| ways[1..3].iter().find(|state| leaves(state, cut)))
         .unwrap_or(&ways[3]);
     let right = taken(marks, state).min(room);
     let columns = |of: usize| u16::try_from(of).unwrap_or(0);

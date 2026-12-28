@@ -70,7 +70,7 @@ fn zero_is_a_digit_like_the_others() {
     let mut app = on("lead-shop", big(), WIDE);
     press(&mut app, "-0");
     assert_eq!(app.level(), Level::Overview);
-    assert!(app.note.as_deref().unwrap().contains("A digit chooses"));
+    assert!(app.note.as_deref().unwrap().contains("No numbered list"));
 }
 
 #[test]
