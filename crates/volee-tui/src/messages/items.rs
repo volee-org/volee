@@ -111,6 +111,11 @@ impl Item {
     /// Whether `i` writes: here, or in the conversation when only its own
     /// terminal takes the answer.
     pub(crate) fn takes_words(&self) -> bool {
+        // The daemon takes only a yes or a no to a change of settings.
+        let of_settings = |id: &String| id.starts_with(volee_proto::tune::CARD_PREFIX);
+        if self.card.as_ref().is_some_and(of_settings) {
+            return false;
+        }
         match self.kind {
             Kind::Unstarted => false,
             Kind::Elsewhere | Kind::Failed => self.choices.iter().any(|c| c.go == Go::Open),

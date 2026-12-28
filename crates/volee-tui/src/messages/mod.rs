@@ -35,7 +35,7 @@ use ratatui::layout::{Position, Rect};
 use volee_proto::act::{Acted, Decision};
 use volee_proto::waits::Lapsed;
 
-use crate::act::{Call, Form, Mode, asked};
+use crate::act::{Call, Form, Mode, ONLY_ITS_ANSWERS, asked};
 use crate::app::{App, Connection, Effect, View};
 use crate::can::{Do, UNREACHABLE};
 use crate::live::ViewMode;
@@ -842,6 +842,11 @@ impl App {
             return None;
         };
         match (item.kind, &item.card) {
+            (Kind::Question, Some(_)) if !item.takes_words() => {
+                self.say(ONLY_ITS_ANSWERS.to_owned());
+                self.hold_the_sentence();
+                None
+            }
             (Kind::Question | Kind::Lapsed, Some(id)) => {
                 if !self.may_answer(&item) {
                     return None;
