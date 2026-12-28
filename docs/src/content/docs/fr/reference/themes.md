@@ -43,7 +43,7 @@ Ces projets sont sous licence MIT. Leurs mentions sont dans
 
 | Thèmes | Projet |
 | --- | --- |
-| Catppuccin, et Classic, qui est Mocha avec un second texte plus clair | [catppuccin/palette](https://github.com/catppuccin/palette) |
+| Catppuccin, et Classic, qui reprend Mocha avec un texte secondaire plus clair | [catppuccin/palette](https://github.com/catppuccin/palette) |
 | Tokyo Night | [tokyo-night/tokyo-night-vscode-theme](https://github.com/tokyo-night/tokyo-night-vscode-theme) |
 | Gruvbox | [morhetz/gruvbox](https://github.com/morhetz/gruvbox) |
 | Nord | [nordtheme/nord](https://github.com/nordtheme/nord) |

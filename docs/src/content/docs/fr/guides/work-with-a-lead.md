@@ -33,7 +33,7 @@ Parlez-lui comme à la personne qui mène une équipe :
 > guide. Fais corriger les deux.
 
 Pour chaque demande, il ouvre une **mission** : un objectif, et l'agent qui y travaille. Si l'objectif est
-gros, il en charge un **coordinateur**, un agent qui le répartit entre plusieurs autres. Les tâches
+gros, il le confie à un **coordinateur**, qui le répartit entre plusieurs agents. Les tâches
 indépendantes avancent en même temps.
 
 `↵` puis `i` vous ramène à lui à tout moment. `w` lui écrit sans ouvrir sa conversation.
@@ -76,12 +76,12 @@ Ou vous demandez au lead de le faire : « fusionne la mission des remboursements
 | Changer le modèle ou l'effort d'un agent | Oui | Pour les agents sous ses ordres | Non |
 | Changer ce qu'un agent peut faire sans demander | Oui | Non | Non |
 | Mettre fin à un agent dont le travail est livré, et supprimer sa copie | Oui | Pour les agents sous ses ordres | Seulement le coordinateur de sa mission |
-| Clore une mission | Oui | Une mission sous ses ordres, ou qui n'a pas de lead | Non |
+| Clore une mission | Oui | Une mission sous ses ordres, ou une mission qu'aucun lead en marche ne dirige | Non |
 | Lancer un agent | Oui | Oui | **Oui** |
 | Lancer un lead | Oui | Oui | Non |
 
 **Un lead ne doit fusionner, ou clore une mission, que si vous le demandez.** C'est sa consigne. volee ne
-vérifie pas que vous l'avez demandé : un lead pourrait donc fusionner sans demande. Le Journal garde le nom de
+vérifie pas que vous l'avez demandé : un lead pourrait donc fusionner sans que vous l'ayez demandé. Le Journal garde le nom de
 celui qui a fusionné.
 
 **N'importe quel agent peut en lancer un autre**, et cela dépense votre quota. Aucun réglage ne l'empêche

@@ -72,7 +72,7 @@ Or you tell the lead to: "merge the refunds mission", then "close it".
 | Change an agent's model or effort | Yes | Agents under it | No |
 | Change what an agent may do without asking | Yes | No | No |
 | End an agent whose work is delivered, and put its copy away | Yes | One under it | Only the coordinator of its mission |
-| Close a mission | Yes | One under it, or that no other lead has | No |
+| Close a mission | Yes | One under it, or one with no running lead above it | No |
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
 

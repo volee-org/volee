@@ -83,7 +83,8 @@ volee fix web "Le menu ne se ferme pas sur un téléphone"
 ```
 
 La première fois, cette commande ouvre la mission de la prochaine version, `web-1.4.1`. Ensuite, chaque
-`volee fix` y ajoute une action. Vous pouvez la taper, et tout agent qui trouve un problème en chemin aussi.
+`volee fix` y ajoute une action. Vous pouvez lancer cette commande, et un agent qui trouve un
+problème en chemin le peut aussi.
 
 **La publication est la dernière action, et elle ne démarre jamais d'elle-même.** `V` (`maj` et `v`) sur
 la mission montre le numéro, que vous pouvez changer, puis `release` (publier), qui demande votre `y`. Ce
@@ -95,7 +96,7 @@ qui lance tous les tests, comme `npm test`, après le dernier changement. Avec `
 des tests seulement, il ne peut pas savoir. Demandez à l'agent de tous les relancer, avec la commande simple.
 
 L'agent pousse ensuite les commits, pose l'étiquette et publie. Sa consigne est de demander votre accord
-avant chacune de ces opérations. **volee vérifie qui a lancé la publication, pas que l'agent a demandé.** Un
+avant chacune de ces opérations. **volee vérifie qui a lancé la publication, mais pas que l'agent vous a demandé votre accord.** Un
 lead peut aussi en lancer une, et si vous [le laissez répondre pour
 vous](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous), son oui à l'agent vaut le vôtre.
 

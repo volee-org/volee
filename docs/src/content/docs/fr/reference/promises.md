@@ -8,10 +8,16 @@ et ses limites exactes.
 
 ## Préparer un projet
 
-volee vous montre les commandes exactes. Tant que vous ne les avez pas acceptées, elles ne sont pas
-lancées, et l'agent démarre sans elles. Certains fichiers changent ce que font ces commandes, comme la
-liste des paquets : si volee en voit un modifié, il redemande votre accord. Il ne peut pas les connaître
-tous : n'acceptez que pour un projet auquel vous faites confiance.
+volee vous montre les commandes exactes et n'en lance aucune sans votre accord. En attendant, ce que fait
+l'agent dépend de ce que vous avez déjà répondu :
+
+- vous n'avez jamais accepté : l'agent démarre sans la préparation ;
+- vous aviez accepté, et quelque chose a changé depuis : l'agent ne démarre pas. Il attend votre nouvel
+  accord, ou que vous le lanciez sans préparation.
+
+volee voit les changements des commandes et des fichiers dont il sait qu'ils changent ce qu'elles font,
+comme la liste des paquets. Il ne peut pas les connaître tous : n'acceptez que pour un projet auquel vous
+faites confiance.
 
 ## Changer les réglages d'un agent
 
@@ -24,7 +30,7 @@ si l'agent tourne, il ne lance rien et vous le dit.
 
 ## Supprimer une copie
 
-volee garde aussi une copie si un programme y tourne encore, si elle contient un autre dépôt, ou s'il ne
+En plus des cas décrits dans [Ranger](../guides/tidy-up.md#quand-une-copie-reste), volee garde une copie si un programme y tourne encore, si elle contient un autre dépôt, ou s'il ne
 peut pas lire un de ses dossiers. Quelques dossiers ne sont remplis que par un outil, comme
 `__pycache__` : volee les reconnaît à leur nom seul et les supprime avec la copie. Un travail qui n'est pas
 fusionné peut être mis de côté : la copie est supprimée, la branche reste.
@@ -32,12 +38,13 @@ fusionné peut être mis de côté : la copie est supprimée, la branche reste.
 ## Supprimer une branche
 
 Quand une mission est close, volee supprime une branche qu'il a créée si son travail est dans la
-branche de base, et il note la commande qui la recrée. Il supprime aussi une branche qu'il venait de créer
-si l'agent n'a jamais démarré.
+branche de base, et il note la commande qui la recrée. Quand un agent d'une mission est arrêté, sa propre branche est
+supprimée aussi, si son travail est dans la branche de la mission. Enfin, volee supprime une branche qu'il venait
+de créer si l'agent n'a jamais démarré.
 
 ## Arrêter un agent
 
-volee demande à un agent de quitter :
+volee demande à un agent de se fermer :
 
 - quand vous le confirmez ;
 - quand sa mission est close, par vous ou par un lead ;
@@ -45,14 +52,14 @@ volee demande à un agent de quitter :
 - quand ses réglages changent, le temps de le relancer.
 
 Quand Claude Code démarre une copie d'une session au lieu de la reprendre, volee arrête aussitôt
-cette copie. Quand une mission est close, volee demande aussi de quitter, un par un, aux programmes que
-ses agents ont laissés, mais seulement s'il a la preuve qu'ils viennent d'eux.
+cette copie. Quand une mission est close, volee demande aussi aux programmes laissés par ses agents de
+s'arrêter, un par un, mais seulement s'il a la preuve qu'ils viennent d'eux.
 
 ## Les règles d'un projet
 
 Tant que vous n'avez pas dit que vous faites confiance à ce projet, ses règles peuvent relever un
-risque, mais ni l'abaisser ni permettre une fusion. Elles peuvent quand même supprimer la relecture par
-l'IA et décider de ce qui compte comme un travail fini.
+risque, mais ni l'abaisser ni permettre une fusion. Deux choses restent entre leurs mains : elles peuvent
+désactiver la relecture par l'IA pour ce projet et décider de ce qui compte comme un travail fini.
 
 ## Dans une mission
 

@@ -145,7 +145,7 @@ volee completions bash > ~/.local/share/bash-completion/completions/volee
 | Sa mémoire : ce qu'il a vu, ce que vous avez décidé, ses journaux | `~/.local/state/volee/daemon` |
 | Le programme | `~/.local/bin/volee`, ou le dossier indiqué par `XDG_BIN_HOME` ou `XDG_DATA_HOME`, si l'une de ces variables est définie. `command -v volee` le montre |
 
-Les deux premiers se déplacent, chacun avec [une variable](../reference/environment.md). C'est aussi
+Vous pouvez déplacer les deux premiers, chacun avec [une variable](../reference/environment.md). C'est aussi
 ce qui permet de faire tourner un deuxième volee à côté du premier, sans qu'ils partagent rien.
 
 ## Mettre à jour, revenir en arrière, enlever

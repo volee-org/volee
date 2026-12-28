@@ -38,16 +38,16 @@ Le fichier d'un projet est écrit par quelqu'un d'autre. [Ce qu'il ne peut pas f
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
 | `sensitive_paths` | aucun | Les fichiers qui donnent un risque élevé à un changement |
-| `migration_paths` | `**/migrations/**`, `**/migrate/**` | Les changements d'une base de données : risque élevé |
-| `dependency_paths` | `package.json`, `Cargo.toml`, leurs fichiers de verrouillage, et ceux de Python, Go, PHP et Ruby | Risque moyen au moins |
-| `size` | plus bas | À partir de quelle taille un changement est moyen ou élevé |
-| `review` | plus bas | Le modèle et le nombre de relecteurs |
-| `auto_merge` | `false` | `true` : un changement à faible risque peut être fusionné tout seul, dans les projets que vous listez |
-| `auto_merge_repos` | aucun | [Ces projets](#fusionner-tout-seul). Dans votre propre fichier seulement |
-| `trust_repo_rules` | `false` | Fait confiance au fichier de tous les projets. Dans votre propre fichier seulement |
-| `trusted_repos` | aucun | Fait confiance au fichier de ces projets. Dans votre propre fichier seulement |
+| `migration_paths` | `**/migrations/**`, `**/migrate/**` | Les fichiers qui changent une base de données. Ils donnent un risque élevé |
+| `dependency_paths` | `package.json`, `Cargo.toml`, leurs fichiers de verrouillage, et ceux de Python, Go, PHP et Ruby | Les fichiers qui listent les paquets du projet. Ils donnent un risque moyen au moins |
+| `size` | plus bas | Les tailles à partir desquelles un changement a un risque moyen ou élevé |
+| `review` | plus bas | Le modèle de la relecture et le nombre de relecteurs |
+| `auto_merge` | `false` | `true` : un changement à faible risque peut être fusionné tout seul, dans les projets de `auto_merge_repos` |
+| `auto_merge_repos` | aucun | [Les projets où volee peut fusionner tout seul](#fusionner-tout-seul). Dans votre propre fichier seulement |
+| `trust_repo_rules` | `false` | `true` : volee fait confiance au fichier de règles de tous les projets. Dans votre propre fichier seulement |
+| `trusted_repos` | aucun | Les projets dont volee suit le fichier de règles en confiance. Dans votre propre fichier seulement |
 | `editors` | aucun | [Vos éditeurs](#les-éditeurs). Dans votre propre fichier seulement |
-| `held_question_timeout` | `"10m"` | Combien de temps attend une question, pour un lien avec l'agent plus ancien que volee 0.20 |
+| `held_question_timeout` | `"10m"` | La durée d'attente d'une question, si le lien avec l'agent date d'avant volee 0.20 |
 
 Dans un chemin, `*` reste dans un dossier, `**` en traverse plusieurs et `?` est un seul caractère. Un nom sans `/`, comme
 `Cargo.lock`, est trouvé partout. Un `/` à la fin veut dire tout ce qui est dedans.
@@ -56,19 +56,19 @@ Dans un chemin, `*` reste dans un dossier, `**` en traverse plusieurs et `?` est
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `medium_lines` | `200` | Le nombre de lignes ajoutées et retirées à partir duquel un changement est moyen |
-| `high_lines` | `800` | À partir duquel il est élevé |
-| `medium_files` | `10` | Le nombre de fichiers changés à partir duquel il est moyen |
-| `high_files` | `30` | À partir duquel il est élevé |
-| `untested_lines` | `50` | Le nombre de lignes à partir duquel il est moyen quand aucun test n'a changé |
+| `medium_lines` | `200` | Lignes ajoutées et retirées à partir desquelles le risque est moyen |
+| `high_lines` | `800` | Lignes ajoutées et retirées à partir desquelles le risque est élevé |
+| `medium_files` | `10` | Fichiers changés à partir desquels le risque est moyen |
+| `high_files` | `30` | Fichiers changés à partir desquels le risque est élevé |
+| `untested_lines` | `50` | Lignes à partir desquelles le risque est moyen quand aucun test n'a changé |
 
 ### review
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `model` | `"haiku"` | Le modèle d'un relecteur |
-| `reviewers` | `1` | Combien. `0` pour aucun |
-| `high_reviewers` | `2` | Combien quand le risque est élevé |
+| `model` | `"haiku"` | Le modèle qui relit un travail fini, tout seul ou quand vous tapez `r` |
+| `reviewers` | `1` | Le nombre de relecteurs. `0` : pas de relecture |
+| `high_reviewers` | `2` | Le nombre de relecteurs quand le risque est élevé |
 
 ### Les éditeurs
 
@@ -96,7 +96,7 @@ Quand ces réglages ne suffisent pas, écrivez une fonction. Aucune n'est obliga
 | `risk(change)` | `"low"` (faible), `"medium"` (moyen) ou `"high"` (élevé), puis une liste de raisons si vous voulez |
 | `review(change, risk, reasons)` | `{ model = "sonnet", reviewers = 2 }` |
 | `auto_merge(change, risk, reasons)` | `true` ou `false`, puis une raison |
-| `finished(facts)` | `true` quand le travail est fini |
+| `finished(facts)` | `true` quand le travail compte comme fini |
 
 Celle-ci laisse la documentation à faible risque et demande de l'attention quand une base de données change sans test :
 
@@ -120,26 +120,26 @@ return {
 | --- | --- |
 | `repo` | Le projet |
 | `branch` | La branche du travail |
-| `base` | La branche où il revient |
+| `base` | La branche où ce travail doit revenir |
 | `files` | Une liste. Chaque fichier a `path`, `added` et `removed` |
 | `added`, `removed` | Les lignes ajoutées, les lignes retirées |
-| `lines` | Les deux ensemble |
-| `file_count` | Le nombre de fichiers |
-| `commits` | Le nombre de commits que la base n'a pas |
-| `tests_touched` | Si un test a changé |
-| `migrations` | Si une base de données change |
-| `agent` | Qui l'a fait, comme `claude` |
-| `developer` | Qui le regarde |
+| `lines` | Les lignes ajoutées et retirées, ensemble |
+| `file_count` | Le nombre de fichiers changés |
+| `commits` | Le nombre de commits que la branche de base n'a pas |
+| `tests_touched` | `true` si un test a changé |
+| `migrations` | `true` si une base de données change |
+| `agent` | L'agent qui a fait le changement, comme `claude` |
+| `developer` | La personne qui regarde le changement |
 
 ### Ce que reçoit `finished`
 
 | Champ | Ce que c'est |
 | --- | --- |
 | `stopped_last` | L'agent a fini son tour et n'a rien fait depuis |
-| `busy` | Il travaille, ou attend une réponse |
-| `commits` | Le nombre de commits que la base n'a pas |
-| `unique_commits` | Parmi eux, combien apportent quelque chose que la base n'a pas |
-| `merged` | Le travail est déjà dans la base |
+| `busy` | L'agent travaille ou attend une réponse |
+| `commits` | Le nombre de commits que la branche de base n'a pas |
+| `unique_commits` | Parmi ces commits, ceux qui apportent quelque chose que la branche de base n'a pas |
+| `merged` | Le travail est déjà dans la branche de base |
 
 Sans fonction de votre part, un travail est fini quand l'agent n'est pas occupé, qu'il a fini son tour et qu'il a au
 moins un commit qui apporte quelque chose que la base n'a pas.
@@ -149,17 +149,17 @@ moins un commit qui apporte quelque chose que la base n'a pas.
 | Fonction ou valeur | Ce qu'elle fait |
 | --- | --- |
 | `volee.api` | La version de ces fonctions : `1` |
-| `volee.glob(pattern, path)` | Dit si un chemin correspond |
-| `volee.touches(change, patterns)` | Le premier fichier qui correspond, ou rien |
-| `volee.settings()` | Les réglages, une fois tous les fichiers lus |
-| `volee.default.risk(change)` | La réponse de la règle d'origine, avec ses raisons |
-| `volee.default.review(risk)` | Pareil, pour la relecture |
-| `volee.default.auto_merge(risk)` | Pareil, pour la fusion |
+| `volee.glob(pattern, path)` | Dit si un chemin correspond à un motif |
+| `volee.touches(change, patterns)` | Donne le premier fichier du changement qui correspond à un motif, ou rien |
+| `volee.settings()` | Donne les réglages, une fois tous les fichiers lus |
+| `volee.default.risk(change)` | Donne la réponse de la règle d'origine sur le risque, avec ses raisons |
+| `volee.default.review(risk)` | Donne la réponse de la règle d'origine sur la relecture |
+| `volee.default.auto_merge(risk)` | Donne la réponse de la règle d'origine sur la fusion |
 
-Votre fichier reçoit aussi ce que les fichiers d'avant ont dit, avec `local base = ...` sur sa première ligne.
+Votre fichier peut aussi lire le résultat des fichiers précédents, avec `local base = ...` sur sa première ligne.
 
-Une règle ne fait que décider : elle ne peut ni lire un fichier, ni lancer un programme, ni aller sur le réseau. De Lua, elle
-a `table`, `string`, `utf8`, `math`, ainsi que `os.time`, `os.clock` et `os.date`. Celle qui prend plus d'une demi-seconde,
+Une règle ne fait que décider : elle ne peut ni lire un fichier, ni lancer un programme, ni aller sur le réseau. Elle
+dispose des modules Lua `table`, `string`, `utf8` et `math`, et de `os.time`, `os.clock` et `os.date`. Une règle qui prend plus d'une demi-seconde,
 10 millions d'étapes ou 16 Mo de mémoire est arrêtée.
 
 ## Fusionner tout seul
@@ -189,10 +189,11 @@ Pour l'arrêter sur un projet, retirez-le de la liste. La fusion elle-même est 
 Le fichier d'un projet est du code arrivé avec le projet. volee ne lui fait pas confiance et décide deux fois : avec lui, et
 sans lui.
 
-- Des deux risques, le **plus élevé** est gardé. Un projet peut demander plus d'attention, jamais moins.
+- Des deux risques, le **plus élevé** est gardé. Un projet peut relever le risque, jamais l'abaisser.
 - Il ne peut jamais laisser une fusion se faire toute seule.
 - Ses `editors` sont ignorés : un éditeur est une commande lancée sur votre machine.
-- Le reste s'applique : le modèle de la relecture, les tailles.
+- Le reste s'applique : les tailles, le modèle de la relecture et le nombre de relecteurs. **Un projet peut donc
+  désactiver sa propre relecture.** Ses changements vous arrivent alors sans l'avis d'une IA.
 
 Pour faire confiance à l'un d'eux, dites-le dans votre propre fichier :
 
@@ -208,7 +209,7 @@ s'ajouter lui-même à `auto_merge_repos`.
 ## Quand un fichier est faux
 
 volee choisit la prudence : tous les changements sont à haut risque, rien n'est fusionné tout seul et deux relecteurs au moins
-lisent. L'écran donne le fichier et la ligne. Si une seule fonction échoue, seule sa réponse est remplacée ainsi, sauf pour
-`finished`, où c'est la règle d'origine qui répond.
+lisent. L'écran donne le fichier et la ligne. Si une seule fonction échoue, cette prudence ne s'applique qu'à sa réponse. Pour
+`finished`, c'est la règle d'origine qui répond.
 
 Un nom que volee ne connaît pas est un avertissement.

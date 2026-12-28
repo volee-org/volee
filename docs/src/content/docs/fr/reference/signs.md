@@ -36,7 +36,7 @@ Pendant que volee [prépare sa copie](../guides/give-work.md#savoir-où-il-trava
 | Mot | Ce qu'il veut dire |
 | --- | --- |
 | *preparing* (en préparation) | Les paquets s'installent |
-| *needs your yes* (il faut votre accord) | Ce qui serait lancé a changé, ou n'a jamais été accepté. `↵` le montre |
+| *needs your yes* (il faut votre accord) | Les commandes que vous aviez acceptées ont changé depuis. L'agent attend votre nouvel accord. `↵` montre ce qui a changé |
 | *did not start* (n'a pas démarré) | Une commande a échoué. `↵` montre pourquoi, et ce que vous pouvez faire |
 
 ## Ce qu'un agent a lancé

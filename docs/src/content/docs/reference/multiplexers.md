@@ -4,7 +4,8 @@ description: What volee adds when you work in a terminal multiplexer, and the li
 ---
 
 A multiplexer is a program that holds several terminals in one window. **volee needs none**: in a plain
-terminal you see your agents, answer them, open them and merge.
+terminal you see your agents, answer them, open them and merge. Only an agent you started yourself in
+another window needs [one more step](agents.md#the-background) to open.
 
 In Rex, tmux, tuios or herdr, it adds one thing: `p` takes you to the agent, in its own pane. If the
 agent has no pane, volee opens a tab on it. Close that tab, and the agent goes on.

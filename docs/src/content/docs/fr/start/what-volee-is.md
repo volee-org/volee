@@ -43,7 +43,7 @@ attention qui ne suit plus.
   et un agent que vous mettez à la tête des autres peut répondre à leurs questions. Tant que vous ne
   répondez pas, volee n'autorise rien.
 - **Ce n'est pas un multiplexeur**, un programme qui partage un terminal en plusieurs panneaux. Il
-  marche dans un terminal ordinaire, et à côté de tmux et de quelques autres si vous en utilisez un.
+  marche dans un terminal ordinaire, et avec tmux ou un outil semblable, si vous en utilisez un.
 - **Ce n'est pas un service.** Vous n'avez pas de compte à ouvrir, et nous n'avons aucun serveur. De
   lui-même, il utilise un peu votre compte Claude : [ce qui sort de votre
   machine](security.md#ce-qui-sort-de-votre-machine).

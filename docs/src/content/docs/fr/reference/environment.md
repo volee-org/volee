@@ -57,7 +57,7 @@ Ne les définissez pas vous-même.
 | `REX_BLOCK`, `REX_SERVER` | Le panneau, dans Rex. `REX_BIN` nomme une autre commande Rex |
 | `TUIOS_PANE_ID`, `TUIOS_SESSION`, `TUIOS_SERVER`, `TUIOS_SOCKET` | Le panneau, dans tuios |
 | `HERDR_PANE_ID`, `HERDR_SOCKET_PATH` | Le panneau, dans herdr |
-| `COLORFGBG` | Si votre terminal est sombre, quand il ne le dit pas |
+| `COLORFGBG` | Si le fond de votre terminal est sombre, quand le terminal ne le dit pas lui-même |
 | `NO_COLOR` | Montre volee sans couleurs |
 | `FORCE_HYPERLINK` | `0` désactive les liens que vos agents affichent |
 

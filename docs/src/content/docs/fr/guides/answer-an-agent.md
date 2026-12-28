@@ -14,15 +14,15 @@ Ensuite, `ctrl+q` arrête la saisie, et un second `ctrl+q` ferme la conversation
 se perde. Vous voyez d'un coup d'œil qui attend, et quoi. Vous pouvez y répondre sans ouvrir les agents
 un par un. C'est un raccourci, pas un passage obligé.
 
-Une demande est aux deux endroits en même temps. **La première réponse compte**, et l'autre côté se
-ferme tout seul.
+Une demande est aux deux endroits en même temps. **La première réponse compte**, et la demande
+disparaît alors de l'autre endroit.
 
 ## Répondre depuis Messages
 
 1. Ouvrez Messages avec `M`. La liste est à gauche, la demande sélectionnée est à droite, en entier.
 2. Choisissez une réponse avec son chiffre. Rien n'est encore parti.
 3. Envoyez-la avec `↵`.
-4. Pendant cinq secondes, `u` la reprend.
+4. Pendant cinq secondes, `u` annule l'envoi.
 
 `n` passe à la demande suivante. Celle que vous laissez de côté reviendra. `o` ouvre la conversation de
 l'agent, pour y répondre ou pour voir ce qui a mené à sa question.
@@ -125,8 +125,8 @@ de conversation dans volee : répondez-lui dans Messages.
 
 <details><summary>Ce que vous tapez quand une demande arrive</summary>
 
-Dans Messages, une demande qui vient d'arriver ne prend aucune touche pendant un instant : une touche
-tapée pour autre chose ne risque donc pas d'y répondre. Vous ne pouvez pas non plus répondre avant que
+Dans Messages, volee ignore pendant un instant les touches tapées sur une demande qui vient d'arriver : une
+touche destinée à autre chose ne risque donc pas d'y répondre. Vous ne pouvez pas non plus répondre avant que
 la demande ait été affichée jusqu'au bout.
 
 Si une demande doit expirer pendant les cinq secondes, votre réponse part tout de suite, et l'écran vous

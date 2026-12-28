@@ -4,7 +4,8 @@ description: Ce que volee apporte quand vous travaillez dans un multiplexeur, et
 ---
 
 Un multiplexeur est un programme qui réunit plusieurs terminaux dans une seule fenêtre. **volee n'en a pas besoin** : dans
-un terminal ordinaire, vous voyez vos agents, vous leur répondez, vous les ouvrez et vous fusionnez.
+un terminal ordinaire, vous voyez vos agents, vous leur répondez, vous les ouvrez et vous fusionnez. Il y a seulement [une
+étape de plus](agents.md#larrière-plan) pour ouvrir un agent que vous avez lancé vous-même dans une autre fenêtre.
 
 Dans Rex, tmux, tuios ou herdr, volee ajoute une chose : `p` vous emmène à l'agent, dans son propre panneau. Si l'agent n'a
 pas de panneau, volee lui ouvre un onglet. Vous pouvez fermer cet onglet : l'agent continue.

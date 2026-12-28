@@ -1,6 +1,6 @@
 ---
 title: Les agents
-description: Ce qu'il faut à volee de la part de votre agent, ce qu'il écrit dans ses réglages, et quand il ne peut rien vous montrer.
+description: Ce que volee exige de votre agent, ce qu'il ajoute aux réglages de celui-ci, et les cas où il ne peut rien montrer.
 ---
 
 L'agent que volee prend en charge aujourd'hui est Claude Code.
@@ -48,8 +48,8 @@ agent lancé par volee, `,` puis `tab` change son mode : volee l'arrête, puis l
 
 ### L'arrière-plan
 
-Claude Code peut faire tourner une session sans terminal, en arrière-plan. Les agents que vous lancez depuis volee
-tournent ainsi, et volee peut les ouvrir.
+Claude Code peut faire tourner une session sans terminal, en arrière-plan. C'est ainsi que tournent les
+agents que vous lancez depuis volee, sauf dans un [multiplexeur](multiplexers.md), où ils s'ouvrent dans un onglet.
 
 Une session que vous avez ouverte vous-même dans un terminal ordinaire montre son état dans volee. Vous pouvez lui
 écrire avec `w` et lui répondre depuis Messages. Pour ouvrir aussi sa conversation, allez dans son terminal et tapez

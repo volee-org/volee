@@ -23,7 +23,8 @@ description: Five words and one drawing, enough for everything else.
 
 Your agents tell volee what happens. volee shows it to you. Your answer goes back
 by the same way. You can also open any agent from volee and talk to it, whether it
-asked something or not. For everything about the code, volee asks git, and
+asked something or not. One you started yourself in a plain terminal needs [one
+step](../reference/agents.md#the-background) first. For everything about the code, volee asks git, and
 [your code host](../reference/code-hosts.md) when it can.
 
 ## Five words

@@ -74,9 +74,9 @@ d'écrire ou la conversation d'un agent.
 - `x` change la façon de les dessiner. Essayez-la si vous voyez des carrés vides.
 - Pour arrêter tout ce qui bouge : *animations*, dans les réglages (`,`). L'image reste exacte, mais ne bouge plus.
 
-Il leur faut un terminal en vraies couleurs (*true color*), d'au moins 80 colonnes et 24 lignes. Sinon, vous
-avez les mêmes agents dans une liste, avec des mots et les mêmes touches.
+Il leur faut un terminal en vraies couleurs (*true color*), d'au moins 80 colonnes et 24 lignes. Sinon, vos
+agents s'affichent sous forme de liste écrite, et les touches restent les mêmes.
 
 ## Ensuite
 
-[Le régler à votre goût](make-it-yours.md) : les couleurs, les sons, et quand volee vous appelle.
+[Régler volee à votre goût](make-it-yours.md) : les couleurs, les sons, et quand volee vous appelle.

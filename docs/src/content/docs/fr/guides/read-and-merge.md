@@ -13,8 +13,9 @@ La ligne du haut dit `1 to read` (1 à lire). Il y a deux façons de l'ouvrir :
   son résultat vient d'abord, avec [ce qui pourrait venir
   ensuite](give-work.md#demander-la-suite) : `m` ouvre alors le travail.
 
-Un travail compte comme fini quand l'agent a fait son commit et fini son tour. Il reste là jusqu'à ce que
-vous le fusionniez ou le mettiez de côté, même quand la session de l'agent est terminée.
+Il y a quelque chose à fusionner quand l'agent a fait un commit et fini son tour. Ce travail reste là jusqu'à
+ce que vous le fusionniez ou le mettiez de côté, même quand la session de l'agent est terminée. Un résultat
+sans commit, comme la réponse à une question, est seulement à lire.
 
 <!-- PICTURE: a finished work, whole: summary, risk, review, left open, files.
      Recorded screen: act__tests__work_100x30, or the work of docs-fix in the demo. -->
@@ -42,9 +43,9 @@ que le changement est juste. Vous le jugez plus élevé ? Changez-le avec `R`.
 Tapez `r`. Une deuxième IA lit le changement, et ses remarques s'affichent sous **AI review**, au
 même endroit. Ce n'est qu'un avis : il ne bloque rien, et il peut laisser passer une erreur.
 
-Cette relecture envoie le changement à Anthropic et utilise votre quota Claude. **Elle se fait aussi toute
-seule sur chaque travail fini, tant que vous n'en avez pas décidé autrement** : au premier démarrage, ou plus
-tard avec [le réglage *automatic review*](../start/security.md#ce-qui-sort-de-votre-machine) (relecture
+Cette relecture envoie le changement à Anthropic et utilise votre quota Claude. **Tant que vous n'en avez
+pas décidé autrement, volee relit aussi chaque travail fini sans que vous le demandiez.** Vous choisissez au
+premier démarrage, ou plus tard avec [le réglage *automatic review*](../start/security.md#ce-qui-sort-de-votre-machine) (relecture
 automatique).
 
 ## Demander une correction
@@ -68,7 +69,7 @@ Ce qui se passe ensuite dépend de votre projet :
 
 | Votre projet | Ce que fait `y` | Ce qu'il faut |
 | --- | --- | --- |
-| **Chez un hébergeur de code** | Fusionne la pull request, si volee sait fusionner chez [cet hébergeur](../reference/code-hosts.md). Aujourd'hui, c'est GitHub ; ailleurs il refuse, et [vous fusionnez là-bas](../reference/code-hosts.md#chez-un-autre-hébergeur) | Une pull request ouverte qui contient ce commit |
+| **Chez un hébergeur de code** | Fusionne la pull request, si volee sait fusionner chez [cet hébergeur](../reference/code-hosts.md). Aujourd'hui, c'est GitHub ; ailleurs il refuse, et [vous fusionnez là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur) | Une pull request ouverte qui contient ce commit |
 | **Sur votre machine seulement** | Fait un commit de fusion dans votre dossier principal | Que ce dossier soit sur la branche de base, et que tous les changements des fichiers suivis par git soient dans un commit |
 
 volee ne montre pas l'état des [vérifications de votre hébergeur de code](../reference/code-hosts.md) :
@@ -88,7 +89,7 @@ Il dit pourquoi et ne change rien. Les raisons les plus fréquentes :
 | --- | --- |
 | La branche a bougé depuis que vous l'avez lue | L'agent a fait un nouveau commit : lisez-le, puis tapez `m` |
 | Aucune pull request ouverte ne contient son dernier commit | Demandez à l'agent de pousser ce commit |
-| Pas de « known GitHub host » (hébergeur GitHub connu) | Votre projet est chez un autre hébergeur de code : [fusionnez-le là-bas](../reference/code-hosts.md#chez-un-autre-hébergeur) |
+| Pas de « known GitHub host » (hébergeur GitHub connu) | Votre projet est chez un autre hébergeur de code : [fusionnez-le là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur) |
 | Une action de la mission n'a pas démarré | Tapez `+` sur la mission, puis `s` pour la lancer, ou retirez-la avec `volee mission drop` : une mission se fusionne une seule fois, en entier |
 | C'est une version | C'est sa publication qui la fusionne : `V` [sur la mission](run-a-mission.md#préparer-une-version) |
 | Un conflit | Demandez à l'agent d'amener la branche de base dans la sienne et de régler le conflit |

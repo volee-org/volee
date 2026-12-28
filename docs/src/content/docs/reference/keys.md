@@ -3,13 +3,14 @@ title: Keys
 description: Every key of volee, screen by screen.
 ---
 
-You need four keys to start. The others are here when you look for them, and `?` shows those of the
+You need five keys to start. The others are here when you look for them, and `?` shows those of the
 screen you are on.
 
 | Key | What it does |
 | --- | --- |
 | `↵` | Opens an agent, to read it. There, `i` writes to it |
 | `M` | Opens Messages, where you answer the agents that wait for you |
+| `m`, then `y` | Merges the work of the selected agent. `m` first shows what would be merged |
 | `L` | Puts a session you started yourself under a lead or in a mission |
 | `space` | Opens the menu: everything that creates, closes or ends |
 
@@ -45,7 +46,7 @@ does not answer it.
 | `Z` | [Ignores a whole project](#ignoring-a-project). `P` shows those you ignore |
 | `P` | Lists your projects: there, `Z` ignores one and `z` brings it back |
 | `u` | Takes back your last answer, for 5 seconds |
-| `d` `r` `f` `m` | [Finished work](#finished-work): the changes, a review, a fix, the merge |
+| `d` `r` `f` `m` | [Finished work](#finished-work): the changes, a review, a fix, the merge (`m`, then `y`) |
 | `e` `E` | Opens the folder of the agent in your editor |
 | `space` | [The menu](#menu) |
 | `,` | [The settings](#settings) |
@@ -150,7 +151,7 @@ They send nothing: `↵` does.
 | `↑` `↓`, or `k` `j` | Moves |
 | `g` `G` | The first, the last |
 | `ctrl+d` `ctrl+u` | Moves faster |
-| `↵` | Unfolds a step. On a message, opens the whole conversation |
+| `↵` | Unfolds an action. On a message, opens the whole conversation |
 | `i` | Writes to the one who wrote the message |
 | `←` `→`, or `h` `l` | In a conversation: writes to the other one |
 | `/` | Shows one mission, one agent, or what did not arrive |
@@ -298,7 +299,7 @@ The window of `A`.
 | `↑` `↓`, or `k` `j` | Moves |
 | `g` `G` | The first, the last |
 | `↵` | Resumes this one |
-| `a`, then `y` | Resumes all those that volee is sure you did not end |
+| `a`, then `y` | Resumes them all, except those you may have ended yourself |
 | `x` | Takes it off the list |
 | `esc`, or `q` | Closes |
 
@@ -310,7 +311,7 @@ The window of `A`.
 | `g` `G` | Its beginning, its end |
 | `y` | Agrees, once all of it was on the screen |
 | `i` | Adds the scripts that packages run when they are installed, or takes them away |
-| `e` | Writes the commands yourself |
+| `e` | Lets you write the commands yourself |
 | `1` to `9` | Copies this file, or not |
 | `tab` `shift+tab`, then `space` | The same, for the files after the ninth |
 | `N` | Never prepares this project |
@@ -407,7 +408,7 @@ the agent or the message of the moment.
 | `D` | Tries volee on invented agents |
 | `c` | Looks at your machine again |
 | `o` | On the choices: shows the whole file |
-| `m` | Chooses your projects yourself, without an AI |
+| `m` | Lets you choose your projects yourself, without an AI |
 | `Z` | On a project: ignores it |
 | `←` `→` | On a session: its role |
 | `tab` | On a session: what it works for |

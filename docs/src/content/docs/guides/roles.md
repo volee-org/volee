@@ -14,7 +14,8 @@ Find your situation:
 | One thing to do, and you follow it yourself | [One agent](#one-task-just-talk-to-an-agent), with no role |
 | Several things to do, which have nothing to do with each other | [One worker for each](#work-you-hand-out-a-worker) |
 | One long job, one step after the other | [One worker](#work-you-hand-out-a-worker) |
-| Several goals, for days, that you no longer want to follow one by one | [A lead](#you-no-longer-want-to-follow-it-all-a-lead) |
+| You spend your time telling your agents what to do next | [A lead](#you-no-longer-want-to-follow-it-all-a-lead) |
+| Several goals, for days | [A lead](#you-no-longer-want-to-follow-it-all-a-lead) |
 | One goal, whose parts can move forward at the same time | [A coordinator](#one-big-goal-a-coordinator) |
 
 <!-- PICTURE: roles, the only drawing of the page. Four small drawings side by side, in the
@@ -34,7 +35,8 @@ tasks, you start one worker for each. With a lead, you talk to it only, and it s
 With one big goal, a coordinator splits it between workers, inside one mission." -->
 
 You can start with nothing and take a role later. Whatever the role, you can open any agent and talk
-to it.
+to it. One you started yourself in a plain terminal needs [one
+step](../reference/agents.md#the-background) first.
 
 Four things to know before you choose:
 
@@ -103,6 +105,11 @@ next. A **lead** does that for you. You talk to it, and only to it if you like.
 **Take it when** you have several goals at once, and they last for days. For three small tasks to do
 today, three workers are enough. One lead is enough for all your projects.
 
+**It is not the answer when** you follow a single agent from step to step: take [one
+worker](#work-you-hand-out-a-worker), and write all the steps at once. Nor when your agents stop to ask for
+permissions: a lead cannot give them. For that, choose [what your agents may do without
+asking](../reference/agents.md#permission-modes).
+
 **How to start it.** `space`, `a`, `l`. [Work with a lead](work-with-a-lead.md)
 
 **Your agents are already at work?** Select one, press `L` (`shift` and `l`), choose its place under the
@@ -114,7 +121,7 @@ them finishes, and wakes it if it rests. For a big goal, it starts a coordinator
 **What it does not do.** volee refuses to take a **permission** from it, which is the answer to an agent
 that asks to run a command: you answer. volee also refuses to let it answer a question for you, unless
 you [turn that on](work-with-a-lead.md#let-it-answer-questions-for-you), and to merge for it when the
-last tests failed. It is told not to write code.
+last tests failed. That last limit is for the lead only: you can still merge. It is told not to write code.
 
 It is also told to merge or close only when you ask, but **volee does not check that you did**.
 
@@ -137,7 +144,9 @@ agents can write them at the same time. Somebody has to settle that, and see it 
 That is the **coordinator**: the agent in charge of one mission.
 
 **Take it when** it is *one* goal, and its parts can move forward together, in one project or
-several. If each part has to wait for the one before, take one worker.
+several. **In a single project, start with one worker**: it can do the page, then the route. Take a
+coordinator when two agents would gain time side by side, or when the goal covers several projects, since
+a worker works in one only.
 
 **How to start it.** `space`, `a`, `m`, then tick the projects. If you have a lead, tell the lead
 instead. [Run a mission](run-a-mission.md)

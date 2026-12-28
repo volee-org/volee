@@ -66,8 +66,8 @@ without `/`, such as `Cargo.lock`, is found anywhere. A `/` at the end means all
 
 | Name | Default | What it is |
 | --- | --- | --- |
-| `model` | `"haiku"` | The model of a reviewer |
-| `reviewers` | `1` | How many. `0` for none |
+| `model` | `"haiku"` | The model that reviews finished work, by itself or when you press `r` |
+| `reviewers` | `1` | How many. `0`: no review |
 | `high_reviewers` | `2` | How many when the risk is high |
 
 ### Editors
@@ -189,10 +189,11 @@ To stop it for a project, take it off the list. The merge itself is [the one you
 A project's file is code that came with the project. volee does not trust it, and decides twice: with
 it and without it.
 
-- Of the two risks, the **higher** is kept. A project can ask for more care, never for less.
+- Of the two risks, the **higher** is kept. A project can raise the risk, never lower it.
 - It can never let a merge happen by itself.
 - Its `editors` are ignored: an editor is a command run on your machine.
-- The rest applies: the model of the review, the sizes.
+- The rest applies: the sizes, the model of the review and the number of reviewers. **A project can so
+  turn off its own review.** Its changes then reach you without the opinion of an AI.
 
 To trust one, say it in your own file:
 

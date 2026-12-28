@@ -13,8 +13,9 @@ The top line says `1 to read`. Two ways in:
   its result comes first, with [what could come next](give-work.md#give-the-next-step): `m` then
   opens the work.
 
-Work counts as finished when the agent has committed and finished its turn. It stays there until you
-merge it or put it away, even once the session of the agent is over.
+There is something to merge once the agent has committed and finished its turn. That work stays there until
+you merge it or put it away, even once the session of the agent is over. A result with no commit, such as an
+answer to your question, is there to read only.
 
 <!-- PICTURE: a finished work, whole: summary, risk, review, left open, files.
      Recorded screen: act__tests__work_100x30, or the work of docs-fix in the demo. -->
@@ -64,7 +65,7 @@ What happens then depends on your project:
 
 | Your project | What `y` does | What it needs |
 | --- | --- | --- |
-| **On a code host** | Merges the pull request, if volee can merge on [that host](../reference/code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](../reference/code-hosts.md#hosted-elsewhere) | An open pull request that holds this commit |
+| **On a code host** | Merges the pull request, if volee can merge on [that host](../reference/code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](../reference/code-hosts.md#on-gitlab-or-another-host) | An open pull request that holds this commit |
 | **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, and no file that git follows has a change to commit |
 
 volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
@@ -83,7 +84,7 @@ It says why, and has changed nothing. The usual reasons:
 | --- | --- |
 | The branch moved since you read it | The agent committed again: read it, then `m` |
 | No open pull request at its tip | The last commit is not pushed: ask the agent for it |
-| No "known GitHub host" | Your project is on another code host: [merge it there](../reference/code-hosts.md#hosted-elsewhere) |
+| No "known GitHub host" | Your project is on another code host: [merge it there](../reference/code-hosts.md#on-gitlab-or-another-host) |
 | An action of the mission did not start | `+` on the mission, then `s` starts it, or `volee mission drop` takes it off: a mission is merged once, whole |
 | This is a version | Its release merges it: `V` [on the mission](run-a-mission.md#prepare-a-version) |
 | A conflict | Ask the agent to bring the base branch into its own, and to settle it |

@@ -14,13 +14,15 @@ Trouvez votre situation :
 | Une seule tâche, que vous suivez vous-même | [Un agent](#une-seule-tâche--parlez-à-un-agent), sans rôle |
 | Plusieurs tâches sans rapport entre elles | [Un worker pour chacune](#un-travail-que-vous-confiez--un-worker) |
 | Un long travail, étape par étape | [Un seul worker](#un-travail-que-vous-confiez--un-worker) |
-| Plusieurs objectifs, sur plusieurs jours, que vous ne voulez plus suivre un par un | [Un lead](#vous-ne-voulez-plus-tout-suivre--un-lead) |
+| Vous passez votre temps à relancer vos agents | [Un lead](#vous-ne-voulez-plus-tout-suivre--un-lead) |
+| Plusieurs objectifs, sur plusieurs jours | [Un lead](#vous-ne-voulez-plus-tout-suivre--un-lead) |
 | Un gros objectif, dont les parties peuvent avancer en même temps | [Un coordinateur](#un-gros-objectif--un-coordinateur) |
 
 <!-- PICTURE: roles, the only drawing of the page: the same as on the English page, in French. -->
 
 Vous pouvez commencer sans rôle et en prendre un plus tard. Dans tous les cas, vous pouvez ouvrir
-n'importe quel agent et lui parler.
+n'importe quel agent et lui parler. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut
+d'abord [une petite manipulation](../reference/agents.md#larrière-plan).
 
 Quatre choses à savoir avant de choisir :
 
@@ -28,7 +30,7 @@ Quatre choses à savoir avant de choisir :
   agents au travail l'épuisent plus vite qu'un seul.
 - **Fusionner**, c'est faire entrer un travail fini dans la branche principale de votre projet. Tant
   que vous n'avez pas fusionné, cette branche ne change pas.
-- **« volee le lui refuse »** veut dire que l'agent peut toujours demander : volee ne le fera pas. Si
+- **« volee le lui refuse »** veut dire que l'agent a beau le demander, volee ne le fait pas. Si
   l'un de vos réglages peut le permettre, cette page le dit.
 - **« C'est sa consigne »** veut dire que l'agent a lu cette instruction. volee ne vérifie pas qu'il la
   suit.
@@ -91,6 +93,11 @@ ensuite. Un **lead** s'en charge pour vous. Vous pouvez ne parler qu'à lui.
 **À choisir quand** vous avez plusieurs objectifs à la fois, et pour plusieurs jours. Pour trois petites
 tâches à faire aujourd'hui, trois workers suffisent. Un seul lead suffit pour tous vos projets.
 
+**Ce n'est pas la solution quand** vous relancez un seul agent d'étape en étape : prenez [un
+worker](#un-travail-que-vous-confiez--un-worker) et écrivez-lui toutes les étapes d'un coup. Ni quand vos agents
+s'interrompent pour demander des autorisations : un lead ne peut pas les donner. Choisissez plutôt [ce que vos
+agents peuvent faire sans demander](../reference/agents.md#les-modes-dautorisation).
+
 **Pour le lancer.** `espace`, `a`, `l`. [Travailler avec un lead](work-with-a-lead.md)
 
 **Vos agents travaillent déjà ?** Sélectionnez-en un, tapez `L` (`maj` et `l`), choisissez sa place
@@ -101,8 +108,9 @@ fini, et le réveille s'il est au repos. Pour un gros objectif, il lance de lui-
 
 **Ce qu'il ne fait pas.** Il ne peut pas **autoriser** un agent à lancer une commande : c'est vous qui
 répondez. Il ne peut pas non plus répondre à une question à votre place, sauf si vous
-[l'avez permis](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Et si les derniers tests ont
-échoué, volee refuse de fusionner. Il n'écrit pas de code : c'est sa consigne.
+[l'avez permis](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Et quand les derniers
+tests ont échoué, volee lui refuse la fusion. Cette dernière limite ne vaut que pour le lead : vous, vous pouvez
+quand même fusionner. Il n'écrit pas de code : c'est sa consigne.
 
 Une autre consigne lui dit de ne fusionner et de ne clore une mission que si vous le demandez, mais
 **volee ne vérifie pas que vous l'avez demandé**.
@@ -122,13 +130,15 @@ lancés. Vous lui parlez dans sa conversation, et c'est là qu'il vous rend comp
 
 Certains objectifs sont trop gros pour un seul agent. « Les clients peuvent demander un remboursement »
 demande une page dans le site et une route dans l'API. Une fois l'adresse de la route et sa réponse
-fixées, deux agents peuvent écrire les deux côtés en même temps. Il faut quelqu'un pour en décider et
-mener le tout à terme.
+fixées, deux agents peuvent écrire les deux côtés en même temps. Il faut quelqu'un pour fixer ces deux
+points et mener le tout à terme.
 
 C'est le **coordinateur** : l'agent responsable d'une mission.
 
 **À choisir quand** vous avez *un seul* objectif, dont les parties peuvent avancer ensemble, dans un
-projet ou dans plusieurs. Si chaque partie doit attendre la précédente, prenez un seul worker.
+projet ou dans plusieurs. **Dans un seul projet, commencez par un worker** : il peut faire la page, puis la
+route. Prenez un coordinateur quand deux agents côte à côte feraient gagner du temps, ou quand l'objectif
+touche plusieurs projets, car un worker ne travaille que dans un seul.
 
 **Pour le lancer.** `espace`, `a`, `m`, puis cochez les projets. Si vous avez un lead, demandez-le-lui
 plutôt. [Mener une mission](run-a-mission.md)
@@ -160,7 +170,7 @@ Les trois étapes sont les mêmes, quel que soit l'agent qui a fait le travail :
    copies dont le travail est fusionné sont supprimées. [Ranger](tidy-up.md#clore-une-mission)
 
 Si vous avez un lead, demandez-lui les deux dernières : « fusionne les remboursements, puis clos la
-mission ». Le lead lui-même reste là pour vos objectifs suivants. Pour y mettre fin, sélectionnez-le,
+mission ». Le lead lui-même reste là pour vos objectifs suivants. Pour l'arrêter, sélectionnez-le,
 puis tapez `espace`, `a`, `k`, et `y`.
 
 ## Lead ou coordinateur ?
@@ -170,7 +180,7 @@ Les deux distribuent le travail. La différence tient à leur périmètre :
 | Point comparé | Lead | Coordinateur |
 | --- | --- | --- |
 | S'occupe de | Tout ce que vous demandez, pendant des jours | Un seul objectif |
-| S'arrête | Quand vous y mettez fin | Avec sa mission |
+| Prend fin | Quand vous l'arrêtez | Avec sa mission |
 | Combien | Un seul suffit | Un par gros objectif |
 | Rend compte à | Vous | Le lead qui l'a lancé, ou vous |
 

@@ -23,7 +23,8 @@ description: Cinq mots et un dessin, qui suffisent pour tout le reste.
 
 Vos agents disent à volee ce qui se passe, et volee vous le montre. Votre réponse repart par le même
 chemin. Vous pouvez aussi ouvrir n'importe quel agent depuis volee et lui parler, même s'il n'a rien
-demandé. Pour tout ce qui touche au code, volee interroge git, et
+demandé. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut d'abord [une petite
+manipulation](../reference/agents.md#larrière-plan). Pour tout ce qui touche au code, volee interroge git, et
 [votre hébergeur de code](../reference/code-hosts.md) quand il le peut.
 
 ## Cinq mots
@@ -77,9 +78,9 @@ Et si vous étiez parti déjeuner à l'étape 2 ? Rien n'a été décidé : l'ag
 **Observer sans prendre la main.** Vos agents ne dépendent pas de volee. Fermez-le, arrêtez-le,
 supprimez-le : ils continuent.
 
-**Prouver avant de supprimer.** Avant de ranger la copie du projet d'un agent, volee vérifie qu'aucun
-travail ne serait perdu : ce qui n'est pas encore dans un commit, et les fichiers que git ignore et
-qu'aucune compilation ne refait. S'il y en a, il garde la copie et dit pourquoi.
+**Prouver avant de supprimer.** Avant de supprimer la copie où travaillait un agent, volee cherche ce
+qui serait perdu : les changements sans commit, et les fichiers ignorés par git qu'une compilation ne
+referait pas. S'il en trouve, il garde la copie et dit pourquoi.
 
 *Pour vérifier : pendant qu'un agent travaille, lancez `volee daemon stop`. L'agent continue dans son
 propre terminal.*

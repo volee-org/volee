@@ -73,7 +73,7 @@ Le travail reste. La prochaine compilation sera seulement plus longue.
 
 ## Arrêter un agent
 
-Sélectionnez-le, tapez `espace`, `a`, `k`, puis `y`. volee demande à son programme de quitter. Si l'agent était
+Sélectionnez-le, tapez `espace`, `a`, `k`, puis `y`. volee demande à son programme de se fermer. Si l'agent était
 en train de faire quelque chose, c'est interrompu.
 
 Sa copie et sa branche restent, même ce qui n'est pas dans un commit. Il y a une exception : un agent qui a
@@ -96,8 +96,10 @@ Un agent que vous avez arrêté vous-même avec `espace`, `a`, `k` n'est pas dan
 
 <details><summary>Retrouver une branche que volee a supprimée</summary>
 
-Quand vous demandez de clore une mission, volee ne supprime une branche que s'il l'a créée et que son travail est
-fusionné. Le Journal garde la commande qui la recrée :
+volee ne supprime que des branches qu'il a créées, sur votre machine, et dans trois cas seulement : sa mission est
+close et son travail est fusionné ; son agent a tout livré dans la branche de la mission ; ou son agent n'a jamais
+démarré, et personne ne s'est donc servi de la branche. Pour un travail fusionné, le Journal garde la commande qui
+recrée la branche :
 
 ```sh
 git branch <name> <commit>
@@ -124,4 +126,4 @@ volee mission close <name> --remove <copy>
 
 Tout ce que volee s'engage à ne pas supprimer est dans [Est-ce sans
 danger ?](../start/security.md#ce-quil-ne-fait-jamais-et-les-exceptions). Pour choisir ses couleurs et ses sons,
-[réglez-le à votre goût](make-it-yours.md).
+[réglez volee à votre goût](make-it-yours.md).

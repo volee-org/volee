@@ -37,13 +37,14 @@ In a separate copy of your project, on its own branch: `mission/` and the name o
 Your files do not move, and you can go on working.
 
 The copy starts from what is **committed** on your base branch, or from the online one when it
-has commits yours lacks. It brings none of these:
+has commits yours lacks. The rest does not come by itself:
 
 - **Changes you have not committed.** Commit them first if the agent needs them.
 - **The packages of the project.** `W` (`shift` and `w`) lists the copies, and `p` there lets volee install them in each new
   copy. It shows the exact commands and runs them only once you have agreed.
-- **Files that git ignores**, such as `.env.local`. The same window offers them, one by one.
-  [What an agent can then read](../start/security.md#what-it-reads-and-writes).
+- **Files that git ignores**, such as `.env.local`. The same window offers them, one by one. **One
+  exception: those that your project lists in a file named `.worktreeinclude` are copied without a
+  question.** [What an agent can then read](../start/security.md#what-it-reads-and-writes).
 
 ## Talk to it when you like
 

@@ -6,10 +6,11 @@ description: Every setting of volee, its default, and the ways to change it.
 Everything works with no setting at all. When you want to change something, there are three ways:
 
 - **in volee**: press `,`. It has the settings that people change most, and each change counts immediately;
-- **from a terminal**: `volee config set` changes the same ones;
-- **in a file**, `~/.config/volee/config.lua`. It has all of them, and wins over the two others.
+- **from a terminal**: `volee config set` changes the same ones, all but one;
+- **in a file**, `~/.config/volee/config.lua`. It has more of them, and wins over the two others.
 
-volee never writes in `config.lua`. A setting written there can no longer be changed in volee, which
+volee creates `config.lua` when there is none, during the first start or with `volee config init`. It
+never changes a file that exists. A setting written there can no longer be changed in volee, which
 says so on its line.
 
 ## An example
@@ -43,8 +44,8 @@ With `,`, or with `volee config set <name> <value>`.
 
 | Name | What it is | Default |
 | --- | --- | --- |
-| `lead.answers` | [The lead answers for you](../guides/work-with-a-lead.md#let-it-answer-questions-for-you). In the window or `config.lua` only | off |
-| `review.auto` | Finished work is reviewed by itself | on |
+| `lead.answers` | [The lead answers for you](../guides/work-with-a-lead.md#let-it-answer-questions-for-you). Not with `volee config set` | off |
+| `review.auto` | Automatic review: an AI reviews each finished work, without your asking. `on` or `off` | on, unless you chose otherwise at the first start |
 | `reports` | An agent that finishes wakes the one above it (`wake`), waits for its next turn (`wait`), or says nothing (`none`) | `wake` |
 | `sound.enabled` | Sounds | on |
 | `sound.volume` | The volume, from 0 to 100 | 70 |
@@ -54,11 +55,17 @@ With `,`, or with `volee config set <name> <value>`.
 | `sound.finished` | The sound of finished work, or `none` | `none` |
 | `notifications` | A system notification when you are not looking at volee (`unseen`), when no volee is open (`closed`), or `none` | `unseen` |
 | `sound.remind_after` | After how many minutes it calls you again. `0` for never | 30 |
-| `sound.quiet_hours` | Hours without a sound, such as `22:00-08:00` | none |
+| `sound.quiet_hours` | Hours without a sound or a notification, such as `22:00-08:00` | none |
 | `theme` | [The colors](themes.md) | `auto` |
 | `animations` | What moves on the screen | on |
 | `birds_after` | After how many minutes [the birds](../guides/birds.md) come: 1, 5, 10, 30 or `never` | 5 |
 | `birds.feathers` | `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
+
+To turn the automatic review off, for example:
+
+```sh
+volee config set review.auto off
+```
 
 `volee config ls` prints them, with where each value comes from. No agent can change them: volee looks
 at who calls.
@@ -118,12 +125,12 @@ The review is the one of Claude Code, `/code-review`. It only reads, and uses yo
 
 | Name | Default | What it is |
 | --- | --- | --- |
-| `enabled` | `true` | `false`: finished work is never reviewed |
-| `auto` | `true` | `false`: only when you press `r` |
+| `auto` | `true` | Automatic review. `false`: work is reviewed only when you press `r` |
+| `enabled` | `true` | `false`: no review at all, not even with `r` |
 | `timeout` | `300` | Seconds a review may take |
 | `concurrency` | `1` | How many run at the same time |
 
-The model and the number of reviewers are in the [rules](rules.md).
+The model and the number of reviewers are in the [rules](rules.md#review).
 
 ### lead
 
@@ -146,10 +153,11 @@ Permissions stay yours: volee refuses them from any agent.
 | Name | Default | What it is |
 | --- | --- | --- |
 | `command` | `"claude"` | The program, if volee does not find it |
-| `best` | `"opus"` | The model for code, a review, an analysis |
-| `light` | `"haiku"` | The model for tidying and preparing |
+| `best` | `"opus"` | The model of an agent you start to write code, to review or to analyze |
+| `light` | `"haiku"` | The model of an agent you start to tidy or to prepare |
 
-volee chooses between the two [when you name none](commands.md#the-model-volee-chooses).
+volee chooses between the two [when you name none](commands.md#the-model-volee-chooses). The review of
+finished work has [a model of its own](rules.md#review).
 
 ### descriptions
 
@@ -254,7 +262,7 @@ How your agent reaches volee.
 | Name | Default | What it is |
 | --- | --- | --- |
 | `port` | `47835` | The port on your machine, never open to the network. If it is taken, volee finds another one |
-| `permission_timeout` | `3600` | Seconds a permission waits in volee. Then only the terminal of the agent asks it. A question waits for a day |
+| `permission_timeout` | `3600` | Seconds a permission waits in volee. Then only the terminal of the agent asks it. A question of Claude Code waits for a day. One asked through [MCP](mcp.md) waits until you answer |
 
 After a change, run `volee agents setup` again.
 
@@ -270,7 +278,7 @@ After a change, run `volee agents setup` again.
 
 | File, in `~/.config/volee` | What it holds | Who writes it |
 | --- | --- | --- |
-| `config.lua` | Your settings | You, or the first start when there is none |
+| `config.lua` | Your settings | You. volee creates it when there is none |
 | `rules.lua` | Your [rules](rules.md) | You |
 | `settings.json` | What you chose with `,` | volee |
 | `tui.json` | The theme and the birds | volee |

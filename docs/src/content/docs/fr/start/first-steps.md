@@ -17,7 +17,7 @@ description: Installer volee, répondre à un agent, lui confier un travail et f
   Si git demande qui vous êtes, lancez les deux lignes qu'il affiche, avec votre nom et votre adresse,
   puis relancez la dernière ligne ci-dessus.
 
-Il ne faut ni compte volee, ni clé, ni outil comme tmux.
+Vous n'avez besoin ni d'un compte volee, ni d'une clé, ni d'un outil comme tmux.
 
 ## Installer volee
 
@@ -89,7 +89,7 @@ où vous êtes.
 
 ## Lire l'écran
 
-- **La ligne du haut** nomme les agents qui vous attendent et dit depuis quand. S'il n'y a personne,
+- **La ligne du haut** nomme les agents qui vous attendent et dit depuis quand. Si elle ne nomme personne,
   aucun agent n'est bloqué.
 - **À gauche**, vos agents, chacun avec son état.
 - **Au milieu**, l'arbre : qui travaille pour qui. `v` passe de l'arbre à une liste, et inversement.
@@ -101,7 +101,7 @@ continue, un `✓` vert a fini. [Tous les autres](../reference/signs.md).
 
 **Vous parlez à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
 conversation de celui qui est sélectionné. Vous la lisez, et rien de ce que vous tapez
-ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour arrêter. Un second `ctrl+q` ferme
+ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour cesser d'écrire. Un second `ctrl+q` ferme
 la conversation. Le bord du bas de la fenêtre donne ses touches, et la dernière ligne de l'écran
 dit en toutes lettres qui reçoit ce que vous tapez : volee, ou l'agent.
 
@@ -127,7 +127,7 @@ Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites ou
    exacte.
 3. `1` choisit *Allow, this time only* (autoriser cette fois seulement), `2` choisit *Deny*
    (refuser). Rien ne part encore.
-4. `↵` envoie. Pendant cinq secondes, `u` reprend votre réponse.
+4. `↵` envoie. Pendant cinq secondes, `u` annule l'envoi.
 
 **Vous verrez** la demande quitter Messages, puis l'agent reprendre. Dans le deuxième terminal, il dit que
 le fichier est là. Ce n'était qu'un essai, supprimez-le : `rm ~/practice/try.txt`.
@@ -157,7 +157,7 @@ rôles](../guides/roles.md).
 
 ## Lire un travail, puis le fusionner
 
-Fusionner, c'est faire entrer son travail dans votre branche principale. **Ici, rien n'est fusionné tant
+Fusionner, c'est faire entrer le travail de l'agent dans votre branche principale. **Ici, rien n'est fusionné tant
 que vous n'avez pas tapé `m`, puis `y`.** (Une [règle ou un lead](security.md#qui-peut-dire-oui) peuvent
 aussi fusionner, une fois que vous les avez mis en place.) Dans Messages, le premier choix s'appelle
 *Merge it* (le fusionner), mais il ne fait qu'ouvrir le travail.
@@ -181,7 +181,7 @@ a besoin de `gh`, la commande de GitHub, connectée à votre compte.
 3. Tapez `m`, puis `y`.
 
 **Votre projet est chez un autre hébergeur de code**, comme GitLab ? [Vous fusionnez
-là-bas](../reference/code-hosts.md#chez-un-autre-hébergeur).
+là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 
 **Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination, et `✓ merged` à côté de
 l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche. Et vos

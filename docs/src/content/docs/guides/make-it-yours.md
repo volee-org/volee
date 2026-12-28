@@ -66,7 +66,7 @@ These lines change more than the look, under **who decides**:
 | Line | At first | What it does |
 | --- | --- | --- |
 | *the lead answers for me* | off | [Its yes then counts as yours](work-with-a-lead.md#let-it-answer-questions-for-you) |
-| *automatic review* | on | A second AI reads each finished work, on your quota. Off, you ask with `r` |
+| *automatic review* | off if you left it unticked at the first start, on if you skipped that screen | A second AI reads each finished work, on your quota. Off, you ask with `r` |
 | *reports* | wake | A lead is woken when an agent under it finishes, fails or asks. On *wait*, it learns it at its next turn; on *none*, volee does not tell it |
 
 **No agent can change them through volee.** An agent that can run any command could still edit

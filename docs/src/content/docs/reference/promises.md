@@ -8,9 +8,15 @@ limits, for when you want to know exactly.
 
 ## Preparing a project
 
-volee shows you the exact commands. Until you agree, they do not run, and the agent starts without
-them. If one of the files it knows to change what they do is modified, such as the list of packages,
-it asks again. That list cannot be complete: agree only for a project you trust.
+volee shows you the exact commands, and runs none before you agree. What the agent does meanwhile
+depends on what you said before:
+
+- you never agreed: the agent starts without the preparation;
+- you agreed, and something changed since: the agent does not start. It waits for your new yes, or for
+  you to start it without.
+
+volee sees a change in the commands, and in the files it knows to change what they do, such as the
+list of packages. It cannot know them all: agree only for a project you trust.
 
 ## Changing an agent's settings
 
@@ -23,14 +29,16 @@ you.
 
 ## Removing a copy
 
-A program still in it keeps it too, and so does a folder volee cannot read, or another repository
+Beyond the cases in [Tidy up](../guides/tidy-up.md#when-a-copy-stays), a program still in a copy keeps
+it, and so does a folder volee cannot read, or another repository
 inside. For a few folders that only a tool writes, such as `__pycache__`, the name is enough. Work
 that is not merged can be set aside: the copy goes, the branch stays.
 
 ## Deleting a branch
 
 When you close a mission, volee deletes a branch it made if its work is in the base, and writes down
-the command that brings it back. It also takes back a branch it had just made, if the agent never
+the command that brings it back. When an agent of a mission is ended, its own branch goes too, if its work
+is in the branch of the mission. And volee takes back a branch it had just made, if the agent never
 started.
 
 ## Stopping an agent
@@ -49,7 +57,8 @@ its agents.
 ## A project's own rules
 
 Unless you say that you trust that project, they can raise a risk, never lower it, and never allow a
-merge. They can still skip the AI review, or decide what counts as finished work.
+merge. Two things stay in their hands: they can turn the AI review off for that project, and decide
+what counts as finished work.
 
 ## Inside a mission
 

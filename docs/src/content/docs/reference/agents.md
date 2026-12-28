@@ -51,7 +51,7 @@ conversation.
 ### The background
 
 Claude Code can keep a session running with no terminal. What you start from volee runs
-that way, and opens inside volee.
+that way, except in a [multiplexer](multiplexers.md), where it opens in a tab.
 
 A session you opened yourself in a plain terminal shows its state in volee. You can write to
 it with `w`, and answer it from Messages. To open its conversation there too, press `←` at its empty prompt: Claude Code moves

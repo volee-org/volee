@@ -6,7 +6,7 @@ description: What volee does with your project wherever it is hosted, and what i
 Your agents, their questions, your messages and your missions work the same everywhere. Only what
 follows depends on the host:
 
-| What you do | On GitHub | Hosted elsewhere | Only on your machine |
+| What you do | On GitHub | On GitLab or another host | Only on your machine |
 | --- | --- | --- | --- |
 | Read the work | Yes | Yes | Yes |
 | Merge from volee | Yes, through `gh` | **No**: you merge it there | Yes |
@@ -44,7 +44,7 @@ project](settings.md), or else the first one that GitHub allows there. The main 
 machine does not move: `git pull` when you want it.
 
 **Without `gh`**, volee refuses to merge. Merge on the site, then do as for a project [hosted
-elsewhere](#hosted-elsewhere).
+elsewhere](#on-gitlab-or-another-host).
 
 **GitHub Enterprise.** volee does not look at the name of the host, it asks `gh`. So it is made to
 work once `gh` is signed in there: `gh auth login --hostname <your host>`. We have not tried it.
@@ -64,9 +64,9 @@ Then nothing goes in without them.
 volee asks GitHub if the pull request is merged. It is enough, squashed or not: there is nothing to
 fetch.
 
-## Hosted elsewhere
+## On GitLab or another host
 
-GitLab, Bitbucket, Codeberg, a server of your own.
+GitLab, Bitbucket, Codeberg, a server of your own: volee treats them all the same way.
 
 ### Read the work
 

@@ -40,20 +40,21 @@ L'agent travaille dans une copie séparée de votre projet, sur sa propre branch
 de la mission. Vos fichiers ne bougent pas, et vous pouvez continuer à travailler.
 
 La copie part de ce qui est **dans un commit** sur votre branche de base, ou de la version en ligne de
-cette branche si elle a des commits que la vôtre n'a pas. Elle ne contient pas :
+cette branche si elle a des commits que la vôtre n'a pas. Le reste n'y arrive pas tout seul :
 
 - **Vos changements sans commit.** Si l'agent en a besoin, faites d'abord un commit.
 - **Les paquets du projet.** `W` (`maj` et `w`) liste les copies. Là, `p` permet à volee d'installer les
   paquets dans chaque nouvelle copie. Il montre les commandes exactes et ne les lance qu'avec votre
   accord.
-- **Les fichiers que git ignore**, comme `.env.local`. La même fenêtre les propose, un par un.
-  [Ce qu'un agent peut alors lire](../start/security.md#ce-quil-lit-et-ce-quil-écrit).
+- **Les fichiers que git ignore**, comme `.env.local`. La même fenêtre les propose, un par un. **Il y a une
+  exception : ceux que votre projet liste dans un fichier nommé `.worktreeinclude` sont copiés sans que volee
+  vous le demande.** [Ce qu'un agent peut alors lire](../start/security.md#ce-quil-lit-et-ce-quil-écrit).
 
 ## Lui parler quand vous voulez
 
 **Vous n'avez pas à attendre qu'il vous demande quelque chose.** `↵` ouvre sa conversation, et rien de
-ce que vous tapez ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour arrêter. Un second `ctrl+q`
-ferme la conversation.
+ce que vous tapez ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour cesser d'écrire. Un second
+`ctrl+q` ferme la conversation.
 
 `w` écrit à l'agent sélectionné sans l'ouvrir. Voici ce que devient votre message :
 
@@ -89,7 +90,7 @@ mode d'autorisation. volee attend que l'agent soit au repos, l'arrête, puis le 
 conversation. La fenêtre dit d'abord ce que vous perdriez : du texte tapé et pas envoyé, un serveur que
 l'agent a laissé tourner et qui serait arrêté.
 
-Claude Code peut ensuite montrer l'agent deux fois dans `claude agents`, l'ancienne session étant arrêtée.
+Claude Code peut ensuite montrer l'agent deux fois dans `claude agents` : la session en cours et l'ancienne, arrêtée.
 **Ne supprimez pas l'ancienne** : les deux partagent un même dossier, qui pourrait partir avec elle.
 
 ## Quand le travail est trop gros pour un seul agent

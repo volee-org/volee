@@ -35,7 +35,7 @@ While volee [prepares its copy](../guides/give-work.md#know-where-it-works), an 
 | Word | What it means |
 | --- | --- |
 | *preparing* | The packages are being installed |
-| *needs your yes* | What would run has changed, or was never agreed to. `↵` shows it |
+| *needs your yes* | What you had agreed to run has changed since. The agent waits for your new yes. `↵` shows what changed |
 | *did not start* | A command failed. `↵` shows why, and what you can do |
 
 ## What an agent launched

@@ -68,14 +68,14 @@ même sans le déplacer, vous pouvez lui écrire depuis volee, avec `w`.
 Le message dit pourquoi, et [Lire un travail et le
 fusionner](read-and-merge.md#quand-volee-refuse-de-fusionner) dit quoi faire. Le plus souvent, aucune pull request n'est
 ouverte, ou le projet est chez un [hébergeur de code où volee ne sait pas
-fusionner](../reference/code-hosts.md#chez-un-autre-hébergeur).
+fusionner](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 
 ## Une copie ne peut pas être supprimée
 
 `W` (`maj` et `w`) dit ce qui la retient. [Ce que vous pouvez faire](tidy-up.md#quand-une-copie-reste) dans chaque cas.
 
-Vous avez fusionné son travail chez votre [hébergeur de code](../reference/code-hosts.md#chez-un-autre-hébergeur) ? Lancez
-`git fetch` dans le projet : c'est ainsi que volee apprend la fusion.
+Vous avez fusionné son travail chez votre [hébergeur de code](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur) ? Lancez
+`git fetch` dans le projet : c'est ainsi que volee apprend qu'il est fusionné.
 
 ## Il n'y a pas de son
 
@@ -112,7 +112,7 @@ tail ~/.local/state/volee/daemon/logs/daemon.log
 | --- | --- |
 | *the database schema is version …, newer than …* (la base de données vient d'une version plus récente) | Une version plus récente de volee a déjà tourné sur cette machine. [Installez la dernière](../start/installation.md) |
 | *cannot listen for hooks on 127.0.0.1:…* (impossible d'écouter à cette adresse) | Un autre programme utilise le port que vous avez choisi. Changez `hooks.port` dans `config.lua` |
-| *another volee daemon is already running* (un autre daemon tourne déjà) | Le précédent n'a pas tout à fait fini. `volee daemon stop` l'attend, deux minutes au plus |
+| *another volee daemon is already running* (un autre daemon tourne déjà) | Le précédent n'est pas encore arrêté. `volee daemon stop` attend qu'il le soit, deux minutes au plus |
 
 <details><summary>volee me prend pour un agent</summary>
 

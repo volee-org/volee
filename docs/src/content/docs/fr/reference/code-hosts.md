@@ -6,14 +6,14 @@ description: Ce que volee fait selon l'endroit où votre projet est hébergé, e
 Vos agents, leurs questions, vos messages et vos missions marchent partout de la même façon. Seul ce qui suit dépend de
 l'hébergeur, le site qui garde votre code en ligne :
 
-| Ce que vous faites | Sur GitHub | Chez un autre hébergeur | Seulement sur votre machine |
+| Ce que vous faites | Sur GitHub | Sur GitLab ou un autre hébergeur | Seulement sur votre machine |
 | --- | --- | --- | --- |
 | Lire le travail | Oui | Oui | Oui |
 | Fusionner depuis volee | Oui, avec `gh` | **Non** : vous fusionnez là-bas | Oui |
 | État des vérifications | Pas montré | Pas montré | Il n'y en a pas |
 | Ranger | Oui | Oui, après un `git fetch` | Oui |
 
-**Comment volee le sait.** Il lit l'adresse du dépôt distant nommé `origin`, et d'aucun autre.
+**Comment volee le sait.** Il lit uniquement l'adresse du dépôt distant `origin`.
 
 | `origin` | Pour volee, le projet est |
 | --- | --- |
@@ -43,7 +43,7 @@ projet](settings.md), ou sinon avec la première que GitHub y permet. Votre bran
 machine, ne bouge pas : lancez `git pull` quand vous voulez la mettre à jour.
 
 **Sans `gh`**, volee refuse de fusionner. Fusionnez sur le site, puis faites comme pour un projet [chez un autre
-hébergeur](#chez-un-autre-hébergeur).
+hébergeur](#sur-gitlab-ou-un-autre-hébergeur).
 
 **GitHub Enterprise.** volee ne regarde pas le nom de l'hébergeur, il interroge `gh`. La fusion devrait donc marcher une
 fois `gh` connecté là-bas : `gh auth login --hostname <votre hébergeur>`. Nous ne l'avons pas essayé.
@@ -63,9 +63,9 @@ Rien ne pourra alors y entrer sans elles.
 volee demande à GitHub si la pull request est fusionnée. Cela suffit, même si ses commits ont été réunis en un seul :
 vous n'avez rien à récupérer.
 
-## Chez un autre hébergeur
+## Sur GitLab ou un autre hébergeur
 
-GitLab, Bitbucket, Codeberg, un serveur à vous.
+GitLab, Bitbucket, Codeberg ou un serveur à vous : volee les traite tous de la même façon.
 
 ### Lire le travail
 
@@ -108,8 +108,8 @@ C'est comme partout.
 
 ### Fusionner
 
-`y` fait un commit de fusion dans votre dossier principal. Ce dossier doit être sur la branche de base, et
-tous vos changements dans un commit. Aucune pull request n'est nécessaire.
+`y` fait un commit de fusion dans votre dossier principal. Ce dossier doit être sur la branche de base et ne
+contenir aucun changement hors d'un commit. Aucune pull request n'est nécessaire.
 
 volee ne pousse rien. Si votre `origin` est un dossier ou un petit serveur, poussez quand vous voulez.
 

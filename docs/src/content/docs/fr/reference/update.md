@@ -76,4 +76,4 @@ d'actions.
 
 ## Enlever volee
 
-La marche à suivre pour enlever [tout ce que volee a écrit](../start/security.md#tout-enlever).
+Suivez ces étapes pour enlever [tout ce que volee a écrit](../start/security.md#tout-enlever).

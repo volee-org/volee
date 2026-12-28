@@ -94,8 +94,9 @@ An agent you ended yourself with `space`, `a`, `k` is not in the list.
 
 <details><summary>Get back a branch that volee deleted</summary>
 
-When you close a mission, volee deletes a branch only if it made it, and its work is merged. The
-Journal keeps the command that brings it back:
+volee deletes only branches it made, on your machine, and only in three cases: its mission is closed and its
+work is merged; its agent delivered everything to the branch of the mission; or its agent never started, so
+nobody used it. For work that was merged, the Journal keeps the command that brings the branch back:
 
 ```sh
 git branch <name> <commit>

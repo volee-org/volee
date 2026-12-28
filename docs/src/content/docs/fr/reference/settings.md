@@ -5,12 +5,14 @@ description: Tous les réglages de volee, leur valeur de départ et les façons 
 
 Tout marche sans aucun réglage. Pour changer quelque chose, il y a trois façons :
 
-- **dans volee** : tapez `,`. Vous y trouvez les réglages que l'on change le plus, et chaque changement compte tout de
-  suite ;
-- **depuis un terminal** : `volee config set` change les mêmes ;
-- **dans un fichier**, `~/.config/volee/config.lua`. Il les contient tous et l'emporte sur les deux autres.
+- **dans volee** : tapez `,`. Vous y trouvez les réglages que l'on change le plus, et chaque changement
+  s'applique aussitôt ;
+- **depuis un terminal** : `volee config set` change les mêmes réglages, sauf un ;
+- **dans un fichier**, `~/.config/volee/config.lua`. Il en propose davantage et l'emporte sur les deux autres.
 
-volee n'écrit jamais dans `config.lua`. Un réglage écrit là ne peut plus être changé dans volee, qui le dit sur sa ligne.
+volee crée `config.lua` quand il n'y en a pas, pendant le premier démarrage ou avec `volee config init`. Il ne modifie
+jamais un fichier qui existe. Un réglage écrit dans ce fichier ne peut plus être changé dans volee, qui le dit sur sa
+ligne.
 
 ## Un exemple
 
@@ -43,9 +45,9 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 
 | Nom | Ce que c'est | Au départ |
 | --- | --- | --- |
-| `lead.answers` | [Le lead répond pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Dans la fenêtre ou `config.lua` seulement | désactivé |
-| `review.auto` | Un travail fini est relu sans que vous le demandiez | activé |
-| `reports` | Quand un agent finit, celui qui le dirige est réveillé (`wake`), l'apprend à son prochain tour (`wait`) ou n'en sait rien (`none`) | `wake` |
+| `lead.answers` | [Le lead répond pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Pas avec `volee config set` | désactivé |
+| `review.auto` | La relecture automatique : une IA relit chaque travail fini, sans que vous le demandiez. `on` (activée) ou `off` (éteinte) | activée, sauf si vous avez choisi le contraire au premier démarrage |
+| `reports` | Quand un agent finit, l'agent qui le dirige est réveillé (`wake`), l'apprend à son prochain tour (`wait`) ou n'en sait rien (`none`) | `wake` |
 | `sound.enabled` | Les sons | activé |
 | `sound.volume` | Le volume, de 0 à 100 | 70 |
 | `sound.question` | Le son d'une question, ou `none` | un son |
@@ -53,15 +55,21 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | `sound.opinion` | Le son d'une demande d'avis, ou `none` | `none` |
 | `sound.finished` | Le son d'un travail fini, ou `none` | `none` |
 | `notifications` | Une notification du système quand vous ne regardez pas volee (`unseen`), quand aucun volee n'est ouvert (`closed`), ou `none` | `unseen` |
-| `sound.remind_after` | Au bout de combien de minutes il vous rappelle. `0` pour jamais | 30 |
-| `sound.quiet_hours` | Des heures sans aucun son, comme `22:00-08:00` | aucune |
+| `sound.remind_after` | Le nombre de minutes avant que volee vous rappelle ce qui attend. `0` pour jamais | 30 |
+| `sound.quiet_hours` | Des heures sans son ni notification, comme `22:00-08:00` | aucune |
 | `theme` | [Les couleurs](themes.md) | `auto` |
 | `animations` | Ce qui bouge à l'écran | activé |
 | `birds_after` | Au bout de combien de minutes viennent [les oiseaux](../guides/birds.md) : 1, 5, 10, 30 ou `never` | 5 |
 | `birds.feathers` | `swallow` (hirondelle), `pompon` ou `nightingale` (rossignol). Pas dans `config.lua` | `swallow` |
 
-`volee config ls` les affiche et dit d'où vient chaque valeur. Aucun agent ne peut les changer : volee regarde qui
-l'appelle.
+Par exemple, pour éteindre la relecture automatique :
+
+```sh
+volee config set review.auto off
+```
+
+`volee config ls` affiche ces réglages et dit d'où vient chaque valeur. Aucun agent ne peut les changer : volee regarde
+qui l'appelle.
 
 :::caution
 Un agent qui peut lancer n'importe quelle commande sur votre machine peut quand même modifier `config.lua`, comme tous vos
@@ -93,10 +101,10 @@ nom et des réglages. Les projets ajoutés avec `volee repos add` n'ont besoin d
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `path` | obligatoire | Son dossier. `~` marche |
+| `path` | obligatoire | Le dossier du projet. `~` est accepté |
 | `base` | volee la trouve | La branche à laquelle le travail est comparé et dans laquelle il est fusionné |
 | `merge` | la première que permet votre hébergeur de code | Comment une pull request est fusionnée : `"merge"`, `"squash"` ou `"rebase"` |
-| `versions` | volee le trouve | Si une correction va dans la [prochaine version](../guides/run-a-mission.md#préparer-une-version). Au départ, oui quand la dernière étiquette ressemble à `v1.2.3` |
+| `versions` | volee le devine | `true` si une correction va dans la [prochaine version](../guides/run-a-mission.md#préparer-une-version). Au départ, oui quand la dernière étiquette ressemble à `v1.2.3` |
 
 #### La branche de base
 
@@ -118,12 +126,12 @@ La relecture est celle de Claude Code, `/code-review`. Elle ne fait que lire et 
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `enabled` | `true` | `false` : un travail fini n'est jamais relu |
-| `auto` | `true` | `false` : seulement quand vous tapez `r` |
+| `auto` | `true` | La relecture automatique. `false` : un travail n'est relu que quand vous tapez `r` |
+| `enabled` | `true` | `false` : aucune relecture, même avec `r` |
 | `timeout` | `300` | Le temps que peut prendre une relecture, en secondes |
-| `concurrency` | `1` | Combien peuvent tourner en même temps |
+| `concurrency` | `1` | Le nombre de relectures en même temps |
 
-Le modèle et le nombre de relecteurs sont dans les [règles](rules.md).
+Le modèle et le nombre de relecteurs sont dans les [règles](rules.md#review).
 
 ### lead
 
@@ -138,18 +146,19 @@ toujours vous qui répondez aux demandes d'autorisation : volee n'accepte cette 
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `enabled` | `true` | Quand un agent finit, échoue ou demande quelque chose, celui qui le dirige l'apprend |
-| `wake` | `true` | `false` : il l'apprend à son prochain tour, sans être réveillé |
+| `enabled` | `true` | Quand un agent finit, échoue ou demande quelque chose, l'agent qui le dirige l'apprend |
+| `wake` | `true` | `false` : l'agent qui dirige l'apprend à son prochain tour, sans être réveillé |
 
 ### claude
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `command` | `"claude"` | Le programme, si volee ne le trouve pas |
-| `best` | `"opus"` | Le modèle pour du code, une relecture, une analyse |
-| `light` | `"haiku"` | Le modèle pour ranger et préparer |
+| `command` | `"claude"` | Où est le programme `claude`, si volee ne le trouve pas |
+| `best` | `"opus"` | Le modèle d'un agent que vous lancez pour écrire du code, relire ou analyser |
+| `light` | `"haiku"` | Le modèle d'un agent que vous lancez pour ranger ou préparer |
 
-volee choisit entre les deux [quand vous n'en nommez pas](commands.md#le-modèle-que-volee-choisit).
+volee choisit entre les deux [quand vous n'en nommez pas](commands.md#le-modèle-que-volee-choisit). La relecture d'un
+travail fini a [son propre modèle](rules.md#review).
 
 ### descriptions
 
@@ -157,11 +166,11 @@ Chaque agent a une ligne qui dit à quoi il sert. Un petit modèle l'écrit une 
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `enabled` | `true` | `false` : pas de ligne |
-| `model` | `true` | `false` : la première phrase de la tâche, sans appeler de modèle |
-| `language` | la vôtre | La langue, en toutes lettres et en anglais : `"french"` |
-| `model_name` | `"haiku"` | Le modèle |
-| `timeout` | `90` | Le temps qu'il peut prendre, en secondes |
+| `enabled` | `true` | `false` : les agents n'ont pas cette ligne |
+| `model` | `true` | `false` : la ligne est la première phrase de la tâche, et aucun modèle n'est appelé |
+| `language` | la vôtre | La langue de la ligne, en toutes lettres et en anglais : `"french"` |
+| `model_name` | `"haiku"` | Le modèle qui écrit la ligne |
+| `timeout` | `90` | Le temps que ce modèle peut prendre, en secondes |
 
 ### sound
 
@@ -174,7 +183,7 @@ Chaque agent a une ligne qui dit à quoi il sert. Un petit modèle l'écrit une 
 | `permission` | désactivé | Une demande d'autorisation |
 | `opinion` | désactivé | Un agent aimerait votre avis, mais continue. Sonne une fois, sans rappel |
 | `finished` | désactivé | Un travail fini et pas fusionné |
-| `remind_after` | `30` | Au bout de combien de minutes il sonne de nouveau, une seule fois, pour ce qui attend encore. `0` pour jamais |
+| `remind_after` | `30` | Le nombre de minutes avant que volee sonne de nouveau, une seule fois, pour ce qui attend encore. `0` pour jamais |
 | `quiet_hours` | aucune | `"22:00-08:00"` : ni son ni notification. À la fin, un seul son pour tout ce qui attend |
 | `notify_unfocused` | `true` | La notification vient aussi quand volee est ouvert et que vous regardez ailleurs |
 | `player` | celui du système | Une commande qui joue le son : elle reçoit le fichier et le volume. `"none"` ne joue rien |
@@ -202,10 +211,10 @@ Ce qu'ouvrent `e` et `E`. S'il y en a plusieurs, volee demande lequel. S'il n'y 
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `name` | obligatoire | Le nom sous lequel vous le choisissez |
+| `name` | obligatoire | Le nom sous lequel vous choisissez l'éditeur |
 | `where` | `"pane"` | `"pane"` pour un programme du terminal, `"app"` pour un programme qui a sa propre fenêtre |
-| `open` | obligatoire | Ouvre un fichier : `{file}` et `{line}` sont remplis |
-| `open_dir` | d'après `open` | Ouvre un dossier : `{dir}` est rempli |
+| `open` | obligatoire | La commande qui ouvre un fichier. volee remplace `{file}` et `{line}` |
+| `open_dir` | d'après `open` | La commande qui ouvre un dossier. volee remplace `{dir}` |
 
 ```lua
 editors = {
@@ -235,13 +244,13 @@ Une touche, c'est `ctrl` ou `alt` avec une autre, comme `"alt+n"`.
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `warn_below` | `20` | volee vous prévient quand il reste moins de gigaoctets que cela. `0` pour jamais |
+| `warn_below` | `20` | L'espace libre, en gigaoctets, sous lequel volee vous prévient. `0` pour jamais |
 
 ### history
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `days` | `14` | Combien de jours volee garde le détail de ce que vos agents lui ont envoyé. `0` pour toujours |
+| `days` | `14` | Le nombre de jours pendant lesquels volee garde le détail de ce que vos agents lui ont envoyé. `0` pour toujours |
 
 Ce que vous avez décidé est gardé, quel que soit son âge : le Journal, les missions, les questions et leurs réponses. Le
 texte des anciennes commandes et des messages entre agents s'efface.
@@ -253,7 +262,7 @@ Par où votre agent joint volee.
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
 | `port` | `47835` | Le port sur votre machine, jamais ouvert au réseau. S'il est pris, volee en trouve un autre |
-| `permission_timeout` | `3600` | Combien de secondes une demande d'autorisation attend dans volee. Ensuite, seul le terminal de l'agent la pose. Une question attend un jour |
+| `permission_timeout` | `3600` | Combien de secondes une demande d'autorisation attend dans volee. Ensuite, elle n'apparaît plus que dans le terminal de l'agent. Une question de Claude Code attend un jour. Une question posée par [MCP](mcp.md) attend votre réponse |
 
 Après un changement, relancez `volee agents setup`.
 
@@ -261,22 +270,22 @@ Après un changement, relancez `volee agents setup`.
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `poll_interval` | `5` | Combien de secondes entre deux coups d'œil à la liste de vos sessions. 1 au moins |
+| `poll_interval` | `5` | Le nombre de secondes entre deux lectures de la liste de vos sessions. 1 au moins |
 
-`messages` et `git`, deux parties d'anciennes versions, sont lues et ne font rien.
+`messages` et `git`, deux parties d'anciennes versions, sont acceptées, mais sans effet.
 
 ## Les fichiers
 
 | Fichier, dans `~/.config/volee` | Ce qu'il contient | Qui l'écrit |
 | --- | --- | --- |
-| `config.lua` | Vos réglages | Vous, ou le premier démarrage quand il n'y en a pas |
+| `config.lua` | Vos réglages | Vous. volee le crée s'il n'existe pas |
 | `rules.lua` | Vos [règles](rules.md) | Vous |
 | `settings.json` | Ce que vous avez choisi avec `,` | volee |
 | `tui.json` | Le thème et les oiseaux | volee |
 | `sound.json` | Les sons | volee |
 | `repos.json` | Les projets que vous avez ajoutés | volee |
 
-`background`, dans `tui.json`, est ce que change `b` dans la fenêtre des thèmes : `"terminal"` ou `"theme"`.
+Dans la fenêtre des thèmes, `b` change `background`, dans `tui.json` : `"terminal"` ou `"theme"`.
 
 Si volee ne peut pas lire un de ses fichiers, il le dit, le laisse tel quel et choisit la prudence : aucun son, pas de
 relecture automatique (sauf s'il se souvient que vous l'avez choisie), et le lead ne répond pas pour vous.

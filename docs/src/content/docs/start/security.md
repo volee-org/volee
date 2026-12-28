@@ -10,7 +10,7 @@ This page is about volee with Claude Code.
 
 | Your question | The answer |
 | --- | --- |
-| Can it allow a command without me? | **No.** Silence is never a yes, and volee refuses an agent that tries |
+| Can it allow a command without me? | **No.** Silence is never a yes, and when an agent tries to answer for you, volee refuses |
 | Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, if the automatic review is on, **and it is on if you left the first start before choosing**. Never to us: volee has no server |
 | Can it merge without me? | **Not by itself, unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It does not wait for the checks of your [code host](../reference/code-hosts.md): before you turn it on, make them required there, for the branch you merge into |
 | Can an agent merge? | **Yes, a lead**: an agent you put in charge of others, for their work only. It is told to do so only when you ask, and volee cannot check that you did |
@@ -34,7 +34,7 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | --- | --- | --- |
 | **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
 | **To Anthropic:** the changes of a finished work, for a review by a second AI | When you ask. By itself if you ticked it the first time, **or if you skipped that question**: it is on until you choose | *automatic review*, in the settings |
-| **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent under it ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
+| **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent it is in charge of ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
 | **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept help the first time | Say no: you do the same by hand |
 | **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](../reference/code-hosts.md), it never merges |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission, a goal and its agents, prepares a version | No setting |
@@ -73,10 +73,14 @@ have it open.
 | `~/.local/state/volee/daemon` | Its memory. **It holds your prompts and your agents' commands, not encrypted**. Only your user can open it |
 | `.claude/worktrees`, in your projects | The copies agents work in, each with its branch |
 
-**Your local secrets can end up in an agent's copy.** It receives files that git
-ignores: those your project lists in `.worktreeinclude`, without a question, and
-those you tick, such as `.env.local`. The agent can read them. volee refuses the ones
-whose **name** says production, key or certificate; it does not look inside.
+**Your local secrets can end up in an agent's copy**, where the agent can read them. Files that git
+ignores come into it in two ways:
+
+- **you tick them**, one by one, such as `.env.local`;
+- **your project lists them** in a file named `.worktreeinclude`. Those are copied without a question:
+  look at that file before you start an agent in a project you do not know.
+
+volee refuses the ones whose **name** says production, key or certificate. It does not look inside.
 
 Its detailed memory is erased after 14 days. [What it keeps, and for how
 long](../reference/promises.md#what-it-keeps-and-for-how-long)
@@ -118,13 +122,15 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
   Files that git ignores do too, unless you accept to lose them, or a build makes them
   again: volee looks for the file that shows it, such as `Cargo.toml` beside `target`.
   **What you put yourself in such a folder goes with it**, so keep nothing of yours there.
-- **It never deletes a branch on your code host.** On your machine it deletes its own: once the
-  work is proven to be in the base, the branch you merge into, or when nobody used it.
-- **It never cuts an agent by force.** It asks the agent to quit, and only when you say so, but for
-  four cases where it does not ask you: a copy that Claude Code started by mistake; an agent whose work
-  is delivered, when the one above it says so; one whose model or effort its lead changes, which comes
-  back on the same conversation; and a mission that a lead closes, with its agents and the programs
-  they left.
+- **It never deletes a branch on your code host.** On your machine it deletes only
+  branches it made, in three cases: their work is proven to be in the branch you merge into; an agent's
+  work is proven to be in the branch of its mission; or nobody used them.
+- **It never cuts an agent by force.** It asks the agent to quit, when you say so. In four cases it does
+  so without asking you:
+  - Claude Code started a copy of a session by mistake: volee stops the copy;
+  - the work of an agent is delivered, and the agent in charge of it says so;
+  - a lead changes the model or the effort of an agent, which comes back on the same conversation;
+  - a lead closes a mission: its agents stop, with the programs they left.
 
 [Each promise in detail](../reference/promises.md)
 
@@ -133,9 +139,9 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
 volee looks at which program is asking. In doubt, it does not take it for you.
 
 - **You alone** allow a command, change what an agent may do, and give an opinion.
-- **A lead**, for the agents under it, may merge, close a mission, and change a model or an effort. It
-  never allows a command. It may answer their questions only if you turned that on. Its yes then counts
-  as yours, even to publish.
+- **A lead** may merge the work of the agents under it, and change their model or their effort. It may
+  close a mission under it, or one with no running lead above it. It never allows a command. It may answer
+  the questions of its agents only if you turned that on: its yes then counts as yours, even to publish.
 - **Any agent** can start another one.
 
 You need no lead. The whole table: [Work with a

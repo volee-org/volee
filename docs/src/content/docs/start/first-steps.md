@@ -170,7 +170,7 @@ command, signed in.
 3. `m`, then `y`.
 
 **Is it on another code host**, such as GitLab? [You merge it
-there](../reference/code-hosts.md#hosted-elsewhere).
+there](../reference/code-hosts.md#on-gitlab-or-another-host).
 
 **You will see** `Merged`, with the name of the branch it went into, and `✓ merged` beside the agent.
 volee merges exactly what you read, and merging deletes no branch. Your own files:

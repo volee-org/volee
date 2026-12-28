@@ -49,7 +49,8 @@ that runs in the background, starts it if it is not there.
 volee launch worker shop-api cart-total "Leave refunded lines out of the total, with a test"
 ```
 
-The agent opens in a new tab of your multiplexer if you use one, and in the background otherwise.
+From a [multiplexer](multiplexers.md), the agent opens in a new tab. From a plain terminal, it runs in
+the background, and volee can open it.
 volee refuses a name that is already taken, and offers a free one.
 
 | Option | For | What it does |
@@ -73,7 +74,7 @@ says why:
 | Write code, or volee is not sure | best | `medium`, or `high` if it says that it is hard or risky |
 | Look at something | best | `medium` |
 | Review before a release | best | `high` |
-| Analyze in depth, in so many words | best | `max` |
+| Analyze in depth, if the task says those words | best | `max` |
 | Prepare, tidy, do something mechanical | light | `low` |
 
 *Best* and *light* are `opus` and `haiku`, unless [you say otherwise](settings.md#claude).
@@ -90,7 +91,7 @@ says why:
 | `volee mission move <name> <number>` | Puts one last, or before another |
 | `volee mission rename <name> <new name>` | Gives it another name to show. Its branch keeps the first one |
 | `volee mission version <name> <x.y.z>` | Changes the version it prepares, or makes it prepare one |
-| `volee mission close <name>` | [Closes it](../guides/tidy-up.md#close-a-mission) |
+| `volee mission close <name>` | Closes the mission and [tidies what it leaves](../guides/tidy-up.md#close-a-mission) |
 | `volee fix <repository> "<what is wrong>"` | Adds a fix to the [next version](../guides/run-a-mission.md#prepare-a-version) of a project |
 
 | Option | For | What it does |
@@ -146,7 +147,7 @@ answer in your place, unless it is a lead you [allowed to](../guides/work-with-a
 | `--lead-answers <who>` | `tune` | `yes`, `no`, or `general` to follow the setting for all. Yours only |
 | `--yes` | `tune`, `resume --all` | Does not ask: agrees to end what runs with the agent, or to resume them all |
 | `--cancel` | `tune` | Lets go of a change that waits |
-| `--all` | `resume` | Resumes all those that volee is sure you did not end |
+| `--all` | `resume` | Resumes them all, except those you may have ended yourself |
 | `--json` | `tune`, `resume` | Prints JSON |
 | `--lead <lead>` | `link … worker`, `link … mission` | The lead it works for |
 | `--mission <name>` | `link … worker` | The mission it works for |
@@ -175,7 +176,7 @@ for `volee release`.
 | --- | --- |
 | `volee demo` | The real screen, on invented agents. Writes nothing, costs nothing |
 | `volee setup` | Finds your projects with the help of an AI, or without. Writes only what you agree to |
-| `volee doctor` | Says what is missing, and what puts it right. Writes nothing |
+| `volee doctor` | Says what is missing, and what puts it right. Writes nothing, except with `--remove` |
 | `volee agents setup` | Adds volee's lines to [your agent's settings](agents.md#what-volee-writes-in-its-settings) |
 | `volee agents status` | Says if they are there |
 | `volee agents remove` | Takes them out, and nothing else |
@@ -216,7 +217,7 @@ for `volee release`.
 | Option | For | What it does |
 | --- | --- | --- |
 | `--repo <folder>` | `volee config init` | Writes a file that lists this project. Repeat it for another |
-| `--no-auto-review` | `volee config init` | Writes a file that turns the automatic review off |
+| `--no-auto-review` | `volee config init` | Writes a file that turns the automatic review off. Without a file: `volee config set review.auto off` |
 
 The names are in [Settings](settings.md). An agent is refused.
 
@@ -267,7 +268,7 @@ volee tells an agent about these when it starts it. You do not need them.
 | `volee waits "<why>"` | It cannot go on without your word, and has no other way to ask |
 | `volee feedback "<text>"` | Shows you something, asks what you think, and goes on |
 | `volee deliver` | Brings the work of a worker into the branch of its mission |
-| `volee propose <command>` | Types a command in a pane beside it, and does not run it: you press Enter |
+| `volee propose <command>` | Types a command in [a pane or a window near it](multiplexers.md#what-each-one-can-do), and does not run it: you press Enter |
 | `volee mcp --join <name>` | Serves the [MCP tools](mcp.md) to another AI |
 
 | Option | For | What it does |
