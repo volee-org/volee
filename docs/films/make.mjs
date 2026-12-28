@@ -149,10 +149,10 @@ async function make(browser, name) {
   const work = mkdtempSync(join(realpathSync(tmpdir()), "volee-film-"));
   try {
     const tab = await browser.newPage({ viewport: size });
-    await tab.setContent(`${page(THEME, screen, STYLE)}<div id="film"><div id="screen"></div><div id="veil"></div><div id="keys"></div></div>`);
+    await tab.setContent(`${page(THEME, screen, STYLE)}<div id="film"><div id="screen"><div id="cells"></div></div><div id="veil"></div><div id="keys"></div></div>`);
     const show = async ({ rows, keys, veil = 0 }) => tab.evaluate(async ([cells, caps, dark]) => {
       document.querySelector("#veil").style.opacity = dark;
-      document.querySelector("#screen").innerHTML = cells;
+      document.querySelector("#cells").innerHTML = cells;
       document.querySelector("#keys").replaceChildren(...caps.map(({ sign, lit }) => Object.assign(document.createElement("kbd"), { textContent: sign, className: lit ? "lit" : "" })));
       await document.fonts.ready;
     }, [draw(rows, THEME), keys.slice(-7), veil]);

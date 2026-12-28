@@ -28,7 +28,7 @@ export async function openTerminal({ columns, rows, theme, command, env = {} }) 
   };
   mkdirSync(own.VOLEE_CONFIG_DIR, { recursive: true });
   writeFileSync(join(own.VOLEE_CONFIG_DIR, "tui.json"), JSON.stringify({ theme: THEMES[theme].theme, background: "theme" }));
-  const tmux = async (...args) => (await run("tmux", ["-S", join(home, "tmux"), "-f", "/dev/null", ...args], { env: own, encoding: "utf8" })).stdout;
+  const tmux = async (...args) => (await run("tmux", ["-S", join(home, "tmux"), "-f", "/dev/null", ...args], { env: { ...own, PATH: process.env.PATH }, encoding: "utf8" })).stdout;
   const size = ["-x", `${columns}`, "-y", `${rows}`];
   const close = async () => {
     try { await tmux("kill-server"); } catch { /* It is gone already. */ }
@@ -37,7 +37,8 @@ export async function openTerminal({ columns, rows, theme, command, env = {} }) 
   try {
     await tmux("new-session", "-d", ...size, "sleep 600", ";", "set", "-g", "status", "off", ";", "set", "-sg", "escape-time", "0");
     await tmux("resize-window", ...size);
-    await tmux("respawn-pane", "-k", "--", ...command);
+    // It has the PATH of its own world, and is not told that it is in tmux.
+    await tmux("respawn-pane", "-k", "--", "/usr/bin/env", "-u", "TMUX", "-u", "TMUX_PANE", `PATH=${own.PATH}`, ...command);
   } catch (error) { await close(); throw error; }
   const once = () => tmux("display-message", "-p", "#{cursor_flag} #{cursor_x} #{cursor_y}", ";", "capture-pane", "-epN");
   return {
@@ -98,32 +99,36 @@ export const pictureSize = (columns, rows) => ({ width: (columns + 2) * CELL.wid
 
 const escape = (text) => text.replace(/[&<]/g, (one) => `&#${one.charCodeAt(0)};`);
 
-/** The cells as HTML, one box for each. */
-export function draw(rows, theme) {
+/** The cells as HTML, one box for each, from the corner of the box they are put in. */
+export function draw(rows, theme, size = CELL) {
   const { ground, ink } = THEMES[theme];
   return rows.flatMap((row, y) => row.map((cell, x) => {
     const [front, back] = cell.swapped ? [cell.ground ?? ground, cell.ink ?? ink] : [cell.ink ?? ink, cell.ground];
     if (cell.letter === " " && !back && !cell.under) return "";
+    // Half a cell is a pixel of the birds: its edge is on a pixel of the picture.
+    const half = { "▀": "bottom", "▄": "top" }[cell.letter], middle = Math.round(size.height / 2);
     const lines = [cell.under && "underline", cell.struck && "line-through"].filter(Boolean).join(" ");
     const style = [
-      `left:${(x + 1) * CELL.width}px;top:${y * CELL.height + Math.floor(CELL.height / 2)}px;color:${front}`,
-      back && `background:${back}`, cell.bold && "font-weight:700", cell.faint && "opacity:.6", cell.italic && "font-style:italic",
+      `left:${x * size.width}px;top:${y * size.height}px;color:${front}`,
+      half ? `background:linear-gradient(to ${half},${front} ${half === "bottom" ? middle : size.height - middle}px,${back ?? "transparent"} 0)` : back && `background:${back}`,
+      cell.bold && "font-weight:700", cell.faint && "opacity:.6", cell.italic && "font-style:italic",
       lines && `text-decoration:${lines}`,
       // The lines of a frame touch from one cell to the next, as in a terminal.
       /[│┃║]/.test(cell.letter) && "text-shadow:0 1px,0 -1px",
     ].filter(Boolean).join(";");
-    return `<i style="${style}">${escape(cell.letter)}</i>`;
+    return `<i style="${style}">${half ? "" : escape(cell.letter)}</i>`;
   })).join("");
 }
 
-/** The page the cells are drawn in. */
-export function page(theme, { width, height }, more = "") {
+/** The page the cells are drawn in. `margin` is around them. */
+export function page(theme, { width, height, cell = CELL, margin = [Math.floor(CELL.height / 2), CELL.width] }, more = "") {
   const font = (name) => readFileSync(join(fonts, name)).toString("base64");
   return `<!doctype html><meta charset="utf-8"><style>
     @font-face { font-family: Mono; src: url(data:font/woff2;base64,${font("jetbrains-mono.woff2")}); font-weight: 100 800; }
     @font-face { font-family: Signs; src: url(data:font/woff2;base64,${font("jetbrains-mono-signs.woff2")}); font-weight: 100 800; }
     body { margin: 0; }
-    #screen { position: relative; width: ${width}px; height: ${height}px; background: ${THEMES[theme].ground}; font: ${CELL.width / 0.6}px/${CELL.height}px Mono, Signs, Menlo, monospace; font-variant-ligatures: none; }
-    i { position: absolute; width: ${CELL.width}px; height: ${CELL.height}px; font-style: normal; white-space: pre; }
+    #screen { box-sizing: border-box; width: ${width}px; height: ${height}px; padding: ${margin.map((one) => `${one}px`).join(" ")}; overflow: hidden; background: ${THEMES[theme].ground}; font: ${cell.width / 0.6}px/${cell.height}px Mono, Signs, Menlo, monospace; font-variant-ligatures: none; }
+    #cells { position: relative; }
+    i { position: absolute; width: ${cell.width}px; height: ${cell.height}px; font-style: normal; white-space: pre; }
   ${more}</style>`;
 }

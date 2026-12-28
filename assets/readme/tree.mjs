@@ -48,7 +48,7 @@ try {
     const cells = await capture(theme), words = wordsOf(cells), size = pictureSize(columns, rows);
     if (!/DEMO · invented agents/.test(words) || !/╭─ lead ·/.test(words)) throw new Error(`this is not the tree of the demo:\n${words}`);
     const tab = await browser.newPage({ viewport: size });
-    await tab.setContent(`${page(theme, size)}<div id="screen">${draw(cells, theme)}</div>`);
+    await tab.setContent(`${page(theme, size)}<div id="screen"><div id="cells">${draw(cells, theme)}</div></div>`);
     await tab.evaluate(async () => { await document.fonts.ready; });
     await tab.locator("#screen").screenshot({ path: join(values.out ?? fileURLToPath(new URL(".", import.meta.url)), `tree-${theme}.png`) });
     await tab.close();

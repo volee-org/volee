@@ -51,3 +51,25 @@ which are. The last picture stays a second at least.
 | `{ still: true }` | The still picture is this one. Without it, the end |
 
 volee drops a key that comes too soon after a window opens: wait for what it shows, with `see`.
+
+## The birds
+
+The pictures of `guides/birds` are in `docs/public/birds`, and have a command of their own:
+
+```sh
+node docs/films/birds.mjs --volee <binary>            # all of them
+node docs/films/birds.mjs --volee <binary> waiting    # one
+```
+
+It also needs `cwebp` and `python3`. `takes.mjs` says what is taken, and how each bird gets there.
+
+- **The screen is that of a real volee**, with a daemon, a git repository and commits. **The agents
+  are invented**: `flock.py` sends the hooks that Claude Code would, with `journeys/fakeclaude.py`. No
+  model is called and no account is read. So one bird goes through all its states, on the same branch.
+- The roles, and the bird with an envelope, are those of `volee demo`.
+- One point that volee draws is one pixel of the file, without any loss: the file is read back and
+  compared. The site enlarges it by a whole number.
+- `<name>-frames.webp` has all the pictures of a movement side by side, ten a second, as volee draws
+  them. A state goes round from one picture to the same one, a moment later.
+- No picture has a letter in it: a name or a bubble would not be read at that size, and the command
+  refuses it. In the tree, the invented agents are called `_`, and volee writes no such name.
