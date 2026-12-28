@@ -19,7 +19,7 @@ description: Choisir l'apparence de volee, et quand il vous appelle.
 ## Choisir quand il vous appelle
 
 Au départ, **seules les questions sonnent** : une première fois, puis une seconde au bout d'une demi-heure si
-vous n'avez pas répondu. Une question à laquelle vous répondez aussitôt, ne sonne pas.
+vous n'avez pas répondu. Une question à laquelle vous répondez aussitôt ne sonne pas.
 
 | Pour | La ligne à changer |
 | --- | --- |
