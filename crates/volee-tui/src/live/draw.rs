@@ -317,7 +317,9 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
         let card = name.and_then(|name| app.snapshot.missions.iter().find(|c| &c.name == name));
         if let Some(card) = card {
             let title = title_of(card);
-            let said = [&title, &card.name].contains(&&view.name);
+            // The session of a coordinator keeps its name when its mission is given
+            // another one: the new one is not said yet then.
+            let said = title == view.name || card.shown.is_none() && card.name == view.name;
             let action = card.actions.iter().find(|a| Some(a.id) == agent.action);
             goal = action.map(|action| {
                 let goal = action.goal.lines().next().unwrap_or_default();

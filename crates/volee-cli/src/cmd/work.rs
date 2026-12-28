@@ -10,7 +10,7 @@ use volee_proto::methods::Method;
 use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, MissionAct, MissionDone,
-    MissionFix, NewAgent, Origin, Step,
+    MissionFix, MissionRename, NewAgent, Origin, RenameParams, Step,
 };
 
 use super::lead_acts::by;
@@ -94,20 +94,25 @@ pub(crate) async fn act(mission: String, what: Change) -> Result<()> {
     said(asked::<MissionAct>(params).await?).await
 }
 
+pub(crate) async fn rename(mission: String, name: String) -> Result<()> {
+    let params = RenameParams {
+        mission,
+        name,
+        by: by(),
+    };
+    let client = connect_or_start().await?;
+    said(client.call::<MissionRename>(params).await?).await
+}
+
 pub(crate) async fn show(mission: String, json: bool) -> Result<()> {
     let snapshot = crate::connect::snapshot().await?;
-    // The open one first: a closed one may have had its name.
-    let named = || snapshot.missions.iter().filter(|m| m.name == mission);
-    let card = named()
-        .find(|m| m.closed_on.is_none())
-        .or_else(|| named().next())
-        .with_context(|| {
-            format!(
-                "no mission is called {}: see `{} mission ls --all`",
-                printable(&mission),
-                super::name()
-            )
-        })?;
+    let card = volee_proto::mission::meant(&snapshot.missions, &mission).with_context(|| {
+        format!(
+            "no mission is called {}: see `{} mission ls --all`",
+            printable(&mission),
+            super::name()
+        )
+    })?;
     if json {
         println!("{}", serde_json::to_string_pretty(card)?);
     } else {
@@ -119,9 +124,15 @@ pub(crate) async fn show(mission: String, json: bool) -> Result<()> {
 /// The mission in lines.
 fn shown(card: &MissionCard, agents: &[UiAgent]) -> String {
     let mut lines = vec![match &card.objective {
-        Some(goal) => format!("{}: {}", card.name, volee_proto::work::one_line(goal)),
-        None => card.name.clone(),
+        Some(goal) => format!("{}: {}", card.called(), volee_proto::work::one_line(goal)),
+        None => card.called().to_owned(),
     }];
+    if card.shown.is_some() {
+        lines.push(format!("opened as  {}", card.name));
+    }
+    if !card.before.is_empty() {
+        lines.push(format!("also       {}", card.before.join(", ")));
+    }
     for tree in card.trees.iter().filter(|tree| tree.shown) {
         lines.push(format!("branch     {}", tree.branch));
     }

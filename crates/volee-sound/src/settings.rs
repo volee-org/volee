@@ -4,12 +4,31 @@ use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value};
+use volee_config::chosen::{self, Kept};
+use volee_config::settings::{NONE, at, put};
 use volee_config::{QuietHours, Sound, SoundKind};
 
 use crate::catalog::default_name;
 
 /// The name of the file inside volee's config directory.
-pub const FILE: &str = "sound.json";
+pub const FILE: &str = Kept::Sound.file();
+
+/// What volee reads in it. The other keys are a later volee's: they stay.
+const KEYS: [&str; 12] = [
+    "enabled",
+    "volume",
+    "name",
+    "player",
+    "question.enabled",
+    "question.name",
+    "permission.enabled",
+    "permission.name",
+    "finished.enabled",
+    "finished.name",
+    "remind_after",
+    QUIET_HOURS,
+];
+const QUIET_HOURS: &str = "quiet_hours";
 
 /// The volume when nothing says.
 pub const DEFAULT_VOLUME: u8 = 70;
@@ -76,9 +95,6 @@ pub struct Settings {
     pub remind_after: u32,
     /// The hours with neither sound nor notification.
     pub quiet_hours: Option<QuietHours>,
-    /// Whether a system notification shows while an interface is open without
-    /// the focus.
-    pub notify_unfocused: bool,
     question: Resolved,
     permission: Resolved,
     finished: Resolved,
@@ -129,10 +145,6 @@ impl Settings {
                 .or(chosen.remind_after)
                 .unwrap_or(DEFAULT_REMIND_AFTER),
             quiet_hours: config.quiet_hours.or(chosen.quiet_hours),
-            notify_unfocused: config
-                .notify_unfocused
-                .or(chosen.notify_unfocused)
-                .unwrap_or(true),
             question: kind(Kind::Question, &config.question, &chosen.question),
             permission: kind(Kind::Permission, &config.permission, &chosen.permission),
             finished: kind(Kind::Finished, &config.finished, &chosen.finished),
@@ -260,12 +272,7 @@ struct Chosen {
 }
 
 fn read_chosen(path: &Path) -> Chosen {
-    let read = match std::fs::read_to_string(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Chosen::default(),
-        Err(error) => Err(error),
-        Ok(text) => serde_json::from_str(&text).map_err(io::Error::from),
-    };
-    match read {
+    match chosen::read(path) {
         Ok(table) => each_key(table),
         Err(error) => {
             tracing::debug!("{}: {error}", path.display());
@@ -309,8 +316,8 @@ fn each_key(mut table: Map<String, Value>) -> Chosen {
         }
     }
     // Written by hand, as the guide says the default.
-    if table.get("quiet_hours").and_then(Value::as_str) == Some("none") {
-        table.remove("quiet_hours");
+    if table.get(QUIET_HOURS).is_some_and(|said| *said == NONE) {
+        table.remove(QUIET_HOURS);
     }
     let (table, mut wrong) = (&mut table, Vec::new());
     let list = &mut wrong;
@@ -333,14 +340,17 @@ fn each_key(mut table: Map<String, Value>) -> Chosen {
     }
 }
 
-/// Writes what is chosen.
-pub fn save_chosen(path: &Path, chosen: &Sound) -> io::Result<()> {
-    let mut text = serde_json::to_string_pretty(chosen)?;
-    text.push('\n');
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(path, text)
+/// Writes what changed between `before` and `after`, and nothing else: the file
+/// may say more than `before` did, or something newer. One that cannot be read is
+/// left as it is.
+pub fn save_changes(path: &Path, before: &Sound, after: &Sound) -> io::Result<()> {
+    let (before, after) = (serde_json::to_value(before)?, serde_json::to_value(after)?);
+    let changed = |key: &&str| at(&before, key) != at(&after, key);
+    chosen::change(path, |table| {
+        for key in KEYS.into_iter().filter(changed) {
+            put(table, key, at(&after, key));
+        }
+    })
 }
 
 #[cfg(test)]
@@ -415,10 +425,89 @@ mod tests {
             },
             ..Sound::default()
         };
-        save_chosen(&path, &chosen).expect("saved");
+        save_changes(&path, &Sound::default(), &chosen).expect("saved");
         assert_eq!(load_chosen(&path), chosen);
         std::fs::write(&path, "{ not json").expect("written");
         assert_eq!(load_chosen(&path), Sound::default());
+        save_changes(&path, &Sound::default(), &chosen)
+            .expect_err("a broken file is left as it is");
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), "{ not json");
+    }
+
+    #[test]
+    fn a_key_volee_does_not_know_stays_and_spoils_nothing() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let path = dir.path().join(FILE);
+        let text = r#"{"volume": 30, "quiet": "22-8", "question": {"twice": 1}}"#;
+        std::fs::write(&path, text).expect("written");
+        let before = load_chosen(&path);
+        let mut chosen = before.clone();
+        assert_eq!(chosen.volume, Some(30));
+        chosen.volume = None;
+        chosen.question.enabled = Some(false);
+        save_changes(&path, &before, &chosen).expect("saved");
+        let table = Value::Object(chosen::read(&path).expect("a table"));
+        assert_eq!(
+            table,
+            serde_json::json!({ "quiet": "22-8", "question": { "twice": 1, "enabled": false } })
+        );
+    }
+
+    #[test]
+    fn what_was_written_there_meanwhile_stays() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let path = dir.path().join(FILE);
+        // Written after the interface read the file.
+        let text = r#"{"name": "Hero", "player": "/bin/play", "permission": {"name": "Ping"}}"#;
+        std::fs::write(&path, text).expect("written");
+        let before = Sound::default();
+        save_changes(&path, &before, &before).expect("nothing to save");
+        let louder = Sound {
+            volume: Some(80),
+            ..Sound::default()
+        };
+        save_changes(&path, &before, &louder).expect("saved");
+        let table = Value::Object(chosen::read(&path).expect("a table"));
+        assert_eq!(
+            table,
+            serde_json::json!({
+                "name": "Hero",
+                "player": "/bin/play",
+                "permission": { "name": "Ping" },
+                "volume": 80,
+            })
+        );
+    }
+
+    #[test]
+    fn the_list_of_settings_has_the_same_defaults() {
+        let settings = Settings::default();
+        let mut listed = 0;
+        for spec in volee_config::settings::all() {
+            if spec.kept != Kept::Sound {
+                continue;
+            }
+            let key = spec.key.strip_prefix("sound.").expect("a sound");
+            listed += 1;
+            assert!(KEYS.contains(&key) && spec.at == key, "{key}");
+            if spec.kind == volee_config::settings::Kind::Sound {
+                continue;
+            }
+            let own = match key.split_once('.') {
+                Some((word, _)) => settings
+                    .kind(Kind::parse(word).expect("a kind"))
+                    .enabled
+                    .into(),
+                None if key == "volume" => settings.volume.into(),
+                None if key == "remind_after" => settings.remind_after.into(),
+                None if key == QUIET_HOURS => settings
+                    .quiet_hours
+                    .map_or_else(|| Value::from(NONE), |hours| Value::from(hours.to_string())),
+                None => Value::from(settings.enabled),
+            };
+            assert_eq!(spec.default.value(), own, "{key}");
+        }
+        assert_eq!(listed, 11);
     }
 
     /// The settings with `sound.json` and `config.lua` as given.
@@ -470,7 +559,7 @@ mod tests {
         ] {
             let read = loaded(chosen, "return {}");
             assert!(!read.plays(Kind::Question), "{chosen}");
-            assert!(read.notify_unfocused && read.quiet_hours.is_none());
+            assert!(read.quiet_hours.is_none());
             assert_eq!(read.trouble().as_deref(), Some(says), "{chosen}");
         }
         for (chosen, key) in [
@@ -479,7 +568,7 @@ mod tests {
             (r#"{"question": {"name": 3}}"#, "question.name"),
         ] {
             let read = loaded(chosen, "return {}");
-            assert!(read.plays(Kind::Question) && read.notify_unfocused);
+            assert!(read.plays(Kind::Question));
             assert_eq!(read.volume, DEFAULT_VOLUME);
             let says = format!("sound.json: \"{key}\" unreadable, default used");
             assert_eq!(read.trouble(), Some(says));
@@ -491,7 +580,7 @@ mod tests {
     #[test]
     fn a_broken_config_lua_makes_no_sound_and_says_so() {
         let read = loaded(r#"{"enabled": true}"#, "return {");
-        assert!(!read.plays(Kind::Question) && read.notify_unfocused);
+        assert!(!read.plays(Kind::Question));
         assert_eq!(
             read.trouble().as_deref(),
             Some("config.lua unreadable, no sound")
@@ -528,17 +617,21 @@ mod tests {
     }
 
     #[test]
-    fn a_choice_made_after_a_mistake_takes_its_place() {
+    fn a_choice_takes_the_place_of_a_mistake_and_leaves_the_others_in_sight() {
         let dir = tempfile::tempdir().expect("a directory");
         let path = dir.path().join(FILE);
-        std::fs::write(&path, r#"{"enabled": "no", "volume": 40}"#).expect("written");
-        let mut chosen = load_chosen(&path);
-        chosen.volume = Some(50);
-        save_chosen(&path, &chosen).expect("saved");
-        let read = Settings::load(&dir.path().join("config.lua"), dir.path());
-        assert_eq!(
-            (read.enabled, read.volume, read.trouble()),
-            (true, 50, None)
-        );
+        std::fs::write(&path, r#"{"enabled": "no", "volume": "x"}"#).expect("written");
+        let choose = |change: fn(&mut Sound)| {
+            let before = load_chosen(&path);
+            let mut after = before.clone();
+            change(&mut after);
+            save_changes(&path, &before, &after).expect("saved");
+            Settings::load(&dir.path().join("config.lua"), dir.path())
+        };
+        let read = choose(|chosen| chosen.volume = Some(50));
+        let left = "sound.json: \"enabled\" unreadable, no sound";
+        assert_eq!((read.volume, read.trouble().as_deref()), (50, Some(left)));
+        let read = choose(|chosen| chosen.enabled = Some(true));
+        assert_eq!((read.enabled, read.trouble()), (true, None));
     }
 }

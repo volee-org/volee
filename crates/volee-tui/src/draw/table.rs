@@ -68,6 +68,7 @@ impl Column {
             Self::Where if agent.background => ("background".to_owned(), dim),
             Self::Where => {
                 let mission = agent.mission.as_deref().or(app.left_by(agent));
+                let mission = mission.map(|name| app.mission_called(name));
                 let mission = mission.or(agent.former_lead.as_deref());
                 (mission.unwrap_or_default().to_owned(), dim)
             }

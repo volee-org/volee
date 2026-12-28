@@ -16,7 +16,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ● nightly-d║    mouse        drag: copy a text   ctrl+click: open an address    ║    ● 30 min  ┃
 │   ○ try-ratat║    w  L  A  x   write; link; resume the cut; not waiting for me    ║    ✓ 3 min   ┃
 │              ║    Z  P  z      ignore a project, list projects, take back         ║hed      38%  ┃
-│              ║    space        the menu: agents, git, interface, search           ║ng       22%  ┃
+│              ║    space  ,     the menu: agents, git, interface; the settings     ║ng       22%  ┃
 ╰─ ? keys ─────║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║              ┃
 ╭─ api-orders ─║    ␣ a c        close the mission of the agent selected            ║              ┃
 │ ◉ permission ║    ␣ a k        end the agent selected (asks first)                ║              ┃

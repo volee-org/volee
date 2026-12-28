@@ -59,26 +59,15 @@ pub(super) fn lead_of(reference: &str, agents: &[UiAgent]) -> Option<String> {
 /// The one listed session `reference` names: its id, the start of its id or
 /// its name; an error says why when it names none or several.
 pub(super) fn session_of(reference: &str, agents: &[UiAgent]) -> Result<String, String> {
-    let exact: Vec<&UiAgent> = agents
-        .iter()
-        .filter(|a| a.session_id == reference || a.name.as_deref() == Some(reference))
-        .collect();
-    let found = if exact.is_empty() {
-        agents
-            .iter()
-            .filter(|a| !reference.is_empty() && a.session_id.starts_with(reference))
-            .collect()
-    } else {
-        exact
-    };
-    match found.as_slice() {
+    match volee_proto::mission::agents_named(agents, reference).as_slice() {
         [one] => Ok(one.session_id.clone()),
         [] => Err(format!(
             "no listed session is named or numbered {reference}"
         )),
         many => Err(format!(
-            "{reference} names {} sessions: use more of its id",
-            many.len()
+            "{reference} names {} sessions, {}: use the name of one, or more of its id",
+            many.len(),
+            volee_proto::mission::each_named(many)
         )),
     }
 }
@@ -339,6 +328,7 @@ mod tests {
             id: "l1".to_owned(),
             kind: Place::Mission,
             name: "coord".to_owned(),
+            session_id: Some("coord".to_owned()),
             mission: Some("m2".to_owned()),
             parent: Some("hand".to_owned()),
             cwd: "/work".into(),

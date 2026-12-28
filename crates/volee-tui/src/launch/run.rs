@@ -481,20 +481,26 @@ fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
     let argv = with_own_settings(plan, setup)?;
     let id = background(&argv, &plan.cwd, &plan.env, &setup.env)?;
     let mut record = plan.record.clone();
+    // Before Claude Code lists it, which may take a while: that is the proof that
+    // this session is of this launch, and no other of its name.
+    record.short_id = Some(id.clone());
+    let mut written = put(setup, record.clone());
     record.session_id = session_of(&plan.argv[0], &id);
-    if record.session_id.is_none() {
+    let session = record.session_id.clone();
+    if session.is_some() {
+        written = put(setup, record);
+    } else {
         tracing::warn!(id, "the background session is not listed yet");
     }
-    let session = record.session_id.clone();
     let mut said = vec![
         format!("✓ started in Claude Code's background, {id}"),
         format!("directory  {}", works_in(plan).display()),
         format!("To attach in another terminal:  claude attach {id}"),
     ];
-    if let Err(why) = put(setup, record) {
+    if let Err(why) = written {
         tracing::warn!(why, "cannot record the background session's id");
         said.push(format!(
-            "it runs on its own, volee did not record it: {why}"
+            "it runs on its own, volee did not record it: {why}. Say what it is with L in volee"
         ));
     }
     let attach =

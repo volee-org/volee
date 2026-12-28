@@ -2,6 +2,8 @@
 //! earlier is never written back whole: the mission may be closed since, or
 //! somebody else may have noted something on it.
 
+use std::collections::BTreeMap;
+
 use volee_proto::records::LaunchRecord;
 use volee_store::{Store, StoreError};
 
@@ -145,6 +147,13 @@ pub(crate) fn told(
     // came (ADR 0063).
     crate::follow::Ways::read(store).launch(&mut record);
     if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
+        // The id volee chose for a tab that was gone: the session that came in
+        // the background has another one.
+        let chosen = known.session_id.as_ref() == Some(&known.id);
+        if chosen && record.session_id.is_none() && record.short_id.is_some() {
+            known.session_id = None;
+        }
+        known.short_id = record.short_id.or(known.short_id);
         known.session_id = record.session_id.or(known.session_id);
         record = known;
     } else {
@@ -156,6 +165,35 @@ pub(crate) fn told(
     }
     store.put_launch(&record.id, &body(&record)?, now)?;
     Ok(true)
+}
+
+/// Writes down the whole id of the sessions Claude Code gave the start of, by
+/// launch, once they are `proven`. What follows a session reads that one.
+pub(crate) fn came(store: &Store, proven: &BTreeMap<String, String>) -> Result<bool, StoreError> {
+    change_all(store, |record| {
+        let its = proven
+            .get(&record.id)
+            .filter(|session| record.session_id.is_none() && record.is_of(session));
+        let Some(session) = its else {
+            return false;
+        };
+        record.session_id = Some(session.clone());
+        true
+    })
+}
+
+/// Writes that `session` is the one the launch `id` started, as the person said.
+/// `false` when something else says which it is by now.
+pub(crate) fn is_it(store: &Store, id: &str, session: &str) -> Result<bool, StoreError> {
+    change_all(store, |record| {
+        // Of the start of an id alone, nothing proved which one it is.
+        let open = record.session_id.is_none() && record.is_of(session);
+        let its = record.id == id && (record.is_unproven() || open);
+        if its {
+            record.session_id = Some(session.to_owned());
+        }
+        its
+    })
 }
 
 #[cfg(test)]
@@ -220,6 +258,52 @@ mod tests {
             (kept.session_id.as_deref(), kept.done_at),
             (Some("s"), Some(5))
         );
+    }
+
+    #[test]
+    fn a_background_session_is_known_by_the_start_of_its_id_then_by_all_of_it() {
+        const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
+        let (_dir, store) = store();
+        // A tab was chosen, and was gone: its id never comes.
+        let mut chosen = launch("w");
+        chosen.session_id = Some("w".to_owned());
+        told(&store, chosen, None, 1).unwrap();
+        let mut said = launch("w");
+        said.short_id = Some("28ea197e".to_owned());
+        told(&store, said, None, 2).unwrap();
+        let kept = open(&store).unwrap().remove(0);
+        assert_eq!(kept.session_id, None);
+        assert!(kept.is_of(SESSION) && !kept.is_of("28ea1970") && !kept.is_unproven());
+        // Not listed yet, then listed among others.
+        let proven = |session: &str| BTreeMap::from([("w".to_owned(), session.to_owned())]);
+        assert!(!came(&store, &proven("other")).unwrap());
+        // Nothing proved it yet: the person says it of that one, and of no other.
+        assert!(!is_it(&store, "w", "other").unwrap());
+        assert!(came(&store, &proven(SESSION)).unwrap());
+        assert_eq!(
+            open(&store).unwrap()[0].session_id.as_deref(),
+            Some(SESSION)
+        );
+        assert!(!came(&store, &proven(SESSION)).unwrap());
+        // The person cannot make it another one any more.
+        assert!(!is_it(&store, "w", "other").unwrap());
+    }
+
+    #[test]
+    fn a_session_is_never_known_by_a_start_too_short_to_name_one() {
+        for short in ["", "28", "28ea197", "28ea197e-1", "session!"] {
+            let mut record = launch("w");
+            record.short_id = Some(short.to_owned());
+            assert!(record.is_unproven(), "{short}");
+            assert!(!record.is_of("28ea197e-1111-4222-8333-444455556666"));
+        }
+        assert!(launch("w").is_unproven() && !launch("w").is_of(""));
+        let (_dir, store) = store();
+        told(&store, launch("w"), None, 1).unwrap();
+        let proven = BTreeMap::from([("w".to_owned(), "28ea197e".to_owned())]);
+        assert!(!came(&store, &proven).unwrap());
+        assert!(is_it(&store, "w", "s").unwrap());
+        assert_eq!(open(&store).unwrap()[0].session_id.as_deref(), Some("s"));
     }
 
     #[test]

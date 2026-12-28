@@ -11,6 +11,7 @@ expression: "screen(&mut app, width, height)"
 │line║    ctrl+u/d     the same, half a screen                            ║────│
 │line║    n            what waits for you elsewhere                       ║────│
 │line║    d            the diff of its work                               ║────│
+│line║    ,            its settings: model, effort, permissions           ║────│
 │line║    ] [          the next agent, the one before                     ║────│
 │line║    f            the whole screen, or a window: it is remembered    ║────│
 │line║    q  esc       close: the agent goes on                           ║────│
@@ -23,6 +24,5 @@ expression: "screen(&mut app, width, height)"
 │line║  In NORMAL, a text typed in one go acts on nothing.                ║────│
 │line║                                                                    ║────│
 │line║  esc close                                                         ║────│
-│line║                                                                    ║────│
 ╰────╚════════════════════════════════════════════════════════════════════╝────╯
   NORMAL   i writes to api-orders                   ? keys   esc back to volee

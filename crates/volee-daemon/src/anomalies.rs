@@ -56,9 +56,10 @@ pub(crate) async fn list(shared: &Arc<Shared>) -> Result<AnomalyList, DaemonErro
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
     let services = shared.services.get();
+    let told = shared.live.now().await?.reports().enabled;
     let reports = services
         .and_then(|services| services.reports_file.clone())
-        .filter(|_| shared.settings.reports.enabled);
+        .filter(|_| told);
     let database = services.and_then(|services| services.database.clone());
     let digests = shared
         .agents
@@ -315,7 +316,9 @@ fn asks_in_terminal(snapshot: &Snapshot, agent: &UiAgent, now: i64) -> Option<An
             request: InputRequest::Question | InputRequest::Permission { .. }
         })
     );
-    let held = |card: &volee_proto::ui::DecisionCard| card.session_id == agent.session_id;
+    let held = |card: &volee_proto::ui::DecisionCard| {
+        card.session_id == agent.session_id && !card.is_about_settings()
+    };
     let since = agent.since?;
     if !asks || !agent.alive || now - since < UNANSWERED_MS || snapshot.decisions.iter().any(held) {
         return None;

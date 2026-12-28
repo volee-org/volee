@@ -91,14 +91,22 @@ def run(j):
             os.path.exists(os.path.join(repository, "README.md")))
 
     # ---- themes ----------------------------------------------------------------
+    j.config()  # From here on a command may start a daemon: on the journey's port.
     expect("marks the one in use", ["theme", "ls"], has=["* auto", "nord"])
+    expect("no command so far started one", ["daemon", "status"], has=["not running"])
+    # The daemon changes the settings (ADR 0066): the command starts it when none runs.
     expect("chooses one", ["theme", "set", "nord"])
+    expect("the choice started it, with the journey's files", ["daemon", "status"],
+           has=["volee daemon " + version(), j.socket, j.state_dir])
+    j.daemon_status()
     expect("marks the chosen one", ["theme", "ls"], has=["* nord"], lacks=["* auto"])
     expect("refuses an unknown one", ["theme", "set", "nope"], code=1, has=['no theme "nope"'])
+    expect("a refused one changes nothing", ["theme", "ls"], has=["* nord"], lacks=["* auto"])
 
     # ---- the daemon --------------------------------------------------------------
-    j.config()  # From here on a command may start a daemon: on the journey's port.
+    expect("stops the one the theme started", ["daemon", "stop"], has=["Stopped"])
     expect("says it is not running", ["daemon", "status"], has=["not running"])
+    expect("keeps the chosen one without a daemon", ["theme", "ls"], has=["* nord"], lacks=["* auto"])
     expect("starts", ["daemon", "start"], has=["Started"])
     expect("says it runs, with the journey's files", ["daemon", "status"],
            has=["volee daemon " + version(), j.socket, j.state_dir])

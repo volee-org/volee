@@ -404,7 +404,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 ));
                 for mission in closed.iter().filter(|_| unfolded) {
                     let day = mission.card.and_then(|m| m.closed_on.as_deref());
-                    let named = format!("{} {}", day.unwrap_or_default(), mission.from.title());
+                    let named = format!("{} {}", day.unwrap_or_default(), mission.title());
                     lines.push(Line::Note(named.trim().to_owned(), theme::TEXT.into()));
                     if let Some(card) = mission.card {
                         let summary = card.summary.clone().unwrap_or_default();

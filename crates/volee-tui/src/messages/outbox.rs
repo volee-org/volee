@@ -227,11 +227,11 @@ impl App {
     /// to leave does now, since nothing would send it until that program ends.
     pub(crate) fn step_aside<T>(
         &mut self,
-        mut send: impl FnMut(&Call),
+        mut send: impl FnMut(&Self, &Call),
         run: impl FnOnce() -> T,
     ) -> T {
         for call in self.last_answers() {
-            send(&call);
+            send(self, &call);
         }
         run()
     }
