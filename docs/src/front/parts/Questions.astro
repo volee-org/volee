@@ -4,4 +4,5 @@ const { t } = Astro.props;
 <section class="deep" id="faq"><div class="wrap">
   <h2 set:html={t('faq.h')} />
   <div class="faq">{Array.from({ length: 7 }, (_, i) => <div><h3 set:html={t(`faq.${i + 1}.h`)} /><div set:html={t(`faq.${i + 1}`)} /></div>)}</div>
+  <p class="more" set:html={t('faq.b1')} />
 </div></section>

@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { frameTables, siteMarkdown } from './links.mjs';
-import { check } from './check.mjs';
+import { answers, check } from './check.mjs';
 import { BASE, COMPLETE, PAGES, KEPT, englishOnly, moved } from './pages.mjs';
 
 /** A page that sends to `to`, and keeps the anchor. It also works without a script. */
@@ -56,11 +56,11 @@ export function voleeSite() {
         for (const { from, to, anchors } of all) { const file = `${out}${from}.html`; await mkdir(dirname(file), { recursive: true }); await writeFile(file, page(to, anchors)); }
         await mapped(dir);
         logger.info(`${all.length} addresses of the first site kept`);
-        const found = await check(out);
+        const found = [...answers(), ...await check(out)];
         /* The architecture speaks of decisions that come with the next version of volee. */
         const later = COMPLETE ? [] : found.filter((w) => w.startsWith(`"${BASE}adr/`) && w.includes('no such title')), wrong = found.filter((w) => !later.includes(w));
         for (const w of later) logger.warn(w);
-        if (wrong.length) throw new Error(`${wrong.length} broken links:\n${wrong.join('\n')}`);
+        if (wrong.length) throw new Error(`${wrong.length} broken links or answers:\n${wrong.join('\n')}`);
         logger.info('every link and every anchor leads somewhere');
       },
     },
