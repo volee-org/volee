@@ -39,5 +39,8 @@
   "byhand": "Vous avez le clavier. Tab sort de l’écran.",
   "invented": "Agents inventés : rien ne tourne, rien n’est envoyé.",
   "sayto": "Écrivez à {name}, ou choisissez :",
-  "send": "Envoyer"
+  "send": "Envoyer",
+  "skyask": "Un oiseau rouge apporte une lettre. Elle s’ouvre sur une question : quel index essayer ?",
+  "skyaway": "Un oiseau tisse son nid, brindille après brindille.",
+  "skyhome": "Les oiseaux de la démo se posent côte à côte sur une branche."
 }

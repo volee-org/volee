@@ -90,5 +90,8 @@ Object.assign(FR, {
  "oakalt": "Un grand chêne avec neuf petits oiseaux, un pour chaque agent de la démo.",
  "keyslabel": "Touches de la démo",
  "guidelabel": "Guide de la démo",
- "branchesalt": "Dessin des branches d’une mission. Dans le dépôt api, le premier agent, refunds-api, travaille directement sur la branche mission/refunds, et un deuxième, refunds-tests, travaille sur sa propre branche puis y livre son travail. Dans le dépôt web, refunds-web est seul, directement sur mission/refunds. Vous fusionnez chaque mission/refunds dans main, une seule fois."
+ "branchesalt": "Dessin des branches d’une mission. Dans le dépôt api, le premier agent, refunds-api, travaille directement sur la branche mission/refunds, et un deuxième, refunds-tests, travaille sur sa propre branche puis y livre son travail. Dans le dépôt web, refunds-web est seul, directement sur mission/refunds. Vous fusionnez chaque mission/refunds dans main, une seule fois.",
+ "skyask": "Un oiseau rouge apporte une lettre. Elle s’ouvre sur une question : quel index essayer ?",
+ "skyaway": "Un oiseau tisse son nid, brindille après brindille.",
+ "skyhome": "Les oiseaux de la démo se posent côte à côte sur une branche."
 });

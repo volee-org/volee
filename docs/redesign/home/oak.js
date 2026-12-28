@@ -105,5 +105,5 @@ function tick() {
   for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.c = b.state === 'wait' ? M.red : b.coat; /* nobody wears red: it says who waits */ b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
   draw(); speech();
 }
-return { get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };
+return { SKIES, get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };
 })();

@@ -41,6 +41,7 @@
   </ol>
   <p class="invented" data-t="invented">{{}}</p>
 </section>
+<canvas id="post" aria-hidden="true" hidden></canvas>
 <section class="wrap problem" id="problem">
   <div class="lead"><h2 data-t="problem.h">{{}}</h2><p data-t="problem.b1">{{}}</p><p data-t="problem.b2">{{}}</p></div>
   <div class="three">
@@ -53,9 +54,9 @@
   <div><h2 data-t="missions.h">{{}}</h2><div class="prose" data-t="missions">{{}}</div></div>
   <figure class="tree-fig"><div id="branches" role="img" data-label="branchesalt"></div><figcaption data-t="branchescap">{{}}</figcaption></figure>
 </section>
-<section class="deep" id="ask"><div class="wrap">
-  <h2 data-t="ask.h">{{}}</h2>
-  <div class="two"><p class="is-red" data-t="ask.b1">{{}}</p><p class="is-yellow" data-t="ask.b2">{{}}</p></div>
+<section class="deep" id="ask"><div class="wrap split">
+  <div><h2 data-t="ask.h">{{}}</h2><p class="is-red" data-t="ask.b1">{{}}</p><p class="is-yellow" data-t="ask.b2">{{}}</p></div>
+  <figure class="sky" role="img" data-label="skyask"><canvas id="sky-ask"></canvas><div id="letter" aria-hidden="true"><b data-t="bird">{{}}</b><i data-t="birdname">{{}}</i></div></figure>
 </div></section>
 <section class="wrap split wide-left" id="guard">
   <div><h2 data-t="guard.h">{{}}</h2><div class="checks" data-t="guard.b1">{{}}</div></div>
@@ -69,8 +70,12 @@
   <h2 data-t="works.h">{{}}</h2>
   <div class="tables"><div data-t="works.b1">{{}}</div><div data-t="works.b2">{{}}</div></div>
 </section>
-<section class="deep" id="away"><div class="wrap"><h2 data-t="away.h">{{}}</h2><div data-t="away">{{}}</div></div></section>
+<section class="deep" id="away"><div class="wrap split wide-left">
+  <div><h2 data-t="away.h">{{}}</h2><div data-t="away">{{}}</div></div>
+  <figure class="sky" role="img" data-label="skyaway"><canvas id="sky-away"></canvas></figure>
+</div></section>
 <section class="wrap split" id="install">
+  <figure class="sky band" role="img" data-label="skyhome"><canvas id="sky-home"></canvas></figure>
   <div><h2 data-t="install.h">{{}}</h2><div class="cmd"><pre tabindex="0" id="cmd2" data-label="cmdlabel"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh</code></pre><button type="button" class="copy" data-copy="cmd2"><span data-t="copy">{{}}</span></button></div><p data-t="install.b3">{{}}</p><p data-t="install.b4">{{}}</p></div>
   <div><div class="needs" data-t="install.b2">{{}}</div></div>
 </section>
@@ -96,9 +101,11 @@
 <script src="demo/guide.js"></script>
 <script src="demo/talk.js"></script>
 <script src="pieces.js"></script>
+<script src="walk.js"></script>
 <script src="branches.js"></script>
 <script src="play.js"></script>
 <script src="oak.js"></script>
+<script src="scenes.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

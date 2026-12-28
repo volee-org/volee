@@ -5,19 +5,19 @@
 const Play = (() => {
   const root = document.documentElement, show = $('#demo'), stage = $('#stage'), cap = $('#cap'), mark = $('#mark'), steps = $$('.score > li'), N = Score.STEPS.length, STEP = .75;
   const wide = matchMedia(show.dataset.wide), playing = () => root.dataset.demo === 'scroll';
-  let top = 0, unit = 1, s = 0, n = -1, step = -1, asked = false, width = innerWidth, height = innerHeight;
+  let top = 0, unit = 1, s = 0, n = -1, step = -1, asked = false, flash = null, width = innerWidth, height = innerHeight;
 
   const place = () => { top = show.getBoundingClientRect().top + scrollY; unit = innerHeight * STEP; };
   const now = () => Score.near(Math.max(0, Math.min(Score.ALL, (scrollY - top) / unit)));
   function follow() {
     asked = false; if (!playing()) return; s = now(); if (Demo.hand && n >= 0) return;
-    const at = Score.at(s), was = n; if (at !== n) { n = at; Demo.show(Score.states()[n]); if (was >= 0 && n > was) press(Score.BEATS[n - 1]); else cap.classList.remove('is-on'); point(); }
+    const at = Score.at(s), was = n; if (at !== n) { n = at; Demo.show(Score.states()[n]); if (was >= 0 && n > was) press(Score.BEATS[n - 1]); else flash?.cancel(); point(); }
     const k = Math.min(N - 1, Math.floor(s)); if (k !== step) { step = k; steps.forEach((li, i) => li.classList.toggle('is-on', i === k)); }
     show.classList.toggle('at-end', s > N - .15);
   }
   const ask = () => { Demo.moving(); if (!asked) { asked = true; requestAnimationFrame(follow); } };
   /* The key of the gesture, for a moment. */
-  function press(b) { if (!b.show) return; const [key, word] = b.show; cap.innerHTML = `<kbd>${key}</kbd>${word ? ` ${word}` : ''}`; cap.classList.remove('is-on'); void cap.offsetWidth; cap.classList.add('is-on'); }
+  function press(b) { if (!b.show) return; const [key, word] = b.show; cap.innerHTML = `<kbd>${key}</kbd>${word ? ` ${word}` : ''}`; flash?.cancel(); flash = cap.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100); }
   /* Before the first gesture, the name on the top line is the one of the bird. */
   function point() { const r = n === 0 && !Demo.hand ? Demo.find('search-spike 4 min') : null; mark.hidden = !r; if (r) mark.style.cssText = `left:${r.x - 5}px;top:${r.y - 1}px;width:${r.w + 10}px;height:${r.h + 3}px`; }
 
@@ -25,7 +25,7 @@ const Play = (() => {
      that the page goes on at once. What is above does not move. */
   function hand(on) {
     const y = scrollY, left = on && playing() ? `calc(${(Score.far(now()) * STEP * 100).toFixed(3)}svh + 100svh)` : ''; root.style.overflowAnchor = 'none';
-    if (on) show.style.height = left; show.classList.toggle('is-hand', on); show.style.height = left; mark.hidden = true; cap.classList.remove('is-on'); $('#try').hidden = on; $('#back').hidden = !on;
+    if (on) show.style.height = left; show.classList.toggle('is-hand', on); show.style.height = left; mark.hidden = true; flash?.cancel(); $('#try').hidden = on; $('#back').hidden = !on;
     if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ''; }));
   }
   Demo.taken.push(hand);

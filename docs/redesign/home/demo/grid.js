@@ -32,6 +32,7 @@ const len = s => [...s].length;
 
 const FRAMES = { heavy: '┏┓┗┛━┃', plain: '╭╮╰╯─│', window: '╔╗╚╝═║' };
 
+const SIGNS = new Map(); // what each sign needs, found once
 class Grid {
   constructor(w, h) { this.w = w; this.h = h; this.hits = []; this.faces = []; this.cells = Array.from({ length: w * h }, () => ({ c: ' ', f: 'text', g: 0, b: 0 })); }
   /* `clip`: the lines a drawing may touch. */
@@ -65,15 +66,19 @@ class Grid {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (x + i < this.w && y + j < this.h) g.cells[j * w + i] = this.cells[(y + j) * this.w + x + i];
     g.faces = this.faces.filter(f => f.x >= x && f.y >= y && f.x + f.w <= x + w && f.y + f.h <= y + h).map(f => ({ ...f, x: f.x - x, y: f.y - y })); return g;
   }
+  sign(c, x, y) {
+    let kind = SIGNS.get(c); if (kind === undefined) SIGNS.set(c, kind = /[│┃║▌┊█]/.test(c) ? 1 : FOREIGN.test(c) ? 2 : esc(c) !== c ? 3 : 0); if (!kind) return c;
+    return c === '◐' && x + 1 < this.w && this.cells[y * this.w + x + 1].c.trim() ? `<i class="by">${c}</i>` : kind === 1 ? this.tall ? `<s>${c}</s>` : FOREIGN.test(c) ? `<i>${c}</i>` : c : kind === 2 ? `<i>${c}</i>` : esc(c);
+  }
   rows(p) {
     const out = [];
     for (let y = 0; y < this.h; y++) {
-      let s = '', run = '', key = null, style = '';
-      const flush = () => { if (run) s += key === 'text|0|0|' ? run : `<span style="${style}">${run}</span>`; run = ''; };
+      let s = '', run = '', f = null, g = 0, b = 0, d = 0, style = ''; // a blank cell takes the look of the one before it
+      const flush = () => { if (run) s += style ? `<span style="${style}">${run}</span>` : run; run = ''; };
       for (let x = 0; x < this.w; x++) {
-        const q = this.cells[y * this.w + x], f = q.c === ' ' && !q.g ? (key ? key.split('|')[0] : 'text') : q.f, b = q.c === ' ' && key ? +key.split('|')[2] : q.b ? 1 : 0, d = q.c === ' ' && !q.g && key ? key.split('|')[3] : q.d ? 'd' : '', k = `${f}|${q.g || 0}|${b}|${d}`;
-        if (k !== key) { flush(); key = k; let c = p[f] ?? f, g = q.g ? p[q.g] ?? q.g : 0; if (d) { c = blend(c, p.base, .6); if (g) g = blend(g, p.base, .6); } style = `color:#${c}${g ? `;background:#${g}` : ''}${b ? ';font-weight:700' : ''}`; }
-        run += this.tall && /[│┃║▌┊█]/.test(q.c) ? `<s>${q.c}</s>` : q.c === '◐' && x + 1 < this.w && this.cells[y * this.w + x + 1].c.trim() ? `<i class="by">${q.c}</i>` : FOREIGN.test(q.c) ? `<i>${q.c}</i>` : esc(q.c);
+        const q = this.cells[y * this.w + x], blank = q.c === ' ', bare = blank && !q.g, first = f === null, f1 = bare ? first ? 'text' : f : q.f, g1 = q.g || 0, b1 = blank && !first ? b : q.b ? 1 : 0, d1 = bare && !first ? d : q.d ? 1 : 0;
+        if (first || f1 !== f || g1 !== g || b1 !== b || d1 !== d) { flush(); f = f1; g = g1; b = b1; d = d1; let c = p[f] ?? f, u = g ? p[g] ?? g : 0; if (d) { c = blend(c, p.base, .6); if (u) u = blend(u, p.base, .6); } style = f === 'text' && !g && !b && !d ? '' : `color:#${c}${u ? `;background:#${u}` : ''}${b ? ';font-weight:700' : ''}`; }
+        run += this.sign(q.c, x, y);
       }
       flush(); out.push(s);
     }
