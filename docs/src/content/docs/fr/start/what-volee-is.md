@@ -22,7 +22,7 @@ manque, c'est votre attention.
   obligé de les lancer avec volee.
 - **Il les ouvre.** Vous parlez à un agent quand vous voulez, qu'il vous ait demandé quelque chose ou
   non, sans chercher son terminal. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut
-  d'abord [une étape](../../reference/agents.md#the-background).
+  d'abord [une étape](../reference/agents.md#larrière-plan).
 - **Il réunit ce qui vous attend.** Une autorisation, une question, un travail fini : vous voyez
   ensemble ce que vos agents attendent de vous, et rien ne se perd. Vous pouvez répondre de là, ou
   dans la conversation de l'agent. Celui qui voudrait seulement votre avis continue pendant que vous
@@ -55,12 +55,12 @@ manque, c'est votre attention.
 | --- | --- |
 | Vous avez souvent plus d'un agent au travail | Vous en utilisez un à la fois, et cela vous va |
 | Vous travaillez sur macOS ou Linux, dans un terminal | Vous êtes sur Windows |
-| Votre agent est Claude Code | Votre agent en est un autre : voir [Les agents](../../reference/agents.md) |
+| Votre agent est Claude Code | Votre agent en est un autre : voir [Les agents](../reference/agents.md) |
 | Vous voulez lire avant de fusionner | Vous voulez des agents qui fusionnent sans vous : volee le peut, pour les changements que vos règles jugent peu risqués, mais il n'est pas fait pour cela |
 | Vous acceptez un programme jeune, avant la 1.0 | Il vous faut une version qui promet de ne pas changer |
 
 Votre agent s'accorde-t-il lui-même les autorisations, comme Claude Code dans son
-[mode](../../reference/agents.md#permission-modes) `auto` ? Alors aucune demande n'arrive jusqu'à volee.
+[mode](../reference/agents.md#les-modes-de-permission) `auto` ? Alors aucune demande n'arrive jusqu'à volee.
 Les questions et les travaux finis, oui.
 
 ## Ensuite

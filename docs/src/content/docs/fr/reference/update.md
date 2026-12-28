@@ -1,0 +1,79 @@
+---
+title: Mettre à jour, revenir en arrière
+description: Comment mettre volee à jour pendant que vos agents travaillent, et comment revenir à une version plus ancienne.
+---
+
+## Mettre à jour
+
+Relancez l'installeur, puis la partie de volee qui tourne en arrière-plan, le daemon :
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
+volee daemon stop && volee daemon start
+```
+
+Vos agents continuent. Pendant que le daemon est arrêté, un agent qui a besoin de vous le demande dans son propre terminal.
+
+Quittez ensuite chaque volee ouvert avec `q`, et rouvrez-le. Tant que vous ne l'avez pas fait, il tourne avec l'ancienne
+version, et affiche `STALE` (périmé) en haut.
+
+Lisez d'abord [Les nouveautés](../../project/whats-new.md) : certaines versions changent une touche, ou la façon de ranger la
+mémoire de volee.
+
+:::note
+Depuis volee 0.22.0 ou une version d'avant, `volee daemon stop` rend la main avant que le daemon soit arrêté. Attendez
+quelques secondes avant de le relancer.
+:::
+
+## Avant de mettre à jour, si vous risquez de vouloir revenir
+
+Certaines versions changent la base de données la première fois qu'elles l'ouvrent. Un volee plus ancien refuse ensuite de
+démarrer, et dit que la base est plus récente que ce qu'il sait lire. Copiez donc la mémoire de volee **avant** de mettre à
+jour, tous les volee fermés. `volee --version` dit la version que vous avez : mettez son numéro dans les noms, ici
+`0.29.0`.
+
+```sh
+volee daemon stop
+cp -Rp ~/.local/state/volee/daemon ~/volee-state-0.29.0
+cp -Rp ~/.config/volee ~/volee-config-0.29.0
+```
+
+**Ne copiez jamais vers un nom qui existe déjà** : la nouvelle copie irait à l'intérieur de l'ancienne, sans un mot, et le
+retour vous rendrait l'ancienne.
+
+Les versions qui la changent sont 0.22.0, 0.23.0, 0.24.0, 0.26.0 et 0.30.0.
+
+## Revenir à une version plus ancienne
+
+1. Fermez tous les volee, puis arrêtez le daemon : `volee daemon stop`.
+2. Si une des versions ci-dessus est entre les deux, remettez vos copies à la place des deux dossiers. Ici, de la 0.30.0 à
+   la 0.29.0. Les deux premiers noms ne doivent pas encore exister :
+
+   ```sh
+   mv ~/.local/state/volee/daemon ~/volee-state-0.30.0
+   mv ~/.config/volee ~/volee-config-0.30.0
+   cp -Rp ~/volee-state-0.29.0 ~/.local/state/volee/daemon
+   cp -Rp ~/volee-config-0.29.0 ~/.config/volee
+   ```
+
+3. Lancez l'installeur de la version que vous voulez. Son numéro est dans l'adresse :
+
+   ```sh
+   curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/v0.29.0/volee-cli-installer.sh | sh
+   ```
+
+4. Tapez `volee`.
+
+Ce que volee a noté depuis la copie est perdu. Vos agents, vos projets et vos branches ne sont pas touchés.
+
+Un volee plus ancien refuse un `config.lua` qui contient un réglage qu'il ne connaît pas, et tourne alors avec les valeurs de
+départ. `volee config check` nomme la ligne à enlever.
+
+:::caution
+Ne revenez pas à une version d'avant la 0.25.0 tant que des missions sont ouvertes : elles peuvent perdre leur liste
+d'actions.
+:::
+
+## Enlever volee
+
+[Tout ce que volee a écrit](../start/security.md#tout-enlever), et comment l'enlever.

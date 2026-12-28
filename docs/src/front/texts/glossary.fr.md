@@ -53,7 +53,7 @@
 | to put aside | mettre de côté | |
 | code host | l'hébergeur de code | la forge |
 | automatic review | la relecture automatique | la revue |
-| risk: low, medium, high | risque : faible, moyen, élevé | |
+| risk: low, medium, high | risque : faible, moyen, élevé ; un changement à faible risque, à haut risque | |
 | diff | le diff | |
 | settings | les réglages | la configuration, les paramètres |
 | effort | le niveau d'effort | |

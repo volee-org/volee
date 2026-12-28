@@ -62,7 +62,7 @@ s'attendent pas l'une l'autre, prenez un worker pour chacune. Pour un long trava
 worker, qui fait les étapes à la suite. Un worker ne travaille que dans un projet.
 
 **Pour le lancer.** `espace`, `a`, `w`, une fois par worker. [Confier un travail à un
-agent](../../guides/give-work.md)
+agent](give-work.md)
 
 **Ce qu'il fait.** Il écrit le code dans sa copie, lance les tests, fait ses commits, et s'arrête avec
 un court compte rendu.
@@ -90,7 +90,7 @@ Avec cinq workers, vous passez la journée à les lancer, à les lire, et à dir
 **Prenez-le quand** vous avez plusieurs buts à la fois, et qu'ils durent des jours. Pour trois petites
 tâches à faire aujourd'hui, trois workers suffisent. Un seul lead suffit pour tous vos projets.
 
-**Pour le lancer.** `espace`, `a`, `l`. [Travailler avec un lead](../../guides/work-with-a-lead.md)
+**Pour le lancer.** `espace`, `a`, `l`. [Travailler avec un lead](work-with-a-lead.md)
 
 **Vos agents travaillent déjà ?** Sélectionnez-en un, tapez `L` (`maj` et `l`), choisissez sa place
 sous le lead, puis `↵`. Il continue là où il est.
@@ -102,7 +102,7 @@ coordinateur.
 **Ce qu'il ne fait pas.** volee refuse qu'il donne une **autorisation**, c'est-à-dire la réponse à un
 agent qui demande à lancer une commande : c'est vous qui répondez. volee refuse aussi qu'il réponde à
 une question à votre place, sauf si vous
-[l'avez permis](../../guides/work-with-a-lead.md#let-it-answer-questions-for-you), et de fusionner pour lui quand
+[l'avez permis](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous), et de fusionner pour lui quand
 les derniers tests ont échoué. Il a pour consigne de ne pas écrire de code, et de ne fusionner ou clore
 que si vous le demandez.
 
@@ -130,7 +130,7 @@ C'est le **coordinateur** : l'agent responsable d'une mission.
 dans plusieurs. Si chaque partie doit attendre la précédente, prenez un seul worker.
 
 **Pour le lancer.** `espace`, `a`, `m`, puis cochez les projets. Si vous avez un lead, dites-le-lui
-plutôt. [Mener une mission](../../guides/run-a-mission.md)
+plutôt. [Mener une mission](run-a-mission.md)
 
 **Ce qu'il fait.** Il découpe le but, lance un worker pour chaque partie, vérifie ce qu'ils livrent, et
 tranche quand deux d'entre eux veulent le même fichier. Les workers réunissent leur travail en un seul
@@ -154,9 +154,9 @@ C'est pareil avec un worker, un lead ou un coordinateur :
 
 1. **Lire.** `M` (`maj` et `m`) ouvre Messages : les travaux finis sont sous **TO READ** (à lire).
 2. **Fusionner.** Dans le travail ouvert, `m`, puis `y`. [Lire son travail et le
-   fusionner](../../guides/read-and-merge.md)
+   fusionner](read-and-merge.md)
 3. **Clore.** Sélectionnez la mission, puis `espace`, `a`, `c`. Clore arrête ses agents, et range les
-   copies dont le travail est fusionné. [Ranger](../../guides/tidy-up.md#close-a-mission)
+   copies dont le travail est fusionné. [Ranger](tidy-up.md#clore-une-mission)
 
 Avec un lead, vous pouvez lui demander les deux dernières étapes : « fusionne les remboursements, puis
 clos la mission ».
@@ -174,9 +174,9 @@ Les deux distribuent le travail. La différence, c'est ce dont ils s'occupent :
 
 ## Aller plus loin
 
-- [Ce qu'un lead peut faire à votre place](../../guides/work-with-a-lead.md#what-a-lead-may-do-in-your-place), à
+- [Ce qu'un lead peut faire à votre place](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place), à
   côté de ce que vous et les autres pouvez faire.
-- [Donner un rôle à une session que vous avez déjà](../../guides/work-with-a-lead.md#put-your-own-sessions-under-it).
-- [Changer la façon de travailler de vos agents](../../guides/make-it-yours.md#change-how-your-agents-work) : leur
+- [Donner un rôle à une session que vous avez déjà](work-with-a-lead.md#mettre-vos-propres-sessions-sous-ses-ordres).
+- [Changer la façon de travailler de vos agents](make-it-yours.md#changer-la-façon-de-travailler-de-vos-agents) : leur
   modèle, vos habitudes, et ce que volee leur dit.
 - [Ce que volee ne peut pas empêcher](../start/security.md#ce-que-volee-ne-peut-pas-empêcher).

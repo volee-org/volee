@@ -14,6 +14,8 @@ extend-exclude = [
     "docs/src/content/docs/fr/",
     "docs/src/pages/fr/",
     "docs/site/pages.mjs",
+    # Fingerprints of the English pages.
+    "docs/scripts/check-twins.json",
     "docs/src/front/texts/*.fr.*",
     "docs/src/front/demo/guide.fr.js",
     "docs/src/pictures/",

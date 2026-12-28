@@ -24,13 +24,13 @@ description: Cinq mots et un dessin, qui suffisent pour tout le reste.
 Vos agents disent à volee ce qui se passe. volee vous le montre. Votre réponse repart par le même
 chemin. Vous pouvez aussi ouvrir n'importe quel agent depuis volee et lui parler, qu'il ait demandé
 quelque chose ou non. Pour tout ce qui touche au code, volee interroge git, et
-[votre hébergeur de code](../../reference/code-hosts.md) quand il le peut.
+[votre hébergeur de code](../reference/code-hosts.md) quand il le peut.
 
 ## Cinq mots
 
 **Agent.** Une IA au travail sur votre code, dans sa propre session. Celui que vous avez ouvert
 vous-même compte autant que celui que volee a lancé. L'agent que volee prend en charge aujourd'hui est
-[Claude Code](../../reference/agents.md#claude-code).
+[Claude Code](../reference/agents.md#claude-code).
 
 **Daemon.** Le petit programme qui écoute en arrière-plan, sur votre machine seulement. Vous ne le
 regardez jamais. Ce que vous regardez, c'est l'écran de volee, dans votre terminal.

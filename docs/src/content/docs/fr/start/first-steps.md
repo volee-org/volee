@@ -93,7 +93,7 @@ projet où vous êtes.
   Worktrees (les copies où travaillent les agents).
 
 Trois signes à connaître : un `◉` rouge vous attend, un `◐` jaune voudrait votre avis et
-continue, un `✓` vert a fini. [Tous les autres](../../reference/signs.md).
+continue, un `✓` vert a fini. [Tous les autres](../reference/signs.md).
 
 **Vous parlez à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
 conversation de celui qui est sélectionné. Vous la lisez, et rien de ce que vous tapez
@@ -106,7 +106,7 @@ une conversation, `w` pour un mot en passant.
 
 ## Répondre à votre première demande
 
-Dans certains [modes](../../reference/agents.md#permission-modes), un agent accorde lui-même les
+Dans certains [modes](../reference/agents.md#les-modes-de-permission), un agent accorde lui-même les
 autorisations, et volee n'en a aucune à vous montrer. Lancez donc un agent qui demande. Laissez volee
 ouvert, ouvrez un deuxième terminal, et allez dans un de vos projets :
 
@@ -175,7 +175,7 @@ la commande de GitHub, connectée à votre compte.
 3. `m`, puis `y`.
 
 **Il est chez un autre hébergeur de code**, comme GitLab ? [Vous fusionnez
-là-bas](../../reference/code-hosts.md#hosted-elsewhere).
+là-bas](../reference/code-hosts.md#chez-un-autre-hébergeur).
 
 **Vous verrez** `Merged` (fusionné), avec le nom de la branche où c'est entré, et `✓ merged` à côté de
 l'agent. volee fusionne exactement ce que vous avez lu, et fusionner n'efface aucune branche. Et vos
@@ -189,7 +189,7 @@ fichiers à vous ?
 ## Si vous vous arrêtez là
 
 `q` ferme l'écran. Vos agents continuent, et `volee` le rouvre. La mission reste à l'écran tant que
-vous ne l'avez pas [close](../../guides/tidy-up.md#close-a-mission).
+vous ne l'avez pas [close](../guides/tidy-up.md#clore-une-mission).
 
 Pour retirer les lignes de volee des réglages de votre agent : `volee agents remove`. Pour
 enlever aussi le reste : [Tout enlever](security.md#tout-enlever).

@@ -90,7 +90,7 @@ où il y a plus à faire.
    coordinateur partage le but entre des workers, et les suit jusqu'au bout.
 
 Dans tous les cas, une demande d'autorisation vient droit à vous, et vous pouvez ouvrir n'importe quel
-agent pour lui parler. [Lequel prendre](guides/roles.md) (en anglais)
+agent pour lui parler. [Lequel prendre](guides/roles.md)
 
 ## Une question, ou juste votre avis
 
@@ -145,18 +145,18 @@ return {
 
 | Agent | Ce qui marche |
 | --- | --- |
-| **Claude Code** 2.1.330 ou plus récent | Tout ce qui est sur cette page. [Ce que volee fait avec lui](agents.md#claude-code) (en anglais) |
+| **Claude Code** 2.1.330 ou plus récent | Tout ce qui est sur cette page. [Ce que volee fait avec lui](agents.md#claude-code) |
 
 | Terminal | Ce qui marche |
 | --- | --- |
-| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état, `w` lui écrit, et vous pouvez lui répondre depuis Messages ; pour ouvrir aussi sa conversation, [passez-le d'abord en arrière-plan](agents.md#the-background) (en anglais) |
+| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état, `w` lui écrit, et vous pouvez lui répondre depuis Messages ; pour ouvrir aussi sa conversation, [passez-le d'abord en arrière-plan](agents.md#larrière-plan) |
 | **Rex, tmux, tuios, herdr** | Vous lisez aussi les agents qui tournent dans leurs panneaux, vous leur écrivez, et `p` vous y emmène |
 | **Zellij** | Comme n'importe quel terminal : volee ne sait pas vous emmener à un panneau |
 
 | Votre projet | Ce qui marche |
 | --- | --- |
 | **Sur GitHub** | Tout ce qui est sur cette page. volee fusionne la pull request ouverte avec `gh`, la commande de GitHub |
-| **Chez un autre hébergeur de code**, comme GitLab | Tout, sauf la fusion : vous la faites là-bas. [Ce qui change](code-hosts.md) (en anglais) |
+| **Chez un autre hébergeur de code**, comme GitLab | Tout, sauf la fusion : vous la faites là-bas. [Ce qui change](code-hosts.md) |
 | **Seulement sur votre machine** | Tout ce qui est sur cette page. La fusion se fait sur place, sans pull request |
 
 ## Quand vous vous éloignez
@@ -174,9 +174,9 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 
 - **macOS**, Apple Silicon ou Intel.
 - **Linux**, x86_64 ou ARM64, avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12).
-- **git** 2.40 ou plus récent, et [votre agent](agents.md) (en anglais).
+- **git** 2.40 ou plus récent, et [votre agent](agents.md).
 - `gh`, connecté, pour fusionner les projets qui sont sur GitHub. Chez [un autre hébergeur de
-  code](code-hosts.md) (en anglais), vous fusionnez là-bas.
+  code](code-hosts.md), vous fusionnez là-bas.
 
 Pas de version Windows. Pour regarder avant de relier quoi que ce soit, `volee demo` ouvre la
 vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rien.

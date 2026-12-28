@@ -30,7 +30,7 @@ Ceux-ci sont facultatifs. volee s'en sert s'ils sont là :
 | [`gh`](https://cli.github.com), connecté avec `gh auth login` | Fusionner un projet qui est sur GitHub, et le numéro de ses pull requests |
 | [delta](https://github.com/dandavison/delta) | Des diffs avec le code en couleurs |
 | [lazygit](https://github.com/jesseduffield/lazygit) | Une autre façon de regarder un changement |
-| [Rex, tmux, tuios ou herdr](../../reference/multiplexers.md) | Aller au panneau d'un agent |
+| [Rex, tmux, tuios ou herdr](../reference/multiplexers.md) | Aller au panneau d'un agent |
 
 ## Ce que fait l'installeur
 
@@ -122,7 +122,7 @@ volee agents setup             # l'écrit
 
 Cette commande ajoute les lignes de volee aux réglages de votre agent, et garde le reste. Une session
 déjà ouverte les prend à son prochain tour. [Ce qu'elle écrit,
-exactement](../../reference/agents.md#what-volee-writes-in-its-settings)
+exactement](../reference/agents.md#ce-que-volee-écrit-dans-ses-réglages)
 
 ## Compléter les commandes avec tab
 
@@ -145,12 +145,12 @@ volee completions bash > ~/.local/share/bash-completion/completions/volee
 | Sa mémoire : ce qu'il a vu, ce que vous avez décidé, ses journaux | `~/.local/state/volee/daemon` |
 | Le programme | `~/.local/bin/volee`, ou là où `XDG_BIN_HOME` ou `XDG_DATA_HOME` le dit si vous en avez défini une. `command -v volee` le montre |
 
-[Une variable](../../reference/environment.md) déplace chacun des deux premiers. C'est aussi ainsi qu'un
+[Une variable](../reference/environment.md) déplace chacun des deux premiers. C'est aussi ainsi qu'un
 deuxième volee tourne à côté du premier, sans rien partager avec lui.
 
 ## Mettre à jour, revenir en arrière, enlever
 
-- **Mettre à jour** : relancez l'installeur. [La marche à suivre complète](../../reference/update.md),
+- **Mettre à jour** : relancez l'installeur. [La marche à suivre complète](../reference/update.md),
   avec le retour à une version plus ancienne.
 - **Enlever** : [tout ce que volee a écrit](security.md#tout-enlever), y compris ce que
   l'installeur a laissé. Vos projets et vos branches restent tels quels.
