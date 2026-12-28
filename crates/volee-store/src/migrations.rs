@@ -250,6 +250,19 @@ const MIGRATIONS: &[&str] = &[
     ) WITHOUT ROWID;
     CREATE INDEX letters_sender ON letters (sender);
     ",
+    // 16: a question may not block (ADR 0072): what it shows, its subject, the
+    // session that asked, and how it ended. Those of before all block.
+    "
+    ALTER TABLE questions ADD COLUMN blocks     INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE questions ADD COLUMN look       TEXT;
+    ALTER TABLE questions ADD COLUMN about      TEXT;
+    ALTER TABLE questions ADD COLUMN session_id TEXT;
+    ALTER TABLE questions ADD COLUMN ended      TEXT;
+    ALTER TABLE questions ADD COLUMN ended_at   INTEGER;
+    UPDATE questions SET ended = 'answered', ended_at = answered_at
+        WHERE answer IS NOT NULL;
+    CREATE INDEX questions_open ON questions (blocks, id) WHERE ended IS NULL;
+    ",
 ];
 
 /// The newest schema version this build understands.
@@ -423,6 +436,47 @@ mod tests {
         assert_eq!(count("closed_missions"), 1);
         assert_eq!(count("agent_descriptions"), 0);
         assert_eq!(count("plumages"), 0);
+    }
+
+    #[test]
+    fn the_questions_of_before_all_block_and_the_answered_ones_have_ended() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        for script in &MIGRATIONS[..15] {
+            connection.execute_batch(script).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 15).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO questions (asked_by, harness, cwd, question, options, asked_at)
+                     VALUES ('a', 'codex', '/w', 'Open?', '[]', 1);
+                 INSERT INTO questions
+                     (asked_by, harness, cwd, question, options, asked_at, answer, answered_at)
+                     VALUES ('a', 'codex', '/w', 'Done?', '[]', 2, 'yes', 3);",
+            )
+            .unwrap();
+
+        run(&mut connection).unwrap();
+
+        let mut statement = connection
+            .prepare("SELECT blocks, ended, ended_at, look, about, session_id FROM questions")
+            .unwrap();
+        let rows: Vec<(bool, Option<String>, Option<i64>)> = statement
+            .query_map([], |r| {
+                for unsaid in 3..6 {
+                    assert_eq!(r.get::<_, Option<String>>(unsaid)?, None);
+                }
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            [
+                (true, None, None),
+                (true, Some("answered".to_owned()), Some(3))
+            ]
+        );
     }
 
     #[test]

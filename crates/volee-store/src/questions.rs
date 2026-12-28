@@ -1,6 +1,8 @@
-//! The questions agents ask the person with `ask_human`, and their answers.
+//! The questions agents ask the person, and their answers: those of `ask_human`,
+//! which block, and those that ask for an opinion while the agent goes on
+//! (ADR 0072).
 
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
 use crate::error::StoreError;
 use crate::store::Store;
@@ -34,6 +36,192 @@ pub struct Question {
 }
 
 const COLUMNS: &str = "id, asked_by, harness, cwd, question, options, asked_at, answer";
+
+/// How a question ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// The person answered it.
+    Answered,
+    /// The person wrote to its agent, which was told so.
+    Taken,
+    /// The person set it aside: nothing was sent.
+    SetAside,
+    /// Its agent took it back.
+    Withdrawn,
+    /// Its agent asked again on the same subject.
+    Replaced,
+    /// Its mission was closed.
+    MissionClosed,
+}
+
+impl Ended {
+    const ALL: [Self; 6] = [
+        Self::Answered,
+        Self::Taken,
+        Self::SetAside,
+        Self::Withdrawn,
+        Self::Replaced,
+        Self::MissionClosed,
+    ];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Answered => "answered",
+            Self::Taken => "taken",
+            Self::SetAside => "set-aside",
+            Self::Withdrawn => "withdrawn",
+            Self::Replaced => "replaced",
+            Self::MissionClosed => "mission-closed",
+        }
+    }
+
+    /// A word of a newer volee is an end all the same: nobody answers it.
+    fn of(word: &str) -> Self {
+        let known = Self::ALL.into_iter().find(|ended| ended.word() == word);
+        known.unwrap_or(Self::Withdrawn)
+    }
+}
+
+/// An opinion an agent asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewFeedback {
+    /// Who asks.
+    pub asker: Asker,
+    /// The session that asks, when volee knows it: then two demands of that session
+    /// are of the same agent, whatever its name and its directory.
+    pub session_id: Option<String>,
+    /// What it asks.
+    pub text: String,
+    /// The address or the file to look at.
+    pub look: Option<String>,
+    /// The answers it offers.
+    pub options: Vec<String>,
+    /// Its subject: asked again on the same one, it replaces it.
+    pub about: Option<String>,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
+}
+
+/// An opinion that was asked for, ended or not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Feedback {
+    /// Its number, among the questions.
+    pub id: i64,
+    /// What was asked.
+    pub asked: NewFeedback,
+    /// How it ended and when, once it did.
+    pub ended: Option<(Ended, i64)>,
+    /// The person's answer, when they gave one to it.
+    pub answer: Option<String>,
+}
+
+/// An answer the asker had not read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    /// What was asked, with its answer.
+    pub to: Feedback,
+    /// Whether it blocked: a question, not an opinion.
+    pub blocks: bool,
+}
+
+/// What came of asking for an opinion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Asking {
+    /// It is stored.
+    Stored {
+        /// Its number.
+        id: i64,
+        /// The one on the same subject that it replaced.
+        replaced: Option<i64>,
+    },
+    /// Its agent has as many open as it may: their subjects, oldest first.
+    TooMany(Vec<Option<String>>),
+}
+
+/// Which of the `open` demands of one agent a new one on `about` replaces, or
+/// the subjects of all of them when it may have no more than `most`.
+fn seat(
+    open: &[Feedback],
+    about: Option<&str>,
+    most: usize,
+) -> Result<Option<i64>, Vec<Option<String>>> {
+    let same = open.iter().find(|one| one.asked.about.as_deref() == about);
+    match same {
+        Some(same) => Ok(Some(same.id)),
+        None if open.len() < most => Ok(None),
+        None => Err(open.iter().map(|one| one.asked.about.clone()).collect()),
+    }
+}
+
+const FEEDBACK: &str = "id, asked_by, harness, cwd, question, options, asked_at, answer, \
+                        session_id, look, about, ended, ended_at";
+
+/// The rows of one agent: its session, `?1`; or, when it is not known on one side
+/// (an agent just started, or of another AI), the name, the harness and the
+/// directory it says.
+const SAME_AGENT: &str = "(session_id = ?1 OR (?1 IS NULL OR session_id IS NULL) \
+                          AND asked_by = ?2 AND harness = ?3 AND cwd = ?4)";
+
+fn feedback(row: &Row<'_>) -> rusqlite::Result<Feedback> {
+    let Question {
+        id,
+        asker,
+        question,
+        options,
+        asked_at,
+        answer,
+    } = question(row)?;
+    let ended: Option<String> = row.get(11)?;
+    let ended_at: Option<i64> = row.get(12)?;
+    Ok(Feedback {
+        id,
+        asked: NewFeedback {
+            asker,
+            session_id: row.get(8)?,
+            text: question,
+            look: row.get(9)?,
+            options,
+            about: row.get(10)?,
+            at: asked_at,
+        },
+        ended: ended.map(|word| (Ended::of(&word), ended_at.unwrap_or(asked_at))),
+        answer,
+    })
+}
+
+/// The open demands of an agent, oldest first.
+fn open_of(
+    connection: &rusqlite::Connection,
+    asker: &Asker,
+    session: Option<&str>,
+) -> rusqlite::Result<Vec<Feedback>> {
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT {FEEDBACK} FROM questions \
+         WHERE blocks = 0 AND ended IS NULL AND {SAME_AGENT} ORDER BY id"
+    ))?;
+    let rows = statement.query_map(
+        params![session, asker.name, asker.harness, asker.cwd],
+        feedback,
+    )?;
+    rows.collect()
+}
+
+/// Ends one demand, once: `false` when it is unknown or ended already.
+fn end(
+    connection: &rusqlite::Connection,
+    id: i64,
+    how: Ended,
+    answer: Option<&str>,
+    at: i64,
+) -> rusqlite::Result<bool> {
+    let changed = connection.execute(
+        "UPDATE questions SET ended = ?2, ended_at = ?3, answer = ?4, \
+         answered_at = CASE WHEN ?4 IS NULL THEN NULL ELSE ?3 END \
+         WHERE id = ?1 AND blocks = 0 AND ended IS NULL",
+        params![id, how.word(), at, answer],
+    )?;
+    Ok(changed == 1)
+}
 
 fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
     let options: String = row.get(5)?;
@@ -69,55 +257,151 @@ impl Store {
         )?)
     }
 
-    /// The questions that wait for an answer, oldest first.
+    /// The questions that block and wait for an answer, oldest first.
     pub fn open_questions(&self) -> Result<Vec<Question>, StoreError> {
         let mut statement = self.connection.prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM questions WHERE answer IS NULL ORDER BY id"
+            "SELECT {COLUMNS} FROM questions WHERE blocks = 1 AND ended IS NULL ORDER BY id"
         ))?;
         let rows = statement.query_map([], question)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// The question `id`, when it still waits for an answer.
+    /// The question `id`, when it blocks and still waits for an answer.
     pub fn open_question(&self, id: i64) -> Result<Option<Question>, StoreError> {
         Ok(self
             .connection
             .query_row(
-                &format!("SELECT {COLUMNS} FROM questions WHERE id = ?1 AND answer IS NULL"),
+                &format!(
+                    "SELECT {COLUMNS} FROM questions \
+                     WHERE id = ?1 AND blocks = 1 AND ended IS NULL"
+                ),
                 [id],
                 question,
             )
             .optional()?)
     }
 
-    /// Answers question `id`; `false` when it is unknown or already answered.
+    /// Answers question `id`, which blocks; `false` when it is unknown or already
+    /// answered.
     pub fn answer(&self, id: i64, answer: &str, at: i64) -> Result<bool, StoreError> {
         let changed = self.connection.execute(
-            "UPDATE questions SET answer = ?2, answered_at = ?3 \
-             WHERE id = ?1 AND answer IS NULL",
+            "UPDATE questions SET answer = ?2, answered_at = ?3, ended = 'answered', \
+             ended_at = ?3 WHERE id = ?1 AND blocks = 1 AND ended IS NULL",
             params![id, answer, at],
         )?;
         Ok(changed == 1)
     }
 
+    /// Stores a demand for an opinion, which ends the one of the same agent on the
+    /// same subject. An agent has `most` open at a time.
+    pub fn ask_feedback(&self, new: &NewFeedback, most: usize) -> Result<Asking, StoreError> {
+        let options = serde_json::to_string(&new.options).map_err(StoreError::Serialize)?;
+        // It reads, then writes: the lock first, or another writer in between
+        // makes it fail.
+        let transaction =
+            Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
+        let open = open_of(&transaction, &new.asker, new.session_id.as_deref())?;
+        let replaced = match seat(&open, new.about.as_deref(), most) {
+            Ok(replaced) => replaced,
+            Err(subjects) => return Ok(Asking::TooMany(subjects)),
+        };
+        if let Some(old) = replaced {
+            end(&transaction, old, Ended::Replaced, None, new.at)?;
+        }
+        let id = transaction.query_row(
+            "INSERT INTO questions (asked_by, harness, cwd, question, options, asked_at, \
+             blocks, look, about, session_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9) RETURNING id",
+            params![
+                new.asker.name,
+                new.asker.harness,
+                new.asker.cwd,
+                new.text,
+                options,
+                new.at,
+                new.look,
+                new.about,
+                new.session_id
+            ],
+            |row| row.get(0),
+        )?;
+        transaction.commit()?;
+        Ok(Asking::Stored { id, replaced })
+    }
+
+    /// The opinions asked for and still open, oldest first.
+    pub fn open_feedback(&self) -> Result<Vec<Feedback>, StoreError> {
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT {FEEDBACK} FROM questions WHERE blocks = 0 AND ended IS NULL ORDER BY id"
+        ))?;
+        let rows = statement.query_map([], feedback)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Those of one agent, oldest first: by its `session`, or by who it says it is
+    /// when volee does not know it.
+    pub fn open_feedback_of(
+        &self,
+        asker: &Asker,
+        session: Option<&str>,
+    ) -> Result<Vec<Feedback>, StoreError> {
+        Ok(open_of(&self.connection, asker, session)?)
+    }
+
+    /// The opinion asked for as `id`, ended or not.
+    pub fn feedback(&self, id: i64) -> Result<Option<Feedback>, StoreError> {
+        Ok(self
+            .connection
+            .query_row(
+                &format!("SELECT {FEEDBACK} FROM questions WHERE id = ?1 AND blocks = 0"),
+                [id],
+                feedback,
+            )
+            .optional()?)
+    }
+
+    /// The person's answer to the opinion asked for as `id`; `false` when it is
+    /// unknown or ended.
+    pub fn answer_feedback(&self, id: i64, answer: &str, at: i64) -> Result<bool, StoreError> {
+        Ok(end(
+            &self.connection,
+            id,
+            Ended::Answered,
+            Some(answer),
+            at,
+        )?)
+    }
+
+    /// Ends the opinion asked for as `id` with no answer to read; `false` when it is
+    /// unknown or ended.
+    pub fn end_feedback(&self, id: i64, how: Ended, at: i64) -> Result<bool, StoreError> {
+        Ok(end(&self.connection, id, how, None, at)?)
+    }
+
     /// The answers `asker` has not read yet, oldest question first, marked
-    /// read.
-    pub fn take_answers(&self, asker: &Asker, at: i64) -> Result<Vec<Question>, StoreError> {
-        let transaction = self.connection.unchecked_transaction()?;
+    /// read: the questions that block, and the opinions.
+    pub fn take_answers(&self, asker: &Asker, at: i64) -> Result<Vec<Answer>, StoreError> {
+        let transaction =
+            Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
         let answers = {
             let mut statement = transaction.prepare_cached(&format!(
-                "SELECT {COLUMNS} FROM questions \
+                "SELECT {FEEDBACK}, blocks FROM questions \
                  WHERE asked_by = ?1 AND harness = ?2 AND cwd = ?3 \
                  AND answer IS NOT NULL AND read_at IS NULL ORDER BY id"
             ))?;
             let rows =
-                statement.query_map(params![asker.name, asker.harness, asker.cwd], question)?;
+                statement.query_map(params![asker.name, asker.harness, asker.cwd], |row| {
+                    Ok(Answer {
+                        to: feedback(row)?,
+                        blocks: row.get(13)?,
+                    })
+                })?;
             rows.collect::<Result<Vec<_>, _>>()?
         };
         for answered in &answers {
             transaction.execute(
                 "UPDATE questions SET read_at = ?2 WHERE id = ?1",
-                params![answered.id, at],
+                params![answered.to.id, at],
             )?;
         }
         transaction.commit()?;
@@ -156,7 +440,185 @@ mod tests {
 
         assert_eq!(store.take_answers(&asker("other"), 5).unwrap().len(), 0);
         let read = store.take_answers(&asker("reviewer"), 6).unwrap();
-        assert_eq!(read[0].answer.as_deref(), Some("yes"));
+        assert_eq!(read[0].to.answer.as_deref(), Some("yes"));
         assert_eq!(store.take_answers(&asker("reviewer"), 7).unwrap().len(), 0);
+    }
+
+    fn opinion(name: &str, session: Option<&str>, about: Option<&str>, at: i64) -> NewFeedback {
+        NewFeedback {
+            asker: asker(name),
+            session_id: session.map(str::to_owned),
+            text: format!("Do you like it? ({at})"),
+            look: Some("https://example.org/home".to_owned()),
+            options: vec!["Keep it".to_owned(), "Too busy".to_owned()],
+            about: about.map(str::to_owned),
+            at,
+        }
+    }
+
+    fn asked(store: &Store, new: &NewFeedback) -> i64 {
+        match store.ask_feedback(new, 3).unwrap() {
+            Asking::Stored { id, .. } => id,
+            Asking::TooMany(open) => panic!("too many: {open:?}"),
+        }
+    }
+
+    #[test]
+    fn an_opinion_is_kept_whole_and_is_none_of_the_questions_that_block() {
+        let store = Store::open_in_memory().unwrap();
+        let new = opinion("lead", Some("s1"), Some("home-page"), 1);
+        let id = asked(&store, &new);
+
+        assert_eq!(store.open_questions().unwrap(), []);
+        assert!(store.open_question(id).unwrap().is_none());
+        assert!(
+            !store.answer(id, "yes", 2).unwrap(),
+            "not the way of a question"
+        );
+        let open = store.open_feedback().unwrap();
+        assert_eq!(open.len(), 1);
+        assert_eq!((open[0].id, &open[0].asked), (id, &new));
+        assert_eq!((open[0].ended, open[0].answer.as_deref()), (None, None));
+
+        let question = store
+            .ask(&asker("lead"), "Ship it?", &["yes".into(), "no".into()], 3)
+            .unwrap();
+        assert_eq!(store.open_questions().unwrap()[0].id, question);
+        assert_eq!(store.open_feedback().unwrap().len(), 1, "and the reverse");
+        assert!(store.feedback(question).unwrap().is_none());
+        assert!(!store.end_feedback(question, Ended::Withdrawn, 4).unwrap());
+        assert!(!store.answer_feedback(question, "yes", 4).unwrap());
+    }
+
+    #[test]
+    fn a_seat_is_the_one_of_the_same_subject_or_a_free_one() {
+        let store = Store::open_in_memory().unwrap();
+        for (at, about) in [(1, Some("a")), (2, None)] {
+            asked(&store, &opinion("lead", Some("s1"), about, at));
+        }
+        let open = store.open_feedback().unwrap();
+        assert_eq!(seat(&open, Some("a"), 2), Ok(Some(open[0].id)));
+        assert_eq!(
+            seat(&open, None, 2),
+            Ok(Some(open[1].id)),
+            "no subject is one"
+        );
+        assert_eq!(seat(&open, Some("b"), 3), Ok(None));
+        assert_eq!(
+            seat(&open, Some("b"), 2),
+            Err(vec![Some("a".to_owned()), None])
+        );
+        assert_eq!(seat(&[], None, 3), Ok(None));
+    }
+
+    #[test]
+    fn the_same_subject_replaces_and_the_old_one_takes_no_answer() {
+        let store = Store::open_in_memory().unwrap();
+        let old = asked(&store, &opinion("lead", Some("s1"), Some("home"), 1));
+        let again = opinion("lead", Some("s1"), Some("home"), 2);
+        let done = store.ask_feedback(&again, 3).unwrap();
+        let Asking::Stored { id, replaced } = done else {
+            panic!("{done:?}");
+        };
+        assert_eq!(replaced, Some(old));
+        assert_eq!(store.open_feedback().unwrap().len(), 1);
+        let old_one = store.feedback(old).unwrap().unwrap();
+        assert_eq!(old_one.ended, Some((Ended::Replaced, 2)));
+        assert!(!store.answer_feedback(old, "Keep it", 3).unwrap());
+        assert!(store.answer_feedback(id, "Keep it", 3).unwrap());
+    }
+
+    #[test]
+    fn the_fourth_subject_is_refused_and_changes_nothing() {
+        let store = Store::open_in_memory().unwrap();
+        for (at, about) in [(1, "a"), (2, "b"), (3, "c")] {
+            asked(&store, &opinion("lead", Some("s1"), Some(about), at));
+        }
+        let fourth = opinion("lead", Some("s1"), Some("d"), 4);
+        let names = ["a", "b", "c"].map(|name| Some(name.to_owned())).to_vec();
+        assert_eq!(
+            store.ask_feedback(&fourth, 3).unwrap(),
+            Asking::TooMany(names)
+        );
+        assert_eq!(store.open_feedback().unwrap().len(), 3);
+        // Full, it still asks again on a subject it has; and one that ended
+        // leaves its place.
+        asked(&store, &opinion("lead", Some("s1"), Some("b"), 5));
+        let first = store.open_feedback().unwrap()[0].id;
+        assert!(store.end_feedback(first, Ended::SetAside, 6).unwrap());
+        asked(&store, &fourth);
+        assert_eq!(store.open_feedback().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn an_agent_is_its_session_or_who_it_says_it_is() {
+        let store = Store::open_in_memory().unwrap();
+        asked(&store, &opinion("lead", Some("s1"), Some("a"), 1));
+        // The same name in another session is another one.
+        asked(&store, &opinion("lead", Some("s2"), Some("a"), 2));
+        asked(&store, &opinion("other", None, Some("a"), 3));
+        assert_eq!(store.open_feedback().unwrap().len(), 3);
+        // Another name in the same session is the same one.
+        asked(&store, &opinion("renamed", Some("s1"), Some("a"), 4));
+        assert_eq!(store.open_feedback().unwrap().len(), 3);
+        let of = |name: &str, session: Option<&str>| {
+            let open = store.open_feedback_of(&asker(name), session).unwrap();
+            open.iter().map(|one| one.asked.at).collect::<Vec<_>>()
+        };
+        assert_eq!(of("anything", Some("s1")), [4]);
+        assert_eq!(of("other", None), [3]);
+        assert_eq!(of("nobody", None), Vec::<i64>::new());
+        // The session is known on one side only: what it says tells.
+        assert_eq!(of("other", Some("s3")), [3]);
+        assert_eq!(of("lead", None), [2]);
+        asked(&store, &opinion("other", Some("s3"), Some("a"), 5));
+        assert_eq!(store.open_feedback().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn an_opinion_ends_once_and_says_how() {
+        for how in Ended::ALL {
+            let store = Store::open_in_memory().unwrap();
+            let id = asked(&store, &opinion("lead", Some("s1"), None, 1));
+            assert!(store.end_feedback(id, how, 2).unwrap(), "{how:?}");
+            for later in Ended::ALL {
+                assert!(!store.end_feedback(id, later, 3).unwrap(), "{how:?}");
+            }
+            assert!(!store.answer_feedback(id, "late", 3).unwrap());
+            let ended = store.feedback(id).unwrap().unwrap();
+            assert_eq!((ended.ended, ended.answer), (Some((how, 2)), None));
+            assert_eq!(store.open_feedback().unwrap(), []);
+            assert!(!store.end_feedback(id + 1, how, 2).unwrap(), "unknown");
+        }
+    }
+
+    #[test]
+    fn only_what_the_person_answered_is_read_and_it_is_told_from_a_question() {
+        let store = Store::open_in_memory().unwrap();
+        let liked = asked(&store, &opinion("lead", None, Some("a"), 1));
+        let aside = asked(&store, &opinion("lead", None, Some("b"), 2));
+        let yes_no = ["yes".to_owned(), "no".to_owned()];
+        let question = store.ask(&asker("lead"), "Ship it?", &yes_no, 3).unwrap();
+        assert!(store.answer_feedback(liked, "Keep it", 4).unwrap());
+        assert!(store.end_feedback(aside, Ended::SetAside, 5).unwrap());
+        assert!(store.answer(question, "no", 6).unwrap());
+
+        let read = store.take_answers(&asker("lead"), 7).unwrap();
+        let said: Vec<_> = read
+            .iter()
+            .map(|one| (one.to.id, one.blocks, one.to.answer.as_deref()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (liked, false, Some("Keep it")),
+                (question, true, Some("no"))
+            ]
+        );
+        assert_eq!(
+            read[0].to.asked.look.as_deref(),
+            Some("https://example.org/home")
+        );
+        assert_eq!(store.take_answers(&asker("lead"), 8).unwrap(), []);
     }
 }
