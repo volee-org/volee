@@ -391,7 +391,14 @@ impl App {
     /// How often the screen moves by itself while an answer waits to leave.
     pub(super) fn outbox_pace(&self) -> Option<u64> {
         if !self.inbox.out.answers.is_empty() {
-            return Some(200);
+            if self.drawn(Drawer::Messages) || self.asks.is_some() || self.live.is_some() {
+                return Some(200);
+            }
+            // The last line only counts the seconds: once each, and when one leaves.
+            let answers = self.inbox.out.answers.iter();
+            let left = answers.map(|answer| (answer.due - self.now).max(1));
+            let next = left.map(|left| (left - 1) % 1_000 + 1).min();
+            return next.and_then(|ms| u64::try_from(ms).ok());
         }
         if self.inbox.out.gone.iter().any(|gone| gone.until.is_some()) {
             return Some(500);

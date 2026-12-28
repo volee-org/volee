@@ -480,3 +480,79 @@ fn the_screen_and_its_windows_at_every_size() {
         }
     }
 }
+
+/// An answer to each of `sessions`, chosen and sent in Messages, closed after.
+fn answered(sessions: &[&str]) -> App {
+    let mut app = three_wait();
+    for session in sessions {
+        letter(&mut app, 'M');
+        app.come_to(Some((*session).to_owned()));
+        screen(&mut app, 200, 56);
+        app.now += crate::messages::READ_MS;
+        letter(&mut app, '1');
+        assert_eq!(key(&mut app, KeyCode::Enter), None, "it can be taken back");
+        app.now += 400;
+        key(&mut app, KeyCode::Esc);
+        assert_eq!(app.drawer(), None);
+    }
+    assert_eq!(app.on_their_way(), sessions.len());
+    app.note = None;
+    app
+}
+
+fn last_line(app: &mut App, (width, height): (u16, u16)) -> String {
+    let text = screen(app, width, height);
+    text.lines().last().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn an_answer_that_did_not_leave_is_said_with_the_key_that_takes_it_back() {
+    for size in SIZES {
+        for over in [None, Some(Drawer::Journal), Some(Drawer::Worktrees)] {
+            let mut app = answered(&["web-checkout"]);
+            if let Some(drawer) = over {
+                app.open_drawer(drawer);
+            }
+            let line = last_line(&mut app, size);
+            let left = app.leaving().unwrap().1;
+            let says = format!("leaves in {left} s · u undo");
+            assert!(line.contains(&says), "{size:?} {over:?}: {line}");
+            let name = size.0 >= 200;
+            assert!(!name || line.contains("answer to web-checkout"), "{line}");
+            assert!(line.contains("M Messages"), "{size:?} {over:?}: {line}");
+            // Drawn again when the second it says is over, not before.
+            let wakes = app.inbox_pace().unwrap();
+            app.now += i64::try_from(wakes).unwrap();
+            assert_eq!(app.leaving().unwrap().1, left - 1, "{size:?}");
+            // In Messages it is said on the request itself.
+            app.open_drawer(Drawer::Messages);
+            let line = last_line(&mut app, size);
+            assert!(!line.contains("u undo"), "{size:?}: {line}");
+            app.close_drawer();
+            letter(&mut app, 'u');
+            assert!(!app.can_undo(), "{size:?} {over:?}");
+            app.note = None;
+            let line = last_line(&mut app, size);
+            assert!(!line.contains("u undo"), "{size:?} {over:?}: {line}");
+        }
+    }
+}
+
+#[test]
+fn with_several_answers_the_last_line_says_how_many_and_which_one_comes_back() {
+    for size in SIZES {
+        let mut app = answered(&["web-checkout", "try-ratatui"]);
+        let line = last_line(&mut app, size);
+        assert!(line.contains("◷ 2 "), "{size:?}: {line}");
+        assert!(line.contains("try-ratat"), "{size:?}: {line}");
+        assert!(!line.contains("web-checkout"), "{size:?}: {line}");
+        assert!(line.contains("u undo"), "{size:?}: {line}");
+        assert!(line.contains("W Worktrees"), "{size:?}: {line}");
+        letter(&mut app, 'u');
+        app.note = None;
+        let line = last_line(&mut app, size);
+        assert_eq!(app.leaving().unwrap().0, "web-checkout");
+        assert!(!line.contains("◷ 2 "), "{size:?}: {line}");
+        assert!(line.contains("u undo"), "{size:?}: {line}");
+    }
+}

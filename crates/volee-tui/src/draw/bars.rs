@@ -374,6 +374,43 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
     [here, windows.collect(), ends]
 }
 
+/// While Messages is closed, the answer that did not leave yet: `u` takes back
+/// that one, by its name where there is room. In `room` columns, `u undo` is the
+/// last thing that goes.
+fn leaving(app: &App, room: u16) -> Option<Hint> {
+    if app.drawn(Drawer::Messages) {
+        return None;
+    }
+    let (name, left) = app.leaving()?;
+    let room = usize::from(room);
+    let says = match app.on_their_way() {
+        0 | 1 => [
+            format!(" answer to {name} leaves in {left} s · u undo"),
+            format!(" answer leaves in {left} s · u undo"),
+            format!(" leaves in {left} s · u undo"),
+        ],
+        // `u` takes back the last one, whose seconds they are.
+        many => {
+            let least = format!(" {many} ·  {left} s · u undo").width() + 1;
+            let short = super::fit(&name, room.saturating_sub(least).max(1));
+            [
+                format!(" {many} answers leave, the last to {name} in {left} s · u undo"),
+                format!(" {many} answers · {name} {left} s · u undo"),
+                format!(" {many} · {short} {left} s · u undo"),
+            ]
+        }
+    };
+    let fits = says.iter().position(|words| words.width() < room);
+    let [.., least] = &says;
+    let does = fits.map_or(least, |at| &says[at]).clone();
+    Some(Hint {
+        key: "◷".to_owned(),
+        does,
+        count: String::new(),
+        press: Some(Press::Key(KeyCode::Char('u'))),
+    })
+}
+
 /// The mode, and its color.
 fn mode(app: &App) -> (String, Color) {
     // A popup is over everything, and has every key.
@@ -462,21 +499,36 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         super::windows::keys(buffer, x, y, end.saturating_sub(x), keys);
         return;
     }
+    let mut groups = hints(app);
+    // What can still be taken back comes first, and the windows stay.
+    let room = (end + 4).saturating_sub(x + across(&groups[1..2]) + 4);
+    let leaving = leaving(app, room);
+    let kept = usize::from(leaving.is_some());
     // Without the rail, where the last message is is said here.
     let news = app
         .selected_agent()
-        .filter(|_| app.drawer().is_none() && area.width < NARROW)
+        .filter(|_| kept == 0 && app.drawer().is_none() && area.width < NARROW)
         .and_then(|agent| crate::write::news(agent, app.now));
     let news = news.map(|letter| (format!("✉ {}", letter.words()), crate::write::color(letter)));
-    let mut groups = hints(app);
     if news.is_some() {
         // The windows stay, whatever is said.
         groups[0].clear();
         groups[2].clear();
     }
+    if let Some(hint) = leaving {
+        groups[0].insert(0, hint);
+    }
     while x + across(&groups) > end + 4 {
         // What is least useful first: the windows never leave.
-        if groups[0].pop().is_none() && (groups[2].len() < 2 || groups[2].pop().is_none()) {
+        let [here, _, ends] = &mut groups;
+        let goes = if here.len() > kept {
+            here.pop()
+        } else if ends.len() + kept > 1 {
+            ends.pop()
+        } else {
+            None
+        };
+        if goes.is_none() {
             break;
         }
     }
