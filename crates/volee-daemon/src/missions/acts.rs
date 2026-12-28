@@ -206,8 +206,7 @@ fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), Stri
             return Err(format!("refused: volee cannot tell who asks: {doubt}"));
         }
     };
-    let launch = crate::trees::launch_of(here.launches, here.snapshot, id);
-    let launch = launch.filter(|l| l.kind == Place::Worker);
+    let launch = crate::trees::work_of(here.launches, here.snapshot, id);
     let mission = launch
         .and_then(|l| l.mission.as_deref())
         .and_then(|name| record_of(here.launches, name));
@@ -268,6 +267,27 @@ fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a 
     ))
 }
 
+/// Why an agent does not say that `action` is done, when another one has it, and
+/// what to do for one that did the work.
+fn not_its_own(here: &Here, mission: &LaunchRecord, action: &Action) -> Option<String> {
+    let Caller::Agent(caller) = here.caller else {
+        return None;
+    };
+    action.agent.as_ref()?;
+    let (id, name) = (action.id, name_of_agent(here, action));
+    let above = if !mission.no_session && mission.session_id.as_ref() != Some(caller) {
+        " and the coordinator of the mission"
+    } else if mission.parent.is_some() {
+        " and the lead above the mission"
+    } else {
+        ""
+    };
+    Some(format!(
+        "refused: action {id} is {name}'s: only {name}, the person or the lead above the mission \
+         says that it is done. If you did the work, tell {name}{above}"
+    ))
+}
+
 fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     let (mission, action, mine) = match &params.action {
         None => {
@@ -292,7 +312,8 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
                     mission,
                     true,
                     "says that the action of another is done",
-                )?;
+                )
+                .map_err(|why| not_its_own(here, mission, action).unwrap_or(why))?;
             }
             (mission, action, mine)
         }
@@ -319,7 +340,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
             action.state = Step::Done;
             action.result = Some(result);
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
-            (action.silent_at, action.missed) = (None, None);
+            (action.silent_at, action.missed, action.named) = (None, None, None);
         }
         if !closed {
             for goal in &proposed {
@@ -456,7 +477,8 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
     }
 }
 
-/// Rewrites a mission, and returns it as it is now.
+/// Rewrites a mission, and returns it as it is now. `change` sees it, and it is
+/// returned, with who leads it now, which is not written.
 pub(super) fn rewritten(
     here: &Here,
     mission: &LaunchRecord,
@@ -464,8 +486,11 @@ pub(super) fn rewritten(
 ) -> Result<LaunchRecord, String> {
     let mut after = mission.clone();
     let written = here.store.rewrite(&mission.id, |record| {
+        let opened = (record.session_id.clone(), record.no_session);
+        (record.session_id, record.no_session) = (mission.session_id.clone(), mission.no_session);
         change(record);
         after = record.clone();
+        (record.session_id, record.no_session) = opened;
     })?;
     if written {
         Ok(after)
@@ -502,6 +527,7 @@ fn ask(
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id && own) {
             action.started_by = Some(here.by.clone());
         }
+        next::name_one(here.snapshot, record, id, here.launches, now);
     })?;
     Ok(said(here, &after, id, now, "asked"))
 }
@@ -588,6 +614,7 @@ fn start(
                 version.began_at.get_or_insert(here.now);
             }
         }
+        next::name_one(here.snapshot, record, id, here.launches, now);
     })?;
     Ok(said(here, &after, id, now, "started"))
 }

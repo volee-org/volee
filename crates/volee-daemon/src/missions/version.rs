@@ -446,6 +446,7 @@ fn joins(
     let now = rewritten(here, mission, |record| {
         id = add(record, text, Origin::Asked, here.by.clone(), here.now);
         names.noted(record, id);
+        next::name_one(here.snapshot, record, id, here.launches, false);
     })?;
     Ok(answered(here, &now, id, first, being_released))
 }

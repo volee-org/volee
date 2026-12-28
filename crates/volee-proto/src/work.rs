@@ -35,6 +35,10 @@ pub struct Action {
     /// started, the one it is on its way to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
+    /// The launch of the agent that was said to get it, while it waits for that one:
+    /// it goes to no other in silence. Not [`Self::agent`], which it is on its way to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub named: Option<String>,
     /// The model it names: an agent of another one does not do it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -126,6 +130,13 @@ impl Action {
     #[must_use]
     pub fn on_its_way(&self) -> bool {
         self.state == Step::Next && self.agent.is_some() && self.missed.is_none()
+    }
+
+    /// The launch of the agent it waits for, while it is not on its way.
+    #[must_use]
+    pub fn waits_for(&self) -> Option<&str> {
+        let waits = self.state == Step::Next && self.agent.is_none();
+        self.named.as_deref().filter(|_| waits)
     }
 
     /// Who asked for it, started it and ended it.

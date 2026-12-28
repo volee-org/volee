@@ -34,7 +34,7 @@ use volee_proto::act::{
     SetAside, TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow,
     WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
-use volee_proto::methods::{Empty, ViewAgents, ViewParams};
+use volee_proto::methods::{Empty, Shutdown, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
     CloseMissionParams, CloseParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
@@ -385,6 +385,80 @@ async fn one_key_merges_locally_with_evidence_a_journal_entry_and_the_work_is_do
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("the work still waits after the merge");
+}
+
+/// The person merges, and closes volee in the same second.
+#[tokio::test]
+async fn a_merge_goes_to_its_end_when_the_one_who_asked_leaves() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    let work = read_work(&daemon).await;
+    let asked = MergeParams {
+        session_id: ID.to_owned(),
+        tip: work.tip.unwrap(),
+        base: work.base,
+        ..MergeParams::default()
+    };
+    common::ask_and_leave::<Merge>(&daemon.socket, asked).await;
+    let mut said = Vec::new();
+    for _ in 0..TRIES {
+        said = journal(&daemon).await;
+        if said.iter().any(|entry| entry.kind == "left") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for kind in ["left", "merge"] {
+        assert!(said.iter().any(|e| e.kind == kind && e.ok), "{said:?}");
+    }
+    assert!(daemon.repo.join("docs/guide.md").is_file());
+}
+
+/// The daemon stops before what was asked is done.
+#[tokio::test]
+async fn what_the_stop_cuts_is_in_the_journal() {
+    let slow = |evidence: &mut EvidenceSources| {
+        evidence.callers = |pid| {
+            std::thread::sleep(Duration::from_secs(8));
+            common::typed(pid)
+        };
+    };
+    let options = Options {
+        personal_rules: None,
+        alive: true,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), slow).await;
+    finished_work(&daemon).await;
+    let work = read_work(&daemon).await;
+    let before = rev(&daemon.repo, "main");
+    let asked = MergeParams {
+        session_id: ID.to_owned(),
+        tip: work.tip.unwrap(),
+        base: work.base,
+        ..MergeParams::default()
+    };
+    common::ask_and_leave::<Merge>(&daemon.socket, asked).await;
+    // Read before the stop, which another client asks for.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let stops = client(&daemon.socket).await;
+    stops.call::<Shutdown>(Empty {}).await.unwrap();
+    let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+    let mut said = Vec::new();
+    for _ in 0..TRIES {
+        said = store.journal(50).unwrap();
+        if said.iter().any(|entry| entry.kind == "cut") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let cut: Vec<_> = said.iter().filter(|entry| entry.kind == "cut").collect();
+    assert_eq!(cut.len(), 1, "{said:?}");
+    assert!(!cut[0].ok && cut[0].message.starts_with("a merge: cut by the stop"));
+    assert_eq!(rev(&daemon.repo, "main"), before);
 }
 
 #[tokio::test]
