@@ -41,6 +41,7 @@ Upgrading:
 - **tui**: Say who waits for you, and where, when you press `n` among the birds and there is nothing to open there: a dialog in the terminal of an agent, an agent that failed, a question that its lead has first. It said that nothing waited for you
 - **tui**: Take that answer away as soon as somebody asks: it stayed beside the badge that said the contrary
 - **daemon**: Work less while the birds or Between agents are on screen, when you ignore some projects: their folders were looked up again for every report volee keeps
+- **daemon**: Do not say that an agent `was launched, and never came` while its project is still prepared, or waits for your yes, however long that takes. When the preparation failed, or you stopped it, its card says so and asks you what to do. One that really never came is still said
 
 ### Known limits
 

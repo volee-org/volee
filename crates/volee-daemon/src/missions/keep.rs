@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
@@ -19,6 +19,7 @@ use super::under_way::STARTS_MS;
 use super::{begin, letter_key, received, record_of};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
+use crate::prepare::cards::{is_card_of, was_started};
 use crate::reports::{StopFacts, settled};
 use crate::support::blocking;
 use crate::trees::ONE;
@@ -57,6 +58,19 @@ enum Way {
 /// since it has it: that turn was cut.
 const CUT_MS: i64 = 60_000;
 
+/// Whether the agent of `launch` did not start yet, and still may: its project
+/// is prepared, or that waits for the person, who reads why on its card. However
+/// long it takes, it is not lost. `false` once it was to be started and nothing
+/// showed it, and for one that has no such card.
+pub(crate) fn may_still_start(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+    let mut cards = snapshot.agents.iter().filter(|a| is_card_of(launch, a));
+    cards.any(|a| {
+        a.preparation
+            .as_ref()
+            .is_some_and(|view| !was_started(view))
+    })
+}
+
 /// What becomes of an action that is on its way to the agent of `launch`, or
 /// that it missed: a late sign still counts.
 fn of_one_sent(
@@ -74,17 +88,15 @@ fn of_one_sent(
     let agent = next::agent_of(snapshot, launch);
     let since = action.started_at.unwrap_or(action.at);
     match way {
-        Way::Launch { heard } => {
-            let comes =
-                |a: &UiAgent| a.preparation.is_some() || a.state == Some(AgentState::Launching);
-            match agent {
-                Some(agent) if comes(agent) && !heard => None,
-                Some(_) => Some(Need::Got(since)),
-                None if *heard => Some(Need::Got(since)),
-                None if now - since >= STARTS_MS => missed("it was launched, and never came"),
-                None => None,
-            }
-        }
+        Way::Launch { heard: true } => Some(Need::Got(since)),
+        Way::Launch { heard: false } if may_still_start(snapshot, launch) => None,
+        // A card that is left stands for an agent that nothing showed.
+        Way::Launch { heard: false } => match agent.filter(|a| a.preparation.is_none()) {
+            Some(agent) if agent.state == Some(AgentState::Launching) => None,
+            Some(_) => Some(Need::Got(since)),
+            None if now - since >= STARTS_MS => missed("it was launched, and never came"),
+            None => None,
+        },
         Way::Letter(None) => (!said).then_some(Need::Leave),
         Way::Letter(Some(letter)) => {
             let why = letter.why.as_deref();
@@ -506,6 +518,7 @@ pub(crate) fn wait_for_an_agent(
 
 #[cfg(test)]
 mod tests {
+    use volee_proto::prepare::{Phase, Preparation};
     use volee_proto::ui::UiAgent;
     use volee_proto::work::{Asker, Origin};
 
@@ -990,5 +1003,107 @@ mod tests {
             of(launched(), action(Some("late")), true),
             Some(Need::Got(sent_at))
         );
+    }
+
+    /// A launch whose agent has no session yet, of ten minutes ago: what its
+    /// action needs, by the card that stands for the agent.
+    fn of_one_that_starts(card: Option<Preparation>, state: AgentState) -> Option<Need> {
+        let launch = LaunchRecord {
+            session_id: None,
+            ..launch()
+        };
+        // Another of the same name runs: it is not the one.
+        let mut agents = vec![UiAgent {
+            session_id: "other".to_owned(),
+            name: Some("api".to_owned()),
+            alive: true,
+            state: Some(AgentState::Working),
+            ..UiAgent::default()
+        }];
+        agents.extend(card.map(|view| UiAgent {
+            session_id: "launch:l".to_owned(),
+            name: Some("api".to_owned()),
+            launch: Some("l".to_owned()),
+            preparation: Some(view),
+            state: Some(state),
+            ..UiAgent::default()
+        }));
+        let snapshot = Snapshot {
+            agents,
+            ..Snapshot::default()
+        };
+        let action = Action {
+            id: 1,
+            agent: Some("l".to_owned()),
+            started_by: Some(Asker::person()),
+            started_at: Some(NOW - 600_000),
+            ..Action::default()
+        };
+        let ways = HashMap::from([(1, Way::Launch { heard: false })]);
+        let m = mission(vec![action], true);
+        let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
+        assert!(all.len() < 2, "{all:?}");
+        all.pop().map(|(_, need)| need)
+    }
+
+    fn preparing(phase: Phase, step: &str) -> Preparation {
+        Preparation {
+            launch: "l".to_owned(),
+            phase,
+            step: step.to_owned(),
+            since: NOW - 500_000,
+            why: Some("exit 1".to_owned()),
+            ..Preparation::default()
+        }
+    }
+
+    #[test]
+    fn an_agent_whose_project_is_prepared_for_long_is_not_lost() {
+        for phase in [Phase::Queued, Phase::Running, Phase::Ready] {
+            let card = preparing(phase, "npm ci");
+            let need = of_one_that_starts(Some(card), AgentState::Launching);
+            assert_eq!(need, None, "{phase:?}");
+        }
+    }
+
+    #[test]
+    fn an_agent_that_waits_for_long_for_the_yes_of_the_person_is_not_lost() {
+        let asks = AgentState::NeedsInput {
+            request: volee_core::state::InputRequest::Question,
+        };
+        let card = preparing(Phase::Asks, "npm ci");
+        assert_eq!(of_one_that_starts(Some(card), asks), None);
+    }
+
+    /// Its action is not said lost: its card says why it did not start, and asks
+    /// the person what to do.
+    #[test]
+    fn a_preparation_that_failed_or_was_stopped_is_said_by_its_card() {
+        for (phase, state, says) in [
+            (
+                Phase::Failed,
+                AgentState::Failed,
+                "it did not start: npm ci failed, exit 1",
+            ),
+            (
+                Phase::Cancelled,
+                AgentState::Stopped,
+                "you stopped its preparation: it did not start",
+            ),
+        ] {
+            let card = preparing(phase, "npm ci");
+            assert!(phase.needs_the_person());
+            assert_eq!(crate::prepare::cards::words(&card), says);
+            assert_eq!(of_one_that_starts(Some(card), state), None, "{phase:?}");
+        }
+    }
+
+    #[test]
+    fn an_agent_that_never_came_is_said_lost_whether_a_card_is_left_or_not() {
+        let lost = Some(Need::Missed("it was launched, and never came".to_owned()));
+        assert_eq!(of_one_that_starts(None, AgentState::Failed), lost);
+        // Its project was ready, it was to be started, and nothing showed it.
+        let card = preparing(Phase::Failed, crate::prepare::STARTING);
+        assert_eq!(of_one_that_starts(Some(card), AgentState::Failed), lost);
     }
 }
