@@ -1200,6 +1200,7 @@ screen.
 | `r` | Back to its default, when you chose it |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
+| `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
 A line that `config.lua` sets does not change here: the window shows what is written
