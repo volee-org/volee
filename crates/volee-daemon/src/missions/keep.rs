@@ -15,7 +15,7 @@ use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
 use super::next::{self, Who};
-use super::under_way::{STARTS_MS, among};
+use super::under_way::STARTS_MS;
 use super::{GIVEN_UP, NEVER_CAME, begin, letter_key, received, record_of, who_is_told};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
@@ -49,40 +49,11 @@ enum Need {
     Silent(Option<i64>),
 }
 
-/// The programs of this machine, as one round of the keeper knows them. They are read
-/// once, before the launches are held: that takes seconds on a loaded machine, and
-/// everybody waits for the launches.
-#[derive(Debug)]
-enum Programs {
-    /// Nothing asked for them.
-    NotRead,
-    /// They could not be read.
-    Unread,
-    /// The command of each, by its process.
-    Read(HashMap<u32, String>),
-}
-
-impl Programs {
-    /// How the action goes to the agent of `launch`, which was launched for it. `looks`:
-    /// whether what is said of it depends on its program. `None` when that is asked only
-    /// since they were read: the next round reads them.
-    fn way(&self, launch: &LaunchRecord, heard: bool, looks: bool) -> Option<Way> {
-        let runs = match self {
-            _ if !looks => Some(false),
-            Self::NotRead => return None,
-            Self::Unread => None,
-            Self::Read(commands) => Some(among(commands, launch).is_some()),
-        };
-        Some(Way::Launch { heard, runs })
-    }
-}
-
 /// How an action goes to its agent.
 #[derive(Clone, Debug)]
 enum Way {
-    /// It is what the agent was launched for: whether a hook of it was heard, and
-    /// whether its program runs once its time is over. `None`: that could not be read.
-    Launch { heard: bool, runs: Option<bool> },
+    /// It is what the agent was launched for: whether a hook of it was heard.
+    Launch { heard: bool },
     /// By this letter, when it was left.
     Letter(Option<Box<StoredLetter>>),
 }
@@ -111,27 +82,20 @@ pub(super) const MAY_RUN: &str = "it may run: a session has its name and its fol
                                   nothing proves that it is that one. Do not give it again: \
                                   the person says what it is, with L on it";
 
-/// The same, while its program runs, on a question of its terminal for example.
-const RUNS: &str = "it runs, and Claude Code does not list it yet: look at its terminal, where \
-                    it may ask something. Do not give it again: volee refuses it while that \
-                    program runs";
+/// The same, when Claude Code says for long that it is starting.
+const UNSURE: &str = "Claude Code says for long that it is starting: look at its terminal, where \
+                      it may ask something. Do not give it again: volee refuses it until that is \
+                      known";
 
-/// The same, when nothing says for long whether it started: Claude Code says that it is
-/// starting, or the running programs cannot be read.
-const UNSURE: &str = "nothing says yet whether it started: Claude Code says that it is \
-                      starting, or the running programs cannot be read. Look at its terminal, \
-                      where it may ask something. Do not give it again: volee refuses it until \
-                      that is known";
-
-/// How long nothing may say whether an agent started before that is said.
+/// For how long Claude Code may say so before that is said.
 const UNSURE_MS: i64 = 5 * 60_000;
 
 /// What was said of an agent nothing showed, which what is seen since may change.
-const UNSEEN: [&str; 4] = [NEVER_CAME, MAY_RUN, RUNS, UNSURE];
+const UNSEEN: [&str; 3] = [NEVER_CAME, MAY_RUN, UNSURE];
 
 /// Whether who was told `why` was told not to give the action again.
 pub(super) fn forbids(why: &str) -> bool {
-    [MAY_RUN, RUNS, UNSURE].contains(&why)
+    [MAY_RUN, UNSURE].contains(&why)
 }
 
 /// Whether the time of the agent of `launch` is over: as long as it is not, its client
@@ -176,27 +140,22 @@ fn of_one_sent(
     };
     let agent = next::agent_of(snapshot, launch);
     let since = action.started_at.unwrap_or(action.at);
-    let unsure = || {
-        let for_long = starts_for(action, launch, now) >= UNSURE_MS;
-        missed(UNSURE).filter(|_| for_long)
-    };
     match way {
-        Way::Launch { heard: true, .. } => Some(Need::Got(since)),
+        Way::Launch { heard: true } => Some(Need::Got(since)),
         Way::Launch { .. } if may_still_start(snapshot, launch) => None,
         // A card that is left stands for an agent that nothing showed.
-        Way::Launch { runs, .. } => match agent.filter(|a| a.preparation.is_none()) {
-            Some(agent) if agent.state == Some(AgentState::Launching) => unsure(),
+        Way::Launch { .. } => match agent.filter(|a| a.preparation.is_none()) {
+            Some(agent) if agent.state == Some(AgentState::Launching) => {
+                let for_long = starts_for(action, launch, now) >= UNSURE_MS;
+                missed(UNSURE).filter(|_| for_long)
+            }
             Some(_) => Some(Need::Got(since)),
             None if !is_overdue(action, launch, now) => None,
             None => {
                 let why = if next::may_run(snapshot, launch) {
                     MAY_RUN
                 } else {
-                    match runs {
-                        Some(true) => RUNS,
-                        Some(false) => NEVER_CAME,
-                        None => return unsure(),
-                    }
+                    NEVER_CAME
                 };
                 // The person said what that session is, it ended, or one came.
                 let before = action.missed.as_deref();
@@ -393,35 +352,28 @@ pub(crate) struct Keeper {
     pub(crate) unseen: std::sync::Mutex<Unseen>,
 }
 
-/// The actions of `mission` that are not done and that two agents may do: each with the
-/// launch that runs for it, and the one that has it. The first was believed lost and came
-/// after all. Not one that has another action of the mission since.
-fn twice<'a>(
+/// Leaves a message of volee's for `session`, once for its key.
+pub(super) fn leave(
+    post: &Post,
     snapshot: &Snapshot,
-    mission: &'a LaunchRecord,
-    launches: &'a [LaunchRecord],
-) -> Vec<(&'a Action, &'a LaunchRecord, &'a LaunchRecord)> {
-    let actions = &mission.actions;
-    let has_one = |l: &LaunchRecord| actions.iter().any(|a| a.agent.as_ref() == Some(&l.id));
-    let is_there = |l: &LaunchRecord| {
-        let agent = next::agent_of(snapshot, l);
-        agent.is_some_and(|a| a.alive && a.preparation.is_none() && a.ended.is_none())
-    };
-    let both = |late: &'a LaunchRecord| {
-        let is_its = |a: &&Action| late.action == Some(a.id) && a.state != Step::Done;
-        let action = actions.iter().find(is_its)?;
-        let has = action.agent.as_ref()?;
-        let has = launches
-            .iter()
-            .find(|l| l.id == *has && l.done_at.is_none())?;
-        Some((action, late, has))
-    };
-    launches
-        .iter()
-        .filter(|l| l.kind == Place::Worker && l.mission == mission.mission)
-        .filter(|l| l.done_at.is_none() && !has_one(l) && is_there(l))
-        .filter_map(both)
-        .collect()
+    session: &str,
+    (key, from): (String, &str),
+    text: String,
+    now: i64,
+) -> Result<bool, String> {
+    let mut agents = snapshot.agents.iter();
+    let name = agents
+        .find(|a| a.session_id == session)
+        .map_or_else(|| session.to_owned(), volee_proto::mission::display_name);
+    post.leave(NewLetter {
+        key,
+        session_id: session.to_owned(),
+        name,
+        sender: Some((from.to_owned(), VOLEE.to_owned())),
+        text,
+        nonce: String::new(),
+        at: now,
+    })
 }
 
 /// The agents that have to get an action and that volee does not see, by mission and
@@ -448,70 +400,22 @@ impl Keeper {
         Ok(facts.collect())
     }
 
-    /// Whether the agent of `launch` was heard, and whether what is said of `action`, which
-    /// it was launched for, depends on its program: only once its time is over, and no
-    /// more once it is said that none came.
-    fn looks(
-        &self,
-        snapshot: &Snapshot,
-        action: &Action,
-        launch: &LaunchRecord,
-        now: i64,
-    ) -> (bool, bool) {
-        let session = launch.session_id.as_deref();
-        let heard = session.is_some_and(|id| self.store.was_heard(id));
-        let looks = !heard
-            && action.missed.as_deref() != Some(NEVER_CAME)
-            && is_overdue(action, launch, now)
-            && !may_still_start(snapshot, launch);
-        (heard, looks)
-    }
-
-    /// Reads the programs, when one round needs them. It holds nothing: what it is for is
-    /// judged again on the launches of then.
-    fn programs(&self, snapshot: &Snapshot) -> Result<Programs, String> {
-        let launches = crate::trees::with_links(self.store.open()?, snapshot);
-        let now = crate::acts::now_ms();
-        let looks = |action: &Action| {
-            let is_its = |l: &&LaunchRecord| {
-                Some(&l.id) == action.agent.as_ref() && l.action == Some(action.id)
-            };
-            let launch = launches.iter().find(is_its);
-            action.state == Step::Next
-                && launch.is_some_and(|l| self.looks(snapshot, action, l, now).1)
-        };
-        let missions = launches.iter().filter(|l| l.kind == Place::Mission);
-        if !missions.flat_map(|m| &m.actions).any(looks) {
-            return Ok(Programs::NotRead);
-        }
-        Ok(match volee_mux::process::commands() {
-            Some(commands) => Programs::Read(commands),
-            None => {
-                tracing::warn!("the running programs could not be read: an agent may run unseen");
-                Programs::Unread
-            }
-        })
-    }
-
     /// How each action of `mission` that an agent does not have yet goes to it.
     fn ways(
         &self,
-        snapshot: &Snapshot,
         mission: &LaunchRecord,
         launches: &[LaunchRecord],
-        programs: &Programs,
-        now: i64,
     ) -> Result<HashMap<u32, Way>, String> {
         let mut ways = HashMap::new();
         for action in mission.actions.iter().filter(|a| a.state == Step::Next) {
             let Some(id) = &action.agent else { continue };
             let launch = launches.iter().find(|l| l.id == *id);
             let way = if let Some(launch) = launch.filter(|l| l.action == Some(action.id)) {
-                let (heard, looks) = self.looks(snapshot, action, launch, now);
-                let Some(way) = programs.way(launch, heard, looks) else {
-                    continue;
-                };
-                way
+                let session = launch.session_id.as_deref();
+                // Its own hook said that it read its task, whichever session that is.
+                let heard = launch.first_turn.is_some()
+                    || session.is_some_and(|id| self.store.was_heard(id));
+                Way::Launch { heard }
             } else {
                 let letter = self.store.letter_of(&letter_key(&mission.id, action))?;
                 Way::Letter(letter.map(Box::new))
@@ -530,7 +434,6 @@ impl Keeper {
         if snapshot.error.is_some() || snapshot.updated_at.is_none() {
             return Ok(false);
         }
-        let programs = self.programs(&snapshot)?;
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let mut launches = self.store.open()?;
         let now = crate::acts::now_ms();
@@ -571,7 +474,7 @@ impl Keeper {
                 unseen.extend(its.map(|(key, since)| (key.clone(), *since)));
                 continue;
             }
-            let ways = self.ways(&snapshot, mission, &launches, &programs, now)?;
+            let ways = self.ways(mission, &launches)?;
             let of = mission.mission.as_deref();
             let closing = of.is_some_and(|name| self.store.is_closing(name));
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
@@ -590,9 +493,6 @@ impl Keeper {
                 }
                 changed |= self.meet(&snapshot, mission, &launches, id, &need, now)?;
             }
-            if !closing {
-                changed |= self.say_twice(&snapshot, mission, &launches, now)?;
-            }
         }
         *before = unseen;
         Ok(changed)
@@ -607,54 +507,7 @@ impl Keeper {
         text: String,
         now: i64,
     ) -> Result<bool, String> {
-        let mut agents = snapshot.agents.iter();
-        let name = agents
-            .find(|a| a.session_id == session)
-            .map_or_else(|| session.to_owned(), volee_proto::mission::display_name);
-        self.post.leave(NewLetter {
-            key,
-            session_id: session.to_owned(),
-            name,
-            sender: Some((from.to_owned(), VOLEE.to_owned())),
-            text,
-            nonce: String::new(),
-            at: now,
-        })
-    }
-
-    /// Says once, to who is above and in the Journal, that two agents may do one action.
-    /// None is stopped: only who reads it knows which one is to go on.
-    fn say_twice(
-        &self,
-        snapshot: &Snapshot,
-        mission: &LaunchRecord,
-        launches: &[LaunchRecord],
-        now: i64,
-    ) -> Result<bool, String> {
-        let mut changed = false;
-        for (action, late, has) in twice(snapshot, mission, launches) {
-            if action.also.contains(&late.id) {
-                continue;
-            }
-            let text = next::twice(mission, action, &late.name, &has.name);
-            if let Some(above) = who_is_told(mission) {
-                let key = format!("twice:{}:{}", late.id, letter_key(&mission.id, action));
-                self.leave(snapshot, above, (key, VOLEE), text.clone(), now)?;
-            }
-            let written = self.store.rewrite(&mission.id, |record| {
-                let mut actions = record.actions.iter_mut();
-                if let Some(action) = actions.find(|a| a.id == action.id) {
-                    action.also.push(late.id.clone());
-                }
-            })?;
-            if written {
-                let of = mission.mission.as_deref().unwrap_or(&mission.name);
-                let said = text.strip_prefix("From volee: ").unwrap_or(&text);
-                self.post.note_action(of, said);
-            }
-            changed |= written;
-        }
-        Ok(changed)
+        leave(&self.post, snapshot, session, (key, from), text, now)
     }
 
     /// Chooses who does `action` again, and says so to who started it and in the
@@ -1470,10 +1323,7 @@ mod tests {
             let arrived = letter(LetterState::Arrived, None);
             assert_eq!(of(arrived, action(before), true), Some(Need::Got(sent_at)));
         }
-        let launched = || Way::Launch {
-            heard: false,
-            runs: Some(false),
-        };
+        let launched = || Way::Launch { heard: false };
         assert_eq!(of(launched(), action(None), true), Some(Need::Got(sent_at)));
         assert_eq!(
             of(launched(), action(None), false),
@@ -1513,16 +1363,6 @@ mod tests {
 
     /// What the action `launch` was made for, of ten minutes ago, needs.
     fn of_launch(launch: LaunchRecord, agents: Vec<UiAgent>, missed: Option<&str>) -> Option<Need> {
-        of_program(launch, agents, missed, Some(false))
-    }
-
-    /// The same, for one whose program `runs`.
-    fn of_program(
-        launch: LaunchRecord,
-        agents: Vec<UiAgent>,
-        missed: Option<&str>,
-        runs: Option<bool>,
-    ) -> Option<Need> {
         let snapshot = Snapshot {
             agents,
             ..Snapshot::default()
@@ -1536,80 +1376,11 @@ mod tests {
             nobody_at: missed.map(|_| NOW - 1000),
             ..Action::default()
         };
-        let ways = HashMap::from([(1, Way::Launch { heard: false, runs })]);
+        let ways = HashMap::from([(1, Way::Launch { heard: false })]);
         let m = mission(vec![action], true);
         let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
         assert!(all.len() < 2, "{all:?}");
         all.pop().map(|(_, need)| need)
-    }
-
-    /// One reading serves the round, and what is asked only since waits for the next one:
-    /// it is neither said lost nor said to run.
-    #[test]
-    fn the_programs_are_read_once_and_only_for_what_asked_for_them() {
-        let of = |programs: &Programs, looks: bool| {
-            let way = programs.way(&launch(), false, looks);
-            way.map(|way| match way {
-                Way::Launch { runs, .. } => runs,
-                Way::Letter(_) => panic!("{way:?}"),
-            })
-        };
-        let one = |command: &str| Programs::Read(HashMap::from([(7, command.to_owned())]));
-        let its = one("claude --session-id l -- do it");
-        let another = one("claude --session-id other -- do it");
-        assert_eq!(of(&its, true), Some(Some(true)));
-        assert_eq!(of(&another, true), Some(Some(false)));
-        assert_eq!(of(&Programs::Unread, true), Some(None));
-        assert_eq!(of(&Programs::NotRead, true), None);
-        for programs in [its, another, Programs::Unread, Programs::NotRead] {
-            assert_eq!(of(&programs, false), Some(Some(false)), "{programs:?}");
-        }
-    }
-
-    /// It came once its action was another agent's: both may do it, and only that is said.
-    #[test]
-    fn an_agent_that_runs_for_an_action_another_has_is_found() {
-        let late = LaunchRecord {
-            id: "late".to_owned(),
-            name: "late".to_owned(),
-            session_id: Some("late".to_owned()),
-            action: Some(1),
-            ..launch()
-        };
-        let agents = |alive: bool| Snapshot {
-            agents: vec![UiAgent {
-                session_id: "late".to_owned(),
-                alive,
-                state: Some(AgentState::Working),
-                ..UiAgent::default()
-            }],
-            ..Snapshot::default()
-        };
-        let has = |id: u32, agent: &str, state: Step| Action {
-            id,
-            agent: Some(agent.to_owned()),
-            state,
-            ..Action::default()
-        };
-        let found = |alive: bool, actions: Vec<Action>| {
-            let launches = [launch(), late.clone()];
-            let m = mission(actions, true);
-            let found = twice(&agents(alive), &m, &launches);
-            let names = |(a, late, has): &(&Action, &LaunchRecord, &LaunchRecord)| {
-                (a.id, late.id.clone(), has.id.clone())
-            };
-            found.iter().map(names).collect::<Vec<_>>()
-        };
-        let both = [(1, "late".to_owned(), "l".to_owned())];
-        for state in [Step::Next, Step::Doing] {
-            assert_eq!(found(true, vec![has(1, "l", state)]), both);
-        }
-        assert_eq!(found(false, vec![has(1, "l", Step::Doing)]), []);
-        assert_eq!(found(true, vec![has(1, "l", Step::Done)]), []);
-        assert_eq!(found(true, vec![has(1, "late", Step::Doing)]), []);
-        // It went on to something else.
-        let others = vec![has(1, "l", Step::Doing), has(2, "late", Step::Doing)];
-        assert_eq!(found(true, others), []);
     }
 
     /// The same, by the card that stands for the agent. Another of its name runs,
@@ -1706,34 +1477,16 @@ mod tests {
         assert_eq!(of_launch(starting, vec![namesake(false)], None), None);
     }
 
+    /// Claude Code says that it is starting. For a while that is only waited for; then who
+    /// is above reads it as a doubt, once, until something is known.
     #[test]
-    fn an_agent_whose_program_runs_is_not_said_lost() {
-        let of = |missed, runs| of_program(unproven(), Vec::new(), missed, runs);
-        let runs = Some(Need::Missed(RUNS.to_owned()));
-        let lost = Some(Need::Missed(NEVER_CAME.to_owned()));
-        assert_eq!(of(None, Some(true)), runs);
-        assert_eq!(of(Some(RUNS), Some(true)), None, "said once");
-        assert_eq!(of(Some(RUNS), Some(false)), lost, "it ended");
-        // The programs could not be read: what was said holds.
-        assert_eq!(of(Some(RUNS), None), None);
-    }
-
-    /// Nothing says whether it started. For a while that is only waited for; then who is
-    /// above reads it as a doubt, once, until something is known.
-    #[test]
-    fn a_start_nobody_can_judge_is_said_as_a_doubt() {
+    fn an_agent_that_starts_for_ever_is_said_as_a_doubt() {
         let doubt = Some(Need::Missed(UNSURE.to_owned()));
         let lost = Some(Need::Missed(NEVER_CAME.to_owned()));
         let since = |ago: i64| LaunchRecord {
             starts_at: Some(NOW - ago),
             ..unproven()
         };
-        // The programs cannot be read.
-        let unread = |ago, missed| of_program(since(ago), Vec::new(), missed, None);
-        assert_eq!(unread(UNSURE_MS - 1, None), None);
-        assert_eq!(unread(UNSURE_MS, None), doubt);
-        assert_eq!(unread(UNSURE_MS, Some(UNSURE)), None, "said once");
-        // Claude Code says that it is starting, for ever.
         let starting = |ago, missed| {
             let launch = LaunchRecord {
                 session_id: Some("other".to_owned()),
@@ -1839,13 +1592,13 @@ mod tests {
         // The next launch for it failed the same way.
         assert_ne!(first, key(2, None, NEVER_CAME));
         // Another reason, and the first one again.
-        let runs = key(1, Some((NEVER_CAME, 5)), RUNS);
-        let again = key(1, Some((RUNS, 6)), NEVER_CAME);
-        let last = key(1, Some((NEVER_CAME, 7)), RUNS);
-        let all: HashSet<&String> = [&first, &runs, &again, &last].into();
+        let starts = key(1, Some((NEVER_CAME, 5)), UNSURE);
+        let again = key(1, Some((UNSURE, 6)), NEVER_CAME);
+        let last = key(1, Some((NEVER_CAME, 7)), UNSURE);
+        let all: HashSet<&String> = [&first, &starts, &again, &last].into();
         assert_eq!(all.len(), 4, "{all:?}");
-        assert_eq!(runs, key(1, Some((NEVER_CAME, 5)), RUNS));
-        assert_ne!(runs, key(1, Some((NEVER_CAME, 5)), MAY_RUN));
+        assert_eq!(starts, key(1, Some((NEVER_CAME, 5)), UNSURE));
+        assert_ne!(starts, key(1, Some((NEVER_CAME, 5)), MAY_RUN));
     }
 
     /// A database of before: it is said lost in other words, and nothing says when.
@@ -1863,10 +1616,7 @@ mod tests {
         assert_eq!(action.nobody_has_it(), Some(NEVER_CAME));
         // It is written once, under the letter that said it.
         let ways = |action: &Action| {
-            let way = Way::Launch {
-                heard: false,
-                runs: Some(false),
-            };
+            let way = Way::Launch { heard: false };
             let all = HashMap::from([(1, way)]);
             let m = mission(vec![action.clone()], true);
             let none = HashMap::new();

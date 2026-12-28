@@ -351,13 +351,14 @@ mod tests {
         assert_eq!(missed[1], "not received");
         assert!(missed[3].ends_with("did not get it: its session ended"));
         let lost = Action {
-            missed: Some("the new agent asked for never came".to_owned()),
+            missed: Some(volee_proto::work::NEVER_CAME.to_owned()),
             started_by: Some(volee_proto::work::Asker::person()),
             ..Action::default()
         };
         let lost = row(&lost, &[]);
         assert_eq!(lost[1], "not received");
-        assert!(lost[3].ends_with("Nobody has it: the new agent asked for never came"));
+        let why = format!("Nobody has it: {}", volee_proto::work::NEVER_CAME);
+        assert!(lost[3].ends_with(&why), "{}", lost[3]);
     }
 
     #[test]

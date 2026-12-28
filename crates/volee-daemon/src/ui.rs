@@ -30,7 +30,7 @@ use volee_proto::act::Acted;
 use volee_proto::again::Start;
 use volee_proto::methods::{AgentCard, Empty, Method};
 use volee_proto::records::{
-    CameParams, CloseMissionParams, CloseParams, EndingParams, LaunchRecord, SaidSession,
+    Came, CameParams, CloseMissionParams, CloseParams, EndingParams, LaunchRecord, SaidSession,
 };
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
@@ -732,9 +732,17 @@ pub(crate) async fn put_record(
 
 /// `launch.came`: a hook of the launch `params` names runs, under the program of its
 /// agent. What cannot be read proves nothing, and is no error: the next hook says it.
-pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CameParams) -> Empty {
+/// With the first words of that agent, says first whether they are still to be done: that
+/// waits for no program to be read.
+pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CameParams) -> Came {
+    if let Some(words) = params.words {
+        let tell = crate::missions::first_words(shared, params.id.clone(), words).await;
+        if tell.is_some() {
+            return Came { tell };
+        }
+    }
     let (Some(ui), Some(peer)) = (shared.ui.get(), peer) else {
-        return Empty {};
+        return Came::default();
     };
     let (sources, read) = (Arc::clone(&ui.sources), shared.agent_at);
     let shared = Arc::clone(shared);
@@ -749,7 +757,7 @@ pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CamePa
     if let Err(error) = noted.await {
         tracing::warn!(%error, "cannot note that a hook came");
     }
-    Empty {}
+    Came::default()
 }
 
 /// Reads again, beside the snapshots, the programs that would prove a session.
@@ -821,6 +829,32 @@ impl LaunchStore {
     /// The open launches, the oldest first.
     pub(crate) fn open(&self) -> Result<Vec<LaunchRecord>, String> {
         self.with(crate::launches::open)
+    }
+
+    /// The launch `id`, when it was closed.
+    pub(crate) fn closed(&self, id: &str) -> Result<Option<LaunchRecord>, String> {
+        let body = self.with(|store| store.closed_launch(id))?;
+        // One taken back before it was written is no launch.
+        Ok(body.and_then(|body| serde_json::from_str(&body).ok()))
+    }
+
+    /// Every launch, the closed ones too, the oldest first.
+    pub(crate) fn all(&self) -> Result<Vec<LaunchRecord>, String> {
+        let all = self.with(Store::all_launches)?;
+        let read = |body: &String| serde_json::from_str(body).ok();
+        Ok(all.iter().filter_map(read).collect())
+    }
+
+    /// Writes a launch whose agent came after all, with what `back` notes on its
+    /// `mission`; `false` when that one is closed.
+    pub(crate) fn came_back(
+        &self,
+        launch: &LaunchRecord,
+        mission: &str,
+        back: impl FnOnce(&mut LaunchRecord),
+        now: i64,
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::came_back(store, launch, mission, back, now))
     }
 
     /// The summary of the hooks of `session`.

@@ -5,6 +5,7 @@
 mod acts;
 mod alive;
 mod closes;
+mod door;
 mod facts;
 mod keep;
 mod launched;
@@ -26,6 +27,7 @@ use crate::ui::LaunchStore;
 pub(crate) use acts::{act, done};
 pub(crate) use alive::{Alive, agents_of, another_lives, harness, lives_in};
 pub(crate) use closes::may_close;
+pub(crate) use door::first_words;
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{
@@ -35,7 +37,7 @@ pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, re
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, quoted, whose};
 pub(crate) use rights::{asker, called, coordinators, led, linked_coordinator, may_lead, unlink};
-pub(crate) use under_way::{Launches, STARTS_MS, has_settings_of, preparations, runs, starts};
+pub(crate) use under_way::{Launches, STARTS_MS, has_settings_of, preparations, starts};
 pub(crate) use version::fix;
 
 /// The open launch that makes `mission`, whether an agent coordinates it or

@@ -72,10 +72,6 @@ pub struct Action {
     /// had since then to go on. `None` until it is, a few seconds after the loss.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nobody_at: Option<i64>,
-    /// The launches whose agents run for it too, though it is another agent's, and that
-    /// were said to: volee stops none of them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub also: Vec<String>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,
@@ -141,8 +137,10 @@ pub struct Asker {
     pub name: Option<String>,
 }
 
-/// What [`Action::missed`] says when a new agent was asked for, and none came.
-pub const NEVER_CAME: &str = "the new agent asked for never came";
+/// What [`Action::missed`] says when a new agent was asked for, and none came: only that
+/// it was not heard. It may wait on a question of its terminal.
+pub const NEVER_CAME: &str = "volee has not heard from the new agent. If its tab is open, it may \
+                              ask something there";
 
 /// How volee said [`NEVER_CAME`] before: a database of then still has it.
 const NEVER_CAME_BEFORE: &str = "it was launched, and never came";

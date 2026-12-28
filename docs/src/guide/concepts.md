@@ -94,8 +94,8 @@ when, an agent, a state and, in the end, a result.
   the action cannot wait. It reads the last result in its task, and the agent
   before it is [released](cli.md#launching) first when it rests and delivered
   everything.
-- When the new agent asked for an action never came, the action says so and no other
-  agent gets it by itself. `volee mission start <name> <number> --now` launches a new one,
+- When volee does not hear from the new agent asked for an action, the action says so and no
+  other agent gets it by itself. `volee mission start <name> <number> --now` launches a new one,
   and the same without `--now` gives it to one that is free.
 - When an action needs a new agent and no volee is open to launch it, it waits
   and says so: the daemon starts none.
