@@ -425,7 +425,7 @@ fn a_letter_keeps_no_mission_open_and_a_question_does() {
         reduced.map(|slot| slot.id.to_owned()).collect::<Vec<_>>()
     };
     let before = rests(&machine);
-    assert!(!before.is_empty());
+    assert_ne!(before, Vec::<String>::new());
     for agent in &mut machine.agents {
         agent.letter = Some(Letter {
             session_id: agent.session_id.clone(),
@@ -583,7 +583,7 @@ fn an_opinion_withdrawn_is_no_longer_on_the_card() {
 /// Out of sight, who waits is counted first, then who would like an opinion.
 #[test]
 fn an_opinion_out_of_sight_is_counted_after_who_waits() {
-    let gone = |waits, opinions| super::Gone {
+    let gone = |waits, opinions| Gone {
         agents: 4,
         waits,
         opinions,
