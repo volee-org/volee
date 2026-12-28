@@ -103,6 +103,7 @@
   - [0072. An agent can ask what you think, and go on](adr/0072-an-agent-asks-what-you-think.md)
   - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
   - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
+  - [0077. volee knows where each project is hosted, and says what it cannot read there](adr/0077-each-project-has-its-code-host.md)
   - [Template](adr/template.md)
 
 # Project
