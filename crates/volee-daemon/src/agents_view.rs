@@ -799,7 +799,7 @@ impl Agents {
             memory.answers = Answers {
                 count,
                 moved: moves,
-                all: HashMap::new(),
+                ..Answers::default()
             };
             let cards = read_cards(&listing, &sources, memory, &repos)?;
             let (mut unseen, cards): (Vec<_>, Vec<_>) = cards
@@ -1031,6 +1031,7 @@ fn read_cards(
     let left = undelivered(&cards, sources, memory, now);
     if !left.is_empty() {
         let said = repos.read(sources, &bases, &left, count)?;
+        memory.answers.late = left.late(&said, count);
         memory.answers.all.extend(said);
         wanted.extend(left);
     }
@@ -1334,9 +1335,10 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory, now
                 .on(tree)
                 .filter_map(|(of, _)| of.session_id.as_deref());
             let crew = crew.chain([lead.as_str()]);
-            let its = |(record, seat): (_, _)| {
+            let its = |(record, seat): (_, &volee_proto::records::Seat)| {
                 let mut its = cards.iter().filter(|card| is_of(card, record, seat));
-                its.any(|card| memory.behind.contains(&card.session_id))
+                memory.answers.late.contains(&seat.folder)
+                    || its.any(|card| memory.behind.contains(&card.session_id))
             };
             let behind = memory.answers.is_behind(&answer, crew) || bases.on(tree).any(its);
             let mut card = cards[at].clone();
@@ -1735,8 +1737,11 @@ fn answer(
     let cwd = match question {
         Question::Work(cwd) => cwd,
         Question::Left(folder, branch) => {
-            let left = volee_git::GitCli::new().undelivered(folder, branch)?;
-            return Ok(Said::Left(!left.is_empty()));
+            // In doubt, something is left.
+            let Some(git) = sources.git.as_deref() else {
+                return Ok(Said::Left(true));
+            };
+            return Ok(Said::Left(!git.undelivered(folder, branch)?.is_empty()));
         }
     };
     let nothing = Said::Work {
@@ -2259,7 +2264,8 @@ mod tests {
     /// What git says of the folder of a worker, in doubt that something is left.
     fn is_left(seat: &volee_proto::records::Seat) -> bool {
         let question = Question::Left(seat.folder.clone(), seat.branch.clone());
-        let (sources, mut cache) = (no_sources(None), Cache::default());
+        let git = volee_git::GitCli::new();
+        let (sources, mut cache) = (no_sources(Some(Arc::new(git))), Cache::default());
         let bases = Bases::default();
         let said = answer(&sources, &bases, &mut cache, &question, false, &|_| {});
         !matches!(said, Ok(Said::Left(false)))
@@ -2344,6 +2350,7 @@ mod tests {
                 count,
                 moved: HashMap::from([("worker".to_owned(), count)]),
                 all: all.clone(),
+                ..Answers::default()
             };
             memory.behind.clear();
             memory.still.clear();

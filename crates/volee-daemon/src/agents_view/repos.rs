@@ -81,6 +81,17 @@ impl Wanted {
         whom.sessions.push(session.to_owned());
     }
 
+    /// The folders `answers` say nothing of after the listing `count`, though git did not
+    /// fail there: it is still at it.
+    pub(super) fn late(&self, answers: &HashMap<Question, Answer>, count: u64) -> HashSet<PathBuf> {
+        let questions = self.0.values().flatten().map(|(question, _)| question);
+        let late = questions.filter(|question| {
+            let answer = answers.get(question);
+            answer.is_none_or(|it| it.said.is_ok() && it.of < count)
+        });
+        late.map(|question| question.folder().to_owned()).collect()
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -125,6 +136,8 @@ pub(super) struct Answers {
     /// The listing each session last moved in.
     pub(super) moved: HashMap<String, u64>,
     pub(super) all: HashMap<Question, Answer>,
+    /// The folders of workers where it is not known yet whether they delivered.
+    pub(super) late: HashSet<PathBuf>,
 }
 
 impl Answers {
@@ -903,6 +916,109 @@ mod tests {
         assert_eq!((since(7), since(9)), (7, 7));
     }
 
+    /// git takes longer than a reading waits to say whether a worker without a card
+    /// delivered: the work of its mission is still to be read, and no act rests on it.
+    #[test]
+    fn work_to_read_stays_while_git_looks_for_what_a_worker_left() {
+        use volee_core::harness::{HarnessKind, SessionKey};
+        use volee_core::reconcile::{ListedSession, Listing};
+        use volee_core::state::AgentState;
+        use volee_proto::records::{LaunchRecord, MissionTree};
+
+        let bench = Bench::new(Duration::from_secs(20));
+        let shop = bench.repo("shop");
+        super::super::tests::git(&shop, &["switch", "-q", "-c", "mission/refunds"]);
+        let commit = |at: &Path, file: &str| {
+            std::fs::write(at.join(file), "pub fn refund() {}\n").unwrap();
+            super::super::tests::git(at, &["add", file]);
+            super::super::tests::git(at, &["commit", "-q", "-m", file]);
+        };
+        commit(&shop, "refund.rs");
+        let own = bench.worktree(&shop, "own");
+
+        let store = volee_store::Store::open(&bench.path("v.db")).unwrap();
+        let mission = LaunchRecord {
+            id: "m".to_owned(),
+            kind: volee_proto::ui::Place::Mission,
+            session_id: Some("lead".to_owned()),
+            mission: Some("refunds".to_owned()),
+            trees: Some(vec![MissionTree {
+                repo: shop.clone(),
+                branch: "mission/refunds".to_owned(),
+                folder: shop.clone(),
+                base: "main".to_owned(),
+                made_at: 1_000,
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        // Its session was never noted: it has no card.
+        let worker = LaunchRecord {
+            id: "w".to_owned(),
+            name: "w".to_owned(),
+            mission: Some("refunds".to_owned()),
+            seat: Some(Seat {
+                branch: "mission/refunds".to_owned(),
+                mission_folder: shop.clone(),
+                folder: own.clone(),
+                own: true,
+                given_at: 1_000,
+            }),
+            ..Default::default()
+        };
+        for record in [&mission, &worker] {
+            let body = serde_json::to_string(record).unwrap();
+            store.put_launch(&record.id, &body, 1).unwrap();
+        }
+        for (event, at) in [("UserPromptSubmit", 1), ("Stop", 2)] {
+            let event = volee_store::NewHookEvent {
+                received_at: at,
+                event: event.to_owned(),
+                session_id: Some("lead".to_owned()),
+                cwd: None,
+                payload: "{}".to_owned(),
+            };
+            store.append_hook_event(&event).unwrap();
+        }
+        let mut memory = super::super::Memory {
+            bases: Arc::new(Bases::read(&store)),
+            ..Default::default()
+        };
+        let mut sources = super::super::tests::no_sources(bench.sources.git.clone());
+        sources.store = Some(Arc::new(Mutex::new(store)));
+        let sources = Arc::new(sources);
+        let listing = Listing {
+            harness: HarnessKind::ClaudeCode,
+            sessions: vec![ListedSession {
+                alive: true,
+                ..ListedSession::new(SessionKey::claude("lead"), &shop, AgentState::Idle)
+            }],
+            complete: true,
+        };
+        // After the listing `count`, in which nobody moved: whether the work is to be
+        // read, and whether an act on it waits.
+        let mut read = |count: u64| {
+            memory.answers = Answers {
+                count,
+                moved: HashMap::from([("lead".to_owned(), 1)]),
+                ..Answers::default()
+            };
+            let cards = super::super::read_cards(&listing, &sources, &mut memory, &bench.repos);
+            let finished = cards.unwrap()[0].finished_work;
+            let behind = memory.behind.contains("lead");
+            assert_eq!(memory.still.contains("lead"), behind && finished);
+            (finished, behind)
+        };
+
+        Bench::until("it is all delivered", || read(1) == (true, false));
+        bench.hold("own");
+        assert_eq!(read(2), (true, true), "git is still at it");
+        assert_eq!(read(3), (true, true), "and is not asked twice");
+        commit(&own, "more.rs");
+        bench.let_go("own");
+        Bench::until("one commit is not delivered", || read(4) == (false, false));
+    }
+
     #[test]
     fn numbers_are_of_before_once_their_session_moved() {
         let answer = Answer {
@@ -912,7 +1028,7 @@ mod tests {
         let answers = |count: u64| Answers {
             count,
             moved: HashMap::from([("a".to_owned(), 2), ("b".to_owned(), 4)]),
-            all: HashMap::new(),
+            ..Answers::default()
         };
         let behind = |count: u64, who: &str| answers(count).is_behind(&answer, [who].into_iter());
         assert!(!behind(5, "a"), "it did not move since");

@@ -83,7 +83,8 @@ relying on it first.
 10. **What git said last stays on the screen, with since when it is silent, and no act rests on
     it.** An agent whose repository was never read is said to be so. The state of an agent comes
     from Claude Code's listing and waits for no git. Work that was finished stays to be read
-    while git is read again, as long as nobody who did it did more.
+    while git is read again, or is still asked whether a worker delivered, as long as nobody
+    who did it did more.
 
 ### What the person reads
 
