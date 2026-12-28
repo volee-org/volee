@@ -33,6 +33,9 @@ pub(crate) struct Zoom {
     pub(crate) on: Vec<String>,
     /// The first line shown.
     pub(crate) top: i32,
+    /// Who was selected when the wheel last moved the view: until a key, or until
+    /// another one is selected, nothing brings the view back to it.
+    pub(crate) turned: Option<String>,
     /// Where the Tree was last drawn, its frame included.
     pub(crate) area: Rect,
     /// Until when `+` and `-` wait: the level just changed by itself, and they
@@ -187,7 +190,7 @@ impl App {
 
     /// The first line of the cards in a view of `height` lines.
     pub(crate) fn settled(&self, cards: &Cards, height: i32) -> i32 {
-        let slot = self.selected.as_deref().and_then(|id| cards.plan.slot(id));
+        let slot = self.in_view().and_then(|id| cards.plan.slot(id));
         let span = slot.map(|slot| (slot.y, slot.bottom()));
         settled(self.zoom.top, cards.plan.height, span, height)
     }
@@ -222,7 +225,7 @@ impl App {
     /// as much as the selected agent needs to be on screen.
     pub(crate) fn settle_top(&self, level: Level, width: i32, height: i32) -> i32 {
         let plan = layout::plan(self, level, width);
-        let node = self.selected.as_deref().and_then(|id| plan.find(id));
+        let node = self.in_view().and_then(|id| plan.find(id));
         let span = node.map(|node| (node.y, node.end()));
         settled(self.zoom.top, plan.height, span, height)
     }
@@ -384,7 +387,27 @@ impl App {
         }
     }
 
-    /// An arrow in the Tree, or the wheel: through what does not fit of the
+    /// The selected agent, when the view has to show it: not after the wheel.
+    fn in_view(&self) -> Option<&str> {
+        let selected = self.selected.as_deref()?;
+        (self.zoom.turned.as_deref() != Some(selected)).then_some(selected)
+    }
+
+    /// The wheel in the Tree: it scrolls, and never moves the selection. Nothing
+    /// moves while all is on the screen.
+    pub(crate) fn turn_tree(&mut self, down: bool) {
+        const LINES: i32 = 3;
+        let (width, height) = self.room();
+        let whole = self.canvas(self.level(), (width, height)).height();
+        let by = if down { LINES } else { -LINES };
+        let top = settled(self.zoom.top + by, whole, None, height);
+        if top != self.zoom.top {
+            self.zoom.top = top;
+            self.zoom.turned.clone_from(&self.selected);
+        }
+    }
+
+    /// An arrow in the Tree: through what does not fit of the
     /// selected agent, then to the one that is there on screen.
     pub(crate) fn walk(&mut self, way: Way) {
         if matches!(way, Way::Up | Way::Down) && self.walk_actions(way == Way::Down) {

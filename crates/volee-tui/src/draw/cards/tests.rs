@@ -9,6 +9,7 @@ use ratatui::crossterm::event::{
 use ratatui::style::Color;
 use volee_core::AgentState::{self, Idle, Working};
 use volee_core::state::InputRequest;
+use volee_proto::letters::Letter;
 use volee_proto::questions::FeedbackCard;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, WaitsForPerson};
 
@@ -258,6 +259,123 @@ fn a_click_finds_the_card_that_is_drawn_there() {
             assert!(card(&app, &id).is_some(), "{size:?} {id}");
         }
     }
+}
+
+fn wheel(app: &mut App, down: bool) {
+    let tree = app.zoom.area;
+    app.mouse(MouseEvent {
+        kind: if down {
+            MouseEventKind::ScrollDown
+        } else {
+            MouseEventKind::ScrollUp
+        },
+        column: tree.x + tree.width / 2,
+        row: tree.y + tree.height / 2,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+/// It scrolls and nothing else (ADR 0071, point 11).
+#[test]
+fn the_wheel_does_nothing_while_all_is_on_the_screen() {
+    for size in [(280, 84), (200, 56)] {
+        for zone in [Zone::View, Zone::Rail] {
+            let mut app = on("lead", busy(1));
+            app.zone = zone;
+            let before = draws(&mut app, size);
+            assert!(ids(&app).iter().all(|id| card(&app, id).is_some()));
+            for down in [true, true, false] {
+                wheel(&mut app, down);
+                assert_eq!(draws(&mut app, size), before, "{size:?}");
+            }
+            assert_eq!(app.selected.as_deref(), Some("lead"));
+        }
+    }
+}
+
+#[test]
+fn the_wheel_scrolls_and_the_view_stays_there_until_a_key() {
+    let size = (120, 40);
+    let mut app = on("lead", busy(12));
+    draws(&mut app, size);
+    assert!(card(&app, "lead").is_some());
+    // Beyond the end it goes no further, and comes back at once.
+    for _ in 0..200 {
+        wheel(&mut app, true);
+    }
+    let end = draws(&mut app, size);
+    assert_eq!(app.selected.as_deref(), Some("lead"));
+    assert!(card(&app, "lead").is_none());
+    wheel(&mut app, false);
+    assert_ne!(draws(&mut app, size), end);
+    wheel(&mut app, true);
+    assert_eq!(draws(&mut app, size), end);
+    // What the agents do does not bring it back.
+    let mut later = busy(12);
+    later.agents[1].state = Some(Idle);
+    app.take(later);
+    draws(&mut app, size);
+    assert!(card(&app, "lead").is_none());
+    // A click takes the card that is under the mouse, and the view stays.
+    let shown = |app: &App| -> Vec<String> {
+        let all = ids(app).into_iter();
+        all.filter(|id| card(app, id).is_some()).collect()
+    };
+    let there = shown(&app);
+    let one = there.iter().find(|id| id.starts_with("hand")).unwrap();
+    let at = card(&app, one).unwrap();
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: at.x + at.width / 2,
+        row: at.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    draws(&mut app, size);
+    assert_eq!(app.selected.as_ref(), Some(one));
+    assert!(card(&app, one).is_some());
+    // A key acts on the selected agent: it is on screen again.
+    app.selected = Some("lead".to_owned());
+    draws(&mut app, size);
+    wheel(&mut app, true);
+    wheel(&mut app, true);
+    wheel(&mut app, true);
+    draws(&mut app, size);
+    assert!(card(&app, "lead").is_none());
+    key(&mut app, KeyCode::Char('.'));
+    draws(&mut app, size);
+    assert!(card(&app, "lead").is_some());
+}
+
+/// A letter on its way to an agent, or a report to its lead, is not for the person.
+#[test]
+fn a_letter_keeps_no_mission_open_and_a_question_does() {
+    let size = (120, 40);
+    let mut machine = drowsy(12, 2);
+    let rests = |machine: &Snapshot| {
+        let mut app = on("lead", machine.clone());
+        draws(&mut app, size);
+        let (width, height) = app.room();
+        let slots = app.trunk(width, height).plan.slots;
+        let reduced = slots.iter().filter(|slot| slot.reduced());
+        reduced.map(|slot| slot.id.to_owned()).collect::<Vec<_>>()
+    };
+    let before = rests(&machine);
+    assert!(!before.is_empty());
+    for agent in &mut machine.agents {
+        agent.letter = Some(Letter {
+            session_id: agent.session_id.clone(),
+            text: "Read the plan again.".to_owned(),
+            ..Letter::default()
+        });
+    }
+    assert_eq!(rests(&machine), before);
+    // What volee asks the person about one of its agents does, though the agent
+    // itself waits for nothing.
+    let hand = format!("hand-{}-0", &before[0][6..]);
+    let mut card = asks(&hand, "Change its model?");
+    card.id = format!("{}1", volee_proto::tune::CARD_PREFIX);
+    machine.decisions = vec![card];
+    assert!(!rests(&machine).contains(&before[0]));
 }
 
 #[test]

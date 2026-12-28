@@ -272,6 +272,7 @@ fn rest(app: &App, team: &[&UiAgent]) -> Option<i64> {
         let rests = matches!(status, Status::Idle | Status::Merged | Status::Gone)
             && agent.preparation.is_none()
             && app.opinion_of(agent).is_none()
+            && app.decision(&agent.session_id).is_none()
             && !begins
             && programs(app, agent).is_empty();
         if !rests {
