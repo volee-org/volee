@@ -3727,12 +3727,13 @@ mod tests {
             later: vec![id.clone(); 2 - closed],
         };
         let cuts = |s: &Scene| s.goal.cuts.iter().filter(|c| c.of == id).count();
-        // The moments of the story, with how many were closed by then.
-        let moments = [(&all, 0), (&less, 1), (&all, 1), (&less, 2)];
+        // The moments of the story, how many were closed by then, and the cuts one sees: the
+        // second one grew from the cut of the first.
+        let moments = [(&all, 0, 0), (&less, 1, 1), (&all, 1, 0), (&less, 2, 1)];
         let mut s = scene();
-        for (flock, closed) in moments.into_iter().chain(moments.into_iter().rev()) {
+        for (flock, closed, seen) in moments.into_iter().chain(moments.into_iter().rev()) {
             s = s.jump(flock.clone(), &story(closed)).expect("a tree");
-            assert_eq!(cuts(&s), closed);
+            assert_eq!(cuts(&s), seen, "{closed} closed");
         }
         // From the tree of now, where both are closed.
         let mut now = scene();
@@ -3740,12 +3741,23 @@ mod tests {
             now.update(flock.clone());
             now.finish();
         }
-        assert_eq!(cuts(&now), 2);
-        for (flock, closed) in moments {
-            let shape = now.shape();
-            let told = Scene::told((190, 50), flock.clone(), Some(&shape), &story(closed));
-            assert_eq!(cuts(&told.expect("a tree")), closed);
+        assert_eq!(cuts(&now), 1);
+        let told = |flock: &Flock, shape: &str, closed: usize| {
+            let told = Scene::told((190, 50), flock.clone(), Some(shape), &story(closed));
+            told.expect("a tree")
+        };
+        for (flock, closed, seen) in moments {
+            assert_eq!(cuts(&told(flock, &now.shape(), closed)), seen, "{closed}");
         }
+        // Had it grown elsewhere, the trunk would have both: the older one is of the first.
+        let mut older = now.goal.cuts[0].clone();
+        (older.y, older.age) = (older.y - 12., 1);
+        now.goal.cuts.insert(0, older.clone());
+        let shape = now.shape();
+        assert_eq!(cuts(&told(&less, &shape, 2)), 2);
+        let first = told(&less, &shape, 1);
+        assert_eq!(cuts(&first), 1);
+        assert!((first.goal.cuts[0].y - older.y).abs() < 1e-6);
     }
 
     /// Renamed while its birds fly off, and while its last words wait or are said.

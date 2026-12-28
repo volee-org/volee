@@ -447,9 +447,8 @@ fn a_question_is_said_and_its_key_answers_it_here() {
     }
 }
 
-/// `n` said that nothing waits, then somebody asks: the line says it no more, in words either.
-#[test]
-fn nothing_waits_is_not_said_beside_somebody_who_asks() {
+/// The same facts, and nobody waits for the person.
+fn nobody_asks() -> Snapshot {
     let mut quiet = snapshot();
     quiet.decisions.clear();
     for a in &mut quiet.agents {
@@ -457,6 +456,13 @@ fn nothing_waits_is_not_said_beside_somebody_who_asks() {
             a.state = Some(AgentState::Idle);
         }
     }
+    quiet
+}
+
+/// `n` said that nothing waits, then somebody asks: the line says it no more, in words either.
+#[test]
+fn nothing_waits_is_not_said_beside_somebody_who_asks() {
+    let quiet = nobody_asks();
     let (id, _) = worker(&quiet);
     let mut facts = quiet.clone();
     agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
@@ -489,9 +495,10 @@ fn nothing_waits_is_not_said_beside_somebody_who_asks() {
 /// agent that stopped, a question its lead has first.
 #[test]
 fn n_names_who_waits_when_it_has_nothing_to_open() {
-    let quiet = after_a_quiet_night();
+    type Waits = fn(&mut Snapshot, &str);
+    let quiet = nobody_asks();
     let (id, _) = worker(&quiet);
-    let changes: [(fn(&mut Snapshot, &str), &str); 3] = [
+    let changes: [(Waits, &str); 3] = [
         (
             |facts, id| {
                 let one = agent(facts, id);
@@ -690,9 +697,9 @@ fn a_mission_with_the_name_of_a_closed_one_closes_with_its_own_words() {
         });
         assert!(said, "{words}");
         run(&mut app, 300);
-        // Each left its cut, and a tree with both is read again.
+        // The second one grew from the cut of the first, and left its own; that tree is read again.
         let shape = app.aviary.stage.as_ref().expect("a tree").scene.shape();
-        assert_eq!(shape.matches("\ncut ").count(), closed.len(), "{shape}");
+        assert_eq!(shape.matches("\ncut ").count(), 1, "{shape}");
         let flock = flock::of(&app, &mut Slots::default());
         let again = Scene::planted(190, 50, flock, Some(&shape)).expect("a tree");
         assert_eq!(again.shape(), shape);
