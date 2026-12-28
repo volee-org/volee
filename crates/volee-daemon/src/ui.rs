@@ -2328,8 +2328,19 @@ impl Sources {
                 continue;
             };
             let repo = record.cwd.to_string_lossy();
+            // One started again under its name delivers for itself from then on.
+            let next = launches
+                .iter()
+                .filter(|r| r.name == record.name && r.cwd == record.cwd)
+                .filter_map(|r| r.seat.as_ref())
+                .filter(|s| s.branch == seat.branch && s.given_at > seat.given_at)
+                .map(|s| s.given_at)
+                .min();
             let its = told.iter().filter(|told| {
-                told.at >= seat.given_at && told.repo == repo && told.branch == seat.branch
+                told.at >= seat.given_at
+                    && next.is_none_or(|next| told.at < next)
+                    && told.repo == repo
+                    && told.branch == seat.branch
             });
             let commits = its.filter_map(|told| {
                 crate::trees::commits_said(&told.message, &record.name, &seat.branch)
@@ -2748,6 +2759,21 @@ mod tests {
             assert_eq!(agents[0].delivered, Some(4));
             assert_eq!(ui.sources.delivered.lock().unwrap().1.len(), 3);
         }
+        // Released, and another one started under its name: each has its own.
+        let mut launches = launches.to_vec();
+        let mut again = launches[0].clone();
+        again.id = "own-again".to_owned();
+        again.seat.as_mut().unwrap().given_at = 20;
+        launches.push(again);
+        agents[1].launch = Some("own-again".to_owned());
+        told(
+            &ui,
+            21,
+            "own: Delivered into mission/cart: 2 commits, 1 file",
+        );
+        ui.sources.count_deliveries(&launches, &mut agents);
+        assert_eq!(agents[0].delivered, Some(4), "not what came after it");
+        assert_eq!(agents[1].delivered, Some(2));
     }
 
     #[test]
