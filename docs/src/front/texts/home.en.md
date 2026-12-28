@@ -5,8 +5,9 @@
 
 # volee, the control tower for your coding agents
 
-volee puts your coding agents on one screen, in your terminal. Open any of them and talk to
-it when you like. What they need from you is gathered in one place, so that nothing gets lost.
+volee is a coding agent orchestrator for your terminal. It shows which agent needs you, gathers
+what waits for your answer, and checks before it merges or removes a copy. Talk to any agent when
+you like.
 
 *Free and open source. macOS and Linux.*
 

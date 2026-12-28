@@ -3,9 +3,9 @@
 
 # volee, la tour de contrôle de vos agents de code
 
-volee réunit vos agents de code sur un seul écran, dans votre terminal. Ouvrez n'importe lequel
-et parlez-lui quand vous voulez. Tout ce qu'ils attendent de vous est réuni au même endroit, pour
-que rien ne se perde.
+volee est un orchestrateur d'agents de code pour votre terminal. Il montre quel agent a besoin de
+vous, réunit ce qui attend votre réponse, et vérifie avant de fusionner ou de supprimer une copie.
+Parlez à chacun quand vous voulez.
 
 *Libre et gratuit. macOS et Linux. L'interface est en anglais.*
 
