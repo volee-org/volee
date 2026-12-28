@@ -57,7 +57,7 @@ export const GROUPS = [
 export const PAGES = GROUPS.flatMap(([, , pages]) => pages.map(([slug]) => slug));
 
 /** Turns to `true` once every page of the menu is written: a missing one then stops the build. */
-export const COMPLETE = false;
+export const COMPLETE = true;
 export const written = (slug) => existsSync(`${DOCS}${slug}.md`) || existsSync(`${DOCS}${slug}.mdx`);
 
 /** The first line `# Title` of a page that has no header of its own. */
