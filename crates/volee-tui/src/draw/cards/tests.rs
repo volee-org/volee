@@ -1516,5 +1516,6 @@ fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
         }
     }
     let tree = shown(&machine, "lead", "");
-    assert!(!tree.contains("at work") && tree.contains("○"), "{tree}");
+    assert!(!tree.contains("3 at work"), "{tree}");
+    assert!(tree.contains("○ idle"), "{tree}");
 }
