@@ -1,3 +1,4 @@
+use ratatui::layout::Rect;
 use volee_core::AgentState::{Idle, Working};
 use volee_proto::ui::{DroneSource, Snapshot};
 
@@ -154,4 +155,20 @@ fn sessions_on_their_own_fill_both_halves_of_the_view() {
     assert_eq!(halves.who.teams[0].workers, ["a", "c"]);
     assert_eq!(halves.who.teams[1].workers, ["b", "lead"]);
     assert!(shown(&on("lead", quiet(1))).spread.is_none());
+}
+
+#[test]
+fn the_canvas_has_the_order_of_the_tree_at_every_size() {
+    let mut app = on("lead-shop", big());
+    let order: Vec<_> = rows(&app).into_iter().filter_map(|row| row.id).collect();
+    for (width, height) in [(280, 84), (200, 56), (120, 40), (80, 24)] {
+        let mut buffer = ratatui::buffer::Buffer::empty(Rect::new(0, 0, width, height));
+        crate::draw::draw(&mut app, &mut buffer);
+        let again: Vec<_> = rows(&app).into_iter().filter_map(|row| row.id).collect();
+        assert_eq!(again, order, "{width}x{height}");
+        // Those of a mission shown as one card are only in the first one.
+        let there = app.on_the_canvas();
+        let kept: Vec<_> = again.into_iter().filter(|id| there.contains(id)).collect();
+        assert_eq!(there, kept, "{width}x{height}");
+    }
 }

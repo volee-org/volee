@@ -497,7 +497,7 @@ fn a_worker_of_before_the_missions_has_a_heading_of_its_own() {
     key(&mut app, KeyCode::Char('v'));
     assert_eq!(app.selected.as_deref(), Some("old-alone"));
     let roots = crate::tree::roots(&app);
-    assert_eq!(roots.len(), 1, "the sessions on their own are apart");
+    assert!(roots.iter().any(|a| a.session_id == "old-alone"));
 }
 
 #[test]

@@ -144,17 +144,12 @@ fn no_cell_has_a_color_of_its_own() {
             let buffer = cells(&mut app, 190, 50);
             for cell in buffer.content() {
                 for color in [cell.fg, cell.bg] {
-                    // Behind a window, each fades toward the ground. Messages
-                    // has more tones, all between the ground and a color.
-                    let known = if key == KeyCode::Char('M') {
-                        let worn = Hue::ALL.map(hue);
-                        let mut all = colors(&palette).into_iter().chain(worn);
-                        all.any(|c| toward(c, palette.base, color))
-                    } else {
-                        colors(&palette).into_iter().any(|c| {
-                            c == color || super::mix(c, palette.base, super::FADED) == color
-                        })
-                    };
+                    // The cards and Messages wear the colors of the agents. Each
+                    // tone is between the ground and a color, and behind a
+                    // window it fades toward the ground.
+                    let worn = Hue::ALL.map(hue);
+                    let mut all = colors(&palette).into_iter().chain(worn);
+                    let known = all.any(|c| toward(c, palette.base, color));
                     assert!(
                         known,
                         "{} after {key:?}: {color:?} under {:?}",

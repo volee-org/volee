@@ -1034,7 +1034,9 @@ fn a_mission_that_is_over_leaves_the_tree_and_the_birds_once_it_is_read() {
         .collect();
     assert!(listed.contains(&"login-times".to_owned()));
     app.selected = Some(node.clone());
-    assert!(drawn(&app).starts_with(&["login-times".to_owned(), node]));
+    let beside = drawn(&app);
+    assert!(beside.contains(&"login-times".to_owned()) && beside.contains(&node));
+    assert!(!beside.contains(&"lead".to_owned()), "{beside:?}");
     look(&mut app, "over_tree");
     // The card of a mission nobody leads says how to close it.
     assert!(screen(&mut app, 80, 24).contains("space a c close"));

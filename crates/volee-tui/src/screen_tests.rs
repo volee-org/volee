@@ -276,14 +276,16 @@ fn it_opens_on_what_is_most_urgent_and_the_selection_never_moves_by_itself() {
 fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     let mut app = app();
     screen(&mut app, 190, 50);
-    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    // The mission is on the right of the trunk: left goes back along its branch.
+    press(&mut app, &[KeyCode::Left]);
     assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Up]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"));
-    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    press(&mut app, &[KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("checkout"));
-    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
-    assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    press(&mut app, &[KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
@@ -1011,7 +1013,7 @@ fn a_worker_with_nobody_above_it_is_in_the_rail_and_its_tree_is_reachable() {
         .collect();
     assert!(rail.contains(&"loose-worker".to_owned()), "{rail:?}");
     assert!(wide.contains("loose-worker"), "{wide}");
-    // Selected, it is the root of the Tree, side by side with the others.
+    // Selected, it is in the Tree, beside the others.
     app.selected = Some("loose-worker".to_owned());
     let rows = crate::tree::rows(&app);
     assert!(

@@ -1,0 +1,396 @@
+//! The cards as the person sees them: every mission and agent of a busy machine,
+//! at each size, by the arrows and by the mouse.
+
+use std::collections::BTreeSet;
+
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::style::Color;
+use volee_core::AgentState::{self, Idle, Working};
+use volee_core::state::InputRequest;
+use volee_proto::questions::FeedbackCard;
+use volee_proto::ui::Snapshot;
+
+use super::coat::{coat, pale};
+use super::*;
+use crate::fixture::{NOW, agent, changes, minutes};
+
+const SIZES: [(u16, u16); 4] = [(280, 84), (200, 56), (120, 40), (80, 24)];
+
+/// A lead with `missions`, one to three agents in each, and two sessions on their
+/// own. All of them work.
+fn busy(missions: usize) -> Snapshot {
+    let mut machine = Snapshot::default();
+    let main = |id: &str, place, above| agent(id, place, above, "shop", "main", Working, 2);
+    machine.agents.push(main("lead", Place::Lead, None));
+    for n in 0..missions {
+        let id = format!("chief-{n:02}");
+        let mut chief = main(&id, Place::Mission, Some("lead"));
+        chief.mission = Some(format!("goal-{n:02}"));
+        machine.agents.push(chief);
+        for at in 0..=n % 3 {
+            let name = format!("hand-{n:02}-{at}");
+            let mut hand = agent(&name, Place::Worker, Some(&id), "shop", &name, Working, 1);
+            hand.mission = Some(format!("goal-{n:02}"));
+            hand.changes = Some(changes(3, 40, 2, 1));
+            hand.doing_for = Some("Write the tests of the cart".to_owned());
+            machine.agents.push(hand);
+        }
+    }
+    for name in ["alone-a", "alone-b"] {
+        machine.agents.push(main(name, Place::Own, None));
+    }
+    volee_proto::plumage::dress(&mut machine);
+    machine
+}
+
+/// The same machine where the missions past `awake` rest for an hour.
+fn drowsy(missions: usize, awake: usize) -> Snapshot {
+    let mut machine = busy(missions);
+    for agent in &mut machine.agents {
+        let number = agent.mission.as_deref().and_then(|m| m[5..].parse().ok());
+        if number.is_some_and(|n: usize| n >= awake) {
+            agent.state = Some(Idle);
+            agent.since = Some(minutes(60));
+        }
+    }
+    machine
+}
+
+fn on(selected: &str, machine: Snapshot) -> App {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(machine);
+    app.selected = Some(selected.to_owned());
+    app
+}
+
+fn draws(app: &mut App, (width, height): (u16, u16)) -> Buffer {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    crate::draw::draw(app, &mut buffer);
+    buffer
+}
+
+fn row(buffer: &Buffer, area: Rect, y: u16) -> String {
+    let cells = (area.x..area.right()).map(|x| buffer[(x, y)].symbol());
+    cells.collect()
+}
+
+fn key(app: &mut App, code: KeyCode) {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+/// Where the card of an agent is, in the Tree and not in the rail.
+fn card(app: &App, id: &str) -> Option<Rect> {
+    let tree = app.zoom.area;
+    let mut hits = app.hits.iter();
+    let here = hits.find(|(at, hit)| hit == id && tree.intersection(*at) == *at);
+    here.map(|(at, _)| *at)
+}
+
+fn ids(app: &App) -> Vec<String> {
+    let agents = app.snapshot.agents.iter();
+    agents.map(|a| a.session_id.clone()).collect()
+}
+
+#[test]
+fn the_selected_agent_is_on_screen_and_who_is_not_is_counted() {
+    for missions in [1, 5, 12] {
+        for size in SIZES {
+            let mut app = on("lead", busy(missions));
+            for id in ids(&app) {
+                app.selected = Some(id.clone());
+                let buffer = draws(&mut app, size);
+                let at = card(&app, &id).unwrap_or_else(|| panic!("{size:?} {id}"));
+                let top = row(&buffer, at, at.y);
+                assert!(top.contains(&id[..8.min(id.len())]), "{size:?} {top}");
+                let tree = app.zoom.area;
+                let edges = [tree.y, tree.bottom() - 1].map(|y| row(&buffer, tree, y));
+                let counted = edges.iter().any(|edge| edge.contains(['▴', '▾']));
+                let all = ids(&app).iter().all(|id| card(&app, id).is_some());
+                assert!(counted || all, "{size:?} {id}: {edges:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn nobody_moves_when_states_change() {
+    let places = |app: &App| -> Vec<(String, Rect)> {
+        let ids = ids(app).into_iter();
+        ids.filter_map(|id| card(app, &id).map(|at| (id, Rect { height: 1, ..at })))
+            .collect()
+    };
+    let asks = AgentState::NeedsInput {
+        request: InputRequest::Question,
+    };
+    for missions in [1, 5, 12] {
+        for size in SIZES {
+            let mut app = on("lead", busy(missions));
+            draws(&mut app, size);
+            let before = places(&app);
+            for state in [Idle, asks.clone(), AgentState::Failed, Working] {
+                let mut machine = busy(missions);
+                for agent in &mut machine.agents {
+                    agent.state = Some(state.clone());
+                    agent.doing_for = None;
+                    agent.drones.push(Drone {
+                        id: "1".to_owned(),
+                        kind: "bash".to_owned(),
+                        started_at: minutes(1),
+                        ..Drone::default()
+                    });
+                }
+                app.take(machine);
+                draws(&mut app, size);
+                let after = places(&app);
+                // A card may be shorter, so another one may show under it.
+                for (id, at) in &before {
+                    let now = after.iter().find(|(other, _)| other == id);
+                    assert_eq!(now.map(|(_, at)| at), Some(at), "{size:?} {id} {state:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_arrows_reach_every_card_and_the_lead_again() {
+    for missions in [1, 5, 12] {
+        for size in SIZES {
+            let mut app = on("lead", busy(missions));
+            draws(&mut app, size);
+            let mut seen = vec!["lead".to_owned()];
+            let mut at = 0;
+            while let Some(id) = seen.get(at).cloned() {
+                for way in [KeyCode::Up, KeyCode::Down, KeyCode::Left, KeyCode::Right] {
+                    app.selected = Some(id.clone());
+                    key(&mut app, way);
+                    let next = app.selected.clone().unwrap();
+                    if !seen.contains(&next) {
+                        seen.push(next);
+                    }
+                }
+                at += 1;
+            }
+            let (seen, all): (BTreeSet<_>, BTreeSet<_>) =
+                (seen.into_iter().collect(), ids(&app).into_iter().collect());
+            assert_eq!(seen, all, "{size:?} {missions}");
+        }
+    }
+}
+
+#[test]
+fn a_click_finds_the_card_that_is_drawn_there() {
+    for size in SIZES {
+        let mut app = on("lead", busy(5));
+        draws(&mut app, size);
+        for id in ids(&app) {
+            let Some(at) = card(&app, &id) else { continue };
+            app.mouse(MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: at.x + at.width / 2,
+                row: at.y,
+                modifiers: KeyModifiers::NONE,
+            });
+            assert_eq!(app.selected.as_deref(), Some(id.as_str()), "{size:?}");
+            // The view may have moved, never so that this card left it.
+            draws(&mut app, size);
+            assert!(card(&app, &id).is_some(), "{size:?} {id}");
+        }
+    }
+}
+
+#[test]
+fn a_mission_at_rest_is_one_card_until_one_of_its_agents_is_selected() {
+    let size = (120, 40);
+    let mut app = on("lead", drowsy(12, 2));
+    let shown = |app: &mut App| {
+        draws(app, size);
+        let (width, height) = app.room();
+        let cards = app.trunk(width, height);
+        let reduced = cards.plan.slots.iter().filter(|slot| slot.reduced());
+        reduced.map(|slot| slot.id.to_owned()).collect::<Vec<_>>()
+    };
+    let reduced = shown(&mut app);
+    assert!(!reduced.is_empty());
+    let chief = reduced[0].clone();
+    let hand = format!("hand-{}-0", &chief[6..]);
+    // The arrows pass on its card without opening it.
+    app.selected = Some(chief.clone());
+    assert!(shown(&mut app).contains(&chief));
+    let buffer = draws(&mut app, size);
+    let at = card(&app, &chief).unwrap();
+    let said: String = (at.y..at.bottom()).map(|y| row(&buffer, at, y)).collect();
+    assert!(said.contains(" at rest"), "{said}");
+    assert!(!app.on_the_canvas().contains(&hand));
+    // One of its agents, chosen in the rail: all of them are there.
+    app.selected = Some(hand.clone());
+    assert!(!shown(&mut app).contains(&chief));
+    assert!(card(&app, &hand).is_some());
+    // From it to its coordinator, nothing jumps.
+    app.selected = Some(chief.clone());
+    assert!(!shown(&mut app).contains(&chief));
+    app.selected = Some("lead".to_owned());
+    assert!(shown(&mut app).contains(&chief));
+}
+
+#[test]
+fn a_mission_keeps_its_side_when_others_come_and_go() {
+    let size = (200, 56);
+    let mut app = on("lead", busy(6));
+    draws(&mut app, size);
+    let side = |app: &App, id: &str| {
+        let (width, height) = app.room();
+        app.trunk(width, height).plan.slot(id).unwrap().side
+    };
+    let chiefs: Vec<String> = (0..6).map(|n| format!("chief-{n:02}")).collect();
+    let before: Vec<_> = chiefs.iter().map(|id| side(&app, id)).collect();
+    let mut fewer = busy(6);
+    fewer
+        .agents
+        .retain(|a| a.mission.as_deref() != Some("goal-00"));
+    for machine in [fewer, busy(12), busy(6)] {
+        app.take(machine);
+        draws(&mut app, size);
+        for (id, was) in chiefs.iter().zip(&before).skip(1) {
+            assert_eq!(side(&app, id), *was, "{id}");
+        }
+    }
+}
+
+#[test]
+fn a_card_says_the_most_useful_at_every_height() {
+    let mut machine = busy(1);
+    let hand = machine.agents.iter_mut().find(|a| a.place == Place::Worker);
+    let hand = hand.unwrap();
+    let id = hand.session_id.clone();
+    hand.waiting_for = Some("Which currency do the refunds use?".to_owned());
+    hand.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    for n in 0..5 {
+        hand.drones.push(Drone {
+            id: n.to_string(),
+            kind: "bash".to_owned(),
+            task: Some(format!("cargo test part {n}")),
+            started_at: minutes(5 - n),
+            ..Drone::default()
+        });
+    }
+    let mut app = on("lead", machine);
+    app.opinions = vec![FeedbackCard {
+        id: 1,
+        session_id: Some(id.clone()),
+        asked_by: id.clone(),
+        text: "Which of the two names is clearer?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: minutes(1),
+    }];
+    draws(&mut app, (200, 56));
+    let (width, height) = app.room();
+    let cards = app.trunk(width, height);
+    let mut slot = cards.plan.slot(&id).unwrap().clone();
+    (slot.x, slot.y) = (0, 0);
+    let area = Rect::new(0, 0, u16::try_from(slot.width).unwrap() + 2, 16);
+    for rows in 3..=13 {
+        slot.height = rows;
+        let face = Face::of(&app, &slot).unwrap();
+        assert!(face.height() >= 3 && face.taken() <= rows, "{rows}");
+        let mut buffer = Buffer::empty(area);
+        face.draw(&app, &window(area, 0), &mut buffer, &slot, None);
+        let lines: Vec<String> = (0..16).map(|y| row(&buffer, area, y)).collect();
+        assert!(lines[0].contains(&id) && lines[0].contains('◉'), "{lines:?}");
+        assert!(lines[1].contains("Which currency"), "{lines:?}");
+        assert!(lines[0].contains('◐'), "{lines:?}");
+        if rows > 3 {
+            assert!(lines[2].contains("◐ Which of the two"), "{lines:?}");
+        }
+        // What is not listed is counted.
+        let listed = lines.iter().filter(|l| l.contains("cargo test")).count();
+        assert!(listed <= 3, "{lines:?}");
+        let count = format!("▷{}", 5 - listed);
+        assert!(lines[0].contains(&count), "{rows}: {lines:?}");
+        let last = usize::try_from(face.height()).unwrap() - 1;
+        for line in &lines[1..last] {
+            let inside = line.trim_matches([' ', '│', '┃']);
+            assert!(!inside.is_empty(), "{rows}: an empty line in {lines:?}");
+        }
+    }
+}
+
+/// The color of the frame of a card, that of its name, and that of its link.
+fn colors(app: &mut App, id: &str) -> (Color, Color, Vec<Color>) {
+    let size = (200, 56);
+    let buffer = draws(app, size);
+    let at = card(app, id).unwrap();
+    let corner = buffer[(at.x, at.y)].fg;
+    let name = (at.x + 1..at.right()).find(|x| buffer[(*x, at.y)].symbol() == &id[..1]);
+    let name = buffer[(name.unwrap(), at.y)].fg;
+    let beside = [at.x - 1, at.right()].map(|x| buffer[(x, at.y + 1)].clone());
+    let links = beside.iter().filter(|cell| cell.symbol() == "┈");
+    (corner, name, links.map(|cell| cell.fg).collect())
+}
+
+#[test]
+fn an_agent_has_its_color_until_a_state_speaks_on_its_frame() {
+    let id = "hand-00-0";
+    let mut app = on("lead", busy(1));
+    let own = app.agent(id).unwrap().clone();
+    let (frame, name, links) = colors(&mut app, id);
+    assert_eq!((frame, name), (pale(&own), coat(&own)));
+    assert!(links.contains(&coat(&own)), "{links:?}");
+    // It waits, stopped on an error, or finished: the name stays its own.
+    let change = |how: fn(&mut UiAgent)| {
+        let mut machine = busy(1);
+        how(machine.agents.iter_mut().find(|a| a.session_id == id).unwrap());
+        machine
+    };
+    let states: [(fn(&mut UiAgent), Color); 3] = [
+        (|a| a.state = Some(AgentState::Failed), theme::RED.into()),
+        (
+            |a| {
+                a.state = Some(AgentState::NeedsInput {
+                    request: InputRequest::Question,
+                });
+            },
+            theme::RED.into(),
+        ),
+        (
+            |a| (a.state, a.finished) = (Some(Idle), true),
+            theme::GREEN.into(),
+        ),
+    ];
+    for (how, color) in states {
+        let mut app = on("lead", change(how));
+        let (frame, name, _) = colors(&mut app, id);
+        assert_eq!((frame, name), (color, coat(&own)));
+    }
+    // The daemon gave it none: gray, and no color chosen here.
+    let mut app = on("lead", change(|a| a.plumage = None));
+    let (frame, name, _) = colors(&mut app, id);
+    assert_eq!((frame, name), (theme::FAINT.into(), theme::DIM.into()));
+}
+
+/// `cargo nextest run --release -p volee-tui draw::cards::tests::the_cost --run-ignored
+/// only --no-capture` says what a frame costs.
+#[test]
+#[ignore = "a measure, to be read in a release build"]
+fn the_cost_of_a_frame() {
+    let mut machine = busy(12);
+    machine.agents.truncate(31);
+    for size in SIZES {
+        let mut app = on("lead", machine.clone());
+        app.act.settings.animations = true;
+        let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+        let from = std::time::Instant::now();
+        for frame in 0..1_000 {
+            app.now = NOW + frame * 84;
+            crate::draw::draw(&mut app, &mut buffer);
+        }
+        println!("{size:?}: {:?} a frame", from.elapsed() / 1_000);
+    }
+}
