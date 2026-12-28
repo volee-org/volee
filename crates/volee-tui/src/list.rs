@@ -178,6 +178,35 @@ mod tests {
         snapshot
     }
 
+    /// The order of the screen is a choice of the person for their eyes: a program
+    /// that reads what a command prints finds what it found before.
+    #[test]
+    fn a_command_prints_the_same_whatever_the_order_of_the_screen() {
+        use crate::kept::Sort;
+        use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let snapshot = with_missions();
+        let ids = |agents: &[UiAgent]| -> Vec<String> {
+            agents.iter().map(|a| a.session_id.clone()).collect()
+        };
+        let printed = agents(&snapshot, "volee");
+        let missions = missions(&snapshot, true, "volee");
+        let mut app = read(&snapshot);
+        app.shape = crate::drawer::Shape::List;
+        for _ in Sort::ALL {
+            let shown: Vec<UiAgent> = app.urgent().into_iter().cloned().collect();
+            assert_eq!(ids(&shown), ids(&listed(&snapshot)), "{:?}", app.kept.sort);
+            assert_eq!(agents(&snapshot, "volee"), printed);
+            assert_eq!(super::missions(&snapshot, true, "volee"), missions);
+            app.key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE));
+        }
+        let first: Vec<&str> = printed
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.split_whitespace().next())
+            .collect();
+        assert_eq!(first[0], "api-orders", "who waits is first: {printed}");
+    }
+
     #[test]
     fn a_command_prints_no_word_of_a_message() {
         let mut snapshot = snapshot();

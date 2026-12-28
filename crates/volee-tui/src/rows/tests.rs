@@ -86,10 +86,13 @@ fn left_folds_then_goes_up_and_right_unfolds() {
     // One of the three waits: the folded row says it.
     let item = all(&app).into_iter().find(|i| i.id == "checkout").unwrap();
     assert_eq!((item.hidden, item.waiting), (3, 1));
-    // Without room for words, in digits.
-    assert!(screen(&mut app, 100, 30).contains("checkout +3"));
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("checkout · 3 agents, 1 waits"), "{shown}");
+    // In digits beside its name, and in words where there is room for them.
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("checkout +3 ◉1"), "{shown}");
+        let words = shown.contains("1 under it waits for you");
+        assert_eq!(words, width > 80, "{shown}");
+    }
     key(&mut app, KeyCode::Left);
     key(&mut app, KeyCode::Left);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"));
@@ -352,9 +355,9 @@ fn all_with_three_missions_and_twelve_agents_at_the_three_sizes() {
 }
 
 #[test]
-fn all_and_the_overview_in_a_very_small_terminal() {
+fn the_tree_and_the_list_in_a_very_small_terminal() {
     for (width, height) in [(60, 24), (40, 20)] {
-        for (view, name) in [("v", "all"), ("-", "overview")] {
+        for (view, name) in [("v", "tree"), ("", "list")] {
             let mut app = on("lead-shop", big());
             press(&mut app, view);
             insta::assert_snapshot!(
@@ -554,4 +557,301 @@ fn a_folded_heading_goes_with_the_lead_it_is_under() {
     let mut kept: Vec<&String> = kept.iter().collect();
     kept.sort();
     assert_eq!(left, kept);
+}
+
+/// Names an agent of `machine` and says for how long its state is the same.
+fn set(machine: &mut volee_proto::ui::Snapshot, id: &str, name: &str, minutes: i64) {
+    let mut agents = machine.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == id).unwrap();
+    agent.name = Some(name.to_owned());
+    agent.since = Some(NOW - minutes * 60_000);
+}
+
+fn opinion(session: &str) -> volee_proto::questions::FeedbackCard {
+    volee_proto::questions::FeedbackCard {
+        id: 1,
+        session_id: Some(session.to_owned()),
+        asked_by: session.to_owned(),
+        text: "Is this wording clear?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: NOW - 60_000,
+    }
+}
+
+/// What every row is right under, by the depths alone; `None` on top.
+fn parents(items: &[Item]) -> BTreeMap<String, Option<String>> {
+    let mut above: Vec<&Item> = Vec::new();
+    let mut found = BTreeMap::new();
+    for item in items {
+        above.truncate(item.depth);
+        assert_eq!(above.len(), item.depth, "{} hangs on nobody", item.id);
+        found.insert(item.id.clone(), above.last().map(|i| i.id.clone()));
+        above.push(item);
+    }
+    found
+}
+
+#[test]
+fn no_order_takes_an_agent_away_from_its_family() {
+    let mut deep = before();
+    // A worker of a worker, and one whose name comes before all the others.
+    let model = deep.agents[2].clone();
+    for (id, parent) in [("a-helper", "web-checkout"), ("z-helper", "a-helper")] {
+        let mut agent = model.clone();
+        (agent.session_id, agent.name) = (id.to_owned(), Some(id.to_owned()));
+        agent.parent = Some(parent.to_owned());
+        deep.agents.push(agent);
+    }
+    for machine in [snapshot(), big(), deep] {
+        let mut app = on("nobody", machine);
+        let family = parents(&all(&app));
+        let mut orders = Vec::new();
+        for sort in Sort::ALL {
+            app.kept.sort = sort;
+            assert_eq!(parents(&all(&app)), family, "{sort:?}");
+            orders.push(read(&app));
+        }
+        assert!(orders[0] != orders[1] && orders[1] != orders[2]);
+        press(&mut app, "s");
+        assert_eq!(app.kept.sort, Sort::Urgency, "it comes back around");
+    }
+}
+
+#[test]
+fn an_agent_is_as_recent_as_the_last_one_that_changed_under_it() {
+    let mut app = on("nobody", snapshot());
+    app.kept.sort = Sort::Latest;
+    let latest = [
+        "lead-shop",
+        "  checkout",
+        "    web-checkout",
+        "    api-orders",
+        "    docs-api",
+        "  auth-refactor",
+        "OWN",
+        "  try-ratatui",
+        "  nightly-deps",
+    ];
+    assert_eq!(read(&app), latest);
+    // What it does is an event, not a change of its state.
+    let mut machine = snapshot();
+    for agent in &mut machine.agents {
+        agent.doing = Some("Edit: another file".to_owned());
+    }
+    app.take(machine.clone());
+    assert_eq!(read(&app), latest);
+    set(&mut machine, "docs-api", "docs-api", 1);
+    app.take(machine);
+    assert_eq!(read(&app)[2], "    docs-api");
+}
+
+#[test]
+fn by_name_the_case_does_not_count_and_nobody_goes_up() {
+    let mut machine = snapshot();
+    set(&mut machine, "web-checkout", "Alpha", 3);
+    set(&mut machine, "docs-api", "beta", 3);
+    let mut app = on("nobody", machine);
+    app.kept.sort = Sort::Name;
+    assert_eq!(
+        read(&app),
+        [
+            "lead-shop",
+            "  auth-refactor",
+            "  checkout",
+            "    web-checkout",
+            "    api-orders",
+            "    docs-api",
+            "OWN",
+            "  nightly-deps",
+            "  try-ratatui",
+        ]
+    );
+}
+
+#[test]
+fn the_one_that_waits_for_the_longest_is_first() {
+    for (one, two, first) in [(4, 30, "web-checkout"), (30, 4, "docs-api")] {
+        let mut machine = snapshot();
+        machine.decisions.clear();
+        set(&mut machine, "docs-api", "docs-api", one);
+        set(&mut machine, "web-checkout", "web-checkout", two);
+        for agent in &mut machine.agents {
+            let request = InputRequest::Question;
+            match agent.session_id.as_str() {
+                "docs-api" | "web-checkout" => {
+                    agent.finished = false;
+                    agent.state = Some(AgentState::NeedsInput { request });
+                }
+                _ => agent.state = Some(AgentState::Idle),
+            }
+        }
+        assert_eq!(read(&on("nobody", machine))[2].trim(), first);
+    }
+}
+
+/// ADR 0072: after what is blocked, before what is to read.
+#[test]
+fn an_opinion_is_between_what_is_blocked_and_what_is_to_read() {
+    let mut app = on("nobody", snapshot());
+    app.opinions = vec![opinion("web-checkout")];
+    let rows = read(&app);
+    assert_eq!(
+        rows[2..5],
+        ["    api-orders", "    web-checkout", "    docs-api"]
+    );
+    // Its lead and its mission go up with it, as with who waits.
+    app.opinions = vec![opinion("auth-refactor")];
+    let mut machine = snapshot();
+    machine.decisions.clear();
+    machine.agents.retain(|a| a.session_id != "api-orders");
+    app.take(machine);
+    assert_eq!(read(&app)[1], "  auth-refactor");
+}
+
+#[test]
+fn nothing_moves_by_itself_and_the_selection_stays_through_each_order() {
+    // All alike: only a fixed order tells them apart.
+    let mut machine = big();
+    for agent in &mut machine.agents {
+        agent.name = Some("same".to_owned());
+        agent.since = Some(NOW);
+        agent.state = Some(AgentState::Idle);
+        agent.finished = false;
+    }
+    let mut app = on("receipts", machine.clone());
+    for _ in Sort::ALL {
+        press(&mut app, "s");
+        assert_eq!(app.selected.as_deref(), Some("receipts"));
+        let rows = read(&app);
+        screen(&mut app, 120, 40);
+        assert_eq!(read(&app), rows);
+        machine.agents.reverse();
+        app.now += 60_000;
+        app.by_itself(|app| app.take(machine.clone()));
+        assert_eq!(read(&app), rows, "{:?}", app.kept.sort);
+        assert_eq!(app.selected.as_deref(), Some("receipts"));
+    }
+}
+
+#[test]
+fn a_fold_a_filter_and_an_order_go_together() {
+    let mut app = on("mission-billing", big());
+    key(&mut app, KeyCode::Left);
+    for sort in Sort::ALL {
+        app.kept.sort = sort;
+        let rows = read(&app);
+        assert!(rows.contains(&"  mission-billing +3".to_owned()), "{rows:?}");
+        app.filter = "shop-web".into();
+        app.selected = Some("results-page".to_owned());
+        let rows = read(&app);
+        assert_eq!(rows[0], "lead-shop?");
+        // The fold gives way to the filter: the parents are there, the others not.
+        for row in ["  mission-billing?", "    receipts", "    results-page"] {
+            assert!(rows.contains(&row.to_owned()), "{sort:?} {rows:?}");
+        }
+        assert_eq!(rows.len(), 5, "{sort:?} {rows:?}");
+        press(&mut app, "s");
+        assert_eq!(app.selected.as_deref(), Some("results-page"), "{sort:?}");
+        app.filter.clear();
+        app.selected = Some("mission-billing".to_owned());
+        assert!(read(&app).contains(&"  mission-billing +3".to_owned()));
+    }
+}
+
+#[test]
+fn left_under_a_filter_goes_to_a_parent_never_to_a_cousin() {
+    let mut machine = snapshot();
+    set(&mut machine, "auth-refactor", "zz-auth", 90);
+    set(&mut machine, "docs-api", "zz-docs", 3);
+    for agent in &mut machine.agents {
+        if agent.session_id == "auth-refactor" {
+            let request = InputRequest::Question;
+            agent.state = Some(AgentState::NeedsInput { request });
+        }
+    }
+    let mut app = on("docs-api", machine.clone());
+    app.filter = "zz-".into();
+    let rows = ["lead-shop?", "  auth-refactor", "  checkout?", "    docs-api"];
+    assert_eq!(read(&app), rows);
+    key(&mut app, KeyCode::Left);
+    assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    // Its lead is one of those it finds: over the mission, which is not.
+    set(&mut machine, "lead-shop", "zz-lead", 41);
+    app.take(machine);
+    key(&mut app, KeyCode::Left);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+    key(&mut app, KeyCode::Right);
+    assert_eq!(app.selected.as_deref(), Some("auth-refactor"));
+}
+
+#[test]
+fn right_unfolds_then_goes_to_the_first_one_under_it() {
+    let mut app = on("lead-shop", snapshot());
+    key(&mut app, KeyCode::Left);
+    key(&mut app, KeyCode::Right);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+    for under in ["checkout", "api-orders", "api-orders"] {
+        key(&mut app, KeyCode::Right);
+        assert_eq!(app.selected.as_deref(), Some(under));
+    }
+    app.selected = Some(OWN.to_owned());
+    key(&mut app, KeyCode::Right);
+    assert_eq!(app.selected.as_deref(), Some("nightly-deps"));
+}
+
+/// What the lines of the list say, with those that say who is under whom.
+fn drawn(app: &App) -> Vec<String> {
+    let line = |line: Line| match line.shows {
+        Shows::Row(item) => format!("{}{}", line.guide, item.id),
+        Shows::Run { drone, .. } => {
+            let name = drone.task.as_deref().unwrap_or(&drone.kind);
+            format!("{}({name})", line.guide)
+        }
+    };
+    lines(app).into_iter().map(line).collect()
+}
+
+#[test]
+fn what_an_agent_runs_is_under_it_until_it_is_folded() {
+    let mut app = on("api-orders", snapshot());
+    let shown = drawn(&app);
+    assert_eq!(
+        shown[..9],
+        [
+            "lead-shop",
+            "├─checkout",
+            "│ ├─api-orders",
+            "│ │ ├─(cart totals)",
+            "│ │ ├─(watch the build)",
+            "│ │ ├─(cargo test --workspace)",
+            "│ │ ╰─(gate.sh)",
+            "│ ├─docs-api",
+            "│ ╰─web-checkout",
+        ]
+    );
+    // The arrows and the counts are for the agents only.
+    assert_eq!(all(&app).len(), 9);
+    key(&mut app, KeyCode::Left);
+    let item = all(&app).into_iter().find(|i| i.id == "api-orders");
+    let item = item.unwrap();
+    assert_eq!((item.fold, item.hidden, item.runs), (Some(true), 0, 4));
+    assert!(!drawn(&app).iter().any(|row| row.contains("gate.sh")));
+    // A filter shows who it finds, and nothing of what they run.
+    app.filter = "api-orders".into();
+    assert_eq!(drawn(&app), ["lead-shop", "╰─checkout", "  ╰─api-orders"]);
+}
+
+#[test]
+fn what_an_agent_runs_comes_after_those_under_it() {
+    let mut machine = snapshot();
+    let mut helper = machine.agents[3].clone();
+    (helper.session_id, helper.name) = ("helper".to_owned(), Some("helper".to_owned()));
+    helper.parent = Some("api-orders".to_owned());
+    machine.agents.push(helper);
+    let shown = drawn(&on("nobody", machine));
+    let at = shown.iter().position(|row| row == "│ │ ├─helper").unwrap();
+    assert_eq!(shown[at - 1], "│ ├─api-orders");
+    assert_eq!(shown[at + 1], "│ │ ├─(cart totals)");
 }
