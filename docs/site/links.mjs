@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, moved, written } from './pages.mjs';
+import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, moved } from './pages.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const old = new Map(moved().map((m) => [m.from, m]));
@@ -28,7 +28,7 @@ export function addressOf(url, file, warn = () => {}) {
     if (inside === 'adr/index.html') return address('adr', hash); // how the first site named it
     if (kept && /\.md$/.test(inside) && inside !== 'adr/template.md') { if (!existsSync(target)) throw lost('leads to no file'); return address(slugOf(inside), hash); }
     const m = old.get(inside.replace(/\.md$/, ''));
-    if (m) { const to = m.anchors[hash.slice(1)] ?? m.to; return to && !written(to) && !COMPLETE ? address('') : address(to, hash); }
+    if (m) { const to = m.anchors[hash.slice(1)] ?? m.to; if (to) return address(to, hash); warn(`${relative(ROOT, file)}: the page that takes over "${url}" is not written yet`); return address(''); }
   }
   if (!existsSync(target)) throw lost('leads to no file');
   return `${REPO}/blob/main/${relative(ROOT, target)}${hash}`;
