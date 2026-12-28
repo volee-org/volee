@@ -15,6 +15,7 @@ use crate::app::{Effect, Report, Zone};
 use crate::drawer::{Drawer, Shape};
 use crate::fixture::{NOW, snapshot};
 use crate::live::Said;
+use crate::messages::{READ_MS, UNDO_MS};
 
 fn card(id: &str, session: &str, kind: DecisionKind) -> DecisionCard {
     DecisionCard {
@@ -117,6 +118,22 @@ fn typing_does_nothing(app: &mut App, words: &str) {
     }
 }
 
+/// The request in front was looked at for long enough.
+fn read(app: &mut App) {
+    screen(app);
+    app.now += READ_MS;
+}
+
+/// Allows it, and lets the time of the answer come.
+fn allows(app: &mut App) -> Option<Effect> {
+    read(app);
+    assert_eq!(press(app, KeyCode::Char('y')), None, "it chooses");
+    screen(app);
+    assert_eq!(press(app, KeyCode::Enter), None, "it can be taken back");
+    app.now += UNDO_MS;
+    app.answer_due()
+}
+
 /// The request `id` was answered elsewhere.
 fn leaves(app: &mut App, id: &str) {
     let mut next = app.snapshot.clone();
@@ -137,16 +154,14 @@ fn a_reason_stays_when_its_request_leaves_and_its_letters_decide_nothing() {
         let mut app = if in_a_view {
             let mut app = viewing("lead-shop", cards);
             press(&mut app, KeyCode::F(2));
-            press(&mut app, KeyCode::Enter);
             app
         } else {
             let mut app = app("web-checkout", cards);
             press(&mut app, KeyCode::Char('o'));
             app
         };
-        screen(&mut app);
-        app.now += GUARD_MS;
-        press(&mut app, KeyCode::Char('r'));
+        read(&mut app);
+        press(&mut app, KeyCode::Char('i'));
         typing_does_nothing(&mut app, "first ");
         leaves(&mut app, "p1");
         typing_does_nothing(&mut app, SENTENCE);
@@ -175,10 +190,8 @@ fn a_reason_stays_when_its_request_leaves_and_its_letters_decide_nothing() {
 fn an_answer_typed_stays_when_its_question_leaves() {
     let mut app = viewing("lead-shop", vec![question("q1", "web-checkout")]);
     press(&mut app, KeyCode::F(2));
-    screen(&mut app);
-    app.now += GUARD_MS;
-    press(&mut app, KeyCode::Char('3'));
-    press(&mut app, KeyCode::Enter);
+    read(&mut app);
+    press(&mut app, KeyCode::Char('i'));
     typing_does_nothing(&mut app, "teal");
     leaves(&mut app, "q1");
     // The esc that was on its way does not throw the text away.
@@ -201,24 +214,24 @@ fn letters_meant_for_a_request_that_left_do_not_reach_the_list_nor_the_agent() {
         ],
     );
     press(&mut app, KeyCode::F(2));
-    press(&mut app, KeyCode::Enter);
-    screen(&mut app);
-    app.now += GUARD_MS;
+    read(&mut app);
     leaves(&mut app, "p1");
     typing_does_nothing(&mut app, "qoqy");
-    assert!(app.asks.is_some(), "still open, on its list");
+    assert!(app.asks.is_some(), "still open, on the other one");
     assert!(matches!(app.act.mode, Mode::None));
-    // After a pause the keys are the list's.
+    // After a pause the keys are those of that one.
     app.now += GUARD_MS;
-    press(&mut app, KeyCode::Char('o'));
-    assert!(matches!(&app.act.mode, Mode::Request(id) if id == "p2"));
+    assert!(matches!(
+        allows(&mut app),
+        Some(Effect::Call(Call::Decide(id, _))) if id == "p2"
+    ));
 }
 
 #[test]
 fn a_request_opened_by_f2_must_be_seen_before_a_key_answers_it() {
-    for (card, keys) in [
-        (question("q1", "web-checkout"), [KeyCode::Enter; 2]),
-        (permission("p1", "web-checkout"), [KeyCode::Char('y'); 2]),
+    for card in [
+        question("q1", "web-checkout"),
+        permission("p1", "web-checkout"),
     ] {
         // It was the selected one under the view, for a long time.
         let mut app = viewing("lead-shop", vec![card]);
@@ -227,18 +240,22 @@ fn a_request_opened_by_f2_must_be_seen_before_a_key_answers_it() {
         app.now += 60_000;
         press(&mut app, KeyCode::F(2));
         screen(&mut app);
-        for key in keys {
-            assert_eq!(press(&mut app, key), None, "too soon");
-        }
+        let answers = |app: &mut App| {
+            for code in [KeyCode::Char('1'), KeyCode::Enter] {
+                assert_eq!(press(app, code), None);
+            }
+            app.can_undo()
+        };
+        assert!(!answers(&mut app), "too soon");
         // Long enough, but a window that was never drawn is not read either.
         press(&mut app, KeyCode::F(2));
         app.now += 1_000;
         press(&mut app, KeyCode::F(2));
-        app.now += GUARD_MS;
-        assert_eq!(press(&mut app, keys[0]), None, "not drawn");
-        screen(&mut app);
-        app.now += GUARD_MS;
-        assert!(press(&mut app, keys[0]).is_some(), "seen");
+        app.now += READ_MS;
+        assert!(!answers(&mut app), "not drawn");
+        app.now += 60_000;
+        read(&mut app);
+        assert!(answers(&mut app), "seen");
     }
 }
 
@@ -250,10 +267,9 @@ fn f2_answers_a_permission_from_a_view_opened_over_between_agents() {
     app.zone = Zone::View;
     press(&mut app, KeyCode::F(2));
     let shown = screen(&mut app);
-    assert!(shown.contains("y allow once"), "{shown}");
-    app.now += GUARD_MS;
+    assert!(shown.contains("1 Allow, this time only"), "{shown}");
     assert_eq!(
-        press(&mut app, KeyCode::Char('y')),
+        allows(&mut app),
         Some(Effect::Call(Call::Decide(
             "p1".to_owned(),
             Decision::Allow { suggestion: None }
@@ -274,9 +290,10 @@ fn a_view_that_cannot_open_does_not_leave_its_window_behind() {
     };
     app.by_itself(|app| app.live_said(Said::Instead(report)));
     // The request is still there to answer.
-    assert!(screen(&mut app).contains("y allow once"));
+    assert!(screen(&mut app).contains("1 Allow, this time only"));
     app.now += GUARD_MS;
-    assert!(press(&mut app, KeyCode::Char('y')).is_some());
+    assert!(allows(&mut app).is_some());
+    press(&mut app, KeyCode::Enter);
     app.now += 1_000;
     // Under it the person was writing: what they type stays a text.
     assert!(app.asks.is_none() && app.live.is_some());
@@ -350,28 +367,25 @@ fn a_request_opens_no_conversation_over_a_text_not_sent() {
         app
     };
     let session = |app: &App| app.live.as_ref().unwrap().session.clone();
-    for code in [KeyCode::Enter, KeyCode::Char('i')] {
-        let mut app = request("my text");
-        assert_eq!(press(&mut app, code), None);
-        assert!(sized(&mut app, 80, 24).contains(refused), "{code:?}");
-        assert_eq!(session(&app), "lead-shop");
-        if code == KeyCode::Char('i') {
-            // The sentence for that agent, slowly typed, answers nothing.
-            for c in "no yes".chars() {
-                app.now += 400;
-                assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
-            }
-        }
-        // The request can still be answered.
-        app.now += 1_000;
-        assert!(matches!(app.act.mode, Mode::Request(_)));
-        assert!(press(&mut app, KeyCode::Char('y')).is_some());
-        assert_eq!(app.live.as_ref().unwrap().text.text(), "my text");
-        // With nothing written it opens.
-        let mut app = request("");
-        assert!(matches!(press(&mut app, code), Some(Effect::View(_))));
-        assert_eq!(session(&app), "web-checkout");
+    let open = KeyCode::Char('o');
+    let mut app = request("my text");
+    assert_eq!(press(&mut app, open), None);
+    assert!(sized(&mut app, 80, 24).contains(refused));
+    assert_eq!(session(&app), "lead-shop");
+    // A sentence for that agent, slowly typed, answers nothing.
+    for c in "no yes".chars() {
+        app.now += 400;
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
     }
+    // The request can still be answered.
+    app.now += 1_000;
+    assert!(app.asks.is_some());
+    assert!(allows(&mut app).is_some());
+    assert_eq!(app.live.as_ref().unwrap().text.text(), "my text");
+    // With nothing written it opens.
+    let mut app = request("");
+    assert!(matches!(press(&mut app, open), Some(Effect::View(_))));
+    assert_eq!(session(&app), "web-checkout");
     // The same from the list, for one that asks in its own terminal.
     for text in ["my text", ""] {
         let mut app = viewing("lead-shop", Vec::new());
@@ -387,7 +401,8 @@ fn a_request_opens_no_conversation_over_a_text_not_sent() {
         app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
         app.paste(text);
         press(&mut app, KeyCode::F(2));
-        app.now += 1_000;
+        read(&mut app);
+        press(&mut app, KeyCode::Char('1'));
         let opened = press(&mut app, KeyCode::Enter);
         assert_eq!(opened.is_none(), !text.is_empty());
         assert_eq!(app.asks.is_some(), !text.is_empty());
@@ -397,18 +412,16 @@ fn a_request_opens_no_conversation_over_a_text_not_sent() {
 
 #[test]
 fn what_waits_for_an_agent_is_said_lost_when_a_request_opens_another() {
-    for code in [KeyCode::Enter, KeyCode::Char('i')] {
-        let mut app = app("lead-shop", vec![permission("p1", "web-checkout")]);
-        app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
-        app.now += 1_000;
-        press(&mut app, KeyCode::Char('x'));
-        press(&mut app, KeyCode::F(2));
-        screen(&mut app);
-        app.now += 1_000;
-        assert!(matches!(press(&mut app, code), Some(Effect::View(_))));
-        assert_eq!(app.live.as_ref().unwrap().session, "web-checkout");
-        assert!(screen(&mut app).contains(crate::live::NOT_SENT), "{code:?}");
-    }
+    let mut app = app("lead-shop", vec![permission("p1", "web-checkout")]);
+    app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
+    app.now += 1_000;
+    press(&mut app, KeyCode::Char('x'));
+    press(&mut app, KeyCode::F(2));
+    read(&mut app);
+    let opened = press(&mut app, KeyCode::Char('o'));
+    assert!(matches!(opened, Some(Effect::View(_))));
+    assert_eq!(app.live.as_ref().unwrap().session, "web-checkout");
+    assert!(screen(&mut app).contains(crate::live::NOT_SENT));
 }
 
 #[test]
@@ -532,14 +545,13 @@ fn a_sentence_after_a_key_that_opened_no_text_does_nothing() {
         screen(&mut over);
         assert_eq!(press(&mut over, KeyCode::Char('r')), None);
         assert!(over.asks.is_some() && !over.writes());
-        // The line of the free answer, before the question was read.
+        // One's own words, before the question was read.
         let mut answer = app("web-checkout", Vec::new());
         comes(&mut answer, question("q1", "web-checkout"));
         press(&mut answer, KeyCode::Char('o'));
-        press(&mut answer, KeyCode::Down);
-        press(&mut answer, KeyCode::Down);
-        assert_eq!(press(&mut answer, KeyCode::Enter), None);
-        assert!(matches!(answer.act.mode, Mode::Request(_)) && !answer.act.typing());
+        screen(&mut answer);
+        assert_eq!(press(&mut answer, KeyCode::Char('i')), None);
+        assert!(answer.on_the_inbox() && !answer.act.typing());
         // The daemon left.
         let mut write = app("web-checkout", vec![request()]);
         write.lost();
@@ -566,9 +578,7 @@ fn a_sentence_after_a_key_that_opened_no_text_does_nothing() {
             app.now += GUARD_MS;
             assert!(!app.guarded(), "{case}");
             if case == "over" {
-                let allowed = press(&mut app, KeyCode::Char('y')).is_some();
-                let read_first = app.act.mode == Mode::Request("p1".to_owned());
-                assert!(allowed || read_first, "{case}");
+                assert!(allows(&mut app).is_some(), "{case}");
             }
         }
     }
@@ -584,20 +594,21 @@ fn a_sentence_after_a_key_on_a_request_nobody_can_take_does_nothing() {
         ]
     };
     for card in cards() {
-        for code in [KeyCode::Enter, KeyCode::Char('i'), KeyCode::Char('r')] {
+        for code in [KeyCode::Enter, KeyCode::Char('i')] {
             let mut app = app("web-checkout", vec![card.clone()]);
             press(&mut app, KeyCode::Char('o'));
+            read(&mut app);
+            press(&mut app, KeyCode::Char('1'));
             screen(&mut app);
-            app.now += 1_000;
             app.lost();
             assert_eq!(press(&mut app, code), None);
-            let mode = app.act.mode.clone();
-            assert!(matches!(mode, Mode::Request(_)));
+            let was = app.page_here();
+            assert!(was.is_some());
             for c in "no, quit any 2: ok".chars() {
                 app.now += 400;
                 assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{code:?} {c}");
             }
-            assert_eq!(app.act.mode, mode, "{code:?}");
+            assert_eq!((app.page_here(), app.can_undo()), (was, false), "{code:?}");
         }
     }
 }
@@ -864,7 +875,7 @@ fn the_keys_of_the_window_act_on_the_request_shown() {
         });
     press(&mut app, KeyCode::F(2));
     let shown = screen(&mut app);
-    assert!(shown.contains("↵ view the agent"), "{shown}");
+    assert!(shown.contains("o its conversation"), "{shown}");
 }
 
 #[test]
@@ -921,16 +932,18 @@ fn a_text_that_was_refused_late_is_given_back() {
     // A reason.
     let mut app = app("web-checkout", vec![permission("p1", "web-checkout")]);
     press(&mut app, KeyCode::Char('o'));
-    screen(&mut app);
-    app.now += GUARD_MS;
-    press(&mut app, KeyCode::Char('r'));
+    read(&mut app);
+    press(&mut app, KeyCode::Char('i'));
     typing_does_nothing(&mut app, "use the other folder");
-    assert!(press(&mut app, KeyCode::Enter).is_some());
-    // Another refusal is not about it.
-    app.reply(Reply::Failed("no answer".to_owned()));
-    press(&mut app, KeyCode::Esc);
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    app.now += UNDO_MS;
+    assert!(app.answer_due().is_some());
+    // Its request takes an answer again, and has the words.
     app.by_itself(|app| app.reply(refusal("decision", "p1")));
-    given_back(&mut app, "use the other folder");
+    let shown = screen(&mut app);
+    assert!(shown.contains("use the other folder"), "{shown}");
+    assert!(shown.contains("busy"), "{shown}");
+    assert!(app.requests().contains(&"web-checkout".to_owned()));
 
     // A fix request: back to the work it was about.
     let mut app = self::app("docs-api", Vec::new());
@@ -972,9 +985,8 @@ fn only_esc_closes_a_kept_text_over_a_view_and_an_empty_one_is_not_kept() {
     for written in ["because", ""] {
         let mut app = viewing("lead-shop", vec![permission("p1", "web-checkout")]);
         press(&mut app, KeyCode::F(2));
-        screen(&mut app);
-        app.now += GUARD_MS;
-        press(&mut app, KeyCode::Char('r'));
+        read(&mut app);
+        press(&mut app, KeyCode::Char('i'));
         typing_does_nothing(&mut app, written);
         leaves(&mut app, "p1");
         app.now += GUARD_MS;
@@ -1136,27 +1148,37 @@ fn the_end_of_a_filter_does_not_open_the_row_that_just_came() {
 }
 
 #[test]
-fn a_move_never_answers_the_request_that_just_came() {
+fn no_key_answers_the_request_that_just_came() {
     let mut app = app("docs-api", Vec::new());
-    app.by_itself(|app| app.act.mode = Mode::Request("ask-1".to_owned()));
+    // Nothing is left to read: the request comes to an empty window.
+    app.snapshot
+        .agents
+        .iter_mut()
+        .for_each(|a| a.finished = false);
+    press(&mut app, KeyCode::Char('M'));
+    app.now += 5_000;
+    let mut next = app.snapshot.clone();
+    next.decisions.push(permission("p1", "web-checkout"));
+    app.by_itself(|app| app.take(next));
+    screen(&mut app);
     for code in [
+        KeyCode::Down,
         KeyCode::Enter,
         KeyCode::Char('y'),
-        KeyCode::Char('n'),
         KeyCode::Char('1'),
-        KeyCode::Char('q'),
-        KeyCode::Char('/'),
+        KeyCode::Char('j'),
     ] {
         app.guard.burst = 0;
         assert_eq!(press(&mut app, code), None, "{code:?}");
-        assert!(matches!(app.act.mode, Mode::Request(_)), "{code:?}");
+        assert!(!app.can_undo(), "{code:?}");
+        assert_eq!(app.act.mode, Mode::None, "{code:?}");
     }
 }
 
 #[test]
 fn a_letter_that_changes_a_value_is_not_a_move() {
     let mut app = app("docs-api", Vec::new());
-    app.by_itself(|app| app.act.mode = Mode::Request("ask-1".to_owned()));
+    app.by_itself(|app| app.act.mode = Mode::Words("ask-1".to_owned()));
     for code in [KeyCode::Char('g'), KeyCode::Left, KeyCode::Tab] {
         assert!(
             app.drops(KeyEvent::new(code, KeyModifiers::NONE)),

@@ -38,7 +38,6 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     app.inbox.hits.clear();
     app.presses.clear();
     app.still();
-    app.act.whole = None;
     map::clear();
     windows::none_open();
     // Under every panel: the lines of the top, the body, the last line.

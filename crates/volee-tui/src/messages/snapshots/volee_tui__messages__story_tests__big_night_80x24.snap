@@ -4,9 +4,9 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1       ✓ 2 to read
 ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
-║    For you  3 wait for you, 2 to read   ▌ Between agents  216 messages       ║
-║                                                                              ║
-║    All 216   volee-0-25-0 72   birds-nests 72   shop-design 72    f filter   ║
+║    For you  3 to answer · 2 to read   ▌ Between agents  216 messages         ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║    All 216   volee-0-25-0 72   birds-nests 72   shop-design 72    / filter   ║
 ║                                                                              ║
 ║     04:49 ●  Palette: nothing to fix                         3 messages ▸↑   ║
 ║     05:01 ●  Sounds: nothing to fix                          3 messages ▸    ║
@@ -24,5 +24,5 @@ expression: "screen(&mut app, size)"
 ║     06:51 ●  Sounds: nothing to fix                          3 messages ▸    ║
 ║     06:58 ●  80x24: nothing to fix                           3 messages ▸    ║
 ║   ▌ 07:05 ●  Menu: nothing to fix                            3 messages ▸    ║
-╚═ ↵ unfold   i write to review-daemon   h for you   ␣ menu   ? help   q tree ═╝
+╚═ ↑↓ choose   ↵ unfold   i write to review-daemon   / filter   tab for you ═══╝
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

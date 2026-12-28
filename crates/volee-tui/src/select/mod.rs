@@ -12,7 +12,7 @@
 mod address;
 pub(crate) mod desk;
 pub(crate) mod map;
-mod text;
+pub(crate) mod text;
 
 #[cfg(test)]
 mod tests;

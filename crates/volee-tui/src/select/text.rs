@@ -315,7 +315,7 @@ pub(super) fn address(line: &[Glyph<'_>], here: usize) -> Option<Found> {
 /// `text` as a web address safe to hand to a browser, or why it is not one.
 /// It comes from an agent: only `http` and `https`, a plain host, nothing
 /// that hides where it leads.
-pub(super) fn checked(text: &str) -> Result<String, &'static str> {
+pub(crate) fn checked(text: &str) -> Result<String, &'static str> {
     let (scheme, rest) = text.split_once("://").ok_or("not a web address")?;
     if !["http", "https"]
         .iter()

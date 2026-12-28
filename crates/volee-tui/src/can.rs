@@ -10,7 +10,7 @@
 
 use unicode_width::UnicodeWidthStr;
 use volee_proto::notice::NoticeState;
-use volee_proto::ui::{DecisionKind, Place, UiAgent};
+use volee_proto::ui::{Place, UiAgent};
 
 use crate::act::Mode;
 use crate::app::{App, CLOSED, Connection, Overlay, Report, Status, Zone};
@@ -28,14 +28,8 @@ pub(crate) enum Do {
     There,
     /// `o`: the request, the finished work, or the card.
     Open,
-    /// `y` on a permission.
-    Allow,
-    /// `a` on a permission: with the rule Claude Code suggests.
-    AllowAlways,
-    /// `n` and `r` on a permission.
-    Deny,
-    /// `t` on a request: its terminal asks.
-    Terminal,
+    /// `y`, `a`, `t`: what answered a request before 0.30, out of Messages.
+    Answer,
     /// `d` on an agent.
     Diff,
     /// `r` on finished work.
@@ -117,10 +111,7 @@ impl Do {
         matches!(
             self,
             Self::View
-                | Self::Allow
-                | Self::AllowAlways
-                | Self::Deny
-                | Self::Terminal
+                | Self::Answer
                 | Self::Diff
                 | Self::Review
                 | Self::Fix
@@ -204,20 +195,12 @@ impl App {
                 }
                 self.agent_here().map(drop)
             }
-            Do::Allow | Do::Deny => self.permission_here().map(drop),
-            Do::AllowAlways => {
-                if self.permission_here()?.suggestions.is_empty() {
-                    return no("Claude Code suggests no rule here: y allows once.");
-                }
-                Ok(())
-            }
-            Do::Terminal => match self.request() {
-                None => no("Nothing here waits for an answer."),
-                Some(card) if card.expires_at <= 0 => {
-                    no("It was asked with no terminal behind it: answer it here.")
-                }
-                Some(_) => Ok(()),
-            },
+            // Nobody answers what they have not read whole (ADR 0071).
+            Do::Answer => no(if self.request().is_some() {
+                "Nothing is answered from here: M opens the request, to read it first."
+            } else {
+                "Nothing here waits for an answer."
+            }),
             Do::Diff => {
                 let agent = self.agent_here()?;
                 let name = Self::name(agent);
@@ -386,6 +369,12 @@ impl App {
             }
             Do::Write => self.can_write(self.agent_here()?),
             Do::NotWaiting => {
+                if self.on_the_inbox()
+                    && let Some(item) = self.inbox_item()
+                    && !self.can_aside(&item)
+                {
+                    return no(item.not_aside());
+                }
                 let agent = self.agent_here()?;
                 if self.may_set_aside(agent).is_none() {
                     let name = Self::name(agent);
@@ -444,19 +433,8 @@ impl App {
     /// [`App::can`], for the key pressed on this screen: the lists of Journal
     /// and Worktrees have keys of their own.
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
-        // An open request has its own keys, whatever the view under it.
-        let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
-        let answers = matches!(what, Do::Allow | Do::AllowAlways | Do::Deny | Do::Terminal);
-        if answers && !request && !self.on_the_inbox() {
-            // Nobody answers what they have not read whole (ADR 0071).
-            return no(if self.request().is_some() {
-                "Nothing is answered from here: M opens the request, to read it first."
-            } else {
-                "Nothing here waits for an answer."
-            });
-        }
-        if self.talking() && !request && what.needs_the_agent_in_front() {
-            return no("These messages are only read here: ← goes back to what waits for you.");
+        if self.talking() && what.needs_the_agent_in_front() {
+            return no("These messages are only read here: tab goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {
             return no(format!(
@@ -509,7 +487,6 @@ impl App {
             && (matches!(self.drawer(), Some(Drawer::Journal | Drawer::Worktrees))
                 || self.talking())
             && self.open_work_of().is_none()
-            && !matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
     }
 
     /// The session whose work is on screen, under its merge or fix window too.
@@ -534,9 +511,12 @@ impl App {
             return self.agent(session);
         }
         match &self.act.mode {
-            // An open request may be of another agent than the selection.
-            Mode::Request(_) => self.agent(&self.request()?.session_id),
             Mode::Next(next) => self.agent(&next.session),
+            // An opinion has a line of its own.
+            _ if self.on_the_inbox() => {
+                let session = self.whose_line(self.selected.as_deref()?)?;
+                self.agent(&session)
+            }
             _ => self.selected_agent(),
         }
     }
@@ -574,12 +554,6 @@ impl App {
             .ok_or_else(|| "No agent is selected.".to_owned())
     }
 
-    fn permission_here(&self) -> Result<&volee_proto::ui::DecisionCard, String> {
-        self.request()
-            .filter(|card| card.kind == DecisionKind::Permission)
-            .ok_or_else(|| "No permission waits here.".to_owned())
-    }
-
     fn finished_here(&self) -> Result<&UiAgent, String> {
         let agent = self.agent_here()?;
         if self.reading_work() || self.status(agent) == Status::Finished {
@@ -593,7 +567,7 @@ impl App {
         })
     }
 
-    fn an_editor(&self) -> Result<(), String> {
+    pub(crate) fn an_editor(&self) -> Result<(), String> {
         if self.act.settings.editors.is_empty() {
             return no("No editor is known yet: the daemon did not answer.");
         }
@@ -798,13 +772,6 @@ mod tests {
         ('m', &["m merge"], Do::Merge),
         ('e', &["e/E edit"], Do::Edit),
         ('R', &["R risk"], Do::Risk),
-        ('y', &["y allow once"], Do::Allow),
-        ('a', &["a always", "a allow always"], Do::AllowAlways),
-        (
-            't',
-            &["t terminal", "t answer in its terminal"],
-            Do::Terminal,
-        ),
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
         ('x', &["x not waiting"], Do::NotWaiting),
@@ -876,8 +843,6 @@ mod tests {
                     'd' if app.drawn(Drawer::Worktrees) => &Do::RowDiff,
                     'e' if app.drawn(Drawer::Worktrees) => &Do::RowEdit,
                     'f' if app.drawn(Drawer::Worktrees) => &Do::RowClean,
-                    // On a permission, `r` denies it with a reason.
-                    'r' if app.can_press(Do::Deny).is_ok() => &Do::Deny,
                     _ => what,
                 };
                 let text = screen(&mut app);
@@ -950,6 +915,8 @@ mod tests {
     fn the_help_keeps_every_key() {
         let mut app = app("try-ratatui");
         press(&mut app, "?");
+        screen(&mut app);
+        press(&mut app, "jjj");
         let shown = screen(&mut app);
         assert!(shown.contains("diff") && shown.contains("merge"), "{shown}");
     }

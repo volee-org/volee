@@ -26,7 +26,6 @@ impl App {
             || self.live.is_some()
             || self.popup.is_some()
             || self.filtering
-            || self.act.form.as_ref().is_some_and(|f| f.typing.is_some())
             || !matches!(
                 self.act.mode,
                 Mode::None | Mode::Work(_) | Mode::Projects | Mode::Next(_)
@@ -234,12 +233,13 @@ mod tests {
         // A fix request, a reason, a filter, and the answer to a question.
         let mut reason = app();
         keys(&mut reason, "o");
-        reason.now += GUARD_MS;
+        reason.now += crate::messages::READ_MS;
         screen(&mut reason, 100, 30);
-        keys(&mut reason, "rbecause");
+        keys(&mut reason, "ibecause");
         reason.hear(report());
         assert!(reason.overlay.is_none());
-        assert!(matches!(&reason.act.mode, Mode::Reason { text, .. } if text == "because"));
+        assert!(matches!(&reason.act.mode, Mode::Words(id) if id == "d1"));
+        assert_eq!(reason.inbox_item().unwrap().words, "because");
         assert_eq!(reason.launched_here(attach()), None);
 
         let mut filter = app();

@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use unicode_width::UnicodeWidthStr;
@@ -28,6 +28,8 @@ use crate::theme::{self, badge, bold, fg, mix};
 const WIDEST: u16 = 150;
 /// Up to this width, a screen has no room for whole words around the title.
 const THIN: u16 = 60;
+/// How many lines `ctrl-d` and `ctrl-u` move by.
+const TURN: isize = 4;
 
 /// How many lines a step takes: a bust and who took part, a head and what the
 /// message says, or one line.
@@ -270,14 +272,18 @@ impl App {
                     let chosen = filters.get(row).and_then(|(filter, _)| filter.clone());
                     self.filter_story(chosen);
                 }
-                KeyCode::Esc | KeyCode::Char('q' | 'f') => self.talk.picking = None,
+                KeyCode::Esc | KeyCode::Char('q' | '/') => self.talk.picking = None,
                 _ => {}
             }
             return Some(None);
         }
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => self.story_step(-1),
-            KeyCode::Down | KeyCode::Char('j') => self.story_step(1),
+            KeyCode::Up | KeyCode::Char('k') if !control => self.story_step(-1),
+            KeyCode::Down | KeyCode::Char('j') if !control => self.story_step(1),
+            KeyCode::Char('d') if control => self.story_step(TURN),
+            KeyCode::Char('u') if control => self.story_step(-TURN),
+            _ if control => return None,
             KeyCode::Char('g') => self.story_step(isize::MIN),
             KeyCode::Char('G') => self.story_step(isize::MAX),
             KeyCode::Enter => self.open_node(),
@@ -285,7 +291,7 @@ impl App {
                 self.write_from_the_story();
                 self.hold_unless_it_writes();
             }
-            KeyCode::Char('f') if self.talk.page.is_some() => {
+            KeyCode::Char('/') if self.talk.page.is_some() => {
                 let at = |(filter, _): &(Option<Filter>, usize)| *filter == self.talk.filter;
                 self.talk.picking = Some(self.filters().iter().position(at).unwrap_or(0));
             }
@@ -302,6 +308,44 @@ impl App {
             _ => return None,
         }
         Some(None)
+    }
+}
+
+impl App {
+    /// The keys of the story, each with its rank.
+    pub(crate) fn story_keys(&self) -> Vec<(u8, String)> {
+        let mut keys: Vec<(u8, String)> = Vec::new();
+        let mut key = |rank: u8, words: &str| keys.push((rank, words.to_owned()));
+        if self.talk.picking.is_some() {
+            key(1, "↑↓ choose");
+            key(0, "↵ show only this");
+            key(2, "esc back");
+            return keys;
+        }
+        let node = self.node();
+        if node.is_some() {
+            key(2, "↑↓ choose");
+        }
+        match node {
+            Some(Node::Message(_)) => key(0, "↵ conversation"),
+            Some(Node::Step(id)) if !self.talk.open.contains(&id) => key(0, "↵ unfold"),
+            Some(_) => key(0, "↵ fold"),
+            None => {}
+        }
+        if self.can_undo() {
+            key(1, "u undo");
+        }
+        if let Some(party) = self.story_writer() {
+            key(3, &format!("i write to {}", flat(&party.name)));
+        }
+        if self.talk.page.is_some() {
+            key(4, "/ filter");
+        }
+        if self.talk.filter.is_some() {
+            key(2, "esc show all");
+        }
+        key(5, "tab for you");
+        keys
     }
 }
 
@@ -389,7 +433,7 @@ fn chips(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let filters = app.filters();
     let now = app.talk.filter.clone();
     let key = [
-        span("f ", bold(theme::LAVENDER)),
+        span("/ ", bold(theme::LAVENDER)),
         span("filter", fg(theme::DIM)),
     ];
     let end = write_right(buffer, area.right() - 1, area.y, &key);

@@ -5,8 +5,8 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ nothing waits for you                                                                4 at work · 3 missions
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  to read 0  repo…  mission…  / ━━━━━━━━┓
 │ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║  ▌ For you  nothing waits for you     Between agents                                                         ║%  ┃
-│   ║                                                                                                              ║%  ┃
+│   ║  ▌ For you  nothing waits     Between agents                                             tab the other part  ║%  ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║%  ┃
 │ ▾ ║                                                                                                              ║%  ┃
 │   ║                                                                                                              ║%  ┃
 │   ║                                                                                                              ║%  ┃
@@ -16,17 +16,17 @@ expression: "screen(&mut app, size)"
 │   ║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║                                                      ->                                                      ║   ┃
-│   ║                                                      L                                                       ║   ┃
 │   ║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║                                            Nothing waits for you.                                            ║   ┃
+│   ║                           •>                •>                •>                •>                           ║   ┃
+│   ║                           V0                AD                RD                BN                           ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║                                        4 agents work, 4 are at rest.                                         ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║                          2 requests settled in the last day, the last one 3 h ago.                           ║   ┃
-│   ║                        You can look away: this screen fills when an agent needs you.                         ║   ┃
-╰─ ?║                                                                                                              ║   ┃
+│   ║                      volee-0-25-0     actions-daemon    review-daemon      birds-nests                       ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                                            Nobody waits for you.                                             ║   ┃
+│   ║                                                4 agents work.                                                ║   ┃
+╰─ ?║                        You can look away: this window fills when an agent needs you.                         ║   ┃
 ╭─ a║                                                                                                              ║   ┃
 │ ● ║                                                                                                              ║   ┃
 │ re║                                                                                                              ║   ┃
@@ -38,7 +38,7 @@ expression: "screen(&mut app, size)"
 │ wh║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║   ▌ ▸ Settled in the last day · 2                                                                            ║   ┃
-│   ╚═ ↵ show   l between agents   ␣ menu   ? help   q tree ═══════════════════════════════════════════════════════╝   ┃
+│   ║                                                                                                              ║   ┃
+│   ╚═ tab between agents ═════════════════════════════════════════════════════════════════════════════════════════╝   ┃
 ╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

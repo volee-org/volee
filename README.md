@@ -76,8 +76,9 @@ stops writing, `q` closes.
 
 <img src="docs/src/images/tour/question.gif" alt="a permission allowed, a question answered" width="860">
 
-`y` allows a permission, `n` denies it, a number picks the answer to a
-question. Claude Code shows its own dialog too: the first answer wins.
+`M` opens Messages, where everything that waits for you is answered. A digit or an
+arrow chooses, `↵` sends, `i` answers in your own words, and `u` takes the answer
+back for five seconds. Claude Code shows its own dialog too: the first answer wins.
 
 ### 4. Hand out work
 
@@ -110,12 +111,13 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | Key | |
 | --- | --- |
 | `?` | every key of the screen you are on |
-| `1` to `5` | Tree, All, Messages, Journal, Worktrees |
+| `v`, `M` `J` `W` | tree or list; Messages, Journal, Worktrees over it |
+| `n` | the next request that waits for you |
 | `↑↓←→` or `hjkl` | move |
 | `↵`, `i` | open the agent's conversation to read it, or to write (`ctrl+q` stops writing, then closes) |
 | `p` | show it in Rex, tmux, tuios or herdr, when volee runs in one: its pane, else a new tab |
 | `o` | open: the whole request, or the finished work |
-| `y` `a` `n` | allow once, always, deny |
+| `1` to `9`, then `↵` | in Messages: choose an answer, then send it (`u` takes it back for five seconds) |
 | `space a w` `a m` `a l` | new mission, mission with a coordinator, or lead |
 | `space u s` | setup and repositories |
 | `q` | quit (the daemon keeps running) |

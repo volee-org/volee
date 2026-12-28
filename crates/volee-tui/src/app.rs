@@ -342,6 +342,8 @@ pub enum Effect {
     },
     /// Open an editor or the diff tool.
     Open(Open),
+    /// Show this web address, or this file, as the system does.
+    Look(String),
     /// Start this tool in the popup that just opened.
     Tool(Box<crate::popup::Tool>),
     /// Send this to the tool in the popup.
@@ -561,7 +563,7 @@ impl App {
             && self
                 .selected
                 .as_ref()
-                .is_some_and(|id| self.inbox_lines().contains(id));
+                .is_some_and(|id| self.flown().is_some() || self.requests().contains(id));
         let on_closed = self.on_a_heading()
             || on_a_line
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
@@ -1166,7 +1168,7 @@ impl App {
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                (Some(Drawer::Messages), _) => self.inbox_lines(),
+                (Some(Drawer::Messages), _) => self.requests(),
                 (None, Shape::Tree) => self.on_the_canvas(),
                 _ => Vec::new(),
             },
@@ -1789,7 +1791,7 @@ impl App {
             && !self.filtering
             && matches!(
                 self.act.mode,
-                crate::act::Mode::None | crate::act::Mode::Request(_) | crate::act::Mode::Work(_)
+                crate::act::Mode::None | crate::act::Mode::Work(_)
             )
     }
 
@@ -2055,8 +2057,9 @@ impl App {
             return self.popup_mouse(mouse);
         }
         if self.asks.is_some() {
-            self.asks_mouse(mouse);
-            return None;
+            let effect = self.asks_mouse(mouse);
+            self.arm();
+            return self.played(effect);
         }
         if self.live.is_some() {
             return self.live_mouse(mouse);
