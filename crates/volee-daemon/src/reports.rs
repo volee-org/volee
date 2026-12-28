@@ -901,6 +901,13 @@ pub(crate) fn events(
                 }
                 None => text.push('.'),
             }
+            let its = |a: &&Action| {
+                a.state == ActionStep::Doing && a.agent.is_some() && a.agent == child.launch
+            };
+            let mission = mission_of(snapshot, child);
+            for action in mission.iter().flat_map(|m| &m.actions).filter(its) {
+                let _ = write!(text, " It leaves {} without a result.", cited(action));
+            }
             text.push_str(waits_on(snapshot, child));
             found.push(Event {
                 at: last,
