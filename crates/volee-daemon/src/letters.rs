@@ -556,9 +556,9 @@ impl Post {
         if let Some(folder) = &taken.folder {
             subject.cwd.clone_from(folder);
         }
-        let taken = self.store().taken_for(letter.id)?;
-        let taken = taken.map(|(one, others)| crate::questions::feedback::taken_text(&one, others));
-        let text = words_of(&snapshot, letter, taken.as_deref());
+        let ends = self.store().taken_for(letter.id)?;
+        let ends = ends.map(|(one, others)| crate::questions::feedback::taken_text(&one, others));
+        let text = words_of(&snapshot, letter, ends.as_deref());
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
         let handed = self.actions.hand(&subject, (&text, !is_reminder), || {

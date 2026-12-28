@@ -368,6 +368,7 @@ fn nothing_is_said_kept_of_a_worker_that_was_released() {
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         undone: Vec::new(),
+        unanswered: 0,
         mission: "m".to_owned(),
         called: None,
         dry_run: true,

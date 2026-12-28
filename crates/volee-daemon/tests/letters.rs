@@ -522,8 +522,9 @@ async fn a_message_of_the_person_ends_what_was_asked_once_it_arrives() {
     let running = start(AgentState::Working, |_| ()).await;
     running.thinks("Do you like the page?").await;
     // Another agent's words are not the person's.
-    let lead = running.send("k0", Some("s-lead")).await;
-    let lead = lead.letter.unwrap().id;
+    let boss = common::run_by(running.lead);
+    let lead = running.send("k0", None).await.letter.unwrap().id;
+    drop(boss);
     running.letter(|l| l.id == lead && sent(l)).await;
     assert_eq!(running.opinions().await.len(), 1);
     assert!(!words(&running.handed()[0]).contains("the opinion you asked for"));
@@ -535,7 +536,7 @@ async fn a_message_of_the_person_ends_what_was_asked_once_it_arrives() {
     assert!(words.contains("the opinion you asked for"), "{words}");
     assert!(words.contains("Do you like the page?"), "{words}");
     let told = running.prompt_hook("s-api", &words).await;
-    assert!(!told.contains("additionalContext"), "told once: {told}");
+    assert!(!told.contains("the opinion you asked for"), "once: {told}");
     let arrived = |l: &Letter| l.id == own && l.state == LetterState::Arrived;
     running.letter(arrived).await;
     assert_eq!(running.opinions().await, []);
@@ -562,9 +563,9 @@ async fn a_word_in_the_terminal_ends_what_was_asked_and_the_agent_is_told() {
     let running = start(AgentState::Working, |_| ()).await;
     running.thinks("Do you like the page?").await;
     let told = running.prompt_hook("s-api", "/compact").await;
-    assert!(!told.contains("additionalContext"), "{told}");
+    assert!(!told.contains("the opinion you asked for"), "{told}");
     let told = running.prompt_hook("s-own", "I like it").await;
-    assert!(!told.contains("additionalContext"), "{told}");
+    assert!(!told.contains("the opinion you asked for"), "{told}");
     assert_eq!(running.opinions().await.len(), 1);
     let told = running.prompt_hook("s-api", "I like it").await;
     assert!(told.contains("additionalContext"), "{told}");

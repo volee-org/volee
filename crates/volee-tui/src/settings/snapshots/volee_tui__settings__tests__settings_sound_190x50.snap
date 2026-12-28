@@ -22,17 +22,17 @@ expression: "screen(app, width, height)"
 │                           ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │                                                                ║                           ┃
 │                           ║      a question                 Glass                     default │                                                                ║                           ┃
 │                           ║  ▸   a permission             ‹ Ping ›                chosen here │                                                                ║                           ┃
-│                           ║      finished work              none                      default │                                                                ║─────╮                     ┃
+│                           ║      an opinion                 none                      default │                                                                ║─────╮                     ┃
+│                           ║      finished work              none                      default │                                                                ║     │                     ┃
 │                           ║    system notification          when unseen               default │                                                                ║     │                     ┃
 │                           ║    remind me after              30 min                    default │                                                                ║     │                     ┃
 │                           ║    quiet hours                  none                      default │                                                                ║     │                     ┃
 │                           ║                                                                   │                                                                ║     │                     ┃
 │                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║     │                     ┃
-│                           ║    theme                        auto                      default │                                                                ║     │                     ┃
-│                           ║    animations                   on                        default │                                                                ║rtP… │                     ┃
-│                           ║    birds at rest                after 5 min               default │                                                                ║─────╯                     ┃
+│                           ║    theme                        auto                      default │                                                                ║rtP… │                     ┃
+│                           ║    animations                   on                        default │                                                                ║─────╯                     ┃
+│                           ║    birds at rest                after 5 min               default │                                                                ║                           ┃
 │                           ║    plumage                      swallow                   default │                                                                ║                           ┃
-│                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃

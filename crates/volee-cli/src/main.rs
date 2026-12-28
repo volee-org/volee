@@ -1088,15 +1088,21 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
     }
 }
 
+async fn daemon(what: DaemonCommand) -> anyhow::Result<()> {
+    match what {
+        DaemonCommand::Run => cmd::daemon::run().await,
+        DaemonCommand::Start => cmd::daemon::start().await,
+        DaemonCommand::Stop => cmd::daemon::stop().await,
+        DaemonCommand::Status => cmd::daemon::status().await,
+        DaemonCommand::Install { print } => cmd::login::install(print),
+        DaemonCommand::Uninstall => cmd::login::uninstall(),
+    }
+}
+
 fn async_main(command: Command) -> ExitCode {
     block_on(async {
         match command {
-            Command::Daemon(DaemonCommand::Run) => cmd::daemon::run().await,
-            Command::Daemon(DaemonCommand::Start) => cmd::daemon::start().await,
-            Command::Daemon(DaemonCommand::Stop) => cmd::daemon::stop().await,
-            Command::Daemon(DaemonCommand::Status) => cmd::daemon::status().await,
-            Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
-            Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
+            Command::Daemon(what) => daemon(what).await,
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,

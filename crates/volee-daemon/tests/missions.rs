@@ -397,8 +397,11 @@ async fn start() -> World {
             {
                 let mut sessions = all.lock().unwrap().clone().into_iter();
                 if let Some(session) = sessions.find(|s| s.pid == pid && !mute.load(SeqCst)) {
+                    // The words, and not the line that carries them.
+                    let sent: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    let words = sent["message"]["content"].as_str().unwrap();
                     let message =
-                        hook_of(addr, &session.id, &session.dir, "UserPromptSubmit", &line);
+                        hook_of(addr, &session.id, &session.dir, "UserPromptSubmit", words);
                     let mut stream = std::net::TcpStream::connect(addr).unwrap();
                     stream.write_all(message.as_bytes()).unwrap();
                     // As a hook does: a request nobody waits for may be dropped.
@@ -856,15 +859,15 @@ async fn an_opinion_asked_for_is_shown_apart_and_the_next_action_goes_on() {
     let world = start().await;
     let agent = world.process.id();
     world.launched("cart", None, agent).await;
-    let asked = {
+    let said = {
         let _by = common::run_by(agent);
         world.thinks("Do you like the page?", Some("page")).await
     };
-    assert!(asked.ok, "{}", asked.message);
+    assert!(said.ok, "{}", said.message);
     let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
-    let card = &shown.opinions[0];
-    assert_eq!(card.session_id.as_deref(), Some("cart"));
-    assert_eq!(card.about.as_deref(), Some("page"));
+    let opinion = &shown.opinions[0];
+    assert_eq!(opinion.session_id.as_deref(), Some("cart"));
+    assert_eq!(opinion.about.as_deref(), Some("page"));
     assert_eq!((shown.decisions.len(), shown.lapsed.len()), (0, 0));
     let mut agents = shown.agents.iter();
     let cart = agents.find(|a| a.session_id == "cart").unwrap();

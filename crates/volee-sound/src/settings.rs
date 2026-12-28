@@ -523,7 +523,7 @@ mod tests {
             };
             assert_eq!(spec.default.value(), own, "{key}");
         }
-        assert_eq!(listed, 11);
+        assert_eq!(listed, 13);
     }
 
     /// The settings with `sound.json` and `config.lua` as given.

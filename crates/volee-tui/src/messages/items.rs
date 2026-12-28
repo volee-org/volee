@@ -379,10 +379,8 @@ impl App {
             if !why.is_empty() {
                 why.push('\n');
             }
-            why.push_str(&format!(
-                "Your {what} did not arrive: {}",
-                honest(&lost.why)
-            ));
+            let lost = honest(&lost.why);
+            why.extend(["Your ", what, " did not arrive: ", &lost]);
         }
         let about = card.about.as_deref().map(honest);
         let answers = card.answers.iter().enumerate();
