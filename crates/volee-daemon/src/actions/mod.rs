@@ -238,7 +238,11 @@ impl Claimed {
             For::Folder => return "the worktree it worked in is being removed".to_owned(),
             For::End => {}
         }
-        let left = self.until.saturating_duration_since(Instant::now()).as_secs() + 1;
+        let left = self
+            .until
+            .saturating_duration_since(Instant::now())
+            .as_secs()
+            + 1;
         format!(
             "a release of it is under way. If that one was cut, nothing holds it any more in \
              {left} s: try again then"
