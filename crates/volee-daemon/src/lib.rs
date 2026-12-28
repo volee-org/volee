@@ -39,6 +39,9 @@ mod letters;
 mod missions;
 mod notices;
 mod notify;
+// The window that asks for it comes next.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing asks for it yet"))]
+mod output;
 mod overlap;
 mod places;
 mod practice;
