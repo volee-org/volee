@@ -3,11 +3,14 @@
 @font-face { font-family: "Pixelify Sans"; src: url(/volee/fonts/pixelify-sans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "Figtree"; src: url(/volee/fonts/figtree.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url(/volee/fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+/* A font of the system with the same measures, until ours is there: nothing moves when it comes. */
+@font-face { font-family: "Figtree Before"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"); size-adjust: 99%; ascent-override: 96%; descent-override: 25.3%; line-gap-override: 0%; }
+@font-face { font-family: "Pixelify Before"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"); size-adjust: 112%; ascent-override: 82.2%; descent-override: 25%; line-gap-override: 0%; }
 @font-face { font-family: "JetBrains Signs"; src: url(/volee/fonts/jetbrains-mono-signs.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
   --ink: #f3ecff; --soft: #cfc4e6; --ground: #17142e; --raise: #211c40; --line: #4b4179; --edge: #7d70ad; --main: #f9e2af; --on-main: #221a3a; --accent: #cba6f7;
   --code: #100e22; --com: #aca0cf; --red: #ff9db4; --yellow: #f9e2af; --green: #a6e3a1; --term: #1e1e2e; --hill: #110f24; --sky: #15122c;
-  --head: "Pixelify Sans", system-ui, sans-serif; --body: Figtree, system-ui, sans-serif; --mono: "JetBrains Mono", "JetBrains Signs", ui-monospace, Menlo, monospace; --w: 77.5rem;
+  --head: "Pixelify Sans", "Pixelify Before", system-ui, sans-serif; --body: Figtree, "Figtree Before", system-ui, sans-serif; --mono: "JetBrains Mono", "JetBrains Signs", ui-monospace, Menlo, monospace; --w: 77.5rem;
 }
 [data-theme="light"] {
   --ink: #241a44; --soft: #4a3e6b; --ground: #f7f4ff; --raise: #ffffff; --line: #cfc4e8; --edge: #7b6aa8; --main: #5b2ca0; --on-main: #ffffff; --accent: #6a35b4;

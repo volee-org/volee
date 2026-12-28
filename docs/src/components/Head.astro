@@ -1,8 +1,10 @@
 ---
 import Default from '@astrojs/starlight/components/Head.astro';
 import Card from './Card.astro';
+import { BASE } from '../../site/pages.mjs';
 ---
 <Default />
+<link rel="preload" href={`${BASE}fonts/figtree.woff2`} as="font" type="font/woff2" crossorigin />
 <Card />
 <script>
   // A frame that hides a part of its table or drawing can be reached, and moved, with the keyboard.
