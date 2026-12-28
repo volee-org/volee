@@ -60,7 +60,7 @@ You can also tell the lead: "merge the refunds mission", then "close it".
 
 ## What a lead may do in your place
 
-| | You | A lead | Any other agent |
+| Who may | You | A lead | Any other agent |
 | --- | --- | --- | --- |
 | Allow a command | Yes | No | No |
 | Answer another agent's question | Yes | Only if you turn it on, and only for agents under it | No |

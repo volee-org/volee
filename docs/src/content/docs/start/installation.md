@@ -14,7 +14,7 @@ steps](first-steps.md): they connect your agent too. The rest of this page is th
 
 ## What you need
 
-| | Version | To check |
+| Program | Version | To check |
 | --- | --- | --- |
 | macOS, or Linux with glibc 2.35 | Apple Silicon, Intel, x86_64 or ARM64 | Ubuntu 22.04, Debian 12 and Fedora 36 are recent enough |
 | [Claude Code](https://code.claude.com), the agent volee supports today | 2.1.330 or later | `claude --version` |
@@ -24,7 +24,7 @@ On Windows, volee does not run.
 
 These are optional. volee uses them if they are there:
 
-| | What it adds |
+| Program | What it adds |
 | --- | --- |
 | [`gh`](https://cli.github.com), signed in with `gh auth login` | Merging a project that is on GitHub, and the number of its pull requests |
 | [delta](https://github.com/dandavison/delta) | Diffs with the code in color |
