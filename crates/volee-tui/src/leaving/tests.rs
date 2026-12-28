@@ -444,6 +444,7 @@ fn what_was_asked_of_a_mission_is_said_with_the_name_people_call_it() {
             words: "Add a test".to_owned(),
             model: None,
             effort: None,
+            now: false,
         },
         by: None,
         key: String::new(),

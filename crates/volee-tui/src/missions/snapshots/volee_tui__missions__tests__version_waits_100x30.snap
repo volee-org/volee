@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃  volee 0.25.1 · Fixes after 0.25.0            opened by lead, 03:00  ┃
+│   ◆ lead               ○ │┃  mission/volee-0.25.1  Not published yet.              volee → main  ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃    ✓ 1  A triple click copies the word         asked by lead, 03:00  ┃
+│   ◆ checkout-slow      ● │┃         The word under the pointer is copied, not the line.          ┃
+│▸  ◆ volee 0.25.1       ● │┃    ● 2  The tree jumps when a mission closes   asked by lead, 03:53  ┃
+│   ◆ login-times 3 next ○ │┃    ○ 3  Two birds on one branch         asked by druid-binds, 04:19  ┃
+│   ◆ search-cart        ● │┃                                                                      ┃
+│  ╔═ volee 0.25.1 ═════════════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│  ║    number 0.25.1                                                                           ║  ┃
+│  ║                                                                                            ║  ┃
+╰─ ║  ▸ release 0.25.1                                                                          ║  ┃
+╭─ ║  Not released, not ready: 1 in progress, 1 asked and not started.                          ║  ┃
+│ ●║                                                                                            ║  ┃
+│ r║  ↑ number   esc cancel                                                                     ║  ┃
+│ b║                                                                                            ║  ┃
+│ c╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ mission  volee-0.25.1    │┃                                                                      ┃
+│ role     mission         │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃  not ready: 1 in progress, 1 asked and not started                   ┃
+│                          │┃  ↵ view the agent   w write to it   esc back                         ┃
+╰ ↵ open  d diff ──────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ INSERT   ↵ send   esc back
