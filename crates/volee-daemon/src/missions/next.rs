@@ -964,6 +964,51 @@ mod tests {
         assert_eq!(of(idle(), &[]), said("its launch is closed", false));
     }
 
+    /// Its project may take long to prepare, or wait for the person: whatever its session
+    /// is called until then, nobody else gets what it was said to get.
+    #[test]
+    fn a_named_agent_whose_project_is_prepared_keeps_its_action() {
+        use volee_proto::prepare::{Phase, Preparation};
+        let action = Action {
+            named: Some("l-api".to_owned()),
+            ..named(None, None)
+        };
+        let m = mission(vec![action.clone()]);
+        // In the background, Claude Code gives the id of the session later.
+        for session_id in [None, Some("api".to_owned())] {
+            let api = LaunchRecord {
+                session_id,
+                ..launch("api", true)
+            };
+            let crew = [api, launch("web", true)];
+            let web = || agent("web", AgentState::Idle, "Opus 5.6");
+            for phase in [Phase::Queued, Phase::Running, Phase::Asks, Phase::Ready] {
+                let view = Preparation {
+                    launch: "l-api".to_owned(),
+                    phase,
+                    ..Preparation::default()
+                };
+                let (mut agents, _) = crate::prepare::cards::agents(&[view], &crew, &[]);
+                agents.push(web());
+                let snapshot = Snapshot {
+                    agents,
+                    ..Snapshot::default()
+                };
+                assert_eq!(left(&snapshot, &m, &action, &crew), None, "{phase:?}");
+                let found = who(&snapshot, &m, &action, &crew, false);
+                let waits = matches!(&found, Who::Busy(launch) if launch.name == "api");
+                assert!(waits, "{phase:?}: {found:?}");
+            }
+            // Nothing prepares it, and nobody sees it.
+            let snapshot = Snapshot {
+                agents: vec![web()],
+                ..Snapshot::default()
+            };
+            let left = left(&snapshot, &m, &action, &crew);
+            assert!(left.is_some_and(|left| left.unseen));
+        }
+    }
+
     /// Launched for its first action and not listed yet, it is not passed over for one that
     /// is free.
     #[test]
