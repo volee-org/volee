@@ -179,8 +179,6 @@ fn after_a_report_only_its_last_message_counts() {
     }
 }
 
-/// `esc` sends no `Stop`: a minute later, Claude Code says that it waits at its
-/// prompt.
 #[test]
 fn a_turn_the_person_cut_still_owes_them_an_answer() {
     const READY: &str = "Ready. I wait for your approval.";

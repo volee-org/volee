@@ -210,9 +210,10 @@ nothing lets volee answer a hook that has ended.
   ever listed it (within seconds of its start), is not known, nor is its question.
 - A session that starts again while no daemon runs is told from the time Claude Code gives for
   its start. When it gives none, its question shows again only once that session ends.
-- A turn the person cuts with `esc` has no `Stop`. Claude Code says that it waits at its prompt
-  a minute later. What another agent starts after that cut speaks to the person too (point
-  11): a call for nothing is possible, never a missed one.
+- A turn the person cuts with `esc` has no `Stop`, and nothing tells it later:
+  measured on 2.1.358, no hook came in three minutes, whether it ran a command, wrote or
+  asked. What another agent starts after that cut speaks to the person too (point 11): a call for
+  nothing is possible, never a missed one.
 - Without a terminal that reports its focus, an open volee counts as looked at, as before.
 - Known limit: when the interface panics, the terminal is given back but goes on reporting its
   focus, and may print `^[[I` and `^[[O` until it is reset. Left to a later version: it

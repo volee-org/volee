@@ -492,8 +492,8 @@ impl Digest {
                 self.close_dialog();
                 self.in_turn = false;
             }
-            // It has been at its prompt for a minute: a turn the person cut with
-            // `esc` has no `Stop`.
+            // It has been at its prompt for a minute. After a turn the person cut with
+            // `esc`, which has no `Stop`, 2.1.358 does not send it.
             // It is not sent while a dialog is open (none came in 59 minutes, on 2.1.358).
             "Notification" if text(payload, "notification_type") == Some("idle_prompt") => {
                 self.close_dialog();
