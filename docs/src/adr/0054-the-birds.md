@@ -133,14 +133,16 @@ at once. None is lost: the last picture is the one of the facts.
 Before the whole tree is drawn again, the names are still at the places of the tree on screen: at their next
 ones they would be on the wrong birds. So **a name never waits more than one second**. When that change brings
 somebody who has no place yet, what comes before it ends at once and the new tree starts at the next tick
-(a tenth of a second), with the birds of a closed mission leaving over it. When somebody waits for the
-person, nothing moves: the tree of now is there directly. The counts and the bottom line are right from the
-first frame in every case.
+(a tenth of a second), with the birds of a closed mission leaving over it. When somebody begins to
+wait for the person then, or waits and would have no name, nothing moves: the tree of now is there directly.
+The counts and the bottom line are right from the first frame in every case.
 
 So it is when a mission, or a worker, takes the place of birds that have yet to leave: under them, its name
 would be theirs. It is not written there while they sit, what comes before their leaving ends at once, and
 they take off at the next tick. The bottom line says who comes from the first frame. When the one that comes
-waits for the person, nothing moves, as above. Whoever is still listed after its mission closed keeps its name
+waits for the person and its name would be hidden so, nothing moves, as above. When the place of its name is
+free, the change is played: the name, on red, the bubble and the badge are there from the first frame, and its
+bird comes once the others left and its bough has grown, which takes some seconds. Whoever is still listed after its mission closed keeps its name
 under it until it leaves.
 
 What a full redraw replaces is not played first: when a closed mission makes room for folded teams, its bough

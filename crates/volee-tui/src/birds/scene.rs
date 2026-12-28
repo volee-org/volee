@@ -646,7 +646,7 @@ impl Scene {
             let owner = self.birds.iter().find(|b| b.id == n.id && !b.parting);
             let group = owner.map_or(&n.id, |b| &b.group);
             let calls = |b: &Bird| {
-                let mine = b.id == n.id || b.folded && b.group == *group;
+                let mine = b.id == n.id || b.group == *group && self.has_no_name(b);
                 mine && !b.parting && matches!(b.state, State::Waiting | State::Blocked)
             };
             self.birds.iter().any(calls)
@@ -1027,6 +1027,11 @@ impl Scene {
         } else {
             &self.last
         }
+    }
+
+    /// Whether the name of its team stands for it: it is folded in that nest, or it will be once there.
+    pub(crate) fn has_no_name(&self, b: &Bird) -> bool {
+        b.folded || self.named().seats.get(&b.id).is_some_and(|s| s.folded)
     }
 
     /// How many agents have no place: the tree is full.
@@ -3519,7 +3524,13 @@ mod tests {
 
     impl Wood {
         fn follow(&mut self, s: &Scene, flock: &Flock) {
-            let Some(turn) = s.turn() else { return };
+            let Some(turn) = s.turn() else {
+                if !s.is_playing() {
+                    // Nothing is on its way: the whole tree of now is painted.
+                    self.boughs = boughs(s, flock);
+                }
+                return;
+            };
             if turn.n != self.then.0 {
                 self.then = (turn.n, boughs(s, flock));
             }
@@ -3587,6 +3598,10 @@ mod tests {
                 }
                 s.update(flock.clone());
                 assert_eq!(birds_of(&s), listed(&flock), "{what}");
+                // Somebody who waits would have been hidden: all is there.
+                let at_once = !s.is_playing();
+                let calls = |b: &Bird| matches!(b.state, State::Waiting | State::Blocked);
+                assert!(!at_once || s.birds.iter().any(calls), "{what}");
                 let mut flew = false;
                 for t in 0..gone + 200 {
                     if t == gone {
@@ -3620,7 +3635,8 @@ mod tests {
                     }
                 }
                 // Who is still listed when the whole tree is drawn again has its place there at once.
-                assert_eq!(flew, said && how != Stays::AndALead, "{what}");
+                let flies = said && how != Stays::AndALead && !at_once;
+                assert_eq!(flew, flies, "{what}");
                 assert!(!s.is_playing(), "{what}");
                 assert!(s.birds.iter().all(|b| b.flight.is_none()), "{what}");
                 assert_eq!(birds_of(&s), listed(&flock), "{what}");
@@ -4104,6 +4120,61 @@ mod tests {
             }
         }
         assert_ne!(late, 0, "no place was still taken");
+    }
+
+    /// The mission that comes has a worker that waits for the person, whether another one was closed some
+    /// ticks before or its place was free. Whether the change is played or not, it is said on red at every
+    /// frame: by its name, or by the one of its folded team.
+    #[test]
+    fn who_comes_and_waits_is_said_at_every_frame() {
+        let (mut played, mut folded) = (0, 0);
+        for (cols, rows) in [(80, 24), (120, 40), (190, 50), (254, 78)] {
+            for (wait, led) in [-1, 0, 1, 10, 30]
+                .into_iter()
+                .flat_map(|t| [(t, true), (t, false)])
+            {
+                let what = format!("{cols}x{rows}, {wait} ticks, led {led}");
+                let mut flock = missions(3);
+                let mut s = Scene::new(cols, rows, flock.clone()).expect("a tree");
+                let mut new = flock.missions[0].clone();
+                if wait >= 0 {
+                    flock.missions.remove(0);
+                    s.leave(&new.id, "Off we go!");
+                }
+                if wait > 0 {
+                    s.update(flock.clone());
+                    run(&mut s, wait);
+                }
+                (new.id, new.name) = ("harbor".to_owned(), "harbor".to_owned());
+                let chief = new.coordinator.as_mut().expect("one");
+                (chief.id, chief.name) = ("harbor/chief".to_owned(), "harbor".to_owned());
+                if !led {
+                    (new.coordinator, new.led) = (None, false);
+                }
+                for (n, w) in new.workers.iter_mut().enumerate() {
+                    w.member.id = format!("harbor/{n}");
+                    w.member.name = format!("pier{n}");
+                    w.member.state = State::Working;
+                }
+                new.workers[1].member.state = State::Waiting;
+                flock.missions.push(new);
+                s.update(flock);
+                for t in 0..200 {
+                    let said = labels(&s).iter().any(|l| l.calls && l.ink == hue::RED);
+                    assert!(said, "{what}, tick {t}");
+                    let there = |b: &Bird| b.id == "harbor/1" && !b.absent;
+                    if !s.birds.iter().any(there) {
+                        played += 1;
+                        folded += i32::from(s.goal.folded);
+                    }
+                    s.tick();
+                }
+            }
+        }
+        assert!(
+            played > folded && folded > 0,
+            "{played} played, {folded} folded"
+        );
     }
 
     /// However many leave, one after the other: each name of the mission that takes their place waits

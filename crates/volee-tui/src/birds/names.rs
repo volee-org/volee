@@ -143,7 +143,7 @@ fn tag<'a>(scene: &'a Scene, name: &'a Name) -> Option<Tag<'a>> {
     let signs = |n: usize| scene.signs[n].iter().map(String::as_str).collect();
     if let Some(b) = scene.birds.iter().find(|b| b.id == name.id && !b.parting) {
         let sign = b.mission.filter(|_| b.rank == Rank::Coordinator);
-        let folded = |w: &&Bird| w.folded && !w.parting && w.group == b.group;
+        let folded = |w: &&Bird| w.group == b.group && !w.parting && scene.has_no_name(w);
         let mut team = scene.birds.iter().filter(folded);
         let calls =
             b.state == State::Waiting || sign.is_some() && team.any(|w| w.state == State::Waiting);
@@ -164,7 +164,7 @@ fn tag<'a>(scene: &'a Scene, name: &'a Name) -> Option<Tag<'a>> {
     let mut folded = scene
         .birds
         .iter()
-        .filter(|b| b.folded && b.group == mission.id && !b.parting);
+        .filter(|b| b.group == mission.id && !b.parting && scene.has_no_name(b));
     if mission.name.is_empty() {
         // Sessions outside a mission, all in one nest: nothing else says who they are.
         let one = folded.next()?;
@@ -196,8 +196,11 @@ fn tag<'a>(scene: &'a Scene, name: &'a Name) -> Option<Tag<'a>> {
 
 /// Somebody folded in the nest of this bough waits for the person.
 fn folded_calls(scene: &Scene, group: &str) -> bool {
-    let mut team = scene.birds.iter().filter(|b| b.folded && !b.parting);
-    team.any(|b| b.group == group && b.state == State::Waiting)
+    let mut team = scene
+        .birds
+        .iter()
+        .filter(|b| b.group == group && !b.parting);
+    team.any(|b| b.state == State::Waiting && scene.has_no_name(b))
 }
 
 /// A name with no letter and no digit, as `_`, is written under no bird.
