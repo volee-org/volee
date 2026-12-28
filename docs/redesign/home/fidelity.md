@@ -22,7 +22,7 @@ tree.
 | the terminal asks for at least 80 columns to show windows beside each other | on a phone, a layout of ours: rows of two lines, windows as large as the screen, buttons for the keys | a finger, and 320 pixels |
 | the colours of Catppuccin Latte | some are darker in the light theme | contrast of 4.5 on this ground |
 | at 80 columns, a conversation loses its frame and its state goes on the first line | the frame stays | the same window at every width |
-| the diff is the output of git, with its `index` and `@@` lines | those two lines are left out, and on a phone only the name of the file stays | the team is invented: it has no commits to name |
+| the diff takes its colours from the theme | a few are lighter or darker on the green and the red grounds | contrast of 4.5 on these grounds too |
 | the window of the keys lists every key | a shorter list, and what is missing is greyed | see "Missing" below |
 | real model names on the cards and in the rail | `large`, `medium` and `small` | volee is for coding agents, not for the models of one company |
 | birds drawn with half blocks | the same birds, finer | they are pictures here |
@@ -38,8 +38,20 @@ tree.
   question that volee holds has that last choice too, and the demo leaves it out.
 - The description of docs-fix ("It has finished: Fix the dead links of the guide").
   `volee demo` gives it none and writes "It has finished. Its work is to read."
-- The content of the diffs. The one of docs-fix has exactly the lines its card
+- The content of the diffs, and the line numbers in their small boxes. The one of docs-fix has exactly the lines its card
   counts. The others show the beginning, and say so.
+
+## The diff: with delta, not without
+
+`d` shows what volee shows when [delta](https://github.com/dandavison/delta) is on the
+machine: the name of the file, the number of the first line in a small box, the code in its
+colours, a green or a red ground, and a stronger one under the words that changed. There is
+no `+` and no `-`. delta itself gave these colours (`shade.mjs`).
+
+Without delta, volee shows the output of git in the colours of the theme: `diff --git`,
+`index` and `@@` lines, a `+` or a `-` before each changed line, and code that is only green or
+red. The demo does not show that one. The person can also choose another tool (`lazygit`,
+Neovim or a command), or keep the colours of their own git settings.
 
 ## Simpler than the program
 

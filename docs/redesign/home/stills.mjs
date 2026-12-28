@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 const here = new URL('.', import.meta.url).pathname, load = f => fs.readFileSync(here + f, 'utf8').replace("'use strict';", '');
-const X = new Function(['../styles/shared/birds.js', ...['words', 'grid', 'tree', 'engine', 'screen', 'score'].map(f => `demo/${f}.js`)].map(load).join('\n').replace(/\bconst (esc|hash) = /g, 'var $1 = ') + '\nreturn { Score, Engine, Screen, Tree, PALETTES, blend, bird, grain, LED };')();
+const X = new Function(['../styles/shared/birds.js', ...['words', 'shades', 'grid', 'tree', 'engine', 'screen', 'score'].map(f => `demo/${f}.js`)].map(load).join('\n').replace(/\bconst (esc|hash) = /g, 'var $1 = ') + '\nreturn { Score, Engine, Screen, Tree, PALETTES, blend, bird, grain, LED };')();
 const crc = b => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
 const chunk = (t, d) => { const n = Buffer.alloc(4), e = Buffer.alloc(4), b = Buffer.concat([Buffer.from(t), d]); n.writeUInt32BE(d.length); e.writeUInt32BE(crc(b)); return Buffer.concat([n, b, e]); };
 function png(w, h, px) {

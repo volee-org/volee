@@ -205,9 +205,17 @@ const Screen = (() => {
   }
   function diff() {
     const a = E.me, L = E.diffOf(a), slim = G.w < 80, x = slim ? 0 : 2, w = G.w - 2 * x, y = 1, h = G.h - 2; G.fade({ x, y, w, h }); const r = G.box(x, y, w, h, 'window', 'mauve', fill(W.diff.title, { name: name(a) }), ['base', 'mauve']);
-    const head = p => slim ? [[`+++ b/${p}`, 'text', 1]] : [[`diff --git a/${p} b/${p}`, 'text', 1], [`--- a/${p}`, 'text', 1], [`+++ b/${p}`, 'text', 1]];
-    const rows = [...L.flatMap(s => s[0] === '@' ? head(s.slice(2)) : wrapCode(s, r.w).map((l, i) => [i ? '  ' + l : l, s[0] === '+' ? 'green' : s[0] === '-' ? 'red' : 'text'])), ['', 'text'], [W.diff.last, 'text']], show = r.h; E.scroll = Math.min(E.scroll, Math.max(0, rows.length - show));
-    rows.slice(E.scroll, E.scroll + show).forEach(([s, c, b], i) => G.put(r.x, r.y + i, s, c, { b })); edge(x + 2, y + h - 1, W.diff.close, w - 4);
+    /* As `delta` draws it, which volee uses when it is there: the file, the number of the first
+       line in a small box, then the code in its colours. No + and no -: the ground says it. */
+    const rows = []; for (const l of L) {
+      if (l[0] === '@') { const [, p, n] = /^@ (.*):(\d+)$/.exec(l), bar = '─'.repeat(n.length + 2); rows.push([], [[p, 'mauve', 1]], [['─'.repeat(r.w), 'faint']], [], [[bar + '┐', 'faint']], [[n, 'lavender'], [': ', 'text'], ['│', 'faint']], [[bar + '┘', 'faint']]); continue; }
+      if (l[0] === '~') { rows.push([]); wrap(l.slice(1), r.w).forEach(s => rows.push([[s, 'dim']])); continue; }
+      const g = { '+': 'more', '-': 'less' }[l[0]], code = [...l.slice(1)], looks = (SHADES[l] ?? [[code.length, 'text']]).flatMap(([n, c, strong]) => Array(n).fill([c, g && (strong ? g + '-word' : g + '-line')]));
+      for (let at = 0; at === 0 || at < code.length; at += r.w) { const row = Object.assign([], { g }); for (let i = at; i < Math.min(code.length, at + r.w); i++) row.push([code[i], looks[i][0], 0, looks[i][1]]); rows.push(row); }
+    }
+    const show = r.h - 1, most = Math.max(0, rows.length - show); E.scroll = Math.min(E.scroll, most);
+    rows.slice(E.scroll, E.scroll + show).forEach((row, i) => { if (row.g) G.ground(r.x, r.y + i, r.w, 1, row.g + '-line'); let at = r.x; for (const [s, c, b, g] of row) at = G.put(at, r.y + i, s, c, { b, g }); });
+    G.put(r.x, r.y + r.h - 1, E.scroll < most ? W.diff.more : W.diff.last, 'text'); edge(x + 2, y + h - 1, W.diff.close, w - 4); if (G.w >= 80 && G.w < 100) G.put(x + 3 + len(W.diff.close), y + h - 1, W.diff.small, 'dim');
   }
   const wrapCode = (s, w) => { const a = [...s], out = []; while (a.length) out.push(a.splice(0, w).join('')); return out.length ? out : ['']; };
   function view() {

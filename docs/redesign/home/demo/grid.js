@@ -2,8 +2,8 @@
    Colours are names, resolved with the palette of the theme (Mocha or Latte). */
 'use strict';
 const PALETTES = {
-  dark: { text: 'cdd6f4', dim: '9399b2', faint: '585b70', lavender: 'b4befe', mauve: 'cba6f7', red: 'f38b' + 'a8', green: 'a6e3a1', blue: '89B4FA', peach: 'fab387', yellow: 'f9e2af', base: '1e1e2e', teal: '94e2d5', pink: 'f5c2e7', sky: '89dceb' },
-  light: { text: '4c4f69', dim: '6c6f85', faint: 'acb0be', lavender: '7287fd', mauve: '8839ef', red: 'd20f39', green: '40a02b', blue: '1e66f5', peach: 'fe640b', yellow: 'df8e1d', base: 'eff1f5', teal: '179299', pink: 'ea76cb', sky: '04a5e5' },
+  dark: { text: 'cdd6f4', dim: '9399b2', faint: '585b70', lavender: 'b4befe', mauve: 'cba6f7', red: 'f38b' + 'a8', green: 'a6e3a1', blue: '89B4FA', peach: 'fab387', yellow: 'f9e2af', base: '1e1e2e', teal: '94e2d5', pink: 'f5c2e7', sky: '89dceb', maroon: 'eba0ac' },
+  light: { text: '4c4f69', dim: '6c6f85', faint: 'acb0be', lavender: '7287fd', mauve: '8839ef', red: 'd20f39', green: '40a02b', blue: '1e66f5', peach: 'fe640b', yellow: 'df8e1d', base: 'eff1f5', teal: '179299', pink: 'ea76cb', sky: '04a5e5', maroon: 'e64553' },
 };
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 const hex = c => c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
@@ -17,8 +17,12 @@ for (const p of Object.values(PALETTES)) {
   for (const k of ['mauve', 'green', 'peach', 'sky', 'pink', 'lavender', 'yellow', 'teal']) { p['tile-' + k] = blend(p.base, p[k], .25); p['nest-' + k] = blend(p.base, p[k], .38); }
   const ground = blend(p.base, p.text, .1), ink = lum(p.base) > .5 ? '11111b' : 'ffffff';
   p.frame = p.faint;
+  /* The grounds of a diff: a changed line goes 18% toward green or red, its changed words 42%. */
+  for (const [k, c] of [['more', p.green], ['less', p.red]]) { p[k + '-line'] = blend(p.base, c, .18); p[k + '-word'] = blend(p.base, c, .42); }
   for (const k in p) if (!['base', 'faint', 'frame'].includes(k) && !k.includes('-')) for (let i = 0; i < 40 && contrast(p[k], ground) < 4.6; i++) p[k] = blend(p[k], ink, .05);
   p.low = blend(p.base, p.text, .06); p.high = ground; p.soft = blend(p.text, p.base, .2); p.added = blend(p.base, p.green, .12);
+  /* A colour that would not read on those grounds goes further there, and only there. */
+  p.on = {}; for (const g of ['more-line', 'more-word', 'less-line', 'less-word']) for (const k of ['text', 'dim', 'mauve', 'blue', 'teal', 'yellow', 'maroon', 'pink', 'green', 'peach', 'red']) { let c = p[k]; for (let i = 0; i < 40 && contrast(c, p[g]) < 4.6; i++) c = blend(c, ink, .05); p.on[`${k} ${g}`] = c; }
 }
 
 /* Signs that JetBrains Mono does not hold come from another font of the machine:
@@ -77,7 +81,7 @@ class Grid {
       const flush = () => { if (run) s += style ? `<span style="${style}">${run}</span>` : run; run = ''; };
       for (let x = 0; x < this.w; x++) {
         const q = this.cells[y * this.w + x], blank = q.c === ' ', bare = blank && !q.g, first = f === null, f1 = bare ? first ? 'text' : f : q.f, g1 = q.g || 0, b1 = blank && !first ? b : q.b ? 1 : 0, d1 = bare && !first ? d : q.d ? 1 : 0;
-        if (first || f1 !== f || g1 !== g || b1 !== b || d1 !== d) { flush(); f = f1; g = g1; b = b1; d = d1; let c = p[f] ?? f, u = g ? p[g] ?? g : 0; if (d) { c = blend(c, p.base, .6); if (u) u = blend(u, p.base, .6); } style = f === 'text' && !g && !b && !d ? '' : `color:#${c}${u ? `;background:#${u}` : ''}${b ? ';font-weight:700' : ''}`; }
+        if (first || f1 !== f || g1 !== g || b1 !== b || d1 !== d) { flush(); f = f1; g = g1; b = b1; d = d1; let c = p.on[`${f} ${g}`] ?? p[f] ?? f, u = g ? p[g] ?? g : 0; if (d) { c = blend(c, p.base, .6); if (u) u = blend(u, p.base, .6); } style = f === 'text' && !g && !b && !d ? '' : `color:#${c}${u ? `;background:#${u}` : ''}${b ? ';font-weight:700' : ''}`; }
         run += this.sign(q.c, x, y);
       }
       flush(); out.push(s);
