@@ -313,6 +313,11 @@ unlinks). It records a fact in `roles.json` of the state directory, and types
 nothing into the session. It works for any AI volee sees, not only Claude Code.
 From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
 
+Linked as the coordinator of a mission that is open, a session leads it while it runs: it
+launches agents there, starts what is asked, and gets their reports. The release and the
+close stay yours, or those of the lead above. A mission has one coordinator: link the first
+to nothing (`volee link <session> alone`) before you link another.
+
 ### Telling the session its role
 
 Linking does not type into the session. It makes a short notice, signed

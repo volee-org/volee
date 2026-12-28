@@ -215,6 +215,12 @@ async fn whole_mission(
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
+    // Somebody may coordinate it since it was opened.
+    let launches = match &snapshot {
+        Some(snapshot) => crate::trees::with_links(launches, snapshot),
+        None => launches,
+    };
     let record = crate::missions::record_of(&launches, &name);
     let whole = record.is_some_and(|r| crate::missions::is_all_of(r, &launches, folder));
     Ok(whole.then_some(name))

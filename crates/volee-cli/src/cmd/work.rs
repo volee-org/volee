@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, bail};
 use volee_proto::client::ClientError;
 use volee_proto::methods::Method;
-use volee_proto::ui::MissionCard;
+use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, MissionAct, MissionDone,
     MissionFix, NewAgent, Origin, Step,
@@ -111,13 +111,13 @@ pub(crate) async fn show(mission: String, json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string_pretty(card)?);
     } else {
-        print!("{}", shown(card));
+        print!("{}", shown(card, &snapshot.agents));
     }
     Ok(())
 }
 
 /// The mission in lines.
-fn shown(card: &MissionCard) -> String {
+fn shown(card: &MissionCard, agents: &[UiAgent]) -> String {
     let mut lines = vec![match &card.objective {
         Some(goal) => format!("{}: {}", card.name, volee_proto::work::one_line(goal)),
         None => card.name.clone(),
@@ -143,7 +143,7 @@ fn shown(card: &MissionCard) -> String {
         };
         lines.push(format!("version    {}, {state}", version.version.number));
     }
-    let rows: Vec<[String; 4]> = card.actions.iter().map(row).collect();
+    let rows: Vec<[String; 4]> = card.actions.iter().map(|a| row(a, agents)).collect();
     if rows.is_empty() {
         lines.push("no action: it was opened before missions had some".to_owned());
         return format!("{}\n", printable(&lines.join("\n")));
@@ -156,7 +156,7 @@ fn shown(card: &MissionCard) -> String {
 }
 
 /// One action: its number, where it is, its goal, and who or what came of it.
-fn row(action: &Action) -> [String; 4] {
+fn row(action: &Action, agents: &[UiAgent]) -> [String; 4] {
     // An agent reads this too: "you" would be nobody.
     let by = if action.by.is_person() {
         "the person".to_owned()
@@ -196,13 +196,24 @@ fn row(action: &Action) -> [String; 4] {
             None => format!("{verb} by {by}"),
         },
     };
-    [
-        action.id.to_string(),
-        state.to_owned(),
-        action.goal.clone(),
-        more,
-    ]
-    .map(|cell| crate::text::one_line(&cell).into_owned())
+    // Who it waits for, once somebody asked for it or chose it.
+    let waits = action.waits_for().map(|launch| {
+        let mut all = agents.iter();
+        let agent = all.find(|a| a.launch.as_deref() == Some(launch));
+        agent.map_or_else(
+            || "its agent".to_owned(),
+            volee_proto::mission::display_name,
+        )
+    });
+    let state = match waits {
+        Some(name) if action.release || action.started_by.is_none() => {
+            format!("{state}, waits for {name}")
+        }
+        Some(name) => format!("started, waits for {name}"),
+        None => state.to_owned(),
+    };
+    [action.id.to_string(), state, action.goal.clone(), more]
+        .map(|cell| crate::text::one_line(&cell).into_owned())
 }
 
 /// Prints what came of it, and launches the agent it needs.
@@ -293,7 +304,7 @@ mod tests {
             ..MissionCard::default()
         };
         assert_eq!(
-            shown(&card),
+            shown(&card, &[]),
             "shop-1.2.1: the next patch\n\
              version    1.2.1, waits for: 1 in progress\n\
              1  done                  fix the total     asked by the person (in the words of cart) -> the total is right\n\
@@ -310,13 +321,47 @@ mod tests {
             started_by: Some(volee_proto::work::Asker::person()),
             ..Action::default()
         };
-        assert_eq!(row(&sent)[1], "on its way");
-        let missed = row(&Action {
+        assert_eq!(row(&sent, &[])[1], "on its way");
+        let missed = Action {
             missed: Some("its session ended".to_owned()),
             ..sent
-        });
+        };
+        let missed = row(&missed, &[]);
         assert_eq!(missed[1], "not received");
         assert!(missed[3].ends_with("did not get it: its session ended"));
+    }
+
+    #[test]
+    fn an_action_that_waits_says_for_whom() {
+        use volee_proto::work::Asker;
+        let agents = [UiAgent {
+            launch: Some("l".to_owned()),
+            name: Some("cart".to_owned()),
+            ..UiAgent::default()
+        }];
+        let named = Action {
+            named: Some("l".to_owned()),
+            ..Action::default()
+        };
+        assert_eq!(row(&named, &agents)[1], "next, waits for cart");
+        assert_eq!(row(&named, &[])[1], "next, waits for its agent");
+        let chosen = Action {
+            origin: Origin::Proposed,
+            started_by: Some(Asker::person()),
+            ..named
+        };
+        assert_eq!(row(&chosen, &agents)[1], "started, waits for cart");
+        let release = Action {
+            release: true,
+            ..chosen.clone()
+        };
+        assert_eq!(row(&release, &agents)[1], "the release, waits for cart");
+        // It is on its way: it waits for nobody.
+        let sent = Action {
+            agent: Some("l".to_owned()),
+            ..chosen
+        };
+        assert_eq!(row(&sent, &agents)[1], "on its way");
     }
 
     #[test]

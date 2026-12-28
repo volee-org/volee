@@ -15,6 +15,13 @@ nothing to redraw while nothing changes.
 Any process of your user can reach the socket. That is the trust boundary:
 whoever can run programs as you can also decide in your place.
 
+A client may leave before its answer: a terminal closed, a command cut. What it asked for
+that acts (a decision, a merge, a message, a change of a mission) goes to its end, and the
+Journal says how it ended. Who asked is read when the request arrives; when nobody can be
+named, it is refused, and the Journal says so. Readings, and what is held for the client
+alone, end with it. A daemon that stops gives what it is doing two seconds,
+then writes in the Journal what it cuts.
+
 ## Agents
 
 The daemon lists Claude Code's sessions with `claude agents --json` every

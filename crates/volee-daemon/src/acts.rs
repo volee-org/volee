@@ -141,7 +141,11 @@ pub(crate) async fn caller_of(
         .unwrap_or_default();
     let read = shared.callers;
     let line = match peer {
-        Some(pid) => blocking(move || read(pid)).await.unwrap_or_default(),
+        // As it was when it asked: it may have left since.
+        Some(pid) => match crate::asked::who().await {
+            Some(seen) => seen.0,
+            None => blocking(move || read(pid)).await.unwrap_or_default(),
+        },
         None => None,
     };
     let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());
@@ -1631,7 +1635,10 @@ async fn may_tidy_after(
     });
     let closes = delegation::may_close(&snapshot, &caller, mission);
     let allowed = match released {
-        Some(record) => closes.or_else(|_| crate::release::may(&snapshot, &caller, record, false)),
+        Some(record) => closes.or_else(|_| {
+            let of = crate::missions::record_of(&launches, mission);
+            crate::release::may(&snapshot, &caller, record, of, false)
+        }),
         None => closes,
     };
     if let Err(why) = allowed {
