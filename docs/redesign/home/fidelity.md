@@ -28,8 +28,14 @@ tree.
 
 ## Added to the team of `volee demo`
 
-- The opinion refunds-web asks for (the words of a button).
+- The opinion refunds-web asks for (the words of a button). Its commands and its
+  diff are ours too.
 - The permission search-spike asks for once its question is answered: `rm -rf data`.
+- What a permission says of its terminal ("its terminal asks too", "Answer it in its own
+  terminal"). A request that volee holds shows it, `volee demo` does not. A real
+  question that volee holds has that last choice too, and the demo leaves it out.
+- The description of docs-fix ("It has finished: Fix the dead links of the guide").
+  `volee demo` gives it none and writes "It has finished. Its work is to read."
 - The content of the diffs. The one of docs-fix has exactly the lines its card
   counts. The others show the beginning, and say so.
 
@@ -38,11 +44,18 @@ tree.
 - The conversation of an agent is a few written lines. In volee it is the agent's own
   screen, live.
 - An agent that receives an answer goes back to work and stays there. Nothing runs.
-- `r` always gives the same review, after a few seconds.
+- `r` always gives the same review, after two seconds.
+- The journal says "Answered: " and the answer. `volee demo` writes the question there,
+  and the real daemon both.
+- A result (slow-cart, web 1.4.1) is only read. In volee, that window also chooses what
+  comes next (`1` to `3`, `a`, `c`).
 - `o` on an agent at work opens its conversation. In volee it opens its card.
 - The journal, the worktrees and the list have fewer columns and no filter. Nothing is
   tidied from the worktrees.
-- Messages between agents cannot be opened one by one.
+- Messages between agents are one list. volee groups them by mission and by step, and
+  opens each one.
+- `volee demo` says "+15 −6" in the report of docs-fix and "+15 −12" on its card. The
+  demo says "+15 −12" in both places.
 - The messages that travel from card to card are not drawn.
 - The rail does not fold, and the size of the cards does not change.
 
@@ -53,6 +66,10 @@ These keys answer with one sentence that says what they do in volee:
 (multiplexer), `w` (write), `L` (link), `A` (resume), `b` (birds), `,` (settings),
 `Z` `P` `z` (projects), `E` `e` (editor), `R` (risk), `c` (last messages), `a` and the
 groups of the menu, `q` (quit). Any other key says that it does nothing here.
+
+The menu has no line for `q`. The tree has no filter by word, by repository or by
+mission. From a conversation, `n` and `M` close it to open Messages, where volee shows
+the requests over it. The merge reads no git: its window opens and closes at once.
 
 Also missing: starting a lead or a mission, closing a mission, ending an agent, the
 sound, the settings, the first start, the mouse on the borders.

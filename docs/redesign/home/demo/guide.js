@@ -24,10 +24,10 @@ const Guide = (() => {
   }
   let joy = () => {};
   function draw() {
-    const T = GUIDE[site.lang], key = JSON.stringify([site.lang, at, step, off, wrong, done]); if (key === drawn) return; drawn = key; const had = box.contains(document.activeElement) ? document.activeElement.dataset.go : null;
+    const T = GUIDE[site.lang], back = at === 2 && step === 0 && !!E.win && !done[2], key = JSON.stringify([back, site.lang, at, step, off, wrong, done]); if (key === drawn) return; drawn = key; const had = box.contains(document.activeElement) ? document.activeElement.dataset.go : null;
     const item = (m, i) => {
       const on = i === at; if (!on) return `<li class="${done[i] ? 'is-done' : ''}"><button type="button" data-go="${i}"><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span><span>${m.name}${done[i] ? `<span class="sr">, ${T.done}</span>` : ''}</span></button></li>`;
-      const steps = m.steps.map(([s, why], k) => `<li class="${k < step ? 'past' : k === step ? 'now' : ''}"${k === step ? ' aria-current="step"' : ''}><p>${s}</p>${k === step ? `<p class="why">${why}</p>` : ''}</li>`).join('');
+      const steps = m.steps.map(([s, why], k) => `<li class="${k < step ? 'past' : k === step ? 'now' : ''}"${k === step ? ' aria-current="step"' : ''}><p>${back && k === 0 ? T.first + ' ' : ''}${s}</p>${k === step ? `<p class="why">${why}</p>` : ''}</li>`).join('');
       return `<li class="on${done[i] ? ' is-done' : ''}"><h3><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span>${m.name}</h3>${wrong && i === 1 ? `<p class="end">${m.wrong}</p>` : `<ol class="steps">${steps}</ol>`}${done[i] ? `<p class="end">${m.end}</p>` : ''}${done[i] && i < 2 ? `<button type="button" class="go" data-go="${i + 1}">${T.next}</button>` : done[i] || wrong && i === 1 ? `<button type="button" class="go" data-go="${i}">${T.again}</button>` : ''}</li>`;
     };
     const near = h => h.replace(/<kbd>[^<]*<\/kbd>[.,:]/g, '<span class="nb">$&</span>');

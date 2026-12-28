@@ -13,5 +13,9 @@
   "cmdlabel": "Install command",
   "demolabel": "Demo of volee",
   "guidelabel": "Guide of the demo",
-  "keyslabel": "Keys of the demo"
+  "keyslabel": "Keys of the demo",
+  "foot": "volee is free software, under the MIT or Apache 2.0 licence. The agents of the demo are invented.",
+  "branchescap": "The mission “refunds” in two repositories. Each dot is a commit.",
+  "branchesalt": "Drawing of the branches of one mission. In the repository api, the branch of refunds-api is delivered to mission/refunds. In the repository web, the same for refunds-web. You merge each mission/refunds into main, once.",
+  "oakalt": "A great oak with nine small birds, one for each agent of the demo."
 }

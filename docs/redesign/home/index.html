@@ -28,7 +28,7 @@
     <div><h1 data-t="h1">See which of your coding agents needs you</h1><p class="sub" data-t="sub">volee puts all your Claude Code agents on one screen, in your terminal. It names the one that waits for you, lets you answer from there, and keeps finished work until you have read it.</p></div>
     <div class="get">
       <div class="cmd"><pre tabindex="0" id="cmd" data-label="cmdlabel" aria-label="Install command"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh</code></pre><button type="button" class="copy" data-copy="cmd"><span data-t="copy">Copy</span></button></div>
-      <div class="doors"><button type="button" class="play" id="play" data-t="play">Play the demo</button><span data-t="free">Free and open source. macOS and Linux.</span></div>
+      <div class="doors"><button type="button" class="play" id="play" data-t="play">Play the demo</button><a href="#install" data-t="toinstall">Install</a><span data-t="free">Free and open source. macOS and Linux.</span></div>
     </div>
   </div>
   <section class="stage" data-label="demolabel" aria-label="Demo of volee">
@@ -38,7 +38,74 @@
   </section>
 </div>
 <main id="main">
+<section class="wrap problem" id="problem">
+  <div class="lead"><h2 data-t="problem.h">The problem</h2><p data-t="problem.b1">One agent is easy to follow. With four, in three projects, you go from terminal to terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do not know what it changed. The last two may be editing the same file.</p><p data-t="problem.b2">The agents write fast. What runs short is your attention. volee answers three questions at any time:</p></div>
+  <div class="three">
+    <div><p data-t="problem.b3.1"><b>Who is waiting for me?</b> By name, and since when.</p><div class="piece" data-piece="head" lang="en" data-most="58"></div></div>
+    <div><p data-t="problem.b3.2"><b>What is finished?</b> With what changed, and what was left open.</p><div class="piece" data-piece="done" lang="en"></div></div>
+    <div><p data-t="problem.b3.3"><b>Who is working on what?</b> And for whom.</p><div class="piece" data-piece="who" lang="en"></div></div>
+  </div>
+</section>
+<section class="deep" id="how"><div class="wrap">
+  <h2 data-t="how.h">How it works</h2>
+  <ol class="steps3">
+    <li><h3 data-t="how.1.h">Connect once</h3><div data-t="how.1"><p>The first time, volee looks at your machine and asks before it writes anything. With your yes, it adds its own lines to Claude Code's settings. You go on starting <code>claude</code> as you always do: your sessions show up in volee.</p></div><div class="piece" data-piece="rail" lang="en"></div></li>
+    <li><h3 data-t="how.2.h">Answer from one place</h3><div data-t="how.2"><p>The top line names who is waiting. <kbd>M</kbd> shows the whole request: the command an agent wants to run, or its question. A number chooses, <kbd>↵</kbd> sends. For five seconds, <kbd>u</kbd> takes your answer back.</p></div><div class="piece" data-piece="ask" lang="en"></div></li>
+    <li><h3 data-t="how.3.h">Read, then merge</h3><div data-t="how.3"><p>When an agent has committed its work and stops, volee shows its summary, the files it changed, how risky the change looks, and what is left to do. <kbd>d</kbd> opens the changes, <kbd>f</kbd> asks for a fix, <kbd>m</kbd> then <kbd>y</kbd> merges.</p></div><div class="piece" data-piece="read" lang="en"></div></li>
+  </ol>
+</div></section>
+<section class="wrap split" id="missions">
+  <div><h2 data-t="missions.h">One mission, one branch</h2><div class="prose" data-t="missions"><p>A mission is one thing you want done. Press <kbd>space</kbd>, <kbd>a</kbd>, <kbd>w</kbd> and say what: volee shows the command it will run, then starts one agent on a separate copy of your project. For something larger, <kbd>space</kbd>, <kbd>a</kbd>, <kbd>m</kbd> starts a coordinator, which splits the work between several agents, in one project or more.</p>
+<p>However many they are, a mission has <b>one branch per repository</b>. The first agent works right on it, and the others deliver to it. When two changes meet, the second agent to deliver settles the conflict, not you. Once everyone is done, you read one change per repository, and you merge it once.</p></div></div>
+  <figure class="tree-fig"><div id="branches" role="img" data-label="branchesalt" aria-label="Drawing of the branches of one mission. In the repository api, the branch of refunds-api is delivered to mission/refunds. In the repository web, the same for refunds-web. You merge each mission/refunds into main, once."></div><figcaption data-t="branchescap">The mission “refunds” in two repositories. Each dot is a commit.</figcaption></figure>
+</section>
+<section class="deep" id="ask"><div class="wrap">
+  <h2 data-t="ask.h">A question, or just your opinion</h2>
+  <div class="two">
+    <div class="is-red"><p data-t="ask.b1"><b>A stopped agent</b> cannot go on without you. It is red, marked <code>◉</code>, and comes before everything else. A question also plays a sound. Your silence is never taken for a yes: if you do not answer, Claude Code goes on asking in its own terminal.</p><div class="piece" data-piece="red" lang="en"></div></div>
+    <div class="is-yellow"><p data-t="ask.b2"><b>An agent that would like your opinion</b> goes on working. It can show you a page, a picture or a file, and asks what you think. It is yellow, marked <code>◐</code>, comes after those that are stopped, and makes no sound unless you want one. Your answer reaches it as a message. An opinion is never a permission to publish or to delete.</p><div class="piece" data-piece="yellow" lang="en"></div></div>
+  </div>
+</div></section>
+<section class="wrap split wide-left" id="guard">
+  <div><h2 data-t="guard.h">Before anything is merged or deleted</h2><div class="checks" data-t="guard.b1"><ul><li><b>You merge what you read.</b> If the branch has moved since, volee refuses.</li><li><b>No automatic merge</b> unless you turn it on, project by project, and never for a change your rules call high risk.</li><li><b>No forced removal.</b> An agent's copy of the project stays while it holds uncommitted work, or while an agent is in it. Files that git ignores keep it too, unless you accept to lose them or a build makes them again.</li><li><b>No <code>git push</code></b> from volee itself.</li></ul></div></div>
+  <div><div class="piece" data-piece="merge" lang="en"></div><p class="limits" data-t="guard.b2"><b>The limits.</b> volee is not a sandbox: an agent can do whatever Claude Code lets it do. In its <code>auto</code> mode, Claude Code grants permissions by itself, and volee never sees them. And a "lead", a session you put in charge of others, can merge their work: it is told to do so only when you ask. <a href="first-steps.html#soon" data-soon>Is it safe?</a> says all of it.</p></div>
+</section>
+<section class="deep" id="settings"><div class="wrap split">
+  <div><h2 data-t="settings.h">Set it your way</h2><p data-t="settings.b1"><kbd>,</kbd> opens the settings. You choose what calls you: which sounds, a notification, a reminder, quiet hours. What decides in your place, or uses your quota: the automatic review, and whether a lead may answer questions for you. How it looks: the theme, the animations. A change holds at once. <kbd>tab</kbd> goes to the selected agent: its model, its effort, its permission mode.</p><p data-t="settings.b2">Prefer a file? <code>config.lua</code> always wins, and volee never edits it once it is there:</p></div>
+  <div class="grow"><div data-t="settings.b3"><div class="code"><pre tabindex="0" id="cx1"><code data-lang="lua"><span class="com">-- ~/.config/volee/config.lua</span>
+return {
+  repos = {
+    api = { path = "~/code/api", base = "develop", merge = "squash" },
+  },
+  review = { auto = false },                 <span class="com">-- no AI review unless you ask</span>
+  sound  = { quiet_hours = "22:00-08:00" },
+  lead   = { answers = false },              <span class="com">-- questions wait for you</span>
+}</code></pre><button type="button" class="copy" data-copy="cx1"><span data-t="copy">Copy</span></button></div></div></div>
+</div></section>
+<section class="wrap" id="works">
+  <h2 data-t="works.h">What it works with</h2>
+  <div class="tables"><div data-t="works.b1"><div class="table" tabindex="0"><table><thead><tr><th scope="col">Agent</th><th scope="col">What works</th></tr></thead><tbody><tr><th scope="row"><b>Claude Code</b> 2.1.330 or later</th><td>Everything on this page</td></tr><tr><th scope="row"><b>Codex CLI, Gemini CLI</b> and others that accept an MCP server</th><td>They can ask you a question or your opinion, and read your answer. volee does not list them, start them or see their work</td></tr></tbody></table></div></div><div data-t="works.b2"><div class="table" tabindex="0"><table><thead><tr><th scope="col">Terminal</th><th scope="col">What works</th></tr></thead><tbody><tr><th scope="row"><b>Any terminal</b></th><td>Everything on this page. An agent started from volee opens inside volee. For one you started yourself in another window, you see its state and you answer it; to read its screen, move it to Claude Code's background with <code>←</code></td></tr><tr><th scope="row"><b>Rex, tmux, tuios, herdr</b></th><td>You also read and write to the agents that run in their panes, and <kbd>p</kbd> takes you there</td></tr><tr><th scope="row"><b>Zellij</b></th><td>Like any terminal: volee cannot take you to a pane yet</td></tr></tbody></table></div></div></div>
+</section>
+<section class="night" id="away"><div class="wrap split">
+  <div><h2 data-t="away.h">When you step away</h2><p data-t="away"><p>After five minutes without a key, your agents become small birds in a great oak: the one at work weaves its nest, the one that waits for you turns red and calls. It is only there for the pleasure of it: any key brings your screen back, <kbd>b</kbd> opens it when you like, and you can turn it off.</p></p></div>
+  <div class="oak"><canvas id="oak" role="img" data-label="oakalt" aria-label="A great oak with nine small birds, one for each agent of the demo."></canvas></div>
+</div></section>
+<section class="wrap split" id="install">
+  <div><h2 data-t="install.h">Install</h2><div class="cmd"><pre tabindex="0" id="cmd2" data-label="cmdlabel" aria-label="Install command"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh</code></pre><button type="button" class="copy" data-copy="cmd2"><span data-t="copy">Copy</span></button></div><p data-t="install.b3">No Windows version. To look before you connect anything, <code>volee demo</code> opens the real interface on invented agents: it starts none, and costs nothing. Then <code>volee</code> starts for good.</p></div>
+  <div><div class="needs" data-t="install.b2"><ul><li><b>macOS</b>, Apple Silicon or Intel.</li><li><b>Linux</b>, x86_64 or ARM64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12).</li><li><b>Claude Code</b> 2.1.330 or later, and <b>git</b> 2.40 or later.</li><li>Optional: <code>gh</code>, to merge through GitHub.</li></ul></div></div>
+</section>
+<section class="deep" id="faq"><div class="wrap">
+  <h2 data-t="faq.h">Questions</h2>
+  <div class="faq"><div><h3 data-t="faq.1.h">Does it send my code somewhere?</h3><div data-t="faq.1"><p>volee has no server and no account. But it runs Claude Code, with your own Claude account. The start of each agent's task goes to Anthropic, to write the line that says what the agent is for. A finished change goes there too when you ask for an AI review, or each time if you turned automatic review on. Both can be switched off.</p></div></div><div><h3 data-t="faq.2.h">Does it use my tokens?</h3><div data-t="faq.2"><p>Watching your agents: no. These use your Claude quota: that line about each agent (a short call to a small model), AI reviews, and the help of an AI at the first start if you accept it. And whatever reaches a resting agent starts it again: a message, a report from an agent under it, the next step of a mission. The first start leaves automatic review off unless you tick it. If you skip that step, it is on.</p></div></div><div><h3 data-t="faq.3.h">Do I need tmux, or another multiplexer?</h3><div data-t="faq.3"><p>No. volee works in a plain terminal. If you already use Rex, tmux, tuios or herdr, it finds your agents in their panes.</p></div></div><div><h3 data-t="faq.4.h">What happens if I close volee?</h3><div data-t="faq.4"><p>Your agents go on. <kbd>q</kbd> closes the screen, and a small program stays in the background to keep track. If that program stops too, Claude Code asks its questions in its own terminal, as if volee did not exist.</p></div></div><div><h3 data-t="faq.5.h">Can I remove everything?</h3><div data-t="faq.5"><p>Yes. <code>volee agents remove</code> takes its lines out of Claude Code's settings and leaves yours. Then you delete the program and two folders. Your projects, your branches and the copies agents worked in stay. <a href="first-steps.html#soon" data-soon>The commands</a>.</p></div></div><div><h3 data-t="faq.6.h">Does it work with an AI other than Claude Code?</h3><div data-t="faq.6"><p>Only a little. Another AI can ask you a question or your opinion through volee. It is not listed, started or followed.</p></div></div><div><h3 data-t="faq.7.h">Do I have to change how I work?</h3><div data-t="faq.7"><p>No. Run <code>claude</code> in your projects as before, and volee shows those sessions. Missions and leads are there for the day you want them.</p></div></div><div><h3 data-t="faq.8.h">Can an agent answer in my place?</h3><div data-t="faq.8"><p>Never for a permission. For questions, only a lead, only for the agents under it, and only if you turned that on: it is off at first. volee checks which program is calling. That stops an agent that oversteps, not a program made to pass for you.</p></div></div></div>
+</div></section>
+<section class="wrap split" id="doc">
+  <div><h2 data-t="doc.h">From the documentation</h2><p data-t="doc.b2">From <a href="first-steps.html">First steps</a>: from the install to your first merge.</p></div>
+  <div><div data-t="doc.b1"><blockquote><p><b>Your first answer</b></p>
+<p><kbd>M</kbd> opens Messages on the request. You read the command whole, as it is.</p>
+<p><kbd>1</kbd> chooses <em>Allow, this time only</em>, <kbd>2</kbd> chooses <em>Deny</em>. Nothing leaves until you press <kbd>↵</kbd>. Then you have five seconds: <kbd>u</kbd> takes your answer back.</p></blockquote></div></div>
+</section>
 </main>
+<footer class="foot"><div class="wrap"><span class="fine" data-t="foot">volee is free software, under the MIT or Apache 2.0 licence. The agents of the demo are invented.</span><a href="https://github.com/volee-org/volee">GitHub</a><a href="first-steps.html" data-t="nav.docs">First steps</a></div></footer>
 <p class="sr" id="voice" role="status"></p>
 <script src="../styles/shared/birds.js"></script>
 <script src="../styles/shared/base.js"></script>
@@ -52,6 +119,9 @@
 <script src="demo/demo.js"></script>
 <script src="demo/guide.js"></script>
 <script src="decor.js"></script>
+<script src="pieces.js"></script>
+<script src="branches.js"></script>
+<script src="oak.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

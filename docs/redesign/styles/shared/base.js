@@ -30,7 +30,7 @@ async function copy(b) {
   try { await navigator.clipboard.writeText(text); } catch { ok = false; const r = document.createRange(); r.selectNodeContents($('#' + b.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   b._txt ??= $('[data-t]', b);
   b._txt.textContent = ok ? t('Copied', 'Copié') : t('Selected: copy it', 'Sélectionné : copiez-le');
-  say(b._txt.textContent); clearTimeout(b._to); b._to = setTimeout(() => { b._txt.innerHTML = site.lang === 'fr' ? FR[b._txt.dataset.t] : b._txt._en; }, 2400);
+  say(b._txt.textContent); clearTimeout(b._to); b._to = setTimeout(() => { b._txt.innerHTML = site.lang === 'fr' ? FR[b._txt.dataset.t] : b._txt._en ?? 'Copy'; }, 2400);
 }
 // one polite voice for everything a screen reader must hear
 function say(s) { const v = $('#voice'); v.textContent = ''; setTimeout(() => { v.textContent = s; }, 30); }

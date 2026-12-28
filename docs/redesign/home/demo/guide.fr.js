@@ -1,7 +1,7 @@
 /* The guide of the demo, in French. */
 'use strict';
 GUIDE.fr = {
-    title: 'Trois choses à essayer', sub: 'Ou explorez : toutes les touches de volee sont dans ?.', focus: 'Cliquez sur l’écran, ou appuyez sur Tab jusqu’à ce qu’il s’allume. Ensuite :', start: 'Commencer', again: 'Recommencer', reset: 'Tout remettre à zéro', done: 'Fait', next: 'Mission suivante', skip: 'Cacher le guide', show: 'Montrer le guide',
+    first: 'Appuyez sur <kbd>esc</kbd> pour revenir à l’arbre.', title: 'Trois choses à essayer', sub: 'Ou explorez : les touches de cette démo sont dans ?.', focus: 'Cliquez sur l’écran, ou appuyez sur Tab jusqu’à ce qu’il s’allume. Ensuite :', start: 'Commencer', again: 'Recommencer', reset: 'Tout remettre à zéro', done: 'Fait', next: 'Mission suivante', skip: 'Cacher le guide', show: 'Montrer le guide',
     screen: 'L’écran de volee, avec des agents inventés', live: 'Démo', hint: 'Le clavier agit dans l’écran. Tab en sort.', english: 'volee parle anglais.', pressed: 'Boutons pour les touches',
     missions: [
       { name: 'Répondre à une question', steps: [
@@ -13,13 +13,13 @@ GUIDE.fr = {
       { name: 'Refuser une commande risquée', steps: [
         ['Ouvrez <kbd>M</kbd>, puis <b>search-spike</b> : il demande une permission.', 'Il veut effacer tout le dossier <code>data</code> pour vider un seul index.'],
         ['Lisez la ligne rouge, puis choisissez <kbd>2</kbd>, Deny.', 'volee dit ce que fait la commande quand il la connaît. Sinon, il se tait.'],
-        ['Appuyez sur <kbd>↵</kbd> pour envoyer le refus.', 'Un silence n’est jamais un oui : si vous ne faites rien, rien n’est approuvé.']],
+        ['Appuyez sur <kbd>↵</kbd> pour envoyer le refus.', 'Un silence n’est jamais un oui : si vous ne faites rien, volee n’approuve rien.']],
         end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est effacé, mais dans un vrai projet le dossier serait perdu.' },
       { name: 'Relire, puis fusionner', steps: [
-        ['Appuyez sur <kbd>esc</kbd>, choisissez <b>docs-fix</b>, puis <kbd>o</kbd>.', 'Son travail s’ouvre : ce qui est fait, ce qui reste, le risque.'],
+        ['Choisissez <b>docs-fix</b>, puis appuyez sur <kbd>o</kbd>.', 'Son travail s’ouvre : ce qui est fait, ce qui reste, le risque.'],
         ['Appuyez sur <kbd>d</kbd> pour le diff, puis <kbd>esc</kbd>.', 'Lisez le changement avant qu’il entre dans main.'],
         ['Appuyez sur <kbd>m</kbd>.', 'volee demande d’abord, et montre le commit exact qu’il fusionnerait.'],
-        ['Appuyez sur <kbd>y</kbd>.', 'Vous seul fusionnez, ou un lead à qui vous l’avez demandé.']],
+        ['Appuyez sur <kbd>y</kbd>.', 'Rien n’est fusionné ici avant votre <kbd>y</kbd>.']],
         end: 'C’est fusionné. La branche est toujours là, et <kbd>J</kbd> en garde la trace.' }],
     all: 'Vous avez vu la boucle : répondre, refuser, relire, fusionner.',
   };

@@ -23,9 +23,9 @@ const WORDS = {
   },
   list: { NAME: 'NAME', ROLE: 'ROLE', STATE: 'STATE', SINCE: 'SINCE', REPOSITORY: 'REPOSITORY', BRANCH: 'BRANCH', CTX: 'CTX', CHANGES: 'CHANGES' },
   foot: {
-    modes: { tree: ' DEMO ', list: ' LIST ', messages: ' MESSAGES ', journal: ' JOURNAL ', worktrees: ' WORKTREES ', work: ' REVIEW ', merge: ' CONFIRM ', diff: ' DIFF ', keys: ' KEYS ', menu: ' MENU ', view: ' NORMAL ', insert: ' INSERT ', write: ' WRITE ' },
+    modes: { tree: ' DEMO ', list: ' LIST ', messages: ' MESSAGES ', journal: ' JOURNAL ', worktrees: ' WORKTREES ', work: ' REVIEW ', result: ' RESULT ', merge: ' CONFIRM ', diff: ' DIFF ', keys: ' KEYS ', menu: ' MENU ', view: ' NORMAL ', insert: ' INSERT ', write: ' INSERT ' },
     open: '↵ open', toList: 'v list', toTree: 'v tree', messages: 'M Messages', journal: 'J Journal', worktrees: 'W Worktrees', menu: '␣ menu', keys: '? keys', leave: 'tab leave',
-    back: 'esc back to the tree', close: 'esc close', review: 'esc back', confirm: 'y yes   esc no', diff: 'j k scroll   esc close',
+    back: 'esc back to the tree', close: 'esc close', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'j k scroll   esc close',
     leaves: '◷ answer to {name} leaves in {s} s', undo: 'u undo',
     view: 'i writes to {name} · d diff · ] [ agents', viewBack: 'esc back to volee', insert: 'keys go to {name}', insertBack: 'esc back to NORMAL',
   },
@@ -36,19 +36,20 @@ const WORDS = {
     of: '{role} of {mission}',
     permission: 'asks you a permission', question: 'asks you a question', asksOpinion: 'asks your opinion, and goes on', finished: 'has finished', result: 'has a result to read',
     first: 'its terminal asks too: the first answer wins', firstShort: 'its terminal asks too', wants: 'It wants to run this command:',
-    allow: 'Allow, this time only', deny: 'Deny', always: 'Allow, and do not ask again', alwaysWhat: 'Always allow {rule} in this repository',
+    allow: 'Allow, this time only', deny: 'Deny', always: 'Allow, and do not ask again', alwaysWhat: 'Always allow Bash({rule}) in this project (local)',
     terminal: 'Answer it in its own terminal', terminalWhat: 'Its terminal asks it already. volee sends nothing, and holds it no more.',
     denyWords: 'deny it, and say why in your own words', ownWords: 'answer in your own words', write: 'write to it',
     finishedAbout: 'It has finished: {about}',
     merge: 'Merge it', mergeWhat: 'Its work opens first: there, m asks, then merges into main.', change: 'Read the change', changeWhat: 'It opens here. Nothing changes.',
     fix: 'Ask for a correction', fixWhat: 'You write what is wrong, on the next screen.', result1: 'Read the result', result1What: 'It opens here.',
-    came: 'This just came: read it first.', choose: 'Choose with ↓ or a digit: nothing leaves without ↵.', chooseShort: 'Nothing leaves without ↵.', send: ' ↵ Send ', chosen: '“{label}”',
+    came: 'This just came: read it first.', choose: 'Choose with ↓ or a digit: nothing leaves without ↵.', chooseShort: 'Nothing leaves without ↵.', send: ' ↵ Send ', does: ' ↵ {what} ', waitsFor: 'It waits for {what}.', onlyThere: 'Its own terminal asks, and only it can take the answer.', openIt: 'Open it', asideWords: 'set aside, nothing was sent', asideHead: 'goes on without an answer', nothing: 'nothing waits', chosen: '“{label}”',
     leaves: 'your answer leaves', yours: 'Your answer: “{label}”', bar: 'leaves in {s} s', next: ' ↵ Next ', nobody: 'Nothing else waits for you.',
     arrived: 'It arrived.', final: 'It cannot be taken back any more. To change your mind, write to it: o.', has: 'has your answer',
     field: 'Your words:', fieldFoot: 'Your words leave with ↵, and wait five seconds first.',
-    empty: ['Nobody waits for you.', '{n} agents work.', 'You can look away: this window fills when an agent needs you.'],
+    answeredAll: 'You have answered everything.', works: ['No agent works now.', '1 agent works.', '{n} agents work.'],
+    empty: ['Nobody waits for you.', '', 'You can look away: this window fills when an agent needs you.'],
     keys: {
-      choose: '↑↓ 1-{n} choose', send: '↵ send', write: 'i write', undo: 'u undo', next: 'n next, it comes back', talk: 'o its conversation', see: 'e see what it shows', aside: 'x set aside',
+      choose: '↑↓ 1-{n} choose', send: '↵ send', merge: '↵ read, then merge', read: '↵ open', talk1: '↵ open', fix: '↵ write', write: 'i write', undo: 'u undo', next: 'n next, it comes back', talk: 'o its conversation', see: 'e see what it shows', aside: 'x set aside',
       on: '↵ go on', changes: 'd changes', sendWords: '↵ send your answer', backWords: 'esc back to the answers', nextShort: 'n next',
     },
   },
@@ -57,17 +58,17 @@ const WORDS = {
     rm: 'It deletes "{what}", with all that is inside. Nothing brings it back.',
   },
   work: {
-    title: '▸ {state} · {name} · {branch} → main', titleResult: '▸ to read · {name}',
-    summary: 'SUMMARY', risk: 'RISK {level}', review: 'AI REVIEW · an opinion, never a gate', reviewNone: 'none yet · r asks for one', reviewRuns: 'running · haiku', reviewDone: 'done · haiku',
-    open: 'LEFT OPEN', files: 'FILES {n} · +{a} −{d} · {tests}', commits: 'COMMITS', plan: 'PLAN', next: 'PROPOSED NEXT',
+    title: '▸ {state} · {name} · {branch} → main', titleResult: '▸ {name} · 1',
+    summary: 'SUMMARY', risk: 'RISK {level}', review: 'AI REVIEW · an opinion, never a gate', reviewNone: 'not asked yet (r asks)', reviewRuns: 'running…', reviewDone: 'done · haiku',
+    open: 'LEFT OPEN', files: 'FILES {n} · +{a} −{d} · {tests}', commits: 'COMMITS', plan: 'PLAN', next: 'NEXT',
     keys: { diff: 'd diff', review: 'r review', fix: 'f fix', merge: 'm merge', view: '↵ view', close: 'esc close' },
   },
   merge: { title: 'merge {branch} into main? ({name})', how: 'a merge commit on this machine · tip {tip} · risk {level}', found: 'The review found {n} thing(s). It is an opinion, not a gate.', keep: 'No branch is deleted. The journal records the result.', yes: 'y merge', no: 'esc cancel', done: 'Merged {name} into main.', doneTitle: 'merge', ok: 'esc close' },
   diff: { title: 'diff · {name} · against main', close: 'esc closes it' },
   journal: { name: 'Journal', count: '{n} entries', you: 'you', keys: 'j k choose   g G ends' },
-  worktrees: { name: 'Worktrees', count: '{n} worktrees · {c} can go', go: 'can go: merged into main', main: 'the main folder', used: 'in it: {who}', ahead: '{n} commits not in main', ahead1: '1 commit not in main', keys: 'j k choose   g G ends' },
+  worktrees: { name: 'Worktrees', count: '{n} worktrees · {c} can go', go: 'can go: merged into main', main: 'it is the main checkout', inIt: 'an agent is in it', used: 'in it: {who}', ahead: 'its work is not in main', keys: 'j k choose   g G ends' },
   view1: { title: '{glyph} {state}  {name}  ·  {role}  ·  repo {repo}', note: 'In volee this is the agent’s own screen, live. Here no agent reads what you write.', prompt: '> ' },
-  write: { title: 'write to {name}', fix: 'ask {name} for a fix', fixWhat: 'Sent as your own request, to the session itself, never typed into its terminal.', keys: '↵ send   esc cancel', sent: 'Sent to {name}.' },
+  write: { title: 'write to {name}', fix: 'ask {name} for a fix', fixWhat: 'Sent as your own request, to the session itself, never typed into its terminal.', keys: '↵ send  ^u clear  esc keep it', fixKeys: '↵ send   ^u clear   esc cancel', sent: 'Sent to {name}.' },
   keys: {
     title: 'keys', close: 'esc close', dim: 'Greyed: in volee, not in this demo.',
     rows: [
@@ -89,10 +90,11 @@ const WORDS = {
   },
   /* What the last line says. */
   said: {
-    digit: 'Nothing is answered from here: M opens the request, to read it first.', noDigit: 'There is no answer {n}: the last one is {last}.', nothing: 'Nothing here waits for an answer.',
-    chooseFirst: 'Nothing is chosen yet: ↓ or a digit chooses.', answered: 'It is answered: ↵ goes on, u takes it back while it waits.', late: 'No answer waits to leave: one that left is not taken back.',
+    early: 'keys wait: this just changed', escFirst: 'A window is open: esc closes it first.', yesOrNo: '{key} answers nothing here: y confirms, esc cancels.',
+    digit: 'No numbered list here. M Messages, J Journal, W Worktrees.', notHere: 'Nothing is answered from here: M opens the request, to read it first.', readFirst: 'Reading the work first: press m again to merge it.', noDigit: 'There is no answer {n}: the last one is {last}.', nothing: 'Nothing waits for you, and there is nothing to read.',
+    chooseFirst: 'Nothing is chosen: ↓ or a digit first. ↵ alone sends nothing.', answered: 'It is answered: ↵ goes on, u takes it back while it waits.', late: 'No answer waits to leave: one that left is not taken back.',
     back: 'Taken back: nothing left for {name}. Your choice is still there.', arrived: 'Your answer reached {name}.', noDiff: '{name} has changed nothing against main.', mergedDiff: '{name} is merged into main: no diff is left.',
-    notMerge: 'Nothing to merge here: {name} has not finished.', aside: 'Set aside: {name} goes on without your opinion.', see: 'In volee, this opens the page or the file it shows.', empty: 'Nothing is written yet: esc goes back to the answers.',
+    notMerge: '{name} has no finished work to read.', isMerged: 'The work of {name} is merged.', aside: 'Set aside. Nothing is sent to {name}, which goes on.', notAside: 'It is stopped until you answer: a question is not set aside.', notAsideRead: 'It does not wait for you: it leaves this list once it is read.', letter: '{key} answers nothing here: a digit or ↓ chooses, ↵ sends.', noRule: 'Claude Code suggests no rule here: 1 allows it once.', iDenies: 'i denies it, and says why in your own words.', noLast: 'volee has none of its last messages: o opens its conversation.', see: 'In volee, this opens the page or the file it shows.', empty: 'Nothing is written yet: esc goes back to the answers.',
     ended: 'You are at the tree: tab leaves the screen.', here: '{key} is a key of volee, not of this demo: {what}.', unknown: '{key} does nothing here: ? lists the keys.', reviewed: 'The review is there: an opinion, not a gate.',
   },
   /* Keys of the program that the demo leaves out, and what they do there. */
@@ -141,13 +143,13 @@ const TEAM = {
   journal: [[9, 'finished', 'docs', 'docs-fix', 'docs-fix left 1 commit.', 'docs-fix'], [26, 'allow', 'web', 'refunds-web', 'Allowed: Bash: npm test'], [63, 'merge', 'api', 'export-csv', 'Merged export-csv into main.']],
   worktrees: [['api', 'main', 0], ['api', 'refunds-api', 2, 'refunds-api'], ['web', 'main', 0], ['web', 'refunds-web', 1, 'refunds-web'], ['web', 'mission/slow-cart', 0, 'slow-cart'], ['web', 'mission/web-1.4.1', 2, 'web 1.4.1'], ['docs', 'main', 0, 'notes'], ['docs', 'docs-fix', 1, 'docs-fix'], ['docs', 'old-links', 0, '', 'go']],
   between: [[22, 'lead', 'refunds', 'The refund button first, then the API', 'Keep the two pull requests apart: the web one can ship behind its flag.'], [15, 'refunds-web', 'refunds', 'The refund button is there, it waits for the route', 'The button is there; the call waits for the route.'], [12, 'docs-fix', 'lead', 'docs-fix has finished', '+15 −12, one commit on docs-fix.'], [6, 'refunds', 'refunds-api', 'Which status for a partial refund?', 'Which status does a partial refund get?'], [4, 'notes', 'old-notes', 'The list of pages', 'Do you still have the list of pages?', 'failed']],
-  betweenWords: { title: '{n} messages · {f} not delivered', with: 'with {who}', failed: '✗ not delivered', only: 'Read only: tab in volee, the arrows here, go back to what waits for you.' },
+  betweenWords: { title: '{n} messages', lost: ' · {f} not delivered', with: 'with {who}', failed: '✗ not delivered', only: 'Read only: tab in volee, the arrows here, go back to what waits for you.' },
 };
 
 /* The guide beside the screen: ours, not the program's. Two languages. */
 const GUIDE = {
   en: {
-    title: 'Three things to try', sub: 'Or explore: every key volee has is in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'Next mission', skip: 'Hide the guide', show: 'Show the guide',
+    first: 'Press <kbd>esc</kbd> to go back to the tree.', title: 'Three things to try', sub: 'Or explore: the keys of this demo are in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'Next mission', skip: 'Hide the guide', show: 'Show the guide',
     screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it.', english: 'volee speaks English.', pressed: 'Buttons for the keys',
     missions: [
       { name: 'Answer a question', steps: [
@@ -159,13 +161,13 @@ const GUIDE = {
       { name: 'Refuse a risky command', steps: [
         ['Open <kbd>M</kbd>, then <b>search-spike</b>: it asks for a permission.', 'It wants to delete the whole <code>data</code> folder to empty one index.'],
         ['Read the red line, then choose <kbd>2</kbd>, Deny.', 'volee says what the command does when it knows it. It stays silent when it does not.'],
-        ['Press <kbd>↵</kbd> to send the refusal.', 'No answer is never a yes: if you do nothing, nothing is approved.']],
+        ['Press <kbd>↵</kbd> to send the refusal.', 'No answer is never a yes: if you do nothing, volee approves nothing.']],
         end: 'The command never ran. search-spike looks for another way.', wrong: 'You allowed it. Nothing is deleted here, but in a real project the folder would be gone.' },
       { name: 'Read, then merge', steps: [
-        ['Press <kbd>esc</kbd>, select <b>docs-fix</b>, then <kbd>o</kbd>.', 'Its work opens: what it did, what it left open, the risk.'],
+        ['Select <b>docs-fix</b>, then press <kbd>o</kbd>.', 'Its work opens: what it did, what it left open, the risk.'],
         ['Press <kbd>d</kbd> for the diff, then <kbd>esc</kbd>.', 'Read the change before it goes into main.'],
         ['Press <kbd>m</kbd>.', 'volee asks first, and shows the exact commit it would merge.'],
-        ['Press <kbd>y</kbd>.', 'Only you merge, or a lead you asked to do it.']],
+        ['Press <kbd>y</kbd>.', 'Here, nothing is merged before your <kbd>y</kbd>.']],
         end: 'Merged. The branch is still there, and <kbd>J</kbd> keeps the trace.' }],
     all: 'You have seen the loop: answer, refuse, read, merge.',
   },

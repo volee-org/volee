@@ -64,3 +64,27 @@ h1 { font-size: 2rem; } .band .sub { margin-top: .375rem; max-width: 50rem; line
   #guide button { min-height: 2.75rem; } .lang button, .icon { min-width: 2.5rem; height: 2.75rem; } .cmd .copy { min-height: 2.75rem; } .cmd pre { padding: .75rem; } .play { min-height: 2.75rem; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* ---- a piece of the screen in the page ---- */
+#screen .rows, .piece .rows { font: 400 var(--px, 12.5px)/var(--ch, 15px) var(--mono); font-variant-ligatures: none; white-space: pre; color: #cdd6f4; } [data-theme="light"] .piece .rows { color: #4c4f69; } .rows > div { height: var(--ch, 15px); }
+.piece { position: relative; padding: 8px 12px; overflow: hidden; background: var(--term); box-shadow: 0 0 0 1px var(--line); } .piece canvas { position: absolute; }
+.rows i { display: inline-block; width: calc(var(--px) * .6); height: var(--ch); vertical-align: top; font-style: normal; text-align: center; } .rows s { display: inline-block; text-decoration: none; transform: scaleY(var(--sy, 1)); }
+
+/* ---- the sections ---- */
+.wrap { max-width: calc(var(--w) + 3rem); margin: 0 auto; padding: 0 1.5rem; } main section { padding-block: 3rem; } main section.wrap { padding: 3rem 1.5rem; } .deep { background: var(--raise); } [data-theme="light"] .deep { background: #ece5fb; }
+h2 { font-size: 1.625rem; margin-bottom: .875rem; } main p + p, .prose p + p { margin-top: .75rem; } main p, main li { max-width: 42rem; } h3 { margin-bottom: .25rem; }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1.5rem 3rem; align-items: start; } section.wrap.split, .deep .split, .night .split { align-items: center; } .wide-left { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } #guard.split, #settings .split, #install.split { align-items: start; }
+.problem { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem 3rem; } .problem .three > div { display: grid; gap: .5rem; } .three { display: grid; gap: 1.125rem; }
+.steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; counter-reset: n; } .steps3 > li { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: .375rem; counter-increment: n; } .steps3 h3::before { content: counter(n) ". "; } .steps3 .piece { margin-top: .5rem; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; } .two > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: .875rem; } .is-red > p b:first-child { color: var(--red); } .is-yellow > p b:first-child { color: var(--yellow); }
+.checks ul { display: grid; gap: .625rem; } .checks li { position: relative; padding-left: 1.5rem; } .checks li::before { content: ""; position: absolute; left: 0; top: .4em; width: 10px; height: 10px; background: var(--green); } .limits { margin-top: 1.25rem; }
+.code { position: relative; background: var(--code); box-shadow: 0 0 0 1px var(--line); } .code pre { overflow-x: auto; padding: .875rem 1rem; font-size: .8125rem; line-height: 1.6; } .code .copy { position: absolute; right: 0; top: 0; min-height: 2.25rem; padding: 0 .75rem; } .com { color: var(--com); }
+.tables { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 2.5rem; align-items: start; } table { width: 100%; border-collapse: collapse; } th, td { padding: .625rem .75rem .625rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; } thead th { border-top: 0; padding-top: 0; color: var(--soft); font-weight: 600; } tbody th { width: 34%; font-weight: 400; }
+.night { background: var(--hill); } .oak { position: relative; height: 21rem; overflow: hidden; } .oak canvas { position: absolute; inset: 0; }
+#branches svg { display: block; max-width: 100%; } #branches text { font: 500 13px var(--body); } #branches .m { font: 600 13px var(--mono); } #branches .r { font: 650 15px var(--body); } figcaption { margin-top: .5rem; color: var(--soft); font-size: .875rem; }
+#install .cmd { margin-bottom: 1rem; } .needs ul { border-top: 1px solid var(--line); } .needs li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; }
+blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.foot { padding: 1.5rem 0; border-top: 1px solid var(--line); font-size: .875rem; color: var(--soft); } .foot .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; } .foot .fine { margin-right: auto; } .foot a { color: var(--ink); }
+@media (max-width: 1099px) { .steps3 { grid-template-columns: minmax(0, 1fr); } .problem, .split, .tables, .wide-left { grid-template-columns: minmax(0, 1fr); } .steps3 .piece { max-width: 34rem; } }
+@media (max-width: 699px) { .wrap { padding-inline: .75rem; } main section.wrap { padding: 2.25rem .75rem; } main section { padding-block: 2.25rem; } .two, .faq { grid-template-columns: minmax(0, 1fr); } h2 { font-size: 1.4375rem; } .oak { height: 17rem; } .code .copy { min-height: 2.75rem; } .code pre { padding-top: 3rem; } .foot a { padding: .75rem 0; } .foot .wrap { gap: 0 1.5rem; } }

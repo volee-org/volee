@@ -16,15 +16,15 @@ const Demo = (() => {
   function render() {
     grid = Screen.draw(E, size.w, size.h, { beat, moves: !still() }); grid.tall = size.phone;
     grid.rows(PALETTES[site.theme]).forEach((s, i) => { if (s !== shown[i]) { rowsBox.children[i].innerHTML = shown[i] = s; } });
-    portraits(); buttons(); speak(); after.forEach(f => f(E)); E.log.length = 0;
+    portraits(box, grid, size, faces, beat); buttons(); speak(); after.forEach(f => f(E)); E.log.length = 0;
   }
   /* The heads beside the names: the birds of volee, on a ground of their colour. */
-  function portraits() {
+  function portraits(box, grid, size, faces, beat) {
     while (faces.length < grid.faces.length) { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.append(c); faces.push(c); }
     faces.forEach((c, i) => {
       const f = grid.faces[i]; c.hidden = !f; if (!f) return;
       const P = PALETTES[site.theme], raw = PALETTES.dark, wait = Tree.waits(f.a), eye = f.a.status === 'idle' ? 'closed' : !f.still && !still() && beat % 47 < 2 ? 'closed' : wait ? 'wide' : 'open', key = [f.a.id, f.w, f.h, eye, site.theme, size.cw].join();
-      c.style.cssText = `left:${8 + f.x * size.cw}px;top:${4 + f.y * size.ch}px;width:${f.w * size.cw}px;height:${f.h * size.ch}px`; if (c._k === key) return; c._k = key;
+      c.style.cssText = `left:${(size.x ?? 8) + f.x * size.cw}px;top:${(size.y ?? 4) + f.y * size.ch}px;width:${f.w * size.cw}px;height:${f.h * size.ch}px`; if (c._k === key) return; c._k = key;
       const h = f.h * 8, w = Math.round(h * f.w * size.cw / (f.h * size.ch)); c.width = w; c.height = h; const x = c.getContext('2d'), num = s => parseInt(s, 16); x.fillStyle = '#' + blend(raw[f.a.coat], P.base, .72); x.fillRect(0, 0, w, h);
       grain(1); const b = bird({ u: 1, c: num(raw[f.a.coat]), pose: 'sit', eye, f: 0, twig: 0, led: LED.watch, role: f.a.role === 'lead' ? 'lead' : f.a.role === 'mission' ? 'coord' : 'worker', scarf: num(raw[f.a.scarf]), d: 1 });
       let top = b.h; b.px.forEach((p, k) => { if (p >= 0) top = Math.min(top, k / b.w | 0); }); const im = document.createElement('canvas'); im.width = b.w; im.height = b.h; const id = im.getContext('2d').createImageData(b.w, b.h); b.px.forEach((p, k) => { if (p >= 0) { id.data[k * 4] = p >> 16; id.data[k * 4 + 1] = p >> 8 & 255; id.data[k * 4 + 2] = p & 255; id.data[k * 4 + 3] = 255; } }); im.getContext('2d').putImageData(id, 0, 0);
@@ -59,7 +59,7 @@ const Demo = (() => {
 
   const NAMES = { Enter: 'enter', Escape: 'esc', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Home: 'home', End: 'end', Backspace: 'back', PageDown: 'down', PageUp: 'up' };
   function key(e) {
-    if (e.key === 'Tab' || e.metaKey || e.altKey) return; if (e.ctrlKey) { if (e.key === 'q') { e.preventDefault(); E.press('esc'); render(); } return; }
+    if (e.key === 'Tab' || e.metaKey || e.altKey) return; if (e.ctrlKey) { if (e.key === 'u' && E.field) { e.preventDefault(); E.press('clear'); render(); } if (e.key === 'q') { e.preventDefault(); E.press('esc'); render(); } return; }
     const k = NAMES[e.key] ?? ([...e.key].length === 1 ? e.key : null); if (!k) return; e.preventDefault(); e.stopPropagation(); E.press(k); render();
   }
   const cell = e => { const r = rowsBox.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / size.cw), Math.floor((e.clientY - r.top) / size.ch)]; };
@@ -78,5 +78,5 @@ const Demo = (() => {
     if (!still()) beat++; E.tick(clock); const r = box.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight || E.log.length) render();
   }
   function begin() { const touch = matchMedia('(pointer: coarse), (max-width: 699px)'); const set = () => { pad.hidden = !touch.matches; had = ''; }; set(); touch.addEventListener('change', set); measure(); render(); new ResizeObserver(() => { measure(); render(); }).observe(box); site.on.theme.push(render); document.fonts?.ready.then(() => { measure(); render(); }); requestAnimationFrame(frame); }
-  return { E, begin, render, after, box, press: k => { E.press(k); render(); } };
+  return { E, begin, portraits, render, after, box, press: k => { E.press(k); render(); } };
 })();

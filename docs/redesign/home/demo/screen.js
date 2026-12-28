@@ -92,14 +92,14 @@ const Screen = (() => {
 
   function boxKeys(it, f) {
     const K = B.keys; if (E.field) return `${K.sendWords}   ${K.backWords}`; if (E.between) return '↑↓ choose   ← → what waits for you'; if (!it && f) return [K.on, f.sent ? '' : K.undo, K.talk].filter(Boolean).join('   '); if (!it) return '';
-    const n = it.choices.length, sel = E.picks[it.line] !== undefined || E.words[it.line]; return [n > 1 ? fill(K.choose, { n }) : '', sel ? K.send : '', K.write, E.given.some(g => !g.sent) ? K.undo : '', it.kind === 'opinion' ? `${K.see}   ${K.aside}` : '', it.delta ? K.changes : '', K.next, K.talk].filter(Boolean).join('   ');
+    const n = it.choices.length, sel = E.picks[it.line] !== undefined || E.words[it.line]; return [n > 1 ? fill(K.choose, { n }) : '', sel ? K[{ merge: 'merge', read: 'read', fix: 'fix', talk: 'talk1' }[E.words[it.line] ? '' : it.choices[E.picks[it.line]]?.go]] ?? K.send : '', K.write, E.given.some(g => !g.sent) ? K.undo : '', it.kind === 'opinion' ? `${K.see}   ${K.aside}` : '', it.delta ? K.changes : '', K.next, K.talk].filter(Boolean).join('   ');
   }
   function messages() {
     const items = E.items(), it = E.item, f = it ? null : E.flown, r = drawer(B.name, boxKeys(it, f), [B.journal, B.worktrees]), slim = r.w < 78, by = g => items.filter(i => i.group === g);
     /* the two parts */
-    const sums = [by('ask').length && fill(B.toAnswer, { n: by('ask').length }), by('opinion').length && n1(by('opinion').length, B.opinion, B.opinions), by('read').length && fill(B.toRead, { n: by('read').length })].filter(Boolean).join(' · ');
+    const sums = [by('ask').length && fill(B.toAnswer, { n: by('ask').length }), by('opinion').length && n1(by('opinion').length, B.opinion, B.opinions), by('read').length && fill(B.toRead, { n: by('read').length })].filter(Boolean).join(' · ') || B.nothing;
     let x = G.put(r.x, r.y, E.between ? ' ' : '▌', 'lavender'); const x1 = x; x = G.put(x + 1, r.y, B.forYou, E.between ? 'dim' : 'text', { b: !E.between }); if (!slim || G.w >= 60) x = G.put(x + 2, r.y, sums, 'dim'); G.hit(x1, r.y, x - x1, 1, { tab: false }); x += 4;
-    G.put(x - 1, r.y, E.between ? '▌' : ' ', 'lavender'); G.hit(x, r.y, len(B.between) + 2, 1, { tab: true }); G.put(x + 1, r.y, B.between, E.between ? 'text' : 'dim', { b: E.between }); rule({ ...r, y: r.y + 1 });
+    G.put(x - 1, r.y, E.between ? '▌' : ' ', 'lavender'); G.hit(x, r.y, len(B.between) + 2, 1, { tab: true }); const bx = G.put(x + 1, r.y, B.between, E.between ? 'text' : 'dim', { b: E.between }), said = TEAM.between.filter(t => t[1] !== 'docs-fix'); if (r.w >= 100) { const e = G.put(bx + 2, r.y, fill(TEAM.betweenWords.title, { n: said.length }), 'dim'); G.put(e, r.y, fill(TEAM.betweenWords.lost, { f: 1 }), 'red', { b: 1 }); } rule({ ...r, y: r.y + 1 });
     if (E.between) return between({ x: r.x, y: r.y + 2, w: r.w, h: r.h - 2 });
     const top = r.y + 2, bottom = r.y + r.h; let body;
     const line = i => i.line === E.line;
@@ -112,10 +112,10 @@ const Screen = (() => {
       const row = (q, g, c, title, min) => { if (y + 1 >= bottom) return; const on = q.line === E.line; if (on) { G.ground(r.x, y, lw - 1, 2, 'high'); G.put(r.x, y, '▌', 'lavender'); G.put(r.x, y + 1, '▌', 'lavender'); } G.faces.push({ x: r.x + 2, y, w: 5, h: 2, a: q.a, still: 1 }); const s = age(min); G.put(r.x + 8, y, g, c); G.put(r.x + 10, y, name(q.a), colour(q.a), { b: 1, w: lw - 13 - len(s) }); G.put(r.x + lw - 2 - len(s), y, s, 'dim'); G.put(r.x + 8, y + 1, title, 'dim', { w: lw - 10 }); G.hit(r.x, y, lw, 2, { line: q.line }); y += 3; };
       const group = (k, n, c) => { if (y < bottom) G.put(r.x + 1, y++, B.groups[k] + (n ? ` · ${n}` : ''), c, { b: 1 }); };
       for (const [k, g, c] of [['ask', '◉', 'red'], ['opinion', '◐', 'yellow'], ['read', '✓', 'green']]) { const l = by(k); if (!l.length) continue; group(k, l.length, c); l.forEach(q => row(q, g, c, q.title, q.min)); }
-      const done = E.given.filter(g => !items.some(q => q.line === g.line)).slice(-3).reverse(); if (done.length) { group('done', 0, 'dim'); done.forEach(g => row({ ...g, a: E.agent(g.id) }, g.sent ? '✓' : '◷', g.sent ? 'green' : 'peach', g.label, (E.now - g.leaves + UNDO_MS) / 60000)); }
+      const done = E.given.filter(g => !items.some(q => q.line === g.line)).slice(-3).reverse(); if (done.length) { group('done', 0, 'dim'); done.forEach(g => row({ ...g, a: E.agent(g.id) }, g.aside ? '·' : g.sent ? '✓' : '◷', g.aside ? 'dim' : g.sent ? 'green' : 'peach', g.label, (E.now - g.leaves + UNDO_MS) / 60000)); }
       body = { x: r.x + lw + 2, y: top, w: r.w - lw - 2, h: bottom - top };
     }
-    if (it) request(it, body, slim); else if (f) flown(f, body, slim); else { const n = E.agents.filter(a => a.status === 'working').length; B.empty.forEach((s, j) => G.put(body.x, body.y + 1 + j, fill(s, { n }), j ? 'dim' : 'text', { b: !j, w: body.w })); }
+    if (it) request(it, body, slim); else if (f) flown(f, body, slim); else { const n = E.agents.filter(a => a.status === 'working').length; [E.given.length ? B.answeredAll : B.empty[0], fill(B.works[Math.min(2, n)], { n }), B.empty[2]].forEach((s, j) => G.put(body.x, body.y + 1 + j, s, j ? 'dim' : 'text', { b: !j, w: body.w })); }
   }
   function who(a, r, slim, words, c, more) {
     const fw = slim ? 5 : 8; G.faces.push({ x: r.x + 1, y: r.y, w: fw, h: slim ? 2 : 3, a }); const x = r.x + fw + 3; let i = G.put(x, r.y, name(a), colour(a), { b: 1, w: r.w - fw - 4 }); G.put(i, r.y, ` · ${role(a)}`, 'dim', { w: r.x + r.w - i }); G.put(x, r.y + 1, words, c, { b: 1, w: r.w - fw - 4 }); if (more) G.put(x, r.y + 2, more[0], more[1], { w: r.w - fw - 4 });
@@ -126,6 +126,7 @@ const Screen = (() => {
     let y = r.y + (slim ? it.kind === 'permission' || it.delta ? 4 : 3 : 4); const end = r.y + r.h, foot = end - 1, out = (s, c, o = {}) => { for (const l of wrap(s, r.w - (o.in ?? 0) - 1)) if (y < foot) G.put(r.x + (o.in ?? 0), y++, l, c, o); };
     out(it.ask, 'text', { b: 1 }); if (y < foot) y++;
     if (it.command) { const l = wrap(it.command, r.w - 6); G.ground(r.x, y, r.w - 1, l.length, 'low'); l.forEach((s, j) => { if (!j) G.put(r.x + 1, y, '$', 'dim', { g: 'low' }); G.put(r.x + 3, y++, s, 'yellow', { b: 1, g: 'low' }); }); y++; out(it.why, 'dim'); y++; if (it.effect) { out(it.effect.text, it.effect.tone, { b: 1 }); y++; } }
+    if (!it.command && it.why) { out(it.why, 'dim'); y++; }
     if (it.look) { G.put(r.x, y, 'e', 'lavender', { b: 1 }); G.put(r.x + 3, y, it.look, 'blue'); G.hit(r.x, y, r.w, 1, { key: 'e' }); y += 2; }
     const picked = E.picks[it.line], own = E.words[it.line], F = E.field?.kind === 'answer' ? E.field : null;
     /* Air between the choices when there is room for it. */
@@ -136,18 +137,18 @@ const Screen = (() => {
       G.hit(r.x, y, r.w - 1, 1 + l.length + (slim ? 1 : 0), { choice: i }); y += 1 + l.length + air;
     });
     if (F) { G.put(r.x + 1, y, '▸', 'lavender', { b: 1 }); G.put(r.x + 3, y++, B.field, 'lavender', { b: 1 }); const l = wrap(F.text + '▏', r.w - 7); G.ground(r.x + 3, y, r.w - 5, l.length, 'low'); l.forEach(s => { if (y < foot) G.put(r.x + 4, y++, s, 'text', { g: 'low' }); }); }
-    else if (y < foot) { if (own) G.put(r.x + 1, y, '▸', 'lavender', { b: 1 }); G.put(r.x + 3, y, 'i', 'lavender', { b: 1 }); wrap(own ? `“${own}”` : it.own, r.w - 7).forEach((l, j) => { if (y + j < foot) G.put(r.x + 5, y + j, l, own ? 'lavender' : 'text'); }); G.hit(r.x, y, r.w - 1, 1, { key: 'i' }); }
-    const label = own ?? it.choices[picked]?.label; if (F) G.put(r.x, foot, B.fieldFoot, 'dim', { w: r.w }); else if (E.now - E.shownAt < READ_MS && label === undefined) G.put(r.x, foot, B.came, 'peach', { w: r.w }); else if (label !== undefined) { const e = G.put(r.x, foot, B.send, 'base', { b: 1, g: 'lavender' }); G.put(e + 2, foot, fill(B.chosen, { label }), 'text', { w: r.x + r.w - e - 3 }); G.hit(r.x, foot - (slim ? 1 : 0), r.w, 1 + (slim ? 1 : 0), { key: '↵' }); } else G.put(r.x, foot, slim && len(B.choose) > r.w ? B.chooseShort : B.choose, 'dim', { w: r.w });
+    else if (y < foot) { if (own) G.put(r.x + 1, y, '▸', 'lavender', { b: 1 }); G.put(r.x + 3, y, 'i', 'lavender', { b: 1 }); wrap(own ? `“${it.kind === 'permission' ? `${B.deny}: ` : ''}${own}”` : it.own, r.w - 7).forEach((l, j) => { if (y + j < foot) G.put(r.x + 5, y + j, l, own ? 'lavender' : 'text'); }); G.hit(r.x, y, r.w - 1, 1, { key: 'i' }); }
+    const label = own ? (it.kind === 'permission' ? `${B.deny}: ${own}` : own) : it.choices[picked]?.label, here = !own && ['merge', 'read', 'fix', 'talk'].includes(it.choices[picked]?.go); if (F) G.put(r.x, foot, B.fieldFoot, 'dim', { w: r.w }); else if (E.now - E.shownAt < READ_MS && label === undefined) G.put(r.x, foot, B.came, 'peach', { w: r.w }); else if (here) { G.put(r.x, foot, fill(B.does, { what: label }), 'base', { b: 1, g: 'lavender' }); G.hit(r.x, foot - (slim ? 1 : 0), r.w, 1 + (slim ? 1 : 0), { key: '↵' }); } else if (label !== undefined) { const e = G.put(r.x, foot, B.send, 'base', { b: 1, g: 'lavender' }); G.put(e + 2, foot, fill(B.chosen, { label }), 'text', { w: r.x + r.w - e - 3 }); G.hit(r.x, foot - (slim ? 1 : 0), r.w, 1 + (slim ? 1 : 0), { key: '↵' }); } else G.put(r.x, foot, slim && len(B.choose) > r.w ? B.chooseShort : B.choose, 'dim', { w: r.w });
   }
   function flown(f, r, slim) {
-    const a = E.agent(f.id), left = Math.max(0, f.leaves - E.now); who(a, r, slim, f.sent ? `✓ ${B.has}` : `◷ ${B.leaves}`, f.sent ? 'green' : 'peach'); let y = r.y + 4;
-    for (const l of wrap(fill(B.yours, { label: f.label }), r.w - 1)) G.put(r.x, y++, l, 'text', { b: 1 }); y++;
-    if (f.sent) { G.put(r.x, y++, B.arrived, 'green', { b: 1 }); for (const l of wrap(B.final, r.w - 1)) G.put(r.x, y++, l, 'dim'); }
+    const a = E.agent(f.id), left = Math.max(0, f.leaves - E.now); who(a, r, slim, f.aside ? B.asideHead : f.sent ? `✓ ${B.has}` : `◷ ${B.leaves}`, f.aside ? 'dim' : f.sent ? 'green' : 'peach'); let y = r.y + 4;
+    for (const l of wrap(f.aside ? f.label : fill(B.yours, { label: f.label }), r.w - 1)) G.put(r.x, y++, l, 'text', { b: 1 }); y++;
+    if (f.aside) y--; else if (f.sent) { G.put(r.x, y++, B.arrived, 'green', { b: 1 }); for (const l of wrap(B.final, r.w - 1)) G.put(r.x, y++, l, 'dim'); }
     else { const n = Math.min(30, r.w - 26), k = Math.ceil(left / UNDO_MS * n); for (let i = 0; i < n; i++) G.set(r.x + i, y, '█', i < k ? 'peach' : 'low'); const e = G.put(r.x + n + 2, y, fill(B.bar, { s: Math.ceil(left / 1000) }), 'peach'); G.keys(e + 3, y++, W.foot.undo, 8, 1); }
     y++; const all = E.items(), next = all.find(i => i.group === 'ask') ?? all[0]; if (next) { const e = G.put(r.x, y, B.next, 'base', { b: 1, g: 'lavender' }), z = G.put(e + 2, y, name(next.a), colour(next.a), { b: 1 }); G.put(z + 2, y, next.title, 'dim', { w: r.x + r.w - z - 3 }); G.hit(r.x, y, r.w, 1, { key: '↵' }); } else G.put(r.x, y, B.nobody, 'dim');
   }
   function between(r) {
-    const T = TEAM.between, X = TEAM.betweenWords; G.put(r.x + 2, r.y, fill(X.title, { n: T.length, f: T.filter(t => t[5]).length }), 'dim', { w: r.w - 3 }); let y = r.y + 2;
+    const T = TEAM.between, X = TEAM.betweenWords; let y = r.y;
     T.forEach(([min, from, to, title, text, failed], i) => { if (y + 2 > r.y + r.h) return; const on = i === E.at.between, a = E.agent(from), x = r.x + 16; if (on) for (let j = 0; j < 3; j++) G.put(r.x, y + j, '▌', 'lavender'); G.put(r.x + 2, y, age(min + E.now / 60000), 'dim'); G.faces.push({ x: r.x + 9, y, w: 5, h: 2, a, still: 1 }); const s = failed ? X.failed : ''; G.put(x, y, title, on ? 'lavender' : 'text', { b: 1, w: r.w - 18 - len(s) }); if (failed) G.put(r.x + r.w - len(s) - 1, y, s, 'red'); const e = G.put(x, y + 1, from, colour(a)); G.put(e + 2, y + 1, text, 'dim', { w: r.x + r.w - e - 3 }); G.put(x, y + 2, fill(X.with, { who: to }), 'dim'); G.hit(r.x, y, r.w, 3, { row: ['between', i] }); y += 4; });
   }
 
@@ -158,7 +159,7 @@ const Screen = (() => {
   }
   function worktrees() {
     const T = W.worktrees, r = drawer(T.name, T.keys, [B.messages, B.journal]), slim = r.w < 78, L = E.trees, at = E.at.worktrees; G.put(r.x, r.y, fill(T.count, { n: L.length, c: L.filter(t => t[4]).length }), 'dim'); let y = r.y + 1, repo;
-    const why = t => t[4] ? [T.go, 'green'] : t[2] ? [t[2] === 1 ? T.ahead1 : fill(T.ahead, { n: t[2] }), 'dim'] : t[1] === 'main' ? [T.main, 'dim'] : [fill(T.used, { who: t[3] }), 'dim'];
+    const why = t => t[1] === 'main' ? [T.main, 'dim'] : t[4] ? [T.go, 'green'] : t[3] ? [T.inIt, 'dim'] : [T.ahead, 'dim'];
     L.forEach((t, i) => { if (t[0] !== repo) { repo = t[0]; if (y < r.y + r.h - 4) G.put(r.x + 2, y++, `▾ ${repo}`, 'mauve', { b: 1 }); } if (y >= r.y + r.h - 4) return; const on = i === at, s = why(t); if (on) { G.ground(r.x, y, r.w, 1, 'high'); G.put(r.x + 2, y, '▸', 'lavender', { b: 1 }); } G.put(r.x + 4, y, t[1], on ? 'lavender' : 'text', { w: slim ? 20 : 34 }); if (!slim && t[2]) G.put(r.x + 40, y, `↑${t[2]}`, 'text'); G.put(r.x + (slim ? 25 : 50), y, s[0], s[1], { w: r.w - (slim ? 25 : 50) }); G.hit(r.x, y, r.w, 1, { row: ['worktrees', i] }); y++; });
     const t = L[at]; rule({ ...r, y: r.y + r.h - 4 }); G.put(r.x, r.y + r.h - 3, `~/code/${t[0]}${t[1] === 'main' ? '' : `/.claude/worktrees/${t[1]}`}`, 'text', { w: r.w }); G.put(r.x, r.y + r.h - 2, `against main${t[3] ? ' · ' + fill(T.used, { who: t[3] }) : ''}`, 'dim', { w: r.w }); G.put(r.x, r.y + r.h - 1, ...why(t));
   }
@@ -195,19 +196,19 @@ const Screen = (() => {
     if (w === 'diff') return diff(); if (w === 'view') return view(); const a = E.me;
     if (w === 'merge') { const k = E.work[a.id], M1 = W.merge; return small(fill(M1.title, { branch: a.branch, name: name(a) }), [[fill(M1.how, { tip: k.tip, level: k.risk }), 'text'], ...(k.review === 'done' ? [[fill(M1.found, { n: 1 }), 'yellow']] : []), ['', 'text'], [M1.keep, 'dim']], `${M1.yes}   ${M1.no}`); }
     if (w === 'merged') return small(W.merge.doneTitle, [[fill(W.merge.done, { name: name(a) }), 'green', { b: 1 }], [W.merge.keep, 'dim']], W.merge.ok, 60);
-    if (w === 'write') { const F = E.field, fix = F?.kind === 'fix'; return small(fill(fix ? W.write.fix : W.write.title, { name: name(a) }), [...(fix ? [[W.write.fixWhat, 'dim'], ['', 'text']] : []), [(F?.text ?? '') + '▏', 'text', { g: 'low' }]], W.write.keys); }
+    if (w === 'write') { const F = E.field, fix = F?.kind === 'fix'; return small(fill(fix ? W.write.fix : W.write.title, { name: name(a) }), [...(fix ? [[W.write.fixWhat, 'dim'], ['', 'text']] : []), [(F?.text ?? '') + '▏', 'text', { g: 'low' }]], fix ? W.write.fixKeys : W.write.keys); }
     if (w === 'keys') { const tiny = G.w < 60, rows = W.keys.rows.flatMap(([k, s, off]) => typeof s !== 'string' ? [[k, s ? 'dim' : 'mauve', { b: 1 }]] : [[tiny ? `${k}  ${s}` : `  ${k.padEnd(13)}${s}`, off ? 'dim' : 'text']]); return small(W.keys.title, rows, W.keys.close, 74); }
     if (w === 'menu') { const box = small(W.menu.title, W.menu.rows.map(([k, l, s, off]) => [G.w < 60 ? `${k} ${l}` : `${k} ${l.padEnd(14)}  ${s}`, off ? 'dim' : 'text']), W.keys.close, 64); W.menu.rows.forEach(([k, , , off], i) => { G.put(box.x + 3, box.y + 2 + i, k, 'lavender', { b: 1 }); if (!off) G.hit(box.x, box.y + 2 + i, box.w, 1, { key: k }); }); }
   }
 
   function footer() {
-    const y = G.h - 1, F = W.foot, w = E.win, X = E.items().length; const mode = w === 'merged' ? 'merge' : w === 'view' && E.field ? 'insert' : w ?? (E.shape === 'list' ? 'list' : 'tree'); G.clear(0, y, G.w, 1);
+    const y = G.h - 1, F = W.foot, w = E.win, X = E.items().length; const isResult = w === 'work' && !E.work[E.selected].files; const mode = w === 'merged' ? 'merge' : isResult ? 'result' : w === 'view' && E.field ? 'insert' : w ?? (E.shape === 'list' ? 'list' : 'tree'); G.clear(0, y, G.w, 1);
     let x = G.put(0, y, F.modes[mode], 'base', { b: 1, g: { tree: 'yellow', list: 'lavender', insert: 'green', merge: 'red' }[mode] ?? 'mauve' }) + 2; const room = G.w - x - 1;
     if (E.said) { wrap(E.said.text, room).slice(0, 1).forEach(s => G.put(x, y, len(E.said.text) > room ? fit(E.said.text, room) : s, 'peach', { b: 1 })); return; }
     const sep = () => { G.put(x + 1, y, '│', 'faint'); x += 3; }, group = s => { const n = len(s); if (x + n > G.w - 1) return; x = G.keys(x, y, s, G.w - x - 1, 1, { gap: 2 }) + 1; };
     if (!w || E.drawer === w) { const short = G.w < 100; if (w) group(F.back.slice(0, short ? 8 : 99)); else if (!short) group(`${F.open}  ${E.shape === 'list' ? F.toTree : F.toList}`); if (!(w && short)) { if (x > 14) sep(); for (const [k, s] of [['messages', F.messages], ['journal', F.journal], ['worktrees', F.worktrees]]) if (k !== w) { group(s); if (k === 'messages' && X && x + 3 < G.w) x = G.put(x, y, String(X), 'red', { b: 1 }) + 1; x++; } } if (G.w >= 70) { x--; sep(); group(w ? F.keys : `${F.menu}  ${F.keys}  ${F.leave}`); } return; }
     if (w === 'view') { group(E.field ? fill(F.insert, { name: name(E.me) }) : fill(F.view, { name: name(E.me) })); const s = E.field ? F.insertBack : F.viewBack; if (x + len(s) + 3 < G.w) G.keys(G.w - len(s) - 1, y, s, 30, 1); return; }
-    group({ work: `${F.review}  ${F.keys}`, merge: F.confirm, diff: F.diff }[w] ?? F.close);
+    group({ work: isResult ? F.result : F.review, write: E.field?.kind === 'fix' ? F.fix : F.write, merge: F.confirm, diff: F.diff }[w] ?? F.close);
   }
 
   function draw(engine, w, h, look) {

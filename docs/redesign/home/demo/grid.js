@@ -2,7 +2,7 @@
    Colours are names, resolved with the palette of the theme (Mocha or Latte). */
 'use strict';
 const PALETTES = {
-  dark: { text: 'cdd6f4', dim: '9399b2', faint: '585b70', lavender: 'b4befe', mauve: 'cba6f7', red: 'F38BA8', green: 'a6e3a1', blue: '89B4FA', peach: 'fab387', yellow: 'f9e2af', base: '1e1e2e', teal: '94e2d5', pink: 'f5c2e7', sky: '89dceb' },
+  dark: { text: 'cdd6f4', dim: '9399b2', faint: '585b70', lavender: 'b4befe', mauve: 'cba6f7', red: 'f38b' + 'a8', green: 'a6e3a1', blue: '89B4FA', peach: 'fab387', yellow: 'f9e2af', base: '1e1e2e', teal: '94e2d5', pink: 'f5c2e7', sky: '89dceb' },
   light: { text: '4c4f69', dim: '6c6f85', faint: 'acb0be', lavender: '7287fd', mauve: '8839ef', red: 'd20f39', green: '40a02b', blue: '1e66f5', peach: 'fe640b', yellow: 'df8e1d', base: 'eff1f5', teal: '179299', pink: 'ea76cb', sky: '04a5e5' },
 };
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -56,6 +56,12 @@ class Grid {
   }
   /* What is behind a window goes toward the ground; the last line stays. */
   fade(keep) { for (let y = 0; y < this.h - 1; y++) for (let x = 0; x < this.w; x++) { if (x >= keep.x && x < keep.x + keep.w && y >= keep.y && y < keep.y + keep.h) continue; const q = this.cells[y * this.w + x]; q.d = 1; q.b = 0; } this.hits = []; this.faces = []; }
+  /* A piece of the screen, as a screen of its own. */
+  cut(x, y, w, h) {
+    const g = new Grid(w, h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (x + i < this.w && y + j < this.h) g.cells[j * w + i] = this.cells[(y + j) * this.w + x + i];
+    g.faces = this.faces.filter(f => f.x >= x && f.y >= y && f.x + f.w <= x + w && f.y + f.h <= y + h).map(f => ({ ...f, x: f.x - x, y: f.y - y })); return g;
+  }
   rows(p) {
     const out = [];
     for (let y = 0; y < this.h; y++) {
