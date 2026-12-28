@@ -209,6 +209,39 @@ impl About {
     }
 }
 
+/// What the agents of a work do since git was read ([`Agents::stand_now`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Stand {
+    /// Nothing: what git said is all there is.
+    Rests,
+    /// Something, or one asks something: the next reading says what there is.
+    Moved,
+    /// The one of this name works.
+    Works(String),
+    /// Nobody knows, and why.
+    Unlisted(String),
+}
+
+/// What `card` does, when it `moved` since git was read, or not, and `did` this by its
+/// hooks. They say a prompt before Claude Code lists the agent as working.
+fn since(card: &AgentCard, moved: bool, did: volee_core::finished::Activity) -> Stand {
+    let goes_on = moved && did.last_activity_at.is_some() && !did.stopped_last();
+    let waits = matches!(card.state, AgentState::NeedsInput { .. });
+    if card.alive && !waits && (busy(&card.state) || goes_on) {
+        return Stand::Works(called(card));
+    }
+    if moved || card.alive && waits {
+        return Stand::Moved;
+    }
+    Stand::Rests
+}
+
+/// The name of an agent, or the start of its id.
+pub(crate) fn called(card: &AgentCard) -> String {
+    let short = || card.session_id.chars().take(8).collect();
+    card.name.clone().unwrap_or_else(short)
+}
+
 /// What is known of the agents now ([`Agents::now`]).
 pub(crate) struct Now {
     /// The last reading, with the states of the newest listing.
@@ -431,25 +464,49 @@ impl Agents {
         self.published().map_or(0, |last| last.since)
     }
 
-    /// Whether the work git was read for may not be all there is: one of `sessions`, or
-    /// any session in the same worktree as one of `folders` (one goes on under another
-    /// id after `/clear`), works, waits for an answer, or moved since git was read. In
-    /// doubt, yes: the next reading says what there is. Blocks.
-    pub(crate) fn may_work(&self, sessions: &[String], folders: &[PathBuf]) -> bool {
-        let Some(now) = self.known().filter(|now| now.view.error.is_none()) else {
-            return true;
+    /// Whether the work git was read for may not be all there is, by a listing made now
+    /// and the hooks: see [`Self::stand`]. Blocks.
+    pub(crate) fn stand_now(
+        &self,
+        handle: &tokio::runtime::Handle,
+        sessions: &[String],
+        folders: &[PathBuf],
+    ) -> Stand {
+        handle.block_on(self.list_after(Instant::now()));
+        self.stand(sessions, folders)
+    }
+
+    /// The same, by the last listing: what one of `sessions`, or any session in the same
+    /// worktree as one of `folders` (one goes on under another id after `/clear`), does
+    /// since git was read. Blocks.
+    fn stand(&self, sessions: &[String], folders: &[PathBuf]) -> Stand {
+        let Some(now) = self.known() else {
+            return Stand::Unlisted("no session was listed yet".to_owned());
         };
+        if let Some(why) = now.view.error {
+            return Stand::Unlisted(why);
+        }
         // By the real path: a seat may be reached through a link.
         let tree = |at: &Path| git_root(at).map(|root| root.canonicalize().unwrap_or(root));
         let trees: HashSet<_> = folders.iter().filter_map(|at| tree(at)).collect();
         let unseen = self.unseen();
-        let mut moves = now.view.agents.iter().chain(&unseen).filter(|card| {
-            now.unread.contains(&card.session_id) || card.alive && busy(&card.state)
-        });
-        moves.any(|card| {
-            sessions.contains(&card.session_id)
-                || tree(&card.cwd).is_some_and(|at| trees.contains(&at))
-        })
+        let mut stands = Stand::Rests;
+        for card in now.view.agents.iter().chain(&unseen) {
+            let its = sessions.contains(&card.session_id)
+                || tree(&card.cwd).is_some_and(|at| trees.contains(&at));
+            if !its {
+                continue;
+            }
+            let digest = self.sources.digest(&card.session_id);
+            let did = digest.map_or(card.hooks.activity, |digest| digest.activity);
+            let moved = now.unread.contains(&card.session_id) || did != card.hooks.activity;
+            match since(card, moved, did) {
+                Stand::Rests => {}
+                Stand::Moved => stands = Stand::Moved,
+                works => return works,
+            }
+        }
+        stands
     }
 
     /// The state of a living session, listed at most `max_age` ago. Never waits for

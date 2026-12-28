@@ -250,12 +250,21 @@ fn put(session: &ListedSession, card: &mut AgentCard, sources: &Sources) {
 
 #[cfg(test)]
 mod tests {
+    use volee_core::finished::Activity;
     use volee_core::harness::{HarnessKind, SessionKey};
     use volee_proto::methods::{GitFacts, RepoFacts};
 
-    use super::super::AgentsView;
     use super::super::tests::no_sources;
+    use super::super::{AgentsView, Stand, since};
     use super::*;
+
+    fn card(id: &str) -> AgentCard {
+        let mut whole = whole(&[session(id, AgentState::Idle)]);
+        AgentCard {
+            name: Some(id.to_owned()),
+            ..whole.view.agents.remove(0)
+        }
+    }
 
     fn session(id: &str, state: AgentState) -> ListedSession {
         ListedSession {
@@ -690,7 +699,7 @@ mod tests {
 
     /// Work is merged by itself only when nobody who did it may be at it again.
     #[test]
-    fn who_may_work_is_asked_of_the_whole_crew_and_of_whoever_is_in_its_folders() {
+    fn who_works_is_asked_of_the_whole_crew_and_of_whoever_is_in_its_folders() {
         let dir = tempfile::tempdir().unwrap();
         let (hers, other) = (dir.path().join("hers"), dir.path().join("other"));
         for tree in [&hers, &other] {
@@ -709,10 +718,14 @@ mod tests {
                 &mut agents.newest(),
                 &[session("lead", AgentState::Idle), at_work],
             );
-            agents.may_work(
-                &["lead".to_owned(), "worker".to_owned()],
-                std::slice::from_ref(&hers),
-            )
+            let its = ["lead".to_owned(), "worker".to_owned()];
+            match agents.stand(&its, std::slice::from_ref(&hers)) {
+                Stand::Works(name) => name == super::super::called(&card(works)),
+                other => {
+                    assert_eq!(other, Stand::Rests);
+                    false
+                }
+            }
         };
         assert!(may("worker", &other), "one of the crew");
         assert!(may("came-by-clear", &hers), "another life of one");
@@ -734,11 +747,36 @@ mod tests {
         ]);
         let its = ["lead".to_owned(), "worker".to_owned()];
         *agents.published.lock().unwrap() = Some(read.clone());
-        assert!(agents.may_work(&its, &[]), "moved since");
+        assert_eq!(agents.stand(&its, &[]), Stand::Moved, "moved since");
         read.count = agents.newest().count;
         *agents.published.lock().unwrap() = Some(read);
-        assert!(!agents.may_work(&its, &[]), "read since");
+        assert_eq!(agents.stand(&its, &[]), Stand::Rests, "read since");
         agents.newest().fail("no answer");
-        assert!(agents.may_work(&[], &[]), "nobody knows");
+        let nobody_knows = Stand::Unlisted("no answer".to_owned());
+        assert_eq!(agents.stand(&[], &[]), nobody_knows);
+    }
+
+    /// A prompt is known by its hook before Claude Code lists the agent as working.
+    #[test]
+    fn what_an_agent_does_since_git_was_read_is_in_its_state_and_its_hooks() {
+        let did = |activity, stop| Activity {
+            last_activity_at: activity,
+            last_stop_at: stop,
+        };
+        let is = |state: AgentState, moved, did| {
+            let card = AgentCard { state, ..card("a") };
+            since(&card, moved, did)
+        };
+        let works = || Stand::Works("a".to_owned());
+        let rested = did(Some(1), Some(2));
+        assert_eq!(is(AgentState::Idle, false, rested), Stand::Rests);
+        assert_eq!(is(AgentState::Working, false, rested), works());
+        assert_eq!(is(AgentState::Idle, true, did(Some(3), Some(2))), works());
+        assert_eq!(
+            is(AgentState::Idle, true, did(Some(3), Some(4))),
+            Stand::Moved
+        );
+        // No hook ever came of it: nothing says that it works.
+        assert_eq!(is(AgentState::Idle, true, did(None, None)), Stand::Moved);
     }
 }

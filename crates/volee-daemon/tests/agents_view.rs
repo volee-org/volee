@@ -6,6 +6,7 @@
 
 mod common;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,6 +42,12 @@ struct CountingGit {
 }
 
 impl Git for CountingGit {
+    fn uncommitted(&self, worktree: &Path) -> Result<BTreeSet<String>, GitError> {
+        self.inner.uncommitted(worktree)
+    }
+    fn undelivered(&self, worktree: &Path, branch: &str) -> Result<BTreeSet<String>, GitError> {
+        self.inner.undelivered(worktree, branch)
+    }
     fn repo_info(&self, dir: &Path) -> Result<Option<RepoInfo>, GitError> {
         self.inner.repo_info(dir)
     }

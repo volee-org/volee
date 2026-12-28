@@ -33,6 +33,16 @@ fn by(entry: &JournalLine) -> &'static str {
     }
 }
 
+/// What was done, in a word. A merge volee holds has a kind for each reason (ADR 0075).
+fn what(entry: &JournalLine) -> &str {
+    if is_held(entry) { "held" } else { &entry.kind }
+}
+
+/// A merge the rules allow that did not go yet: nothing was tried, so nothing failed.
+fn is_held(entry: &JournalLine) -> bool {
+    entry.kind.starts_with(volee_proto::reread::HELD)
+}
+
 fn repo(entry: &JournalLine) -> &str {
     entry.repo.rsplit('/').next().unwrap_or_default()
 }
@@ -40,7 +50,7 @@ fn repo(entry: &JournalLine) -> &str {
 /// Who, what, where and when, on one line.
 fn facts(entry: &JournalLine, now: i64) -> String {
     let when = format!("{} ago", age(now - entry.at));
-    let facts = [by(entry), &entry.kind, repo(entry), &entry.branch, &when];
+    let facts = [by(entry), what(entry), repo(entry), &entry.branch, &when];
     let facts = facts.into_iter().filter(|fact| !fact.is_empty());
     honest(&facts.collect::<Vec<_>>().join(" · "))
 }
@@ -52,7 +62,11 @@ impl App {
         let entries = self.act.journal.iter();
         entries
             .filter(|entry| {
-                let failed = if entry.ok { "" } else { "failed" };
+                let failed = if entry.ok || is_held(entry) {
+                    ""
+                } else {
+                    "failed"
+                };
                 let texts = [
                     by(entry),
                     &entry.kind,
@@ -89,11 +103,15 @@ pub(super) fn view(app: &mut App, buffer: &mut Buffer, room: Rect) {
         .iter()
         .enumerate()
         .map(|(row, entry)| {
-            let mark = if entry.ok { "✓" } else { "✗" };
+            let mark = match (entry.ok, is_held(entry)) {
+                (true, _) => "✓",
+                (false, true) => "·",
+                (false, false) => "✗",
+            };
             let mut line = format!(
                 "{mark} {} {} ",
                 column(&age(now - entry.at), 7),
-                column(&entry.kind, 8)
+                column(what(entry), 8)
             );
             if room.width >= WIDE {
                 let _ = write!(
@@ -106,7 +124,11 @@ pub(super) fn view(app: &mut App, buffer: &mut Buffer, room: Rect) {
             let branch = if room.width >= WIDE { 26 } else { 18 };
             let _ = write!(line, "{} ", column(&honest(&entry.branch), branch));
             line += &honest(&entry.message).replace('\n', " ");
-            let color = if entry.ok { theme::TEXT } else { theme::RED };
+            let color = if entry.ok || is_held(entry) {
+                theme::TEXT
+            } else {
+                theme::RED
+            };
             ((line, fg(color)), Some(row))
         })
         .collect();
@@ -135,12 +157,12 @@ pub(super) fn entry(app: &mut App, buffer: &mut Buffer, area: Rect, id: i64) {
     let width = text_width(area);
     let mut lines: Vec<Line> = Vec::new();
     wrapped(&mut lines, &facts(entry, app.now), width, fg(theme::DIM));
-    if !entry.ok {
+    if !entry.ok && !is_held(entry) {
         wrapped(&mut lines, "It did not work.", width, fg(theme::RED));
     }
     blank(&mut lines);
     wrapped(&mut lines, &entry.message, width, fg(theme::TEXT));
-    let title = format!("{} {}", entry.kind, honest(&entry.branch));
+    let title = format!("{} {}", what(entry), honest(&entry.branch));
     let footer = ["↑↓ scroll   esc back to the list"];
     let from = usize::from(app.act.scroll);
     let (_, from) = framed(buffer, area, title.trim_end(), &lines, &footer, from);

@@ -2906,6 +2906,9 @@ async fn no_rule_merges_what_nobody_said_is_done() {
     };
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(!merged().await, "{:?}", journal(&crew.daemon).await);
+    // A worker rests and delivered everything, but for a file it wrote since.
+    let stray = crew.second.join("notes.txt");
+    std::fs::write(&stray, "to sort\n").unwrap();
     for id in [1, 2] {
         let params = DoneParams {
             result: "it works".to_owned(),
@@ -2918,6 +2921,20 @@ async fn no_rule_merges_what_nobody_said_is_done() {
         let said = crew.client.call::<MissionDone>(params).await.unwrap();
         assert!(said.ok, "{said:?}");
     }
+    let mut held = None;
+    for _ in 0..TRIES {
+        let entries = journal(&crew.daemon).await;
+        held = entries.into_iter().find(|e| e.kind == "held-files");
+        if held.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let held = held.expect("the Journal says why").message;
+    let whose = "1 file is not committed in the worktree of two.";
+    assert!(held.contains(whose), "{held}");
+    assert!(!merged().await, "{:?}", journal(&crew.daemon).await);
+    std::fs::remove_file(stray).unwrap();
     for _ in 0..TRIES {
         if merged().await {
             return;

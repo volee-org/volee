@@ -131,7 +131,9 @@ In a listed repository, when `auto_merge` allows a change (low risk, trust
 rules respected), the daemon merges it **by itself once the agent finished**,
 once per branch tip, and the [journal](../guide/interface.md) says it was a rule and gives
 the reason you returned. To turn it off for one repository, take it out of the
-list; there is no switch in the interface. A base branch that volee only
+list; there is no switch in the interface. A file that is neither committed nor ignored holds
+it, as does an agent of that work at work
+([ADR 0075](../adr/0075-an-act-reads-again-before-it-acts.md)). A base branch that volee only
 [guessed](../guide/configuration.md#the-base-branch) is never merged into by
 itself.
 

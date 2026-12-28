@@ -23,8 +23,8 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Fix, FixParams, ListWorktrees, Merge, MergeParams, SetAside, TidyWorktree, WorktreesList,
-    WorktreesSetAside, WorktreesTidy,
+    AgentRef, Fix, FixParams, JournalLine, JournalList, JournalParams, ListWorktrees, Merge,
+    MergeParams, SetAside, TidyWorktree, WorkGet, WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
@@ -61,7 +61,9 @@ fn start() -> World {
 
 /// One agent at work in a worktree with a commit to read, seen by the daemon, which
 /// waits for git for `patience` before it refuses an act, and stops a git command after
-/// `stopped`. In a folder with a file `<folder>.hold` beside it, git hangs. git does not answer from the start when it is `held`.
+/// `stopped`. In a folder with a file `<folder>.hold` beside it, git hangs, and with
+/// `<folder>.broken` it fails to say what is not committed. git does not answer from the
+/// start when it is `held`.
 fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
     start_ruled(patience, stopped, held, None)
 }
@@ -84,6 +86,8 @@ fn start_ruled(patience: Duration, stopped: Duration, mute: bool, rules: Option<
     let program = root.join("held-git");
     let script = format!(
         "#!/bin/sh\nwhile [ -e '{}' ] || [ -e \"$2.hold\" ]; do sleep 0.02; done\n\
+         case \" $* \" in *' ls-files --others '*) \
+         [ -e \"$2.broken\" ] && echo 'fatal: it broke' >&2 && exit 128;; esac\n\
          exec git \"$@\"\n",
         hold.display()
     );
@@ -740,6 +744,113 @@ async fn a_start_shows_who_is_there_before_git_answers() {
     assert_eq!(one(&shown).branch.as_deref(), Some("feat/invoices"));
 }
 
+const ANY: &str = "return { auto_merge_repos = { '{REPO}' }, \
+                   auto_merge = function() return true, 'any' end }";
+
+/// What the Journal has once it has something.
+async fn journal(client: &Client) -> Vec<JournalLine> {
+    for _ in 0..TRIES {
+        let params = JournalParams {
+            before: None,
+            limit: 50,
+        };
+        let said = client.call::<JournalList>(params).await.unwrap().entries;
+        if !said.is_empty() {
+            return said;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the Journal says nothing");
+}
+
+async fn left_open(client: &Client) -> Vec<String> {
+    let agent = AgentRef {
+        session_id: ID.to_owned(),
+    };
+    client.call::<WorkGet>(agent).await.unwrap().open_points
+}
+
+impl World {
+    async fn lands(&self) {
+        for _ in 0..TRIES {
+            if self.has_landed() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never merged");
+    }
+
+    /// The work is finished, and what the rules allow is held: what the Journal says, and
+    /// the first line of what the screen of the work shows as left open. Still so, once
+    /// it was looked at again.
+    async fn is_held(&self) -> (String, String) {
+        let (client, mut updates) = self.interface().await;
+        self.stops(AFTER + 100, "Done.");
+        until(&mut updates, |agent| agent.finished).await;
+        journal(&client).await;
+        tokio::time::sleep(Duration::from_secs(6)).await;
+        let said = journal(&client).await;
+        assert_eq!(said.len(), 1, "once for a tip and a reason: {said:?}");
+        assert!(!said[0].ok && said[0].automatic && !self.has_landed());
+        let shown = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        assert!(one(&shown).finished, "it is still there to be read");
+        let open = left_open(&client).await.remove(0);
+        (said[0].message.clone(), open)
+    }
+}
+
+/// A file nobody committed is not in what is merged: volee does not merge by itself
+/// before somebody says what becomes of it.
+#[tokio::test]
+async fn the_rules_wait_for_what_is_not_committed() {
+    let world = start_ruled(LONG, LONG, false, Some(ANY));
+    let stray = world.worktree.join("notes \u{1b}[31mred.txt");
+    std::fs::write(&stray, "to sort\n").unwrap();
+    let (said, open) = world.is_held().await;
+    let files = "1 file is not committed in the worktree of billing.";
+    let nothing = "Not merged automatically, nothing changed";
+    assert!(said.starts_with(&format!("{nothing}: {files}")), "{said}");
+    assert!(!said.contains("notes"), "the repository chose that name");
+    assert_eq!(open, format!("Not merged automatically: {files}"));
+    std::fs::remove_file(stray).unwrap();
+    // On the same tip: being held was no attempt.
+    world.lands().await;
+    let client = common::client(&world.socket).await;
+    let open = left_open(&client).await;
+    assert!(!open.iter().any(|point| point.contains("automatically")));
+}
+
+#[tokio::test]
+async fn an_ignored_file_holds_no_merge() {
+    let world = start_ruled(LONG, LONG, false, Some(ANY));
+    std::fs::write(world.repo.join(".git/info/exclude"), "*.log\n").unwrap();
+    std::fs::write(world.worktree.join("build.log"), "built\n").unwrap();
+    let (client, _updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    world.lands().await;
+    let kinds: Vec<_> = journal(&client).await.into_iter().map(|e| e.kind).collect();
+    assert_eq!(kinds, ["merge"]);
+}
+
+#[tokio::test]
+async fn the_rules_merge_nothing_that_cannot_be_read_again() {
+    let world = start_ruled(LONG, LONG, false, Some(ANY));
+    let broken = world.worktree.with_extension("broken");
+    std::fs::write(&broken, "").unwrap();
+    let (said, open) = world.is_held().await;
+    assert!(
+        said.contains("the work of billing could not be read again (") && said.contains("it broke"),
+        "{said}"
+    );
+    assert!(
+        open.contains("this work could not be read again ("),
+        "{open}"
+    );
+    std::fs::remove_file(broken).unwrap();
+    world.lands().await;
+}
+
 /// The rules merge by themselves, with nobody to see that the work goes on.
 #[tokio::test]
 async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
@@ -751,7 +862,7 @@ async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
         let sessions = vec![world.session(ID, mine), world.session(OTHER, other)];
         world.harness.set(sessions);
     };
-    let (_client, mut updates) = world.interface().await;
+    let (client, mut updates) = world.interface().await;
     both(AgentState::Working, AgentState::Working);
     let joined = async { while read(updates.recv().await.unwrap()).agents.len() < 2 {} };
     let joined = tokio::time::timeout(Duration::from_secs(60), joined).await;
@@ -761,6 +872,13 @@ async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
     until(&mut updates, |agent| agent.finished).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(!world.has_landed(), "the other one still works there");
+    let said = journal(&client).await;
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0]
+            .message
+            .contains(": billing is working. volee looks again")
+    );
 
     // A merge that failed is not tried again: none was.
     both(AgentState::Idle, AgentState::Idle);

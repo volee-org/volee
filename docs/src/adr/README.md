@@ -79,6 +79,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
 | [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
 | [0074](0074-what-a-command-writes-is-shown.md) | What a command writes is shown, live |
+| [0075](0075-an-act-reads-again-before-it-acts.md) | An act reads again before it acts |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

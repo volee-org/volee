@@ -147,7 +147,10 @@ show afterwards is reported as failed.
 **Automatic merge** happens only when your [rules](../reference/rules.md) say
 so for a low risk change, in a repository you listed in `auto_merge_repos`, and never
 while something asked of its mission has no result (`volee done`). The Journal says it was
-a rule.
+a rule. Right before it goes, volee reads the work again: it holds the merge while an agent of
+that work is working, while a file is neither committed nor ignored in its worktree, or when
+git does not answer. The Journal and the screen of the work say why, and volee looks again every
+five seconds.
 
 ## Asking for a fix
 

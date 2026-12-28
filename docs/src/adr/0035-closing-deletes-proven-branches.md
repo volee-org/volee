@@ -5,7 +5,8 @@
   [0028](0028-closing-a-mission-tidies.md) that says branches always stay,
   and its section on programs that seem left ("said, never stopped").
   Completed on 24 December 2026 for worktrees without a record (see
-  "Without a record, the person says it").
+  "Without a record, the person says it"). What a close reads first is in
+  [0075](0075-an-act-reads-again-before-it-acts.md).
 - Date: 2026-12-24
 
 ## Context

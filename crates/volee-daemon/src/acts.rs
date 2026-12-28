@@ -534,7 +534,15 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
     let held = services.actions.as_ref().zip(target.as_ref());
     let held = held.is_some_and(|(actions, target)| actions.held(target).is_some());
     let projects = services.projects.as_deref();
-    let work = crate::work::build(agent, &crew, projects, tip.as_deref());
+    let mut work = crate::work::build(agent, &crew, projects, tip.as_deref());
+    // While it is there to be read: the reason is of now, not of the Journal.
+    if agent.finished_work
+        && agent.git_error.is_none()
+        && let Some((actions, tip)) = services.actions.as_ref().zip(tip.as_deref())
+        && let Some(why) = actions.why_not_merged(&agent.session_id, tip)
+    {
+        work.open_points.splice(0..0, why.left_open());
+    }
     let risk = services
         .assessments
         .as_ref()
