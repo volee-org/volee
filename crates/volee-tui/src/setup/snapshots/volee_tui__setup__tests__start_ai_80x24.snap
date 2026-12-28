@@ -7,6 +7,7 @@ expression: shown
   ┏━ choose your AI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ✓ config.lua written                                                    ┃
   ┃  ✓ volee is connected                                                    ┃
+  ┃  ✓ automatic review: off                                                 ┃
   ┃                                                                          ┃
   ┃  An AI can look at your disk with you and list your projects in volee.   ┃
   ┃  It asks when it is not sure, and proposes: nothing is written until     ┃
@@ -20,7 +21,6 @@ expression: shown
   ┃  ↵ opens a session here, in volee: it reads, it cannot edit files,       ┃
   ┃  and volee follows it here. It uses your account's quota.                ┃
   ┃  m  no AI: tick the projects yourself                                    ┃
-  ┃                                                                          ┃
   ┃                                                                          ┃
   ┃                                                                          ┃
   ┃  ↑↓ choose   ↵ open its session   m by hand   c check again   esc skip   ┃

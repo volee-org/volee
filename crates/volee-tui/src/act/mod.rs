@@ -54,6 +54,9 @@ fn is_tree_key(c: char) -> bool {
 
 /// How often typing an answer asks for more time.
 pub(crate) const EXTEND_EVERY_MS: i64 = 30_000;
+/// What is said to one's own words about the settings of an agent.
+pub(crate) const ONLY_ITS_ANSWERS: &str =
+    "volee asks this one: choose an answer, it takes no text.";
 
 /// A request of the daemon, answered later by a [`Reply`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,6 +100,12 @@ pub enum Call {
     Disk,
     /// Removes these builds, one worktree after the other.
     Clean(volee_proto::disk::CleanParams),
+    /// The settings of an agent today.
+    Tuning(String),
+    /// Change them.
+    Tune(Box<volee_proto::tune::AskParams>),
+    /// Let go of the change that waits for it.
+    TuneCancel(String),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -117,6 +126,8 @@ pub enum Call {
     Restore(PathBuf),
     /// Change what a mission has to do.
     Act(Box<volee_proto::work::ActParams>),
+    /// Give a mission another name.
+    Rename(Box<volee_proto::work::RenameParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -148,8 +159,14 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// A setting was changed, or why it was not.
+    Setting(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
+    /// The settings of an agent, or why they are not read.
+    Tuning(String, Result<volee_proto::tune::Tuning, String>),
+    /// What came of a change of them, or of a cancel.
+    Tuned(String, Acted),
     /// Whether volee holds a message: the session, its key, the answer.
     Letter(String, String, Result<LetterSent, String>),
     /// A message was taken back, or not: the session, its words.
@@ -181,6 +198,11 @@ pub enum Reply {
     /// What came of a change to a mission.
     Changed(
         Box<volee_proto::work::ActParams>,
+        Box<volee_proto::work::Answer>,
+    ),
+    /// What came of another name for a mission, with that name.
+    Renamed(
+        Box<volee_proto::work::RenameParams>,
         Box<volee_proto::work::Answer>,
     ),
     /// A call failed.
@@ -998,7 +1020,7 @@ impl App {
             // One line per agent in the way: a window holds them all.
             Err((Some(mission), lines)) => {
                 self.overlay = Some(Overlay::Told(Report {
-                    title: format!("close mission {mission}"),
+                    title: format!("close mission {}", self.mission_called(&mission)),
                     lines,
                 }));
                 return None;
@@ -1058,7 +1080,8 @@ impl App {
             }
             Err(lines) => {
                 let text = std::mem::take(text);
-                let title = format!("close mission {mission}");
+                let called = volee_proto::mission::called(&self.snapshot.missions, mission);
+                let title = format!("close mission {called}");
                 if text.is_empty() {
                     self.act.mode = Mode::None;
                     self.hear(Report { title, lines });
@@ -1731,8 +1754,11 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Setting(said) => return self.setting_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
+            Reply::Tuning(session, read) => self.tuning_read(&session, read),
+            Reply::Tuned(session, said) => return self.tuned(&session, &said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
             Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {
@@ -1821,6 +1847,7 @@ impl App {
             }
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
+            Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.act.removing = None;

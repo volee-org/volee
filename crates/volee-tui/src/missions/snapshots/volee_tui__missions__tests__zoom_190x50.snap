@@ -49,6 +49,6 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-│                                │┃  ↵ view the agent   a add an action   w write to it   esc back                                                                                           ┃
+│                                │┃  ↵ view the agent   a add an action   w write to it   V prepare a version   esc back                                                                     ┃
 ╰ ↵ open  d diff  o detail ──────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

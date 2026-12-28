@@ -13,7 +13,8 @@
 
 use volee_core::state::{AgentState, InputRequest};
 
-use crate::ui::{DecisionKind, Place, Snapshot, UiAgent};
+use crate::tune::Change;
+use crate::ui::{DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 use crate::waits::{Unanswered, unanswered};
 
 /// The first line of every refusal, whoever is refused.
@@ -70,6 +71,50 @@ fn frozen_looking(agent: &UiAgent) -> bool {
     agent.place == Place::Mission && agent.stopped_last && !agent.runs_a_subagent()
 }
 
+impl MissionCard {
+    /// What people call it now.
+    #[must_use]
+    pub fn called(&self) -> &str {
+        self.shown.as_deref().unwrap_or(&self.name)
+    }
+}
+
+/// The mission whoever says `said` means (ADR 0068): an open one before a closed
+/// one, and in each, the name it was opened with, then the one it has now, then
+/// one it had in between. An agent goes on with the name it was told.
+#[must_use]
+pub fn meant<'a>(missions: &'a [MissionCard], said: &str) -> Option<&'a MissionCard> {
+    let ranks: [fn(&MissionCard, &str) -> bool; 3] = [
+        |card, said| card.name == said,
+        |card, said| card.shown.as_deref() == Some(said),
+        |card, said| card.before.iter().any(|name| name == said),
+    ];
+    [true, false].into_iter().find_map(|open| {
+        ranks.iter().find_map(|is| {
+            let mut cards = missions.iter();
+            cards.find(|card| card.closed_on.is_none() == open && is(card, said))
+        })
+    })
+}
+
+/// The name the mission meant by `said` was opened with, or `said` when no
+/// mission is called so.
+#[must_use]
+pub fn identity<'a>(missions: &'a [MissionCard], said: &'a str) -> &'a str {
+    meant(missions, said).map_or(said, |card| card.name.as_str())
+}
+
+/// What people call the mission opened as `name` now: the open one, when a closed
+/// one had that name before it.
+#[must_use]
+pub fn called<'a>(missions: &'a [MissionCard], name: &'a str) -> &'a str {
+    let named = || missions.iter().filter(|card| card.name == name);
+    let card = named()
+        .find(|card| card.closed_on.is_none())
+        .or_else(|| named().next());
+    card.map_or(name, MissionCard::called)
+}
+
 /// The name of an agent as people read it.
 #[must_use]
 pub fn display_name(agent: &UiAgent) -> String {
@@ -77,6 +122,30 @@ pub fn display_name(agent: &UiAgent) -> String {
         .name
         .clone()
         .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+}
+
+/// The agents `who` means: of that id or that name, else the ones whose session
+/// Claude Code calls so now, else the ones whose id starts so.
+#[must_use]
+pub fn agents_named<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
+    let all = |is: &dyn Fn(&UiAgent) -> bool| agents.iter().filter(|a| is(a)).collect::<Vec<_>>();
+    let tries: [&dyn Fn(&UiAgent) -> bool; 3] = [
+        &|a| a.session_id == who || a.name.as_deref() == Some(who),
+        &|a| a.session_name.as_deref() == Some(who),
+        &|a| !who.is_empty() && a.session_id.starts_with(who),
+    ];
+    let found = tries.into_iter().map(all).find(|found| !found.is_empty());
+    found.unwrap_or_default()
+}
+
+/// Several agents, to choose one: `cart (28ea197e), till (5b0c1d2e)`.
+#[must_use]
+pub fn each_named(agents: &[&UiAgent]) -> String {
+    let one = |agent: &&UiAgent| {
+        let short: String = agent.session_id.chars().take(8).collect();
+        format!("{} ({short})", display_name(agent))
+    };
+    agents.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// Whether closing `mission` takes up a close that left something: the
@@ -170,6 +239,10 @@ fn link_as(agent: &UiAgent, session: &str) -> Option<String> {
 /// Why `mission` cannot be closed yet, one line per agent in the way; empty
 /// when it can be. Finished work is not in the way: closing stops what
 /// finished, and keeps its worktree unless the work landed.
+///
+/// Each line names the agent, what it asks and where to answer. An agent repeats
+/// these lines as its own last words: none may read as if it waited itself for the
+/// person (ADR 0065), and a test of the daemon holds that.
 #[must_use]
 pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
     parts(snapshot, mission)
@@ -180,8 +253,14 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 && one.phase.needs_the_person()
             {
                 return Some(format!(
-                    "{name} did not start: its project is not prepared, and it waits for you. \
-                     To give it up: volee prepare give-up {name}."
+                    "{name} did not start: its project is not prepared. Choose what to do in \
+                     For you, or give it up: volee prepare give-up {name}."
+                ));
+            }
+            if agent.change.as_ref().is_some_and(Change::is_lost) {
+                return Some(format!(
+                    "{name} was stopped for a change of its settings, and was not seen since. \
+                     If it is gone, say so: volee tune {name} --cancel."
                 ));
             }
             // Taken for ended, it would run on in no mission.
@@ -201,12 +280,12 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                     return Some(over("asked you a question"));
                 }
                 Standing::Said if !agent.alive => {
-                    return Some(over("said that it waits for you"));
+                    return Some(over("asked something of you"));
                 }
-                Standing::Permission => "waits for your permission",
-                Standing::Question => "asks you a question",
-                Standing::Waiting => "waits for you in its terminal",
-                Standing::Said => "says that it waits for you: answer it first",
+                Standing::Permission => "asks a permission: accept or refuse it in For you",
+                Standing::Question => "asks you a question: answer it in For you",
+                Standing::Waiting => "has a dialog open: go to its terminal to answer it",
+                Standing::Said => "asks something of you: answer it in For you",
                 Standing::Failed => "stopped on an error",
                 Standing::Working => "is working",
                 Standing::Frozen => return None,
@@ -284,6 +363,67 @@ mod tests {
             agents,
             ..Snapshot::default()
         }
+    }
+
+    #[test]
+    fn an_agent_answers_to_its_name_then_to_the_one_of_its_session() {
+        let renamed = |session: &str, name: &str, now: &str| UiAgent {
+            session_name: Some(now.to_owned()),
+            ..agent(session, name)
+        };
+        let agents = [
+            renamed("aaaaaaaa-1", "cart", "river"),
+            renamed("bbbbbbbb-1", "till", "both"),
+            renamed("cccccccc-1", "docs", "both"),
+            agent("dddddddd-1", "river"),
+        ];
+        let found = |who: &str| -> Vec<&str> {
+            let found = agents_named(&agents, who).into_iter();
+            found.map(|a| a.session_id.as_str()).collect()
+        };
+        assert_eq!(found("cart"), ["aaaaaaaa-1"]);
+        assert_eq!(
+            found("river"),
+            ["dddddddd-1"],
+            "a name of its own goes first"
+        );
+        assert_eq!(found("bbbb"), ["bbbbbbbb-1"]);
+        assert_eq!(found(""), Vec::<&str>::new());
+        assert_eq!(
+            each_named(&agents_named(&agents, "both")),
+            "till (bbbbbbbb), docs (cccccccc)"
+        );
+    }
+
+    #[test]
+    fn a_mission_answers_to_every_name_it_had() {
+        let card = |name: &str, shown: Option<&str>, before: &[&str], closed: bool| MissionCard {
+            name: name.to_owned(),
+            shown: shown.map(str::to_owned),
+            before: before.iter().map(|&name| name.to_owned()).collect(),
+            closed_on: closed.then(|| "2026-12-27".to_owned()),
+            ..MissionCard::default()
+        };
+        let missions = [
+            card("cart", Some("basket"), &[], true),
+            card("proto", Some("volee-0.28"), &["draft"], false),
+            card("cart", None, &[], false),
+        ];
+        for (said, name) in [
+            ("proto", "proto"),
+            ("volee-0.28", "proto"),
+            ("draft", "proto"),
+            ("cart", "cart"),
+            ("nobody", "nobody"),
+        ] {
+            assert_eq!(identity(&missions, said), name, "{said}");
+        }
+        // Of two that were opened with one name, the open one is meant by it.
+        assert!(meant(&missions, "cart").unwrap().closed_on.is_none());
+        assert!(meant(&missions, "basket").unwrap().closed_on.is_some());
+        assert_eq!(called(&missions, "proto"), "volee-0.28");
+        assert_eq!(called(&missions, "cart"), "cart");
+        assert_eq!(called(&missions, "gone"), "gone");
     }
 
     #[test]
@@ -380,7 +520,10 @@ mod tests {
             expires_at: 0,
             asked_by: None,
         });
-        assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+        assert_eq!(
+            holds_open(&snap, "m"),
+            ["w asks you a question: answer it in For you."]
+        );
     }
 
     #[test]
@@ -451,7 +594,10 @@ mod tests {
         assert_eq!(holds_open(&snap, "m"), [ended]);
         // Started again, it is there to be answered.
         snap.agents[0].alive = true;
-        assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+        assert_eq!(
+            holds_open(&snap, "m"),
+            ["w asks you a question: answer it in For you."]
+        );
     }
 
     #[test]
@@ -466,7 +612,7 @@ mod tests {
             });
             holds_open(&snapshot(vec![one]), "m")
         };
-        let said = "w says that it waits for you: answer it first.";
+        let said = "w asks something of you: answer it in For you.";
         assert_eq!(waits(true, true), [said]);
         let ended = &waits(true, false)[0];
         assert!(ended.contains("set it aside there with `x`"), "{ended}");
@@ -538,5 +684,27 @@ mod tests {
         let snap = snapshot(vec![coordinator(true), worker]);
         assert_eq!(holds_open(&snap, "m"), ["worker is working."]);
         assert_eq!(refusal(&snap, "m", true).unwrap()[1], "worker is working.");
+    }
+
+    #[test]
+    fn an_agent_lost_in_a_change_holds_the_mission_and_says_the_way_out() {
+        let mut lost = agent("a", "api");
+        lost.state = Some(AgentState::Launching);
+        lost.change = Some(Change {
+            wanted: crate::tune::Wanted::default(),
+            by: None,
+            asked_at: 0,
+            since: 0,
+            progress: crate::tune::Progress::Stopped,
+            doubt: None,
+            gone: false,
+        });
+        assert_eq!(
+            holds_open(&snapshot(vec![lost.clone()]), "m"),
+            ["api is working."]
+        );
+        lost.change.as_mut().unwrap().doubt = Some("no answer".to_owned());
+        let lines = holds_open(&snapshot(vec![lost]), "m");
+        assert!(lines[0].contains("volee tune api --cancel"), "{lines:?}");
     }
 }

@@ -5,7 +5,9 @@
   agent from volee) and [0037](0037-an-agent-opens-inside-volee.md) (a launch from the
   interface opens inside volee). For a mission with one branch, the daemon makes that
   branch and its worktree ([0050](0050-one-branch-per-mission.md)). Every launch
-  in a repository opens a mission or joins one ([0061](0061-all-work-is-a-mission.md))
+  in a repository opens a mission or joins one ([0061](0061-all-work-is-a-mission.md)).
+  The daemon stops and starts an agent again to change its settings, when that was
+  asked ([0067](0067-the-settings-of-one-agent.md))
 - Date: 2026-12-14
 
 ## Context
@@ -37,6 +39,23 @@ front of the person, ready.
   not launch, an external agent registry can be named
   ([`VOLEE_AGENT_REGISTRY`](../reference/environment.md#external-agent-registry)),
   read only; there is none by default.
+- A record is of one session, known by its id. A background session chooses its own:
+  `claude --bg` says the start of it, which is written down at once, and the whole id when
+  Claude Code lists the session. Until 0.28.0 a record without an id was given to a session
+  of its name in its folder, which could be the person's. Now that session gets no role, no
+  mission and no lead: it is shown as one that may be the agent, and the person says so by
+  linking it. A record an older volee left without an id is in that case: its agent leaves
+  the tree at the update, until it is linked.
+  The start of an id is written at once, and gives a role only when the session is proven
+  to be born of that launch: one session alone has it, and its conversation, what volee
+  heard of it or Claude Code's own list says that it began since. Until then, and in
+  doubt, the session stays apart, and the person can say what it is with `L`. A
+  conversation began when its file was made.
+  Once its session is known, an agent keeps the name of its launch in volee, even when Claude
+  Code gives another one to the session, or the person renames it there. Its card and the window
+  of its settings then say what it is called there. `volee tell`, `volee tune` and
+  `volee release` take both: the name of the launch first, then the one of the session when it
+  is the one of a single agent. Two are a refusal that names them.
 - A proposed command (`volee propose`) is typed at the prompt of a shell in a
   floating pane (a split in herdr) and **not** run. That pane never takes the
   keyboard: it opens at a moment the person does not choose, and an Enter

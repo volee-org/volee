@@ -33,6 +33,7 @@ use volee_proto::methods::{Empty, Method};
 use volee_proto::questions::{AnswerFeedback, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
+use volee_proto::tune::{CancelParams, TuneAsk, TuneCancel, TuneRead};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::act::{Call, Open, Reply};
@@ -40,6 +41,7 @@ use crate::app::{App, Effect, Report};
 use crate::close::programs;
 use crate::idle::After;
 use crate::launch::{self, Repo, Setup};
+use crate::leaving::{self, Carrier, Closed, Deed, Way};
 use crate::saver::{self, Saver, Waits};
 use crate::select::{self, Act, Select};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
@@ -134,8 +136,13 @@ pub(crate) enum Message {
     Outdated(PathBuf),
     /// What became of a selection, or of a web address.
     Handed(select::desk::Done),
+    /// What was left to do after the last effect.
+    Then(Box<Effect>),
     /// What a look at the versions found: `None` when they all agree.
     Versions(Option<crate::stale::Stale>),
+    /// The answer to what the person did, by its number (see [`crate::leaving`]);
+    /// nothing when it stopped without one.
+    Came(u64, Option<Box<Message>>),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -172,7 +179,7 @@ pub(crate) fn now() -> i64 {
 }
 
 /// Runs the interface until the person quits.
-pub fn run(options: &Options) -> Result<(), RunError> {
+pub fn run(options: &Options) -> Closed {
     interface(options, false)
 }
 
@@ -185,7 +192,7 @@ pub fn demo(
     theme: Option<String>,
     mouse: volee_config::MouseSettings,
     birds_after: Option<BirdsAfter>,
-) -> Result<(), RunError> {
+) -> Closed {
     let nothing = Options {
         socket: PathBuf::new(),
         command: command.to_owned(),
@@ -206,8 +213,10 @@ pub fn demo(
 
 /// The loop, on the daemon of `options`; `alone`, on the demo and no daemon.
 #[allow(clippy::too_many_lines)] // One loop, read from top to bottom.
-fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
+fn interface(options: &Options, alone: bool) -> Closed {
     let (sender, receiver) = mpsc::channel();
+    // What the person did and did not see the answer of.
+    let way = Way::default();
     let env = volee_mux::process_env();
     let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
     let mut app = App::new(&options.command);
@@ -238,6 +247,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.changing.folder = options.settings.parent().map(Path::to_path_buf);
     app.aviary.taste = theme::settings::load_birds(&options.settings);
     app.aviary.terminal = crate::aviary::Terminal::of(&env);
     app.saver = Saver::new(
@@ -272,7 +282,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         receiver.recv_timeout(Duration::from_millis(300)).ok()
     };
 
-    let mut terminal = ratatui::try_init()?;
+    let mut terminal = match ratatui::try_init() {
+        Ok(terminal) => terminal,
+        Err(error) => {
+            return Closed {
+                result: Err(error.into()),
+                unconfirmed: Vec::new(),
+            };
+        }
+    };
     let mouse = capture();
     // `shift+enter` is a key of the interface, and of an agent's own prompt.
     let tmux = app.inside == Some("tmux") && volee_mux::tmux::tells_keys_apart(&env);
@@ -289,7 +307,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         }
     });
     if !alone {
-        call(&Call::Journal, &options.socket, &sender);
+        call(&Call::Journal, &options.socket, way.carry(None, &sender));
         app.host.clone_from(&options.host);
         // Once, at the first run without a `config.lua`.
         if let Some(host) = &options.host
@@ -300,7 +318,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 app.open_setup()
             }
         {
-            set_up(host, ask, &sender);
+            set_up(host, ask, &way, &sender);
         } else if let Some(host) = &options.host {
             offer_update(host, &sender);
         }
@@ -349,6 +367,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             thread::spawn(move || crate::release::look(&socket, shown));
         }
         for message in pending.into_iter().chain(receiver.try_iter()) {
+            let message = match message {
+                Message::Came(id, said) => {
+                    way.heard(id);
+                    match said {
+                        Some(message) => *message,
+                        None => continue,
+                    }
+                }
+                message => message,
+            };
             let app_now = now();
             app.now = app_now;
             focus.heard(&message);
@@ -388,6 +416,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             }
             let snapshot = matches!(message, Message::Snapshot(_));
             let effect = received(&mut app, &mut demo, message, (viewed.number, tools));
+            if let Some(then) = app.then.take() {
+                let _ = sender.send(Message::Then(Box::new(then)));
+            }
             if snapshot && app.act.settings.editors.is_empty() {
                 fetch_settings(&options.socket, &sender);
             }
@@ -463,7 +494,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                             let _ = feed.send(Message::Live(number, said));
                         }));
                     if let (Some(ask), Some(host)) = (then, &options.host) {
-                        set_up(host, ask, &sender);
+                        set_up(host, ask, &way, &sender);
                     }
                 }
                 Some(Effect::Relay(input)) => viewed.early.push(input),
@@ -500,13 +531,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     }
                 }
                 Some(Effect::Launch(request)) => {
-                    start(&app, *request, &home, &sender);
+                    start(&app, *request, &home, &way, &sender);
                 }
                 Some(Effect::ForAction(agent)) => {
-                    start_for_action(&app, *agent, &home, &sender);
+                    start_for_action(&app, *agent, &home, &way, &sender);
                 }
                 Some(Effect::Prepare(ask)) => {
-                    let (setup, sender) = (app.launching.clone(), sender.clone());
+                    let deed = ask.changes().then(|| Deed::here("a launch being prepared"));
+                    let (setup, sender) = (app.launching.clone(), way.carry(deed, &sender));
                     thread::spawn(move || {
                         let said = crate::prepare::perform(&setup, ask);
                         let reply = crate::prepare::reply(said);
@@ -515,12 +547,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 Some(Effect::Setup(ask)) => {
                     if let Some(host) = &options.host {
-                        set_up(host, ask, &sender);
+                        set_up(host, ask, &way, &sender);
                     }
                 }
                 Some(Effect::UpdateConnection) => {
                     if let Some(host) = &options.host {
-                        update_connection(host, &sender);
+                        update_connection(host, &way, &sender);
                     }
                 }
                 Some(Effect::KeepConnection) => {
@@ -532,10 +564,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
                 Some(Effect::End(session, target)) => {
-                    finish(&app, &session, target, &options.socket, &home, &sender);
+                    let sender = way.carry(Some(app.ending(&session)), &sender);
+                    finish(&app, &session, target, &options.socket, &home, sender);
                 }
                 Some(Effect::Again(these, all)) => {
-                    let (setup, sender) = (app.launching.clone(), sender.clone());
+                    let deed = Some(Deed::here(again_words(&these)));
+                    let (setup, sender) = (app.launching.clone(), way.carry(deed, &sender));
                     thread::spawn(move || {
                         let acted = crate::again::resume_all(&setup, &these, all, None);
                         let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
@@ -548,15 +582,22 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     plan_close(&app, mission, &options.socket, &home, &sender);
                 }
                 Some(Effect::Close(plan, text)) => {
-                    close_mission(&app, *plan, text, &options.socket, &home, &sender);
+                    let deed = Deed::here(format!("the close of {}", plan.named()));
+                    let sender = way.carry(Some(deed.with_text(&text)), &sender);
+                    close_mission(&app, *plan, text, &options.socket, &home, sender);
                 }
                 Some(Effect::PlanOver(look, missions)) => {
                     plan_over(&app, look, missions, &options.socket, &home, &sender);
                 }
                 Some(Effect::CloseOver(plans, left)) => {
-                    close_over(&app, (plans, left), &options.socket, &home, &sender);
+                    let deed = Deed::here("the close of the missions that are over");
+                    let sender = way.carry(Some(deed), &sender);
+                    close_over(&app, (plans, left), &options.socket, &home, sender);
                 }
-                Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
+                Some(Effect::Call(asked)) => {
+                    let sender = way.carry(app.deed(&asked), &sender);
+                    call(&asked, &options.socket, sender);
+                }
                 Some(Effect::KeepLook(chosen)) => {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
                         app.note = Some(format!(
@@ -583,14 +624,18 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         },
                     );
                 }
-                Some(Effect::KeepSound(chosen)) => {
-                    if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
+                Some(Effect::Setting(params)) => {
+                    ask_setting(params, &options.socket, &way, &sender);
+                }
+                Some(Effect::KeepSound(kept)) => {
+                    let file = &options.sound_file;
+                    if let Err(error) = volee_sound::save_changes(file, &kept.before, &kept.after) {
                         app.note = Some(format!(
                             "sound not kept: {}: {error}",
                             options.sound_file.display()
                         ));
                     } else {
-                        app.sound.chosen = chosen;
+                        app.sound.chosen = volee_sound::load_chosen(file);
                         app.note =
                             Some("sound kept: the daemon uses it at the next one".to_owned());
                     }
@@ -617,25 +662,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 None => {}
             }
-            if app.kept != kept {
-                app.prune_folds();
-                kept.clone_from(&app.kept);
-                if let Err(error) = crate::kept::save(&options.view_file, &kept) {
-                    app.note = Some(format!(
-                        "view not kept: {}: {error}",
-                        options.view_file.display()
-                    ));
-                }
-            }
-            if app.drafts != drafts {
-                if let Err(error) = crate::write::save(&drafts_file, &drafts, &app.drafts) {
-                    app.note = Some(format!(
-                        "your text is not on disk: {}: {error}",
-                        drafts_file.display()
-                    ));
-                }
-                drafts.clone_from(&app.drafts);
-            }
+            keep(&mut app, &mut kept, &mut drafts, options, &drafts_file);
             if viewed.settle(app.live.as_ref()) {
                 looked_at = None;
             }
@@ -651,7 +678,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 ratatui::restore();
                 let ran = app.step_aside(
-                    |asked| call(asked, &options.socket, &sender),
+                    |app, asked| {
+                        let sender = way.carry(app.deed(asked), &sender);
+                        call(asked, &options.socket, sender);
+                    },
                     || {
                         Command::new(&here.argv[0])
                             .args(&here.argv[1..])
@@ -692,22 +722,36 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         if app.now - refreshed >= every {
             refreshed = app.now;
             if let Some(Effect::Call(asked)) = app.refresh() {
-                call(&asked, &options.socket, &sender);
+                call(
+                    &asked,
+                    &options.socket,
+                    way.carry(app.deed(&asked), &sender),
+                );
             }
         }
         for next in [app.next_read(), app.next_work(), app.answer_due()] {
             if let Some(Effect::Call(asked)) = next {
-                call(&asked, &options.socket, &sender);
+                call(
+                    &asked,
+                    &options.socket,
+                    way.carry(app.deed(&asked), &sender),
+                );
             }
         }
         let shown = front(&mut demo, &mut app);
         shown.now = now();
         let due = shown.answer_due();
-        for next in [shown.idles(), shown.played(due)] {
+        let asked = [shown.idles(), shown.played(due)];
+        for next in asked {
             if let Some(Effect::Call(asked)) = next {
-                call(&asked, &options.socket, &sender);
+                call(
+                    &asked,
+                    &options.socket,
+                    way.carry(app.deed(&asked), &sender),
+                );
             }
         }
+        let shown = front(&mut demo, &mut app);
         shown.sample();
         let size = match terminal.size() {
             Ok(size) => size,
@@ -766,6 +810,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             cursor = at;
         }
         shown.saver.drawn(now());
+        way.shown();
         let wait = if shown.reviewing() {
             Duration::from_secs(2)
         } else {
@@ -784,26 +829,49 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
-    // What was answered in the last seconds leaves before the interface does.
-    for call in app.last_answers() {
-        let socket = &options.socket;
-        let left = match call {
-            Call::Decide(id, decision) => {
-                let answer = DecideParams { id, decision };
-                blocking::call::<Decide>(socket, answer, LAST_ANSWER).map(drop)
-            }
-            Call::Opinion(answer) => {
-                blocking::call::<AnswerFeedback>(socket, answer, LAST_ANSWER).map(drop)
-            }
-            other => {
-                tracing::warn!("nothing sends this answer when volee closes: {other:?}");
-                Ok(())
-            }
-        };
-        if let Err(error) = left {
-            tracing::warn!("an answer did not leave: {error}");
-        }
+    // What this program keeps is written first: the person may close the
+    // terminal during the wait below, and nothing of it may be lost then.
+    keep(&mut app, &mut kept, &mut drafts, options, &drafts_file);
+    if !alone && let Err(error) = crate::aviary::leave(&options.view_file, now()) {
+        tracing::warn!("{}: {error}", options.view_file.display());
     }
+    // Then what the person did, while the screen is still there to say it: the
+    // answers of the last seconds leave, and nothing goes before its answer came.
+    for asked in app.last_answers() {
+        call(
+            &asked,
+            &options.socket,
+            way.carry(app.deed(&asked), &sender),
+        );
+    }
+    let _ = go_on.send(());
+    // What an answer lets go: one setting after the other, the next of the worktrees
+    // the person agreed to at once, the agent an action needs. The rest are reads.
+    let heard = |answer| match received(&mut app, &mut None, answer, (0, 0)) {
+        Some(Effect::Setting(params)) => ask_setting(params, &options.socket, &way, &sender),
+        Some(Effect::ForAction(agent)) => start_for_action(&app, *agent, &home, &way, &sender),
+        Some(Effect::Call(asked)) => {
+            if let Some(deed) = app.deed(&asked) {
+                call(&asked, &options.socket, way.carry(Some(deed), &sender));
+            }
+        }
+        _ => {}
+    };
+    let show = |words: &str| {
+        let mut last = on_screen.clone().unwrap_or_default();
+        leaving::draw(words, &mut last);
+        let _ = terminal.draw(|frame| {
+            let area = frame.area().intersection(last.area);
+            for y in area.y..area.bottom() {
+                for x in area.x..area.right() {
+                    frame.buffer_mut()[(x, y)] = last[(x, y)].clone();
+                }
+            }
+        });
+    };
+    let patience = leaving::PATIENCE;
+    let mut unconfirmed = leaving::last_word(&way, &receiver, &go_on, patience, heard, show);
+    unconfirmed.extend(app.never_left());
     live::io::tell_keys_apart(false, tmux);
     drop(viewed);
     drop(tool);
@@ -811,10 +879,40 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         release();
     }
     ratatui::restore();
-    if !alone && let Err(error) = crate::aviary::leave(&options.view_file, now()) {
-        tracing::warn!("{}: {error}", options.view_file.display());
+    Closed {
+        result,
+        unconfirmed,
     }
-    result
+}
+
+/// Writes how the views are arranged and what is being written, when they
+/// changed.
+fn keep(
+    app: &mut App,
+    kept: &mut crate::kept::Kept,
+    drafts: &mut crate::write::Drafts,
+    options: &Options,
+    drafts_file: &Path,
+) {
+    if app.kept != *kept {
+        app.prune_folds();
+        kept.clone_from(&app.kept);
+        if let Err(error) = crate::kept::save(&options.view_file, kept) {
+            app.note = Some(format!(
+                "view not kept: {}: {error}",
+                options.view_file.display()
+            ));
+        }
+    }
+    if app.drafts != *drafts {
+        if let Err(error) = crate::write::save(drafts_file, drafts, &app.drafts) {
+            app.note = Some(format!(
+                "your text is not on disk: {}: {error}",
+                drafts_file.display()
+            ));
+        }
+        drafts.clone_from(&app.drafts);
+    }
 }
 
 /// What is left of a message once the selection took its part: a drag is not
@@ -947,10 +1045,18 @@ fn view_size(screen: Option<ratatui::layout::Size>, full: bool) -> volee_live::S
     }
 }
 
-/// A demo to show over `app`, in its theme.
+/// A demo to show over `app`, which looks like it: its settings say so too.
 fn over(app: &App) -> Box<App> {
     let mut demo = crate::demo::app(&app.command, now());
     demo.look = app.look.clone();
+    for setting in &mut demo.snapshot.settings {
+        match setting.key.as_str() {
+            "theme" => setting.value = app.look.theme.clone().into(),
+            "birds.feathers" => setting.value = app.aviary.taste.plumage.name().into(),
+            "birds_after" => setting.value = app.saver.waits.after().written(),
+            _ => {}
+        }
+    }
     demo.aviary.taste = app.aviary.taste;
     demo.aviary.terminal = app.aviary.terminal;
     demo.saver = Saver::new(app.saver.waits, now());
@@ -973,8 +1079,9 @@ fn received(
         Message::Input(Event::Paste(text)) => front(demo, app).paste(&text),
         Message::Input(Event::Mouse(mouse)) => front(demo, app).mouse(mouse),
         // The loop takes what the mouse gave away.
-        Message::Input(_) | Message::Handed(_) => None,
+        Message::Input(_) | Message::Handed(_) | Message::Came(..) => None,
         Message::Snapshot(snapshot) => app.take(*snapshot),
+        Message::Then(effect) => Some(*effect),
         Message::Reply(reply) => app.reply(*reply),
         Message::Lost => {
             app.lost();
@@ -1070,13 +1177,17 @@ fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
     });
 }
 
-/// How long the last answers may take to leave when the interface quits.
-const LAST_ANSWER: Duration = Duration::from_secs(5);
+fn not_done(error: &blocking::BlockingError) -> Acted {
+    Acted {
+        ok: false,
+        message: error.to_string(),
+    }
+}
 
 /// Asks the daemon, off the loop.
 #[allow(clippy::too_many_lines)]
-fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
-    let (asked, socket, sender) = (asked.clone(), socket.to_owned(), sender.clone());
+pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
+    let (asked, socket) = (asked.clone(), socket.to_owned());
     thread::spawn(move || {
         let quick = Duration::from_secs(10);
         // A merge asks the forge, a fix request may resume a session.
@@ -1192,6 +1303,20 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::Rename(asked) => {
+                let said = blocking::call::<volee_proto::work::MissionRename>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::Renamed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
@@ -1259,6 +1384,29 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::TakeBack(session, id, text) => {
                 blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
                     .map(|acted| Reply::LetterBack(session, text, acted))
+            }
+            Call::Tuning(id) => {
+                let read = blocking::call::<TuneRead>(&socket, session(id.clone()), quick);
+                Ok(Reply::Tuning(id, read.map_err(|error| error.to_string())))
+            }
+            Call::Tune(params) => {
+                let id = params.session_id.clone();
+                let said = blocking::call::<TuneAsk>(&socket, *params, quick);
+                Ok(Reply::Tuned(
+                    id,
+                    said.unwrap_or_else(|error| not_done(&error)),
+                ))
+            }
+            Call::TuneCancel(id) => {
+                let params = CancelParams {
+                    session_id: id.clone(),
+                    by: None,
+                };
+                let said = blocking::call::<TuneCancel>(&socket, params, quick);
+                Ok(Reply::Tuned(
+                    id,
+                    said.unwrap_or_else(|error| not_done(&error)),
+                ))
             }
             Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {
@@ -1631,9 +1779,9 @@ fn close_mission(
     text: String,
     socket: &Path,
     home: &Path,
-    sender: &Sender<Message>,
+    sender: Carrier,
 ) {
-    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    let reach = reach(app, socket, home);
     let mission = plan.mission.clone();
     thread::spawn(move || {
         let closing = crate::close::Closing {
@@ -1693,9 +1841,9 @@ fn close_over(
     (plans, left): (Vec<crate::close::Plan>, Vec<String>),
     socket: &Path,
     home: &Path,
-    sender: &Sender<Message>,
+    sender: Carrier,
 ) {
-    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    let reach = reach(app, socket, home);
     thread::spawn(move || {
         let closing = crate::close::Closing {
             summary: String::new(),
@@ -1726,7 +1874,7 @@ fn close_over(
                 Ok(report) => said.extend(report.lines()),
                 Err(why) => {
                     ok = false;
-                    said.push(format!("{} is not closed: {why}", plan.mission));
+                    said.push(format!("{} is not closed: {why}", plan.named()));
                 }
             }
         }
@@ -1745,13 +1893,13 @@ fn finish(
     target: end::Target,
     socket: &Path,
     home: &Path,
-    sender: &Sender<Message>,
+    sender: Carrier,
 ) {
     let agent = app.agent(session);
     let cwd = agent.map(|agent| agent.cwd.clone()).unwrap_or_default();
     let name = agent.map_or_else(|| session.to_owned(), App::name);
     let (claude, session) = (app.launching.claude.clone(), session.to_owned());
-    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    let reach = reach(app, socket, home);
     thread::spawn(move || {
         let socket = reach.socket.clone();
         // The confirmation may have waited: the process is read again, so
@@ -1799,9 +1947,10 @@ fn finish(
 }
 
 /// A launch, off the loop: it talks to the multiplexer, git and the daemon.
-fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Message>) {
+fn start(app: &App, request: launch::Request, home: &Path, way: &Way, sender: &Sender<Message>) {
     let setup = app.launching.clone();
-    let (home, sender) = (home.to_owned(), sender.clone());
+    let deed = Deed::here(format!("the launch of {}", request.name)).with_text(&request.task);
+    let (home, sender) = (home.to_owned(), way.carry(Some(deed), sender));
     let host = app.host.clone();
     thread::spawn(move || {
         let adapters = volee_mux::detect(&home, &setup.env);
@@ -1813,7 +1962,7 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
                 said.push(host.add_repository(path).unwrap_or_else(|why| why));
             }
             if !request.remember.is_empty() {
-                let _ = sender.send(Message::Repositories(host.repositories()));
+                sender.aside(Message::Repositories(host.repositories()));
             }
         }
         let mut open = None;
@@ -1842,9 +1991,11 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
         let unsent = Some(request.task).filter(|task| !started && !task.is_empty());
         // A session started in Claude Code's background opens at once, as a
         // multiplexer switches to the new tab: no report to read first.
-        let _ = match open {
-            Some(attach) => sender.send(Message::Opened(Box::new(attach))),
-            None => sender.send(Message::Launched(request.name, report, unsent)),
+        let _ = if let Some(attach) = open {
+            sender.send(Message::Opened(Box::new(attach)))
+        } else {
+            let why = (!started).then(|| report.lines.join("\n"));
+            sender.answer(Message::Launched(request.name, report, unsent), why)
         };
     });
 }
@@ -1854,14 +2005,18 @@ fn start_for_action(
     app: &App,
     agent: volee_proto::work::NewAgent,
     home: &Path,
+    way: &Way,
     sender: &Sender<Message>,
 ) {
-    let (setup, home, sender) = (app.launching.clone(), home.to_owned(), sender.clone());
+    let deed = Deed::here(format!("the launch of {}", agent.record.name));
+    let sender = way.carry(Some(deed), sender);
+    let (setup, home) = (app.launching.clone(), home.to_owned());
     thread::spawn(move || {
         let adapters = volee_mux::detect(&home, &setup.env);
         let done = launch::for_action(&agent, &setup, &adapters, launch::Where::Background);
         // It does not open: the person is at the mission, not at the agent.
-        let _ = sender.send(Message::Launched(agent.record.name, done.report, None));
+        let why = (!done.ok).then(|| done.report.lines.join("\n"));
+        let _ = sender.answer(Message::Launched(agent.record.name, done.report, None), why);
     });
 }
 
@@ -1878,23 +2033,37 @@ fn offer_update(host: &Arc<dyn SetupHost>, sender: &Sender<Message>) {
 
 /// Writes the connection to Claude Code again, as the person agreed, and
 /// tells them what it did.
-fn update_connection(host: &Arc<dyn SetupHost>, sender: &Sender<Message>) {
-    let (host, sender) = (Arc::clone(host), sender.clone());
+fn update_connection(host: &Arc<dyn SetupHost>, way: &Way, sender: &Sender<Message>) {
+    let deed = Deed::here("the connection to Claude Code");
+    let (host, sender) = (Arc::clone(host), way.carry(Some(deed), sender));
     thread::spawn(move || {
-        let lines = match host.agents_setup() {
-            Ok(said) => said.lines().map(str::to_owned).collect(),
-            Err(why) => vec![why],
+        let (lines, why) = match host.agents_setup() {
+            Ok(said) => (said.lines().map(str::to_owned).collect(), None),
+            Err(why) => (vec![why.clone()], Some(why)),
         };
-        let _ = sender.send(Message::Saw(Report {
-            title: "Claude Code connection".to_owned(),
-            lines,
-        }));
+        let title = "Claude Code connection".to_owned();
+        let _ = sender.answer(Message::Saw(Report { title, lines }), why);
+    });
+}
+
+/// Asks the daemon for a change of the settings, off the loop.
+fn ask_setting(
+    params: volee_proto::settings::SetParams,
+    socket: &Path,
+    way: &Way,
+    sender: &Sender<Message>,
+) {
+    let deed = Deed::asked(format!("the setting {}", params.key));
+    let (socket, sender) = (socket.to_owned(), way.carry(Some(deed), sender));
+    thread::spawn(move || {
+        let said = crate::settings::ask(&socket, params);
+        let _ = sender.send(Message::Reply(Box::new(Reply::Setting(said))));
     });
 }
 
 /// What the setup asked for, off the loop: it runs programs and writes.
-fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
-    let (host, sender) = (Arc::clone(host), sender.clone());
+fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, way: &Way, sender: &Sender<Message>) {
+    let (host, sender) = (Arc::clone(host), way.carry(setup_deed(&ask), sender));
     thread::spawn(move || {
         let changes = !matches!(
             ask,
@@ -1918,9 +2087,8 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                     .into_iter()
                     .map(|task| {
                         let outcome = match &task {
-                            Task::Config { auto_review } => {
-                                host.write_config(*auto_review).map(drop)
-                            }
+                            Task::Config => host.write_config().map(drop),
+                            Task::Review(on) => host.write_review(*on),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),
@@ -1943,10 +2111,32 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
             Ask::Connect => SetupReply::Changed(first_line(host.agents_setup())),
         };
         if changes {
-            let _ = sender.send(Message::Repositories(host.repositories()));
+            sender.aside(Message::Repositories(host.repositories()));
         }
         let _ = sender.send(Message::Setup(Box::new(reply)));
     });
+}
+
+/// What the person did in the setup; `None` for a look.
+fn setup_deed(ask: &Ask) -> Option<Deed> {
+    let folder = |path: &Path| path.display().to_string();
+    Some(Deed::here(match ask {
+        Ask::Detect | Ask::Follow => return None,
+        Ask::Write(_) => "what the setup writes".to_owned(),
+        Ask::Claude => "the session of the setup".to_owned(),
+        Ask::StartLead { name, .. } => format!("the launch of {name}"),
+        Ask::Add(path) => format!("{} added to the list", folder(path)),
+        Ask::Forget(name) => format!("{name} taken off the list"),
+        Ask::Connect => "the connection to Claude Code".to_owned(),
+    }))
+}
+
+/// Who is started again.
+fn again_words(these: &[act::Named]) -> String {
+    match these {
+        [(_, name)] => format!("the start of {name} again"),
+        these => format!("the start of {} agents again", these.len()),
+    }
 }
 
 /// Reads snapshots for as long as the interface runs, reconnecting when the
@@ -2117,6 +2307,26 @@ mod tests {
             assert!(matches!(done, Message::Handed(select::desk::Done::Said(s)) if s == "copied"));
         }
         assert_eq!(std::fs::read_to_string(kept).unwrap(), "the whole line");
+    }
+
+    /// The settings of the demo say what is on screen: the look of the interface it is
+    /// shown over.
+    #[test]
+    fn the_settings_of_the_demo_say_what_the_person_sees() {
+        let mut app = App::new("volee");
+        app.look.theme = "nord".to_owned();
+        app.aviary.taste.plumage = crate::birds::Plumage::Pompon;
+        app.saver.waits.chosen = Some(After::Never);
+        let demo = over(&app);
+        assert_eq!(demo.aviary.taste, app.aviary.taste);
+        let says = |key: &str| {
+            let mut settings = demo.snapshot.settings.iter();
+            settings.find(|s| s.key == key).unwrap().value.clone()
+        };
+        assert_eq!(says("theme"), "nord");
+        assert_eq!(says("birds.feathers"), app.aviary.taste.plumage.name());
+        assert_ne!(says("birds.feathers"), "swallow");
+        assert_eq!(says("birds_after"), "never");
     }
 
     #[test]

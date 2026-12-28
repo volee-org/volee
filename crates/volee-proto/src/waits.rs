@@ -53,12 +53,13 @@ pub enum Unanswered<'a> {
 }
 
 /// What the person did not answer to `agent` yet: the one rule of what may not
-/// happen to it meanwhile. An answer, or setting it aside, ends it.
+/// happen to it meanwhile. An answer, or setting it aside, ends it. What volee asks
+/// about its settings is no question of its own.
 #[must_use]
 pub fn unanswered<'a>(snapshot: &'a Snapshot, agent: &'a UiAgent) -> Option<Unanswered<'a>> {
     let late = snapshot.lapsed.iter().map(|late| &late.card);
     let mut cards = snapshot.decisions.iter().chain(late);
-    let asked = cards.find(|card| card.session_id == agent.session_id);
+    let asked = cards.find(|card| card.session_id == agent.session_id && !card.is_about_settings());
     let in_words = agent.waits_for_person.as_ref();
     asked
         .map(Unanswered::Asked)

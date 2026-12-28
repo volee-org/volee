@@ -69,7 +69,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.require("choices", ui.sees("your choices"))
     ui.show("3 choices")
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     ui.show("4 your AI")
