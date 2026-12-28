@@ -2,7 +2,7 @@
    Colours are names, resolved with the palette of the theme (Mocha or Latte). */
 'use strict';
 const PALETTES = {
-  dark: { text: 'cdd6f4', dim: '9399b2', faint: '585b70', lavender: 'b4befe', mauve: 'cba6f7', red: 'f38ba8', green: 'a6e3a1', blue: '89B4FA', peach: 'fab387', yellow: 'f9e2af', base: '1e1e2e', teal: '94e2d5', pink: 'f5c2e7', sky: '89dceb' },
+  dark: { text: 'cdd6f4', dim: '9399b2', faint: '585b70', lavender: 'b4befe', mauve: 'cba6f7', red: 'F38BA8', green: 'a6e3a1', blue: '89B4FA', peach: 'fab387', yellow: 'f9e2af', base: '1e1e2e', teal: '94e2d5', pink: 'f5c2e7', sky: '89dceb' },
   light: { text: '4c4f69', dim: '6c6f85', faint: 'acb0be', lavender: '7287fd', mauve: '8839ef', red: 'd20f39', green: '40a02b', blue: '1e66f5', peach: 'fe640b', yellow: 'df8e1d', base: 'eff1f5', teal: '179299', pink: 'ea76cb', sky: '04a5e5' },
 };
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
