@@ -1931,6 +1931,19 @@ pub(crate) fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachi
     }
 }
 
+/// A branch git did not delete, whether it refused or did not answer.
+fn stays(fate: BranchFate, error: volee_git::GitError) -> BranchFate {
+    let why = match error {
+        volee_git::GitError::BranchKept { reason, .. } => reason,
+        error => error.to_string(),
+    };
+    BranchFate {
+        goes: false,
+        why,
+        ..fate
+    }
+}
+
 /// Deletes a branch whose fate says so, at the commit it was judged at, and
 /// writes in the journal how to bring it back. What git refuses stays.
 fn delete_branch(
@@ -1943,15 +1956,7 @@ fn delete_branch(
         return fate;
     }
     if let Err(error) = git.delete_branch(repo, &fate.name, &fate.tip) {
-        let why = match error {
-            volee_git::GitError::BranchKept { reason, .. } => reason,
-            error => error.to_string(),
-        };
-        return BranchFate {
-            goes: false,
-            why,
-            ..fate
-        };
+        return stays(fate, error);
     }
     actions.note(&NewJournalEntry {
         at: now(),
@@ -1981,6 +1986,24 @@ fn now() -> i64 {
 mod delivery_tests {
     use super::*;
     use crate::worktrees::worktree_rows;
+
+    /// git went silent once the agents of a mission were stopped.
+    #[test]
+    fn a_branch_git_did_not_answer_for_stays_and_says_why() {
+        let fate = BranchFate {
+            name: "worktree-api".to_owned(),
+            goes: true,
+            ..BranchFate::default()
+        };
+        let silent = volee_git::GitError::TimedOut {
+            command: "git worktree list".to_owned(),
+            timeout: std::time::Duration::from_secs(30),
+        };
+        let left = stays(fate, silent);
+        assert!(!left.goes);
+        assert_eq!(left.name, "worktree-api");
+        assert!(left.why.contains("did not finish"), "{}", left.why);
+    }
 
     fn git(dir: &Path, args: &[&str]) -> String {
         let out = std::process::Command::new("git")

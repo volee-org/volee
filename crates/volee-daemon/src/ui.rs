@@ -1528,6 +1528,15 @@ fn nobody_left(
     }
 }
 
+/// Whether nothing in `now` holds the mission open. What the person agreed to is said
+/// already. The error is the refusal.
+fn still_ends(now: &Snapshot, mission: &str) -> Result<(), String> {
+    match volee_proto::mission::refusal(now, mission, true) {
+        Some(lines) => Err(lines.join("\n")),
+        None => Ok(()),
+    }
+}
+
 /// `records.ending`: what is ended on purpose is not started again for a
 /// report. Only the person says so, or a lead of what is under it: it holds
 /// the reports of a mission, and marks a session as ended by the person.
@@ -1564,10 +1573,7 @@ pub(crate) async fn ending(
         .await?;
         // Looked at last: one may have gone back to work since the person was asked.
         let now = shared.ui.get().and_then(|ui| ui.with_roles());
-        let now = now.unwrap_or_default();
-        if let Some(lines) = volee_proto::mission::refusal(&now, mission, true) {
-            return Err(DaemonError::InvalidParams(lines.join("\n")));
-        }
+        still_ends(&now.unwrap_or_default(), mission).map_err(DaemonError::InvalidParams)?;
     }
     let by = crate::reports::Ender {
         client: match peer {
@@ -2930,6 +2936,29 @@ mod tests {
         assert_eq!(its[0].session_id, CAME);
         assert_eq!(its[0].mission.as_deref(), Some("cart"));
         assert!(worn.iter().all(|w| w.is_some() && *w == its[0].plumage));
+    }
+
+    /// It was at rest when the person was asked, and works when the first agent is to be
+    /// stopped.
+    #[test]
+    fn a_mission_does_not_end_once_one_of_its_agents_works_again() {
+        let of = |state: AgentState| Snapshot {
+            agents: vec![UiAgent {
+                session_id: "w".to_owned(),
+                name: Some("api".to_owned()),
+                place: Place::Worker,
+                mission: Some("cart".to_owned()),
+                alive: true,
+                state: Some(state),
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        assert_eq!(still_ends(&of(AgentState::Idle), "cart"), Ok(()));
+        let why = still_ends(&of(AgentState::Working), "cart").unwrap_err();
+        assert!(why.starts_with(volee_proto::mission::NOT_CLOSED), "{why}");
+        assert!(why.contains("api"), "{why}");
+        assert_eq!(still_ends(&of(AgentState::Working), "docs"), Ok(()));
     }
 
     /// Its agent was stopped for its settings between the two looks: the mission stays,
