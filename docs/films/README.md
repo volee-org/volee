@@ -9,6 +9,8 @@ node docs/films/make.mjs --volee <binary>                       # all of them
 node docs/films/make.mjs --volee <binary> answer-a-permission   # one
 ```
 
+`--sheets <folder>` also makes a sheet for each film, one picture a second, to look at it at once.
+`--words` makes no film: it plays the scene and prints the screen after each step, to write a scene.
 It needs `tmux` and `ffmpeg` (with `libsvtav1` and `libx264`), and writes in
 `docs/public/films`, or in the folder given with `--out`. Make them all again when the
 interface changes.
@@ -35,13 +37,14 @@ interface changes.
 ## Write a scene
 
 One file in `scenes/`, whose name is the name of the film. 60 columns at most, or a phone
-cannot show it. The film starts when the text of `start` is on the screen, and its last
-picture stays a second at least.
+cannot show it, and as few `rows` as the screen needs. The program is ready when the text of `start` is
+on the screen. Then come the steps of `before`, which are not in the film, and those of `steps`,
+which are. The last picture stays a second at least.
 
 | Step | What it does |
 | --- | --- |
 | `{ key: "M" }` | Presses a key, with the name tmux gives it: `Enter`, `Escape`, `C-q` |
-| `{ write: "text" }` | Types a text, letter by letter |
+| `{ write: "text" }` | Types a text, letter by letter. It is not in the strip: the screen shows it |
 | `{ hold: 1.2 }` | Waits, in seconds: the time to read |
 | `{ see: "text" }` | Waits until the screen has this text. The film fails when it never comes |
 | `{ cut: "text" }` | The same, and the wait is cut out |

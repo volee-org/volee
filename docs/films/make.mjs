@@ -1,6 +1,6 @@
 // Makes the films of the guide. See README.md.
 //
-//   node docs/films/make.mjs --volee <binary> [name…] [--out <folder>]
+//   node docs/films/make.mjs --volee <binary> [name…] [--out <folder>] [--sheets <folder>] [--words]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -12,7 +12,7 @@ import { cellsOf, draw, openTerminal, page, pictureSize, THEMES, wordsOf } from 
 
 const { values: options, positionals: asked } = parseArgs({
   allowPositionals: true,
-  options: { volee: { type: "string" }, out: { type: "string" } },
+  options: { volee: { type: "string" }, out: { type: "string" }, sheets: { type: "string" }, words: { type: "boolean" } },
 });
 if (!options.volee) throw new Error("give the program to film: --volee <binary>");
 const volee = realpathSync(options.volee);
@@ -24,7 +24,8 @@ const THEME = "dark";
 /** The strip of the keys, under the screen and outside of it. */
 const STRIP = 78;
 const FRAMES = 20;
-const LIGHT = 0.45;
+/** How long the key of the moment is lit. */
+const LIGHT = 0.9;
 /** A cut is seen: the screen darkens and comes back, for these moments and this much. */
 const VEIL = [0.35, 0.7, 1, 1, 0.7, 0.35];
 const VEIL_STAYS = 0.06;
@@ -76,20 +77,26 @@ async function record(name, scene) {
     }
     return seen.at(-1).at;
   };
-  try {
-    const start = await until(scene.start);
-    for (const step of scene.steps) {
+  const play = async (steps) => {
+    for (const step of steps) {
       if (step.hold) await sleep(step.hold);
       else if (step.see) await until(step.see);
       else if (step.key) { keys.push({ at: now(), key: step.key }); await terminal.press(step.key); }
-      else if (step.write) {
-        keys.push({ at: now(), key: step.write, text: true });
-        for (const letter of step.write) { await terminal.write(letter); await sleep(0.06); }
-      } else if (step.cut) { const from = now(); cuts.push({ from, to: await until(step.cut) }); }
+      else if (step.write) for (const letter of step.write) { await terminal.write(letter); await sleep(0.06); }
+      else if (step.cut) { const from = now(); cuts.push({ from, to: await until(step.cut) }); }
       else if (step.still) still = now();
       else throw new Error(`${name}: a step nobody knows: ${JSON.stringify(step)}`);
       if (failed) throw failed;
+      if (options.words) console.log(`${JSON.stringify(step)}\n${words()}\n`);
     }
+  };
+  try {
+    await until(scene.start);
+    await play(scene.before ?? []);
+    // What was done to get there is not in the film, nor are its keys.
+    const start = now();
+    keys.length = 0; cuts.length = 0; still = undefined;
+    await play(scene.steps);
     const end = now();
     goes = false;
     await watch;
@@ -109,7 +116,7 @@ function montage({ start, end, still, seen, keys, cuts }) {
     .filter((at) => at >= start && at < end && !inCut(at)).sort((a, b) => a - b);
   const at = (time) => ({
     rows: seen.findLast((one) => one.at <= time).rows,
-    keys: keys.filter((one) => one.at <= time).map((one) => ({ sign: one.text ? one.key : signOf(one.key), lit: time < one.at + LIGHT })),
+    keys: keys.filter((one) => one.at <= time).map((one) => ({ sign: signOf(one.key), lit: time < one.at + LIGHT })).map((one, index, all) => ({ ...one, lit: one.lit && index === all.length - 1 })),
   });
   const pictures = times.map((time, index) => ({ ...at(time), time, stays: film(times[index + 1] ?? end) - film(time) }));
   for (const { from, to } of cuts) {
@@ -124,8 +131,8 @@ const STYLE = `
   #film { position: relative; width: max-content; background: #0b0b12; }
   #veil { position: absolute; inset: 0 0 ${STRIP}px; background: #0b0b12; }
   #keys { height: ${STRIP}px; box-sizing: border-box; padding: 0 15px; display: flex; align-items: center; justify-content: center; gap: 14px; font: 600 27px/1 Mono, Signs, monospace; }
-  kbd { font: inherit; min-width: 22px; padding: 11px 13px 13px; text-align: center; border-radius: 9px; color: #8b8fa8; border: 2px solid #34364a; }
-  kbd.lit { color: #0b0b12; background: #f2f3fa; border-color: #f2f3fa; }`;
+  kbd { font: inherit; min-width: 22px; padding: 11px 13px 13px; text-align: center; border-radius: 9px; color: #b9bdd6; border: 2px solid #6a6e8c; }
+  kbd.lit { color: #0b0b12; background: #fff; border-color: #fff; transform: scale(1.12); }`;
 
 const ffmpeg = (...args) => execFileSync("nice", ["-n", "15", "ffmpeg", "-v", "error", "-y", ...args], { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, SVT_LOG: "1" } });
 /** Two files, for every browser has one it reads: AV1 is the lightest, and Safari reads H.264. */
@@ -185,6 +192,11 @@ async function make(browser, name) {
       ffmpeg(...input, "-vf", "fps=10,scale=620:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", ...length, join(out, `${name}.gif`));
       made.push(`${name}.gif`);
     }
+    if (options.sheets) {
+      mkdirSync(options.sheets, { recursive: true });
+      const across = Math.min(5, Math.ceil(seconds));
+      ffmpeg("-i", join(out, `${name}.webm`), "-vf", `fps=1,scale=${Math.round(size.width / 2)}:-1,tile=${across}x${Math.ceil(Math.ceil(seconds) / across)}`, "-frames:v", "1", join(options.sheets, `${name}.png`));
+    }
     console.log(`${name}: ${seconds.toFixed(1)} s, ${size.width} x ${size.height}, ${drawn.size} pictures`);
     for (const file of made) console.log(`  ${file.padEnd(name.length + 10)} ${Math.ceil(statSync(join(out, file)).size / 1024)} KB`);
     return { ...size, seconds: Number(seconds.toFixed(1)) };
@@ -194,6 +206,10 @@ async function make(browser, name) {
 const every = readdirSync(join(here, "scenes")).map((file) => file.replace(/\.mjs$/, ""));
 for (const name of asked) if (!every.includes(name)) throw new Error(`no scene is named ${name}. There are: ${every.join(", ")}`);
 const version = execFileSync(volee, ["--version"], { encoding: "utf8", env: { PATH: "/usr/bin:/bin", HOME: "/nowhere" } }).trim();
+if (options.words) {
+  for (const name of asked.length ? asked : every) await record(name, (await import(new URL(`scenes/${name}.mjs`, import.meta.url))).default);
+  process.exit();
+}
 const browser = await chromium.launch();
 try {
   const about = join(out, "films.json");
