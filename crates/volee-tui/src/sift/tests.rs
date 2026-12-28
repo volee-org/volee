@@ -119,6 +119,44 @@ fn a_filter_keeps_the_parents_of_what_it_shows_in_both_shapes() {
     }
 }
 
+/// A worker of a mission has no line of its own in the rail: without who is above
+/// it, a filter that shows it would leave the rail empty beside the tree.
+#[test]
+fn a_filter_on_a_worker_keeps_its_lead_and_its_mission_in_the_rail() {
+    let size = (200, 56);
+    let mut app = app();
+    app.sift(Filter::from("web-checkout"));
+    assert_eq!(shown(&app), ["web-checkout"]);
+    let ids = |app: &App, section| -> Vec<String> {
+        let agents = app.section(section).into_iter();
+        agents.map(|a| a.session_id.clone()).collect()
+    };
+    assert_eq!(ids(&app, Section::Leads), ["lead-shop"]);
+    assert_eq!(ids(&app, Section::Missions), ["checkout"]);
+    assert_eq!(ids(&app, Section::Own), [""; 0]);
+
+    // The arrows go through the same ones.
+    app.zone = crate::app::Zone::Rail;
+    app.selected = Some("lead-shop".to_owned());
+    let text = screen(&mut app, size.0, size.1);
+    assert!(text.contains("▾ LEADS"), "{text}");
+    press(&mut app, "↓");
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+    screen(&mut app, size.0, size.1);
+    app.take(app.snapshot.clone());
+    assert_eq!(app.selected.as_deref(), Some("checkout"), "it is let there");
+
+    // Folded, a section counts the lines it has once unfolded.
+    for section in [Section::Leads, Section::Missions] {
+        let lines = ids(&app, section).len();
+        app.folded.insert(section);
+        let text = screen(&mut app, size.0, size.1);
+        let head = format!("▸ {} {lines}", section.title());
+        assert!(text.contains(&head), "{head}\n{text}");
+        app.folded.remove(&section);
+    }
+}
+
 #[test]
 fn turning_the_tree_into_a_list_keeps_the_filter_and_the_selection() {
     let mut app = app();

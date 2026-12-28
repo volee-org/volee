@@ -1137,7 +1137,6 @@ impl App {
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
 
-    /// The listed agents of a section of the rail, by name.
     /// The sessions with no role: on their own, and nobody said so.
     pub(crate) fn without_role(&self) -> Vec<&UiAgent> {
         self.snapshot
@@ -1147,12 +1146,14 @@ impl App {
             .collect()
     }
 
+    /// The listed agents of a section of the rail, by name. A filter keeps who is
+    /// above those it shows, as in the tree.
     pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
         let mut agents: Vec<&UiAgent> = self
             .snapshot
             .agents
             .iter()
-            .filter(|a| self.section_of(a) == Some(section) && self.shown(a))
+            .filter(|a| self.section_of(a) == Some(section) && self.stands(a))
             .collect();
         agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
         agents
