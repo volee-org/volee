@@ -533,8 +533,9 @@ impl Look {
 pub fn detect(colorfgbg: Option<&str>) -> Appearance {
     let mut options = terminal_colorsaurus::QueryOptions::default();
     // A terminal that does not know the question still answers at once the
-    // one sent with it; this bounds a slow link.
-    options.timeout = Duration::from_millis(200);
+    // one sent with it; this bounds a slow link. An answer that comes later is read as
+    // keys, so a loaded machine gets time.
+    options.timeout = Duration::from_secs(1);
     match terminal_colorsaurus::theme_mode(options) {
         Ok(terminal_colorsaurus::ThemeMode::Light) => Appearance::Light,
         Ok(terminal_colorsaurus::ThemeMode::Dark) => Appearance::Dark,

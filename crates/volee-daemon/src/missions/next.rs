@@ -192,8 +192,8 @@ pub(crate) struct Left {
 /// Whether a session that runs may be the agent of `launch`, which nothing proves.
 pub(crate) fn may_run(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
     let of = |its: &MayBe| its.launch == launch.id && its.went_from.is_none();
-    let mut agents = snapshot.agents.iter().filter(|a| a.alive);
-    agents.any(|a| a.may_be.as_ref().is_some_and(of))
+    let agents = snapshot.agents.iter().filter(|a| a.alive);
+    agents.flat_map(|a| &a.may_be).flat_map(MayBe::all).any(of)
 }
 
 /// Whether the agent named for `action` cannot get it any more. `None` too when

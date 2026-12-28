@@ -631,7 +631,7 @@ pub(crate) async fn give_seat(
     let known = blocking(move || missions::asked_again(&store, &asked)).await?;
     if let Some(known) = known.map_err(DaemonError::Unavailable)? {
         copy_into(shared, &known, None).await?;
-        return Ok(known);
+        return Ok(known.as_said());
     }
     crate::ui::may_put_record(shared, peer, &record).await?;
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
@@ -639,6 +639,7 @@ pub(crate) async fn give_seat(
     (record.trees, record.seat, record.done_at) = (None, None, None);
     (record.taken_by, record.left_by) = (None, None);
     crate::launches::not_said(&mut record);
+    crate::launches::from_client(&mut record, caller == Caller::Person);
     let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);
@@ -712,7 +713,8 @@ pub(crate) async fn give_seat(
     .map_err(DaemonError::InvalidParams)?;
     crate::ui::launches_changed(shared);
     copy_into(shared, &given, made).await?;
-    Ok(given)
+    // Its client goes on with the session it chose, proven or not.
+    Ok(given.as_said())
 }
 
 /// Copies what `.worktreeinclude` names into the worktree of the mission, for

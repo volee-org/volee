@@ -25,7 +25,9 @@ use volee_core::state::AgentState;
 use volee_proto::act::Acted;
 use volee_proto::again::Start;
 use volee_proto::methods::{AgentCard, Empty, Method};
-use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
+use volee_proto::records::{
+    CameParams, CloseMissionParams, CloseParams, EndingParams, LaunchRecord, SaidSession,
+};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
@@ -45,6 +47,7 @@ use volee_proto::prepare::Preparation;
 
 use crate::prepare::Preparations;
 use crate::server::{Shared, response, send};
+use crate::support::blocking;
 use crate::transcript::{self, Meta};
 
 /// How often the programs of the agents are looked at while an interface is
@@ -194,6 +197,8 @@ struct Sources {
     listed: Mutex<HashMap<String, Seen>>,
     /// The listed sessions that nothing proves to be of their launch.
     doubts: Mutex<born::Doubts>,
+    /// The programs that ran the hooks of a launch with no session yet.
+    hooks: Mutex<born::Hooks>,
     /// The process table and when it was last read.
     processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
     /// The programs each session's agent launched, running and ended.
@@ -243,6 +248,7 @@ impl Ui {
                 digests: Arc::default(),
                 transcripts: Mutex::default(),
                 doubts: Mutex::default(),
+                hooks: Mutex::default(),
                 listed: Mutex::default(),
                 processes: Mutex::default(),
                 programs: Mutex::default(),
@@ -362,6 +368,7 @@ pub(crate) fn start(
         digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
         doubts: Mutex::default(),
+        hooks: Mutex::default(),
         listed: Mutex::default(),
         processes: Mutex::default(),
         programs: Mutex::default(),
@@ -527,6 +534,7 @@ async fn feed(
                     sender.send_replace(Some(Arc::new(snapshot)));
                 }
                 built_from.send_replace(reading);
+                read_who_came(&shared, &sources);
                 // Both remember what they already said, and a question its
                 // lead has first (ADR 0031) becomes new to them when it is due.
                 let (calls, next) = crate::delegation::calls_the_person(
@@ -700,6 +708,48 @@ pub(crate) async fn put_record(
     Ok(Empty {})
 }
 
+/// `launch.came`: a hook of the launch `params` names runs, under the program of its
+/// agent. What cannot be read proves nothing, and is no error: the next hook says it.
+pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CameParams) -> Empty {
+    let (Some(ui), Some(peer)) = (shared.ui.get(), peer) else {
+        return Empty {};
+    };
+    let (sources, read) = (Arc::clone(&ui.sources), shared.agent_at);
+    let shared = Arc::clone(shared);
+    // A hook does not wait for long. What it said is read to its end once it is gone, and
+    // shown at once, not at the next reading.
+    let noted = tokio::spawn(async move {
+        let came = blocking(move || sources.hook_came(&params.id, peer, params.parent, read));
+        if came.await.unwrap_or_default() {
+            launches_changed(&shared);
+        }
+    });
+    if let Err(error) = noted.await {
+        tracing::warn!(%error, "cannot note that a hook came");
+    }
+    Empty {}
+}
+
+/// Reads again, beside the snapshots, the programs that would prove a session.
+fn read_who_came(shared: &Arc<Shared>, sources: &Arc<Sources>) {
+    if !sources.asks_to_read() {
+        return;
+    }
+    let (shared, sources) = (Arc::clone(shared), Arc::clone(sources));
+    tokio::spawn(async move {
+        let read = shared.agent_at;
+        let done = blocking(move || sources.read_again(read)).await;
+        let read = done.unwrap_or_default();
+        if read.known {
+            launches_changed(&shared);
+        }
+        if read.unread {
+            tokio::time::sleep(born::AGAIN).await;
+            launches_changed(&shared);
+        }
+    });
+}
+
 /// Refuses the launch `record` to whoever may not make it.
 pub(crate) async fn may_put_record(
     shared: &Arc<Shared>,
@@ -726,7 +776,7 @@ async fn past_of(
     let sources = ui
         .map(|ui| Arc::clone(&ui.sources))
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
-    let before = known.and_then(|known| known.session_id.clone());
+    let before = known.and_then(|known| known.as_said().session_id);
     let record = record.clone();
     tokio::task::spawn_blocking(move || sources.past(&record, before.as_deref()))
         .await
@@ -779,6 +829,11 @@ impl LaunchStore {
     /// Whether `session` said that it ended, and did not start again.
     pub(crate) fn has_left(&self, session: &str) -> bool {
         self.0.digest(session).left.is_some()
+    }
+
+    /// Whether the person, or a lead, said what `session` is.
+    pub(crate) fn is_linked_session(&self, session: &str) -> bool {
+        (self.0.roles().roles.iter()).any(|role| role.session_id == session)
     }
 
     /// Whether links alone make a mission of this name.
@@ -1044,10 +1099,12 @@ pub(crate) async fn link_role(
     let linked = agents.iter().find(|a| a.session_id == session);
     let name = linked.and_then(|a| a.name.clone());
     // The person says that it is the agent of a launch nothing was heard of.
-    let launch = linked
-        .and_then(|a| a.may_be.clone())
-        .filter(|launch| caller == crate::delegation::Caller::Person && is_as(launch, &params.role))
-        .map(|launch| launch.launch);
+    let by_person = caller == crate::delegation::Caller::Person;
+    let may_be = linked.and_then(|a| a.may_be.as_ref());
+    let mut may_be = may_be.into_iter().flat_map(volee_proto::ui::MayBe::all);
+    let launch = may_be
+        .find(|launch| by_person && is_as(launch, &params.role))
+        .map(|launch| launch.launch.clone());
     let at = crate::acts::now_ms();
     let record = RoleRecord {
         session_id: session.clone(),
@@ -1471,7 +1528,7 @@ async fn may_drop(
     let preparations = crate::missions::preparations(shared);
     let harness = crate::missions::harness(shared);
     let actions = shared.services.get().and_then(|s| s.actions.clone());
-    crate::support::blocking(move || {
+    blocking(move || {
         let all = crate::missions::Launches {
             store: &store,
             snapshot: &snapshot,
@@ -1589,9 +1646,7 @@ pub(crate) async fn ending(
     }
     let by = crate::reports::Ender {
         client: match peer {
-            Some(pid) if params.ends => {
-                crate::support::blocking(move || crate::reports::Client::of(pid)).await?
-            }
+            Some(pid) if params.ends => blocking(move || crate::reports::Client::of(pid)).await?,
             _ => None,
         },
         agent: crate::release::agent_of(&seen, &caller),
@@ -2434,15 +2489,17 @@ impl Sources {
     ) -> Vec<LaunchRecord> {
         let read = || crate::launches::open(&*self.store()?).ok();
         let mut launches = read().unwrap_or_default();
-        if launches.iter().all(|r| born::listed(r, agents).is_empty()) {
+        self.tabs_came(&mut launches, agents);
+        if launches.iter().all(|r| born::listed(r, agents).is_empty()) && !self.heard_a_hook() {
             return launches;
         }
         let linked = linked.roles.iter().map(|r| r.session_id.clone()).collect();
         let proven = self.proven(&launches, agents, &linked, started);
         if !proven.is_empty() {
+            // Read again: the person may have linked one of them meanwhile.
             let came = self
                 .store()
-                .map(|store| crate::launches::came(&store, &proven));
+                .map(|store| crate::launches::came(&store, &proven, &self.linked()));
             if let Some(Err(error)) = came {
                 tracing::warn!(%error, "cannot write down which session a launch started");
             }
@@ -2451,7 +2508,10 @@ impl Sources {
         for record in &mut launches {
             // Nothing proves that it is this one: it gets no role from it.
             if !born::listed(record, agents).is_empty() {
-                record.short_id = None;
+                record.said = Some(SaidSession {
+                    session_id: None,
+                    short_id: record.short_id.take(),
+                });
             }
         }
         launches

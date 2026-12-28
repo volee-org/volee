@@ -168,6 +168,18 @@ pub(crate) fn alone(buffer: &mut Buffer, area: Rect, width: u16, height: u16, ti
     boxed(buffer, middle(area, width, height), title, Frame::Focused)
 }
 
+/// Where the keys end in `j k choose`: after the first word, and after the words of
+/// one sign that follow it, as long as something says what they do.
+fn keys_end(one: &str) -> usize {
+    let mut end = one.find(' ').unwrap_or(one.len());
+    while let Some((next, _)) = one.get(end + 1..).and_then(|rest| rest.split_once(' '))
+        && next.chars().count() == 1
+    {
+        end += 1 + next.len();
+    }
+    end
+}
+
 /// Writes the keys of a window, `y remove   esc cancel`: each key stands out,
 /// what it does does not.
 pub(crate) fn keys(buffer: &mut Buffer, x: u16, y: u16, width: u16, keys: &str) {
@@ -179,7 +191,7 @@ pub(crate) fn keys(buffer: &mut Buffer, x: u16, y: u16, width: u16, keys: &str) 
         let (blank, words) = rest.split_at(gap);
         let one = words.find("  ").unwrap_or(words.len());
         let (one, after) = words.split_at(one);
-        let (key, does) = one.split_at(one.find(' ').unwrap_or(one.len()));
+        let (key, does) = one.split_at(keys_end(one));
         at = put(buffer, at, y, end - at, blank, Style::new());
         at = put(buffer, at, y, end - at, key, bold(theme::LAVENDER));
         at = put(buffer, at, y, end - at, does, fg(theme::DIM));

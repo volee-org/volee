@@ -8,7 +8,7 @@ use volee_mux::process::{Line, ReadLine};
 use volee_proto::again::{AgainClaim, AgainDone};
 use volee_proto::methods::{Method, Shutdown, Status, ViewAgents};
 use volee_proto::records::{
-    LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
+    LaunchCame, LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::rpc::RpcError;
 use volee_proto::{
@@ -90,6 +90,9 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         trees::MissionSeat::NAME | AgainClaim::NAME => WithItsClient,
         // What an interface shows or looks at now.
         ui::UiSubscribe::NAME | waits::UiFocus::NAME | trees::LiveLooking::NAME => WithItsClient,
+        // Read in the parents of a hook: once it left, there is nothing to read. The next
+        // hook of that agent says it again.
+        LaunchCame::NAME => WithItsClient,
         // Readings.
         Status::NAME
         | ViewAgents::NAME

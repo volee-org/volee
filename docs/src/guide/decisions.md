@@ -151,8 +151,8 @@ a rule.
 
 ## Asking for a fix
 
-`f` opens the request, prefilled with the important findings of the review;
-edit it and send it. A live session receives it on its messaging socket; a
+`f` opens an empty request: write it, then send it. The findings of the review stay
+in the panel of the work, to read before. A live session receives it on its messaging socket; a
 stopped one is resumed in the background with it. volee says **delivered** only
 when the agent took it, and otherwise **not delivered**, with the text to copy.
 

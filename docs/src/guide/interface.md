@@ -154,7 +154,7 @@ opens a window with one letter and does not say yes with the next. A list longer
 than its window is read to its end first: `j` goes down, `G` to the end. See
 [ADR 0057](../adr/0057-a-yes-answers-what-was-read.md).
 
-Quitting while `C` or `F` still has worktrees to go through says how many are
+Quitting while `C` or `Z` still has worktrees to go through says how many are
 left; the same key again quits. The one being removed goes on, the others stay.
 
 ### What you did right before quitting
@@ -365,8 +365,9 @@ From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
 
 A role volee gave at a launch follows the id of the session, never its name: a session of
 yours with the same name, in the same folder, gets nothing from it. When volee does not
-know which session a launch started (Claude Code did not list it in time, or the daemon
-was not there to write it), the card says `may be the worker of checkout, not proven`.
+know which session a launch started (Claude Code did not list it in time, the daemon was
+not there to write it, or the hooks of Claude Code are switched off and an agent launched
+it), the card says `may be the worker of checkout, not proven`.
 The same is said of a session where an agent may go on after a `/clear` that volee could
 not prove. The agent volee was to start keeps its own card until you say which it is.
 volee then hands it no message from an agent, does not change its settings and does not
@@ -1195,7 +1196,7 @@ packages with a store on your disk, and sizes count them whole. Under
 [`disk.warn_below`](configuration.md#disk) the second line says how
 little is left, on every screen.
 
-`f` and `F` show the folders a tool makes again (`target`, `.next`, `dist`…) in
+`z` and `Z` show the folders a tool makes again (`target`, `.next`, `dist`…) in
 worktrees no agent is in, with their sizes, and remove them on `y`. Packages are
 listed only when removing them gives room back, which is npm's case. Each folder
 goes whole. It stays when a program works in the worktree or runs from it, when it
