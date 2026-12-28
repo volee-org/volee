@@ -65,6 +65,12 @@ merge.
 It works in any terminal. If you use Rex, tmux, tuios or herdr, it also finds your agents in
 their panes.
 
+And press `b`: your agents become [birds in a great oak at
+night](https://volee-org.github.io/volee/guides/birds/). A bird that weaves is an agent at work, an
+envelope is a message that was sent. All that moves is a fact.
+
+<!-- PICTURE: the oak, small -->
+
 ## What it does to your machine
 
 **What it writes.** With your yes, its own lines in your agent's settings,
