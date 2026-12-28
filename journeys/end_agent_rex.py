@@ -2,7 +2,7 @@
 
 Two real haiku sessions run in Rex sessions of the journey, one of them in a worktree of its
 own (`claude -w`), and volee runs in a Rex pane. X opens the window that names the process;
-`n` closes it and the process lives; X then `y` ends it with a signal, nothing typed, and
+`n` answers nothing, `esc` closes it and the process lives; X then `y` ends it with a signal, nothing typed, and
 the worktree and the branch stay. The other agent is not touched. Proved by process ids,
 `claude agents`, git and the transcript.
 

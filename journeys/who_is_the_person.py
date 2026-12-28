@@ -16,6 +16,7 @@ import shutil
 import signal
 import sys
 
+import common as C
 import journey as J
 import ours
 import muxkit
@@ -66,16 +67,16 @@ def run(j):
 
     # ---- no multiplexer ------------------------------------------------------------------
     ui = N.interface(j)
-    ui.sees("1 Tree")
+    C.up(ui)
     writes(ui, "a terminal")
     ui = j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", "script", "-q", "/dev/null", j.command])
-    ui.sees("1 Tree")
+    C.up(ui)
     writes(ui, "under script")
 
     # The terminal of a multiplexer that an agent started keeps the name of its session.
     named = ["env", "CLAUDE_CODE_SESSION_ID=" + lead.session_id]
     ui = j.window(named + [j.command])
-    ui.sees("1 Tree")
+    C.up(ui)
     writes(ui, "a terminal an agent opened")
     shell = j.window(named + ["sh"])
     told = "tell {} from-a-named-shell".format(rest.name)
@@ -94,7 +95,7 @@ def run(j):
         try:
             mux.start()
             muxkit.start_volee(j, mux)
-            j.require(mux.name + " shows volee", mux.screen.sees("1 Tree"))
+            j.require(mux.name + " shows volee", C.up(mux.screen))
             writes(mux.screen, mux.name)
             # The client goes, with the shell that started it; the server keeps volee.
             j.tmux("kill-pane", "-t", mux.screen.window)
@@ -102,7 +103,7 @@ def run(j):
                 "tmux": ["tmux", "-L", "in" + j.id, "attach", "-t", "work"],
                 "tuios": ["tuios", "attach", "work"],
                 "herdr": ["herdr", "session", "attach", "vj" + j.id]}[mux.name])
-            j.require(mux.name + " shows it again", mux.screen.sees("1 Tree"))
+            j.require(mux.name + " shows it again", C.up(mux.screen))
             writes(mux.screen, mux.name + " attached again")
         finally:
             mux.stop()

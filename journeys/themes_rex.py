@@ -25,6 +25,7 @@ import termios
 import time
 import fcntl
 
+import common as C
 import journey as J
 import ours
 import livekit as K
@@ -183,8 +184,7 @@ def run(j):
             re.search(r"^\* catppuccin-latte", j.volee("theme", "ls").stdout, re.M) is not None)
 
     # ---- restart ---------------------------------------------------------------------------------
-    ui.keys("q")
-    j.require("volee quits", ui.sees("volee-ended 0"))
+    j.require("volee quits", C.quits(ui))
     again = K.start_ui(j, rex=True)
     j.check("a new volee draws in Latte: the choice is kept",
             j.wait(lambda: palette(again) == "latte", 20), palette(again))
@@ -201,8 +201,7 @@ def run(j):
                 j.wait(lambda: (tui_json(j) or {}).get("theme") == "rex-dark", 10), tui_json(j))
         j.check("it is drawn in colours that are not Latte's",
                 palette(again) != "latte" and colours(again) != set(), colours(again))
-        again.keys("q")
-        j.require("volee quits", again.sees("volee-ended 0"))
+        j.require("volee quits", C.quits(again))
         third = K.start_ui(j, rex=True)
         j.require("T opens the themes in a third volee", open_themes(third))
         ticked = lambda: [line for line in third.screen().splitlines()
@@ -212,12 +211,10 @@ def run(j):
                        [line for line in third.screen().splitlines() if "✓" in line])
         if not kept:
             third.show("the list of the new volee")
-        third.keys("Escape")
-        third.keys("q")
+        C.quits(third)
     else:
         j.check("the Rex themes are unavailable, with their reason, and cannot be kept", True)
-        again.keys("Escape")
-        again.keys("q")
+        C.quits(again)
 
     # ---- a terminal that answers light ----------------------------------------------------------------------
     os.remove(os.path.join(j.config_dir, "tui.json"))

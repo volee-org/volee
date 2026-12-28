@@ -2,7 +2,7 @@
 
 A real haiku session is started with `claude --bg`, in a worktree of its own. volee lists it
 among the background sessions. X opens a window that says the session is stopped by
-`claude stop <id>`; `n` closes it and the session lives; X then `y` stops it, and its
+`claude stop <id>`; `n` answers nothing, `esc` closes it and the session lives; X then `y` stops it, and its
 worktree, its branch and its conversation stay. Proved by process ids, `claude agents`,
 git and the transcript, never by what the agent says.
 

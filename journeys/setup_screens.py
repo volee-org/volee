@@ -21,6 +21,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -234,10 +235,9 @@ def run(j):
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
-    ui.keys("q")
-    j.require("q quits", ui.sees("volee-ended 0"))
+    j.require("q quits", C.quits(ui))
     again = j.interface(cwd=j.workdir, cols=200, rows=40)
-    j.require("volee opens again", again.sees("no agent yet", "daemon ok", timeout=30))
+    j.require("volee opens again", C.joined(again) and again.sees("no agent yet"))
     j.check("with a config.lua the setup does not open by itself",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 

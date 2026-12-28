@@ -1,10 +1,11 @@
 """End an agent (X): the process of the selected agent ends, only after y, and only that one.
 
-Three real haiku sessions run in tmux windows of the journey. X then `n` and X then `esc`
-change nothing. X then `y` ends the selected agent's Claude Code process (a signal, nothing
-typed) and keeps its worktree and branch, whatever happens on the screen between the two
-keys. An agent in the middle of a turn gets a warning and its turn stops. When the agent's
-process is replaced between X and `y`, nothing is ended: the pid is read again at `y`.
+Three real haiku sessions run in tmux windows of the journey. X then `n`, which answers
+nothing, and X then `esc` change nothing. X then `y` ends the selected agent's Claude Code
+process (a signal, nothing typed) and keeps its worktree and branch, whatever happens on the
+screen between the two keys. An agent in the middle of a turn gets a warning and its turn
+stops. When the agent's process is replaced between X and `y`, nothing is ended: the pid is
+read again at `y`.
 Proved by process ids, `claude agents`, git and the transcript.
 
     python3 journeys/end_agent.py

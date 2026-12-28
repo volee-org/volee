@@ -10,6 +10,7 @@ form on the screen and by the transcript of the first worker, which got nothing 
 """
 import os
 
+import common as C
 import journey as J
 import nomux as N
 from common import new_worker
@@ -22,7 +23,7 @@ def run(j):
     N.log_claude(j)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = N.interface(j, cwd=sandbox)
-    j.require("volee opens on its list", ui.sees("1 Tree", timeout=30))
+    j.require("volee opens on its list", C.up(ui, timeout=30))
     first = j.prefix + "-one"
     new_worker(j, ui, sandbox, first, "Reply with the single word ok. Use no tool.")
     ui.keys("Enter")

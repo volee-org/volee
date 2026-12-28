@@ -17,6 +17,7 @@ import socket
 import sqlite3
 import threading
 
+import common as C
 import journey as J
 
 CONFIG_TOML = '[agents]\npermission_mode = "auto"\n'
@@ -225,9 +226,8 @@ def scenario(j, name, wal):
         # ---- the TUI at default paths ------------------------------------------------
         ui = install.tui_window()
         j.check(label + "the interface opens at default paths, next to the earlier install",
-                ui.sees("VOLEE", "daemon ok", timeout=40), ui.screen()[-300:])
-        ui.keys("q")
-        j.check(label + "q leaves", ui.sees("volee-ended 0"))
+                C.joined(ui, timeout=40), ui.screen()[-300:])
+        j.check(label + "q leaves", C.quits(ui))
         install.said("daemon", "stop")
         install.untouched("after the interface ran", beside=["daemon"])
 

@@ -1,8 +1,8 @@
 """The main paths in Rex: volee and the agents in Rex panes, 80x24, nothing but the keyboard.
 
 Four real haiku sessions, each in a Rex session `rc-test-journey-<id>-...` of its own, and volee
-in another one. A permission is answered with `y` (the command runs), a question is answered
-with a number and `↵` (the agent's tool result carries the choice), a finished work is opened
+in another one. A permission and a question are answered in Messages, each with a number and
+`↵`: the command runs, the agent's tool result carries the choice. A finished work is opened
 (`o`) and merged (`m`, `y`) into main with only a file under trials/, and `X` then `y` ends an
 agent in its Rex pane (its process ends, its worktree and branch stay). Every rex command names
 its session and its pane; no other session or pane is read or written. Proved by the
@@ -14,6 +14,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import livekit as K
 
@@ -53,30 +54,23 @@ def run(j):
     def call(agent, tool, needle):
         return next((c for c in agent.tool_calls(tool) if needle in str(c["input"])), None)
 
-    # ---- a permission, answered with y ---------------------------------------------------
+    # ---- a permission, answered ---------------------------------------------------
     j.require("volee lists the agent", ui.sees(perm.name[:14], timeout=60))
-    j.require("a card shows the request", ui.card("allow", timeout=90))
-    j.require("the session is selected", select(perm))
+    j.require("Messages shows the request", C.request(ui, touched))
     ui.show("the permission at 80x24")
     waiting = call(perm, "Bash", touched)
-    j.check("while the card waits, the command has not run",
+    j.check("while it waits, the command has not run",
             waiting and waiting["result"] is None
             and not os.path.exists(os.path.join(j.sandbox.trials, touched)), waiting)
-    time.sleep(1.0)
-    ui.keys("y")
+    j.require("1 then Enter answers it", C.answer(ui, "1"), ui.screen())
     result = j.wait(lambda: (call(perm, "Bash", touched) or {}).get("result") is not None
-                    and call(perm, "Bash", touched), 6)
-    if not result:
-        # When the command is not whole on screen the first y only opens it.
-        j.say("the first y opened the command: y again")
-        ui.keys("y")
-        result = j.wait(lambda: (call(perm, "Bash", touched) or {}).get("result") is not None
-                        and call(perm, "Bash", touched), 30)
-    j.check("y allows it: the tool result is not a refusal", result and not result["error"],
+                    and call(perm, "Bash", touched), 30)
+    j.check("it is allowed: the tool result is not a refusal", result and not result["error"],
             result and result["result"][:100])
     j.check("and the command ran", j.wait(
         lambda: os.path.exists(os.path.join(j.sandbox.trials, touched)), 10))
-    j.check("the card leaves", ui.lacks("allow once", timeout=10))
+    j.check("nobody waits any more", j.wait(lambda: C.waiting(ui) == 0, 10), ui.screen())
+    C.back(ui)
     j.require("the agent finishes its turn", K.rest(j, perm))
 
     # ---- a question, answered ------------------------------------------------------------
@@ -84,19 +78,17 @@ def run(j):
     perm.pane.keys("Enter")
     j.require("the question reaches the agent",
               j.wait(lambda: any("Which fruit?" in text for text in perm.prompts()), 30))
-    j.require("it shows as a card", ui.card("Which fruit?", timeout=90))
-    j.require("the session is selected", select(perm))
-    ui.keys("o")
-    j.require("o opens it: the options and Other answer", ui.sees("Apple", "Cherry", "Other"))
+    j.require("Messages shows it: the options, and one's own words",
+              C.request(ui, "Which fruit?", "Apple", "Cherry", "answer in your own words"), ui.screen())
     ui.show("the question at 80x24")
-    ui.keys("2")
-    ui.keys("Enter")
+    j.require("2 then Enter answers it", C.answer(ui, "2"), ui.screen())
     got = j.wait(lambda: (call(perm, "AskUserQuestion", "Which fruit?") or {}).get("result")
                  is not None and call(perm, "AskUserQuestion", "Which fruit?"), 40)
     j.check("the tool result carries Banana and not Apple",
             got and "Banana" in got["result"] and "Apple" not in got["result"],
             got and got["result"][:160])
-    j.check("the card leaves", ui.lacks("Which fruit?", timeout=10))
+    j.check("nobody waits any more", j.wait(lambda: C.waiting(ui) == 0, 10), ui.screen())
+    C.back(ui)
 
     # ---- finished work: opened and merged --------------------------------------------------
     work = K.start_agent(j, "w", rex=True, prompt=WORK.format(name=done_file),
@@ -112,9 +104,9 @@ def run(j):
     j.require("the worker finishes its turn", K.rest(j, work))
     base = git("rev-parse", "main").stdout.strip()
     K.clear_filter(ui)
-    ui.keys("3")
+    C.show(ui, "Messages")
     j.require("Messages shows the finished work to read", ui.sees("1 to read", timeout=40))
-    ui.keys("q")  # The Tree again: a digit is an answer in Messages.
+    C.back(ui)
     j.require("the worker is selected", select(work))
     ui.keys("o")
     j.require("o opens the work: its summary, and where it goes",
@@ -148,7 +140,6 @@ def run(j):
     j.check("main got only the file under trials/",
             git("diff", "--name-only", base, "main").stdout.split() == ["trials/" + done_file])
     ui.keys("Escape")
-    ui.keys("1")
 
     # ---- X on an agent in a Rex pane ---------------------------------------------------------
     bye = K.start_agent(j, "bye", rex=True, prompt=IDLE)
@@ -170,8 +161,7 @@ def run(j):
     j.check("nothing was typed into it: its transcript has the one prompt",
             len([t for t in bye.prompts() if t.strip()]) == 1, bye.prompts())
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
