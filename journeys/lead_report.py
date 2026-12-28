@@ -27,6 +27,7 @@ import signal
 import time
 
 import beside
+import common as C
 import journey as J
 import ours
 from child_report import REPORT, doubled
@@ -95,7 +96,7 @@ def run(j):
              "  lead = { answers = true },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     groups = beside.shared_out(PARTS, LEADS)
 
     def commit_task(name):
@@ -318,12 +319,11 @@ def run(j):
     j.wait(lambda: False, 90)
     j.check("nothing loops: no agent has a new report 90 s later", counts() == settled,
             (settled, counts()))
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal has the report lines", j.wait(
         lambda: any("report to " + name in ui.screen() for name in names), 30))
     ui.show("the Journal")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
