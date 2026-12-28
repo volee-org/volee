@@ -754,17 +754,6 @@ pub(crate) fn cleaned(text: &str) -> String {
         .to_owned()
 }
 
-/// Why nothing is left for an agent that has no session yet: the message would name the
-/// card that stands for it, which nobody reads.
-fn unstarted(agent: &UiAgent) -> Option<String> {
-    agent.preparation.as_ref().map(|_| {
-        format!(
-            "{} has not started yet: write to it once it runs",
-            display_name(agent)
-        )
-    })
-}
-
 /// `letters.send`.
 pub(crate) async fn send(
     shared: &Arc<Shared>,
@@ -802,8 +791,9 @@ pub(crate) async fn send(
         }
     };
     let name = display_name(agent);
-    if let Some(why) = unstarted(agent) {
-        return Ok(refused(why));
+    if let Some(view) = &agent.preparation {
+        let why = crate::prepare::cards::unstarted(view, &name);
+        return Ok(refused(format!("{name} {why}")));
     }
     if mission_closed(&snapshot, agent.mission.as_deref()) {
         return Ok(refused(format!(

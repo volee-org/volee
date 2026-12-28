@@ -90,6 +90,11 @@ takes the disk is npm, and what is built: `target`, `.next`.
   up; its worktree then goes only when nothing was done in it. A folder is
   prepared once: a mission's worktree is not prepared for each of its workers,
   and resuming an agent prepares nothing.
+- **Until it runs, its card is the agent.** The daemon makes it for one launch, so
+  it is in that mission, under whoever leads it. A session that only has its name
+  gets nothing ([0015](0015-launching-and-proposing.md)). A message to it, or a
+  change of its settings, is refused with what starts it: it would be lost with the
+  card. When volee cannot tell which session came, the person says it with `L`.
 - **Local files are copied by exact name.** Files git ignores, chosen by the
   person among names. Those of production, keys, certificates, links and paths
   that leave the project are refused even when they are asked for, and also
