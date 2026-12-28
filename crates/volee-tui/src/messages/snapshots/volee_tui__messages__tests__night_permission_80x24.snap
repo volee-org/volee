@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
-▌ For you  3 wait for you, 2 to read     Between agents
-
-▌ ! git push origin mission/volee-0-25-0                                  4 min
-  ? Do I keep "The great oak" for the screen of the birds?               21 min
-  ? Do I publish 0.25.0?                                                 12 min
-  ✓ A stopped lead leaves the tree at last                                  6 h
-  ✓ The design to take over is written down                                 9 d
-  ▸ Settled in the last day · 2
-────────────────────────────────────────────────────────────────────────────────
-  actions-daemon   ! permission · 4 min
-  It wants to run a command.
-  The tests on Linux only run there.
-   $ git push origin mission/volee-0-25-0
-  ▲ Risk: medium. It sends commits to "origin": whoever can read it will see
-    them.
-   1   Allow, this time only
-       → The command runs at once, then it goes on.
-   2   Deny
-       → Nothing runs. It is told no, and goes on without it.
-   3   Allow, and do not ask again
-       → Always allow git push in this repository
-   i   Deny, and say why in your own words
-  MESSAGES           1-3 answer   i write   ↵ view   l between agents   ? help
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1       ✓ 2 to read
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  3 wait for you, 2 to read     Between agents                     ║
+║                                                                              ║
+║  ▌ ! git push origin mission/volee-0-25-0                            4 min   ║
+║    ? Do I keep "The great oak" for the screen of the birds?         21 min   ║
+║    ? Do I publish 0.25.0?                                           12 min   ║
+║    ✓ A stopped lead leaves the tree at last                            6 h   ║
+║    ✓ The design to take over is written down                           9 d   ║
+║    ▸ Settled in the last day · 2                                             ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║    actions-daemon   ! permission · 4 min                                     ║
+║    It wants to run a command.                                                ║
+║    The tests on Linux only run there.                                        ║
+║     $ git push origin mission/volee-0-25-0                                   ║
+║    ▲ Risk: medium. It sends commits to "origin": whoever can read it will    ║
+║      see them.                                                               ║
+║     1   Allow, this time only                                                ║
+║         → The command runs at once, then it goes on.                         ║
+║     2   Deny                                                                 ║
+║         → Nothing runs. It is told no, and goes on without it.               ║
+║     3   Allow, and do not ask again                         ↓ ctrl-d more    ║
+╚═ 1-3 answer   i write   ↵ view   l between agents   ␣ menu   ? help ═════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

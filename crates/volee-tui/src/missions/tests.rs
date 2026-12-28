@@ -3,7 +3,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::facts::is_node;
 use crate::act::{Call, Mode};
 use crate::app::{App, Effect, Section, Status};
-use crate::drawer::{Drawer, Shape};
+use crate::drawer::Shape;
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
 use volee_proto::ui::MissionCard;
@@ -46,7 +46,7 @@ fn a_mission_with_one_agent_is_one_line_everywhere() {
     look(&mut app, "tree");
     app.put_shape(Shape::List);
     look(&mut app, "all");
-    app.put_drawer(Drawer::Messages);
+    press(&mut app, "M");
     look(&mut app, "messages");
     let rail = app.section(Section::Missions);
     let titles: Vec<String> = rail.iter().map(|a| app.title(a)).collect();

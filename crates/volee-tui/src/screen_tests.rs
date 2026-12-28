@@ -962,14 +962,20 @@ fn the_hooks_lead_wraps_instead_of_being_cut() {
             press(&mut app, &[KeyCode::Char('o')]);
         }
         let shown = screen(&mut app, columns, rows);
-        let flat = shown.split_whitespace().collect::<Vec<_>>().join(" ");
-        for part in ["it joins at its next turn", "volee agents setup"] {
-            assert!(
-                flat.contains(part) || shown.contains(part),
-                "{columns}: {part}\n{shown}"
-            );
-        }
         insta::assert_snapshot!(format!("hooks_lead_{columns}x{rows}"), shown);
+        // What the box under the rail cuts, Messages says whole.
+        if shown.contains("… M shows") {
+            press(&mut app, &[KeyCode::Char('M')]);
+        }
+        let shown = screen(&mut app, columns, rows);
+        let words = shown.split(|c: char| c.is_whitespace() || "┃│║".contains(c));
+        let flat = words
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        for part in ["it joins at its next turn", "volee agents setup"] {
+            assert!(flat.contains(part), "{columns}: {part}\n{shown}");
+        }
     }
 }
 

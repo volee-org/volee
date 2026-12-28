@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                               rex
-▌ For you  nothing waits for you · 1 to read     Between agents
-
-▌ ✓ How long does a login last?                                                               6 min
-  ▸ Settled in the last day · 0
-────────────────────────────────────────────────────────────────────────────────────────────────────
-     ->     login-times
-     LT     mission · shop-web
-            ✓ finished · 6 min
-
-  How long does a login last?
-
-  And then?
-
-   1   Read the result
-       → It opens here.
-
-   i   Write to it
-
-
-
-
-
-
-
-
-
-
-
-  MESSAGES               1 choose   i write   ↵ view   l between agents   ␣ menu   ? help   q tree
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════ esc close ═╗   ┃
+│   ║  ▌ For you  nothing waits for you, 1 to read     Between agents                          ║   ┃
+│   ║                                                                                          ║   ┃
+│ ▾ ║  ▌ ✓ How long does a login last?                                                 6 min   ║   ┃
+│▸  ║    ▸ Settled in the last day · 0                                                         ║   ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║   ┃
+│   ║       ->     login-times                                                                 ║   ┃
+│   ║       LT     mission · shop-web                                                          ║   ┃
+│   ║              ✓ finished · 6 min                                                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║    How long does a login last?                                                           ║   ┃
+│   ║                                                                                          ║   ┃
+╰─ ?║    And then?                                                                             ║   ┃
+╭─ c║                                                                                          ║   ┃
+│ ● ║     1   Read the result                                                                  ║   ┃
+│ re║         → It opens here.                                                                 ║   ┃
+│ br║                                                                                          ║   ┃
+│ ch║     i   Write to it                                                                      ║   ┃
+│ mi║                                                                                          ║   ┃
+│ ro║                                                                                          ║   ┃
+│ mo║                                                                                          ║   ┃
+│ ct║                                                                                          ║   ┃
+│ wh║                                                                                          ║   ┃
+│ ◇ ║                                                                                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ╚═ 1 choose   i write   ↵ view   l between agents   ␣ menu   ? help   q tree ══════════════╝   ┃
+╰ ↵ open  d diff ──────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

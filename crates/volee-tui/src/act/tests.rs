@@ -1183,7 +1183,7 @@ fn the_worktrees_show_themselves_while_they_are_read() {
         "weighed once the list is read"
     );
     let shown = screen(&mut app);
-    assert!(shown.contains("━ WORKTREES · 3 can go ━"), "{shown}");
+    assert!(shown.contains(" WORKTREES · 3 can go "), "{shown}");
     assert!(shown.contains("▸ named"), "{shown}");
 }
 

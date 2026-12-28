@@ -300,6 +300,10 @@ impl App {
                 item.title = honest(&what);
                 item.ask = format!("It waits for {}.", honest(&what));
                 "Its own terminal asks, and only it can take the answer.".clone_into(&mut item.why);
+                // Why volee cannot hold this one, when it knows.
+                if let Some(lead) = &agent.hooks_lead {
+                    item.why = format!("{} {}", item.why, honest(lead));
+                }
                 item.choices = open("Open it", "You answer there.");
             }
             _ if self.own_status(agent).is_to_read() => self.finished_item(&mut item, agent),

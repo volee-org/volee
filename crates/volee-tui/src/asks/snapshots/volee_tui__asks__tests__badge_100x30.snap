@@ -2,10 +2,9 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ══════════════════════════════════════ 80x22 ══╗
-──║     ╭────────────────────────────────────────────────────────────────────────────────╮      ║───
-╭─║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║━━┓
+ VOLEE   ◉ 1 waits for you  web-checkout                                               ✓ 1 to read
+ ◇╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ══════════════════════════════════════ 80x22 ══╗
+╭─║     ╭────────────────────────────────────────────────────────────────────────────────╮      ║━━┓
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │▸║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
@@ -18,7 +17,8 @@ expression: shown
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
-│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+╰─║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+╭─║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
 │ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
@@ -30,5 +30,5 @@ expression: shown
 │ ║     ╰────────────────────────────────────────────────────────────────────────────────╯      ║  ┃
 │ ║      the terminal is 80x22: its new size is on its way                                      ║  ┃
 │ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
+╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
   INSERT    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question              ctrl+q back to NORMAL

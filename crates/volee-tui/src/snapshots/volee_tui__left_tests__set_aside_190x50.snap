@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 1  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃                                              ┏━ web-checkout ━━━━━━━━┓                                              ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead-shop              ○ │ ┃                                              ┃ ◌ ended · 3 min       ┃                                              ┃│                                    │
-│                              │ ┃                                              ┃ feat/checkout         ┃                                              ┃│ ✓ TO READ · 0                      │
-│ ▾ MISSIONS ───────────────── │ ┃                                              ┃ Opus 5.5              ┃                                              ┃│                                    │
-│   ◆ auth-refactor          ● │ ┃                                              ┃ ctx ▰▰▱▱▱▱▱▱ 22%      ┃                                              ┃│                                    │
-│   ▾ closed (1)               │ ┃                                              ┃ +96 −4 ↑1             ┃                                              ┃│                                    │
-│     2026-12-23 checkout      │ ┃                                              ┃ Edit: src/cart/CartP… ┃                                              ┃│                                    │
-│       Sell more than one th… │ ┃                                              ┃                       ┃                                              ┃│                                    │
-│▸    ◌ web-checkout         ○ │ ┃                                              ┗━ + zoom · o detail ━━━┛                                              ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│ ▾ ON THEIR OWN ───────────── │ ┃                                                                                                                     ┃│                                    │
-│   ● nightly-deps           ● │ ┃                                                                                                                     ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃             ╔═ set this work aside? ═══════════════════════════════════════════════════════════════════════╗        ┃│                                    │
-╭─ worker · web-checkout ──────╮ ┃             ║                                                                                              ║        ┃│                                    │
-│ repo     shop-web            │ ┃             ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                      ║        ┃│                                    │
-│ branch   feat/checkout       │ ┃             ║  2 commits that main does not have. Nothing proves that this work landed.                    ║        ┃│                                    │
-│ model    Opus 5.5            │ ┃             ║  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no     ║        ┃│                                    │
-│ ctx      22%                 │ ┃             ║  commit is lost. The daemon checks again first.                                              ║        ┃│                                    │
-│ state    ◌ ended 3 min       │ ┃             ║  To take it up again (the Journal keeps it): git worktree add                                ║        ┃│                                    │
-│ role     worker              │ ┃             ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                        ║        ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃             ║                                                                                              ║        ┃│                                    │
-│                              │ ┃             ║  y set aside   esc cancel                                                                    ║        ┃│                                    │
-│                              │ ┃             ║                                                                                              ║        ┃│                                    │
-│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝        ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛╰────────────────────────────────────╯
-  CONFIRM   web-checkout                                                                                                                                                      y yes   esc no
+ VOLEE   ✓ nothing waits for you                                                                                                                                       2 at work · 1 mission
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                                ┏━ web-checkout ━━━━━━━━┓                                                                 ┃
+│   ◆ lead-shop                ○ │┃                                                                ┃ ◌ ended · 3 min       ┃                                                                 ┃
+│                                │┃                                                                ┃ feat/checkout         ┃                                                                 ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                                ┃ Opus 5.5              ┃                                                                 ┃
+│   ◆ auth-refactor            ● │┃                                                                ┃ ctx ▰▰▱▱▱▱▱▱ 22%      ┃                                                                 ┃
+│   ▾ closed (1)                 │┃                                                                ┃ +96 −4 ↑1             ┃                                                                 ┃
+│     2026-12-23 checkout        │┃                                                                ┃ Edit: src/cart/CartP… ┃                                                                 ┃
+│       Sell more than one thing │┃                                                                ┃                       ┃                                                                 ┃
+│▸    ◌ web-checkout           ○ │┃                                                                ┗━ + zoom · o detail ━━━┛                                                                 ┃
+│                                │┃                                                                                                                                                          ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
+│   ● nightly-deps             ● │┃                                                                                                                                                          ┃
+│   ○ try-ratatui              ○ │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃            ╔═ set this work aside? ═══════════════════════════════════════════════════════════════════════╗                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                      ║                                              ┃
+│                                │┃            ║  2 commits that main does not have. Nothing proves that this work landed.                    ║                                              ┃
+│                                │┃            ║  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no     ║                                              ┃
+│                                │┃            ║  commit is lost. The daemon checks again first.                                              ║                                              ┃
+│                                │┃            ║  To take it up again (the Journal keeps it): git worktree add                                ║                                              ┃
+│                                │┃            ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                        ║                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ║  y set aside   esc cancel                                                                    ║                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                              ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ web-checkout ─────────────────╮┃                                                                                                                                                          ┃
+│ ◌ ended · 3 min                │┃                                                                                                                                                          ┃
+│ repo     shop-web              │┃                                                                                                                                                          ┃
+│ branch   feat/checkout         │┃                                                                                                                                                          ┃
+│ changes  +96 −4 ↑1             │┃                                                                                                                                                          ┃
+│ left by  the mission checkout  │┃                                                                                                                                                          ┃
+│ role     worker                │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      22%                   │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ d diff  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ CONFIRM   y yes   esc no

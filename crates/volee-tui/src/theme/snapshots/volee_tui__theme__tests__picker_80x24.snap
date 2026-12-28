@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 80, 24))"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees          tmux
- ◉ 1 waits f╔═ theme ══════════════════════════════════════════════╗     leads 1
-────────────║                                                      ║────────────
-┏━ TREE · le║  ▸ Follow the terminal ✓                             ║━━━━━━━━━━━┓
-┃           ║    Classic                                           ║           ┃
-┃   ◆ lead-s║    Catppuccin Latte                                  ║      38%  ┃
-┃   ├─ ◆ aut║    Catppuccin Frappé                                 ║      38%  ┃
-┃   ╰─ ◆ che║    Catppuccin Macchiato                              ║      38%  ┃
-┃ ▸    ├─ ● ║    Catppuccin Mocha                                  ║on    38%  ┃
-┃      │  ├─║    Tokyo Night                                       ║ ● 2 min   ┃
-┃      │  ├─║    Tokyo Night Light                                 ║ ● 4 min   ┃
-┃      │  ├─║    Gruvbox Dark                                      ║ ● 5 min   ┃
-┃      │  ├─║    Gruvbox Light                                     ║ ● 30 min  ┃
-┃      │  ╰─║    Nord                                              ║ ✓ 3 min   ┃
-┃      ├─ ● ║    Dracula                                           ║      38%  ┃
-┗━ + zoom · ║                                                      ║ · . show ━┛
-╭─ ▸ worker ║  b  background: the terminal's · b if the text is    ║── 12 min ─╮
-│ Bash  pyte║  hard to read                                        ║           │
-│       Run ║                                                      ║           │
-│ y allow on║  ↑↓ look   ↵ keep   esc back                         ║           │
-│ repo shop-║                                                      ║           │
-│ ↵ View    ╚══════════════════════════════════════════════════════╝er         │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  THEME   api-orders                                         ↵ keep   esc back
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without╔═ theme ══════════════════════════════════════════════╗
+┏ Tree  List║                                                      ║…  / ━━━━━━┓
+┃           ║  ▸ Follow the terminal ✓                             ║           ┃
+┃   ◆ lead-s║    Classic                                           ║      38%  ┃
+┃   ├─ ◆ aut║    Catppuccin Latte                                  ║      38%  ┃
+┃   ╰─ ◆ che║    Catppuccin Frappé                                 ║      38%  ┃
+┃ ▸    ├─ ● ║    Catppuccin Macchiato                              ║on    38%  ┃
+┃      │  ├─║    Catppuccin Mocha                                  ║ ● 2 min   ┃
+┃      │  ├─║    Tokyo Night                                       ║ ● 4 min   ┃
+┃      │  ├─║    Tokyo Night Light                                 ║ ● 5 min   ┃
+┃      │  ├─║    Gruvbox Dark                                      ║ ● 30 min  ┃
+┃      │  ╰─║    Gruvbox Light                                     ║ ✓ 3 min   ┃
+┃      ├─ ● ║    Nord                                              ║      38%  ┃
+┃      ╰─ ● ║    Dracula                                           ║      22%  ┃
+┃           ║                                                      ║           ┃
+┃           ║  b  background: the terminal's · b if the text is    ║           ┃
+┃           ║  hard to read                                        ║           ┃
+┃           ║                                                      ║           ┃
+┃           ║  ↑↓ look   ↵ keep   esc back                         ║           ┃
+┃           ║                                                      ║           ┃
+┃           ╚══════════════════════════════════════════════════════╝           ┃
+┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ THEME   ↵ keep   esc back

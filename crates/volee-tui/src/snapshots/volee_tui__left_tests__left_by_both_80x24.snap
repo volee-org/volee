@@ -2,10 +2,9 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees           rex
- ✓ nothing waits for you   ◇ 2 without a role     leads 1  ·  missions 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ ALL · 6 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+ VOLEE   ✓ nothing waits for you
+ ◇ 2 without a role
+┏ Tree  List  v ━ all 6  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
 ┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
 ┃                                                                              ┃
 ┃  ▾ ◆ lead-shop         idle         41 min  shop       38%                   ┃
@@ -19,10 +18,11 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ closed missions (1) · leads (1) ────────────────────────────────────────────╮
-│ 2026-12-23  checkout             1 agent has work to look at · Sell more th… │
-│ -           lead-developer (gone) 1 agent has work to look at ·              │
-│ ↵ unfold them in the rail                                                    │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  ALL                                    . 1 hidden   ␣ menu   ? help   q quit
+ LIST   v tree  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

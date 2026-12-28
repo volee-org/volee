@@ -1,0 +1,6 @@
+---
+source: crates/volee-tui/src/draw/bars/tests.rs
+expression: said
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui   +2          ◐ 1 opinion   ✓ 1 to read
+ TREE   M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

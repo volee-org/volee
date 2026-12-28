@@ -2,10 +2,8 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 1  ·  workers 8  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 1 waits for you  cart-tests
+┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 0  repo…  / ━━━━━┓
 ┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 ┃ ┃ ◉ 1 waits · 4 min                                                        ┃ ┃
 ┃ ┃ Make the cart of 0.27.0 fast on a slow network.                          ┃ ┃
@@ -24,5 +22,7 @@ expression: shown
 ┃ │ │ still reads them one by one.                                           │ ┃
 ┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.              │ ┃
 ┃ │ │ ◇ subagent: reads the page of the orders                         2 min │ ┃
-┗━ esc back · 0 auto ━━ ▾ 8 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   cart          . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit
+┃ │ ╰────────────────────────────────────────────────────────────────────────╯ ┃
+┃ ├──────────────────────────────────────┐                                     ┃
+┗━ esc back · 0 auto ━━ ▾ 7 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

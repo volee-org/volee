@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: excerpt
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃ ┏━ try-ratatui ━━━━━━━━━┓  ╭─ nightly-deps ────────╮                                                                ┃│ ◉ WAITING FOR YOU · 1              │
-│   ◆ lead-shop              ◉ │ ┃ ┃ ○ idle · 52 min       ┃  │ ● working · 1 h       │                                                                ┃│ api-orders    permission    12 min │
-│                              │ ┃ ┃ main                  ┃  │ deps                  │                                                                ┃│   Bash: pytest tests/orders -q     │
-│ ▾ MISSIONS ───────────────── │ ┃ ┃ model ?               ┃  │ Opus 5.5              │                                                                ┃│                                    │
-│   ◆ auth-refactor          ● │ ┃ ┃ ctx ▱▱▱▱▱▱▱▱ ?        ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                                                                ┃│ ✓ TO READ · 1                      │
-│   ◆ checkout               ◉ │ ┃ ┃                       ┃  │                       │                                                                ┃│ docs-api      finished      26 min │
-│                              │ ┃ ┃ Try ratatui widgets … ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
-│ ▾ ON THEIR OWN ───────────── │ ┃ ┃                       ┃  │                       │                                                                ┃│                                    │
-│   ● nightly-deps           ● │ ┃ ┗━ + zoom · o detail ━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
-│▸  ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃      ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════════════════════════╗ ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃      ║                                                                                                            ║ ┃│                                    │
-╭─ on its own · try-ratatui ───╮ ┃      ║  about      Try ratatui widgets on a scratch project                                                       ║ ┃│                                    │
-│ repo     sandbox             │ ┃      ║             first sentence of its task, no model                                                           ║ ┃│                                    │
-│ branch   main                │ ┃      ║  role       on its own · no lead or mission is tied to it                                                  ║ ┃│                                    │
-│ model    ?                   │ ┃      ║  state      ○ idle 52 min                                                                                  ║ ┃│                                    │
-│ ctx      ?                   │ ┃      ║  repo       sandbox                                                                                        ║ ┃│                                    │
-│ state    ○ idle 52 min       │ ┃      ║  branch     main                                                                                           ║ ┃│                                    │
-│ role     on its own · no lea…│ ┃      ║  base       main                                                                                           ║ ┃│                                    │
-│ where    a terminal          │ ┃      ║  model      ?                                                                                              ║ ┃│                                    │
-│                              │ ┃      ║  ctx        ?                                                                                              ║ ┃│                                    │
-│                              │ ┃      ║  directory  /work/sandbox                                                                                  ║ ┃│                                    │
-│                              │ ┃      ║  process    48000                                                                                          ║ ┃│                                    │
-│                              │ ┃      ║  session    try-ratatui                                                                                    ║ ┃│                                    │
-│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
-│                              │ ┃      ║  Waits for its next instruction.                                                                           ║ ┃│                                    │
-│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
-│                              │ ┃      ║  esc close                                                                                                 ║ ┃│                                    │
-│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
-│                              │ ┃      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
-  TREE   try-ratatui                                                                                                                                                               esc close
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃ ┏━ try-ratatui ━━━━━━━━━┓  ╭─ nightly-deps ────────╮                                                                                                     ┃
+│   ◆ lead-shop                ◉ │┃ ┃ ○ idle · 52 min       ┃  │ ● working · 1 h       │                                                                                                     ┃
+│                                │┃ ┃ main                  ┃  │ deps                  │                                                                                                     ┃
+│ ▾ MISSIONS ─────────────────── │┃ ┃ model ?               ┃  │ Opus 5.5              │                                                                                                     ┃
+│   ◆ auth-refactor            ● │┃ ┃ ctx ▱▱▱▱▱▱▱▱ ?        ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                                                                                                     ┃
+│   ◆ checkout                 ◉ │┃ ┃                       ┃  │                       │                                                                                                     ┃
+│                                │┃ ┃ Try ratatui widgets … ┃  │                       │                                                                                                     ┃
+│ ▾ ON THEIR OWN ─────────────── │┃ ┃                       ┃  │                       │                                                                                                     ┃
+│   ● nightly-deps             ● │┃ ┗━ + zoom · o detail ━━━┛  ╰───────────────────────╯                                                                                                     ┃
+│▸  ○ try-ratatui              ○ │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃     ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════════════════════════╗                                       ┃
+│                                │┃     ║                                                                                                            ║                                       ┃
+│                                │┃     ║  about      Try ratatui widgets on a scratch project                                                       ║                                       ┃
+│                                │┃     ║             first sentence of its task, no model                                                           ║                                       ┃
+│                                │┃     ║  role       on its own · no lead or mission is tied to it                                                  ║                                       ┃
+│                                │┃     ║  state      ○ idle 52 min                                                                                  ║                                       ┃
+│                                │┃     ║  repo       sandbox                                                                                        ║                                       ┃
+│                                │┃     ║  branch     main                                                                                           ║                                       ┃
+│                                │┃     ║  base       main                                                                                           ║                                       ┃
+│                                │┃     ║  model      ?                                                                                              ║                                       ┃
+│                                │┃     ║  ctx        ?                                                                                              ║                                       ┃
+│                                │┃     ║  directory  /work/sandbox                                                                                  ║                                       ┃
+│                                │┃     ║  process    48000                                                                                          ║                                       ┃
+│                                │┃     ║  session    try-ratatui                                                                                    ║                                       ┃
+│                                │┃     ║                                                                                                            ║                                       ┃
+│                                │┃     ║  Waits for its next instruction.                                                                           ║                                       ┃
+│                                │┃     ║                                                                                                            ║                                       ┃
+│                                │┃     ║  esc close                                                                                                 ║                                       ┃
+│                                │┃     ║                                                                                                            ║                                       ┃
+╰─ ? keys ───────────────────────╯┃     ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                                       ┃
+╭─ try-ratatui ──────────────────╮┃                                                                                                                                                          ┃
+│ ○ idle · 52 min                │┃                                                                                                                                                          ┃
+│ repo     sandbox               │┃                                                                                                                                                          ┃
+│ branch   main                  │┃                                                                                                                                                          ┃
+│ role     on its own · no lead… │┃                                                                                                                                                          ┃
+│ ctx      ?                     │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+ TREE   esc close

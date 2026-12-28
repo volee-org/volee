@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ nothing waits for you     missions 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ nothing waits for you
+┏ Tree  List  v ━ all 1  waits for you 0  at work 0  to read 0  repo…  / ━━━━━━┓
+┃                                                                              ┃
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓            mission     ○ idle               ┃
 ┃ ▾ MISSIONS ─────────────────── ┃                                             ┃
-┃   ◆ checkout                 ○ ┃            mission     ○ idle               ┃
+┃   ◆ checkout                 ○ ┃                                             ┃
 ┃▸  ▾ closed (2)                 ┃                                             ┃
 ┃     2027-01-14 search          ┃                                             ┃
 ┃       Search finds a product … ┃                                             ┃
@@ -19,10 +19,10 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃
-┃                                ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-┃                                ┃─────────────────────────────────────────────╮
-┃                                ┃ Search finds a product by its code          │
-┃                                ┃ Passkeys                                    │
-┃                                ┃                                             │
-┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
-  TREE                                                               esc close
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   esc close

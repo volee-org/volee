@@ -259,8 +259,8 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
     app.take(two);
     app.put_shape(Shape::Tree);
     let shown = screen(&mut app, 190, 50);
-    let title = "TREE · left by lead-developer (gone)";
-    assert!(shown.contains(title), "{shown}");
+    let left = "left by  the former lead";
+    assert!(shown.contains(left), "{shown}");
     // Alone, without any closed mission.
     app.take({
         let mut snapshot = closed();

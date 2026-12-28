@@ -720,7 +720,7 @@ impl App {
             }
             let then = "freezes this list; it asks you before it pushes";
             choice(&mut rows, "1", &format!("Release {number}"), then);
-            choice(&mut rows, "n", "One more fix first...", "");
+            choice(&mut rows, "a", "One more fix first...", "");
             choice(&mut rows, "esc", "Wait", "the next fix joins this version");
             return rows;
         }

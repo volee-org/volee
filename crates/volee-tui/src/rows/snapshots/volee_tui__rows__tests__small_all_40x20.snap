@@ -2,23 +2,23 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages
- ✓ 3 to read   ◇ 2 without a role
-────────────────────────────────────────
-┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃      NAME                STATE       ┃
-┃                                      ┃
-┃▸ ▾ ◆ lead-shop           working     ┃
-┃    ▾ ◆ mission-billing   idle        ┃
-┃        ✓ taxes           finished    ┃
-┃        ● invoices        working     ┃
-┃        ● receipts        working     ┃
-┃    ▾ ◆ mission-mobile    idle        ┃
-┃        ✓ push-notices    finished    ┃
-┃        ● onboarding      working     ┃
-┃        ● offline-cart    working     ┃
-┃    ▾ ◆ mission-search    idle        ┃
-┃        ✓ results-page    finished    ┃
-┃        ● index           working     ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   lead-shop  ↵ view   o open   ␣ …
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
+┃ 13 agents, too tall with details he… ┃
+┃      ▸◆ lead-shop  ●                 ┃
+┃ ┌────────────┤                       ┃
+┃ │  ◆ mission-billing  ○              ┃
+┃ │    ├─ ● invoices ▷1                ┃
+┃ │    ├─ ● receipts ▷3                ┃
+┃ │    └─ ✓ taxes ▷2                   ┃
+┃ ├───────────┐                        ┃
+┃ │  ◆ mission-mobile  ○               ┃
+┃ │    ├─ ● offline-cart ▷3            ┃
+┃ │    ├─ ● onboarding ▷1              ┃
+┃ │    └─ ✓ push-notices ▷2            ┃
+┃ └───────────┐                        ┃
+┃    ◆ mission-search  ○               ┃
+┃      ├─ ● index ▷1                   ┃
+┗━ + cards · o detail ━━ ▾ 2 more ━━━━━┛
+ TREE   M Messages 3  J Journal

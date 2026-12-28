@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                                                                                                                   daemon ok
-▌ For you  nothing waits for you     Between agents
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                                                                                              ->
-                                                                                              L
-
-
-                                                                                    Nothing waits for you.
-
-                                                                                4 agents work, 4 are at rest.
-
-                                                                  2 requests settled in the last day, the last one 3 h ago.
-                                                                You can look away: this screen fills when an agent needs you.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- ▌ ▸ Settled in the last day · 2
-  MESSAGES                                                                                                                              ↵ show   l between agents   ␣ menu   ? help   q tree
+ VOLEE   ✓ nothing waits for you                                                                                                                                      4 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                       ╭─ lead · Opus 5.5 ────────────────────────╮                                                       ┃
+│   ◆ lead                     ○ │┃                                                       │ ○ idle · 50 min                          │                                                       ┃
+│                                │┃                                                       │ missions 3  workers 4                    │                                                       ┃
+│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│   ◆ birds-nests║  ▌ For you  nothing waits for you     Between agents                                                                                                     ║                ┃
+│   ◆ shop-design║                                                                                                                                                          ║                ┃
+│   ◆ volee-0-25-║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                            ->                                                                            ║                ┃
+│                ║                                                                            L                                                                             ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                  Nothing waits for you.                                                                  ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                              4 agents work, 4 are at rest.                                                               ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                2 requests settled in the last day, the last one 3 h ago.                                                 ║                ┃
+│                ║                                              You can look away: this screen fills when an agent needs you.                                               ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+╰─ ? keys ───────║                                                                                                                                                          ║                ┃
+╭─ actions-daemon║                                                                                                                                                          ║                ┃
+│ ● working · 4 m║                                                                                                                                                          ║                ┃
+│ repo     volee ║                                                                                                                                                          ║                ┃
+│ branch   action║                                                                                                                                                          ║                ┃
+│ mission  volee-║                                                                                                                                                          ║                ┃
+│ role     worker║                                                                                                                                                          ║                ┃
+│ model    Opus 5║                                                                                                                                                          ║                ┃
+│ ctx      38%   ║                                                                                                                                                          ║                ┃
+│ where    a term║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║   ▌ ▸ Settled in the last day · 2                                                                                                                        ║                ┃
+│                ╚═ ↵ show   l between agents   ␣ menu   ? help   q tree ═══════════════════════════════════════════════════════════════════════════════════════════════════╝                ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

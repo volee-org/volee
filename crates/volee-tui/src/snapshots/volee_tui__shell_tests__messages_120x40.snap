@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/shell_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                     ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
+│   ║  ▌ For you  3 wait for you · 1 to read     Between agents                                                    ║%  ┃
+│   ║                                                                                                              ║%  ┃
+│ ▾ ║    ! Bash: pytest tests/orders -q                                                                   12 min   ║%  ┃
+│   ║  ▌ ! Bash: pytest tests/orders -q                                                                   12 min   ║%  ┃
+│   ║    ! Bash: pytest tests/orders -q                                                                   12 min   ║   ┃
+│   ║    ✓ Documents the orders endpoints                                                                 26 min   ║   ┃
+│ ▾ ║    ▸ Settled in the last day · 0                                                                             ║   ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║n  ┃
+│   ║       O>     api-orders                                                                                      ║   ┃
+│   ║       AO     worker, mission checkout · shop-api                                                             ║%  ┃
+│   ║              ! permission · 12 min   its terminal asks in 9 min                                              ║%  ┃
+│   ║                                                                                                              ║   ┃
+│   ║    It wants to run a command.                                                                                ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║    Run the order tests                                                                                       ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║     $ pytest tests/orders -q                                                                                 ║   ┃
+│   ║    volee does not know what this does: read it before you allow it.                                          ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║    Your answer                                                                                               ║   ┃
+╰─ ?║                                                                                                              ║   ┃
+╭─ a║     1   Allow, this time only                                                                                ║   ┃
+│ ◉ ║         → The command runs at once, then it goes on.                                                         ║   ┃
+│ Ba║                                                                                                              ║   ┃
+│ te║     2   Deny                                                                                                 ║   ┃
+│ Ru║         → Nothing runs. It is told no, and goes on without it.                                               ║   ┃
+│ re║                                                                                                              ║   ┃
+│ br║     i   Deny, and say why in your own words                                                                  ║   ┃
+│ ch║                                                                                                              ║   ┃
+│ mi║                                                                                                              ║   ┃
+│ ro║                                                                                                              ║   ┃
+│ mo║                                                                                                              ║   ┃
+│ ct║                                                                                                              ║   ┃
+│ wh╚═ 1-2 answer   i write   ↵ view   l between agents   ␣ menu   ? help   q tree ════════════════════════════════╝   ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

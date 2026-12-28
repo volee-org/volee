@@ -2,14 +2,14 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 to read
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
 ┃  mission/volee-0.25.1  Not published yet.                      volee → main  ┃
 ┃                                                                              ┃
 ┃    ✓ 1  A triple click copies the word                 asked by lead, 03:00  ┃
+┃         The word under the pointer is copied, not the line.                  ┃
+┃    ● 2  The tree jumps when a mission closes           asked by lead, 03:53  ┃
 ┃  ╔═ the number of volee 0.25.1 ═══════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  │ 0.25.2▏                                                             ║  ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃  not ready: 1 in progress, 1 asked and not started                           ┃
 ┃  ↵ view the agent   w write to it   esc back                                 ┃
 ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  INSERT   volee 0.25.1                                      ↵ send   esc back
+ INSERT   ↵ send   esc back

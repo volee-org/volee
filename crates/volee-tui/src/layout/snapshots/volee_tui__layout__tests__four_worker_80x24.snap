@@ -2,10 +2,8 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 7  ·  launched 11
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · typo-tolerance · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 to read
+┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  repo…  / ━━━━━┓
 ┃                              ◆ mission-search  ○                             ┃
 ┃                                       │                                      ┃
 ┃   ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
@@ -24,5 +22,7 @@ expression: "screen(&mut app, size)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   typo-tolerance             ↵ view   o open   ␣ menu   ? help   q quit
+ TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

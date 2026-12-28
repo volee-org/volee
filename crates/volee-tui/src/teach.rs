@@ -139,7 +139,7 @@ pub(crate) fn first_sessions(width: usize) -> Vec<String> {
     let link = gestures::LINK.label();
     let mut lines = windows::wrap(
         "These are your Claude Code sessions, started as usual. When one needs you it turns \
-         red: answer in the panel below, or ↵ to see its screen.",
+         red: M answers it, ↵ shows its screen.",
         width,
     );
     lines.extend(windows::wrap(

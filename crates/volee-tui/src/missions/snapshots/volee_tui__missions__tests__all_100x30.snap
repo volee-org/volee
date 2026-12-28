@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead             ○ │ ┃                                                                       ┃
-│                        │ ┃  ▾ ◆ lead             idle       5 min  shop     38%                  ┃
-│ ▾ MISSIONS ─────────── │ ┃      ◆ login-times    to read    6 min  shop-web 38%                  ┃
-│▸  ◆ checkout-slow    ● │ ┃▸     ◆ checkout-slow  working    4 min  shop-api 38%  +36 −8 ↑1       ┃
-│   ◆ volee 0.25.1     ● │ ┃      ◆ volee 0.25.1   working    12 min volee    38%  +84 −12 ↑2      ┃
-│   ◆ login-times      ○ │ ┃    ▾ ◆ search-cart    working           shop-api                      ┃
-│   ◆ search-cart      ● │ ┃        ● index        working    20 min shop-api 38%  no commit       ┃
-│                        │ ┃        ○ box          idle       3 min  shop-web 38%  no commit       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   checkout-slow                        ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
+│   ◆ lead               ○ │┃                                                                      ┃
+│                          │┃  ▾ ◆ lead            idle       5 min  shop     38%                  ┃
+│ ▾ MISSIONS ───────────── │┃      ◆ login-times   to read    6 min  shop-web 38%                  ┃
+│▸  ◆ checkout-slow      ● │┃▸     ◆ checkout-slow working    4 min  shop-api 38%  +36 −8 ↑1       ┃
+│   ◆ volee 0.25.1       ● │┃      ◆ volee 0.25.1  working    12 min volee    38%  +84 −12 ↑2      ┃
+│   ◆ login-times 3 next ○ │┃    ▾ ◆ search-cart   working           shop-api                      ┃
+│   ◆ search-cart        ● │┃        ● index       working    20 min shop-api 38%  no commit       ┃
+│                          │┃        ○ box         idle       3 min  shop-web 38%  no commit       ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ checkout-slow ──────────╮┃                                                                      ┃
+│ ● working · 4 min        │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ branch   mission/checko… │┃                                                                      ┃
+│ changes  +36 −8 ↑1       │┃                                                                      ┃
+│ mission  checkout-slow   │┃                                                                      ┃
+│ role     mission         │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│ ◇ product reads          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  d diff ──────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  v tree  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

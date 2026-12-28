@@ -2,13 +2,13 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
 ┃                                                                              ┃
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
 ┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
 ┃  ╔═ gone ═════════════════════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  This request is gone: it was answered in the terminal, or its hold    ║  ┃
@@ -16,8 +16,8 @@ expression: "sized(&mut app, width, height)"
 ┃  ║  What you wrote is kept here until you close it.                       ║  ┃
 ┃  ║  │ first no, ask me before you quit or remove any of my files▏         ║  ┃
 ┃  ║                                                                        ║  ┃
-┃  ║  esc close                                                             ║  ┃
-┃ ▸║                                                                        ║  ┃
+┃ ▸║  esc close                                                             ║  ┃
+┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
@@ -25,4 +25,4 @@ expression: "sized(&mut app, width, height)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
-  KEPT   web-checkout                                                esc close
+ KEPT   esc close

@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ ▸ finished · docs-api · docs/orders → main (guess) ━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃  SUMMARY                                                              ┃
-│   ◆ lead-shop        ◉ │ ┃  The orders endpoints are documented.                                 ┃
-│                        │ ┃                                                                       ┃
-│ ▾ MISSIONS ─────────── │ ┃  RISK LOW                                                             ┃
-│   ◆ auth-refactor    ● │ ┃  · documentation only                                                 ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏━ ▸ finished · docs-api · docs/orders → main (guess) ━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃  SUMMARY                                                             ┃
+│   ◆ lead-shop          ◉ │┃  The orders endpoints are documented.                                ┃
+│                          │┃                                                                      ┃
+│ ▾ MISSIONS ───────────── │┃  RISK LOW                                                            ┃
+│   ◆ auth-refactor      ● │┃  · documentation only                                                ┃
+│   ◆ checkout           ◉ │┃                                                                      ┃
 │  ╔═ merge docs/orders into main? (docs-api) ══════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│ ▾║  pull request #12 · tip b07d3e8 · risk low                                                 ║  ┃
+│ ▾║                                                                                            ║  ┃
+│  ║  pull request #12 · tip b07d3e8 · risk low                                                 ║  ┃
 │  ║  The review found 1 thing(s). It is an opinion, not a gate.                                ║  ┃
 │  ║  Nothing says this work goes into main: it is volee's guess. Set repos.<name>.base in      ║  ┃
 │  ║  config.lua to choose.                                                                     ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  No branch is deleted. The journal records the result.                                     ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  y merge   esc cancel                                                                      ║  ┃
-│  ║                                                                                            ║  ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close          ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
-│ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
-│ repo shop-docs · branch docs/orders · worker of checkout                                         │
-│ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  CONFIRM   docs-api                                                                y yes   esc no
+╰─ ║                                                                                            ║  ┃
+╭─ ║  No branch is deleted. The journal records the result.                                     ║  ┃
+│ ✓║                                                                                            ║  ┃
+│ 2║  y merge   esc cancel                                                                      ║  ┃
+│ r║                                                                                            ║  ┃
+│ b╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ changes  +40 −0 ↑1       │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Haiku 4.5       │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close         ┃
+╰ M read  ↵ open  d diff ──╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ CONFIRM   y yes   esc no

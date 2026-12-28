@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                worker      ◉ question      38%  ┃
 │  ╔═ api-orders asks · the terminal asks in 9:59 ══════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
-│  ║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
-│ ▾║                                                                                            ║  ┃
+│ ▾║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
+│  ║                                                                                            ║  ┃
 │  ║  Which format?                                                                             ║  ┃
 │  ║                                                                                            ║  ┃
 │  ║  ▸ 1 [ ] JSON                                                                              ║  ┃
-│  ║      as the rest                                                                           ║  ┃
-│  ║    2 [ ] CSV                                                                               ║  ┃
-│  ║    3 Other answer…                                                                         ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  space tick   ↵ send   t answer in its terminal   esc later                                ║  ┃
-│  ║                                                                                            ║  ┃
-╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
-╭─ ▸ worker · api-orders · question ────────────────────────────────────────────────────── 12 min ─╮
-│ Which format?                                                                                    │
-│   JSON  ·  CSV                                                                                   │
-│ o answer here  ↵ answer in its view                                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  ANSWER   api-orders                                                           esc later   ? help
+╰─ ║      as the rest                                                                           ║  ┃
+╭─ ║    2 [ ] CSV                                                                               ║  ┃
+│ ◉║    3 Other answer…                                                                         ║  ┃
+│ W║                                                                                            ║  ┃
+│ J║  space tick   ↵ send   t answer in its terminal   esc later                                ║  ┃
+│ r║                                                                                            ║  ┃
+│ b╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ ANSWER   esc later   ? help

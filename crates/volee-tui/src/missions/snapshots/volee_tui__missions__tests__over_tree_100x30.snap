@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ○ 2 next     leads 1  ·  missions 4  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · to close ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead             ○ │ ┃   ◆ login-times  3 proposed          mission     ◌ to close      38%  ┃
-│                        │ ┃ ▸ ◆ search-cart  2 done              mission     ○ to close           ┃
-│ ▾ MISSIONS ─────────── │ ┃   ├─ ● box                           agent       ◌ to close      38%  ┃
-│   ◆ checkout-slow    ● │ ┃   ╰─ ● index                         worker      ◌ to close      38%  ┃
-│   ◆ volee 0.25.1     ● │ ┃                                                                       ┃
-│   ◆ login-times      ○ │ ┃                                                                       ┃
-│▸  ◆ search-cart      ○ │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   search-cart                                           / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ nothing waits for you · 2 next
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead               ○ │┃   ◆ login-times  3 proposed         mission     ◌ to close      38%  ┃
+│                          │┃ ▸ ◆ search-cart  2 done             mission     ○ to close           ┃
+│ ▾ MISSIONS ───────────── │┃   ├─ ● box                          agent       ◌ to close      38%  ┃
+│   ◆ checkout-slow      ● │┃   ╰─ ● index                        worker      ◌ to close      38%  ┃
+│   ◆ volee 0.25.1       ● │┃                                                                      ┃
+│   ◆ login-times        ○ │┃                                                                      ┃
+│▸  ◆ search-cart        ○ │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ search-cart ────────────╮┃                                                                      ┃
+│ ○ to close               │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ mission  search-cart     │┃                                                                      ┃
+│ role     mission         │┃                                                                      ┃
+│ ctx      ?               │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰──────────────────────────╯┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   v list  / filter  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

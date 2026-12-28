@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
- ◉ 1 waits for you     launched 4  ·  on their own 3
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ ALL · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ ON THEIR OWN ───────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
-│▸  ◉ api-orders             ◉ │ ┃                                                                                                                                                           ┃
-│   ○ try-ratatui            ○ │ ┃▸   ◉ api-orders                  on its own permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                         ┃
-│   ● web-checkout           ● │ ┃    ● web-checkout                on its own working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                           ┃
-│                              │ ┃    ○ try-ratatui                 on its own idle         52 min  sandbox         main                           ?                                         ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃  These are your Claude Code sessions, started as usual. When one needs you it turns red:                                                                  ┃
-│                              │ ┃  answer in the panel below, or ↵ to see its screen.                                                                                                       ┃
-│                              │ ┃  ␣ a w starts an agent that volee can follow; L puts a session under a lead or a mission.                                                                 ┃
-│                              │ ┃                                                                                                                                                           ┃
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
-╭─ on its own · api-orders ────╮ ┃                                                                                                                                                           ┃
-│ repo     shop-api            │ ┃                                                                                                                                                           ┃
-│ branch   feat/orders         │ ┃                                                                                                                                                           ┃
-│ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
-│ ctx      38%                 │ ┃                                                                                                                                                           ┃
-│ state    ◉ permission 12 min │ ┃                                                                                                                                                           ┃
-│ role     on its own · no lea…│ ┃                                                                                                                                                           ┃
-│ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
-│ where    a terminal          │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│ ◇ cart totals                │ ┃                                                                                                                                                           ┃
-│ ▷ cargo test --workspace     │ ┃                                                                                                                                                           ┃
-│ ◎ watch the build            │ ┃                                                                                                                                                           ┃
-│ ▫ gate.sh                    │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ on its own · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                                                                                                               │
-│       Run the order tests                                                                                                                                                                  │
-│ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
-│ repo shop-api · branch feat/orders · on its own                                                                                                                                            │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  DECIDE   api-orders                                                                                                                                     y allow   n deny   ↵ view   ? help
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                                      1 at work
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ ON THEIR OWN ─────────────── │┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                            ┃
+│▸  ◉ api-orders               ◉ │┃                                                                                                                                                          ┃
+│   ○ try-ratatui              ○ │┃▸   ◉ api-orders                  on its own permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                        ┃
+│   ● web-checkout             ● │┃    ● web-checkout                on its own working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                          ┃
+│                                │┃    ○ try-ratatui                 on its own idle         52 min  sandbox         main                           ?                                        ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃  These are your Claude Code sessions, started as usual. When one needs you it turns red: M                                                               ┃
+│                                │┃  answers it, ↵ shows its screen.                                                                                                                         ┃
+│                                │┃  ␣ a w starts an agent that volee can follow; L puts a session under a lead or a mission.                                                                ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ api-orders ───────────────────╮┃                                                                                                                                                          ┃
+│ ◉ permission · 12 min          │┃                                                                                                                                                          ┃
+│ Bash  pytest tests/orders -q   │┃                                                                                                                                                          ┃
+│ Run the order tests            │┃                                                                                                                                                          ┃
+│ repo     shop-api              │┃                                                                                                                                                          ┃
+│ branch   feat/orders           │┃                                                                                                                                                          ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                                                          ┃
+│ role     on its own · no lead… │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+│ ▷ cargo test --workspace       │┃                                                                                                                                                          ┃
+│ ◎ watch the build              │┃                                                                                                                                                          ┃
+│ ▫ gate.sh                      │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  v tree  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
