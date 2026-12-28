@@ -29,7 +29,7 @@ use tokio::sync::{Notify, watch};
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::Acted;
 use volee_proto::letters::{self, Letter, LetterRef, LetterSent, ListLetters, SendLetter};
-use volee_proto::mission::display_name;
+use volee_proto::mission::{display_name, meant};
 use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_store::{LetterState, NewJournalEntry, NewLetter, Store, StoreError, StoredLetter};
 
@@ -100,7 +100,7 @@ fn asks(snapshot: &Snapshot, agent: &UiAgent) -> Option<&'static str> {
     snapshot
         .decisions
         .iter()
-        .any(|card| card.session_id == agent.session_id)
+        .any(|card| card.session_id == agent.session_id && !card.is_about_settings())
         .then_some("it asks you something")
 }
 
@@ -125,6 +125,13 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
         }
         return Step::GiveUp("volee no longer sees its session".to_owned());
     };
+    // What waited while it was looked for: another message opens it again.
+    let gone = |change: &volee_proto::tune::Change| {
+        change.gone && !change.progress.open() && letter.created_at <= change.since
+    };
+    if agent.change.as_ref().is_some_and(gone) {
+        return Step::GiveUp("you said that the agent is gone".to_owned());
+    }
     if mission_closed(snapshot, agent.mission.as_deref()) {
         return Step::GiveUp("its mission is closed".to_owned());
     }
@@ -235,8 +242,10 @@ pub(crate) fn may_write(
         .iter()
         .any(|a| a.session_id == *id)
     {
+        let doubt = target.may_be.as_ref();
+        let why = doubt.map_or_else(String::new, |launch| format!(": {}", launch.why()));
         return Err(format!(
-            "refused: {name} is not under you. The person writes to any agent from volee, an \
+            "refused: {name} is not under you{why}. The person writes to any agent from volee, an \
              agent only to those under it. Between running agents, use SendMessage"
         ));
     }
@@ -263,10 +272,14 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         Some(name) => (name.trim(), true),
         None => (to, false),
     };
-    let known = snapshot.missions.iter().any(|m| m.name == mission);
+    // Whoever was told another name of it goes on with that one (ADR 0068).
+    let said = mission;
+    let meant = meant(&snapshot.missions, said);
+    let known = meant.is_some();
+    let mission = meant.map_or(said, |card| card.name.as_str());
     let coordinator = || {
         if mission_closed(snapshot, Some(mission)) {
-            return Err(format!("the mission {mission} is closed"));
+            return Err(format!("the mission {said} is closed"));
         }
         let mut of_it = snapshot
             .agents
@@ -280,9 +293,9 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         let at_work: Vec<&UiAgent> = agents.iter().filter(|a| a.alive).copied().collect();
         match (agents.as_slice(), at_work.as_slice()) {
             ([only], _) | (_, [only]) => Ok(only),
-            ([], _) => Err(format!("the mission {mission} has no agent volee can see")),
+            ([], _) => Err(format!("the mission {said} has no agent volee can see")),
             _ => Err(format!(
-                "the mission {mission} has no coordinator, and several agents. Name one: {}",
+                "the mission {said} has no coordinator, and several agents. Name one: {}",
                 of_it
                     .by_ref()
                     .map(display_name)
@@ -295,7 +308,7 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         return if known {
             coordinator()
         } else {
-            Err(format!("no mission is called {mission}"))
+            Err(format!("no mission is called {said}"))
         };
     }
     match crate::ui::session_named(to, snapshot) {
@@ -792,6 +805,10 @@ pub(crate) async fn send(
         }
     };
     let name = display_name(agent);
+    if let Some(view) = &agent.preparation {
+        let why = crate::prepare::cards::unstarted(view, &name);
+        return Ok(refused(format!("{name} {why}")));
+    }
     if mission_closed(&snapshot, agent.mission.as_deref()) {
         return Ok(refused(format!(
             "the mission of {name} is closed: volee does not start it again. Open its \

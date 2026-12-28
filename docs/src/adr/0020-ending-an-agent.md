@@ -1,7 +1,9 @@
 # 0020. The person ends an agent from the interface
 
 - Status: Accepted. Amended by [0050](0050-one-branch-per-mission.md): ending a worker
-  of a mission that delivered everything removes its worktree too
+  of a mission that delivered everything removes its worktree too. Amended by
+  [0067](0067-the-settings-of-one-agent.md): to change the settings of an agent, the
+  daemon stops it and starts it again, and `claude rm` is used on a session without `-w`
 - Date: 2026-12-15
 
 ## Context

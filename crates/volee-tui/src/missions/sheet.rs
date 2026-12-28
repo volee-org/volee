@@ -196,7 +196,8 @@ impl App {
             )
         });
         match what {
-            Do::NewAction => closed.map_or(Ok(()), Err),
+            // Of a number, the daemon says whether its repository has versions.
+            Do::NewAction | Do::Number => closed.map_or(Ok(()), Err),
             Do::StartAction => {
                 let action = self.action_here().ok_or("No action is selected.")?;
                 // One that its agent did not get is started again.
@@ -224,10 +225,6 @@ impl App {
                     (None, _) => Err(format!("{} has no result yet.", action.id)),
                 }
             }
-            Do::Number => match version {
-                None => Err("This mission prepares no version.".to_owned()),
-                Some(_) => closed.map_or(Ok(()), Err),
-            },
             Do::Release => {
                 let version = version.ok_or("This mission prepares no version.")?;
                 if version.released() {
@@ -268,7 +265,7 @@ impl App {
         let what = match c {
             'a' => Do::NewAction,
             's' => Do::StartAction,
-            'V' if versioned => Do::Number,
+            'V' => Do::Number,
             '1' if versioned => Do::Release,
             'y' if out => Do::CloseReleased,
             _ => return None,
@@ -861,14 +858,24 @@ impl App {
 
     /// The keys of the actions, each only when it does something now.
     fn sheet_line(&self, width: u16) -> String {
-        let keys = [
+        let versioned = self.sheet().is_some_and(|card| card.version.is_some());
+        let number = if versioned {
+            "V change the number"
+        } else {
+            "V prepare a version"
+        };
+        let mut keys = [
             ("↵ view the agent", Do::View),
             ("o whole result", Do::ReadResult),
             ("a add an action", Do::NewAction),
             ("s start", Do::StartAction),
-            ("V change the number", Do::Number),
+            (number, Do::Number),
             ("w write to it", Do::Write),
         ];
+        if !versioned {
+            // Rare: the first to go when there is no room.
+            keys.swap(4, 5);
+        }
         // Said just above, once the version can be released.
         let ready = |card: &MissionCard| {
             let version = card.version.as_ref();

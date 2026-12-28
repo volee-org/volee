@@ -33,6 +33,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use volee_core::state::{AgentState, InputRequest};
+use volee_proto::mission::called;
 use volee_proto::notice::NoticeState;
 use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
@@ -282,10 +283,6 @@ pub(crate) struct File {
     /// volee just updated must not wake every parent for last week's work.
     #[serde(default)]
     pub(crate) started_at: Option<i64>,
-    /// Whether the lead could answer for the person, last time: the Journal
-    /// says when that changes, whoever changed the file.
-    #[serde(default)]
-    pub(crate) lead_answers: bool,
     /// The missions being closed, by name.
     #[serde(default)]
     pub(crate) closing: BTreeMap<String, Closing>,
@@ -369,10 +366,13 @@ fn name_of(agent: &UiAgent) -> String {
         .unwrap_or_else(|| agent.session_id.chars().take(8).collect::<String>())
 }
 
-fn role_of(agent: &UiAgent) -> String {
-    match (agent.place, &agent.mission) {
+/// The role of `agent`, its mission called as it is now (ADR 0068).
+fn role_of(snapshot: &Snapshot, agent: &UiAgent) -> String {
+    let mission = agent.mission.as_deref();
+    let mission = mission.map(|name| called(&snapshot.missions, name));
+    match (agent.place, mission) {
         // Alone in a mission named after it, the name is said once.
-        (Place::Worker, Some(mission)) if agent.name.as_ref() != Some(mission) => {
+        (Place::Worker, Some(mission)) if agent.name.as_deref() != Some(mission) => {
             format!("worker \"{}\" of the mission \"{mission}\"", name_of(agent))
         }
         (Place::Worker, _) => format!("worker \"{}\"", name_of(agent)),
@@ -626,7 +626,7 @@ fn actions_of(
              they told you to: {} \
              ({program} mission start {} <number>).",
             waits.join("; "),
-            mission.name
+            mission.called()
         );
     }
     text
@@ -691,7 +691,7 @@ pub(crate) fn events(
             summary,
             text,
         };
-        let who = role_of(child);
+        let who = role_of(snapshot, child);
         if let Some(view) = &child.preparation {
             if view.phase.needs_the_person() && view.phase != Phase::Cancelled {
                 let said = crate::prepare::cards::words(view);
@@ -734,7 +734,7 @@ pub(crate) fn events(
         for card in snapshot
             .decisions
             .iter()
-            .filter(|card| card.session_id == child.session_id)
+            .filter(|card| card.session_id == child.session_id && !card.is_about_settings())
         {
             let event = |key: String, what: What, summary: String, text: String| Event {
                 held_until: Some(card.expires_at),
@@ -748,7 +748,7 @@ pub(crate) fn events(
                     );
                     let summary = format!("{name} asks a question");
                     let lead = delegation::lead_above(snapshot, &child.session_id)
-                        .filter(|_| lead_answers);
+                        .filter(|_| delegation::answers_for(lead_answers, child.lead_answers));
                     let Some(lead) = lead else {
                         found.push(event(
                             format!("q:{}", card.id),
@@ -813,7 +813,7 @@ pub(crate) fn events(
             }) if !snapshot
                 .decisions
                 .iter()
-                .any(|c| c.session_id == child.session_id) =>
+                .any(|c| c.session_id == child.session_id && !c.is_about_settings()) =>
             {
                 let since = child.since.unwrap_or_default();
                 found.push(Event {
@@ -1326,6 +1326,11 @@ impl File {
             }
         }
         moved
+    }
+
+    /// Whether `session` was ended by somebody since `since`.
+    pub(crate) fn was_ended(&self, session: &str, since: i64) -> bool {
+        self.ended.get(session).is_some_and(|at| *at >= since)
     }
 
     /// Whether the person ended `session` and it did nothing since; `sign` is
@@ -1980,7 +1985,7 @@ fn delisted(
 pub(crate) struct Watcher {
     pub(crate) path: PathBuf,
     pub(crate) database: PathBuf,
-    pub(crate) settings: volee_config::Reports,
+    pub(crate) live: Arc<crate::settings::Live>,
     pub(crate) delegation: Arc<delegation::Setting>,
     pub(crate) actions: Arc<crate::actions::Actions>,
     pub(crate) agents: Arc<crate::agents_view::Agents>,
@@ -2068,9 +2073,6 @@ pub(crate) async fn mission_closed(path: PathBuf, mission: String) -> Vec<Report
 /// Makes the reports and wakes the parents, each time the snapshot changes
 /// and every ten seconds (a stop settles, a minute passes).
 pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>) {
-    if !watcher.settings.enabled {
-        return;
-    }
     let store = match volee_store::Store::open(&watcher.database) {
         Ok(store) => Arc::new(Mutex::new(store)),
         Err(error) => {
@@ -2080,16 +2082,37 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
     };
     let program = program();
     let memory = Arc::new(Mutex::new(Memory::default()));
+    let mut were_off = false;
     loop {
         let snapshot = watcher.snapshots.borrow_and_update().clone();
-        if let Some(snapshot) = snapshot {
+        let settings = match watcher.live.now().await {
+            Ok(now) => now.reports(),
+            // Not known is not off: what happens meanwhile is still told.
+            Err(error) => {
+                tracing::warn!(%error, "the settings of the reports cannot be read now");
+                tokio::select! {
+                    () = tokio::time::sleep(Duration::from_secs(1)) => continue,
+                    _ = stop.changed() => return,
+                }
+            }
+        };
+        if settings.enabled && std::mem::take(&mut were_off) {
+            // What happened while they were off is not told now.
+            let written = update(&watcher.path, |file| {
+                file.started_at = Some(now_ms());
+                ((), true)
+            });
+            were_off = written.is_err();
+        }
+        were_off |= !settings.enabled;
+        if let Some(snapshot) = snapshot.filter(|_| !were_off) {
             let (path, store, actions, agents, program, wake, delegation) = (
                 watcher.path.clone(),
                 Arc::clone(&store),
                 Arc::clone(&watcher.actions),
                 Arc::clone(&watcher.agents),
                 program.clone(),
-                watcher.settings.wake,
+                settings.wake,
                 Arc::clone(&watcher.delegation),
             );
             let handle = tokio::runtime::Handle::current();
@@ -2214,29 +2237,6 @@ fn round(
         }
         memory.unsaved.remove(0);
     }
-    if read(path).lead_answers != lead_answers {
-        let written = update(path, |file| {
-            file.lead_answers = lead_answers;
-            ((), true)
-        });
-        if written.is_err() {
-            return;
-        }
-        actions.note(&volee_store::NewJournalEntry {
-            at: now,
-            repo: "",
-            branch: "config.lua",
-            tip: "",
-            kind: "setting",
-            ok: true,
-            automatic: false,
-            message: if lead_answers {
-                "The lead may answer the questions of its agents for you (lead.answers = true)"
-            } else {
-                "Only you answer the questions of the agents (lead.answers = false)"
-            },
-        });
-    }
     let (mut whole, stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
@@ -2283,8 +2283,9 @@ fn round(
             let _ = write!(
                 event.text,
                 " Waiting for a new agent, which volee does not start alone: {} ({program} mission \
-                 start {mission} <number>).",
-                waits.join("; ")
+                 start {} <number>).",
+                waits.join("; "),
+                called(&whole.missions, mission)
             );
         }
     }
@@ -2385,6 +2386,8 @@ fn round(
                 let woken = memory.wakes.get(&parent).copied().unwrap_or(i64::MIN);
                 if !matches!(state, Parent::Rests | Parent::Stopped)
                     || now.saturating_sub(woken) < WAKE_EVERY_MS
+                    // Held for something else: it waits, and is no failed try.
+                    || actions.claimed(&parent)
                 {
                     continue;
                 }
@@ -2551,7 +2554,7 @@ fn escalate(unheard: &[Report], snapshot: &Snapshot, now: i64) -> Vec<Event> {
                 ),
                 text: format!(
                     "volee could not reach the {} ({}). It was to hear: {}",
-                    role_of(coordinator),
+                    role_of(snapshot, coordinator),
                     report.why.as_deref().unwrap_or("no reason known"),
                     report.text
                 ),

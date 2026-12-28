@@ -5,6 +5,7 @@
 
 mod film;
 mod scene;
+mod tune;
 mod work;
 
 #[cfg(test)]
@@ -17,6 +18,7 @@ use ratatui::layout::Rect;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, Decision, JournalLine, WorkView, WorktreeList, WorktreeRow};
 use volee_proto::letters::{Letter, LetterSent, LetterState};
+use volee_proto::tune::Busy;
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Call, Open, Reply};
@@ -209,6 +211,11 @@ impl App {
                     self.says("open", &["Here volee opens the page or the file it shows."]);
                     None
                 }
+                // Changed on screen, and nowhere else.
+                Effect::Setting(_) => self.setting_said(&Acted {
+                    ok: true,
+                    message: String::new(),
+                }),
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)
@@ -347,6 +354,18 @@ impl App {
             }
             // Nothing runs out in the demo.
             Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
+            Call::TuneCancel(session) => {
+                let moved = self.changed(|snapshot, _| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.change = None;
+                    }
+                });
+                let acted = Acted {
+                    ok: true,
+                    message: "Demo: the change is let go.".to_owned(),
+                };
+                self.reply(Reply::Tuned(session, acted)).or(moved)
+            }
             Call::NotWaiting(session, _) => self.changed(|snapshot, _| {
                 if let Some(agent) = find(snapshot, &session) {
                     agent.waits_for_person = None;
@@ -475,6 +494,14 @@ impl App {
                 self.reply(Reply::Changed(asked, Box::new(answer)))
                     .or(moved)
             }
+            Call::Rename(asked) => {
+                let mut answer = volee_proto::work::Answer::default();
+                let moved = self.changed(|snapshot, _| {
+                    answer = work::rename(snapshot, &asked);
+                });
+                self.reply(Reply::Renamed(asked, Box::new(answer)))
+                    .or(moved)
+            }
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }
@@ -500,6 +527,32 @@ impl App {
                 demo.worktrees.retain(|row| row.path != asked.path);
                 let said = format!("Set aside the work of {branch}. To take it up again: {back}");
                 self.done("set aside", said)
+            }
+            Call::Tuning(session) => {
+                let read = tune::read(self.agent(&session)?);
+                self.reply(Reply::Tuning(session, Ok(read)))
+            }
+            Call::Tune(asked) => {
+                let volee_proto::tune::AskParams {
+                    session_id: session,
+                    wanted,
+                    ..
+                } = *asked;
+                let moved = self.changed(|snapshot, now| {
+                    let busy = snapshot
+                        .agents
+                        .iter()
+                        .find(|agent| agent.session_id == session)
+                        .and_then(|agent| Busy::of(snapshot, agent));
+                    if let Some(agent) = find(snapshot, &session) {
+                        tune::change(agent, wanted, busy, now);
+                    }
+                });
+                let acted = Acted {
+                    ok: true,
+                    message: "Demo: nothing is stopped, nothing is kept.".to_owned(),
+                };
+                self.reply(Reply::Tuned(session, acted)).or(moved)
             }
             Call::Tidy(_, path, _) => {
                 if let Some(demo) = &mut self.demo {

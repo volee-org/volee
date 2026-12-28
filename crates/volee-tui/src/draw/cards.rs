@@ -28,6 +28,9 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         [root] => format!("TREE · {}", app.title(root)),
         [] => "TREE".to_owned(),
         [root, ..] => match app.left_under(root) {
+            Some(crate::app::Left::Mission(name)) => {
+                format!("TREE · left by {}", app.mission_called(name))
+            }
             Some(from) => format!("TREE · left by {}", from.title()),
             None if app.to_close(root) => "TREE · to close".to_owned(),
             None if app.mission_shown(root).is_some() => "TREE · missions".to_owned(),

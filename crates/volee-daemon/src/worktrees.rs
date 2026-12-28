@@ -746,9 +746,11 @@ impl Reading<'_> {
         if row.kept_because.is_some() && row.if_agreed.is_none() {
             return;
         }
-        let more = if let Some(lost) = acts::ignored_there(&row.path) {
-            // The person is asked about one thing at a time.
-            row.holds_ignored = row.if_agreed.is_none();
+        let there = volee_git::sensitive::inspect(&row.path, None);
+        let more = if let Some(lost) = there.lost_words() {
+            // The person is asked about one thing at a time, and never to lose what
+            // is not known.
+            row.holds_ignored = row.if_agreed.is_none() && there.unknown().is_none();
             Some(lost)
         } else {
             self.occupants.as_ref().and_then(|who| who.of(&row.path))

@@ -230,7 +230,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
             ended_at: Some(now - 60_000),
             end: DroneEnd::Failed,
             last: Some("Background command \"npm run lint\" completed (exit code 2)".to_owned()),
-            command: None,
+            ..Drone::default()
         },
     ];
     let mut web = agent(
@@ -297,6 +297,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,
+        settings: crate::settings::invented(),
         lead_first: BTreeMap::new(),
         disk_low: None,
         unreadable: None,

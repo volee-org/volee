@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+ VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃  checkout-slow · Why is the checkout slow?                                                                                          asked by you, 07:46  ┃
+│   ◆ lead                     ○ │┃  mission/checkout-slow  Not published yet.                                                                                              shop-api → main  ┃
+│                                │┃                                                                                                                                                          ┃
+│ ▾ MISSIONS ─────────────────── │┃    ✓ 1  Find why the checkout is slow                                                                                              opus medium    9 min  ┃
+│▸  ◆ checkout-slow     2 next ● │┃         The cart reads each product alone: 41 queries for 40 lines.                                                                                      ┃
+│   ◆ volee 0.25.1      1 next ● │┃    ● 2  Read the products in one query                                                                                             opus medium    4 min  ┃
+│   ◆ login-times       3 next ○ │┃         Now: changes query.rs.                                                                                                                           ┃
+│   ◆ search-cart              ● │┃         ◇ Explore: product reads                                                                                                                ● 1 min  ┃
+│                                │┃    ○ 3  Add a test that counts the queries                                                                                asked by you, 07:58 · after 2  ┃
+│                                │┃    ? 4  Do the same for the order page                                                                                        proposed by checkout-slow  ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃            ╔═ the version checkout-slow prepares ═════════════════════════════════════════════════════════╗                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ║  │ 0.4.0▏                                                                                    ║                                              ┃
+│                                │┃            ║  The name and the branch of the mission stay as they are.                                    ║                                              ┃
+│                                │┃            ║  What volee fix finds wrong in the repository goes there from now on. Its release comes      ║                                              ┃
+│                                │┃            ║  last, and waits for your yes.                                                               ║                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ║  ↵ change   ^u clear   esc cancel                                                            ║                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                              ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ checkout-slow ────────────────╮┃                                                                                                                                                          ┃
+│ ● working · 4 min              │┃                                                                                                                                                          ┃
+│ repo     shop-api              │┃                                                                                                                                                          ┃
+│ branch   mission/checkout-slow │┃                                                                                                                                                          ┃
+│ changes  +36 −8 ↑1             │┃                                                                                                                                                          ┃
+│ mission  checkout-slow         │┃                                                                                                                                                          ┃
+│ role     mission               │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ product reads                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
+╰ ↵ open  d diff  o detail ──────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ INSERT   ↵ send   esc back

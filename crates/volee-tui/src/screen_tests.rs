@@ -727,7 +727,7 @@ fn a_mission_with_work_going_on_is_not_closed() {
     assert_eq!(
         volee_proto::mission::holds_open(&app.snapshot, "checkout"),
         [
-            "api-orders waits for your permission.",
+            "api-orders asks a permission: accept or refuse it in For you.",
             "web-checkout is working.",
         ]
     );
@@ -1689,6 +1689,33 @@ fn finished_work_is_in_the_header_and_merged_work_says_so() {
         assert!(shown.contains("merged"), "{shown}");
         insta::assert_snapshot!(format!("merged_{width}x{height}"), shown);
     }
+}
+
+#[test]
+fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
+    let mut app = app();
+    let says = "the lead answers for you (, changes it)";
+    assert!(!screen(&mut app, 80, 24).contains(says));
+    let mut on = snapshot();
+    on.lead_answers = true;
+    app.take(on);
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(says), "{width}x{height}\n{shown}");
+    }
+    // The window does not change what their own file says.
+    let mut written = snapshot();
+    written.lead_answers = true;
+    written.settings = crate::settings::invented();
+    let mut rows = written.settings.iter_mut();
+    let row = rows.find(|row| row.key == "lead.answers").unwrap();
+    row.source = volee_proto::settings::Source::ConfigLua;
+    app.take(written);
+    let shown = screen(&mut app, 80, 24);
+    let theirs = "the lead answers for you (in config.lua)";
+    assert!(shown.contains(theirs) && !shown.contains(says), "{shown}");
+    app.take(snapshot());
+    assert!(!screen(&mut app, 80, 24).contains("answers for you"));
 }
 
 #[test]

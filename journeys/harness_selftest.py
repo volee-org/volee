@@ -180,10 +180,10 @@ def check_fence(root):
         done = [pool.submit(fenced, root, n, act) for n, (_, act) in enumerate(acts)]
         for (what, _), one in zip(acts, done):
             status, said, log, intact, _ = one.result()
+            held = (status == 1 and intact and "stopped" in log and "the end" not in log
+                    and any(line.startswith("STOP") for line in said))
             check("a run that " + what + " is stopped, named, and changed nothing",
-                  status == 1 and intact and "stopped" in log and "the end" not in log
-                  and any(line.startswith("STOP") for line in said),
-                  "" if status == 1 and intact and "stopped" in log else (status, intact, said, log))
+                  held, "" if held else (status, intact, said, log))
         status, said, log, _, saw = quiet.result()
         check("the person changes the same files beside a run: it goes to its end and passes",
               status == 0 and saw and "the end" in log and said[-1].startswith("PASS"),
@@ -841,8 +841,9 @@ def main():
     files = {name for name in os.listdir(R.HERE) if name.endswith(".py")
              and re.search(r"^ *J\.main\(", J.read_text(os.path.join(R.HERE, name)), re.M)}
     listed = [os.path.basename(R.path_of(name)) for name in R.JOURNEYS]
-    # It takes more than an hour, and measures Claude Code: by hand, once for a version of it.
-    files -= {"long_hold.py"}
+    # They take about an hour or more, and measure Claude Code or how a model reads its
+    # instructions: by hand, once for a version of either.
+    files -= {"long_hold.py", "tune.py", "tune_proof.py", "parallel_by_default.py"}
     check("every journey is in JOURNEYS of run.py, once",
           sorted(listed) == sorted(files), sorted(files ^ set(listed)))
     names, left = R.chosen(None, True, False)

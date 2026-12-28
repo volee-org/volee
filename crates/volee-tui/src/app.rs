@@ -12,6 +12,7 @@ use ratatui::layout::{Position, Rect};
 use unicode_width::UnicodeWidthStr;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
+use volee_proto::tune::Change;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
@@ -106,6 +107,14 @@ pub(crate) struct ClosedMission<'a> {
     /// `None` when the daemon no longer sends it: they are many.
     pub(crate) card: Option<&'a MissionCard>,
     pub(crate) agents: Vec<&'a UiAgent>,
+}
+
+impl ClosedMission<'_> {
+    /// Its name on screen.
+    pub(crate) fn title(&self) -> String {
+        let called = self.card.map(|card| card.called().to_owned());
+        called.unwrap_or_else(|| self.from.title())
+    }
 }
 
 /// What is selected on the rail's line of closed missions: no session id
@@ -246,7 +255,11 @@ pub enum Overlay {
     /// The theme picker.
     Themes(crate::picker::Picker),
     /// The sound window.
-    Sound(crate::chime::Window),
+    Sound(Box<crate::chime::Window>),
+    /// The settings of volee.
+    Settings(crate::settings::Window),
+    /// The settings of one agent.
+    AgentSettings(Box<crate::settings::agent::Window>),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -330,8 +343,10 @@ pub enum Effect {
     KeepBirds(crate::aviary::Taste),
     /// Remember after how long they come by themselves.
     KeepWait(crate::idle::After),
+    /// Ask the daemon to change a setting.
+    Setting(volee_proto::settings::SetParams),
     /// Write the sound chosen.
-    KeepSound(volee_config::Sound),
+    KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
     PlaySound {
         /// A system sound or a file.
@@ -432,6 +447,8 @@ pub struct App {
     /// The session that can be gone to in the multiplexer volee runs in, and
     /// that multiplexer.
     pub(crate) there: Option<(String, &'static str)>,
+    /// What is to be done right after the effect just returned.
+    pub(crate) then: Option<Effect>,
     /// The multiplexer of each session whose pane was found for sure.
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
@@ -485,6 +502,8 @@ pub struct App {
     pub(crate) saver: crate::saver::Saver,
     /// The sound settings the sound window works on.
     pub sound: crate::chime::Setup,
+    /// The settings asked of the daemon.
+    pub(crate) changing: crate::settings::Changing,
 }
 
 /// Who runs where, on which branch, and what git says of it.
@@ -528,7 +547,7 @@ impl App {
 
     /// Takes a new snapshot; the first one selects what is most urgent. What
     /// it returns reads again what is on screen and no longer true.
-    pub fn take(&mut self, snapshot: Snapshot) -> Option<Effect> {
+    pub fn take(&mut self, mut snapshot: Snapshot) -> Option<Effect> {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
@@ -540,8 +559,16 @@ impl App {
             .drawer()
             .is_some()
             .then(|| self.beneath(|app| (app.around(), app.mission_selected())));
+        // Before the agents of this snapshot are followed: volee knows where this
+        // one went.
+        let back = self.back_from_a_change(&snapshot);
+        let opens = back.and_then(|(from, to)| match self.move_the_view(&from, &to) {
+            crate::live::Moved::Opens(effect) => Some(effect),
+            crate::live::Moved::NotInFront | crate::live::Moved::Written => None,
+        });
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
+        self.take_settings(&mut snapshot.settings);
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
@@ -598,9 +625,17 @@ impl App {
         self.settle();
         self.settle_preparation();
         self.watch_asks();
-        (moved && self.drawn(Drawer::Worktrees))
-            .then(|| self.read_worktrees())
-            .flatten()
+        let settings = self.follow_agent_settings();
+        let reads = settings.or_else(|| {
+            (moved && self.drawn(Drawer::Worktrees))
+                .then(|| self.read_worktrees())
+                .flatten()
+        });
+        if opens.is_none() {
+            return reads;
+        }
+        self.then = reads;
+        opens
     }
 
     /// An agent that ended and left the list is not a selection to keep: another
@@ -664,7 +699,7 @@ impl App {
             .snapshot
             .decisions
             .iter()
-            .any(|d| d.session_id == *session)
+            .any(|d| d.session_id == *session && !d.is_about_settings())
         {
             return None;
         }
@@ -729,6 +764,8 @@ impl App {
                 InputRequest::Question => Status::Question,
                 InputRequest::Dialog | InputRequest::Other { .. } => Status::Waiting,
             },
+            // Kept alive so that nothing is done without it: the person says what it is.
+            _ if agent.change.as_ref().is_some_and(Change::is_lost) => Status::Waiting,
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
@@ -897,7 +934,9 @@ impl App {
             // Two missions of one name: the last one has them.
             let from = Left::Mission(&card.name);
             let agents = left.remove(&from).unwrap_or_default();
-            if !agents.is_empty() || self.filter.names(&card.name) {
+            let named = [card.name.as_str(), card.called()];
+            let named = named.iter().any(|name| self.filter.names(name));
+            if !agents.is_empty() || named {
                 closed.push(ClosedMission {
                     from,
                     card: Some(card),
@@ -1462,7 +1501,7 @@ impl App {
                         // the one the menu was opened for.
                         if self.guarded() && act.on_the_selection() {
                             self.dropped("key");
-                            if matches!(act, Act::Write | Act::Work('f')) {
+                            if matches!(act, Act::Write | Act::Work('f') | Act::Rename) {
                                 self.hold_what_follows();
                             }
                             return None;
@@ -1484,7 +1523,7 @@ impl App {
             && let Some(Err(why)) = act.needs().map(|what| self.can(what))
         {
             self.say(why);
-            if matches!(act, Act::Write | Act::Work('f')) {
+            if matches!(act, Act::Write | Act::Work('f') | Act::Rename) {
                 self.hold_the_sentence();
             }
             return None;
@@ -1514,6 +1553,10 @@ impl App {
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
+            Act::Rename => {
+                let mission = self.selected_mission()?.to_owned();
+                self.ask_name(&mission);
+            }
             Act::Prepare => {
                 let dir = self.acted_on()?.cwd.clone();
                 return Some(self.open_project(dir, None));
@@ -1592,6 +1635,8 @@ impl App {
         {
             self.act.shown = crate::act::diff::Shown::Lazygit;
         }
+        wizard.review =
+            volee_proto::settings::find(&self.snapshot.settings, "review.auto").cloned();
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -1917,6 +1962,12 @@ impl App {
         if let Some(Overlay::Sound(window)) = self.overlay.clone() {
             return self.sound_key(window, key.code);
         }
+        if let Some(Overlay::Settings(window)) = self.overlay.clone() {
+            return self.settings_key(window, key.code);
+        }
+        if let Some(Overlay::AgentSettings(window)) = self.overlay.clone() {
+            return self.agent_settings_key(*window, key.code);
+        }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);
         }
@@ -2012,6 +2063,7 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
+            code if crate::gestures::SETTINGS.is(code) => self.open_settings(),
             code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
                 Ok(()) => self.open_link(),
                 Err(why) => self.say(why),
