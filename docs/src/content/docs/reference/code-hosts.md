@@ -6,7 +6,7 @@ description: What volee does with your project wherever it is hosted, and what i
 Your agents, their questions, your messages and your missions work the same everywhere. Only what
 follows depends on the host:
 
-| | On GitHub | Hosted elsewhere | Only on your machine |
+| What you do | On GitHub | Hosted elsewhere | Only on your machine |
 | --- | --- | --- | --- |
 | Read the work | Yes | Yes | Yes |
 | Merge from volee | Yes, through `gh` | **No**: you merge it there | Yes |

@@ -168,7 +168,7 @@ With a lead, you can ask it for the last two: "merge the refunds, then close the
 
 The two hand out work. The difference is what they look after:
 
-| | Lead | Coordinator |
+| Compare | Lead | Coordinator |
 | --- | --- | --- |
 | Looks after | Everything you ask, for days | One goal |
 | Ends | When you end it | With its mission |

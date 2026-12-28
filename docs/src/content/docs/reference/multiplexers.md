@@ -14,7 +14,7 @@ inside volee. `p` moves tmux to its window.
 
 ## What each one can do
 
-| | Rex | tmux | tuios | herdr |
+| What you can do | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- |
 | Go to the pane of an agent (`p`) | yes | yes | yes | yes |
 | Open its conversation in volee (`↵`) | yes | yes | yes | yes |
