@@ -121,6 +121,9 @@ impl App {
         self.aviary.on = true;
         self.aviary.heard = None;
         self.aviary.closed = None;
+        // They come when nobody touches anything: a choice left under them is
+        // one of a while ago.
+        self.let_go();
         self.talk_is_old();
         self.next_read()
     }

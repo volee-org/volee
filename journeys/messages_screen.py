@@ -118,6 +118,13 @@ def run(j):
     j.require("a permission shows its command", C.request(ui, "$ touch trials/" + denied, "1 Allow", "2 Deny"),
               ui.screen())
     at_every_size("a permission")
+    ui.keys("Down", "Escape", "M", pause=1)
+    j.check("a choice does not outlive the window: it opens again on the request, nothing chosen",
+            ui.sees("$ touch trials/" + denied, "Choose with", timeout=5), ui.screen())
+    ui.keys("Enter")
+    time.sleep(UNDO + 2)
+    j.check("and Enter sends nothing then", result("Bash", denied) is None
+            and not os.path.exists(path(denied)) and "u undo" not in ui.screen(), ui.screen())
     ui.keys("Down", "Down")
     j.check("the arrows choose, and send nothing", ui.sees("Send", "Deny", timeout=3)
             and result("Bash", denied) is None, ui.screen())

@@ -81,6 +81,9 @@ when there is no room, and to see what is running in the tree, but not what has 
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.
+    In a place taller than six rows, one is left free under what runs, so that it is not read
+    as the next agent's. A program is shown rather than that row: an agent with several of them
+    in a place of seven or eight rows still touches the next card.
 11. **Nothing is off the screen while there is room, and nothing ever leaves by the sides.** All
     the places get shorter together, down to three rows. Then missions at rest for ten minutes
     become one card, the longest at rest first; one that waits, works, asks for an opinion or has
