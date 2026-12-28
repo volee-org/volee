@@ -9,7 +9,8 @@ use volee_proto::act::Decision;
 use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::questions::FeedbackCard;
 use volee_proto::tune::Change;
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
+use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, UiAgent};
+use volee_proto::work::Action;
 
 use super::effect::{self, Effect};
 use super::pick::Pick;
@@ -18,10 +19,19 @@ use crate::act::{Asked, asked};
 use crate::app::{App, Status};
 use crate::draw::panel;
 use crate::draw::panel::INTERRUPTED;
+use crate::missions::doer::runs;
 
 /// How the line of an opinion starts: its agent may ask something else too, so
 /// it has a line of its own, by its number.
 const OPINION: &str = "\u{1}opinion ";
+
+/// How the line of an action nobody has starts. The mission and the number follow.
+const ACTION: &str = "\u{1}action ";
+
+/// The line of the action `id` of `mission`, which nobody has.
+pub(crate) fn action_line(mission: &str, id: u32) -> String {
+    format!("{ACTION}{id} {mission}")
+}
 
 /// The line of an opinion.
 pub(crate) fn opinion_line(card: &FeedbackCard) -> String {
@@ -56,6 +66,9 @@ pub(crate) enum Kind {
     ToRead,
     /// It would like an opinion, and goes on without it (ADR 0072).
     Opinion,
+    /// An action whose agent never came: nobody does it before somebody gives it
+    /// again (ADR 0061).
+    Unassigned,
 }
 
 /// What a choice does.
@@ -76,6 +89,14 @@ pub(crate) enum Go {
     NotWaiting(i64),
     /// Its turn was cut: it is told to go on.
     GoOn,
+    /// A new agent is launched for the action.
+    Launch,
+    /// The action goes to an agent that is free.
+    Give,
+    /// The action leaves the list of its mission.
+    Drop,
+    /// The release of a version starts from its own window.
+    Release,
 }
 
 /// An answer that a digit chooses.
@@ -169,13 +190,18 @@ pub(crate) enum Chosen {
 impl Item {
     /// Whether an answer goes to an agent that is held by it.
     pub(crate) fn waits(&self) -> bool {
-        !matches!(self.kind, Kind::ToRead | Kind::Opinion | Kind::AsksAbove)
+        !matches!(
+            self.kind,
+            Kind::ToRead | Kind::Opinion | Kind::AsksAbove | Kind::Unassigned
+        )
     }
 
     /// Why `x` does not put it away.
     pub(crate) fn not_aside(&self) -> &'static str {
         if self.kind == Kind::AsksAbove {
             "Another agent has it first: it leaves this list once that one answers."
+        } else if self.kind == Kind::Unassigned {
+            "Nobody does this action: give it again, or drop it."
         } else if self.waits() {
             "It is stopped until you answer: a question is not set aside."
         } else {
@@ -253,7 +279,7 @@ impl Item {
             return false;
         }
         match self.kind {
-            Kind::Unstarted => false,
+            Kind::Unstarted | Kind::Unassigned => false,
             Kind::Elsewhere | Kind::Failed => self.choices.iter().any(|c| c.go == Go::Open),
             _ => true,
         }
@@ -269,6 +295,10 @@ impl Item {
     pub(crate) fn subject(&self) -> String {
         if self.kind == Kind::Opinion {
             return self.line.clone();
+        }
+        // The same request while who is free changes: its answers keep their digits.
+        if self.kind == Kind::Unassigned {
+            return format!("{} {}", self.line, self.since.unwrap_or_default());
         }
         self.card.clone().unwrap_or_else(|| {
             let since = self.since.unwrap_or_default();
@@ -357,9 +387,13 @@ impl App {
     /// What the line `line` is about, with what was chosen for it; `None` when it
     /// asks nothing.
     pub(crate) fn item(&self, line: &str) -> Option<Item> {
-        let mut item = match self.opinion_on(line) {
-            Some(card) => self.opinion_item(card),
-            None => self.asked_on(line)?,
+        let mut item = if let Some(card) = self.opinion_on(line) {
+            self.opinion_item(card)
+        } else if line.starts_with(ACTION) {
+            let (card, action) = self.action_on(line)?;
+            self.action_item(card, action)?
+        } else {
+            self.asked_on(line)?
         };
         if let Some(pick) = self.inbox.picks.get(&item.subject())
             && let Some(part) = pick.part(item.step)
@@ -369,6 +403,80 @@ impl App {
             item.own = part.own;
             item.aside = part.aside;
         }
+        Some(item)
+    }
+
+    /// The lines of the actions that nobody has, in the order of the missions.
+    pub(crate) fn unassigned(&self) -> impl Iterator<Item = String> {
+        let open = self.snapshot.missions.iter();
+        open.filter(|card| card.closed_on.is_none())
+            .flat_map(|card| {
+                let lost = card.actions.iter().filter(|a| a.nobody_has_it().is_some());
+                lost.map(|action| action_line(&card.name, action.id))
+            })
+    }
+
+    /// The action on the line `line`, with its mission.
+    pub(crate) fn action_on(&self, line: &str) -> Option<(&MissionCard, &Action)> {
+        let (id, mission) = line.strip_prefix(ACTION)?.split_once(' ')?;
+        let id: u32 = id.parse().ok()?;
+        let card = self.card(mission)?;
+        Some((card, card.actions.iter().find(|action| action.id == id)?))
+    }
+
+    /// What was asked, why nobody has it, and who can get it now. « Give it » comes
+    /// last: it is there only while an agent is free, and the others keep their digits.
+    fn action_item(&self, card: &MissionCard, action: &Action) -> Option<Item> {
+        let why = action.nobody_has_it()?;
+        let session = self
+            .line_or_coordinator_of(&card.name)
+            .map(|agent| agent.session_id.clone())
+            .unwrap_or_default();
+        let line = action_line(&card.name, action.id);
+        let name = honest(self.mission_called(&card.name));
+        let goal = honest(&action.goal);
+        let mut item = Item {
+            title: format!("nobody does: {goal}"),
+            since: Some(action.started_at.unwrap_or(action.at)),
+            ..Item::on(line, session, name, Kind::Unassigned)
+        };
+        if action.release {
+            item.ask = format!("The release did not start: {}.", honest(why));
+            item.choices = vec![choice(
+                "Look at the release again",
+                "Its window opens, and asks before it starts.",
+                Go::Release,
+            )];
+            return Some(item);
+        }
+        item.ask = format!("Action {} did not start: {}.", action.id, honest(why));
+        let asked = action.words.as_deref().map_or(goal, honest);
+        item.why =
+            format!("It waits, and volee gives it to nobody by itself. What was asked:\n{asked}");
+        let runs = runs(action.model.as_deref(), action.effort.as_deref());
+        item.choices = vec![
+            choice(
+                "Launch a new agent for it",
+                if runs.is_empty() {
+                    "It starts now.".to_owned()
+                } else {
+                    format!("It starts now, on {runs}.")
+                },
+                Go::Launch,
+            ),
+            choice(
+                "Drop it",
+                "It leaves the list of the mission: nobody does it.",
+                Go::Drop,
+            ),
+        ];
+        let to = match self.free_for(card, action)[..] {
+            [] => return Some(item),
+            [agent] => format!("Give it to {}, which is free", self.title(agent)),
+            _ => "Give it to an agent that is free".to_owned(),
+        };
+        let does = "It reads it now, and does it.";
+        item.choices.push(choice(&to, does, Go::Give));
         Some(item)
     }
 

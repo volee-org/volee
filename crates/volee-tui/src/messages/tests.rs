@@ -11,8 +11,12 @@ use volee_proto::prepare::{Phase, Preparation};
 use volee_proto::questions::{FeedbackAnswer, FeedbackCard};
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_proto::waits::{Lapsed, Lost};
+use volee_proto::work::Change;
 
-use super::night::{asked_above, in_words, interrupted, journal, night, nothing_to_do};
+use super::items::action_line;
+use super::night::{
+    asked_above, in_words, interrupted, journal, night, nobody_came, nothing_to_do,
+};
 use super::*;
 use crate::act::{Call, GUARD_MS, Reply, asked};
 use crate::draw::draw;
@@ -191,6 +195,7 @@ fn every_kind() -> Vec<(&'static str, App)> {
         ("said", on(in_words(true), "review-daemon")),
         ("above", on(asked_above(), "review-daemon")),
         ("interrupted", on(interrupted(), "review-daemon")),
+        ("nobody", on(nobody_came(), &action_line("birds-nests", 1))),
         ("elsewhere", on(elsewhere, "review-daemon")),
         ("to read", on(night(), "absent-birds")),
         ("opinion", thinks),
@@ -643,6 +648,107 @@ fn an_agent_whose_turn_was_cut_is_told_to_go_on() {
     assert!(app.item("review-daemon").is_none());
     let said = app.note.clone().unwrap_or_default();
     assert!(!said.contains("That request is gone"), "{said}");
+}
+
+/// The change asked of the daemon for the mission of the birds.
+fn change(effect: Option<Effect>) -> Change {
+    let Some(Effect::Call(Call::Act(asked))) = effect else {
+        panic!("nothing is asked: {effect:?}");
+    };
+    assert_eq!(asked.mission, "birds-nests");
+    asked.what
+}
+
+/// It holds nobody and calls nobody, and it is not left in silence (ADR 0061).
+#[test]
+fn an_action_nobody_has_is_a_line_with_what_to_do_of_it() {
+    let line = action_line("birds-nests", 1);
+    let mut app = inbox(nobody_came());
+    let lost: Vec<String> = app.unassigned().collect();
+    let all = [1, 2, 3].map(|id| action_line("birds-nests", id));
+    assert_eq!(lost, all, "the fourth only waits");
+    assert!(app.requests().starts_with(&all));
+    assert!(!app.item(&line).unwrap().waits());
+    assert_eq!(app.whose_line(&line).as_deref(), Some("birds-nests"));
+    assert_eq!(app.inbox_line("birds-nests"), Some(line.clone()));
+    select(&mut app, &line);
+    for size in [SIZES[0], SIZES[1]] {
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("◌ 3 actions nobody does"), "{shown}");
+        assert!(shown.contains("NOBODY DOES IT · 3"), "{shown}");
+        assert!(shown.contains("nobody does: Draw the nests"), "{shown}");
+        assert!(
+            shown.contains("the new agent asked for never came"),
+            "{shown}"
+        );
+        assert!(!shown.contains("TO ANSWER"), "{shown}");
+    }
+    let labels = |app: &App, id: u32| {
+        let item = app.item(&action_line("birds-nests", id)).unwrap();
+        let labels = item.choices.into_iter().map(|choice| choice.label);
+        labels.collect::<Vec<_>>()
+    };
+    let give = "Give it to absent-birds, which is free";
+    assert_eq!(
+        labels(&app, 1),
+        ["Launch a new agent for it", "Drop it", give]
+    );
+    // Nobody runs on the model it names.
+    assert_eq!(labels(&app, 2), ["Launch a new agent for it", "Drop it"]);
+    assert_eq!(labels(&app, 3), ["Look at the release again"]);
+    for c in ['o', 'x', 'i'] {
+        assert_eq!(key(&mut app.clone(), KeyCode::Char(c)), None, "{c}");
+    }
+}
+
+#[test]
+fn what_is_chosen_for_an_action_nobody_has_is_asked_of_the_daemon() {
+    let start = |now| Change::Start {
+        id: 1,
+        model: None,
+        effort: None,
+        now,
+        untested: false,
+    };
+    let mut app = inbox(nobody_came());
+    select(&mut app, &action_line("birds-nests", 1));
+    assert_eq!(change(answer(&mut app.clone(), '1')), start(true));
+    assert_eq!(
+        change(answer(&mut app.clone(), '2')),
+        Change::Drop { id: 1 }
+    );
+    assert_eq!(change(answer(&mut app, '3')), start(false));
+    // It is given: the line goes, and nothing says that somebody else answered.
+    app.act.asking = false;
+    app.note = None;
+    let mut given = nobody_came();
+    given.missions[0].actions[0].missed = None;
+    app.take(given);
+    later(&mut app, READ_MS);
+    let said = app.note.clone().unwrap_or_default();
+    assert!(!said.contains("That request is gone"), "{said}");
+}
+
+/// Its agent goes to work while the line is on screen: the digits do not move.
+#[test]
+fn an_answer_that_goes_leaves_the_others_their_digits() {
+    let mut app = inbox(nobody_came());
+    select(&mut app, &action_line("birds-nests", 1));
+    assert_eq!(digit(&mut app, '3'), None);
+    let mut busy = nobody_came();
+    let agents = busy.agents.iter_mut();
+    for agent in agents.filter(|agent| agent.session_id == "absent-birds") {
+        agent.state = Some(volee_core::AgentState::Working);
+        agent.finished = false;
+    }
+    app.take(busy);
+    later(&mut app, READ_MS);
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        None,
+        "nothing is chosen any more"
+    );
+    assert_eq!(change(answer(&mut app, '2')), Change::Drop { id: 1 });
 }
 
 #[test]

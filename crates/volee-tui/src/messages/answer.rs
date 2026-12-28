@@ -8,6 +8,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::act::Decision;
 use volee_proto::ui::{DecisionCard, DecisionKind};
+use volee_proto::work::Change;
 
 use super::items::{Chosen, Go, Item, Kind, answer_to, verdict};
 use super::outbox::{Given, Leaves, Way};
@@ -221,6 +222,10 @@ impl App {
             KeyCode::Enter => return Some(self.send(item)),
             KeyCode::Left | KeyCode::Char('h') => self.turn_part(item, false),
             KeyCode::Right | KeyCode::Char('l') => self.turn_part(item, true),
+            KeyCode::Char('i') if item.kind == Kind::Unassigned => {
+                self.say(item.not_aside().to_owned());
+                self.hold_the_sentence();
+            }
             KeyCode::Char('i') => {
                 if self.asks.is_some() && !self.on_its_own() {
                     self.drop_the_word(KeyCode::Char('i').into());
@@ -233,6 +238,9 @@ impl App {
             KeyCode::Char('o' | 'e') if !self.armed_for(&item.page(), GUARD_MS) => {
                 self.dropped("key");
                 self.hold_the_sentence();
+            }
+            KeyCode::Char('o' | 'x') if item.kind == Kind::Unassigned => {
+                self.say(item.not_aside().to_owned());
             }
             KeyCode::Char('o') => {
                 let session = item.session.clone();
@@ -404,8 +412,45 @@ impl App {
                 self.inbox.done = Some(item.subject());
                 self.tell_to_go_on(&item.session)
             }
+            go @ (Go::Launch | Go::Give | Go::Drop | Go::Release) => self.on_action(item, go),
             _ => self.answers(item),
         }
+    }
+
+    /// Asks the daemon for what was chosen for an action nobody has. It says who does
+    /// it, or why not: whoever was free may not be any more.
+    fn on_action(&mut self, item: &Item, go: Go) -> Option<Effect> {
+        let (card, action) = self.action_on(&item.line)?;
+        let (mission, id) = (card.name.clone(), action.id);
+        if matches!(self.connection, Connection::Offline(_)) {
+            self.say(UNREACHABLE.to_owned());
+            return None;
+        }
+        if go == Go::Release {
+            match self.can(Do::Release) {
+                Ok(()) => self.confirm_release(&mission),
+                Err(why) => self.say(why),
+            }
+            return None;
+        }
+        let (what, busy) = if go == Go::Drop {
+            (Change::Drop { id }, "dropping the action…")
+        } else {
+            let what = Change::Start {
+                id,
+                // What was named for it before stays.
+                model: None,
+                effort: None,
+                now: go == Go::Launch,
+                untested: false,
+            };
+            (what, "starting the action…")
+        };
+        let asked = self.act_on(&mission, what, busy);
+        if asked.is_some() {
+            self.inbox.done = Some(item.subject());
+        }
+        asked
     }
 
     /// Sends the answer to `item`, or keeps it when other questions are asked
@@ -471,6 +516,9 @@ impl App {
 
     /// Whether `x` puts `item` away.
     pub(crate) fn can_aside(&self, item: &Item) -> bool {
+        if item.kind == Kind::Unassigned {
+            return false;
+        }
         let agent = self.agent(&item.session);
         item.kind == Kind::Opinion || agent.is_some_and(|agent| self.may_set_aside(agent).is_some())
     }
@@ -547,6 +595,9 @@ impl App {
 
     /// What the agent of `item` said last, as volee read it.
     pub(super) fn context_of(&self, item: &Item) -> Option<String> {
+        if item.kind == Kind::Unassigned {
+            return None;
+        }
         let said = self.agent(&item.session)?.last_said.as_ref()?;
         (!said.trim().is_empty()).then(|| said.clone())
     }
