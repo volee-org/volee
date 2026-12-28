@@ -1,0 +1,122 @@
+<!-- Page 11 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md,
+     "Tidy up". PICTURE: a note for the design says which screen to show. -->
+
+# Tidy up
+
+After this page you can put away what is over, and you know what volee refuses to remove.
+
+**Nothing here is urgent.** A finished mission, a copy, a stopped agent can stay for weeks. They
+only take room, on the screen and on the disk.
+
+## Close a mission
+
+1. Select it, then press `space`, `a`, `c`.
+2. Read the window: what stops, what goes, what stays and why.
+3. `↵` closes, `esc` changes nothing.
+
+Closing stops its agents and the programs they left running, and removes the copies whose work is
+merged. **What is not proven merged stays**, with the reason.
+
+It is refused while one of its agents works, or waits for your answer.
+
+<!-- PICTURE: the window "close mission?".
+     Recorded screen: screen_tests__close_100x30. -->
+
+**Several at once.** A mission that is over says *to close*. On one of them, `space`, `a`, `z`
+looks at all of them, and `y` closes those that lose nothing.
+
+## Remove the copies you no longer need
+
+Each agent of a mission works in a copy of your project. `W` lists them, and says of each one
+*can go*, or what keeps it.
+
+| Press | It removes |
+| --- | --- |
+| `c`, then `y` | The selected copy |
+| `C`, then `y` | All those that can go. The window names them first |
+
+volee checks each one again right before it removes it.
+
+<!-- PICTURE: Worktrees, with copies that can go and others that stay.
+     Recorded screen: act__lists__tests__worktrees_120x40. -->
+
+### When a copy stays
+
+| What volee says | What you can do |
+| --- | --- |
+| Uncommitted changes | Ask its agent to commit, or look with `d` |
+| No proof that its work landed | [Merge it](read-and-merge.md), or set it aside, below |
+| A program runs in it | End that program yourself. volee gives its number, and does not stop it here |
+| Files that git ignores | Move them if you want them, delete them if you do not |
+| *Can go if you say so* | volee did not make this copy. It may be yours: you decide |
+
+What a build makes again, such as `node_modules`, goes with the copy without a word. **A file of
+yours inside such a folder goes with it.**
+
+## Put away work you do not want now
+
+In `W`, `s` then `y` sets it aside. **The copy goes, the branch stays**, with every commit. The
+Journal (`J`) keeps the command that brings the copy back. Its mission must be closed first, and
+everything committed.
+
+## Get disk space back
+
+The title of `W` says what is free, and each row what its copy weighs.
+
+- `z`, then `y`: remove the builds of the selected copy.
+- `Z`, then `y`: the same for every copy no agent is in.
+
+The work stays. The next build takes longer.
+
+## Stop one agent
+
+Select it, `space`, `a`, `k`, then `y`. volee asks it to quit, and types nothing. What it was
+doing stops there.
+
+Its copy and its branch stay, with what is not committed. One exception: an agent that has
+delivered all its work to the branch of its mission. Its own copy and branch go, since that work
+is already there.
+
+## Bring back agents that were cut
+
+Your computer restarted, or a terminal closed? The top says how many agents you can resume, and
+**nothing starts by itself**.
+
+`A` opens the list. `↵` resumes the selected one, `a` all those that were cut. Each goes on in the
+same conversation, and rests until you write to it.
+
+An agent you ended yourself with `space`, `a`, `k` is not in the list.
+
+<!-- PICTURE: the list of agents to resume.
+     Recorded screen: act__again__tests__again_100x30. -->
+
+<details><summary>Get back a branch that volee deleted</summary>
+
+When you close a mission, volee deletes a branch only if it made it, and its work is merged. The
+Journal keeps the command that brings it back:
+
+```sh
+git branch <name> <commit>
+```
+
+volee never deletes a branch on GitHub.
+
+</details>
+
+<details><summary>Give up files that keep a copy</summary>
+
+When you close a mission, files that git ignores keep their copy, and the window says how many
+there are, and where. To lose them on purpose, name that copy:
+
+```sh
+volee mission close <name> --remove <copy>
+```
+
+Add `--dry-run` instead to read what would happen, and change nothing.
+
+</details>
+
+## Next
+
+Every promise about removing is in [Is it safe?](security.md#what-it-never-does-and-the-exceptions). To choose what
+volee looks and sounds like, [make it yours](make-it-yours.md).

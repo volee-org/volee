@@ -261,6 +261,27 @@ proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
 | | For one agent | guide/interface.md "The settings of an agent" |
 | Your sessions | `L`, nothing typed, told at its next turn | guide/interface.md "Roles and linking" |
 
+## Tidy up
+
+[Its text](../texts/en/tidy-up.md), read at `ddc9a6935`.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Close | `space a c`, what the window says, `↵`; refused while one works or waits | guide/interface.md "Closing a mission"; `tui/snapshots/volee_tui__screen_tests__close_100x30.snap` |
+| | Agents and the programs they left stop; only proven copies go | ADR 0028, ADR 0035 |
+| | `space a z`, those that lose nothing | guide/interface.md "The missions that are over"; `tui/missions/snapshots/volee_tui__missions__tests__over_asked_100x30.snap` |
+| Copies | `c`, `C`, read again before | guide/interface.md "Worktrees"; `tui/act/lists/snapshots/volee_tui__act__lists__tests__worktrees_120x40.snap` |
+| | The reasons; *can go if you say so* | same; `tui/act/trees.rs:106` |
+| | A build goes, with a file of yours in it | guide/interface.md "What a build makes again" |
+| Put away | `s`, the branch stays, the command in the Journal; mission closed, all committed | guide/interface.md "Work nobody took"; ADR 0058 |
+| Disk | `z` and `Z` | `tui/act/mod.rs:43` |
+| Stop one | `space a k`, `y`; what stays; the exception | guide/interface.md "Ending an agent" |
+| Bring back | `A`, `↵`, `a`; nothing starts by itself | guide/interface.md "Resuming the agents that were cut" |
+| Folded | The branch command; `--remove`, `--dry-run` | guide/interface.md "Closing a mission". Not run |
+
+**The guide disagrees with itself**: "The disk" says `f` and `F` for the builds, its table of keys
+and the code say `z` and `Z`. The page follows the code.
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence
