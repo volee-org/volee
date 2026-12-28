@@ -52,7 +52,7 @@ class Engine {
      other words the page says that no agent reads here. */
   ask(a, text) {
     (this.talks[a.id] ??= []).push(['you', text]); this.scroll = 0; this.note('asked', a.id); const same = s => s.toLowerCase().replace(/[\s.?!’']+/g, ' ').trim(), sc = a.id === TALK.with && TALK.scenes.find(s => same(s.say) === same(text) || same(s.fr) === same(text));
-    if (!sc) { this.talks[a.id].push(['note']); return; }
+    if (!sc) { this.talks[a.id].push(['note']); this.note('unread', a.id); return; }
     if (!this.acting.length) this.nextAt = this.now + BLOCK_MS; this.acting.push(...structuredClone(sc.blocks).map(b => ({ id: a.id, b, scene: sc.id })));
   }
   act1() {

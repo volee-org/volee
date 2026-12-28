@@ -21,17 +21,17 @@ const Guide = (() => {
     done[i] = false; E.stack = []; E.field = null; Demo.box.focus({ preventScroll: true }); Demo.render(); draw();
   }
   function look() {
-    for (const { what, id } of E.log) { if (what === 'reset') seen.clear(); if (what === 'sent') { if (id === 'search-spike:question') seen.add('sent:question'); } else if (what === 'undo') seen.delete('sent:question'); else if (['refused', 'risked'].includes(what)) { seen.add(what); if (what === 'refused') wrong = false; } else if (id) seen.add(`${what}:${id}`); }
+    for (const { what, id } of E.log) { if (what === 'reset') seen.clear(); if (what === 'sent') { if (id === 'search-spike:question') seen.add('sent:question'); } else if (what === 'undo') seen.delete('sent:question'); else if (['refused', 'risked'].includes(what)) { seen.add(what); if (what === 'refused') wrong = false; } else if (id) { if (what === 'asked') seen.delete('unread:' + id); seen.add(`${what}:${id}`); } }
     if (seen.has('risked') && at === 2) wrong = true;
     const n = reach[at](), all = GUIDE.en.missions[at].steps.length; if (n >= all && !done[at]) { done[at] = true; joy(); } step = done[at] ? all : n; draw();
   }
   let joy = () => {};
   function draw() {
-    const T = GUIDE[site.lang], back = at === 3 && step === 0 && !!E.win && !done[3], touch = !$('#pad').hidden, key = JSON.stringify([touch, back, site.lang, at, step, off, wrong, done]); if (key === drawn) return; drawn = key; const had = box.contains(document.activeElement) ? document.activeElement.dataset.go : null;
+    const T = GUIDE[site.lang], back = at === 3 && step === 0 && !!E.win && !done[3], touch = !$('#pad').hidden, unread = seen.has('unread:' + TALK.with), key = JSON.stringify([unread, touch, back, site.lang, at, step, off, wrong, done]); if (key === drawn) return; drawn = key; const had = box.contains(document.activeElement) ? document.activeElement.dataset.go : null;
     const item = (m, i) => {
       const on = i === at; if (!on) return `<li class="${done[i] ? 'is-done' : ''}"><button type="button" data-go="${i}"><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span><span>${m.name}${done[i] ? `<span class="sr">, ${T.done}</span>` : ''}</span></button></li>`;
       const steps = m.steps.map(([s, why], k) => `<li class="${k < step ? 'past' : k === step ? 'now' : ''}"${k === step ? ' aria-current="step"' : ''}><p>${back && k === 0 ? T.first + ' ' : ''}${s}</p>${k === step ? `<p class="why">${why}</p>` : ''}</li>`).join('');
-      return `<li class="on${done[i] ? ' is-done' : ''}"><h3><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span>${m.name}</h3>${wrong && i === 2 ? `<p class="end">${m.wrong}</p>` : `<ol class="steps">${steps}</ol>`}${done[i] ? `<p class="end">${m.end}</p>` : ''}${done[i] && i < 3 ? `<button type="button" class="go" data-go="${i + 1}">${T.next}</button>` : done[i] || wrong && i === 2 ? `<button type="button" class="go" data-go="${i}">${T.again}</button>` : ''}</li>`;
+      return `<li class="on${done[i] ? ' is-done' : ''}"><h3><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span>${m.name}</h3>${wrong && i === 2 ? `<p class="end">${m.wrong}</p>` : `<ol class="steps">${steps}</ol>`}${done[i] ? `<p class="end">${i === 0 && unread ? m.unread : m.end}</p>` : ''}${done[i] && i < 3 ? `<button type="button" class="go" data-go="${i + 1}">${T.next}</button>` : done[i] || wrong && i === 2 ? `<button type="button" class="go" data-go="${i}">${T.again}</button>` : ''}</li>`;
     };
     /* A finger touches a button where a hand presses a key. */
     const said = h => !touch ? h : h.replace(/\bPress (?=<kbd>)/g, 'Tap ').replace(/\bpress (?=<kbd>)/g, 'tap ').replace(/Appuyez sur (?=<kbd>)/g, 'Touchez ').replace(/appuyez sur (?=<kbd>)/g, 'touchez ');

@@ -9,7 +9,7 @@ GUIDE.fr = {
         ['Appuyez sur <kbd>i</kbd>.', 'Avant cela, rien de ce que vous tapez ne lui parvient. La dernière ligne dit qui reçoit vos touches.'],
         ['Choisissez une demande, ou écrivez la vôtre, puis appuyez sur <kbd>↵</kbd>.', 'Elle va à cet agent, et à aucun autre.'],
         ['Appuyez sur <kbd>esc</kbd>, puis encore sur <kbd>esc</kbd>.', 'La première arrête d’écrire, la deuxième revient à l’arbre. Dans volee, c’est <kbd>ctrl+q</kbd> qui fait la première.']],
-        end: 'refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés.' },
+        end: 'refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés.', unread: 'Dans volee, refunds-web serait maintenant en train de s’en occuper.' },
       { name: 'Répondre à une question', steps: [
         ['Appuyez sur <kbd>M</kbd>.', 'Messages réunit ce qui vous attend : pas besoin de chercher dans chaque terminal.'],
         ['Appuyez sur <kbd>n</kbd> jusqu’à voir <b>search-spike</b>.', 'n passe au suivant qui attend. Celui que vous passez revient.'],
@@ -28,5 +28,6 @@ GUIDE.fr = {
         ['Appuyez encore sur <kbd>m</kbd>.', 'volee demande avant, et montre le commit exact qu’il fusionnerait.'],
         ['Appuyez sur <kbd>y</kbd>.', 'Rien n’est fusionné ici avant votre <kbd>y</kbd>.']],
         end: 'C’est fusionné. La branche est toujours là, et <kbd>J</kbd> en garde la trace.' }],
+    keys: { click: 'clic', 'its conversation': 'sa conversation', write: 'écrire', send: 'envoyer', 'stop writing': 'arrêter d’écrire', back: 'retour', choose: 'choisir', next: 'suivant', result: 'résultat', close: 'fermer', 'the work': 'le travail', merge: 'fusionner', yes: 'oui' },
     all: 'Vous avez vu la boucle : parler, répondre, refuser, relire, fusionner.',
   };

@@ -18,9 +18,8 @@ Buttons: **Play the demo** · **Install**
 
 ### 1. An agent waits for you
 
-The top line names it, in red: `search-spike` has had a question for 4 minutes. You did
-not have to look for it, and the others go on working. As long as you say nothing, nothing
-is approved.
+Red tells you: `search-spike` has had a question for 4 minutes. You did not have to look for
+it, and the others go on working. As long as you say nothing, nothing is approved.
 
 ### 2. You talk to an agent
 

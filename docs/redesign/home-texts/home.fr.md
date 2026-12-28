@@ -17,9 +17,8 @@ Boutons : **Jouer la démo** · **Installer**
 
 ### 1. Un agent vous attend
 
-La ligne du haut le nomme, en rouge : `search-spike` a une question depuis 4 minutes. Vous
-n'avez pas eu à le chercher, et les autres continuent. Tant que vous ne dites rien, rien
-n'est autorisé.
+Le rouge vous le dit : `search-spike` a une question depuis 4 minutes. Vous n'avez pas eu à
+le chercher, et les autres continuent. Tant que vous ne dites rien, rien n'est autorisé.
 
 ### 2. Vous parlez à un agent
 

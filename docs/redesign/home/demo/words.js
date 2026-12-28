@@ -185,7 +185,7 @@ const GUIDE = {
         ['Press <kbd>i</kbd>.', 'Before that, nothing you type reaches it. The last line says who receives your keys.'],
         ['Choose a request, or write yours, then press <kbd>↵</kbd>.', 'It goes to this agent, and to no other.'],
         ['Press <kbd>esc</kbd>, then <kbd>esc</kbd> again.', 'The first stops writing, the second goes back to the tree. In volee, <kbd>ctrl+q</kbd> does the first.']],
-        end: 'refunds-web does what you asked, and the others did not stop.' },
+        end: 'refunds-web does what you asked, and the others did not stop.', unread: 'In volee, refunds-web would now be at work on it.' },
       { name: 'Answer a question', steps: [
         ['Press <kbd>M</kbd>.', 'Messages gathers what waits for you, so you need not look for it in each terminal.'],
         ['Press <kbd>n</kbd> until <b>search-spike</b> is in front of you.', 'n goes to the next one that waits. The one you skip comes back.'],
