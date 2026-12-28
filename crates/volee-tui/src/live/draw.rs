@@ -17,7 +17,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_live::{Cell, Frame, History};
 
 use super::{LiveView, Phase, Placed, ViewMode};
-use crate::app::App;
+use crate::app::{App, Status};
 use crate::draw::{Frame as Box, boxed, color, fit, place_named, put, role_in};
 use crate::messages::fitted;
 use crate::missions::facts::title_of;
@@ -460,7 +460,8 @@ fn under_a_window(app: &App) -> bool {
 
 /// The keys that do something now, each with its rank: the first ones are the last to
 /// go. In a narrow window the diff goes first, then the history, then the list of
-/// keys: the way to write and the way out stay.
+/// keys: the way to write and the way out stay. Where every key is the agent's, the
+/// way out comes first, then that `esc` is none: it cuts the turn of an agent at work.
 fn offered(app: &App, view: &LiveView, room: u16) -> Vec<(u8, String)> {
     if under_a_window(app) {
         return Vec::new();
@@ -483,9 +484,17 @@ fn offered(app: &App, view: &LiveView, room: u16) -> Vec<(u8, String)> {
     }
     if view.typing() {
         let back = app.back_key();
+        let agent = app.agent(view.agent_session());
+        let works = agent.is_some_and(|agent| app.status(agent) == Status::Working);
+        let esc = if works {
+            "esc interrupts the agent"
+        } else {
+            "esc goes to the agent"
+        };
         return vec![
             (0, format!("{back} stop writing")),
-            (1, format!("{back} again closes")),
+            (1, esc.to_owned()),
+            (2, format!("{back} again closes")),
         ];
     }
     let mut keys = vec![(0, "i write".to_owned())];
@@ -502,36 +511,17 @@ fn offered(app: &App, view: &LiveView, room: u16) -> Vec<(u8, String)> {
     keys
 }
 
-/// Writes them on the bottom border of the window, after whose keys they are when
-/// the person writes: a name is cut before a key is.
+/// Writes them on the bottom border of the window.
 fn border(app: &App, view: &LiveView, buffer: &mut Buffer, at: Rect) {
     let room = at.width.saturating_sub(6);
-    let keys = offered(app, view, room);
+    let keys = fitted(offered(app, view, room), room);
     if keys.is_empty() {
         return;
     }
-    let mut words = String::new();
-    let keys = if view.typing() {
-        let whose = if view.phase == Phase::Opening {
-            "your keys wait for "
-        } else {
-            "your keys go to "
-        };
-        let least = wide(whose) + wide(&view.name).min(NAME) + 3;
-        let keys = fitted(keys, room.saturating_sub(least));
-        let left = room.saturating_sub(wide(whose) + wide(&keys) + 3);
-        words = format!("{whose}{}   ", fit(&view.name, usize::from(left)));
-        keys
-    } else {
-        fitted(keys, room)
-    };
     let (x, y) = (at.x + 2, at.bottom() - 1);
-    let all = wide(&words) + wide(&keys) + 2;
-    let blank = " ".repeat(usize::from(all));
-    put(buffer, x, y, room + 2, &blank, Style::new());
-    let at = put(buffer, x + 1, y, room, &words, fg(theme::TEXT));
-    let left = (x + 1 + room).saturating_sub(at);
-    crate::draw::windows::keys(buffer, at, y, left, &keys);
+    let keys = format!(" {keys} ");
+    put(buffer, x, y, room + 2, &keys, fg(theme::DIM));
+    crate::draw::windows::keys(buffer, x, y, room + 2, &keys);
 }
 
 /// Whose the keys are, for the title of a conversation that has the whole screen: its
@@ -800,6 +790,31 @@ fn cut_words(app: &App, view: &LiveView) -> Vec<String> {
     vec![format!("{part} · {more}"), part]
 }
 
+/// What the title says at its end, each time shorter: whose the keys are when nothing
+/// else says it, and what is out of sight, its screen being `cut` or not.
+fn told(app: &App, view: &LiveView, cut: bool) -> Vec<String> {
+    let mut infos = match (&view.phase, &view.frame) {
+        (Phase::Left(_) | Phase::Gone(_), Some(_)) => vec!["last screen".to_owned()],
+        (Phase::Opening, None) => vec!["opening…".to_owned()],
+        _ if cut => cut_words(app, view),
+        _ => Vec::new(),
+    };
+    let below = match view.frame.as_ref().map(|frame| &frame.history) {
+        Some(History::Kept { below, .. }) if view.on() => *below,
+        _ => 0,
+    };
+    if below > 0 {
+        let far = format!("{below} lines below");
+        infos = infos.iter().map(|info| format!("{far} · {info}")).collect();
+        infos.push(far);
+    }
+    if let Some(whose) = whose(app, view) {
+        let first = infos.first().map(|info| format!("{whose} · {info}"));
+        infos.insert(0, first.unwrap_or_else(|| whose.to_owned()));
+    }
+    infos
+}
+
 /// Draws the view in its window, and notes where the pane went.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     app.watch_asks();
@@ -815,11 +830,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     let body = room(area, app.kept.full);
     view.placed = Placed::default();
     view.cursor = None;
-    let opening = view.phase == Phase::Opening;
-    let mut infos = Vec::new();
-    if opening {
-        infos.push("opening…".to_owned());
-    }
+    let mut cut = false;
     if let Some(frame) = &view.frame {
         let (columns, rows) = (frame.columns, frame.rows);
         let framed = columns + 2 <= body.width && rows + 2 <= body.height;
@@ -831,7 +842,6 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
                 rows + 2,
             );
             boxed(buffer, outer, "", Box::Plain);
-            infos.clear();
             if outer.bottom() < body.bottom() {
                 let note = smaller(&view);
                 put(
@@ -864,12 +874,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             let below = lines.split_off(usize::from(room.height).min(lines.len()));
             // A run of blank rows folded in sight hides nothing.
             let above = lines.first().map_or(0, |line| line.first());
-            let cut = above > 0 || !below.is_empty() || columns > room.width;
-            infos = if cut {
-                cut_words(app, &view)
-            } else {
-                Vec::new()
-            };
+            cut = above > 0 || !below.is_empty() || columns > room.width;
             (room, from, lines)
         };
         pane(buffer, frame, &lines, room, from);
@@ -884,22 +889,8 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             rows: lines.iter().map(|line| line.first()).collect(),
             width: room.width,
         };
-        if let History::Kept { below, .. } = frame.history
-            && below > 0
-        {
-            let far = format!("{below} lines below");
-            infos = infos.iter().map(|info| format!("{far} · {info}")).collect();
-            infos.push(far);
-        }
-        if matches!(view.phase, Phase::Left(_) | Phase::Gone(_)) {
-            infos = vec!["last screen".to_owned()];
-        }
     }
-    if let Some(whose) = whose(app, &view) {
-        let first = infos.first().map(|info| format!("{whose} · {info}"));
-        infos.insert(0, first.unwrap_or_else(|| whose.to_owned()));
-    }
-    header(app, &view, buffer, &infos);
+    header(app, &view, buffer, &told(app, &view, cut));
     if let Some(at) = view.window {
         border(app, &view, buffer, at);
     }

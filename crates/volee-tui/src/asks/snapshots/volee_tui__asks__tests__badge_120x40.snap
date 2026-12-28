@@ -3,7 +3,7 @@ source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
  VOLEE   ◉ 1 waits for you  web-checkout 3 min                                    ✓ 1 to read   3 at work · 2 missions
- ◇ ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ═════════════════════════════════════════════════════════ 80x22 ══╗
+ ◇ ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ══════════════════════════════════════════════════════════════════╗
 ╭─ ║                                                                                                                ║━━┓
 │ ▾║                                                                                                                ║  ┃
 │▸ ║                                                                                                                ║  ┃
@@ -33,12 +33,12 @@ expression: shown
 │ b║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
 │ r║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
 │ m║               ╰────────────────────────────────────────────────────────────────────────────────╯               ║  ┃
-│ c║                the terminal is 80x22: its new size is on its way                                               ║  ┃
+│ c║                its terminal is smaller: its new size is on its way                                             ║  ┃
 │ w║                                                                                                                ║  ┃
 │  ║                                                                                                                ║  ┃
 │  ║                                                                                                                ║  ┃
 │  ║                                                                                                                ║  ┃
 │  ║                                                                                                                ║  ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│  ╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ════════════════════════════════════════════╝  ┃
 ╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
-  INSERT   keys go to lead-shop    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question           ctrl+q back to NORMAL
+  INSERT   writing to lead-shop: every key goes to it    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question

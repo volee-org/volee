@@ -3,22 +3,22 @@ source: crates/volee-tui/src/live/tests.rs
 expression: "all.join(\"\\n\")"
 ---
 a lead
-━ NORMAL  ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
-━ NORMAL  ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
-━ NORMAL  ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ NORMAL  ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ your keys are volee's ━━
 one of several
-━ NORMAL  ● working  index  ·  worker  ·  search-cart  ·  repo shop-api ━━━━━━━━
-━ NORMAL  ● working  index  ·  worker  ·  search-cart  ·  repo shop-api ━━━━━━━━━━━━━━━━━━━ 80x22 ━━
-━ NORMAL  ● working  index  ·  worker  ·  search-cart  ·  repo shop-api  ·  branch mission/search-cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ NORMAL  ● working  index  ·  worker  ·  search-cart ━ your keys are volee's ━━
+━ NORMAL  ● working  index  ·  worker  ·  search-cart  ·  repo shop-api ━━━ your keys are volee's ━━
+━ NORMAL  ● working  index  ·  worker  ·  search-cart  ·  repo shop-api  ·  branch mission/search-cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ your keys are volee's ━━
 alone in its mission
-━ NORMAL  ● working  checkout-slow  ·  mission  ·  repo shop-api ━━━━━━ 80x22 ━━
-━ NORMAL  ● working  checkout-slow  ·  mission  ·  Read the products in one query  ·  repo shop-api
-━ NORMAL  ● working  checkout-slow  ·  mission  ·  Read the products in one query  ·  repo shop-api  ·  branch mission/checkout-slow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ NORMAL  ● working  checkout-slow  ·  mission ━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ● working  checkout-slow  ·  mission  ·  repo shop-api ━━━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ● working  checkout-slow  ·  mission  ·  Read the products in one query  ·  repo shop-api  ·  branch mission/checkout-slow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ your keys are volee's ━━
 that wrote nothing
-━ NORMAL  ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━ 80x22 ━━
-━ NORMAL  ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
-━ NORMAL  ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ NORMAL  ✓ to read  login-times  ·  mission ━━━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ your keys are volee's ━━
 in tmux
-━ NORMAL  ● working  jumps  ·  mission  ·  volee 0.25.1  ·  repo volee ━━━━━━━━━
-━ NORMAL  ● working  jumps  ·  mission  ·  volee 0.25.1: The tree jumps when a mission closes ━━━━━━
-━ NORMAL  ● working  jumps  ·  mission  ·  volee 0.25.1: The tree jumps when a mission closes  ·  repo volee  ·  branch mission/volee-0.25.1  ·  in tmux ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ NORMAL  ● working  jumps  ·  mission ━━━━━━━━━━━━━━━━ your keys are volee's ━━
+━ NORMAL  ● working  jumps  ·  mission  ·  volee 0.25.1  ·  repo volee ━━━━ your keys are volee's ━━
+━ NORMAL  ● working  jumps  ·  mission  ·  volee 0.25.1: The tree jumps when a mission closes  ·  repo volee  ·  branch mission/volee-0.25.1  ·  in tmux ━━━━━━━━━━━━ your keys are volee's ━━

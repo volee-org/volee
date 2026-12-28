@@ -154,7 +154,7 @@ fn nothing_is_shown_and_the_key_is_the_agent_s_while_nothing_waits() {
     let mut app = viewing(Vec::new());
     let line = bottom(&mut app, 100);
     assert!(!line.contains("FOR YOU") && !line.contains("f2"), "{line}");
-    assert!(line.contains("writing to lead-shop: every key"), "{line}");
+    assert!(line.contains("ctrl+q stop writing   esc goes"), "{line}");
     assert!(relayed(press(&mut app, F2).as_ref()));
     assert!(app.asks.is_none());
 }

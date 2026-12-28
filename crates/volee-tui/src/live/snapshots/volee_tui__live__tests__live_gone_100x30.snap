@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │ ║line 22 ────────────────────────────────────────────────────────────────────────             ║  ┃
 │ ║line 23 ────────────────────────────────────────────────────────────────────────             ║  ┃
 │ ║                                                                                             ║  ┃
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ ╚═ esc back to volee ═════════════════════════════════════════════════════════════════════════╝  ┃
 ╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
-  GONE   nothing you type is sent                                      esc or ctrl+q back to volee
+  GONE   nothing you type is sent to api-orders

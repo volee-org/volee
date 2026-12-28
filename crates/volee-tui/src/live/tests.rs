@@ -155,7 +155,7 @@ fn the_back_key_is_a_setting() {
         press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         key(Code::Char('q'), false, true)
     );
-    assert!(screen(&mut app, 100, 30).contains("f12 stop writing   f12 again closes"));
+    assert!(screen(&mut app, 100, 30).contains("f12 stop writing   esc goes to the agent"));
     for left in [false, true] {
         press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
         assert_eq!(app.live.is_none(), left);
@@ -1233,6 +1233,18 @@ fn foot(app: &mut App, width: u16, height: u16) -> (String, String) {
 
 const LONG: &str = "a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop";
 
+/// In NORMAL, on a small pane whose terminal kept some lines.
+fn scrolls() -> App {
+    let mut app = reading(60, 12);
+    if let Some(frame) = app.live.as_mut().and_then(|view| view.frame.as_mut()) {
+        frame.history = History::Kept {
+            above: 40,
+            below: 0,
+        };
+    }
+    app
+}
+
 /// `app` with a long name for the agent in front.
 fn renamed(mut app: App) -> App {
     LONG.clone_into(&mut app.live.as_mut().unwrap().name);
@@ -1257,12 +1269,12 @@ fn told(app: &App) -> String {
 #[test]
 fn a_conversation_says_its_keys_and_whose_they_are_at_every_size() {
     let all = [
-        ("reading", reading(80, 24)),
-        ("writing", viewing(80, 24)),
-        ("reading, a long name", renamed(reading(80, 24))),
-        ("writing, a long name", renamed(viewing(80, 24))),
+        ("reading", told(&scrolls())),
+        ("writing", told(&viewing(60, 12))),
+        ("reading, a long name", told(&renamed(scrolls()))),
+        ("writing, a long name", told(&renamed(viewing(60, 12)))),
     ]
-    .map(|(what, app)| format!("{what}\n{}", told(&app)));
+    .map(|(what, lines)| format!("{what}\n{lines}"));
     insta::assert_snapshot!("foot", all.join("\n"));
 }
 
@@ -1270,7 +1282,7 @@ fn a_conversation_says_its_keys_and_whose_they_are_at_every_size() {
 fn a_long_name_is_cut_and_never_a_key() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         for full in [false, true] {
-            let mut app = renamed(reading(80, 24));
+            let mut app = renamed(scrolls());
             app.kept.full = full;
             let (keys, last) = foot(&mut app, width, height);
             for key in ["i write", "esc back to volee", "? all keys"] {
@@ -1278,12 +1290,10 @@ fn a_long_name_is_cut_and_never_a_key() {
             }
             assert!(last.contains("a-very-long"), "{last}");
             assert!(last.contains("your keys are volee's"), "{last}");
-            let mut app = renamed(viewing(80, 24));
+            let mut app = renamed(viewing(60, 12));
             app.kept.full = full;
             let (keys, last) = foot(&mut app, width, height);
-            let window = app.live.as_ref().unwrap().window.is_some();
-            assert_eq!(keys.contains("your keys go to a-very-long"), window);
-            let out = "ctrl+q stop writing   ctrl+q again closes";
+            let out = "ctrl+q stop writing   esc goes to the agent   ctrl+q again closes";
             assert!(keys.contains(out), "{keys}");
             assert!(last.contains("every key goes to it"), "{last}");
         }
@@ -1292,7 +1302,7 @@ fn a_long_name_is_cut_and_never_a_key() {
 
 #[test]
 fn in_a_narrow_window_the_way_out_and_the_way_to_write_stay() {
-    let shown = |width| foot(&mut reading(80, 24), width, 24).0;
+    let shown = |width| foot(&mut scrolls(), width, 24).0;
     let order = ["d diff", "j k scroll back", "? all keys"];
     let there = |line: &str| order.map(|key| line.contains(key));
     let mut before = [true; 3];
@@ -1309,6 +1319,52 @@ fn in_a_narrow_window_the_way_out_and_the_way_to_write_stay() {
     }
     assert_eq!(there(&shown(80)), [true; 3]);
     assert_eq!(before, [false; 3]);
+    // While the person writes: the way out, then that esc is none.
+    let (out, esc, again) = ("ctrl+q stop writing", "esc interrupts", "again closes");
+    for width in 34..=80 {
+        let mut app = viewing(80, 24);
+        app.snapshot.decisions.clear();
+        for agent in &mut app.snapshot.agents {
+            agent.state = Some(volee_core::state::AgentState::Working);
+        }
+        let line = foot(&mut app, width, 24).0;
+        assert!(line.contains(out), "{width}: {line}");
+        assert!(line.contains(esc) || !line.contains(again), "{line}");
+        assert_eq!(line.contains(esc), width >= 59, "{width}: {line}");
+    }
+}
+
+#[test]
+fn an_answer_typed_in_the_screen_of_an_agent_goes_alone_and_the_way_back_sends_nothing() {
+    for kind in ["Rex", "tmux", "tuios", "herdr", "volee"] {
+        let mut app = app();
+        if kind == "volee" {
+            own_terminal(&mut app);
+            app.live_said(Said::Own);
+            press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        } else {
+            press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+            app.live_said(Said::Found(kind));
+        }
+        app.live_said(Said::Update(Update::Frame(Box::new(frame(93, 25)))));
+        let mut sent = Vec::new();
+        for (code, held) in [
+            (KeyCode::Down, KeyModifiers::NONE),
+            (KeyCode::Enter, KeyModifiers::NONE),
+            (KeyCode::Char('q'), KeyModifiers::CONTROL),
+            (KeyCode::Char('q'), KeyModifiers::CONTROL),
+        ] {
+            app.now += 400;
+            sent.extend(press(&mut app, code, held));
+            screen(&mut app, 100, 30);
+        }
+        let answer = [
+            key(Code::Down, false, false),
+            key(Code::Enter, false, false),
+        ];
+        assert_eq!(sent, answer.map(Option::unwrap), "{kind}");
+        assert!(app.live.is_none(), "{kind}: closed");
+    }
 }
 
 #[test]
@@ -2028,7 +2084,10 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
         };
         early.push(input);
         let screen = screen(&mut app, 100, 30);
-        assert!(screen.contains("keys wait for api-orders"), "{screen}");
+        assert!(
+            screen.contains("opening api-orders: what you type waits"),
+            "{screen}"
+        );
         assert_eq!(early.ready(app.live.as_ref()), []);
         (app, early)
     };

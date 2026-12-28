@@ -3,7 +3,7 @@ source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
- ◇ 2 ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ 80x22 ══╗
+ ◇ 2 ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
 ╭─ RA║                                                                                                                                                                                  ║━━━━┓
 │ ▾ L║                                                                                                                                                                                  ║    ┃
 │▸  ◆║                                                                                                                                                                                  ║    ┃
@@ -38,7 +38,7 @@ expression: "sized(&mut app, width, height)"
 │    ║                                                │                                                                                │                                                ║    ┃
 ╰─ ? ║                                                │                                                                                │                                                ║    ┃
 ╭─ le║                                                ╰────────────────────────────────────────────────────────────────────────────────╯                                                ║    ┃
-│ ◉ 1║                                                 the terminal is 80x22: its new size is on its way                                                                                ║    ┃
+│ ◉ 1║                                                 its terminal is smaller: its new size is on its way                                                                              ║    ┃
 │ rep║                                                                                                                                                                                  ║    ┃
 │ bra║                                                                                                                                                                                  ║    ┃
 │ rol║                                                                                                                                                                                  ║    ┃
@@ -51,4 +51,4 @@ expression: "sized(&mut app, width, height)"
 │    ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
-  FOR YOU   keys answer here, none goes to the agent                                                                                                                ctrl+q back to lead-shop
+  FOR YOU   keys answer here, none goes to lead-shop

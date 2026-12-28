@@ -29,6 +29,6 @@ expression: "screen(&mut app, columns, rows)"
 │ ║line 22 ║  esc closes, and this text goes with it                                  ║         ║  ┃
 │ ║line 23 ╚══════════════════════════════════════════════════════════════════════════╝         ║  ┃
 │ ║                                                                                             ║  ┃
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ ╚═ esc closes, then ↵ opens it again ═════════════════════════════════════════════════════════╝  ┃
 ╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
-  LEFT   nothing you type is sent                                esc closes, then ↵ opens it again
+  LEFT   nothing you type is sent to api-orders

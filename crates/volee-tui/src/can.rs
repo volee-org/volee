@@ -220,7 +220,7 @@ impl App {
                 if base.is_some() && self.reading_work() {
                     return Ok(());
                 }
-                Self::changed(agent, base)
+                Self::changes(agent, base)
             }
             Do::Review => {
                 self.finished_here()?;
@@ -598,11 +598,11 @@ impl App {
         if matches!(self.connection, Connection::Offline(_)) {
             return no(UNREACHABLE);
         }
-        Self::changed(agent, agent.base.as_deref())
+        Self::changes(agent, agent.base.as_deref())
     }
 
     /// Whether `agent` changed something against `base`.
-    fn changed(agent: &UiAgent, base: Option<&str>) -> Result<(), String> {
+    fn changes(agent: &UiAgent, base: Option<&str>) -> Result<(), String> {
         let name = Self::name(agent);
         let Some(base) = base else {
             return no(format!("No base branch is known for {name}: no diff."));

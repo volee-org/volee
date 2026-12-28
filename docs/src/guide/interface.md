@@ -638,12 +638,13 @@ says in words whose they are:
 ╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝
   NORMAL   reading api-orders: your keys are volee's
 
-╚═ your keys go to api-orders   ctrl+q stop writing   ctrl+q again closes ════════════════════╝
+╚═ ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes ══════════════════════╝
   INSERT   writing to api-orders: every key goes to it
 ```
 
 On a small screen `d` goes first, then `j k`, then `?`: the key to write and the key to
-leave are always there. When the conversation has the whole screen, its last line gives
+leave are always there. While you write, `esc` is no way out: it goes to the agent, and
+interrupts it when it works. When the conversation has the whole screen, its last line gives
 the keys and its title says whose they are.
 
 The mode shows three times: its name, ` NORMAL ` or ` INSERT `, the colour of the

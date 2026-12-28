@@ -3,7 +3,7 @@ source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
  VOLEE   ◉ 1 waits for you  web-checkout 3 min                                                                                                                    ✓ 1 to read   3 at work · 2 missions
- ◇ 2 ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ 80x22 ══╗
+ ◇ 2 ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
 ╭─ RA║                                                                                                                                                                                            ║━━━━┓
 │ ▾ L║                                                                                                                                                                                            ║    ┃
 │▸  ◆║                                                                                                                                                                                            ║    ┃
@@ -41,7 +41,7 @@ expression: shown
 │    ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║    ┃
 ╰─ ? ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║    ┃
 ╭─ le║                                                     ╰────────────────────────────────────────────────────────────────────────────────╯                                                     ║    ┃
-│ ◉ 1║                                                      the terminal is 80x22: its new size is on its way                                                                                     ║    ┃
+│ ◉ 1║                                                      its terminal is smaller: its new size is on its way                                                                                   ║    ┃
 │ rep║                                                                                                                                                                                            ║    ┃
 │ bra║                                                                                                                                                                                            ║    ┃
 │ rol║                                                                                                                                                                                            ║    ┃
@@ -54,7 +54,7 @@ expression: shown
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
-│    ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│    ╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
 │                                │┃                                                                                                                                                                    ┃
 ╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
-  INSERT   keys go to lead-shop    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question                                                                                           ctrl+q back to NORMAL
+  INSERT   writing to lead-shop: every key goes to it    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question

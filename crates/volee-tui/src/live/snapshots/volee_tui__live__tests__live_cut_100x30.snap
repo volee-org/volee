@@ -3,7 +3,7 @@ source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
- ◇╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api ════════════ 200x50 · cut ↑25 →107 ══╗
+ ◇╔═ ◉ permission  api-orders  ·  worker ═══════════ part of its screen · ctrl+q f shows more ══╗
 ╭─║line 25 ────────────────────────────────────────────────────────────────────────────────────›║━━┓
 │ ║line 26 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
 │ ║line 27 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │ ║line 47 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
 │ ║line 48 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
 │ ║line 49 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ ╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ═════════════════════════╝  ┃
 ╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
-  INSERT   keys go to api-orders                                             ctrl+q back to NORMAL
+  INSERT   writing to api-orders: every key goes to it
