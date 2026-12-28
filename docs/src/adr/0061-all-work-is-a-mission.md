@@ -195,7 +195,10 @@ unless `repos.<name>.versions = false`.
   - its folder is taken, for another launch of the same name too;
   - the client asks the daemon again (`launch.starts`) right before it starts the agent,
     and starts nothing when the launch was released or given up, when the mission is
-    closed or closes, or when that agent runs already.
+    closed or closes, when that agent runs already, or when its action is done or
+    another agent's by now. One believed lost whose action nobody took does start, and has
+    it again, also when it was asked for once more: whoever takes the place second is
+    refused. A launch that names no action, written by an earlier volee, starts as before.
 
   The agent is taken for not coming two minutes after it was to start, unless a program
   still runs with its id: one that asks something in its terminal may not be listed yet.
