@@ -349,6 +349,8 @@ fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a U
 pub(crate) struct Past {
     /// The session it names was there before it, or is that of another launch.
     pub(crate) taken: bool,
+    /// Several sessions have the start of the id it gives.
+    pub(crate) several: bool,
     /// The session it named until now did come.
     pub(crate) came: bool,
 }
@@ -461,6 +463,13 @@ pub(crate) fn may_put(
     });
     if past.taken || !new {
         return Err(THERE.to_owned());
+    }
+    if past.several {
+        return Err(
+            "refused: several sessions have that start of an id, and volee cannot tell which one \
+             came"
+                .to_owned(),
+        );
     }
     Ok(())
 }
@@ -814,6 +823,12 @@ mod tests {
         assert!(put(&by("coord"), &whole("38ea197e-1"), &begun, new_here).is_err());
         assert!(put(&by("boss"), &begun, &new, new_here).is_err());
         assert!(put(&by("coord"), &begun, &new, taken).is_err());
+        let several = Past {
+            several: true,
+            ..new_here
+        };
+        let why = put(&by("coord"), &begun, &new, several).unwrap_err();
+        assert!(why.contains("cannot tell which one came"), "{why}");
         assert!(may_put(&tree, &by("coord"), &begun, None, new_here).is_err());
         for short in ["", "2", "38ea197e"] {
             let other = LaunchRecord {

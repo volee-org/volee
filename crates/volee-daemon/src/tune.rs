@@ -259,7 +259,7 @@ pub(crate) fn fixed(
     // What would be kept for it now would be lost with the session it gets.
     let unstarted = || {
         let view = agent.preparation.as_ref()?;
-        let name = volee_proto::mission::display_name(agent);
+        let name = display_name(agent);
         let why = crate::prepare::cards::unstarted(view, &name);
         Some(format!("it {why}"))
     };

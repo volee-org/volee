@@ -5,6 +5,7 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
+mod born;
 mod plumage;
 pub(crate) mod programs;
 mod records;
@@ -689,14 +690,6 @@ pub(crate) async fn may_put_record(
         .map_err(DaemonError::InvalidParams)
 }
 
-/// The start of the id of the session `record` names, when it gives no whole one.
-/// Any other text proves nothing ([`LaunchRecord::is_of`]), and an empty one is the
-/// start of every session.
-fn start_of(record: &LaunchRecord) -> Option<String> {
-    let short = record.short_id.clone();
-    short.filter(|short| record.session_id.is_none() && volee_proto::records::is_short(short))
-}
-
 /// What volee heard of the sessions `record` names. What cannot be read is not
 /// taken for nothing.
 async fn past_of(
@@ -708,66 +701,12 @@ async fn past_of(
     let sources = ui
         .map(|ui| Arc::clone(&ui.sources))
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
-    let named = record.session_id.clone();
-    let short = start_of(record);
     let before = known.and_then(|known| known.session_id.clone());
-    let (id, cwd) = (record.id.clone(), record.cwd.clone());
-    tokio::task::spawn_blocking(move || {
-        let store = sources.store().ok_or(NO_RECORDS)?;
-        let failed = |error: volee_store::StoreError| error.to_string();
-        let heard = |session: &str| {
-            let digest = sources.digests.advance(&store, session).map_err(failed)?;
-            Ok::<_, String>(digest.first_at.or(digest.last.as_ref().map(|last| last.at)))
-        };
-        let came = before
-            .as_deref()
-            .map(heard)
-            .transpose()?
-            .flatten()
-            .is_some();
-        // The start of an id names the session volee heard or launched with it.
-        let of_short = |short: String| {
-            let launches = crate::launches::open(&store).map_err(failed)?;
-            let mut known = launches.into_iter().filter(|l| l.id != id);
-            let its = known.find_map(|l| l.session_id.filter(|s| s.starts_with(&short)));
-            match its {
-                Some(session) => Ok(Some(session)),
-                None => store.session_starting(&short).map_err(failed),
-            }
-        };
-        let named = match named {
-            Some(named) => Some(named),
-            None => short.map(of_short).transpose()?.flatten(),
-        };
-        let Some(named) = named.filter(|named| before.as_ref() != Some(named)) else {
-            return Ok(crate::delegation::Past { taken: false, came });
-        };
-        let opened = store.launch_opened_at(&id).map_err(failed)?;
-        let before = |at: i64| opened.is_none_or(|opened| at < opened);
-        // Its conversation, when volee heard nothing of it.
-        let projects = sources.files.projects.as_deref();
-        let begun = projects
-            .and_then(|projects| transcript::locate(projects, &cwd, &named))
-            .is_some_and(|file| transcript::begun_at(&file).is_none_or(before));
-        let older = begun || heard(&named)?.is_some_and(before);
-        let launches = crate::launches::open(&store).map_err(failed)?;
-        let of_another = launches
-            .iter()
-            .any(|l| l.id != id && l.session_id.as_ref() == Some(&named));
-        let linked = sources.files.roles_file.as_deref().is_some_and(|path| {
-            roles::read(path)
-                .roles
-                .iter()
-                .any(|r| r.session_id == named)
-        });
-        Ok(crate::delegation::Past {
-            taken: older || of_another || linked,
-            came,
-        })
-    })
-    .await
-    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
-    .map_err(DaemonError::Unavailable)
+    let record = record.clone();
+    tokio::task::spawn_blocking(move || sources.past(&record, before.as_deref()))
+        .await
+        .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+        .map_err(DaemonError::Unavailable)
 }
 
 /// The launches in the database, for work that must not hold it meanwhile.
@@ -1975,7 +1914,11 @@ impl Sources {
         }
         // Before the launches: each preparation has its launch then.
         let views = preparations.map_or_else(Vec::new, Preparations::views);
-        let launches = self.launches_of(&agents);
+        let started = |session: &str| {
+            let card = view.agents.iter().find(|card| card.session_id == session)?;
+            Some(card.started_at?.as_millis())
+        };
+        let launches = self.launches_of(&agents, &started);
         // Who stays once its session ended: the links of the person count too.
         let linked = self.roles();
         let known = roles::over(&linked, &launches);
@@ -2358,21 +2301,49 @@ impl Sources {
     }
 
     /// The open launches, the oldest first, each with the whole id of its session
-    /// as soon as `agents` show it.
-    fn launches_of(&self, agents: &[UiAgent]) -> Vec<LaunchRecord> {
+    /// as soon as `agents` show it and it is proven to be born of that launch.
+    /// `started` says when Claude Code started a session.
+    fn launches_of(
+        &self,
+        agents: &[UiAgent],
+        started: &dyn Fn(&str) -> Option<i64>,
+    ) -> Vec<LaunchRecord> {
         let Some(store) = self.store() else {
             return Vec::new();
         };
         let launches = crate::launches::open(&store).unwrap_or_default();
-        let half = |r: &&LaunchRecord| r.session_id.is_none() && r.short_id.is_some();
-        if !(launches.iter().filter(half)).any(|r| agents.iter().any(|a| r.is_of(&a.session_id))) {
+        // The start of an id, and the listed sessions that have it.
+        let its = |r: &LaunchRecord| -> Vec<&str> {
+            let sessions = agents.iter().map(|a| a.session_id.as_str());
+            let half = r.session_id.is_none() && r.short_id.is_some();
+            sessions.filter(|id| half && r.is_of(id)).collect()
+        };
+        if launches.iter().all(|r| its(r).is_empty()) {
             return launches;
         }
-        let sessions: Vec<&str> = agents.iter().map(|a| a.session_id.as_str()).collect();
-        if let Err(error) = crate::launches::came(&store, &sessions) {
+        let proven: BTreeMap<String, String> = (launches.iter())
+            .filter_map(|record| {
+                let its = its(record);
+                let [session] = its.as_slice() else {
+                    return None;
+                };
+                let born = self.is_born_of(&store, record, session, started(session));
+                born.then(|| (record.id.clone(), (*session).to_owned()))
+            })
+            .collect();
+        if !proven.is_empty()
+            && let Err(error) = crate::launches::came(&store, &proven)
+        {
             tracing::warn!(%error, "cannot write down which session a launch started");
         }
-        crate::launches::open(&store).unwrap_or(launches)
+        let mut launches = crate::launches::open(&store).unwrap_or(launches);
+        for record in &mut launches {
+            // Nothing proves that it is this one: it gets no role from it.
+            if !its(record).is_empty() {
+                record.short_id = None;
+            }
+        }
+        launches
     }
 
     /// The agents of an open mission whose session Claude Code no longer
@@ -2767,6 +2738,7 @@ mod tests {
     /// its colours and its settings, wherever its preparation is. A session that only has
     /// its name gets nothing of that.
     #[test]
+    #[allow(clippy::too_many_lines)] // One agent, in each of its states.
     fn an_agent_that_did_not_start_is_in_its_mission() {
         use volee_proto::prepare::Phase;
 
@@ -2865,7 +2837,9 @@ mod tests {
         assert_eq!((its.session_id.as_str(), its.kept), ("launch:till", true));
         worn.push(its.plumage);
         // It runs: the session takes the place of its card, in the same colours.
-        let now = (ui.sources).snapshot(&view(CAME), Vec::new(), Vec::new(), false, Some(&all));
+        let mut runs = view(CAME);
+        runs.agents[1].started_at = Some(volee_core::time::Timestamp::from_millis(3));
+        let now = (ui.sources).snapshot(&runs, Vec::new(), Vec::new(), false, Some(&all));
         let its: Vec<_> = (now.agents.iter())
             .filter(|a| a.launch.as_deref() == Some("till"))
             .collect();
@@ -2873,22 +2847,6 @@ mod tests {
         assert_eq!(its[0].session_id, CAME);
         assert_eq!(its[0].mission.as_deref(), Some("cart"));
         assert!(worn.iter().all(|w| w.is_some() && *w == its[0].plumage));
-    }
-
-    #[test]
-    fn only_a_short_id_names_a_session_by_its_start() {
-        let of = |short: &str, session: Option<&str>| {
-            start_of(&LaunchRecord {
-                short_id: Some(short.to_owned()),
-                session_id: session.map(str::to_owned),
-                ..LaunchRecord::default()
-            })
-        };
-        assert_eq!(of("28ea197e", None).as_deref(), Some("28ea197e"));
-        for other in ["", "2", "28ea197e-1111", "zzzzzzzz"] {
-            assert_eq!(of(other, None), None, "{other}");
-        }
-        assert_eq!(of("28ea197e", Some("whole")), None);
     }
 
     /// Its agent was stopped for its settings between the two looks: the mission stays,
