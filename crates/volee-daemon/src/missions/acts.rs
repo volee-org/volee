@@ -760,6 +760,15 @@ fn goes(here: &Here, mission: &LaunchRecord, id: u32, who: Who<'_>, what: &str) 
                 let message = format!("action {id} is {what}, and held: {}", held_by(launch, held));
                 return Did::done(&name, Some(id), message);
             }
+            let asked = agent.and_then(|a| a.asks_above.as_ref());
+            if let Some(asked) = asked.filter(|asked| !asked.offer) {
+                let message = format!(
+                    "action {id} is {what}: {} asked the agent above it something (\"{}\"), and \
+                     gets this once that is answered",
+                    launch.name, asked.why
+                );
+                return Did::done(&name, Some(id), message);
+            }
             let when = if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
                 "does not run, and what it did has no result yet. Within two minutes volee gives \
                  this to it, or asks for a new agent"
