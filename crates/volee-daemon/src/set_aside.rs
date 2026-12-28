@@ -59,7 +59,11 @@ pub(crate) async fn set_aside(
     peer: Option<u32>,
     params: SetAside,
 ) -> Result<Aside, DaemonError> {
-    let (caller, snapshot) = acts::caller_of(shared, peer, params.by.clone()).await;
+    let (caller, snapshot) = match acts::caller_now(shared, peer, params.by.clone()).await {
+        Ok(now) => now,
+        // Its worktree goes: never on what git said before.
+        Err(why) => return Ok(no(why)),
+    };
     let refused = |message: String| Aside {
         message,
         ..Aside::default()
@@ -113,6 +117,10 @@ pub(crate) async fn set_aside(
         .into_iter()
         .find(|row| acts::same(&row.path, &path) && acts::same(&row.repo, &repo));
     let Some(row) = row else {
+        if !list.silent.is_empty() {
+            let repo = repo.display();
+            return Ok(no(format!("{repo} does not answer (git), try again")));
+        }
         return Ok(no("volee does not list this worktree"));
     };
     let entire = match row.mission.clone() {

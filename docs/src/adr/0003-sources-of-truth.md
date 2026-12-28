@@ -25,6 +25,31 @@ No single source knows everything about an agent:
   `--settings`. Hooks add to the person's own.
 - `claude agents --json --all` is read every few seconds (`agents.poll_interval`)
   and reconciled with the events by session id.
+- The state of an agent never waits for git. A listing takes a tenth of a
+  second, git takes seconds over many agents, so the sessions are listed while
+  git is read, one listing at a time. There is one snapshot, for the person and
+  for whoever acts: the newest states, on the last numbers git gave. Until git is
+  read again for an agent that moved, its work is not finished; one that came has
+  no number, and one that ended stays as it was. What the daemon does by itself
+  with the work of an agent (a report, the sound of finished work, the next
+  action, a merge the rules decide) waits for that reading.
+- An act of the person that a state allows or refuses (to merge, to release, to
+  tidy, to set aside) waits for the reading that knows every state listed before
+  it: it is judged on what the person saw, and never made on an agent that went
+  back to work. When git does not answer in 30 seconds, or the sessions cannot be
+  listed, it is refused, and names the repository that does not answer: they are
+  read in turn, so it may not be the one of the act. The forge is asked in the same
+  reading, so the refusal says "git or GitHub" and accuses neither. A fix request
+  merges and removes nothing: it waits for no git.
+- A close asks git before anything is stopped: when git is silent for a
+  repository of the mission, nobody is stopped. Once the agents are stopped the
+  close goes to its end; a worktree or a branch git does not answer for then
+  stays, and the report names it.
+- Only a yes of the daemon lets a close stop agents. It says yes or no in 8
+  seconds; silence, a daemon that is off or one too old to be asked is no yes. The
+  refusal says which, and the command that brings the daemon back. The end of one
+  agent needs the daemon to say where it runs, and is refused in the same words
+  without it. It asks for no yes: the person named that agent.
 - Git and the forge are asked through the person's own `git`
   ([0005](0005-git-through-the-cli.md)) and `gh`.
 - volee reads no internal file of Claude Code. Transcripts are the one
@@ -37,7 +62,8 @@ No single source knows everything about an agent:
   hooks is followed event by event, and its permissions and questions can be
   decided from volee.
 - A change of Claude Code's internal files cannot break the list.
-- Listing sessions costs a process start every few seconds.
+- Listing sessions costs a process start every few seconds, and at most one
+  every 0.6 second while hooks arrive.
 
 ## Alternatives considered
 

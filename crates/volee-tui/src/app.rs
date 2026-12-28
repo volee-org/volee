@@ -1088,7 +1088,20 @@ impl App {
         agents
     }
 
-    /// The place of an agent among others: the smallest is the most urgent.
+    /// What the person is wanted for by the agent or one under it: 0 when one is
+    /// blocked, 1 for an opinion, 2 for neither (ADR 0072).
+    pub(crate) fn wanted(&self, agent: &UiAgent) -> u8 {
+        if self.calls(agent) {
+            0
+        } else if self.seeks_opinion(agent) {
+            1
+        } else {
+            2
+        }
+    }
+
+    /// The place of an agent among others: the smallest is the most urgent. An
+    /// opinion comes after what is blocked, before what is to read.
     pub(crate) fn urgency(&self, agent: &UiAgent) -> impl Ord + use<> {
         let status = self.status(agent);
         let since = agent.since.unwrap_or(0);
@@ -1097,7 +1110,10 @@ impl App {
         } else {
             -since
         };
+        let after = !status.waits_for_you();
         (
+            after,
+            after && self.opinion_of(agent).is_none(),
             status.rank(),
             order,
             Self::name(agent),

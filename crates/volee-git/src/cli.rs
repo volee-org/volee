@@ -470,6 +470,20 @@ impl GitCli {
             .parse(|stdout| Ok(parse::parse_status_porcelain_v2(stdout)))
     }
 
+    /// The files an unfinished merge of `dir` leaves in conflict, none when git
+    /// does not say. A name is somebody's: it is shown on one line.
+    fn in_conflict(&self, dir: &Path) -> Vec<String> {
+        let args = ["diff", "--name-only", "--diff-filter=U", "-z"];
+        let Ok(listed) = self.git(dir).args(args).run().and_then(Completed::success) else {
+            return Vec::new();
+        };
+        let names = listed.stdout.split(|byte| *byte == 0);
+        names
+            .filter(|name| !name.is_empty())
+            .map(|name| String::from_utf8_lossy(name).replace(char::is_control, "?"))
+            .collect()
+    }
+
     /// The size of the changes from `from` to `to`, or to the working tree
     /// when `to` is `None`.
     fn shortstat(&self, dir: &Path, from: &str, to: Option<&str>) -> Result<DiffStat, GitError> {
@@ -1017,7 +1031,8 @@ impl Git for GitCli {
             .and_then(Completed::success);
         if let Err(error) = merged {
             // Leave the checkout as it was: an unfinished merge is not the
-            // person's to clean up.
+            // person's to clean up. The files in conflict are only known before.
+            let files = self.in_conflict(&checkout);
             let _ = self.write(&checkout).args(["merge", "--abort"]).run();
             let detail = match &error {
                 GitError::Failed { stderr, .. } if !stderr.is_empty() => {
@@ -1027,6 +1042,8 @@ impl Git for GitCli {
             };
             let reason = if self.commit_of(&checkout, "MERGE_HEAD")?.is_some() {
                 MergeRefusal::Unfinished { detail }
+            } else if !files.is_empty() {
+                MergeRefusal::Conflict { files, detail }
             } else {
                 MergeRefusal::Abandoned { detail }
             };

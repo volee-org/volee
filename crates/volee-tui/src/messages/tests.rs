@@ -1881,6 +1881,29 @@ fn what_an_opinion_shows_is_checked_before_it_opens() {
     }
 }
 
+/// `e` and `E` open a folder elsewhere: on an opinion, only what it shows opens.
+#[test]
+fn an_opinion_opens_no_folder() {
+    for session in [Some("web-checkout"), None] {
+        for (look, code) in [(false, 'e'), (false, 'E'), (true, 'E')] {
+            let mut app = inbox(night());
+            let mut card = opinion(7, session);
+            card.look = card.look.filter(|_| look);
+            app.by_itself(|app| app.opinions = vec![card]);
+            select(&mut app, &opinion_numbered(7));
+            assert_eq!(
+                key(&mut app, KeyCode::Char(code)),
+                None,
+                "{code} {session:?}"
+            );
+            let said = app.note.clone().unwrap_or_default();
+            let words = format!("{code} opens nothing here");
+            assert!(said.starts_with(&words), "{said}");
+            assert!(app.drawn(Drawer::Messages), "{code} {session:?}");
+        }
+    }
+}
+
 /// Finished work, or a result, in the place of the request: nobody reads it there.
 #[test]
 fn nothing_answers_a_request_under_another_view() {

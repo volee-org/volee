@@ -27,7 +27,7 @@ use volee_daemon::{
 use volee_harness::Harness;
 use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
-    JournalParams, ProjectsIgnore, RiskParams, SetRisk,
+    JournalParams, ProjectRef, ProjectsIgnore, ProjectsRestore, RiskParams, SetRisk,
 };
 use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
 use volee_proto::between::{Between, BetweenParams};
@@ -227,8 +227,11 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
     }
     let mut client = Client::connect(&socket).await.unwrap();
     let mut updates = client.take_notifications().unwrap();
-    client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    until(&mut updates, |s| s.agents.len() == 3).await;
+    // What is there already is in the answer: only a change comes after it.
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if first.agents.len() != 3 {
+        until(&mut updates, |s| s.agents.len() == 3).await;
+    }
     let mut running = Running {
         client,
         updates,
@@ -1144,6 +1147,23 @@ async fn a_mission_being_closed_starts_no_coordinator_again() {
         undone: Vec::new(),
         leaves: None,
     };
+    // Not while they work: nobody would be stopped in the middle of a turn.
+    let asked = running.client.call::<RecordsEnding>(closing(true)).await;
+    let refused = asked.unwrap_err().to_string();
+    assert!(refused.contains("api is working."), "{refused}");
+    let mut coordinator = listed(&running.work, "s-coord", "refunds", AgentState::Idle);
+    coordinator.pid = None;
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Working),
+        coordinator,
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+    until(&mut running.updates, |s| {
+        let its = |a: &&volee_proto::ui::UiAgent| a.session_id != "s-lead";
+        let mut its = s.agents.iter().filter(its);
+        its.all(|a| a.state == Some(AgentState::Idle))
+    })
+    .await;
     running
         .client
         .call::<RecordsEnding>(closing(true))
@@ -1315,6 +1335,13 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
     }
     assert_eq!(told().await, 0);
     assert_eq!(wrong().await, 0);
+    // Taken back, it is there at the next reading: nothing was kept.
+    let path = ignored.path.clone();
+    let back = running.client.call::<ProjectsRestore>(ProjectRef { path });
+    let back = back.await.unwrap();
+    assert!(back.ok, "{}", back.message);
+    assert_eq!(told().await, 1);
+    assert_eq!(wrong().await, 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1485,17 +1512,22 @@ async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_inte
         "{last:?}"
     );
     running.updates = running.client.take_notifications().unwrap();
-    running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let on = |s: &Snapshot| {
+        find(&s.settings, "lead.answers").is_some_and(volee_proto::settings::Setting::on)
+    };
+    // What was turned off just before may still be on in the answer: turned on again
+    // at once, it would be no change.
+    let first = running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if on(&first) {
+        until(&mut running.updates, |s| !on(s)).await;
+    }
     let before = journal_of_settings(&running).await.len();
     let done = running
         .client
         .call::<SettingsSet>(set("lead.answers", true));
     let done = done.await.unwrap();
     assert!(done.ok, "{done:?}");
-    let seen = until(&mut running.updates, |s| {
-        find(&s.settings, "lead.answers").is_some_and(volee_proto::settings::Setting::on)
-    })
-    .await;
+    let seen = until(&mut running.updates, on).await;
     let row = find(&seen.settings, "lead.answers").unwrap();
     assert_eq!((row.source, &row.refused), (Source::Chosen, &None));
     let said = journal_of_settings(&running).await;

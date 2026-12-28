@@ -640,7 +640,7 @@ impl App {
         item.choices = vec![
             choice(
                 "Merge it",
-                format!("Its commits go into {base}. You confirm it on the next screen."),
+                format!("Its work opens first: there, m asks, then merges into {base}."),
                 Go::Merge,
             ),
             choice(

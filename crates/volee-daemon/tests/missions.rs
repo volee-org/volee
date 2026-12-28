@@ -362,8 +362,13 @@ fn hook_of(addr: std::net::SocketAddr, id: &str, cwd: &Path, event: &str, prompt
     )
 }
 
-#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start() -> World {
+    start_reading(Duration::from_millis(100)).await
+}
+
+/// The same, whose daemon reads the sessions by itself every `every` only.
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
+async fn start_reading(every: Duration) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -444,7 +449,7 @@ async fn start() -> World {
             hold: HoldSettings::default(),
         }),
         agents_view: Some(AgentsViewConfig {
-            poll_interval: Duration::from_millis(100),
+            poll_interval: every,
             database: database.clone(),
         }),
         paths,
@@ -510,6 +515,30 @@ async fn a_worker_launched_alone_opens_a_mission_and_no_session() {
     };
     let why = world.seat(again).await.unwrap_err();
     assert!(why.contains("--mission cart"), "{why}");
+}
+
+/// Closing compares where the agents are with the worktrees git names, by their real
+/// path: a repository opened through a link has both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_reached_through_a_link_is_where_git_says() {
+    let world = start().await;
+    let tree = world.seat(world.worker("cart")).await.unwrap();
+    let real = tree.seat.unwrap().folder.canonicalize().unwrap();
+    let link = world.repo.with_file_name("linked");
+    std::os::unix::fs::symlink(&world.repo, &link).unwrap();
+    let through = link.join(real.strip_prefix(&world.repo).unwrap());
+    let pid = world.process.id();
+    world.list("mine", &through, AgentState::Idle, pid);
+    let is = |a: &UiAgent| a.session_id == "mine" && a.folder() == real;
+    let shown = world.snapshot(|s| s.agents.iter().any(is)).await;
+    let mine = shown.agents.iter().find(|a| is(a)).unwrap();
+    assert_eq!(mine.cwd, through, "it is started again as it was");
+    // Without a link there is nothing more to say.
+    world.list("mine", &real, AgentState::Idle, pid);
+    let is = |a: &UiAgent| a.session_id == "mine" && a.cwd == real;
+    let shown = world.snapshot(|s| s.agents.iter().any(is)).await;
+    let mine = shown.agents.iter().find(|a| is(a)).unwrap();
+    assert_eq!(mine.real_folder, None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2240,6 +2269,120 @@ fn linking(session: &str, mission: Option<&str>, lead: Option<&str>) -> LinkPara
     }
 }
 
+/// The action of `cart`, whose agent was launched ten minutes ago and gave no sign.
+async fn launched_with_no_sign(world: &World) -> PathBuf {
+    let boss = world.lead("boss").await;
+    let given = {
+        let _by = common::run_by(boss);
+        let asked = LaunchRecord {
+            session_id: None,
+            parent: Some("boss".to_owned()),
+            ..world.worker("cart")
+        };
+        world.seat(asked).await.unwrap()
+    };
+    given.seat.unwrap().folder
+}
+
+/// What the agent above was told of the action, the first first.
+fn told(world: &World) -> Vec<String> {
+    let mut letters = world.store.letters(Some("boss"), 50).unwrap();
+    letters.sort_by_key(|letter| letter.id);
+    let missed = |text: &String| text.contains("did not get it, or gives no sign of it");
+    letters.into_iter().map(|l| l.text).filter(missed).collect()
+}
+
+/// Waits for the letter number `count`, sees that it is the last, and gives it.
+async fn told_again(world: &World, count: usize) -> String {
+    for _ in 0..TRIES {
+        if told(world).len() >= count {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // More than one round of the daemon: it is said once.
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let mut all = told(world);
+    assert_eq!(all.len(), count, "{all:#?}");
+    all.pop().unwrap()
+}
+
+/// Makes what was launched, and its action, ten minutes older.
+fn long_ago(world: &World) {
+    for body in world.store.open_launches().unwrap() {
+        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+        let before = |at: Option<i64>| at.map(|at| at - 10 * 60_000);
+        record.starts_at = before(record.starts_at);
+        for action in &mut record.actions {
+            action.started_at = before(action.started_at);
+        }
+        let body = serde_json::to_string(&record).unwrap();
+        assert!(world.store.rewrite_launch(&record.id, &body).unwrap());
+    }
+}
+
+const NEVER_CAME: &str = "it was launched, and never came";
+const DO_NOT: &str = "Do not give it again";
+const GIVE: &str = "mission start cart 1 hands it over again";
+
+/// The agent never came, then a session may be it, then the person says that it is
+/// not: the last letter lets the agent above give the action again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_was_asked_not_to_give_an_action_again_is_told_when_it_may() {
+    let world = start().await;
+    let folder = launched_with_no_sign(&world).await;
+    long_ago(&world);
+    let first = told_again(&world, 1).await;
+    assert!(first.contains(NEVER_CAME), "{first}");
+    world.list("cart", &folder, AgentState::Idle, common::a_process());
+    let second = told_again(&world, 2).await;
+    assert!(second.contains(DO_NOT), "{second}");
+    let alone = LinkParams {
+        role: Role::Alone,
+        ..linking("cart", None, None)
+    };
+    world.client.call::<RolesLink>(alone).await.unwrap();
+    let last = told_again(&world, 3).await;
+    assert!(last.contains(NEVER_CAME) && last.contains(GIVE), "{last}");
+    assert!(!last.contains(DO_NOT), "{last}");
+}
+
+/// The other way: a session may be it, that one ends, and it is there again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_doubt_that_comes_back_is_said_again() {
+    let world = start().await;
+    let folder = launched_with_no_sign(&world).await;
+    let pid = common::a_process();
+    world.list("cart", &folder, AgentState::Idle, pid);
+    let there = |s: &Snapshot| s.agents.iter().any(|a| a.session_id == "cart");
+    world.snapshot(there).await;
+    long_ago(&world);
+    // The time may be over just before the doubt is seen: then it is said first.
+    let before = usize::from(told_again_any(&world).await.contains(NEVER_CAME));
+    let doubt = told_again(&world, before + 1).await;
+    assert!(doubt.contains(DO_NOT), "{doubt}");
+    world.list("cart", &folder, AgentState::Stopped, pid);
+    let lost = told_again(&world, before + 2).await;
+    assert!(
+        lost.contains(NEVER_CAME) && !lost.contains(DO_NOT),
+        "{lost}"
+    );
+    world.list("cart", &folder, AgentState::Idle, pid);
+    let doubt = told_again(&world, before + 3).await;
+    assert!(doubt.contains(DO_NOT), "{doubt}");
+}
+
+/// The first letter, whichever it is.
+async fn told_again_any(world: &World) -> String {
+    for _ in 0..TRIES {
+        if let Some(first) = told(world).first() {
+            return first.clone();
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("nothing was said");
+}
+
 /// Launched before every launch was part of a mission, and linked to one since.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_agent_of_before_the_missions_is_in_the_one_it_is_linked_to() {
@@ -3888,7 +4031,8 @@ async fn a_renamed_mission_keeps_all_it_has() {
         let said = world.rename("proto", "v28").await;
         assert!(!said.ok, "{said:?}");
     }
-    assert_eq!(world.mission("proto", |_| true).await.shown, None);
+    let begun = |m: &MissionCard| step(m, 1) == Some(Step::Doing);
+    assert_eq!(world.mission("proto", begun).await.shown, None);
     let asked = std::time::Instant::now();
     {
         let _by = common::run_by(boss);
@@ -4408,6 +4552,58 @@ async fn a_session_nothing_proves_is_the_agent_once_the_person_links_it() {
         .map(|b| serde_json::from_str::<LaunchRecord>(b).unwrap());
     let written = open.find(|r| r.id == given.id).unwrap();
     assert_eq!(written.session_id.as_deref(), Some("cart"));
+}
+
+/// It ended, and Claude Code lists it where it was opened: only its place says where its
+/// work is, and that is known once the person links it, not at a later reading.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_an_agent_delivered_shows_as_soon_as_it_is_linked() {
+    let world = start_reading(Duration::from_secs(600)).await;
+    let first = world.seat(world.worker("api")).await.unwrap();
+    let pid = common::a_process();
+    world.list("api", &first.seat.unwrap().folder, AgentState::Idle, pid);
+    // A hook has the sessions read again.
+    world.hook("api", "SessionStart").await;
+    let is = |s: &Snapshot, id: &str, wanted: &dyn Fn(&UiAgent) -> bool| {
+        s.agents.iter().any(|a| a.session_id == id && wanted(a))
+    };
+    world.snapshot(|s| is(s, "api", &|a| a.alive)).await;
+    let second = LaunchRecord {
+        mission: Some("api".to_owned()),
+        session_id: None,
+        ..world.worker("cart")
+    };
+    let seat = world.seat(second).await.unwrap().seat.unwrap();
+    assert!(seat.own, "the first one has the worktree of the mission");
+    let folder = seat.folder.to_str().unwrap();
+    let branch = ["-b", "worktree-cart", folder, "mission/api"];
+    git(
+        &world.repo,
+        &[&["worktree", "add", "-q"][..], &branch].concat(),
+    );
+    let delivered = volee_store::NewJournalEntry {
+        at: seat.given_at,
+        repo: world.repo.to_str().unwrap(),
+        branch: "mission/api",
+        tip: "abc",
+        kind: "deliver",
+        ok: true,
+        automatic: true,
+        message: "cart: Delivered into mission/api: 3 commits, 1 file",
+    };
+    world.store.journal_add(&delivered).unwrap();
+    world.list("cart", &world.repo, AgentState::Stopped, pid);
+    world.hook("cart", "SessionEnd").await;
+    world
+        .snapshot(|s| is(s, "cart", &|a| a.may_be.is_some()))
+        .await;
+    // The readings those hooks asked for are over: only the link asks for one.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let link = linking("cart", Some("api"), None);
+    world.client.call::<RolesLink>(link).await.unwrap();
+    world
+        .snapshot(|s| is(s, "cart", &|a| a.delivered == Some(3)))
+        .await;
 }
 
 /// A change of settings that waits is let go with its agent (ADR 0067): made later,

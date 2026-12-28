@@ -36,6 +36,8 @@ pub(crate) struct Item {
     /// person.
     pub(crate) hidden: usize,
     pub(crate) waiting: usize,
+    /// It would like an opinion, or one that its fold hides would.
+    pub(crate) opinion: bool,
     /// It is there only to say where a match of the filter is.
     pub(crate) context: bool,
 }
@@ -65,7 +67,7 @@ fn ancestors(app: &App, session: &str) -> Vec<String> {
 struct Walk<'a> {
     app: &'a App,
     /// The listed agents, those that wait for the person or hold one that does
-    /// first, then the most urgent.
+    /// first, then those for an opinion, then the most urgent.
     agents: Vec<&'a UiAgent>,
     /// The rows the filter keeps, `None` without one.
     kept: Option<BTreeSet<String>>,
@@ -85,7 +87,7 @@ impl<'a> Walk<'a> {
             .iter()
             .filter(|a| app.listed(a))
             .collect();
-        agents.sort_by_cached_key(|a| (!app.calls(a), app.urgency(a)));
+        agents.sort_by_cached_key(|a| (app.wanted(a), app.urgency(a)));
         let kept = (!app.filter.is_empty()).then(|| {
             agents
                 .iter()
@@ -129,17 +131,18 @@ impl<'a> Walk<'a> {
     }
 
     /// Puts all that is under `agent` inside its fold: how many, and how many
-    /// of them wait.
-    fn hide(&mut self, agent: &'a UiAgent) -> (usize, usize) {
-        let (mut hidden, mut waiting) = (0, 0);
+    /// of them wait; and whether one would like an opinion.
+    fn hide(&mut self, agent: &'a UiAgent) -> (usize, usize, bool) {
+        let (mut hidden, mut waiting, mut opinion) = (0, 0, false);
         for child in self.under(agent) {
             if self.placed.insert(&child.session_id) {
-                let (more, wait) = self.hide(child);
+                let (more, wait, asked) = self.hide(child);
                 hidden += 1 + more;
                 waiting += wait + usize::from(self.app.own_status(child).waits_for_you());
+                opinion |= asked || self.app.opinion_of(child).is_some();
             }
         }
-        (hidden, waiting)
+        (hidden, waiting, opinion)
     }
 
     fn folded(&self, id: &str) -> bool {
@@ -152,13 +155,18 @@ impl<'a> Walk<'a> {
         }
         let children = self.under(agent);
         let folded = !children.is_empty() && self.folded(&agent.session_id);
-        let (hidden, waiting) = if folded { self.hide(agent) } else { (0, 0) };
+        let (hidden, waiting, opinion) = if folded {
+            self.hide(agent)
+        } else {
+            (0, 0, false)
+        };
         self.items.push(Item {
             id: agent.session_id.clone(),
             depth,
             fold: (!children.is_empty()).then_some(folded),
             hidden,
             waiting,
+            opinion: opinion || self.app.opinion_of(agent).is_some(),
             context: !self.app.shown(agent),
         });
         if folded {
@@ -178,15 +186,13 @@ impl<'a> Walk<'a> {
     }
 
     /// Before which of `others` the group goes: the first one less urgent than it
-    /// when one of the group calls the person, else after them all.
+    /// when one of the group wants the person, else after them all.
     fn rank(&self, group: &[&UiAgent], others: &[&UiAgent]) -> usize {
         let app = self.app;
-        let first = group.iter().find(|a| app.calls(a)).map(|a| app.urgency(a));
+        let place = |a: &UiAgent| (app.wanted(a), app.urgency(a));
+        let first = group.iter().find(|a| app.wanted(a) < 2).map(|a| place(a));
         first
-            .and_then(|first| {
-                let less = |a: &&UiAgent| !app.calls(a) || first < app.urgency(a);
-                others.iter().position(less)
-            })
+            .and_then(|first| others.iter().position(|a| first < place(a)))
             .unwrap_or(others.len())
     }
 
@@ -205,6 +211,7 @@ impl<'a> Walk<'a> {
             fold: Some(folded),
             hidden: if folded { agents.len() } else { 0 },
             waiting: 0,
+            opinion: folded && agents.iter().any(|a| self.app.opinion_of(a).is_some()),
             context: self.kept.is_some(),
         });
         if !folded {
@@ -242,6 +249,7 @@ impl<'a> Walk<'a> {
             fold: Some(folded),
             hidden: if folded { agents.len() } else { 0 },
             waiting: if folded { waiting } else { 0 },
+            opinion: folded && agents.iter().any(|a| self.app.opinion_of(a).is_some()),
             context: self.kept.is_some(),
         });
         if folded {
@@ -294,18 +302,16 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
     // Alone in the list, they need no heading.
     let alone = trees.is_empty() && looped.is_empty();
     let heading = !(own.is_empty() || alone);
-    let first = own.first().filter(|a| app.calls(a));
-    let mut waits = first.map(|a| app.urgency(a));
+    let place = |a: &UiAgent| (app.wanted(a), app.urgency(a));
+    let first = own.first().filter(|a| app.wanted(a) < 2);
+    let mut waits = first.map(|a| place(a));
     let trees: Vec<&UiAgent> = trees.into_iter().chain(looped).collect();
     let before_at = walk.rank(&before, &trees);
     for (at, tree) in trees.into_iter().enumerate() {
         if at == before_at {
             walk.add_under(BEFORE.to_owned(), &before, 0);
         }
-        if waits
-            .as_ref()
-            .is_some_and(|own| !app.calls(tree) || *own < app.urgency(tree))
-        {
+        if waits.as_ref().is_some_and(|own| *own < place(tree)) {
             waits = None;
             walk.add_own(&own, heading);
         }

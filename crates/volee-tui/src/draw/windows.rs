@@ -364,7 +364,8 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
             "  r            the film: what happened since you were last here",
             text,
         ),
-        ("  b  q  esc    back to the views", text),
+        ("  ,            the settings of volee", text),
+        ("  b  q  esc    back to what was there", text),
         ("THE FILM", head),
         ("  space  0     pause, from the start", text),
         ("  ←  →         the moment before, the next one", text),
@@ -383,7 +384,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  its feathers on end      failed", text),
         ("  an egg in the nest       finished, to read", text),
         ("  a chick, half a shell    its work is in the base", text),
-        ("  a chick on the branch    something it launched", text),
+        ("  a little one in a nest   something it launched", text),
         (
             "  an envelope              a message to another agent",
             text,

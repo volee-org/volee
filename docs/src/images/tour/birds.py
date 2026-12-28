@@ -13,7 +13,7 @@ import unicodedata
 
 from PIL import Image, ImageDraw, ImageFont
 
-COLS, ROWS, PIXEL, RATE = 140, 40, 4, 6
+COLS, ROWS, PIXEL, RATE = 140, 40, 3, 6
 WIDE, HIGH = 2 * PIXEL, 4 * PIXEL
 INK, GROUND = (205, 214, 244), (17, 17, 27)
 FONT = "JetBrainsMono Nerd Font"
@@ -75,7 +75,7 @@ def draw(screen, font):
 
 def main(volee, home, out):
     found = subprocess.run(["fc-match", "-f", "%{file}", FONT], capture_output=True, text=True, check=True)
-    font = ImageFont.truetype(found.stdout, 13)
+    font = ImageFont.truetype(found.stdout, 10)
 
     def tmux(*args):
         return subprocess.run(["tmux", "-S", home + "/tmux", *args], capture_output=True, text=True, check=True).stdout

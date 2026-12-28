@@ -26,7 +26,8 @@ use serde_json::{Value, json};
 use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
 use volee_proto::act::{
-    BranchFate, ListWorktrees, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy,
+    BranchFate, ListWorktrees, TidyWorktree, WorktreeList, WorktreeRow, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::blocking::{self, BlockingError};
 use volee_proto::methods::Empty;
@@ -496,6 +497,33 @@ const WORKTREES: &str = ".claude/worktrees";
 /// The directory of a last command proves nothing.
 fn known(agent: &UiAgent, row: &WorktreeRow, mission: &str) -> bool {
     !agent.place_guessed || row.mission.as_deref() == Some(mission)
+}
+
+/// A repository of the mission git did not answer for. It lists the main checkout of
+/// each one it answers for: without a row, nothing is known of a repository, whether
+/// or not the daemon says why.
+fn silent_for(snapshot: &Snapshot, mission: &str, listed: &WorktreeList) -> Option<PathBuf> {
+    let same = |a: &Path, b: &Path| {
+        a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    };
+    let cards = snapshot.missions.iter().filter(|card| card.name == mission);
+    let trees = cards
+        .flat_map(|card| &card.trees)
+        .filter(|tree| tree.folder.is_dir())
+        .map(|tree| tree.repo.clone());
+    let agents = parts(snapshot, mission)
+        .into_iter()
+        .filter(|agent| agent.place != Place::Lead)
+        .filter_map(|agent| match place_of(agent, &listed.rows) {
+            Some(row) => Some(row.repo.clone()),
+            None if agent.folder().is_dir() => volee_git::main_checkout(agent.folder()),
+            None => None,
+        });
+    let mut its = trees.chain(agents);
+    its.find(|repo| {
+        listed.silent.iter().any(|silent| same(silent, repo))
+            || !listed.rows.iter().any(|row| same(&row.repo, repo))
+    })
 }
 
 /// The worktree an agent works in, never that of its last command only.
@@ -1064,7 +1092,7 @@ pub(crate) fn plan_of_one(
 pub(crate) fn end_one(plan: &Plan, report: &mut Report, reach: &Reach) -> Result<(), String> {
     let quiet = |_: &str| {};
     for stop in &plan.stop {
-        stop_one(stop, reach, &quiet)?;
+        stop_one(stop, false, reach, &quiet)?;
     }
     match stop_programs(plan, &plan.programs, reach, true, &quiet) {
         Ok((ended, left)) => {
@@ -1111,13 +1139,24 @@ pub fn plan_for(
     allow: &[String],
     reach: &Reach,
 ) -> Result<Plan, Vec<String>> {
-    let rows = blocking::call::<WorktreesList>(
+    let listed = blocking::call::<WorktreesList>(
         &reach.socket,
         ListWorktrees::default(),
         Duration::from_secs(180),
     )
-    .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?
-    .rows;
+    .map_err(|error| {
+        let why = end::no_word(&error);
+        vec![format!("Not closed, nothing changed: {why}")]
+    })?;
+    // Nobody is stopped for a close that cannot say what would be lost.
+    if let Some(repo) = silent_for(snapshot, mission, &listed) {
+        return Err(vec![format!(
+            "Not closed, nothing changed: {} does not answer (git or GitHub), so nothing says \
+             what would be lost. Try again.",
+            repo.display()
+        )]);
+    }
+    let rows = listed.rows;
     let find = finder(reach);
     let inspect = |row: &WorktreeRow| sensitive::inspect(&row.path, row.base.as_deref());
     let machine = Machine {
@@ -1156,8 +1195,19 @@ struct Announced<'a> {
 }
 
 impl<'a> Announced<'a> {
-    fn new(plan: &'a Plan, closing: &'a Closing, reach: &'a Reach) -> Result<Self, String> {
+    fn new(
+        plan: &'a Plan,
+        closing: &'a Closing,
+        reach: &'a Reach,
+        judged: Duration,
+    ) -> Result<Self, String> {
         let by = closing.by.as_deref();
+        // Taken back when it is dropped, even when nothing says that it was heard.
+        let told = Self {
+            mission: &plan.mission,
+            by,
+            socket: &reach.socket,
+        };
         let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
         end::allowed(
             &reach.socket,
@@ -1169,18 +1219,15 @@ impl<'a> Announced<'a> {
                 ends: true,
                 by: by.map(str::to_owned),
             },
+            judged,
         )?;
-        Ok(Self {
-            mission: &plan.mission,
-            by,
-            socket: &reach.socket,
-        })
+        Ok(told)
     }
 }
 
 impl Drop for Announced<'_> {
     fn drop(&mut self) {
-        end::announce(
+        let _ = end::announce(
             self.socket,
             EndingParams {
                 sessions: Vec::new(),
@@ -1220,12 +1267,23 @@ const SETTLE: (u32, Duration) = (8, Duration::from_millis(1000));
 /// # Errors
 ///
 /// The daemon's refusal or failure to close the mission, in words.
-#[allow(clippy::too_many_lines)] // One story, told in order.
 pub fn run(
     plan: &Plan,
     closing: &Closing,
     reach: &Reach,
     say: &(dyn Fn(&str) + Sync),
+) -> Result<Report, String> {
+    run_within(plan, closing, reach, say, end::JUDGED)
+}
+
+/// The same, when the daemon has `judged` to say whether the agents may be stopped.
+#[allow(clippy::too_many_lines)] // One story, told in order.
+fn run_within(
+    plan: &Plan,
+    closing: &Closing,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+    judged: Duration,
 ) -> Result<Report, String> {
     still_allowed(plan, closing, reach)?;
     let mut report = Report {
@@ -1239,10 +1297,14 @@ pub fn run(
         kept: plan.kept.clone(),
         ..Report::default()
     };
+    // Nothing was left by the first close: nobody to ask, and no record to change.
+    if plan.resumed && plan.is_empty() {
+        return Ok(report);
+    }
     let mut under_lead = plan.under_lead.clone();
     let mut leaves = plan.leaves.clone();
     let mut all_stopped = true;
-    let _closing = Announced::new(plan, closing, reach).map_err(|why| {
+    let _closing = Announced::new(plan, closing, reach, judged).map_err(|why| {
         if why.starts_with(volee_proto::mission::NOT_CLOSED) {
             return why;
         }
@@ -1262,7 +1324,10 @@ pub fn run(
         let ending: Vec<_> = plan
             .stop
             .iter()
-            .map(|stop| scope.spawn(move || stop_one(stop, reach, say)))
+            .map(|stop| {
+                let frozen = plan.frozen.contains(&stop.name);
+                scope.spawn(move || stop_one(stop, frozen, reach, say))
+            })
             .collect();
         ending
             .into_iter()
@@ -1342,12 +1407,8 @@ pub fn run(
         undone: closing.undone.clone(),
         leaves: Some(leaves),
     };
-    // Nothing was left by the first close: there is no record to change.
-    if plan.resumed && plan.is_empty() {
-        return Ok(report);
-    }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
-        .map_err(|error| report.unfinished(&error.to_string()))?;
+        .map_err(|error| report.unfinished(&end::no_word(&error)))?;
     report.adrift = adrift;
     // Only in the window: a person decided, and the daemon asks who.
     if closing.by.is_none() {
@@ -1378,7 +1439,7 @@ fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), St
         return Ok(());
     }
     let now = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, QUICK)
-        .map_err(|error| format!("Not closed, nothing changed: {error}"))?;
+        .map_err(|error| format!("Not closed, nothing changed: {}", end::no_word(&error)))?;
     if let Some(lines) = refusal(&now, &plan.mission, true) {
         return Err(lines.join("\n"));
     }
@@ -1581,20 +1642,27 @@ fn stop_programs(
     Ok((ended, running))
 }
 
-/// Ends one agent, looked up again right before.
-fn stop_one(stop: &Stop, reach: &Reach, say: &(dyn Fn(&str) + Sync)) -> Result<String, String> {
-    let still = end::listing(&reach.claude)
-        .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
-    let ended = if still {
-        end::end(&stop.target, &reach.claude, &stop.cwd)
-    } else {
+/// Ends one agent, looked up again right before. One that is `frozen` says it works,
+/// and the person agreed to that.
+fn stop_one(
+    stop: &Stop,
+    frozen: bool,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+) -> Result<String, String> {
+    let listed = end::listing(&reach.claude).unwrap_or_default();
+    let ended = if !end::still(&stop.session, &listed, &stop.target) {
         // It ended or changed: nothing is signalled.
         Err("it changed since volee looked: nothing was done".to_owned())
+    } else if !frozen && end::is_in_a_turn(&stop.session, &listed) {
+        Err("it went back to work since volee looked: nothing was done".to_owned())
+    } else {
+        end::end(&stop.target, &reach.claude, &stop.cwd)
     };
     match &ended {
         Ok(_) => say(&format!("Stopped {}.", stop.name)),
         Err(why) => {
-            end::announce(&reach.socket, EndingParams::kept(&stop.session));
+            let _ = end::announce(&reach.socket, EndingParams::kept(&stop.session));
             say(&format!("Not stopped: {}: {why}", stop.name));
         }
     }

@@ -225,12 +225,22 @@ impl Bases {
     /// The sessions that worked on the branches led by `session`, the released
     /// ones too: they ran the tests of the mission, not its coordinator.
     pub(crate) fn crew(&self, session: &str) -> Vec<String> {
+        let crew = self.crew_of(session);
+        crew.filter_map(|(record, _)| record.session_id.clone())
+            .collect()
+    }
+
+    /// Where they work: one may go on there under another id.
+    pub(crate) fn crew_folders(&self, session: &str) -> Vec<PathBuf> {
+        let crew = self.crew_of(session);
+        crew.map(|(_, seat)| seat.folder.clone()).collect()
+    }
+
+    fn crew_of(&self, session: &str) -> impl Iterator<Item = &(LaunchRecord, Seat)> {
         let led = self.led_by(session);
         self.workers
             .iter()
-            .filter(|(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
-            .filter_map(|(record, _)| record.session_id.clone())
-            .collect()
+            .filter(move |(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
     }
 
     /// The place given to `session`, by its last launch.

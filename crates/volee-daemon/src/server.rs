@@ -183,6 +183,7 @@ impl Daemon {
             Arc::new(crate::ignored::Ignored::load(
                 config.paths.state_dir.join("ignored-projects.json"),
             )),
+            config.evidence.git_patience,
         );
         let live = Arc::new(crate::settings::Live::new(
             config.paths.config_file(),

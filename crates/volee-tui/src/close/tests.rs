@@ -278,6 +278,35 @@ fn the_caller_and_leads_are_never_stopped() {
     assert_eq!(found.untouched[0].why, "it is the one that asks");
 }
 
+/// The person opened the repository through a link: git names the worktrees by their
+/// real path, and the mission is closed as it would be without the link.
+#[test]
+fn a_repository_opened_through_a_link_forgets_no_worktree() {
+    let mut left = row("/r/.wt/web", "web");
+    left.delivered = None;
+    let rows = [main_row(), row("/r/.wt/api", "api"), left];
+    let of = |agents: Vec<UiAgent>| {
+        let find = |a: &UiAgent| pane(&a.session_id);
+        plan(&snapshot(agents), "m", None, &rows, &find).unwrap()
+    };
+    let at = |session: &str, name: &str| {
+        let there = format!("/r/.wt/{name}");
+        agent(session, name, Place::Worker, &there)
+    };
+    let linked = |session: &str, name: &str| UiAgent {
+        cwd: format!("/link/.wt/{name}").into(),
+        real_folder: Some(format!("/r/.wt/{name}").into()),
+        ..at(session, name)
+    };
+    let found = of(vec![linked("w1", "api"), linked("w2", "web")]);
+    let expected = of(vec![at("w1", "api"), at("w2", "web")]);
+    assert_eq!(found.tidy, expected.tidy);
+    assert_eq!(found.kept, expected.kept);
+    assert_eq!(found.places, expected.places);
+    assert_eq!(found.tidy[0].name, "api");
+    assert_eq!(found.kept[0].name, "web");
+}
+
 /// Seen for real with 0.24.0: after a `cd`, closing the mission removed the
 /// person's own worktree in the name of the worker, and never said the work.
 #[test]
@@ -1376,10 +1405,10 @@ fn what_no_agent_of_the_mission_stays_with_is_not_to_close_again() {
 
 /// No agent works, and the rest fails.
 fn at_rest(method: &str) -> Result<Value, String> {
-    if method == "ui.subscribe" {
-        Ok(serde_json::to_value(snapshot(Vec::new())).unwrap())
-    } else {
-        Err("no such luck".to_owned())
+    match method {
+        "ui.subscribe" => Ok(serde_json::to_value(snapshot(Vec::new())).unwrap()),
+        "records.ending" => Ok(json!({})),
+        _ => Err("no such luck".to_owned()),
     }
 }
 
@@ -1658,4 +1687,157 @@ fn a_release_never_takes_a_folder_filled_by_hand() {
             said.unwrap();
         }
     }
+}
+
+/// git was silent before anything was done: nobody is stopped for a close that
+/// cannot say what would be lost, and nothing is said to be safe.
+#[test]
+fn a_close_stops_at_its_plan_when_git_does_not_answer_for_the_mission() {
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, other) = (dir.path().join("shop"), dir.path().join("docs"));
+    for at in [&repo, &other] {
+        fs::create_dir_all(at.join(".git")).unwrap();
+        fs::create_dir_all(at.join(".wt/api")).unwrap();
+    }
+    let of = |repo: &Path| -> Vec<WorktreeRow> {
+        [(repo.to_owned(), "main"), (repo.join(".wt/api"), "api")]
+            .map(|(path, branch)| WorktreeRow {
+                repo: repo.to_owned(),
+                main: branch == "main",
+                ..row(&path.to_string_lossy(), branch)
+            })
+            .to_vec()
+    };
+    let plan_with = |rows: Vec<WorktreeRow>, silent: Vec<PathBuf>| {
+        let dir = tempfile::tempdir().unwrap();
+        let list = WorktreeList {
+            rows,
+            silent,
+            ..WorktreeList::default()
+        };
+        fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+            Some(if method == "worktrees.list" {
+                Ok(serde_json::to_value(&list).unwrap())
+            } else {
+                at_rest(method)
+            })
+        });
+        let place = repo.join(".wt/api");
+        let mut worker = agent("w1", "api", Place::Worker, &place.to_string_lossy());
+        worker.alive = false;
+        plan_for(
+            &snapshot(vec![worker]),
+            "m",
+            None,
+            &[],
+            &reach_of(dir.path()),
+        )
+    };
+    // It went silent on the way; it never answered; an older daemon does not say so.
+    for (rows, silent) in [
+        (of(&repo), vec![repo.clone()]),
+        (Vec::new(), vec![repo.clone()]),
+        (of(&other), Vec::new()),
+    ] {
+        let said = plan_with(rows, silent).unwrap_err().join("\n");
+        assert!(said.starts_with("Not closed, nothing changed: "), "{said}");
+        assert!(said.contains("does not answer (git or GitHub)"), "{said}");
+    }
+    // Another repository holds nothing back.
+    let plan = plan_with(of(&repo), vec![other.clone()]).unwrap();
+    assert_eq!(plan.tidy.len() + plan.kept.len(), 1, "{plan:?}");
+}
+
+/// It rested when the person was asked, and began a turn since.
+#[test]
+fn an_agent_that_went_back_to_work_is_not_stopped_by_the_close() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (claude, stops) = (dir.path().join("claude"), dir.path().join("stops"));
+    let script = format!(
+        "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{{\"sessionId\":\"w1\",\"kind\":\
+         \"background\",\"id\":\"id1\",\"state\":\"working\",\"status\":\"busy\"}}]'; exit 0; }}\n\
+         echo $1 $2 >> '{}'\n",
+        stops.display()
+    );
+    fs::write(&claude, script).unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        claude: claude.to_string_lossy().into_owned(),
+        ..reach_of(dir.path())
+    };
+    let stop = Stop {
+        name: "api".to_owned(),
+        session: "w1".to_owned(),
+        cwd: dir.path().to_owned(),
+        target: Target::Background {
+            id: "id1".to_owned(),
+            pid: None,
+        },
+    };
+    let why = stop_one(&stop, false, &reach, &|_| {}).unwrap_err();
+    assert!(why.contains("went back to work"), "{why}");
+    assert!(!stops.exists());
+    // One the person knows to be frozen says so too, and they agreed.
+    stop_one(&stop, true, &reach, &|_| {}).unwrap();
+    assert_eq!(fs::read_to_string(&stops).unwrap(), "stop id1\n");
+}
+
+/// Agents are stopped on the word of the daemon only: a no that takes its time is
+/// heard, and silence is no yes.
+#[test]
+fn a_close_waits_for_the_word_of_the_daemon_and_takes_no_silence_for_a_yes() {
+    use std::os::unix::fs::PermissionsExt;
+    let close = |takes: Option<Duration>, waits: Duration| {
+        let dir = tempfile::tempdir().unwrap();
+        let (claude, stops) = (dir.path().join("claude"), dir.path().join("stops"));
+        let script = format!(
+            "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{{\"sessionId\":\"w1\",\"kind\":\
+             \"background\",\"id\":\"id1\"}}]'; exit 0; }}\necho $1 $2 >> '{}'\n",
+            stops.display()
+        );
+        fs::write(&claude, script).unwrap();
+        fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+        let reach = Reach {
+            claude: claude.to_string_lossy().into_owned(),
+            ..reach_of(dir.path())
+        };
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = std::sync::Arc::clone(&asked);
+        fake_daemon(&reach.socket, move |method, params| {
+            if method != "records.ending" {
+                return Some(at_rest(method));
+            }
+            let ends = params["ends"] == json!(true);
+            log.lock().unwrap().push(ends);
+            if ends {
+                thread::sleep(takes?);
+                return Some(Err("api went back to work".to_owned()));
+            }
+            Some(Ok(json!({})))
+        });
+        let found = Plan {
+            mission: "m".to_owned(),
+            stop: vec![Stop {
+                name: "api".to_owned(),
+                session: "w1".to_owned(),
+                cwd: dir.path().to_owned(),
+                target: Target::Background {
+                    id: "id1".to_owned(),
+                    pid: None,
+                },
+            }],
+            ..Plan::default()
+        };
+        let why = run_within(&found, &Closing::default(), &reach, &|_| {}, waits).unwrap_err();
+        assert!(!stops.exists(), "an agent was stopped: {why}");
+        assert!(why.starts_with("Not closed, nothing changed: "), "{why}");
+        // The daemon may have heard: it is told that nothing ends.
+        assert_eq!(*asked.lock().unwrap(), [true, false], "{why}");
+        why
+    };
+    let late = close(Some(Duration::from_millis(500)), Duration::from_secs(30));
+    assert!(late.contains("api went back to work"), "{late}");
+    let silent = close(None, Duration::from_millis(200));
+    assert!(silent.contains("did not answer in time"), "{silent}");
 }

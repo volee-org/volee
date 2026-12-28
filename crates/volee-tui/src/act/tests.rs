@@ -584,6 +584,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
         rows: vec![row("busy", Some("uncommitted changes")), row("done", None)],
         errors: vec![],
         reading: false,
+        silent: vec![],
     }));
     screen(&mut app);
     // Refused, and read again: the reason may be gone the next time.
@@ -764,6 +765,7 @@ fn worktree_list(names: &[&str]) -> Reply {
         rows: names.iter().map(|name| worktree_row(name)).collect(),
         errors: vec![],
         reading: false,
+        silent: vec![],
     })
 }
 

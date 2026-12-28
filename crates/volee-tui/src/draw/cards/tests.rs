@@ -580,6 +580,35 @@ fn an_opinion_withdrawn_is_no_longer_on_the_card() {
     assert_eq!(seen_on_the_card(&mut app), (false, false, false, true));
 }
 
+/// Out of sight, who waits is counted first, then who would like an opinion.
+#[test]
+fn an_opinion_out_of_sight_is_counted_after_who_waits() {
+    let gone = |waits, opinions| super::Gone {
+        agents: 4,
+        waits,
+        opinions,
+    };
+    let says = |waits, opinions, room| {
+        let gone = gone(waits, opinions);
+        let color = gone.style().fg;
+        (gone.words("▾", room).unwrap(), color)
+    };
+    let red = Some(Color::from(theme::RED));
+    let yellow = Some(Color::from(theme::YELLOW));
+    let (both, color) = says(1, 2, u16::MAX);
+    assert!(
+        both.starts_with(" ▾ 4 more · ") && both.ends_with(" · ◐ 2 "),
+        "{both}"
+    );
+    assert_eq!(color, red);
+    assert_eq!(
+        says(0, 1, u16::MAX),
+        (" ▾ 4 more · ◐ 1 ".to_owned(), yellow)
+    );
+    assert_eq!(says(0, 1, 11).0, " ▾ 4 · ◐ 1 ");
+    assert_eq!(says(0, 1, 6).0, " ▾ 4 ");
+}
+
 /// Closer and farther than the cards too.
 #[test]
 fn an_opinion_is_said_in_the_zoom_and_on_the_overview() {

@@ -452,6 +452,10 @@ impl App {
     /// [`App::can`], for the key pressed on this screen: the lists of Journal
     /// and Worktrees have keys of their own.
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
+        // The birds have the keys, over any window: theirs is the one chosen.
+        if self.aviary.on {
+            return self.can(what);
+        }
         if self.talking() && what.needs_the_agent_in_front() {
             return no("These messages are only read here: tab goes back to what waits for you.");
         }

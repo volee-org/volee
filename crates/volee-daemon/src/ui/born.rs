@@ -327,7 +327,7 @@ mod tests {
             agents: vec![card],
             ..AgentsView::default()
         };
-        let now = (ui.sources).snapshot(&view, Vec::new(), Vec::new(), false, None);
+        let now = (ui.sources).snapshot(&view.into(), Vec::new(), Vec::new(), false, None);
         let mut agents = now.agents.into_iter();
         agents.find(|a| a.session_id == session).unwrap()
     }

@@ -61,6 +61,26 @@ impl App {
         theme::hue(self.hue_of(agent))
     }
 
+    /// What its bird wears, in the tree and in its photo. Its scarf is the color of its mission,
+    /// also when it is only a worker of it.
+    pub(crate) fn feathers(&self, agent: &UiAgent) -> Dress {
+        let worn = agent.plumage;
+        Dress {
+            coat: inked(self.hue_of(agent)),
+            scarf: worn.and_then(|worn| worn.scarf).map(inked),
+            cap: worn.is_some_and(|worn| worn.cap),
+        }
+    }
+
+    /// The same in its photo: only a coordinator has its scarf around its neck.
+    pub(crate) fn pictured(&self, agent: &UiAgent) -> Dress {
+        let worn = self.feathers(agent);
+        Dress {
+            scarf: worn.scarf.filter(|_| agent.place == Place::Mission),
+            ..worn
+        }
+    }
+
     fn hue_of(&self, agent: &UiAgent) -> Hue {
         if let Some(worn) = agent.plumage {
             return worn.coat;
@@ -206,12 +226,10 @@ fn take(shot: Shot) -> Vec<Cell> {
         shot.fine,
     );
     // Where the eye goes, on the fine grid.
-    // The swallow that sleeps has its head low in its feathers: it is lifted.
-    let ball = shot.plumage == Plumage::Swallow && shot.state == State::Resting;
     let (x, y) = match (shot.plumage, bust) {
-        (Plumage::Swallow, true) if ball => (9, 5),
-        (Plumage::Swallow, false) if ball => (6, 4),
         (Plumage::Swallow, true) => (9, 7),
+        // One line higher, its closed eye does not share its characters with its breast.
+        (Plumage::Swallow, false) if shot.state == State::Resting => (6, 4),
         (Plumage::Swallow, false) => (6, 5),
         (Plumage::Pompon, true) => (8, 4),
         (Plumage::Pompon, false) => (5, 3),
@@ -244,8 +262,6 @@ fn take(shot: Shot) -> Vec<Cell> {
             (false, false) => (x - 6, y - 6),
             (false, true) => (x - 2, y - 6),
         };
-        // Asleep, it has no neck to stand on: the crest goes over the head.
-        let left = left + if ball { 4 } else { 0 };
         for (row, line) in (top..).zip(art) {
             for (column, mark) in (left..).zip(line.chars()) {
                 let ink = match mark {
@@ -285,26 +301,23 @@ impl App {
         if fine == Fineness::Half && crop == Crop::Head {
             return None;
         }
-        // The theme's own colors, as for the name; else those of the birds.
-        let own = |hue: Hue| ink(theme::hue(hue)).unwrap_or_else(|| pictured(hue));
-        let worn = agent.plumage;
-        let coat = own(self.hue_of(agent));
-        let scarf = worn.and_then(|worn| worn.scarf).map(own);
+        let worn = self.feathers(agent);
         let base = ink(theme::BASE.into()).unwrap_or(0x0018_1825);
         Some(Shot {
             plumage: self.aviary.taste.plumage,
-            dress: Dress {
-                coat,
-                scarf: scarf.filter(|_| agent.place == Place::Mission),
-                cap: worn.is_some_and(|worn| worn.cap),
-            },
+            dress: self.pictured(agent),
             state: self.bird_state(agent),
             lead: agent.place == Place::Lead,
             crop,
             fine,
-            ground: blend(scarf.unwrap_or(coat), base, 0.62),
+            ground: blend(worn.scarf.unwrap_or(worn.coat), base, 0.62),
         })
     }
+}
+
+/// The theme's own color, as for a name; else the one of the birds.
+fn inked(worn: Hue) -> Ink {
+    ink(theme::hue(worn)).unwrap_or_else(|| pictured(worn))
 }
 
 /// The color of a bird of the tree.
@@ -454,6 +467,33 @@ mod tests {
                             assert_ne!(cells, other, "{plumage:?} {crop:?} {at} {after}");
                         }
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_cap_is_in_the_photo_whatever_the_state() {
+        for plumage in Plumage::ALL {
+            for state in [
+                State::Awake,
+                State::Working,
+                State::Resting,
+                State::Waiting,
+                State::Finished,
+                State::Blocked,
+                State::Published,
+            ] {
+                for (crop, fine) in [
+                    (Crop::Bust, Fineness::Octant),
+                    (Crop::Head, Fineness::Octant),
+                    (Crop::Bust, Fineness::Half),
+                ] {
+                    let bare = shot(state, crop, fine, plumage);
+                    let mut capped = bare;
+                    capped.dress.cap = true;
+                    let what = format!("{plumage:?} {state:?} {crop:?} {fine:?}");
+                    assert_ne!(photo(bare), photo(capped), "{what}");
                 }
             }
         }

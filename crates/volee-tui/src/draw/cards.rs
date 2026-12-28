@@ -113,18 +113,20 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-/// The agents not whole on screen on one side, and how many of them wait for
-/// the person.
+/// The agents not whole on screen on one side, how many of them wait for the
+/// person, and how many would like an opinion.
 #[derive(Clone, Copy, Default)]
 struct Gone {
     agents: usize,
     waits: usize,
+    opinions: usize,
 }
 
 impl Gone {
     fn add(&mut self, app: &App, agent: &UiAgent) {
         self.agents += 1;
         self.waits += usize::from(app.status(agent).waits_for_you());
+        self.opinions += usize::from(app.opinion_of(agent).is_some());
     }
 
     /// What the frame says of it, in the first words that fit in `room`.
@@ -133,15 +135,21 @@ impl Gone {
             0 => String::new(),
             n => format!(" · {}", Status::Waits(n).words()),
         };
-        [" more", ""]
+        let opinions = match self.opinions {
+            0 => String::new(),
+            n => format!(" · ◐ {n}"),
+        };
+        [(" more", &*opinions), ("", &*opinions), ("", "")]
             .iter()
-            .map(|more| format!(" {mark} {}{more}{waits} ", self.agents))
+            .map(|(more, opinions)| format!(" {mark} {}{more}{waits}{opinions} ", self.agents))
             .find(|text| self.agents > 0 && text.width() <= usize::from(room))
     }
 
     fn style(self) -> Style {
         let color = if self.waits > 0 {
             theme::RED
+        } else if self.opinions > 0 {
+            theme::YELLOW
         } else {
             theme::LAVENDER
         };

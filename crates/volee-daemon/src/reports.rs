@@ -849,6 +849,10 @@ pub(crate) fn events(
             }
             _ => {}
         }
+        // The rest is told with what it did: git says it in a moment.
+        if child.unread {
+            continue;
+        }
         // Its process is gone and its turn never ended: it crashed, or
         // someone ended it.
         if let Some((seq, last)) = facts.and_then(|stop| stop.open)
@@ -1022,7 +1026,7 @@ pub(crate) fn events(
             };
             let all_rest = workers
                 .iter()
-                .all(|w| !busy(w.state.as_ref()) && !reminded(w));
+                .all(|w| !busy(w.state.as_ref()) && !reminded(w) && !w.unread);
             let latest = workers.iter().map(|w| ended(w)).max().unwrap_or_default();
             if all_rest && mine > latest {
                 let said: Vec<String> = workers
@@ -1955,8 +1959,8 @@ fn delisted(
     last: impl Fn(&str) -> Option<(String, i64)>,
     now: i64,
 ) -> Vec<UiAgent> {
-    // A listing that failed proves nothing.
-    if snapshot.updated_at.is_none() || snapshot.error.is_some() {
+    // A listing that failed proves nothing, and what one did is read with git.
+    if snapshot.updated_at.is_none() || snapshot.error.is_some() || snapshot.unread {
         return Vec::new();
     }
     let shown = |id: &str| snapshot.agents.iter().any(|a| a.session_id == id);
@@ -2478,11 +2482,12 @@ fn subject_of(
         let up = lead_of(snapshot, parent).is_some();
         once_stopped(seen, left.as_ref(), said.moved, up)
     };
-    let view = agents.peek();
-    if let Some(card) = view
-        .as_ref()
-        .and_then(|v| v.agents.iter().find(|c| c.session_id == parent))
-    {
+    let now = agents.known();
+    if let Some((card, unread)) = now.as_ref().and_then(|now| {
+        let mut cards = now.view.agents.iter();
+        let card = cards.find(|card| card.session_id == parent)?;
+        Some((card, now.unread.contains(parent)))
+    }) {
         let state = if busy(Some(&card.state)) {
             Parent::Busy
         } else if card.state == AgentState::Lost {
@@ -2490,10 +2495,11 @@ fn subject_of(
         } else if card.alive && card.pid.is_some() {
             Parent::Rests
         } else if !card.alive
-            && snapshot
-                .agents
-                .iter()
-                .any(|a| a.session_id == parent && a.alive)
+            && (unread
+                || snapshot
+                    .agents
+                    .iter()
+                    .any(|a| a.session_id == parent && a.alive))
         {
             // It ended a moment ago, and what that means is not read yet.
             Parent::Busy

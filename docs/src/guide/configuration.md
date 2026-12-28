@@ -412,6 +412,6 @@ three seconds is stopped, and volee says so.
 
 `background` is `"terminal"` (keep your terminal's) or `"theme"` (paint the
 theme's own). `birds` keeps the feathers and the pixels of [the birds](birds.md):
-`{ "feathers": "swallow", "pixels": "auto" }`. `birds_after` is the wait chosen with
+`{ "feathers": "swallow", "pixels": "auto" }`. The feathers are the setting `birds.feathers`. `birds_after` is the wait chosen with
 `space u b`: minutes, or `"never"`. volee writes this file and keeps
 what else it holds.

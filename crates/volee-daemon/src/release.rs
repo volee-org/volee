@@ -227,7 +227,23 @@ pub(crate) async fn release(
     peer: Option<u32>,
     params: ReleaseParams,
 ) -> Result<Release, DaemonError> {
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    // Judged on the states of now until its session is ended. After, only on what
+    // git says of its worktree right there: refused for a slow reading, it would
+    // stay half released.
+    let (caller, snapshot) = match params.step {
+        ReleaseStep::Check | ReleaseStep::Ends => {
+            match crate::acts::caller_now(shared, peer, params.by.clone()).await {
+                Ok(now) => now,
+                Err(why) => {
+                    return Ok(Release {
+                        message: format!("it is not released, nothing was ended: {why}"),
+                        ..Release::default()
+                    });
+                }
+            }
+        }
+        _ => crate::acts::caller_of(shared, peer, params.by.clone()).await,
+    };
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;

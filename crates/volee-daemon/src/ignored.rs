@@ -52,18 +52,21 @@ impl Ignored {
             .clone()
     }
 
+    /// The ignored projects as they are now, for one reading: take another one
+    /// for the next, since a link or a folder may have moved by then.
+    pub(crate) fn view(&self) -> View {
+        self.seen_with::<fn(&Path) -> PathBuf>(canonical)
+    }
+
+    /// The lock is let go before anything is resolved: every hook takes it, and
+    /// a disk may be slow.
+    fn seen_with<R: Fn(&Path) -> PathBuf>(&self, resolve: R) -> View<R> {
+        View::new(&self.list(), resolve)
+    }
+
     /// Whether the directory is in an ignored project.
     pub(crate) fn covers(&self, directory: &Path) -> bool {
-        let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-        if entries.is_empty() {
-            return false;
-        }
-        let project = project_of(directory);
-        let directory = canonical(directory);
-        entries.iter().any(|entry| {
-            let ignored = canonical(&entry.path);
-            ignored == project || directory.starts_with(&ignored)
-        })
+        self.view().covers(directory)
     }
 
     /// Ignores the project of `directory`; the project's path is returned.
@@ -119,6 +122,39 @@ impl Ignored {
     }
 }
 
+/// The ignored projects, resolved once: what asks for many directories in one
+/// reading asks it, not the list.
+#[derive(Clone)]
+pub(crate) struct View<R = fn(&Path) -> PathBuf> {
+    projects: Vec<PathBuf>,
+    resolve: R,
+}
+
+impl<R: Fn(&Path) -> PathBuf> View<R> {
+    pub(crate) fn new(ignored: &[IgnoredProject], resolve: R) -> Self {
+        Self {
+            projects: ignored.iter().map(|entry| resolve(&entry.path)).collect(),
+            resolve,
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.projects.is_empty()
+    }
+
+    /// Whether the directory is in an ignored project.
+    pub(crate) fn covers(&self, directory: &Path) -> bool {
+        if self.is_empty() {
+            return false;
+        }
+        let directory = (self.resolve)(directory);
+        let project = project_at(&directory, &self.resolve);
+        self.projects
+            .iter()
+            .any(|ignored| *ignored == project || directory.starts_with(ignored))
+    }
+}
+
 fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
@@ -127,11 +163,15 @@ fn canonical(path: &Path) -> PathBuf {
 /// entries, with no process. A directory outside any repository is its own
 /// project.
 pub(crate) fn project_of(directory: &Path) -> PathBuf {
-    let directory = canonical(directory);
-    let Some(top) = crate::agents_view::git_root(&directory) else {
-        return directory;
+    project_at(&canonical(directory), canonical)
+}
+
+/// The same, of a directory already resolved.
+fn project_at(directory: &Path, resolve: impl Fn(&Path) -> PathBuf) -> PathBuf {
+    let Some(top) = crate::agents_view::git_root(directory) else {
+        return directory.to_path_buf();
     };
-    match crate::agents_view::git_dirs(&top).map(|(_, common)| canonical(&common)) {
+    match crate::agents_view::git_dirs(&top).map(|(_, common)| resolve(&common)) {
         Some(common) if common.file_name().is_some_and(|name| name == ".git") => {
             common.parent().map_or(top, Path::to_path_buf)
         }
@@ -184,6 +224,80 @@ mod tests {
         assert!(ignored.restore(&main).unwrap());
         assert!(!ignored.covers(&linked));
         assert!(!ignored.restore(&main).unwrap());
+    }
+
+    #[test]
+    fn a_reading_sees_what_moved_since_the_one_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let [first, second] = ["first", "second"].map(|name| {
+            let project = dir.path().join(name);
+            repository(&project);
+            project
+        });
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&first, &link).unwrap();
+
+        // The directory asked for goes through a link that moves.
+        let ignored = Ignored::in_memory();
+        ignored.ignore(&first, None).unwrap();
+        assert!(ignored.view().covers(&link));
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&second, &link).unwrap();
+        assert!(!ignored.view().covers(&link));
+
+        // The ignored project itself becomes a link to another place.
+        std::fs::remove_dir_all(&first).unwrap();
+        std::os::unix::fs::symlink(&second, &first).unwrap();
+        assert!(ignored.view().covers(&second));
+
+        // Taken back, then ignored again.
+        assert!(ignored.restore(&first).unwrap());
+        assert!(!ignored.view().covers(&second));
+        ignored.ignore(&second, None).unwrap();
+        assert!(ignored.view().covers(&second.join("src")));
+    }
+
+    #[test]
+    fn nothing_is_resolved_while_the_list_is_held() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("api");
+        repository(&project);
+        let ignored = Ignored::in_memory();
+        ignored.ignore(&project, None).unwrap();
+        let resolved = std::cell::Cell::new(0);
+        let resolve = |path: &Path| {
+            assert!(ignored.entries.try_lock().is_ok(), "held for {path:?}");
+            resolved.set(resolved.get() + 1);
+            canonical(path)
+        };
+        assert!(ignored.seen_with(resolve).covers(&project));
+        assert!(resolved.get() > 1);
+    }
+
+    #[test]
+    fn a_view_resolves_the_projects_once_and_an_empty_one_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let count = std::cell::Cell::new(0);
+        let resolve = |path: &Path| {
+            count.set(count.get() + 1);
+            canonical(path)
+        };
+        let none = View::new(&[], resolve);
+        assert!(!none.covers(dir.path()));
+        assert_eq!(count.get(), 0);
+
+        let entries: Vec<_> = (0..19)
+            .map(|n| IgnoredProject {
+                path: dir.path().join(format!("p{n}")),
+                reason: None,
+            })
+            .collect();
+        let view = View::new(&entries, resolve);
+        assert_eq!(count.get(), 19);
+        for _ in 0..100 {
+            assert!(!view.covers(&dir.path().join("elsewhere")));
+        }
+        assert_eq!(count.get(), 19 + 100, "outside a repository: itself only");
     }
 
     #[test]

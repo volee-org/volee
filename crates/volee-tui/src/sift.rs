@@ -162,6 +162,14 @@ impl App {
         opinions.find(|card| card.session_id.as_deref() == session)
     }
 
+    /// Whether the agent or one under it would like an opinion: a row stands
+    /// for those it holds, as it does for one that waits.
+    pub(crate) fn seeks_opinion(&self, agent: &UiAgent) -> bool {
+        let asks = |a: &UiAgent| self.opinion_of(a).is_some();
+        !self.opinions.is_empty()
+            && (asks(agent) || self.under(&agent.session_id).into_iter().any(asks))
+    }
+
     /// The mission an agent is of, or is, by the name it was opened with: a filter
     /// goes on when the mission is given another one.
     fn mission_kept(&self, agent: &UiAgent) -> Option<String> {

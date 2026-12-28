@@ -8,9 +8,11 @@
 mod born;
 mod plumage;
 pub(crate) mod programs;
+mod real;
 mod records;
 mod registry;
 pub(crate) mod roles;
+mod shown;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -22,7 +24,7 @@ use tokio::sync::{Notify, watch};
 use volee_core::state::AgentState;
 use volee_proto::act::Acted;
 use volee_proto::again::Start;
-use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
+use volee_proto::methods::{AgentCard, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
@@ -33,7 +35,7 @@ use volee_proto::ui::{
 use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
-use crate::agents_view::Agents;
+use crate::agents_view::{Agents, Now};
 use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
@@ -154,6 +156,9 @@ impl Drop for OpenGuard {
 /// What the connections read.
 pub(crate) struct Ui {
     latest: watch::Receiver<Option<Arc<Snapshot>>>,
+    /// The reading of git the last snapshot was built from.
+    built: watch::Receiver<u64>,
+    agents: Arc<Agents>,
     sources: Arc<Sources>,
     /// Grows when a launch record changes.
     launched: watch::Sender<u64>,
@@ -200,6 +205,8 @@ struct Sources {
     /// The deliveries the journal had when it was last read, and the id of its
     /// last entry then.
     delivered: Mutex<(i64, Vec<volee_store::Delivery>)>,
+    /// Where the folders reached through a link really are.
+    real: real::Folders,
 }
 
 #[derive(Clone)]
@@ -228,6 +235,8 @@ impl Ui {
     pub(crate) fn late(snapshot: Snapshot, files: UiFiles, store: Store) -> Self {
         Self {
             latest: watch::channel(Some(Arc::new(snapshot))).1,
+            built: watch::channel(0).1,
+            agents: Arc::new(Agents::none()),
             sources: Arc::new(Sources {
                 files,
                 store: Some(Mutex::new(store)),
@@ -240,6 +249,7 @@ impl Ui {
                 life: crate::again::Lifetime::default(),
                 followed: Mutex::default(),
                 delivered: Mutex::default(),
+                real: real::Folders::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -252,7 +262,10 @@ impl Ui {
         LaunchStore(Arc::clone(&self.sources))
     }
 
-    /// The newest snapshot.
+    /// The newest snapshot: what the screen shows. Its states are of the newest
+    /// listing and its numbers of the last reading of git. An act judged on those
+    /// waits for [`Self::caught_up`] first, and what acts by itself looks at
+    /// [`UiAgent::unread`].
     pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
         self.latest.borrow().clone()
     }
@@ -272,6 +285,26 @@ impl Ui {
         self.sources
             .mark_names(&mut Arc::make_mut(&mut snapshot).missions);
         Some(snapshot)
+    }
+
+    /// Waits until git was read for every state listed before the call, and the
+    /// snapshot says so: the person acts on what they see, so an act is not refused
+    /// for a state that is over, nor made on an agent that went back to work.
+    ///
+    /// # Errors
+    ///
+    /// git did not answer in time, or the sessions cannot be listed: nothing is
+    /// judged on what may be over.
+    pub(crate) async fn caught_up(&self) -> Result<(), DaemonError> {
+        self.agents.settled().await?;
+        let reading = self.agents.reading();
+        let mut built = self.built.clone();
+        let built = built.wait_for(|last| *last >= reading);
+        match tokio::time::timeout(self.agents.patience(), built).await {
+            Ok(Ok(_)) => Ok(()),
+            // The other end goes only when the daemon stops.
+            _ => Err(self.agents.no_answer()),
+        }
     }
 
     /// The snapshots, as they are published.
@@ -320,7 +353,9 @@ pub(crate) fn start(
             life.beat(&dir);
         });
     }
+    let (launched, seen_launches) = watch::channel(0);
     let sources = Arc::new(Sources {
+        real: real::Folders::waking(launched.clone()),
         life,
         files,
         store,
@@ -334,15 +369,15 @@ pub(crate) fn start(
         delivered: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
-    let (launched, seen_launches) = watch::channel(0);
+    let (built, last_built) = watch::channel(0);
     let opened = Arc::new(Notify::new());
     let open = Open::default();
     let task = tokio::spawn(feed(
         Arc::clone(shared),
-        agents,
+        Arc::clone(&agents),
         decisions,
         Arc::clone(&sources),
-        sender,
+        (sender, built),
         seen_launches,
         described,
         notifier,
@@ -354,6 +389,8 @@ pub(crate) fn start(
     Some((
         Arc::new(Ui {
             latest,
+            built: last_built,
+            agents,
             sources,
             launched,
             opened,
@@ -375,24 +412,17 @@ async fn changed(receiver: &mut Option<watch::Receiver<u64>>) {
     }
 }
 
-// Each argument is one thing that wakes the loop or feeds the snapshot.
-/// The last reading of the agents. Before the first one is over, the listing
-/// is published before git is read, and that is worth showing: the second
-/// value says whether git was read.
-async fn current(
-    agents: &Agents,
-    readings: &mut Option<watch::Receiver<u64>>,
-) -> (AgentsView, bool) {
-    if let Some(view) = agents.peek_read() {
-        return view;
-    }
-    tokio::select! {
-        () = changed(readings) => {}
-        _ = agents.latest() => {}
-    }
-    match agents.peek_read() {
-        Some(view) => view,
-        None => (agents.latest().await, false),
+/// What is known of the agents. Before the first reading is over, the listing is
+/// published before git is read, and that is worth showing.
+async fn current(agents: &Arc<Agents>, readings: &mut Option<watch::Receiver<u64>>) -> Now {
+    loop {
+        if let Some(now) = agents.now().await {
+            return now;
+        }
+        tokio::select! {
+            () = changed(readings) => {}
+            _ = agents.latest() => {}
+        }
     }
 }
 
@@ -402,7 +432,7 @@ async fn feed(
     agents: Arc<Agents>,
     decisions: Option<Arc<Decisions>>,
     sources: Arc<Sources>,
-    sender: watch::Sender<Option<Arc<Snapshot>>>,
+    (sender, built_from): (watch::Sender<Option<Arc<Snapshot>>>, watch::Sender<u64>),
     records: watch::Receiver<u64>,
     described: Option<watch::Receiver<u64>>,
     notifier: Option<Notifier>,
@@ -413,6 +443,7 @@ async fn feed(
 ) {
     let mut readings = Some(agents.subscribe());
     let mut hooks = Some(agents.subscribe_hooks());
+    let mut states = Some(agents.subscribe_states());
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
     let preparations = shared.preparations.get().cloned();
     let mut preparing = preparations.as_ref().map(|all| all.subscribe());
@@ -433,6 +464,7 @@ async fn feed(
         for receiver in [
             &mut readings,
             &mut hooks,
+            &mut states,
             &mut held,
             &mut launched,
             &mut preparing,
@@ -445,15 +477,18 @@ async fn feed(
             receiver.borrow_and_update();
         }
         let settings_read = shared.live.stamps();
-        let (view, whole) = current(&agents, &mut readings).await;
-        let failed = view.agents.iter().filter(|card| card.git_error.is_some());
+        let now = current(&agents, &mut readings).await;
+        let failed = now.view.agents.iter();
+        let failed = failed.filter(|card| card.git_error.is_some());
+        let failed = failed.map(|card| &card.session_id);
         let git = GitRead {
-            whole,
-            failed: failed.map(|card| card.session_id.clone()).collect(),
+            whole: now.whole,
+            failed: failed.chain(&now.unread).cloned().collect(),
         };
+        let reading = now.reading;
         // A question it held is one whose hold ended by now.
         if let Some(decisions) = &decisions {
-            decisions.let_go(|card| crate::waits::left_behind(card, &view));
+            decisions.let_go(|card| crate::waits::left_behind(card, &now.view));
         }
         let mut cards = decisions
             .as_ref()
@@ -470,9 +505,10 @@ async fn feed(
         let all = preparations.clone();
         let settings = Arc::clone(&shared);
         let built = tokio::task::spawn_blocking(move || {
-            let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
+            let mut built = reader.snapshot(&now, cards, settled, watched, all.as_deref());
             built.opinions = opinions;
-            let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
+            let roots = now.view.agents.iter();
+            let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
             let settled = settings.live.read_now();
             built.unreadable = settled.trouble();
@@ -484,30 +520,13 @@ async fn feed(
         match built {
             Ok((mut snapshot, settings)) => {
                 snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
-                // The time of the reading moves at every poll and is not a
-                // change.
-                let same = |a: &Snapshot, b: &Snapshot| {
-                    a.agents == b.agents
-                        && a.decisions == b.decisions
-                        && a.lapsed == b.lapsed
-                        && a.opinions == b.opinions
-                        && a.error == b.error
-                        && a.missions == b.missions
-                        && a.settled == b.settled
-                        && a.again == b.again
-                        && a.rested == b.rested
-                        && a.lead_answers == b.lead_answers
-                        && a.settings == b.settings
-                        && a.lead_first == b.lead_first
-                        && a.disk_low == b.disk_low
-                        && a.unreadable == b.unreadable
-                };
-                if revision == 0 || !same(&snapshot, &published) {
+                if revision == 0 || !shown::same(&snapshot, &published) {
                     revision += 1;
                     snapshot.revision = revision;
                     published = snapshot.clone();
                     sender.send_replace(Some(Arc::new(snapshot)));
                 }
+                built_from.send_replace(reading);
                 // Both remember what they already said, and a question its
                 // lead has first (ADR 0031) becomes new to them when it is due.
                 let (calls, next) = crate::delegation::calls_the_person(
@@ -538,6 +557,7 @@ async fn feed(
         tokio::select! {
             () = changed(&mut readings) => {}
             () = changed(&mut hooks) => {}
+            () = changed(&mut states) => {}
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
             () = changed(&mut preparing) => {}
@@ -603,8 +623,10 @@ pub(crate) async fn subscribe(
         return;
     };
     send(&outgoing, &response(request.id, answer(&first)));
+    let mut last = first;
     while latest.changed().await.is_ok() {
-        let Some(snapshot) = latest.borrow_and_update().clone() else {
+        let next = latest.borrow_and_update().clone();
+        let Some(snapshot) = next.filter(|next| !shown::looks_the_same(next, &last)) else {
             continue;
         };
         let notification = Notification {
@@ -615,6 +637,7 @@ pub(crate) async fn subscribe(
         if !send(&outgoing, &notification) {
             return;
         }
+        last = snapshot;
     }
 }
 
@@ -641,12 +664,7 @@ pub(crate) async fn panes(
             AgentPanes::NAME
         )));
     };
-    let view = agents.latest().await;
-    let agent = view
-        .agents
-        .iter()
-        .find(|agent| agent.session_id == params.session_id)
-        .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))?;
+    let agent = crate::acts::one_shown(agents, &params.session_id).await?;
     let (pid, cwd, background) = (agent.pid, agent.cwd.clone(), agent.background);
     let handle = agent.handle.clone();
     let sources = Arc::clone(&ui.sources);
@@ -1514,6 +1532,18 @@ fn nobody_left(
     }
 }
 
+/// How long the daemon takes at most to say whether a mission may end.
+const ENDING_SAID: Duration = Duration::from_secs(8);
+
+/// Whether nothing in `now` holds the mission open. What the person agreed to is said
+/// already. The error is the refusal.
+fn still_ends(now: &Snapshot, mission: &str) -> Result<(), String> {
+    match volee_proto::mission::refusal(now, mission, true) {
+        Some(lines) => Err(lines.join("\n")),
+        None => Ok(()),
+    }
+}
+
 /// `records.ending`: what is ended on purpose is not started again for a
 /// report. Only the person says so, or a lead of what is under it: it holds
 /// the reports of a mission, and marks a session as ended by the person.
@@ -1534,20 +1564,28 @@ pub(crate) async fn ending(
         .unwrap_or_default();
     // Before the first agent is stopped: once it is, it is late to refuse.
     if let Some(mission) = params.mission.as_ref().filter(|_| params.ends) {
-        may_drop(
-            shared,
-            &snapshot,
-            mission,
-            Known {
-                undone: params.undone.clone(),
-                knows: params
-                    .leaves
-                    .clone()
-                    .map(|leaves| [leaves, params.sessions.clone()].concat()),
-                stopped: false,
-            },
-        )
-        .await?;
+        let known = Known {
+            undone: params.undone.clone(),
+            knows: params
+                .leaves
+                .clone()
+                .map(|leaves| [leaves, params.sessions.clone()].concat()),
+            stopped: false,
+        };
+        // Said before anybody gives up waiting: an earlier interface takes silence for
+        // a yes, and a yes said to nobody would hold the mission as closing.
+        let patience = shared.agents.as_ref().map(|agents| agents.patience());
+        let within = ENDING_SAID.min(patience.unwrap_or(ENDING_SAID));
+        let judged = may_drop(shared, &snapshot, mission, known);
+        tokio::time::timeout(within, judged).await.map_err(|_| {
+            DaemonError::Unavailable(format!(
+                "Claude Code did not say in {} seconds which sessions run, try again",
+                within.as_secs().max(1)
+            ))
+        })??;
+        // Looked at last: one may have gone back to work since the person was asked.
+        let now = shared.ui.get().and_then(|ui| ui.with_roles());
+        still_ends(&now.unwrap_or_default(), mission).map_err(DaemonError::InvalidParams)?;
     }
     let by = crate::reports::Ender {
         client: match peer {
@@ -1837,8 +1875,8 @@ impl Sources {
     }
 
     /// Gives their work to the agents that go on in another session, as far as
-    /// the listing `view` proves it, and to those a write came too late for.
-    fn follow(&self, view: &AgentsView) {
+    /// the newest listing proves it, and to those a write came too late for.
+    fn follow(&self, now: &Now) {
         let Some(roles_file) = self.files.roles_file.as_deref() else {
             return;
         };
@@ -1852,13 +1890,13 @@ impl Sources {
             crate::follow::carry(&store, dir).map_err(warn).ok();
         }
         // What was listed before may be over.
-        let (Some(at), None) = (view.updated_at, &view.error) else {
+        let (Some(at), None) = (now.view.updated_at, &now.view.error) else {
             return;
         };
-        let listed: Vec<_> = view
-            .agents
-            .iter()
-            .filter(|card| card.alive)
+        let cards = now.view.agents.iter();
+        // One that ended keeps its card for a while, and proves nothing by it.
+        let listed: Vec<_> = cards
+            .filter(|card| card.alive && now.living.contains(&card.session_id))
             .filter_map(|card| {
                 Some(crate::follow::proof::Listed {
                     session: card.session_id.clone(),
@@ -1931,23 +1969,28 @@ impl Sources {
     #[allow(clippy::too_many_lines)] // Each fact is added in turn.
     fn snapshot(
         &self,
-        view: &AgentsView,
+        now: &Now,
         decisions: Vec<DecisionCard>,
         settled: Vec<volee_proto::ui::Settled>,
         watched: bool,
         preparations: Option<&Preparations>,
     ) -> Snapshot {
-        self.follow(view);
+        self.follow(now);
+        let view = &now.view;
         let store = self.store();
         let ways = store.as_deref().map(crate::follow::Ways::read);
         drop(store);
         // Claude Code may list the session before for a while: it is one agent.
         let past = |card: &&AgentCard| {
             let left = |ways: &crate::follow::Ways| ways.left(&card.session_id);
-            !card.alive && ways.as_ref().is_some_and(left)
+            let lives = card.alive && now.living.contains(&card.session_id);
+            !lives && ways.as_ref().is_some_and(left)
         };
         let cards = view.agents.iter().filter(|card| !past(card));
         let mut agents: Vec<UiAgent> = cards.map(|card| self.agent(card)).collect();
+        for agent in &mut agents {
+            agent.unread = now.unread.contains(&agent.session_id);
+        }
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
             && let Ok(value) = serde_json::from_str::<Value>(&text)
@@ -1971,8 +2014,12 @@ impl Sources {
         let launches = self.launches_of(&agents, &linked, &started);
         // Who stays once its session ended: the links of the person count too.
         let known = roles::over(&linked, &launches);
-        let ended = self.ended(&known, &agents);
-        agents.extend(ended);
+        // One that ended while no daemon ran has its numbers with the first reading.
+        let ended = self.ended(&known, &agents).into_iter();
+        agents.extend(ended.map(|agent| UiAgent {
+            unread: !now.whole || now.unread.contains(&agent.session_id),
+            ..agent
+        }));
         let said = |session: &str| linked.roles.iter().any(|r| r.session_id == session);
         let mut decisions = decisions;
         if let Some(all) = preparations {
@@ -1991,6 +2038,11 @@ impl Sources {
             let (folder, sure) = self.place_of(&launches, agent);
             agent.worked_in = (folder != agent.cwd).then_some(folder);
             agent.place_guessed = !sure;
+        }
+        let folders: Vec<PathBuf> = agents.iter().map(|a| a.folder().to_owned()).collect();
+        let links = self.real.of(&folders);
+        for (agent, folder) in agents.iter_mut().zip(&folders) {
+            agent.real_folder = links.get(folder).cloned();
         }
         records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
@@ -2075,6 +2127,7 @@ impl Sources {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
             agent.last_said = digest.last_said();
         }
+        shown::unfinish(&mut agents);
         self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,
@@ -2123,6 +2176,7 @@ impl Sources {
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),
+            unread: !now.whole,
             agents,
             decisions,
             missions,
@@ -2318,8 +2372,19 @@ impl Sources {
                 continue;
             };
             let repo = record.cwd.to_string_lossy();
+            // One started again under its name delivers for itself from then on.
+            let next = launches
+                .iter()
+                .filter(|r| r.name == record.name && r.cwd == record.cwd)
+                .filter_map(|r| r.seat.as_ref())
+                .filter(|s| s.branch == seat.branch && s.given_at > seat.given_at)
+                .map(|s| s.given_at)
+                .min();
             let its = told.iter().filter(|told| {
-                told.at >= seat.given_at && told.repo == repo && told.branch == seat.branch
+                told.at >= seat.given_at
+                    && next.is_none_or(|next| told.at < next)
+                    && told.repo == repo
+                    && told.branch == seat.branch
             });
             let commits = its.filter_map(|told| {
                 crate::trees::commits_said(&told.message, &record.name, &seat.branch)
@@ -2655,6 +2720,7 @@ mod close_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use volee_proto::methods::AgentsView;
 
     /// The launches were read, then a launch came and its preparation began.
     #[test]
@@ -2738,6 +2804,21 @@ mod tests {
             assert_eq!(agents[0].delivered, Some(4));
             assert_eq!(ui.sources.delivered.lock().unwrap().1.len(), 3);
         }
+        // Released, and another one started under its name: each has its own.
+        let mut launches = launches.to_vec();
+        let mut again = launches[0].clone();
+        again.id = "own-again".to_owned();
+        again.seat.as_mut().unwrap().given_at = 20;
+        launches.push(again);
+        agents[1].launch = Some("own-again".to_owned());
+        told(
+            &ui,
+            21,
+            "own: Delivered into mission/cart: 2 commits, 1 file",
+        );
+        ui.sources.count_deliveries(&launches, &mut agents);
+        assert_eq!(agents[0].delivered, Some(4), "not what came after it");
+        assert_eq!(agents[1].delivered, Some(2));
     }
 
     #[test]
@@ -2842,7 +2923,13 @@ mod tests {
             };
             let all = Preparations::holding(&dir.path().join("db"), one);
             let sources = &ui.sources;
-            let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+            let now = sources.snapshot(
+                &view("mine").into(),
+                Vec::new(),
+                Vec::new(),
+                false,
+                Some(&all),
+            );
             let of = |id: &str| now.agents.iter().find(|a| a.session_id == id).unwrap();
             let card = of("launch:till");
             let role = |a: &UiAgent| (a.place, a.mission.clone(), a.parent.clone());
@@ -2877,7 +2964,13 @@ mod tests {
         let all = Preparations::holding(&dir.path().join("db"), one);
         // The start of its id is written, and Claude Code does not list it yet.
         let sources = &ui.sources;
-        let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+        let now = sources.snapshot(
+            &view("mine").into(),
+            Vec::new(),
+            Vec::new(),
+            false,
+            Some(&all),
+        );
         let mut its = now.agents.iter().filter(|a| a.mission.is_some());
         let its = its.find(|a| a.place == Place::Worker).unwrap();
         assert_eq!((its.session_id.as_str(), its.kept), ("launch:till", true));
@@ -2885,7 +2978,7 @@ mod tests {
         // It runs: the session takes the place of its card, in the same colours.
         let mut runs = view(CAME);
         runs.agents[1].started_at = Some(volee_core::time::Timestamp::from_millis(3));
-        let now = (ui.sources).snapshot(&runs, Vec::new(), Vec::new(), false, Some(&all));
+        let now = (ui.sources).snapshot(&runs.into(), Vec::new(), Vec::new(), false, Some(&all));
         let its: Vec<_> = (now.agents.iter())
             .filter(|a| a.launch.as_deref() == Some("till"))
             .collect();
@@ -2893,6 +2986,29 @@ mod tests {
         assert_eq!(its[0].session_id, CAME);
         assert_eq!(its[0].mission.as_deref(), Some("cart"));
         assert!(worn.iter().all(|w| w.is_some() && *w == its[0].plumage));
+    }
+
+    /// It was at rest when the person was asked, and works when the first agent is to be
+    /// stopped.
+    #[test]
+    fn a_mission_does_not_end_once_one_of_its_agents_works_again() {
+        let of = |state: AgentState| Snapshot {
+            agents: vec![UiAgent {
+                session_id: "w".to_owned(),
+                name: Some("api".to_owned()),
+                place: Place::Worker,
+                mission: Some("cart".to_owned()),
+                alive: true,
+                state: Some(state),
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        assert_eq!(still_ends(&of(AgentState::Idle), "cart"), Ok(()));
+        let why = still_ends(&of(AgentState::Working), "cart").unwrap_err();
+        assert!(why.starts_with(volee_proto::mission::NOT_CLOSED), "{why}");
+        assert!(why.contains("api"), "{why}");
+        assert_eq!(still_ends(&of(AgentState::Working), "docs"), Ok(()));
     }
 
     /// Its agent was stopped for its settings between the two looks: the mission stays,

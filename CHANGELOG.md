@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.29.0] - 2026-12-28
+
+The birds live in a great oak, and find their place again. The trunk is in the middle, each mission is one branch on one side, and it stays there whoever comes or leaves, tomorrow too. What an agent launched is in its nest, and a mission you close leaves a cut on the trunk. The tree moves when something changes, but never makes you wait: the names, the states and the counts are right at once, and any key does its work.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **The database does not change**: 0.28.0 opens it too. From an older version, read "Upgrading" of each version in between as well.
+- **Everybody has a new place among the birds**, the first time you open them. After that they keep it. The keys are the same, and `,` is new there.
+- **volee now remembers the shape of the tree**, beside its other state. An older volee does not read it and does not touch it, so you can go back. Without it, or when it cannot be read, a new tree grows: nothing else is lost.
+
+### Added
+
+- **tui**: See the birds in a great oak, its trunk always in the middle. A mission is one branch, on one side, tied with a ribbon of its color, and a lead sits at the top. In every terminal: with finer pixels where volee knows that it draws them, with half blocks everywhere else
+- **tui**: Find a bird where you left it. A mission keeps its side and its height when agents come and go, and the tree is the same when you open the birds again, after you quit volee or closed its terminal
+- **tui**: Read the names in the tree: that of a mission is beside its ribbon, never on it, and none is under another bird
+- **tui**: Find a mission you give another name at the same place, with its new name at once, in the film too
+- **tui**: See in its nest what an agent launched, its subagents and its commands, red for one that failed. Choose the bird, and a small panel says each one in words, and for how long it has run
+- **tui**: See that a mission was closed: its birds leave in a V, its branch goes back into the trunk and leaves a cut, which gets darker as others close. A new mission may grow from it
+- **tui**: Open the settings of volee over the birds, with `,`
+
+### Changed
+
+- **tui**: Draw the whole tree again only when somebody has no place left, when a mission starts and the birds can be much larger, or when a lead comes or leaves. Before, one bird that came could move all the others
+- **tui**: Follow what changes with a short movement that hides nothing. Any key or a click ends it at once, and still does its own work. With the animations switched off, nothing moves
+- **tui**: Fold a team that has no room left into the nest of its coordinator, each worker in its own color and the one that waits for you in red, with its name, as soon as the team is there. They come out once there is room again
+- **tui**: Keep the red bubble of the agent that waits for you when you choose another bird: what yours does is shown beside it when there is room, and the bottom line says who waits, and why
+- **tui**: Make the feathers chosen with `f` the same choice as `plumage` in the settings: every open volee follows
+
+### Fixed
+
+- **tui**: Say who waits for you, and where, when you press `n` among the birds and there is nothing to open there: a dialog in the terminal of an agent, an agent that failed, a question that its lead has first. It said that nothing waited for you
+- **tui**: Take that answer away as soon as somebody asks: it stayed beside the badge that said the contrary
+- **daemon**: Work less while the birds or Between agents are on screen, when you ignore some projects: their folders were looked up again for every report volee keeps. With the birds on screen, 24 agents, 400 reports and 19 ignored projects, the daemon takes 9 % of a core instead of 33 %
+- **daemon**: Do not say that an agent `was launched, and never came` while its project is still prepared, or waits for your yes, however long that takes. When the preparation failed, or you stopped it, its card says so and asks you what to do. One that really never came is still said
+- **daemon**: When a session may be the agent that was launched for an action, and nothing proves it, say so instead of `never came`, and tell the coordinator not to give the action again: it could be done twice. The person says what that session is, with `L` on it
+
+### Known limits
+
+- Close a terminal while the tree is moving, and that last change is not kept: a mission may have another side when you come back.
+- After a terminal closed without `q`, the film may start earlier than your last visit.
+- With two windows of different sizes, the tree that is kept is the one of the last window where something changed. The heights differ from one to the other, and the sides only when teams would have to fold otherwise.
+- In a window of 80x24, two leads are partly hidden by the birds of their first coordinators, and the panel of the chosen bird may cover a mission that just came. The names of the leads are not hidden.
+- In a conversation, `n` may still say that nothing else waits for you when another agent waits in its own terminal, failed, or has a question that its lead has first. Among the birds and in the views, it is counted.
+- In the film, a closed mission may bear the name of an open one, when the open one had the same name before you gave it another.
+
 ## [0.28.0] - 2026-12-28
 
 What you had to write in a file or start again, you now change while everything runs. `,` opens the settings of volee, and those of one agent: its model, its effort, its permission mode and whether its lead answers for you, without losing its conversation. A mission takes a better name once you know what it is. And when you do not say how to share the work, your agents do several parts at the same time.
@@ -1262,6 +1308,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.29.0]: https://github.com/volee-org/volee/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/volee-org/volee/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/volee-org/volee/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/volee-org/volee/compare/v0.25.0...v0.26.0
