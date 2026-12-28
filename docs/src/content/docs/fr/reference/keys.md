@@ -179,7 +179,7 @@ Si vous avez plusieurs éditeurs, une fenêtre les liste : choisissez avec `1` �
 
 ## Les changements
 
-`d` vous laisse choisir l'outil qui montre les changements. Une fois la vue de volee ouverte, seul `q` la ferme.
+`d` vous laisse choisir l'outil qui montre les changements.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
@@ -187,7 +187,7 @@ Si vous avez plusieurs éditeurs, une fenêtre les liste : choisissez avec `1` �
 | `↵` | Ouvre l'outil choisi |
 | `esc`, `q` ou `d` | Ferme la fenêtre |
 
-Les touches sont ensuite celles de l'outil choisi, et `q` le quitte. S'il ne répond pas, tapez `ctrl+q` deux fois pour
+Les touches sont ensuite celles de l'outil choisi : `q` le quitte, pas `esc`. S'il ne répond pas, tapez `ctrl+q` deux fois pour
 l'arrêter.
 
 ## Les actions d'une mission

@@ -163,7 +163,7 @@ When the agent has committed and finished its turn, the top line says `1 to read
 - The summary, how risky the change looks, the files.
 - **What was left open**, if there is something: a step not done, tests that failed. *no test run seen*, beside
   the files, means that volee saw nobody run the tests.
-- `d` shows the changes, and `q` closes them: no other key leaves them. If you have lazygit, volee first asks
+- `d` shows the changes, and `q` closes them, not `esc`. If you have lazygit, volee first asks
   what to open them with, and `↵` takes its own view. `f` asks for a fix, in your own words.
 
 **Is it only on your machine, like the practice one?** When you are happy with the work, `m`, then `y`.

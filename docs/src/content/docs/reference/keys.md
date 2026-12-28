@@ -181,7 +181,7 @@ With several editors, a window lists them: `1` to `9` chooses.
 
 ## Changes
 
-`d` lets you choose what shows them. Once volee's own view is open, only `q` closes it.
+`d` lets you choose what shows them.
 
 | Key | What it does |
 | --- | --- |
@@ -189,7 +189,7 @@ With several editors, a window lists them: `1` to `9` chooses.
 | `↵` | Opens it |
 | `esc`, `q` or `d` | Closes |
 
-The keys are then those of the tool, and `q` leaves it. If it does not answer, `ctrl+q` twice ends it.
+The keys are then those of the tool: `q` leaves it, `esc` does not. If it does not answer, `ctrl+q` twice ends it.
 
 ## Actions of a mission
 

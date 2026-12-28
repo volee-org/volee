@@ -172,7 +172,7 @@ montre son travail sous **TO READ** (à lire). `1`, puis `↵`, l'ouvre. **Vous 
 - Le résumé, le risque estimé, les fichiers.
 - **Ce qui reste à faire**, s'il y a quelque chose : une étape oubliée, des tests en échec. *no test run seen*, à
   côté des fichiers, veut dire que volee n'a vu personne lancer les tests.
-- Avec `d`, les changements. `q` les ferme : aucune autre touche n'en sort. Si vous avez lazygit, volee demande
+- Avec `d`, les changements. `q` les ferme, pas `esc`. Si vous avez lazygit, volee demande
   d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
