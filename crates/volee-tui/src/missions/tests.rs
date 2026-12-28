@@ -483,7 +483,7 @@ fn a_mission_that_wrote_nothing_closes_at_once_and_only_then() {
 #[test]
 fn one_more_action_is_asked_with_who_would_do_it() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "n");
+    press(&mut app, "a");
     app.paste("Rename the two config files");
     look(&mut app, "ask");
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
@@ -506,7 +506,7 @@ fn one_more_action_is_asked_with_who_would_do_it() {
 #[test]
 fn the_number_of_a_version_is_changed_from_its_zoom() {
     let mut app = zoomed("jumps");
-    press(&mut app, "v");
+    press(&mut app, "V");
     key(&mut app, KeyCode::Backspace);
     press(&mut app, "2");
     look(&mut app, "number");

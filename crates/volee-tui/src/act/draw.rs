@@ -14,7 +14,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
-use crate::app::{App, Status, Zone};
+use crate::app::{App, Status};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, split_columns, window, wrap};
 use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
@@ -982,15 +982,7 @@ pub(crate) fn takes_view(app: &App) -> bool {
     matches!(
         app.act.mode,
         Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. } | Mode::Next(_)
-    ) || app.drawer().is_some()
-}
-
-pub(super) fn frame_of(app: &App) -> Frame {
-    if app.zone == Zone::View {
-        Frame::Focused
-    } else {
-        Frame::Plain
-    }
+    )
 }
 
 /// The view area.
@@ -1004,17 +996,39 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let next = next.clone();
             crate::missions::window::draw_next(app, buffer, area, &next);
         }
-        _ if app.drawn(Drawer::Messages) => {
-            let area = crate::messages::for_you::top(app, buffer, area);
+        _ => {}
+    }
+}
+
+/// `drawer`, in its frame over a screen of `area`.
+pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Drawer) {
+    let width = crate::drawer::place(area).width.saturating_sub(6);
+    let keys = match drawer {
+        Drawer::Messages => app.message_keys(width).unwrap_or_default(),
+        // The worktrees say theirs under the list.
+        Drawer::Journal => "↑↓ choose".to_owned(),
+        Drawer::Worktrees => String::new(),
+    };
+    let mut presses = std::mem::take(&mut app.presses);
+    let room = crate::drawer::frame(buffer, area, drawer, &keys, &mut presses);
+    app.presses = presses;
+    match drawer {
+        Drawer::Messages => {
+            // Its tabs, then what was just answered.
+            let under = Rect {
+                y: room.y + 2.min(room.height),
+                height: room.height.saturating_sub(2),
+                ..room
+            };
+            let under = crate::messages::for_you::top(app, buffer, under);
             if app.talk.on {
-                crate::messages::story::draw(app, buffer, area);
+                crate::messages::story::draw(app, buffer, under);
             } else {
-                crate::messages::for_you::draw(app, buffer, area);
+                crate::messages::for_you::draw(app, buffer, under);
             }
         }
-        _ if app.drawn(Drawer::Journal) => journal(app, buffer, area),
-        _ if app.drawn(Drawer::Worktrees) => super::trees::view(app, buffer, area),
-        _ => {}
+        Drawer::Journal => journal(app, buffer, room),
+        Drawer::Worktrees => super::trees::view(app, buffer, room),
     }
 }
 
@@ -1244,8 +1258,7 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
     }
 }
 
-fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(buffer, area, "JOURNAL", frame_of(app));
+fn journal(app: &App, buffer: &mut Buffer, inside: Rect) {
     if inside.height < 5 {
         return;
     }
@@ -1328,7 +1341,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
         Mode::Next(_) => ("RESULT", theme::GREEN.into(), "esc later   ? help"),
         Mode::Ask(_) => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
-        Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
+        Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),

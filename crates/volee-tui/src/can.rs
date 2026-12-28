@@ -449,12 +449,21 @@ impl App {
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
         // An open request has its own keys, whatever the view under it.
         let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
+        let answers = matches!(what, Do::Allow | Do::AllowAlways | Do::Deny | Do::Terminal);
+        if answers && !request && !self.on_the_inbox() {
+            // Nobody answers what they have not read whole (ADR 0071).
+            return no(if self.request().is_some() {
+                "Nothing is answered from here: M opens the request, to read it first."
+            } else {
+                "Nothing here waits for an answer."
+            });
+        }
         if self.talking() && !request && what.needs_the_agent_in_front() {
             return no("These messages are only read here: ← goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {
             return no(format!(
-                "Not from the list of {}: 1 Tree, or tab, goes back to the agents.",
+                "Not from the list of {}: esc goes back to the agents.",
                 self.named()
             ));
         }
@@ -748,7 +757,7 @@ mod tests {
     #[test]
     fn the_lists_say_that_a_letter_of_an_agent_is_not_theirs() {
         let mut app = app("docs-api");
-        press(&mut app, "4");
+        press(&mut app, "J");
         assert!(!screen(&mut app).contains("d diff"));
         assert_eq!(press(&mut app, "d"), None);
         assert!(
@@ -829,11 +838,11 @@ mod tests {
             .map(|agent| agent.session_id.clone())
             .collect();
         for session in &sessions {
-            for view in "12345".chars() {
+            for view in ["", "v", "M", "J", "W"] {
                 for lost in [false, true] {
                     let mut app = app(session);
                     app.show_hidden = true;
-                    press(&mut app, &view.to_string());
+                    press(&mut app, view);
                     app.selected = Some(session.clone());
                     if lost {
                         app.lost();

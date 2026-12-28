@@ -14,7 +14,7 @@ use super::draw::{Line, blank, framed, honest, text_width, wrapped};
 use super::{Call, Effect, Mode};
 use crate::app::App;
 use crate::can::Do;
-use crate::draw::{boxed, put};
+use crate::draw::put;
 use crate::theme::{self, bold, fg};
 
 /// The worktrees of one mission, or those that share a reason to be there.
@@ -404,7 +404,19 @@ pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
     // What is said of a row that is still read is not all, or is old.
     let list = &app.act.worktrees;
     let title = title(app) + &super::builds::free(app);
-    let inside = boxed(buffer, area, &title, super::draw::frame_of(app));
+    put(
+        buffer,
+        area.x,
+        area.y,
+        area.width,
+        &title,
+        bold(theme::MAUVE),
+    );
+    let inside = Rect {
+        y: area.y + 1.min(area.height),
+        height: area.height.saturating_sub(1),
+        ..area
+    };
     if inside.height < 5 {
         return;
     }

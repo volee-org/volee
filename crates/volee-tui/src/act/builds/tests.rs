@@ -25,7 +25,7 @@ fn weight(name: &str, builds: &[(&str, u64)]) -> TreeWeight {
 /// Three worktrees: `busy` has an agent, `rust` and `web` have none.
 fn weighed() -> App {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     let mut busy = worktree_row("busy");
     busy.agents = vec!["billing".to_owned()];
     let rows = vec![busy, worktree_row("rust"), worktree_row("web")];
@@ -171,7 +171,7 @@ fn a_disk_nearly_full_is_said_on_every_view() {
     let mut app = app();
     app.snapshot.disk_low = Some(12);
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        for view in ["1", "2", "3", "4", "5"] {
+        for view in ["", "v", "M", "J", "W"] {
             keys(&mut app, view);
             let shown = screen(&mut app, width, height);
             assert!(shown.contains("only 12 GB free"), "{view} {width}\n{shown}");
@@ -186,7 +186,7 @@ fn a_sound_setting_that_cannot_be_read_is_said_on_every_view() {
     let words = "sound.json: \"quiet_hours\" unreadable, no sound";
     app.snapshot.unreadable = Some(words.to_owned());
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        for view in ["1", "2", "3", "4", "5"] {
+        for view in ["", "v", "M", "J", "W"] {
             keys(&mut app, view);
             let shown = screen(&mut app, width, height);
             assert!(shown.contains(words), "{view} {width}\n{shown}");

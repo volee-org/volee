@@ -50,8 +50,9 @@ enum Surface {
     /// The rail over a narrow screen, and the session it selects.
     Rail(Option<String>),
     Window(Window),
-    /// The views: the session selected, and the row under the cursor.
-    Views(Option<String>, Option<String>),
+    /// The tree, the list or the drawer over them: the session selected, and the
+    /// row under the cursor.
+    Views(Option<Drawer>, Option<String>, Option<String>),
 }
 
 /// Whose the keys are in a conversation.
@@ -154,8 +155,9 @@ fn same_place(old: &Surface, new: &Surface) -> bool {
     };
     let lists = [discriminant(&Mode::Projects), discriminant(&again)];
     match (old, new) {
-        (Surface::Views(..), Surface::Views(..))
-        | (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
+        // A drawer is another place than what it covers.
+        (Surface::Views(old, ..), Surface::Views(new, ..)) => old == new,
+        (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
         | (Surface::Menu(_), Surface::Menu(_))
         | (Surface::Rail(_), Surface::Rail(_))
         | (Surface::Asks(None, _), Surface::Asks(None, _)) => true,
@@ -242,7 +244,7 @@ impl App {
                         .flatten()
                         .map(|place| format!("{place:?}"))
                         .or_else(|| self.sheet_row());
-                    Surface::Views(self.selected.clone(), row)
+                    Surface::Views(self.drawer(), self.selected.clone(), row)
                 },
                 Surface::Window,
             ),
@@ -291,8 +293,8 @@ impl App {
         // What is read for the first time takes nobody's place.
         let row = |old: &Option<String>, new: &Option<String>| old.is_none() || old == new;
         let same = match (&before.surface, &after) {
-            (Surface::Views(session, at), Surface::Views(now, there)) => {
-                row(session, now) && row(at, there)
+            (Surface::Views(was, session, at), Surface::Views(is, now, there)) => {
+                was == is && row(session, now) && row(at, there)
             }
             (Surface::Rail(session), Surface::Rail(now)) => row(session, now),
             // Nothing was taken while the machine was read, and the first screen
@@ -589,7 +591,8 @@ impl App {
             KeyCode::Tab
             | KeyCode::BackTab
             | KeyCode::Char(
-                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0'..='5' | '+' | '-' | '=' | '_',
+                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0' | '+' | '-' | '=' | '_' | 'v' | 'n'
+                | 'N' | 'M' | 'J' | 'W',
             ) => in_views,
             // It closed the window that went, if one did.
             KeyCode::Char('q') => held == Held::Row,

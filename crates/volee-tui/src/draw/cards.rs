@@ -922,6 +922,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         }
     };
     line(&mut own, &state, fg(color(status)));
+    if let Some(card) = app.opinion_of(agent) {
+        let about = card.about.as_deref().unwrap_or("your opinion");
+        line(&mut own, &format!("◐ {about}"), fg(theme::YELLOW));
+    }
     let context = format!(
         "ctx {} {}",
         gauge(agent.context_percent, if big { 12 } else { 8 }),

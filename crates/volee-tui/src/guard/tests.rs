@@ -177,7 +177,7 @@ fn an_answer_typed_stays_when_its_question_leaves() {
     press(&mut app, KeyCode::F(2));
     screen(&mut app);
     app.now += GUARD_MS;
-    press(&mut app, KeyCode::Char('3'));
+    press(&mut app, KeyCode::Char('M'));
     press(&mut app, KeyCode::Enter);
     typing_does_nothing(&mut app, "teal");
     leaves(&mut app, "q1");
@@ -630,7 +630,7 @@ fn a_letter_held_down_gives_the_keys_back_once_released() {
         shown.contains("that key was dropped: nothing opened"),
         "{shown}"
     );
-    press(&mut app, KeyCode::Char('2'));
+    press(&mut app, KeyCode::Char('v'));
     assert!(app.uncovered(Shape::List));
     // Those that leave never wait.
     let mut app = refused();
@@ -702,7 +702,7 @@ fn a_key_that_asks_for_no_text_holds_nothing_more() {
         KeyCode::Up,
         KeyCode::Left,
         KeyCode::Right,
-        KeyCode::Char('2'),
+        KeyCode::Char('v'),
         KeyCode::Char('q'),
     ] {
         let (mut app, mut rested) = (changed(), changed());
@@ -723,7 +723,7 @@ fn a_key_that_asks_for_no_text_holds_nothing_more() {
         app.now += GUARD_MS - 101;
         assert_eq!(press(&mut app, KeyCode::Char(c)), None);
         app.now += 250;
-        press(&mut app, KeyCode::Char('2'));
+        press(&mut app, KeyCode::Char('v'));
         assert_eq!(app.uncovered(Shape::List), free, "{c}");
     }
 }
@@ -1034,7 +1034,7 @@ fn a_filter_typed_while_the_list_moves_is_whole_and_commands_nothing() {
                     selected_leaves(&mut app);
                 }
                 assert!(app.filtering, "moment {moment}, pace {pace}");
-                assert_eq!(app.filter, "drone", "moment {moment}, pace {pace}");
+                assert_eq!(app.filter, "drone".into(), "moment {moment}, pace {pace}");
                 assert_eq!(press(&mut app, KeyCode::Enter), None);
                 assert!(!app.filtering);
             }
@@ -1054,14 +1054,14 @@ fn what_commits_nothing_is_never_held_as_a_list_moves() {
     press(&mut app, KeyCode::Esc);
     assert_eq!(press(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
     let mut app = moved();
-    press(&mut app, KeyCode::Char('4'));
+    press(&mut app, KeyCode::Char('J'));
     assert!(app.drawn(Drawer::Journal));
     let mut app = moved();
     press(&mut app, KeyCode::Char('?'));
     assert!(matches!(app.overlay, Some(Overlay::Help)));
     let mut app = moved();
     let on = app.selected.clone();
-    press(&mut app, KeyCode::Char('2'));
+    press(&mut app, KeyCode::Char('v'));
     press(&mut app, KeyCode::Down);
     assert_ne!(app.selected, on);
     // What acts on the row is held, through a move and through the menu too.
@@ -1121,7 +1121,7 @@ fn a_filter_typed_as_a_tool_closes_is_whole() {
     for c in "/drone".chars() {
         assert_eq!(press(&mut app, KeyCode::Char(c)), None);
     }
-    assert_eq!(app.filter, "drone");
+    assert_eq!(app.filter, "drone".into());
 }
 
 #[test]
@@ -1184,7 +1184,7 @@ fn a_filter_typed_before_the_first_agent_comes_is_whole() {
             app.now += 15;
             assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
         }
-        assert_eq!(app.filter, "drone ", "moment {moment}");
+        assert_eq!(app.filter, "drone ".into(), "moment {moment}");
     }
 }
 
@@ -1208,7 +1208,7 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
     }
     // After a pause the keys are volee's.
     app.now += GUARD_MS;
-    press(&mut app, KeyCode::Char('2'));
+    press(&mut app, KeyCode::Char('v'));
     assert!(app.uncovered(Shape::List));
     // The same for who only watched, and pressed esc to interrupt the agent.
     for wait in [0, 5_000] {
@@ -1220,7 +1220,7 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
         typing_does_nothing(&mut app, "quit that, 2 of it");
         assert!(app.uncovered(Shape::Tree));
         app.now += GUARD_MS;
-        press(&mut app, KeyCode::Char('2'));
+        press(&mut app, KeyCode::Char('v'));
         assert!(app.uncovered(Shape::List));
     }
     // In NORMAL an esc with nothing held leaves the keys free at once.
@@ -1229,7 +1229,7 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
     app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
     app.now += 5_000;
     press(&mut app, KeyCode::Esc);
-    press(&mut app, KeyCode::Char('2'));
+    press(&mut app, KeyCode::Char('v'));
     assert!(app.uncovered(Shape::List));
 }
 

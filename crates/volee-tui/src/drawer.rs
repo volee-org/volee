@@ -6,11 +6,14 @@
 //! the room inside are [`frame`]: the drawers draw only what they show.
 
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::{Position, Rect};
 use unicode_width::UnicodeWidthStr;
 
+use crate::act::Mode;
 use crate::app::{App, Effect, Zone};
 use crate::draw::{put, windows};
+use crate::sift::{Filter, Named};
 use crate::theme::{self, bold, fg};
 
 /// How the only screen shows the agents.
@@ -27,7 +30,7 @@ impl Shape {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Tree => "Tree",
-            Self::List => "All",
+            Self::List => "List",
         }
     }
 }
@@ -66,10 +69,57 @@ impl Drawer {
     }
 }
 
-/// The drawer that is open. Only this module changes it.
-#[derive(Clone, Copy, Debug, Default)]
+/// The drawer that is open, and what it is over. Only this module changes them.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Drawers {
     open: Option<Drawer>,
+    under: Under,
+    /// When a window was last closed.
+    closed_at: Option<i64>,
+}
+
+/// What the tree or the list had when a drawer opened over it: a drawer moves the
+/// selection for its own list, and closing it gives this back. The scroll, the
+/// folds, the filter and the level are not touched meanwhile.
+#[derive(Clone, Debug, Default)]
+struct Under {
+    selected: Option<String>,
+    zone: Zone,
+}
+
+impl Drawers {
+    /// The agent `was` goes on in the session `now`.
+    pub(crate) fn follow(&mut self, was: &str, now: &str) {
+        if self.under.selected.as_deref() == Some(was) {
+            self.under.selected = Some(now.to_owned());
+        }
+    }
+
+    /// Who is selected under the drawer.
+    pub(crate) fn selected_under(&self) -> Option<&str> {
+        self.open.and(self.under.selected.as_deref())
+    }
+}
+
+/// What a click on something the screen always has does. Filled by the last
+/// drawing, the one on top last.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Press {
+    /// The same as this key.
+    Key(KeyCode),
+    Shape(Shape),
+    Drawer(Drawer),
+    Sift(Filter),
+    /// The list of the filters of one kind.
+    Names(Named),
+    /// A line of the list of filters.
+    Line(usize),
+    /// The request of this agent, in Messages.
+    Request(String),
+    /// Closes the drawer.
+    Close,
+    /// Nothing: what is there takes the click from what is under it.
+    Nothing,
 }
 
 impl App {
@@ -95,16 +145,229 @@ impl App {
     }
 
     /// Opens `drawer`, in the place of another one, and reads what it shows.
+    /// Messages starts on the request of the agent selected in the tree.
     pub(crate) fn open_drawer(&mut self, drawer: Drawer) -> Option<Effect> {
+        if self.drawers.open.is_none() {
+            self.drawers.under = Under {
+                selected: self.selected.clone(),
+                zone: self.zone,
+            };
+        } else {
+            self.selected.clone_from(&self.drawers.under.selected);
+        }
+        // Only the list has headings: elsewhere, what one heads.
+        if let Some(section) = self.selected.as_deref().and_then(crate::rows::heads) {
+            let first = self.section(section);
+            let first = first.first().map(|a| a.session_id.clone());
+            self.selected = first;
+        }
         self.drawers.open = Some(drawer);
         self.opened = true;
         self.zone = Zone::View;
         self.entered()
     }
 
-    /// Closes the drawer: the tree or the list is under it.
+    /// The key of `drawer`: opens it, or closes it when it is open.
+    pub(crate) fn toggle_drawer(&mut self, drawer: Drawer) -> Option<Effect> {
+        if self.drawn(drawer) {
+            self.close_drawer();
+            return None;
+        }
+        self.open_drawer(drawer)
+    }
+
+    /// Closes the drawer: what is under it is as it was when it opened.
     pub(crate) fn close_drawer(&mut self) {
-        self.drawers.open = None;
+        if self.drawers.open.take().is_none() {
+            return;
+        }
+        let under = std::mem::take(&mut self.drawers.under);
+        self.selected = under.selected;
+        self.zone = under.zone;
+        self.closed_by_a_key();
+        self.settle_zoom();
+    }
+
+    /// To call when a window closes: for a moment, a `q` that comes again is the
+    /// one that closed it.
+    pub(crate) fn closed_by_a_key(&mut self) {
+        self.drawers.closed_at = Some(self.now);
+    }
+
+    pub(crate) fn just_closed(&self) -> bool {
+        let at = self.drawers.closed_at;
+        at.is_some_and(|at| (0..TWICE_MS).contains(&(self.now - at)))
+    }
+
+    /// `v`: the tree is a list, or the list a tree.
+    pub(crate) fn turn_over(&mut self) {
+        // A heading is a line of the list only.
+        if let Some(section) = self.selected.as_deref().and_then(crate::rows::heads) {
+            let first = self.section(section);
+            self.selected = first.first().map(|a| a.session_id.clone());
+        }
+        self.turn_into(match self.shape {
+            Shape::Tree => Shape::List,
+            Shape::List => Shape::Tree,
+        });
+    }
+
+    /// The keys that do the same on the tree, on the list and in every drawer:
+    /// the drawers, and who waits next. `None` where another window has the keys.
+    #[allow(clippy::option_option)] // As every key handler here.
+    pub(crate) fn everywhere(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
+        let free = matches!(self.act.mode, Mode::None)
+            && self
+                .act
+                .form
+                .as_ref()
+                .is_none_or(|form| form.typing.is_none());
+        if !free || !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
+            return None;
+        }
+        let KeyCode::Char(c) = key.code else {
+            return None;
+        };
+        if let Some(drawer) = Drawer::ALL.into_iter().find(|drawer| drawer.key() == c) {
+            return Some(self.toggle_drawer(drawer));
+        }
+        match c {
+            'n' => Some(self.next_waiting(true)),
+            'N' => Some(self.next_waiting(false)),
+            _ => None,
+        }
+    }
+
+    /// Who needs the person, in the order `n` goes: those that wait, those that
+    /// would like an opinion, those that left something to read.
+    pub(crate) fn queue(&self) -> Vec<String> {
+        let lines = self.messages();
+        let (_, to_read) = self.column();
+        let to_read: Vec<&String> = to_read.iter().map(|a| &a.session_id).collect();
+        let (mut queue, last): (Vec<String>, Vec<String>) =
+            lines.into_iter().partition(|id| !to_read.contains(&id));
+        let opinions = self
+            .opinions
+            .iter()
+            .filter_map(|card| card.session_id.clone());
+        for id in opinions.chain(last) {
+            if !queue.contains(&id) {
+                queue.push(id);
+            }
+        }
+        queue
+    }
+
+    /// `n` and `N`: the next one of them or the one before, in Messages.
+    fn next_waiting(&mut self, forward: bool) -> Option<Effect> {
+        let queue = self.queue();
+        let Some(last) = queue.len().checked_sub(1) else {
+            self.say("Nothing waits for you, and there is nothing to read.".to_owned());
+            return None;
+        };
+        let at = queue
+            .iter()
+            .position(|id| Some(id) == self.selected.as_ref());
+        let next = match (at, forward) {
+            (Some(at), true) => (at + 1) % (last + 1),
+            (Some(0), false) | (None, false) => last,
+            (Some(at), false) => at - 1,
+            (None, true) => 0,
+        };
+        self.go_to(queue[next].clone())
+    }
+
+    /// Selects `session` in the tree, and opens Messages on its request.
+    pub(crate) fn go_to(&mut self, session: String) -> Option<Effect> {
+        if self.drawer().is_none() {
+            if self.agent(&session).is_some_and(|a| !self.stands(a)) {
+                self.filter.clear();
+            }
+            self.selected = Some(session.clone());
+            self.settle_zoom();
+        }
+        let effect = if self.drawn(Drawer::Messages) && !self.talk.on {
+            None
+        } else {
+            self.open_drawer(Drawer::Messages)
+        };
+        if self.messages().contains(&session) {
+            self.selected = Some(session);
+            self.arm();
+        }
+        effect
+    }
+
+    /// What a click at `at` does on what the screen always has.
+    pub(crate) fn press_at(&self, at: Position) -> Option<Press> {
+        let mut presses = self.presses.iter().rev();
+        let found = presses.find(|(area, _)| area.contains(at));
+        found.map(|(_, press)| press.clone())
+    }
+
+    /// Does what was clicked.
+    pub(crate) fn do_press(&mut self, press: Press) -> Option<Effect> {
+        let effect = match press {
+            Press::Key(code) => return self.key(KeyEvent::new(code, KeyModifiers::NONE)),
+            Press::Shape(shape) => {
+                if self.shape != shape {
+                    self.turn_over();
+                }
+                None
+            }
+            Press::Drawer(drawer) => self.toggle_drawer(drawer),
+            Press::Sift(filter) => {
+                self.toggle_sift(filter);
+                None
+            }
+            Press::Names(named) => {
+                self.open_sift(Some(named));
+                None
+            }
+            Press::Line(line) => {
+                self.sift_click(line);
+                None
+            }
+            Press::Request(session) => self.go_to(session),
+            Press::Close => {
+                self.close_drawer();
+                None
+            }
+            Press::Nothing => None,
+        };
+        self.settle_zoom();
+        self.arm();
+        effect
+    }
+
+    /// Closes the drawer on `session`, which it shows: a filter that hides it is
+    /// taken away.
+    pub(crate) fn close_drawer_on(&mut self, session: String) {
+        self.close_drawer();
+        if self.agent(&session).is_some_and(|a| !self.shown(a)) {
+            self.filter.clear();
+        }
+        self.selected = Some(session);
+        self.zone = Zone::View;
+        self.settle_zoom();
+    }
+
+    /// Runs `act` on the tree or the list, as if no drawer were over it: the
+    /// drawer has its own selection.
+    pub(crate) fn beneath<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let Some(drawer) = self.drawers.open.take() else {
+            return act(self);
+        };
+        let under = std::mem::take(&mut self.drawers.under);
+        let selected = std::mem::replace(&mut self.selected, under.selected);
+        let zone = std::mem::replace(&mut self.zone, under.zone);
+        let done = act(self);
+        self.drawers.open = Some(drawer);
+        self.drawers.under = Under {
+            selected: std::mem::replace(&mut self.selected, selected),
+            zone: std::mem::replace(&mut self.zone, zone),
+        };
+        done
     }
 
     /// Draws the agents as a tree or as a list, and remembers it.
@@ -130,9 +393,19 @@ impl App {
     /// The drawer on screen, with nothing read and nothing selected for it.
     #[cfg(test)]
     pub(crate) fn put_drawer(&mut self, drawer: Drawer) {
+        if self.drawers.open.is_none() {
+            self.drawers.under = Under {
+                selected: self.selected.clone(),
+                zone: self.zone,
+            };
+        }
         self.drawers.open = Some(drawer);
     }
 }
+
+/// Two `q` closer than this are one: it closes a window, and does not leave
+/// volee.
+const TWICE_MS: i64 = 700;
 
 /// Under these sizes a drawer has the whole screen, but its first and its last
 /// line.
@@ -175,11 +448,26 @@ pub(crate) fn room(at: Rect) -> Rect {
 /// Draws the frame of `drawer` over a screen of `area`, and returns the room
 /// inside: its title and the two others with their keys on the top border,
 /// `keys` (`j choose   ↵ open`) on the bottom one. What does not fit on a border
-/// is left out whole, the last keys first.
-#[cfg_attr(not(test), expect(dead_code, reason = "drawn in the next step"))]
-pub(crate) fn frame(buffer: &mut Buffer, area: Rect, drawer: Drawer, keys: &str) -> Rect {
+/// is left out whole, the last keys first. What a click does there goes to
+/// `presses`.
+pub(crate) fn frame(
+    buffer: &mut Buffer,
+    area: Rect,
+    drawer: Drawer,
+    keys: &str,
+    presses: &mut Vec<(Rect, Press)>,
+) -> Rect {
     let at = place(area);
     windows::open_at(buffer, at, drawer.name());
+    // Beside it, a click goes back to the tree; inside, what is under gets none.
+    let beside = Rect::new(
+        area.x,
+        area.y + 1,
+        area.width,
+        area.height.saturating_sub(2),
+    );
+    presses.push((beside, Press::Close));
+    presses.push((at, Press::Nothing));
     let end = at.right().saturating_sub(2);
     let mut x = at.x + 2 + columns(drawer.name()) + 3;
     let closes = " esc close ";
@@ -190,10 +478,14 @@ pub(crate) fn frame(buffer: &mut Buffer, area: Rect, drawer: Drawer, keys: &str)
             break;
         }
         border_keys(buffer, x, at.y, columns(&words), &words);
+        let on = Rect::new(x, at.y, columns(&words), 1);
+        presses.push((on, Press::Drawer(other)));
         x += columns(&words) + 1;
     }
     if close_at >= x {
         border_keys(buffer, close_at, at.y, columns(closes), closes);
+        let on = Rect::new(close_at, at.y, columns(closes), 1);
+        presses.push((on, Press::Close));
     }
     let mut keys = keys.trim();
     let most = usize::from(at.width.saturating_sub(6));
@@ -227,7 +519,7 @@ mod tests {
     fn drawn(size: (u16, u16), drawer: Drawer, keys: &str) -> (Vec<String>, Rect, Rect) {
         let area = Rect::new(0, 0, size.0, size.1);
         let mut buffer = Buffer::empty(area);
-        let room = frame(&mut buffer, area, drawer, keys);
+        let room = frame(&mut buffer, area, drawer, keys, &mut Vec::new());
         let lines = (0..area.height)
             .map(|y| (0..area.width).map(|x| buffer[(x, y)].symbol()).collect())
             .collect();

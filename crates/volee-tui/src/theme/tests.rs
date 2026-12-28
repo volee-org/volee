@@ -119,11 +119,11 @@ fn toward(from: Color, base: Color, color: Color) -> bool {
 fn no_cell_has_a_color_of_its_own() {
     // The tree, every other view, the windows.
     let keys = [
-        KeyCode::Char('1'),
-        KeyCode::Char('2'),
-        KeyCode::Char('3'),
-        KeyCode::Char('4'),
-        KeyCode::Char('5'),
+        KeyCode::Char('0'),
+        KeyCode::Char('v'),
+        KeyCode::Char('M'),
+        KeyCode::Char('J'),
+        KeyCode::Char('W'),
         KeyCode::Char('o'),
         KeyCode::Char('?'),
         KeyCode::Char(' '),
@@ -146,7 +146,7 @@ fn no_cell_has_a_color_of_its_own() {
                 for color in [cell.fg, cell.bg] {
                     // Behind a window, each fades toward the ground. Messages
                     // has more tones, all between the ground and a color.
-                    let known = if key == KeyCode::Char('3') {
+                    let known = if key == KeyCode::Char('M') {
                         let worn = Hue::ALL.map(hue);
                         let mut all = colors(&palette).into_iter().chain(worn);
                         all.any(|c| toward(c, palette.base, color))

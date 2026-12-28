@@ -264,9 +264,9 @@ impl App {
             .as_ref()
             .map_or((false, false), |v| (true, v.released()));
         let what = match c {
-            'n' => Do::NewAction,
+            'a' => Do::NewAction,
             's' => Do::StartAction,
-            'v' if versioned => Do::Number,
+            'V' if versioned => Do::Number,
             '1' if versioned => Do::Release,
             'y' if out => Do::CloseReleased,
             _ => return None,
@@ -847,9 +847,9 @@ impl App {
         let keys = [
             ("↵ view the agent", Do::View),
             ("o whole result", Do::ReadResult),
-            ("n new action", Do::NewAction),
+            ("a add an action", Do::NewAction),
             ("s start", Do::StartAction),
-            ("v change the number", Do::Number),
+            ("V change the number", Do::Number),
             ("w write to it", Do::Write),
         ];
         // Said just above, once the version can be released.

@@ -457,15 +457,19 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  M  J  W      Messages, Journal, Worktrees: open, close (also esc)",
             text,
         ),
         (
-            "  tab esc      next zone, rail   ← →  fold, tabs of Messages",
+            "  n  N         who waits for you: the next, the one before",
             text,
         ),
         (
-            "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
+            "  v  tab       tree or list; the rail   ← →  fold, tabs of Messages",
+            text,
+        ),
+        (
+            "  + - 0  . /   tree: closer, whole, auto; show ended; filter",
             text,
         ),
         (
@@ -491,7 +495,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("A PERMISSION OR A QUESTION", head),
         ("  o            read the whole of it, answer it", text),
-        ("  y a n        allow once, always, deny", text),
+        ("               y a n: allow once, always, deny", text),
         (
             "  r t          deny with a reason, leave it to the terminal",
             text,
@@ -514,7 +518,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  n  v  1      one more; a version: its number, its release",
+            "  a  V  1      one more; a version: its number, its release",
             text,
         ),
         (

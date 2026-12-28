@@ -221,6 +221,12 @@ impl App {
                     let why = agent.waits_for_person.as_ref();
                     (what, why.map(|w| w.why.clone()).unwrap_or_default())
                 }
+                // Nothing volee can show, but the person is waited for there.
+                Status::Waiting => {
+                    let what = agent.waiting_for.as_deref().unwrap_or("something");
+                    let there = format!("{what}, in its own terminal: ↵ opens it");
+                    ("waits for you", there)
+                }
                 _ => return None,
             };
             Some(Ask {

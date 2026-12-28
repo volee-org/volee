@@ -31,8 +31,6 @@ pub enum Zone {
     /// The view itself.
     #[default]
     View,
-    /// The column of what waits, beside the Tree on a wide screen.
-    Column,
 }
 
 /// A section of the rail.
@@ -368,6 +366,8 @@ struct Pressed {
     click: Option<crate::messages::Click>,
     /// A row, by the session it is about.
     row: Option<String>,
+    /// What the screen always has: the top line, the bottom one, the frames.
+    press: Option<crate::drawer::Press>,
 }
 
 /// The whole state of the interface.
@@ -399,10 +399,12 @@ pub struct App {
     pub(crate) kept: crate::kept::Kept,
     /// Whether the closed missions are unfolded.
     pub closed_open: bool,
-    /// The filter typed after `/`.
-    pub filter: String,
-    /// Whether keys go to the filter.
+    /// Who the tree and the list show.
+    pub filter: crate::sift::Filter,
+    /// Whether keys go to the list of filters.
     pub filtering: bool,
+    /// That list.
+    pub(crate) picker: crate::sift::Picker,
     /// Sections of the rail that are folded.
     pub folded: BTreeSet<Section>,
     /// The window over the screen.
@@ -465,6 +467,10 @@ pub struct App {
     pub(crate) zoom: crate::zoom::Zoom,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
+    /// What clicks do on what the screen always has, as last drawn.
+    pub(crate) presses: Vec<(Rect, crate::drawer::Press)>,
+    /// The opinions agents would like, and go on without (ADR 0072).
+    pub(crate) opinions: Vec<volee_proto::questions::FeedbackCard>,
     /// What is being decided, read or tidied.
     pub(crate) act: Act,
     /// What the animations remember.
@@ -502,6 +508,10 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
     facts
 }
 
+/// What a digit says on the tree and on the list.
+const DIGIT: &str = "A digit chooses in a numbered list. Here: M Messages, J Journal, W Worktrees, \
+                     v tree or list.";
+
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
 
@@ -523,6 +533,11 @@ impl App {
         // What is around the selection on screen, the nearest below first, to
         // hand it to a neighbour.
         let around = self.around();
+        // The same for the tree or the list under a drawer.
+        let under = self
+            .drawer()
+            .is_some()
+            .then(|| self.beneath(|app| (app.around(), app.mission_selected())));
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
@@ -551,34 +566,17 @@ impl App {
         let on_closed = self.on_a_heading()
             || on_a_line
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
-        // An agent that ended and left the list is not a selection to keep.
-        let left = self.selected_agent().is_none_or(|a| !self.shown(a));
-        if left && !asked && !on_closed {
-            let listed = self.urgent();
-            // A zoom stays on what it shows.
-            let zoomed = self
-                .zoom
-                .on
-                .iter()
-                .rev()
-                .find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
-            // What waits for the person first, else the neighbour of the one
-            // that left, else the most urgent.
-            let waiting = listed
-                .first()
-                .filter(|a| self.status(a).waits_for_you())
-                .or_else(|| {
-                    let listed = |id: &String| listed.iter().find(|a| &a.session_id == id);
-                    around.iter().find_map(listed)
-                })
-                .or_else(|| listed.first());
-            let next = zoomed.cloned();
-            self.selected = next
-                .or_else(|| waiting.map(|a| a.session_id.clone()))
-                .or_else(|| {
-                    let first = self.cards().next();
-                    first.map(|d| d.session_id.clone())
-                });
+        if !asked && !on_closed {
+            self.keep_a_selection(&around);
+        }
+        if let Some((around, on)) = under {
+            self.beneath(|app| {
+                app.follow_selected(on);
+                let closed = app.selected.as_deref() == Some(CLOSED);
+                if !app.on_a_heading() && !(closed && !app.closed_missions().is_empty()) {
+                    app.keep_a_selection(&around);
+                }
+            });
         }
         // Opens once: as the person left it, else on the list until a lead or a
         // mission exists.
@@ -600,6 +598,35 @@ impl App {
         (moved && self.drawn(Drawer::Worktrees))
             .then(|| self.read_worktrees())
             .flatten()
+    }
+
+    /// An agent that ended and left the list is not a selection to keep: another
+    /// one takes it, of those `around` it first.
+    fn keep_a_selection(&mut self, around: &[String]) {
+        if self.selected_agent().is_some_and(|a| self.stands(a)) {
+            return;
+        }
+        let listed = self.urgent();
+        // A zoom stays on what it shows.
+        let mut zoomed = self.zoom.on.iter().rev();
+        let zoomed = zoomed.find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
+        // What waits for the person first, else the neighbour of the one that
+        // left, else the most urgent.
+        let waiting = listed
+            .first()
+            .filter(|a| self.status(a).waits_for_you())
+            .or_else(|| {
+                let listed = |id: &String| listed.iter().find(|a| &a.session_id == id);
+                around.iter().find_map(listed)
+            })
+            .or_else(|| listed.first());
+        self.selected = zoomed
+            .cloned()
+            .or_else(|| waiting.map(|a| a.session_id.clone()))
+            .or_else(|| {
+                let first = self.cards().next();
+                first.map(|d| d.session_id.clone())
+            });
     }
 
     /// The daemon went away.
@@ -808,8 +835,11 @@ impl App {
 
     /// Keeps a listed agent selected as the filter is typed: the one that has
     /// this very name, for the workers of a mission match by its branch too.
-    fn follow_filter(&mut self) {
-        let wanted = self.filter.to_lowercase();
+    pub(crate) fn follow_filter(&mut self) {
+        let wanted = match &self.filter {
+            crate::sift::Filter::Word(word) => word.to_lowercase(),
+            _ => String::new(),
+        };
         let listed = self.urgent();
         let named = |a: &&&UiAgent| Self::name(a).to_lowercase() == wanted;
         let kept = self.selected_agent().is_some_and(|a| self.shown(a));
@@ -821,21 +851,6 @@ impl App {
         if next.is_some() {
             self.selected = next;
         }
-    }
-
-    fn matches(&self, agent: &UiAgent) -> bool {
-        let wanted = self.filter.to_lowercase();
-        wanted.is_empty()
-            || [
-                Some(Self::name(agent)),
-                agent.repo.clone(),
-                agent.branch.clone(),
-                agent.former_lead.clone(),
-                agent.mission.as_ref().map(|_| self.title(agent)),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|text| text.to_lowercase().contains(&wanted))
     }
 
     /// Whether the agent is listed now.
@@ -862,7 +877,6 @@ impl App {
     /// The closed missions that match the filter, the newest first, then those
     /// only an agent they left names, which the daemon no longer sends.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
-        let wanted = self.filter.to_lowercase();
         let mut left: BTreeMap<Left<'_>, Vec<&UiAgent>> = BTreeMap::new();
         for agent in self.snapshot.agents.iter().filter(|a| self.shown(a)) {
             if let Some(from) = self.left_under(agent) {
@@ -880,7 +894,7 @@ impl App {
             // Two missions of one name: the last one has them.
             let from = Left::Mission(&card.name);
             let agents = left.remove(&from).unwrap_or_default();
-            if !agents.is_empty() || card.name.to_lowercase().contains(&wanted) {
+            if !agents.is_empty() || self.filter.names(&card.name) {
                 closed.push(ClosedMission {
                     from,
                     card: Some(card),
@@ -1042,12 +1056,12 @@ impl App {
     /// The listed agents, the most urgent first, then the one that has been
     /// so the longest among those that wait, else the newest change.
     pub(crate) fn urgent(&self) -> Vec<&UiAgent> {
-        let mut agents: Vec<&UiAgent> = self
-            .snapshot
-            .agents
-            .iter()
-            .filter(|a| self.shown(a))
-            .collect();
+        self.by_urgency(|agent| self.shown(agent))
+    }
+
+    fn by_urgency(&self, keep: impl Fn(&UiAgent) -> bool) -> Vec<&UiAgent> {
+        let agents = self.snapshot.agents.iter();
+        let mut agents: Vec<&UiAgent> = agents.filter(|agent| keep(agent)).collect();
         agents.sort_by_cached_key(|agent| self.urgency(agent));
         agents
     }
@@ -1106,10 +1120,10 @@ impl App {
         agents
     }
 
-    /// What the column beside the Tree lists: what waits for you, then what
-    /// is finished and unread.
+    /// Who waits for the person, then whose work is finished and unread, for the
+    /// top line and Messages. The filter of the tree hides none of them.
     pub(crate) fn column(&self) -> (Vec<&UiAgent>, Vec<&UiAgent>) {
-        let urgent = self.urgent();
+        let urgent = self.by_urgency(|agent| self.listed(agent));
         (
             urgent
                 .iter()
@@ -1145,13 +1159,8 @@ impl App {
 
     /// The ids the arrows walk in the zone that has them.
     fn walked(&self) -> Vec<String> {
-        let ids = |agents: Vec<&UiAgent>| agents.iter().map(|a| a.session_id.clone()).collect();
         match (&self.overlay, self.zone) {
             (Some(Overlay::Rail), _) | (_, Zone::Rail) => self.rail_ids(),
-            (_, Zone::Column) => {
-                let (waiting, finished) = self.column();
-                ids(waiting.into_iter().chain(finished).collect())
-            }
             _ => match (self.drawer(), self.shape) {
                 (None, Shape::List) => crate::rows::all(self)
                     .into_iter()
@@ -1301,7 +1310,7 @@ impl App {
 
     /// Whether the rail is on screen, for the keys to go to.
     fn has_rail(&self) -> bool {
-        self.width >= crate::draw::NARROW && crate::layout::chrome(self.drawer(), true).rail
+        self.width >= crate::draw::NARROW && self.drawer().is_none()
     }
 
     fn zones(&self) -> Vec<Zone> {
@@ -1310,9 +1319,6 @@ impl App {
             zones.push(Zone::Rail);
         }
         zones.push(Zone::View);
-        if self.uncovered(Shape::Tree) && self.width >= crate::draw::WIDE {
-            zones.push(Zone::Column);
-        }
         zones
     }
 
@@ -1519,9 +1525,9 @@ impl App {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
             }
-            Act::Messages => {
-                return self.open_drawer(Drawer::Messages);
-            }
+            Act::Open(drawer) => return self.open_drawer(drawer),
+            Act::Turn => self.turn_over(),
+            Act::Filter => self.open_sift(None),
             Act::Quit => return Some(Effect::Quit),
         }
         None
@@ -1861,19 +1867,7 @@ impl App {
             return self.setup_key(key.code);
         }
         if self.filtering {
-            match key.code {
-                KeyCode::Enter => self.filtering = false,
-                KeyCode::Esc => {
-                    self.filtering = false;
-                    self.filter.clear();
-                }
-                KeyCode::Backspace => {
-                    self.filter.pop();
-                }
-                KeyCode::Char(c) => self.filter.push(c),
-                _ => {}
-            }
-            self.follow_filter();
+            self.sift_key(key.code);
             return None;
         }
         if let Some(Overlay::Diff(choice)) = self.overlay.clone() {
@@ -1944,7 +1938,10 @@ impl App {
             let rail = *overlay == Overlay::Rail;
             match key.code {
                 KeyCode::Esc => self.overlay = None,
-                KeyCode::Char('q') => return Some(Effect::Quit),
+                KeyCode::Char('q') => {
+                    self.overlay = None;
+                    self.closed_by_a_key();
+                }
                 KeyCode::Down | KeyCode::Char('j') if *overlay == Overlay::Help => {
                     self.help_scroll += 1;
                 }
@@ -1968,6 +1965,9 @@ impl App {
         if self.aviary.on {
             return self.aviary_key(key);
         }
+        if let Some(effect) = self.everywhere(key) {
+            return effect;
+        }
         if let Some(effect) = self.act_key(key) {
             return effect;
         }
@@ -1975,6 +1975,9 @@ impl App {
             return None;
         }
         match key.code {
+            KeyCode::Char('q') if self.drawer().is_some() => self.close_drawer(),
+            // The `q` that closed a window, pressed twice, leaves nothing.
+            KeyCode::Char('q') if self.just_closed() => {}
             KeyCode::Char('q') => return Some(Effect::Quit),
             code if crate::gestures::HELP.is(code) => {
                 self.help_scroll = 0;
@@ -1994,28 +1997,8 @@ impl App {
                 Ok(()) => self.overlay = Some(Overlay::Card),
                 Err(why) => self.say(why),
             },
-            KeyCode::Char(c @ '1'..='5') => {
-                // Only All has the headings: elsewhere, what one heads.
-                if let Some(section) = self.selected.as_deref().and_then(crate::rows::heads) {
-                    let first = self.section(section);
-                    let first = first.first().map(|a| a.session_id.clone());
-                    self.selected = first;
-                }
-                let shape = match c {
-                    '1' => Shape::Tree,
-                    '2' => Shape::List,
-                    _ => {
-                        let at = usize::from(c as u8 - b'3');
-                        return self.open_drawer(Drawer::ALL[at]);
-                    }
-                };
-                self.close_drawer();
-                self.turn_into(shape);
-                if self.zone == Zone::Column {
-                    self.zone = Zone::View;
-                }
-                return self.entered();
-            }
+            KeyCode::Char('1'..='9') => self.say(DIGIT.to_owned()),
+            KeyCode::Char('v') if self.drawer().is_none() => self.turn_over(),
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
             KeyCode::Left | KeyCode::Char('h') => self.arrow(KeyCode::Left),
@@ -2034,8 +2017,8 @@ impl App {
             },
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
-            // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
-            KeyCode::Tab | KeyCode::BackTab if !self.has_rail() => {
+            // Under 100 columns the rail is a panel: `tab` opens it.
+            KeyCode::Tab | KeyCode::BackTab if self.drawer().is_none() && !self.has_rail() => {
                 self.overlay = Some(Overlay::Rail);
             }
             KeyCode::Tab => self.next_zone(1),
@@ -2046,16 +2029,19 @@ impl App {
             },
             // Never refused, whatever the list: what follows is a text, and
             // its letters would act as keys.
-            KeyCode::Char('/') => self.filtering = true,
+            KeyCode::Char('/') if self.drawer().is_none() => self.open_sift(None),
+            KeyCode::Char('/') => {
+                self.say("The filter is that of the tree: esc goes back to it.".to_owned());
+                self.hold_the_sentence();
+            }
+            KeyCode::Esc if self.drawer().is_some() => self.close_drawer(),
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
                 } else if self.uncovered(Shape::Tree) && !self.zoom.on.is_empty() {
                     self.zoom_out();
-                } else if !self.has_rail() {
-                    self.overlay = Some(Overlay::Rail);
                 } else {
-                    self.zone = Zone::Rail;
+                    self.zone = Zone::View;
                 }
             }
             KeyCode::Enter if self.uncovered(Shape::List) && self.on_a_heading() => {
@@ -2099,6 +2085,7 @@ impl App {
             at,
             click: self.inbox_hit(at),
             row: row.map(|(_, id)| id.clone()),
+            press: self.press_at(at),
         }
     }
 
@@ -2130,12 +2117,17 @@ impl App {
                 self.ends_the_word();
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
-                let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
+                let Pressed {
+                    click, row, press, ..
+                } = pressed.unwrap_or_else(|| self.hit(at));
                 if let Some(effect) = click.and_then(|click| self.inbox_click(click)) {
                     self.arm();
                     let effect = self.played(effect);
                     self.carry_the_hold();
                     return effect;
+                }
+                if let Some(press) = press {
+                    return self.do_press(press);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
@@ -2144,6 +2136,10 @@ impl App {
             }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let down = mouse.kind == MouseEventKind::ScrollDown;
+                if self.filtering {
+                    self.sift_key(if down { KeyCode::Down } else { KeyCode::Up });
+                    return None;
+                }
                 if self.wheel(down) {
                     return None;
                 }

@@ -451,8 +451,6 @@ impl App {
                 return Some(None);
             }
             _ if self.talk.on => return self.story_key(key),
-            // `esc` clears the filter first; `q` does what the bottom line says.
-            KeyCode::Esc if !self.filter.is_empty() => {}
             KeyCode::Esc | KeyCode::Char('q') => {
                 self.close_drawer();
                 self.settle_inbox();

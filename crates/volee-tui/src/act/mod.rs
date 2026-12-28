@@ -1131,7 +1131,7 @@ impl App {
         }
         let clean: String = pasted.replace("\r\n", "\n").replace('\r', "\n");
         if self.filtering {
-            self.filter.push_str(clean.trim_end_matches('\n'));
+            self.sift_text(clean.trim_end_matches('\n'));
             return None;
         }
         // The setup has no field to type in.
@@ -1545,7 +1545,8 @@ impl App {
             .is_some_and(|card| card.kind == DecisionKind::Permission)
             && self.mode_work().is_none();
         let what = match c {
-            'y' | 'a' | 'n' | 't' => return Some(self.permission_key(c)),
+            // `can_press` refuses them where the request is not whole on screen.
+            'y' | 'a' | 't' => return Some(self.permission_key(c)),
             'r' if permission => return Some(self.reason_key()),
             'd' => Do::Diff,
             'r' => Do::Review,
@@ -1914,9 +1915,6 @@ impl App {
                         return Some(effect);
                     }
                     // Views, help and quit keep working from here.
-                    if matches!(c, '1'..='5') {
-                        self.close();
-                    }
                     return None;
                 }
                 _ => return None,

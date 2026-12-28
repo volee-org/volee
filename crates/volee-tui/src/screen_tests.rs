@@ -64,7 +64,7 @@ fn all_at_the_three_sizes() {
     for (width, height) in SIZES {
         let mut app = app();
         screen(&mut app, width, height);
-        press(&mut app, &[KeyCode::Char('2')]);
+        press(&mut app, &[KeyCode::Char('v')]);
         insta::assert_snapshot!(
             format!("all_{width}x{height}"),
             screen(&mut app, width, height)
@@ -91,7 +91,7 @@ fn the_windows() {
     insta::assert_snapshot!("see_80x24", screen(&mut app, 80, 24));
     app.overlay = None;
     screen(&mut app, 80, 24);
-    press(&mut app, &[KeyCode::Esc]);
+    press(&mut app, &[KeyCode::Tab]);
     insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
 }
 
@@ -164,7 +164,7 @@ fn the_empty_tree_teaches() {
 
 #[test]
 fn the_other_views_show_themselves_with_no_agent() {
-    for key in ['3', '4', '5'] {
+    for key in ['M', 'J', 'W'] {
         let mut app = new("volee");
         app.now = NOW;
         app.take(nothing());
@@ -222,7 +222,7 @@ fn the_view_opens_once_and_then_stays() {
     let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
-    press(&mut app, &[KeyCode::Char('1')]);
+    press(&mut app, &[KeyCode::Char('v'), KeyCode::Char('v')]);
     app.take(newcomer_snapshot());
     assert!(app.uncovered(Shape::Tree));
 }
@@ -284,10 +284,6 @@ fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Down, KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("docs-api"));
-    press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
-    assert_eq!(app.selected.as_deref(), Some("api-orders"), "the column");
-    press(&mut app, &[KeyCode::Char('G')]);
-    assert_eq!(app.selected.as_deref(), Some("docs-api"), "what is to read");
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
@@ -437,7 +433,7 @@ fn filter_hidden_and_quit() {
     assert_eq!(app.hidden(), 0);
     press(
         &mut app,
-        &[KeyCode::Char('.'), KeyCode::Char('2'), KeyCode::Char('/')],
+        &[KeyCode::Char('.'), KeyCode::Char('v'), KeyCode::Char('/')],
     );
     press(
         &mut app,
@@ -451,7 +447,7 @@ fn filter_hidden_and_quit() {
     assert!(app.uncovered(Shape::List));
     assert_eq!(app.selected.as_deref(), Some("web-checkout"));
     press(&mut app, &[KeyCode::Char('/'), KeyCode::Char('q')]);
-    assert_eq!(app.filter, "webq", "q is typed, not obeyed");
+    assert_eq!(app.filter, "webq".into(), "q is typed, not obeyed");
     press(&mut app, &[KeyCode::Esc]);
     assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
 }
@@ -466,7 +462,7 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
     app.now = NOW;
     app.take(snapshot);
     for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {
-        for key in ['1', '2', '3', '?', 'q', 'o', '+'] {
+        for key in ['v', 'M', 'J', 'W', '?', 'q', 'o', '+'] {
             press(&mut app, &[KeyCode::Char(key)]);
             assert!(!screen(&mut app, width, height).contains('\u{1b}'));
         }
@@ -933,7 +929,7 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     let card = screen(&mut app, 100, 30);
     assert!(card.contains("merged → main e632641"), "{card}");
     press(&mut app, &[KeyCode::Esc]);
-    press(&mut app, &[KeyCode::Char('2')]);
+    press(&mut app, &[KeyCode::Char('v')]);
     let narrow = screen(&mut app, 80, 24);
     assert!(narrow.contains("merged → main"), "{narrow}");
     assert!(!narrow.contains("merged → mai…"), "{narrow}");
@@ -1053,7 +1049,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert!(finished.iter().any(|a| a.session_id == "pay-worker"));
     let wide = screen(&mut app, 190, 50);
     assert!(wide.contains("pay-worker"), "{wide}");
-    press(&mut app, &[KeyCode::Char('3')]);
+    press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("2 to read"), "{messages}");
     assert!(messages.contains("pay-worker"), "{messages}");
@@ -1094,7 +1090,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     assert!(header(&mut app).contains("1 to read"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
     assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
-    press(&mut app, &[KeyCode::Char('3')]);
+    press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("1 to read"), "{messages}");
     press(&mut app, &[KeyCode::Char('.')]);
@@ -1129,7 +1125,7 @@ fn a_window_that_only_reports_gives_way_to_the_next_key_and_the_key_acts() {
         title: "end".to_owned(),
         lines: vec!["✓ ended web-checkout.".to_owned()],
     }));
-    press(&mut app, &[KeyCode::Char('4')]);
+    press(&mut app, &[KeyCode::Char('J')]);
     assert!(app.overlay.is_none());
     assert!(app.drawn(Drawer::Journal));
     // `esc` closes it and does nothing else.
@@ -1623,7 +1619,7 @@ fn an_old_window_never_closes_or_restarts_itself() {
     }
     assert!(app.stale.is_some());
     // Only `q` quits, and it is the person's key; other keys do not.
-    assert_eq!(press(&mut app, &[KeyCode::Char('2')]), None);
+    assert_eq!(press(&mut app, &[KeyCode::Char('v')]), None);
     assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
 }
 

@@ -78,7 +78,7 @@ fn it_opens_on_the_tree_and_on_the_permission() {
 #[test]
 fn the_worktrees_of_the_mission_are_under_it() {
     let mut demo = demo();
-    keys(&mut demo, "5");
+    keys(&mut demo, "W");
     let shown = screen(&mut demo, 190, 50);
     let at = |word: &str| {
         shown
@@ -110,7 +110,7 @@ fn a_permission_is_allowed_and_the_agent_works_on() {
     keys(&mut demo, "o");
     assert!(screen(&mut demo, 100, 30).contains("Bash: make migrate"));
     press(&mut demo, KeyCode::Esc);
-    keys(&mut demo, "4");
+    keys(&mut demo, "J");
     assert!(screen(&mut demo, 100, 30).contains("Allowed: Bash: make migrate"));
 }
 
@@ -157,7 +157,7 @@ fn a_new_worker_appears_and_nothing_is_started() {
 #[test]
 fn the_views_and_their_actions_stay_inside() {
     let mut demo = demo();
-    keys(&mut demo, "5");
+    keys(&mut demo, "W");
     assert!(screen(&mut demo, 100, 30).contains("1 can go"));
     keys(&mut demo, "C");
     assert!(screen(&mut demo, 100, 30).contains("old-links"));
@@ -250,7 +250,7 @@ fn what_an_agent_proposes_is_started_from_the_end_of_an_action() {
         shown.contains("● 2  Ask for the products in one request"),
         "{shown}"
     );
-    keys(&mut demo, "n");
+    keys(&mut demo, "a");
     keys(&mut demo, "add a test");
     press(&mut demo, KeyCode::Enter);
     let shown = screen(&mut demo, 190, 50);

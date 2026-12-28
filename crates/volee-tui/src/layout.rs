@@ -6,30 +6,8 @@ use volee_proto::ui::{Place, UiAgent};
 
 use crate::app::App;
 use crate::draw::{cards, zoom};
-use crate::drawer::Drawer;
 use crate::tree;
 use crate::zoom::Level;
-
-/// What stands around the view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Chrome {
-    /// The list of the agents, on the left, where the screen is wide enough.
-    pub(crate) rail: bool,
-    /// What the selection waits for or left to read, under the view.
-    pub(crate) panel: bool,
-}
-
-/// What stands around the agents, or around `drawer`; `need` is whether the panel has something for the
-/// person there ([`crate::draw::panel::serves`]): it is gone the rest of the
-/// time, and the view has its room. Messages takes the whole screen: it shows
-/// the requests itself.
-pub(crate) fn chrome(drawer: Option<Drawer>, need: bool) -> Chrome {
-    let all = drawer != Some(Drawer::Messages);
-    Chrome {
-        rail: all,
-        panel: all && need,
-    }
-}
 
 pub(crate) type Point = (i32, i32);
 

@@ -12,6 +12,7 @@ use ratatui::layout::Rect;
 use crate::app::App;
 use crate::can::Do;
 use crate::draw::{put, windows};
+use crate::drawer::Drawer;
 use crate::theme::{self, bold, fg};
 
 /// What an entry does.
@@ -38,7 +39,11 @@ pub(crate) enum Act {
     Demo,
     Birds,
     Keys,
-    Messages,
+    /// A window over the tree.
+    Open(Drawer),
+    /// The tree as a list, and back.
+    Turn,
+    Filter,
     Quit,
 }
 
@@ -47,7 +52,7 @@ impl Act {
     pub(crate) fn on_the_selection(self) -> bool {
         !matches!(
             self.needs(),
-            None | Some(Do::New | Do::Again | Do::Setup | Do::Demo)
+            None | Some(Do::New | Do::Again | Do::Setup | Do::Demo | Do::Filter)
         )
     }
 
@@ -73,9 +78,14 @@ impl Act {
             Self::Card => Do::Open,
             Self::Setup => Do::Setup,
             Self::Demo => Do::Demo,
-            Self::Theme | Self::Sound | Self::Birds | Self::Keys | Self::Messages | Self::Quit => {
-                return None;
-            }
+            Self::Filter => Do::Filter,
+            Self::Theme
+            | Self::Sound
+            | Self::Birds
+            | Self::Keys
+            | Self::Open(_)
+            | Self::Turn
+            | Self::Quit => return None,
         })
     }
 }
@@ -240,11 +250,25 @@ pub(crate) const ROOT: &[Entry] = &[
     group('u', "interface…", "theme, sound, setup, demo", INTERFACE),
     go('k', "keys", "every key of this screen (also ?)", Act::Keys),
     go(
-        'n',
-        "messages",
-        "your messages, questions first",
-        Act::Messages,
+        'M',
+        "Messages",
+        "who waits for you, and answering",
+        Act::Open(Drawer::Messages),
     ),
+    go(
+        'J',
+        "Journal",
+        "what happened, the newest first",
+        Act::Open(Drawer::Journal),
+    ),
+    go(
+        'W',
+        "Worktrees",
+        "what each one weighs, and tidying",
+        Act::Open(Drawer::Worktrees),
+    ),
+    go('v', "tree or list", "the same agents, as a list", Act::Turn),
+    go('/', "filter", "who the tree shows (also /)", Act::Filter),
     go('q', "quit", "the daemon keeps running", Act::Quit),
 ];
 
@@ -376,6 +400,15 @@ mod tests {
             }
         }
         check(ROOT);
+    }
+
+    #[test]
+    fn a_window_has_the_same_key_in_the_menu_and_on_the_tree() {
+        for drawer in Drawer::ALL {
+            let entry = ROOT.iter().find(|e| e.key == drawer.key()).unwrap();
+            assert!(matches!(entry.to, To::Do(Act::Open(to)) if to == drawer));
+            assert_eq!(entry.word, drawer.name());
+        }
     }
 
     #[test]

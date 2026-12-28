@@ -77,7 +77,7 @@ fn messages() -> App {
     app.now = NOW;
     app.width = 100;
     app.take(snapshot());
-    key(&mut app, KeyCode::Char('3'));
+    key(&mut app, KeyCode::Char('M'));
     app
 }
 

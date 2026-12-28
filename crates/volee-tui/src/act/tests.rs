@@ -141,48 +141,24 @@ fn a_command_that_is_not_whole_on_screen_opens_first() {
     assert_eq!(keys(&mut app, "y"), allow());
 }
 
+/// The request is read whole in Messages before anything answers it (ADR 0071).
 #[test]
-fn a_key_typed_as_the_panel_opens_answers_nothing() {
-    let asked = snapshot();
-    let session = asked.decisions[0].session_id.clone();
-    let mut before = asked.clone();
-    before.decisions.clear();
-    for agent in &mut before.agents {
-        if agent.session_id == session {
-            (agent.state, agent.finished) = (None, false);
+fn no_letter_answers_a_permission_from_the_tree_or_from_the_list() {
+    for shape in ["", "v"] {
+        let mut app = app();
+        let session = snapshot().decisions[0].session_id.clone();
+        keys(&mut app, shape);
+        app.selected = Some(session);
+        screen(&mut app);
+        app.now += 2 * GUARD_MS;
+        for typed in ["y", "a", "t"] {
+            assert_eq!(keys(&mut app, typed), None, "{typed}");
+            assert_eq!(app.act.mode, Mode::None, "{typed}");
+            let note = app.note.clone().unwrap_or_default();
+            assert!(note.contains("M opens the request"), "{typed}: {note}");
         }
+        assert_eq!(app.snapshot.decisions.len(), snapshot().decisions.len());
     }
-    let mut app = app_with(before);
-    app.selected = Some(session.clone());
-    screen(&mut app);
-    app.now += GUARD_MS;
-    assert!(!crate::draw::panel::serves(&app));
-    // The request comes, and the panel with it, under a key on its way.
-    app.by_itself(|app| app.take(asked));
-    screen(&mut app);
-    assert!(crate::draw::panel::serves(&app));
-    assert_eq!(app.selected.as_ref(), Some(&session));
-    for typed in ["y", "a", "n", "r"] {
-        assert_eq!(keys(&mut app, typed), None, "{typed}");
-        assert_eq!(app.act.mode, Mode::None, "{typed}");
-    }
-    app.now += 2 * GUARD_MS;
-    assert_eq!(keys(&mut app, "y"), allow());
-}
-
-#[test]
-fn the_panel_has_the_size_of_what_it_says() {
-    let mut app = app();
-    screen(&mut app);
-    let short = app.zoom.panel;
-    let mut long = snapshot();
-    let command = (1..80).map(|n| format!("echo {n}")).collect::<Vec<_>>();
-    long.decisions[0].tool_input = json!({ "command": command.join("\n") });
-    let mut app = app_with(long);
-    screen(&mut app);
-    assert!(short > 0 && short < app.zoom.panel, "{short}");
-    // Never more than two fifths of the screen under the header.
-    assert!(app.zoom.panel <= 26 * 2 / 5);
 }
 
 #[test]
@@ -346,7 +322,7 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     snapshot.decisions[0].asked_by = Some("reviewer".to_owned());
     snapshot.decisions[0].expires_at = 0;
     let mut app = app_with(snapshot);
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     app.selected = Some("ask:1".to_owned());
     app.arm();
     assert!(screen(&mut app).contains("reviewer"));
@@ -628,7 +604,7 @@ fn the_diff_and_the_editors_are_asked_for() {
 #[test]
 fn a_worktree_goes_only_with_proof_and_a_yes() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     let row = |branch: &str, kept: Option<&str>| WorktreeRow {
         repo: "/w/shop".into(),
         repo_name: "shop".to_owned(),
@@ -680,7 +656,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
 #[test]
 fn a_worktree_that_only_lacks_a_proof_can_be_set_aside() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     let row = |branch: &str, only: bool| WorktreeRow {
         repo: "/w/shop".into(),
         repo_name: "shop".to_owned(),
@@ -745,7 +721,7 @@ fn the_request_windows() {
     keys(&mut app, "o");
     insta::assert_snapshot!("question_100x30", screen(&mut app));
     let mut app = app_with(snapshot());
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     insta::assert_snapshot!("messages_100x30", screen(&mut app));
 }
 
@@ -753,7 +729,7 @@ fn the_request_windows() {
 fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
     let mut snapshot = snapshot();
     let mut app = app_with(snapshot.clone());
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     let before = app.messages();
     assert!(before.len() > 1, "{before:?}");
     assert_eq!(app.selected.as_ref(), before.first());
@@ -788,7 +764,7 @@ fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
 fn a_line_that_leaves_while_nothing_is_open_hands_over_the_cursor_at_once() {
     let mut snapshot = snapshot();
     let mut app = app_with(snapshot.clone());
-    keys(&mut app, "3");
+    keys(&mut app, "M");
     let before = app.messages();
     // Its session is gone altogether, not only off the list.
     let gone = before[0].clone();
@@ -824,7 +800,7 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
     let read = Some(Effect::Call(Call::Worktrees));
     let mut snapshot = snapshot();
     let mut app = app_with(snapshot.clone());
-    assert_eq!(keys(&mut app, "5"), read);
+    assert_eq!(keys(&mut app, "W"), read);
     app.reply(worktree_list(&["done"]));
     assert_eq!(app.refresh(), None, "no timer reads them");
 
@@ -841,7 +817,7 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
     assert_eq!(app.reply(worktree_list(&["done"])), None);
 
     // Elsewhere, nothing is read: entering the view reads.
-    keys(&mut app, "1");
+    keys(&mut app, "W");
     snapshot.agents[0].alive = true;
     assert_eq!(app.take(snapshot), None);
 }
@@ -849,7 +825,7 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
 #[test]
 fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(worktree_list(&["first", "done", "next"]));
     screen(&mut app);
     keys(&mut app, "jc");
@@ -874,7 +850,7 @@ fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
 #[test]
 fn a_refused_removal_keeps_the_row() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(worktree_list(&["done"]));
     screen(&mut app);
     keys(&mut app, "cy");
@@ -893,7 +869,7 @@ fn a_refused_removal_keeps_the_row() {
 #[test]
 fn cancelling_a_removal_leaves_the_cursor_on_its_row() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(worktree_list(&["first", "done"]));
     screen(&mut app);
     keys(&mut app, "jc");
@@ -1152,7 +1128,7 @@ fn the_worktrees_show_themselves_while_they_are_read() {
         })
     };
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(step(Vec::new(), true));
     assert!(screen(&mut app).contains("reading the worktrees…"));
     let named = |name: &str| WorktreeRow {
@@ -1234,7 +1210,7 @@ fn grouped() -> Reply {
 #[test]
 fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(grouped());
     insta::assert_snapshot!("worktrees_grouped_100x30", screen(&mut app));
     assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("done"));
@@ -1269,7 +1245,7 @@ fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
 #[test]
 fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(grouped());
     screen(&mut app);
     keys(&mut app, "C");
@@ -1307,7 +1283,7 @@ fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
 #[test]
 fn a_daemon_that_stops_answering_ends_the_removals() {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     app.reply(grouped());
     screen(&mut app);
     keys(&mut app, "C");

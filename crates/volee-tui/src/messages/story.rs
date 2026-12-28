@@ -292,8 +292,6 @@ impl App {
             KeyCode::Esc | KeyCode::Char('q') if self.talk.filter.is_some() => {
                 self.filter_story(None);
             }
-            // `esc` clears the filter of the agents first.
-            KeyCode::Esc if !self.filter.is_empty() => return None,
             KeyCode::Esc | KeyCode::Char('q') => self.close_drawer(),
             // The card of who wrote it.
             KeyCode::Char('o') => {

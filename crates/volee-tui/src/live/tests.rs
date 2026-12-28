@@ -1670,7 +1670,7 @@ fn what_is_typed_before_the_agent_is_reached_waits_for_it_or_is_said_lost() {
 #[test]
 fn the_filter_of_the_list_hides_nobody_from_the_conversations() {
     let mut app = app();
-    app.filter = "api-orders".to_owned();
+    app.filter = "api-orders".into();
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     pause(&mut app);
     let opened = press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE);

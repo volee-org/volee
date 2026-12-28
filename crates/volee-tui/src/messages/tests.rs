@@ -34,7 +34,7 @@ pub(crate) fn inbox(snapshot: Snapshot) -> App {
     app.now = NOW;
     app.take(snapshot);
     screen(&mut app, SIZES[1]);
-    key(&mut app, KeyCode::Char('3'));
+    key(&mut app, KeyCode::Char('M'));
     app.reply(Reply::Journal(journal()));
     later(&mut app, GUARD_MS);
     app
@@ -992,7 +992,7 @@ fn a_digit_past_the_answers_does_nothing_and_says_so() {
 fn q_goes_to_the_tree_with_a_filter_too() {
     for between in [false, true] {
         let mut app = inbox(night());
-        app.filter = "api".to_owned();
+        app.filter = "api".into();
         if between {
             key(&mut app, KeyCode::Char('l'));
         }
@@ -1005,7 +1005,7 @@ fn q_goes_to_the_tree_with_a_filter_too() {
         );
         assert_eq!(key(&mut app, KeyCode::Char('q')), None);
         assert!(app.uncovered(Shape::Tree));
-        assert_eq!(app.filter, "api");
+        assert_eq!(app.filter, "api".into());
     }
 }
 

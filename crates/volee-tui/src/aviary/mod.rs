@@ -189,10 +189,10 @@ impl App {
                     self.hold_the_sentence();
                 }
             },
-            KeyCode::Char('n') if self.asks_waiting().is_empty() => {
+            KeyCode::Char('n' | 'N') if self.asks_waiting().is_empty() => {
                 self.say("nothing waits for you".to_owned());
             }
-            KeyCode::Char('n') => self.open_asks(),
+            KeyCode::Char('n' | 'N') => self.open_asks(),
             KeyCode::Char('m') => return self.whole_message(),
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
