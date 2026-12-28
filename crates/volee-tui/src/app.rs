@@ -1126,6 +1126,8 @@ impl App {
     /// Who waits for the person, then whose work is finished and unread, for the
     /// top line and Messages. The filter of the tree hides none of them. Whoever
     /// has an answer given here waits no more, unless it is taken back or lost.
+    /// On purpose, this is not what the tree says: here is what is left for the
+    /// person to do, there the state of an agent, which is held until it leaves.
     pub(crate) fn column(&self) -> (Vec<&UiAgent>, Vec<&UiAgent>) {
         let urgent = self.by_urgency(|agent| self.listed(agent));
         (

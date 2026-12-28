@@ -306,7 +306,9 @@ fn role_of(app: &App, session: &str) -> String {
 }
 
 /// How much changed, or that the agent's terminal asks as well (ADRs 0010 and
-/// 0027), in `room` columns. Near the end, how long volee still holds it.
+/// 0027), in `room` columns. Near the end, how long volee still holds it. A
+/// question held by hooks written before 0.20 has no dialog: the card does not
+/// tell it apart.
 fn beside_state(app: &App, item: &Item, room: usize) -> Vec<Span> {
     if let Some((plus, minus, rest)) = &item.delta {
         return vec![
