@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use crate::presence::{self, Processes, Watch};
-use crate::screen::Frame;
+use crate::screen::{Frame, History};
 use crate::{Input, Update};
 
 /// The shortest time between two reads: thirty a second.
@@ -114,6 +114,7 @@ fn closed_late(
     while Instant::now() < until {
         match receiver.recv_timeout(next.saturating_duration_since(Instant::now())) {
             Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return None,
+            Ok(Message::Lost(fault @ Fault::Gone(_))) => return Some(fault.into()),
             Ok(_) => {}
             Err(RecvTimeoutError::Timeout) => {
                 match backend.tty(processes) {
@@ -195,6 +196,9 @@ fn view(
             Ok(Message::Input(input)) => {
                 watch.check(FRESH_FOR_A_KEY).map_err(left)?;
                 backend.send(&input)?;
+                // What is shown moves with the view, not only with the pane.
+                changed |= matches!(input, Input::Scroll { .. } | Input::Follow)
+                    || shown.as_ref().is_some_and(is_up);
             }
             Ok(Message::Changed) => changed = true,
             Ok(Message::Resize(size)) => {
@@ -205,10 +209,24 @@ fn view(
                 }
             }
             Ok(Message::Lost(fault)) => return Err(fault.into()),
-            Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => {
+                // The pane is left as it was found: at the end of its program's
+                // own history, when the view moved in it.
+                if shown.is_some_and(|f| f.history == History::Program)
+                    && watch.check(FRESH_FOR_A_KEY).is_ok()
+                {
+                    let _ = backend.send(&Input::Follow);
+                }
+                return Ok(());
+            }
             Err(RecvTimeoutError::Timeout) => backend.idle()?,
         }
     }
+}
+
+/// Whether the frame shows an earlier part of the history.
+fn is_up(frame: &Frame) -> bool {
+    matches!(frame.history, History::Kept { below, .. } if below > 0)
 }
 
 #[cfg(test)]
@@ -439,6 +457,71 @@ mod tests {
         let (pane, said) = drive(vec![true], vec![Message::Resize(size)]);
         assert_eq!(pane.resized, [size]);
         assert!(said.iter().all(|u| matches!(u, Update::Frame(_))));
+    }
+
+    #[test]
+    fn a_move_goes_in_its_place_among_the_keys() {
+        let up = Input::Scroll { up: true, lines: 3 };
+        let inputs = [up, Input::Follow, key('a'), key('b')];
+        let messages = inputs.iter().cloned().map(Message::Input).collect();
+        let (pane, said) = drive(vec![true], messages);
+        assert_eq!(pane.sent, inputs);
+        assert!(said.iter().all(|u| matches!(u, Update::Frame(_))));
+    }
+
+    #[test]
+    fn a_move_is_shown_though_the_pane_says_nothing() {
+        let (sender, receiver) = mpsc::channel();
+        let mut pane = Pane {
+            reads: 0,
+            sent: Vec::new(),
+            resized: Vec::new(),
+        };
+        let mut frames = 0;
+        serve(
+            &mut pane,
+            &Agent(RefCell::new(vec![true])),
+            &receiver,
+            &mut |u| {
+                assert!(matches!(u, Update::Frame(_)));
+                frames += 1;
+                let next = if frames == 1 {
+                    Message::Input(Input::Follow)
+                } else {
+                    Message::Stop
+                };
+                sender.send(next).expect("open");
+            },
+        );
+        assert_eq!((frames, pane.reads), (2, 2));
+    }
+
+    #[test]
+    fn a_program_moved_in_its_own_history_is_brought_back_when_the_view_closes() {
+        struct Program(Vec<Input>);
+        impl Backend for Program {
+            fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
+                Ok(Some("ttys001".into()))
+            }
+            fn read(&mut self) -> Result<Frame, Fault> {
+                Ok(Frame {
+                    history: History::Program,
+                    ..Frame::default()
+                })
+            }
+            fn send(&mut self, input: &Input) -> Result<(), Fault> {
+                self.0.push(input.clone());
+                Ok(())
+            }
+        }
+        let (sender, receiver) = mpsc::channel();
+        let up = Input::Scroll { up: true, lines: 3 };
+        sender.send(Message::Input(up.clone())).expect("open");
+        sender.send(Message::Stop).expect("open");
+        let mut program = Program(Vec::new());
+        let there = Agent(RefCell::new(vec![true]));
+        serve(&mut program, &there, &receiver, &mut |_| {});
+        assert_eq!(program.0, [up, Input::Follow]);
     }
 
     #[test]

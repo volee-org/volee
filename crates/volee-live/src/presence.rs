@@ -88,18 +88,22 @@ fn ps(columns: &str, pid: u32) -> Option<String> {
     exec::run(command, "", Duration::from_secs(1)).ok()
 }
 
+/// `None` for a process that is ending too: `ps` still lists it for a moment,
+/// exiting (`E`, macOS) or dead (`Z`, `X`), often with no terminal any more.
 fn parse(line: &str) -> Option<Process> {
     let mut words = line.split_whitespace();
-    Some(Process {
+    let process = Process {
         group: words.next()?.parse().ok()?,
         foreground: words.next()?.parse().ok()?,
         tty: words.next()?.to_owned(),
-    })
+    };
+    let ending = words.next()?.contains(['E', 'Z', 'X']);
+    (!ending).then_some(process)
 }
 
 impl Processes for Ps {
     fn agent(&self) -> Option<Process> {
-        parse(&ps("pgid=,tpgid=,tty=", self.0)?)
+        parse(&ps("pgid=,tpgid=,tty=,stat=", self.0)?)
     }
 
     fn tty_of(&self, pid: u32) -> Option<String> {
@@ -114,7 +118,7 @@ mod tests {
 
     #[test]
     fn only_the_program_in_front_of_the_panes_terminal_gets_keys() {
-        let agent = parse("  812   812 ttys012\n").expect("parsed");
+        let agent = parse("  812   812 ttys012 Ss+\n").expect("parsed");
         assert_eq!(absence(Some(&agent), "/dev/ttys012"), None);
         assert!(absence(None, "ttys012").is_some());
         assert!(absence(Some(&agent), "/dev/ttys013").is_some());
@@ -123,5 +127,20 @@ mod tests {
             ..agent
         };
         assert!(absence(Some(&behind), "ttys012").is_some());
+    }
+
+    #[test]
+    fn a_process_that_is_ending_has_ended() {
+        // What `ps` of macOS says of a pane's own command while it ends.
+        for line in ["812 812 ttys012 ?Es+", "812 812 ?? ?Es+", "812 0 ?? Z"] {
+            assert_eq!(absence(parse(line).as_ref(), "ttys012"), Some(ENDED));
+        }
+        for line in [
+            "812 812 ttys012 Rs+",
+            "812 812 pts/3 Ssl+",
+            "812 812 ttys012 U+",
+        ] {
+            assert!(parse(line).is_some(), "{line}");
+        }
     }
 }

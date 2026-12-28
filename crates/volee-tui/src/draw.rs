@@ -4,6 +4,7 @@
 
 pub(crate) mod cards;
 pub(crate) mod panel;
+pub(crate) mod sentences;
 mod table;
 pub(crate) mod windows;
 pub(crate) mod zoom;
@@ -54,6 +55,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     crate::popup::draw(app, buffer);
     let popup = app.popup.as_ref().map(crate::popup::Popup::pane);
     let live = app.live.as_ref().map(crate::live::LiveView::pane);
+    let conversation = app.live.as_ref().and_then(|view| view.window);
     if let Some(lit) = windows::fades() {
         let terminal = app.look.on_terminal();
         theme::fade(buffer, lit, app.look.colorless, |at| {
@@ -68,7 +70,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     if app.look.painted() {
         // Another program's screen keeps its own colors, and a window over it
         // is volee's own.
-        let over = windows::open();
+        let over = windows::open().filter(|at| Some(*at) != conversation);
         theme::paint(buffer, &palette, |at| {
             popup.is_some_and(|pane| pane.contains(at))
                 || live.is_some_and(|pane| pane.contains(at))
@@ -80,7 +82,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     }
 }
 
-fn screen(app: &mut App, buffer: &mut Buffer) {
+pub(crate) fn screen(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     if area.width < 30 || area.height < 10 {
         put(
@@ -1073,7 +1075,7 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
         Place::Lead => "lead",
         Place::Mission => "mission",
         // Launched by volee and nothing written yet (ADR 0061).
-        Place::Worker if agent.launch.is_some() && !agent.wrote && !agent.before_missions => {
+        Place::Worker if agent.launch.is_some() && !agent.wrote && !agent.outside_missions() => {
             "agent"
         }
         Place::Worker => "worker",

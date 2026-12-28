@@ -183,6 +183,9 @@ struct Sources {
     life: crate::again::Lifetime,
     /// Who goes on in another session (ADR 0063).
     followed: Mutex<crate::follow::proof::Memory>,
+    /// The deliveries the journal had when it was last read, and the id of its
+    /// last entry then.
+    delivered: Mutex<(i64, Vec<volee_store::Delivery>)>,
 }
 
 #[derive(Clone)]
@@ -214,6 +217,7 @@ impl Ui {
                 programs: Mutex::default(),
                 life: crate::again::Lifetime::default(),
                 followed: Mutex::default(),
+                delivered: Mutex::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -302,6 +306,7 @@ pub(crate) fn start(
         processes: Mutex::default(),
         programs: Mutex::default(),
         followed: Mutex::default(),
+        delivered: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
@@ -1869,6 +1874,11 @@ impl Sources {
             (crate::waits::Kept::read(&store), went_on)
         });
         let read = |session: &str| self.digest(session);
+        for agent in &mut agents {
+            let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
+            agent.last_said = digest.last_said();
+        }
+        self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,
             &crate::waits::Scene {
@@ -2084,6 +2094,44 @@ impl Sources {
             .collect()
     }
 
+    /// How many commits each worker with a branch of its own delivered to its
+    /// mission since it got its place there.
+    fn count_deliveries(&self, launches: &[LaunchRecord], agents: &mut [UiAgent]) {
+        let placed = |agent: &UiAgent| {
+            let of = |r: &&LaunchRecord| Some(&r.id) == agent.launch.as_ref();
+            let record = launches.iter().find(of)?;
+            let seat = record.seat.as_ref().filter(|seat| seat.own)?;
+            agent.on_mission.is_some().then_some((record, seat))
+        };
+        if !agents.iter().any(|agent| placed(agent).is_some()) {
+            return;
+        }
+        let mut read = self
+            .delivered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let (last, told) = &mut *read;
+        // Only what the journal has since: it only grows.
+        let Some(Ok((to, new))) = self.store().map(|store| store.deliveries(*last)) else {
+            return;
+        };
+        *last = to;
+        told.extend(new);
+        for agent in agents {
+            let Some((record, seat)) = placed(agent) else {
+                continue;
+            };
+            let repo = record.cwd.to_string_lossy();
+            let its = told.iter().filter(|told| {
+                told.at >= seat.given_at && told.repo == repo && told.branch == seat.branch
+            });
+            let commits = its.filter_map(|told| {
+                crate::trees::commits_said(&told.message, &record.name, &seat.branch)
+            });
+            agent.delivered = Some(commits.sum());
+        }
+    }
+
     /// Names the lead that is gone, for the workers it left. Its launch may be
     /// taken back, or the person may have linked it as a lead.
     fn former_leads(&self, launches: &[LaunchRecord], agents: &mut [UiAgent]) {
@@ -2270,6 +2318,7 @@ impl Sources {
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.clone().filter(|_| busy),
+            doing_for: seen.doing_for.clone().filter(|_| busy),
             sent: seen.sent.clone(),
             hooks_lead,
             ..UiAgent::default()
@@ -2398,6 +2447,66 @@ mod tests {
         // The same process opens again: what it said is over.
         let _again = open.enter(Some(1));
         assert!(open.looked_at());
+    }
+
+    #[test]
+    fn deliveries_are_counted_for_a_branch_of_its_own_and_read_once() {
+        let store = Store::open_in_memory().unwrap();
+        let told = |ui: &Ui, at, message: &str| {
+            let entry = volee_store::NewJournalEntry {
+                at,
+                repo: "/work",
+                branch: "mission/cart",
+                tip: "abc",
+                kind: "deliver",
+                ok: true,
+                automatic: false,
+                message,
+            };
+            ui.sources.store().unwrap().journal_add(&entry).unwrap();
+        };
+        let launch = |id: &str, own| LaunchRecord {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            cwd: "/work".into(),
+            seat: Some(volee_proto::records::Seat {
+                branch: "mission/cart".to_owned(),
+                own,
+                given_at: 10,
+                ..volee_proto::records::Seat::default()
+            }),
+            ..LaunchRecord::default()
+        };
+        let launches = [launch("own", true), launch("right-on-it", false)];
+        let mut agents = ["own", "right-on-it"].map(|id| UiAgent {
+            launch: Some(id.to_owned()),
+            on_mission: Some(volee_proto::ui::OnMission::Delivered),
+            ..UiAgent::default()
+        });
+        let ui = Ui::late(Snapshot::default(), UiFiles::default(), store);
+        told(
+            &ui,
+            5,
+            "own: Delivered into mission/cart: 7 commits, 1 file",
+        );
+        told(
+            &ui,
+            11,
+            "own: Delivered into mission/cart: 3 commits, 1 file",
+        );
+        ui.sources.count_deliveries(&launches, &mut agents);
+        assert_eq!(agents[0].delivered, Some(3), "since it has its place");
+        assert_eq!(agents[1].delivered, None, "it has no count of its own");
+        told(
+            &ui,
+            12,
+            "own: Delivered into mission/cart: 1 commit, 1 file",
+        );
+        for _ in 0..2 {
+            ui.sources.count_deliveries(&launches, &mut agents);
+            assert_eq!(agents[0].delivered, Some(4));
+            assert_eq!(ui.sources.delivered.lock().unwrap().1.len(), 3);
+        }
     }
 
     #[test]

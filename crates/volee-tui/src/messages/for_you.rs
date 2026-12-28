@@ -686,6 +686,9 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         (Kind::Permission, _) => Some("Deny, and say why in your own words"),
         (Kind::Question | Kind::Lapsed, true) => Some("Answer in your own words"),
         (Kind::ToRead | Kind::InWords { .. }, _) => Some("Write to it"),
+        (Kind::Elsewhere | Kind::Failed, _) if item.takes_words() => {
+            Some("Write there, in its conversation")
+        }
         _ => None,
     };
     if let Some(reply) = reply {

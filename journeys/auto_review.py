@@ -72,7 +72,8 @@ def run(j):
     j.require("o opens the work", ui.sees("SUMMARY", "AI REVIEW", "COMMITS", timeout=30))
 
     def settled():
-        seen_review_process.extend(C.processes("code-review"))
+        seen_review_process.extend(line for line in C.processes("code-review")
+                                   if not C.of_another_run(j, line))
         section = review_section(ui.screen())
         return bool(section) and not any(section[0].startswith(p) for p in PENDING)
 

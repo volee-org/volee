@@ -259,6 +259,7 @@ fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, Style)]) {
 
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     match app.overlay.clone() {
+        Some(Overlay::Help) if app.live.is_some() => conversation_help(app, buffer, area),
         Some(Overlay::Help) if app.birds_shown() => birds_help(app, buffer, area),
         Some(Overlay::Help) => help(app, buffer, area),
         Some(Overlay::Card) => card(app, buffer, area),
@@ -338,7 +339,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     let (head, text) = (bold(theme::MAUVE), fg(theme::TEXT));
     let asks = format!(
         "  {:<12} what waits for you, while its badge shows",
-        app.requests_key().to_string()
+        app.asks_opener()
     );
     let lines: Vec<(String, Style)> = [
         ("KEYS", head),
@@ -391,17 +392,36 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     listed(buffer, area, "birds", app.help_scroll, "", lines);
 }
 
+/// The keys of a conversation, and whose they are.
+fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
+    let (head, text) = (bold(theme::MAUVE), fg(theme::TEXT));
+    let key = |key: &str, does: &str| (format!("  {key:<12} {does}"), text);
+    let title = |words: &str| (words.to_owned(), head);
+    let back = app.back_key().to_string();
+    let lines = vec![
+        title("NORMAL: THE KEYS ARE VOLEE'S"),
+        key("i", "write to the agent (INSERT)"),
+        key("j k  ↓ ↑", "move in what it wrote before, line by line"),
+        key("ctrl+u/d", "the same, half a screen"),
+        key("n", "what waits for you elsewhere"),
+        key("d", "the diff of its work"),
+        key("] [", "the next agent, the one before"),
+        key("f", "the whole screen, or a window: it is remembered"),
+        key("q  esc", "close: the agent goes on"),
+        title("INSERT: EVERY KEY GOES TO THE AGENT"),
+        key(&back, "back to NORMAL; once more: close"),
+        key("esc ctrl+c", "the agent's, as in its own terminal"),
+        title("IN BOTH"),
+        key("wheel", "move in what it wrote before"),
+        key("mouse", "drag: copy a text   ctrl+click: open an address"),
+    ];
+    let note = "In NORMAL, a text typed in one go acts on nothing.";
+    listed(buffer, area, "conversation", app.help_scroll, note, lines);
+}
+
 #[allow(clippy::too_many_lines)] // One list of lines.
 fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let scroll = app.help_scroll;
-    let back = format!(
-        "  {:<12} in the view: back to volee",
-        app.back_key().to_string()
-    );
-    let asks = format!(
-        "  {:<12} in the view: what waits for you (with its badge)",
-        app.requests_key().to_string()
-    );
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
     let new = line(
         crate::leader::Act::NewWorker,
@@ -425,11 +445,13 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer",
+            "  ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer",
             text,
         ),
-        (back.as_str(), text),
-        (asks.as_str(), text),
+        (
+            "  i            write to it here (? there: its own keys)",
+            text,
+        ),
         (
             "  o  b         open: all volee knows of the agent; b: the birds",
             text,

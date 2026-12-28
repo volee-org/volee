@@ -1219,12 +1219,12 @@ mod tests {
         let mut scene = Scene::new(80, 24, flock).expect("a tree");
         scene.call("search/index", "Which index?");
         let mut line = line(&scene);
-        line.answer = "f2 answer".to_owned();
+        line.answer = "n answer".to_owned();
         let mut painter = Painter::new(Plumage::Swallow, Fineness::Half);
         let mut seen = |scene: &Scene| rows(&painter.frame(scene, &line), 80).join("\n");
         let text = seen(&scene);
         assert!(
-            text.contains("Which index?") && text.contains("f2 answer"),
+            text.contains("Which index?") && text.contains("n answer"),
             "{text}"
         );
         for _ in 0..3 {

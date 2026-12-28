@@ -33,6 +33,10 @@ pub struct Program {
     pub env: Vec<(String, String)>,
     /// Variables of volee's own process the program must not inherit.
     pub unset: Vec<String>,
+    /// It gets what is typed at once, even in line mode: a tool the person
+    /// uses. A conversation holds a text until its program reads it (ADR 0064),
+    /// and says so.
+    pub at_once: bool,
 }
 
 /// The size of a terminal, in cells.
@@ -50,6 +54,18 @@ const GAP: Duration = Duration::from_millis(33);
 /// has been silent for a while.
 const BUSY: Duration = Duration::from_millis(2);
 const QUIET: Duration = Duration::from_millis(12);
+/// How long a program may print nothing before its blank screen is said, and
+/// may leave its terminal in line mode before it gets what was typed: some
+/// programs wait for a key, and some read lines. Not sooner: one that starts
+/// slowly is not ready to read, and its terminal would change what it gets.
+const SILENT: Duration = Duration::from_secs(3);
+/// How long after it left line mode a program may still ask for pastes to be
+/// marked: many never do.
+const SETTLED: Duration = Duration::from_millis(500);
+/// The most a viewer has to pass on the last turns of the wheel before it is
+/// hung up on, and how long without a word means that it did.
+const LEAVING: Duration = Duration::from_millis(300);
+const PASSED: Duration = Duration::from_millis(60);
 
 /// The command that actually runs: `env` first, to drop what the program must
 /// not inherit (what the terminal library sets for its own windows, and the
@@ -66,6 +82,26 @@ fn command(program: &Program) -> Vec<String> {
     }
     words.extend(program.argv.iter().cloned());
     words
+}
+
+/// What the program's environment gets on top of volee's own, of which `has`
+/// tells the names.
+fn environment(
+    program: &Program,
+    has: impl Fn(&str) -> bool,
+) -> std::collections::HashMap<String, String> {
+    let mut env: std::collections::HashMap<_, _> = program.env.iter().cloned().collect();
+    for (name, value) in [("TERM", "xterm-256color"), ("COLORTERM", "truecolor")] {
+        env.entry(name.to_owned())
+            .or_insert_with(|| value.to_owned());
+    }
+    // This terminal reads the target of a link: with it, volee can tell that
+    // an address broken over two rows is one. Whoever set it chose already.
+    if !has("FORCE_HYPERLINK") {
+        env.entry("FORCE_HYPERLINK".to_owned())
+            .or_insert_with(|| "1".to_owned());
+    }
+    env
 }
 
 #[cfg(unix)]
@@ -96,21 +132,25 @@ pub(crate) fn serve(
 
 #[cfg(unix)]
 mod unix {
-    use std::collections::HashMap;
+    use std::collections::VecDeque;
     use std::io::{ErrorKind, Read, Write};
 
     use alacritty_terminal::Term;
     use alacritty_terminal::event::{Event, EventListener, OnResize, WindowSize};
-    use alacritty_terminal::term::Config;
+    use alacritty_terminal::grid::{Dimensions, Scroll};
+    use alacritty_terminal::term::{Config, TermMode};
     use alacritty_terminal::tty::{
         self, ChildEvent, EventedPty, EventedReadWrite, Options, Pty, Shell,
     };
     use alacritty_terminal::vte::ansi::{Processor, Rgb, StdSyncHandler};
+    use rustix::termios::{LocalModes, tcgetattr};
 
     use super::Watch;
     use super::{BUSY, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size};
-    use super::{Sender, Update, command, mpsc};
+    use super::{LEAVING, PASSED, SETTLED, SILENT, Sender, Update, command, environment, mpsc};
+    use crate::Input;
     use crate::encode;
+    use crate::place::{self, Wheel};
     use crate::presence;
     use crate::screen::{self, Cursor};
     use crate::worker::{CLOSING, FRESH_FOR_A_FRAME, FRESH_FOR_A_KEY};
@@ -237,16 +277,11 @@ mod unix {
     fn spawn(program: &Program, size: Size) -> Result<Pty, String> {
         let mut words = command(program).into_iter();
         let first = words.next().unwrap_or_default();
-        let mut env: HashMap<String, String> = program.env.iter().cloned().collect();
-        env.entry("TERM".to_owned())
-            .or_insert_with(|| "xterm-256color".to_owned());
-        env.entry("COLORTERM".to_owned())
-            .or_insert_with(|| "truecolor".to_owned());
         let options = Options {
             shell: Some(Shell::new(first, words.collect())),
             working_directory: Some(program.cwd.clone()),
             drain_on_exit: false,
-            env,
+            env: environment(program, |name| std::env::var_os(name).is_some()),
         };
         tty::new(&options, window(size), 0)
             .map_err(|error| format!("cannot start {}: {error}", program.argv[0]))
@@ -339,6 +374,79 @@ mod unix {
 
     const CLOSED: &str = "the program closed its terminal";
 
+    /// Whether the program reads its terminal yet. Until it leaves line mode,
+    /// `enter` would be another character, `ctrl+c` would kill it, and a paste
+    /// would lose its marks.
+    struct Ear {
+        open: bool,
+        /// Since when it is out of line mode.
+        raw: Option<Instant>,
+    }
+
+    impl Ear {
+        /// Looks again, until it reads once; `true` when that is now.
+        fn opens(&mut self, pty: &Pty, mode: TermMode, started: Instant) -> bool {
+            if self.open {
+                return false;
+            }
+            let lines = |modes: LocalModes| modes.contains(LocalModes::ICANON);
+            let raw = tcgetattr(pty.file()).is_ok_and(|now| !lines(now.local_modes));
+            self.raw = if raw {
+                self.raw.or_else(|| Some(Instant::now()))
+            } else {
+                None
+            };
+            let settled = self.raw.is_some_and(|since| {
+                mode.contains(TermMode::BRACKETED_PASTE) || since.elapsed() >= SETTLED
+            });
+            self.open = settled || started.elapsed() >= SILENT;
+            self.open
+        }
+
+        /// What goes to the program now, in the order it came. A move in the
+        /// history is no text: it waits only behind one.
+        fn next(&self, queue: &mut VecDeque<Input>) -> Option<Input> {
+            let text = matches!(queue.front()?, Input::Key(_) | Input::Paste(_));
+            if text && !self.open {
+                return None;
+            }
+            queue.pop_front()
+        }
+    }
+
+    /// The end of a view whose program was moved in its own history: it is left
+    /// at its end, as it was found. A viewer has to pass the turns on to its
+    /// pane, so it is given a moment before the hangup.
+    fn leave<L: EventListener>(
+        guard: &mut Guard<'_>,
+        wheel: &mut Wheel,
+        pty: &mut Pty,
+        term: &mut Term<L>,
+        parser: &mut Processor<StdSyncHandler>,
+    ) {
+        let turns = wheel.back();
+        if turns == 0
+            || !term.mode().intersects(TermMode::MOUSE_MODE)
+            || guard.key().is_err()
+            || write(pty, &turned(term, false, turns)).is_err()
+        {
+            return;
+        }
+        let mut buffer = [0u8; 4096];
+        let until = Instant::now() + LEAVING;
+        let mut answered: Option<Instant> = None;
+        while Instant::now() < until && answered.is_none_or(|at| at.elapsed() < PASSED) {
+            let (printed, over) = read_all(pty, term, parser, &mut buffer);
+            if over.is_some() {
+                return;
+            }
+            if printed {
+                answered = Some(Instant::now());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     pub(super) fn serve(
         program: &Program,
         size: Size,
@@ -359,44 +467,40 @@ mod unix {
 
         let (questions, asked) = mpsc::channel();
         let grid = screen::Size(usize::from(size.columns), usize::from(size.rows));
-        let config = Config {
-            scrolling_history: 0,
-            kitty_keyboard: true,
-            ..Config::default()
-        };
-        let mut term = Term::new(config, &grid, Questions(questions));
+        let mut term = Term::new(config(size), &grid, Questions(questions));
+        let mut wheel = Wheel::default();
         let mut parser: Processor<StdSyncHandler> = Processor::new();
 
         let mut shown: Option<crate::Frame> = None;
         let mut dirty = false;
+        let mut wrote = false;
+        let mut ear = Ear {
+            open: program.at_once,
+            raw: None,
+        };
+        let mut queue: VecDeque<Input> = VecDeque::new();
         let mut next_frame = Instant::now();
-        let mut last_output = Instant::now();
+        let started = Instant::now();
+        let mut last_output = started;
         let mut buffer = vec![0u8; 64 * 1024];
         let mut ended: Option<String> = None;
         loop {
             let (printed, over) = read_all(&mut pty, &mut term, &mut parser, &mut buffer);
             if printed {
-                dirty = true;
+                (dirty, wrote) = (true, true);
                 last_output = Instant::now();
             }
+            dirty |= ear.opens(&pty, *term.mode(), started);
+            dirty |= shown.is_none() && started.elapsed() >= SILENT;
+            // Nothing is said of a program that printed nothing: it is still
+            // being reached, whatever the size of its view does.
+            let there = wrote || started.elapsed() >= SILENT;
             ended = ended.or(over);
-            // What the terminal is asked: the answers go back to the program.
-            for event in asked.try_iter() {
-                let answer = match event {
-                    Event::PtyWrite(text) => text,
-                    Event::ColorRequest(index, format) => format(colour(index)),
-                    Event::TextAreaSizeRequest(format) => format(window(size_now(&term))),
-                    _ => continue,
-                };
-                write(&mut pty, answer.as_bytes()).map_err(gone)?;
-            }
+            answer(&asked, &term, &mut pty).map_err(gone)?;
             if let Some(ChildEvent::Exited(status)) = pty.next_child_event() {
                 // What it printed last is read once more, then it is over.
                 if ended.is_none() {
-                    ended = Some(status.map_or_else(
-                        || "the program ended".to_owned(),
-                        |status| format!("the program ended ({status})"),
-                    ));
+                    ended = Some(over_with(status));
                     continue;
                 }
             }
@@ -406,10 +510,29 @@ mod unix {
             {
                 return Err(settled(why, &mut pty));
             }
-            if (dirty && next_frame <= now) || ended.is_some() {
+            while ended.is_none()
+                && let Some(input) = ear.next(&mut queue)
+            {
+                if let Err(why) = guard.key() {
+                    return Err(settled(why, &mut pty));
+                }
+                let bytes = typed(&input, &mut term, &mut wheel, &mut dirty);
+                write(&mut pty, &bytes).map_err(gone)?;
+            }
+            let due = if ended.is_some() {
+                wrote
+            } else {
+                dirty && there && next_frame <= now
+            };
+            if due {
                 dirty = false;
                 next_frame = now + GAP;
-                let frame = screen::frame_of(&term, cursor_of(&term));
+                if term.mode().intersects(TermMode::MOUSE_MODE) {
+                    // The program moves in its own history from now on.
+                    term.scroll_display(Scroll::Bottom);
+                }
+                let mut frame = screen::frame_of(&term, cursor_of(&term));
+                frame.waits = !ear.open;
                 if shown.as_ref() != Some(&frame) {
                     if ended.is_none()
                         && let Err(why) = guard.frame(now)
@@ -424,26 +547,108 @@ mod unix {
                 emit(Update::Gone(why));
                 return Ok(());
             }
-            let wait = if dirty {
-                next_frame.saturating_duration_since(now).min(BUSY)
-            } else if last_output.elapsed() < std::time::Duration::from_secs(1) {
-                BUSY
-            } else {
-                QUIET
-            };
-            match receiver.recv_timeout(wait) {
-                Ok(Message::Input(input)) => {
-                    if let Err(why) = guard.key() {
-                        return Err(settled(why, &mut pty));
-                    }
-                    let bytes = encode::bytes(&input, *term.mode());
-                    write(&mut pty, &bytes).map_err(gone)?;
-                }
+            let next = (dirty && there).then(|| next_frame.saturating_duration_since(now));
+            match receiver.recv_timeout(pause(next, last_output)) {
+                Ok(Message::Input(input)) => queue.push_back(input),
                 Ok(Message::Resize(size)) => {
                     dirty |= resized(&mut term, &mut pty, size);
                 }
-                Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => {
+                    leave(&mut guard, &mut wheel, &mut pty, &mut term, &mut parser);
+                    return Ok(());
+                }
                 Ok(Message::Changed | Message::Lost(_)) | Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+    }
+
+    /// How long to wait for a message, `next` being when a frame is due.
+    fn pause(next: Option<std::time::Duration>, last_output: Instant) -> std::time::Duration {
+        match next {
+            Some(next) => next.min(BUSY),
+            None if last_output.elapsed() < std::time::Duration::from_secs(1) => BUSY,
+            None => QUIET,
+        }
+    }
+
+    fn over_with(status: Option<std::process::ExitStatus>) -> String {
+        status.map_or_else(
+            || "the program ended".to_owned(),
+            |status| format!("the program ended ({status})"),
+        )
+    }
+
+    /// What the terminal is asked: the answers go back to the program.
+    fn answer<L: EventListener>(
+        asked: &Receiver<Event>,
+        term: &Term<L>,
+        pty: &mut Pty,
+    ) -> Result<(), String> {
+        for event in asked.try_iter() {
+            let answer = match event {
+                Event::PtyWrite(text) => text,
+                Event::ColorRequest(index, format) => format(colour(index)),
+                Event::TextAreaSizeRequest(format) => format(window(size_now(term))),
+                _ => continue,
+            };
+            write(pty, answer.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    fn config(size: Size) -> Config {
+        Config {
+            scrolling_history: place::kept(size.columns),
+            kitty_keyboard: true,
+            ..Config::default()
+        }
+    }
+
+    /// Turns of the wheel over the conversation, as the program reads them.
+    fn turned<L: EventListener>(term: &Term<L>, up: bool, turns: u32) -> Vec<u8> {
+        let size = size_now(term);
+        let (column, row) = Wheel::cell(size.columns, size.rows);
+        let turn = encode::bytes(&Input::Wheel { up, column, row }, *term.mode());
+        turn.repeat(usize::try_from(turns).unwrap_or(0))
+    }
+
+    /// What the program gets for `input`. A move in the history kept here is
+    /// not for it, and marks the screen `dirty`.
+    fn typed<L: EventListener>(
+        input: &Input,
+        term: &mut Term<L>,
+        wheel: &mut Wheel,
+        dirty: &mut bool,
+    ) -> Vec<u8> {
+        let mode = *term.mode();
+        let reads_the_mouse = mode.intersects(TermMode::MOUSE_MODE);
+        match input {
+            Input::Scroll { up, lines } if reads_the_mouse => {
+                let turns = wheel.turns(*up, *lines);
+                turned(term, *up, turns)
+            }
+            Input::Scroll { up, lines } => {
+                let lines = i32::from(*lines);
+                term.scroll_display(Scroll::Delta(if *up { lines } else { -lines }));
+                *dirty = true;
+                Vec::new()
+            }
+            Input::Follow if reads_the_mouse => {
+                let turns = wheel.back();
+                turned(term, false, turns)
+            }
+            Input::Follow | Input::Key(_) | Input::Paste(_) => {
+                if term.grid().display_offset() > 0 {
+                    term.scroll_display(Scroll::Bottom);
+                    *dirty = true;
+                }
+                encode::bytes(input, mode)
+            }
+            Input::Wheel { up, .. } => {
+                if reads_the_mouse {
+                    wheel.turned(*up, 1);
+                }
+                encode::bytes(input, mode)
             }
         }
     }
@@ -453,6 +658,8 @@ mod unix {
         if size.columns == 0 || size.rows == 0 {
             return false;
         }
+        // The bound first: a wider terminal keeps fewer rows.
+        term.set_options(config(size));
         term.resize(screen::Size(
             usize::from(size.columns),
             usize::from(size.rows),
@@ -462,7 +669,6 @@ mod unix {
     }
 
     fn size_now<L: EventListener>(term: &Term<L>) -> Size {
-        use alacritty_terminal::grid::Dimensions;
         Size {
             columns: u16::try_from(term.columns()).unwrap_or(u16::MAX),
             rows: u16::try_from(term.screen_lines()).unwrap_or(u16::MAX),
@@ -470,10 +676,7 @@ mod unix {
     }
 
     fn cursor_of<L: EventListener>(term: &Term<L>) -> Cursor {
-        if term
-            .mode()
-            .contains(alacritty_terminal::term::TermMode::SHOW_CURSOR)
-        {
+        if term.mode().contains(TermMode::SHOW_CURSOR) {
             Cursor::InBytes
         } else {
             Cursor::Hidden
@@ -490,13 +693,20 @@ mod tests {
 
     /// A terminal running `script` in `sh`, and what it says.
     fn start(script: &str, size: Size) -> (Handle, Rx<Update>, std::thread::JoinHandle<()>) {
-        let (handle, inbox) = crate::channel();
-        let (said, heard) = mpsc::channel();
-        let program = Program {
+        run(sh(script), size)
+    }
+
+    fn sh(script: &str) -> Program {
+        Program {
             argv: vec!["/bin/sh".into(), "-c".into(), script.into()],
             cwd: std::env::temp_dir(),
             ..Program::default()
-        };
+        }
+    }
+
+    fn run(program: Program, size: Size) -> (Handle, Rx<Update>, std::thread::JoinHandle<()>) {
+        let (handle, inbox) = crate::channel();
+        let (said, heard) = mpsc::channel();
         let thread = std::thread::spawn(move || {
             crate::run_program(inbox, &program, size, &mut |update| {
                 let _ = said.send(update);
@@ -746,6 +956,284 @@ mod tests {
             assert!(end.starts_with("Left("), "{end}");
             assert!(!end.contains("ab"), "{end}");
         });
+    }
+
+    /// Waits for a frame that `wanted` accepts.
+    fn frame_where(heard: &Rx<Update>, wanted: impl Fn(&crate::Frame) -> bool) -> crate::Frame {
+        let mut last = None;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline {
+            if let Ok(Update::Frame(frame)) = heard.recv_timeout(Duration::from_millis(200)) {
+                if wanted(&frame) {
+                    return *frame;
+                }
+                last = Some((text(&frame), frame.history));
+            }
+        }
+        panic!("never seen; the last one: {last:?}");
+    }
+
+    /// The screen once `seq 1 30` is whole on it. The last row is the empty one
+    /// the cursor is on: Linux writes a line and its end apart.
+    fn all_thirty(heard: &Rx<Update>) -> crate::Frame {
+        let whole = crate::History::Kept {
+            above: 21,
+            below: 0,
+        };
+        frame_where(heard, |f| f.history == whole)
+    }
+
+    fn scroll(up: bool, lines: u16) -> Input {
+        Input::Scroll { up, lines }
+    }
+
+    fn typed(handle: &Handle, text: &str) {
+        for c in text.chars() {
+            handle.send(Input::Key(Key {
+                code: if c == '\n' {
+                    Code::Enter
+                } else {
+                    Code::Char(c)
+                },
+                shift: false,
+                ctrl: false,
+                alt: false,
+            }));
+        }
+    }
+
+    #[test]
+    fn the_history_is_read_without_the_program_and_stays_under_the_eyes() {
+        // 30 lines, then one more for each line typed.
+        let script = "stty -echo; seq 1 30; while read l; do echo \"got $l\"; done";
+        let (handle, heard, _thread) = start(script, SMALL);
+        let end = all_thirty(&heard);
+        assert!(text(&end).contains("30"), "{}", text(&end));
+        handle.send(scroll(true, 5));
+        let up = frame_where(&heard, |f| text(f).starts_with("17\n"));
+        assert_eq!(
+            up.history,
+            crate::History::Kept {
+                above: 16,
+                below: 5
+            }
+        );
+        assert_eq!(up.cursor, None);
+        // Past the top, then one line down: nothing is owed.
+        handle.send(scroll(true, 100));
+        handle.send(scroll(false, 1));
+        frame_where(&heard, |f| text(f).starts_with("2\n"));
+        // A key goes back to the end, and reaches the program whole.
+        typed(&handle, "abc\n");
+        let end = frame_where(&heard, |f| text(f).contains("got abc"));
+        assert!(matches!(end.history, crate::History::Kept { below: 0, .. }));
+        drop(handle);
+    }
+
+    #[test]
+    fn new_output_does_not_move_what_is_read() {
+        let script = "seq 1 30; sleep 2; seq 31 40; sleep 30";
+        let (handle, heard, _thread) = start(script, SMALL);
+        all_thirty(&heard);
+        handle.send(scroll(true, 5));
+        frame_where(&heard, |f| text(f).starts_with("17\n"));
+        let later = frame_where(&heard, |f| {
+            matches!(f.history, crate::History::Kept { below: 15, .. })
+        });
+        assert!(text(&later).starts_with("17\n"), "{}", text(&later));
+        handle.send(Input::Follow);
+        frame_where(&heard, |f| text(f).contains("40"));
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_reads_the_mouse_gets_turns_of_the_wheel_and_no_key() {
+        // Button tracking with SGR reports, and what comes in shown as is.
+        let script = "stty raw -echo; printf '\\033[?1000h\\033[?1006h'; cat -v";
+        let (handle, heard, _thread) = start(script, SMALL);
+        frame_where(&heard, |f| f.history == crate::History::Program);
+        handle.send(scroll(true, 4));
+        frame_where(&heard, |f| {
+            text(f).starts_with("^[[<64;21;4M^[[<64;21;4M") && !text(f).contains("<65")
+        });
+        // Back down before the first key, in this order.
+        handle.send(Input::Follow);
+        typed(&handle, "x");
+        let end = frame_where(&heard, |f| text(f).trim_end().ends_with('x'));
+        assert!(text(&end).contains("<65;21;4M"), "{}", text(&end));
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_draws_the_whole_screen_has_no_history_to_show() {
+        let script = "seq 1 30; printf '\\033[?1049hfull'; sleep 30";
+        let (handle, heard, _thread) = start(script, SMALL);
+        let frame = frame_where(&heard, |f| text(f).contains("full"));
+        assert!(matches!(frame.history, crate::History::None(_)));
+        handle.send(scroll(true, 5));
+        assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_waits_for_a_key_before_it_prints_has_a_blank_screen() {
+        let (handle, heard, _thread) = start("read -r x; echo GOT:$x; sleep 30", SMALL);
+        let first = heard.recv_timeout(Duration::from_secs(10)).unwrap();
+        let Update::Frame(frame) = first else {
+            panic!("{first:?}")
+        };
+        assert!(text(&frame).trim().is_empty(), "{frame:?}");
+        for code in [Code::Char('o'), Code::Char('k'), Code::Enter] {
+            handle.send(Input::Key(Key {
+                code,
+                shift: false,
+                ctrl: false,
+                alt: false,
+            }));
+        }
+        until(&heard, "GOT:ok").unwrap();
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_printed_nothing_has_no_screen_whatever_its_size() {
+        let wider = |columns| Size { columns, rows: 10 };
+        let (handle, heard, _thread) = start("sleep 2; echo hi; sleep 30", SMALL);
+        for columns in [50, 60] {
+            handle.resize(wider(columns));
+            let said = heard.recv_timeout(Duration::from_millis(250));
+            assert!(said.is_err(), "{said:?}");
+        }
+        until(&heard, "hi").unwrap();
+        drop(handle);
+        // Nor when it ends.
+        let (handle, heard, _thread) = start("sleep 0.3; exit 1", SMALL);
+        handle.resize(wider(50));
+        let first = heard.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(matches!(first, Update::Gone(_)), "{first:?}");
+    }
+
+    #[test]
+    fn what_is_typed_waits_until_the_program_reads_its_terminal() {
+        // Its first word comes before it left line mode, as many programs do.
+        let script = "printf 'hello '; sleep 0.5; stty raw -echo; printf '\\033[?2004h'; cat -v";
+        let (handle, heard, _thread) = start(script, SMALL);
+        typed(&handle, "a\n");
+        handle.send(Input::Paste("b".into()));
+        typed(&handle, "c");
+        let first = frame_where(&heard, |f| text(f).contains("hello"));
+        assert!(first.waits, "{first:?}");
+        let end = frame_where(&heard, |f| text(f).contains('c'));
+        assert_eq!(text(&end).trim_end(), "hello a^M^[[200~b^[[201~c");
+        assert!(!end.waits);
+        drop(handle);
+        // One that reads lines gets them all the same, later.
+        let (handle, heard, _thread) = start("read -r x; echo \"got $x\"; sleep 30", SMALL);
+        typed(&handle, "it\n");
+        until(&heard, "got it").unwrap();
+        drop(handle);
+    }
+
+    #[test]
+    fn a_resize_while_a_text_waits_changes_the_size_and_not_the_text() {
+        let script = "sleep 0.7; stty raw -echo; printf '\\033[?2004h'; stty size; cat -v";
+        let (handle, heard, _thread) = start(script, SMALL);
+        typed(&handle, "a");
+        handle.resize(Size {
+            columns: 30,
+            rows: 8,
+        });
+        typed(&handle, "b");
+        let end = frame_where(&heard, |f| text(f).contains("ab"));
+        assert!(text(&end).starts_with("8 30\n"), "{}", text(&end));
+        assert_eq!((end.columns, end.rows), (30, 8));
+        drop(handle);
+    }
+
+    #[test]
+    fn a_tool_gets_its_keys_at_once_in_line_mode_too() {
+        let tool = |script| Program {
+            at_once: true,
+            ..sh(script)
+        };
+        let started = Instant::now();
+        let (handle, heard, _thread) = run(tool("read -r x; echo \"got $x\"; sleep 30"), SMALL);
+        typed(&handle, "it\n");
+        until(&heard, "got it").unwrap();
+        assert!(started.elapsed() < SILENT, "{:?}", started.elapsed());
+        // `ctrl+c` ends one that reads nothing.
+        let started = Instant::now();
+        let (handle, heard, _thread) = run(tool("echo busy; sleep 30"), SMALL);
+        assert!(!frame_where(&heard, |f| text(f).contains("busy")).waits);
+        handle.send(Input::Key(Key {
+            code: Code::Char('c'),
+            shift: false,
+            ctrl: true,
+            alt: false,
+        }));
+        let end = until(&heard, "never").unwrap_err();
+        assert!(end.starts_with("Gone("), "{end}");
+        assert!(started.elapsed() < SILENT, "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn a_program_that_fails_at_once_says_that_it_read_nothing() {
+        let (handle, heard, _thread) = start("echo no such session; exit 1", SMALL);
+        typed(&handle, "yes\n");
+        let mut screens = Vec::new();
+        while let Ok(update) = heard.recv_timeout(Duration::from_secs(10)) {
+            match update {
+                Update::Frame(frame) => screens.push(frame),
+                Update::Gone(_) => break,
+                other => panic!("{other:?}"),
+            }
+        }
+        assert!(screens.iter().all(|f| f.waits), "{screens:?}");
+        assert!(
+            screens
+                .last()
+                .is_some_and(|f| text(f).contains("no such session"))
+        );
+    }
+
+    #[test]
+    fn a_program_moved_in_its_history_is_left_at_its_end() {
+        let marker = std::env::temp_dir().join(format!("volee-pty-wheel-{}", std::process::id()));
+        // It says nothing back: what it read is in the file.
+        let script = format!(
+            "stty raw -echo; printf '\\033[?1000h\\033[?1006h'; cat > {}",
+            marker.display()
+        );
+        let (handle, heard, thread) = start(&script, SMALL);
+        frame_where(&heard, |f| f.history == crate::History::Program);
+        handle.send(scroll(true, 6));
+        // `cat` may start later than the screen: it has read once before the end.
+        let first = "\u{1b}[<64;21;4M";
+        let read = || std::fs::read_to_string(&marker).unwrap_or_default();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !read().starts_with(first) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        drop(handle);
+        thread.join().unwrap();
+        let read = read();
+        let _ = std::fs::remove_file(&marker);
+        assert!(read.starts_with(first), "{read:?}");
+        assert!(read.matches("[<65;").count() >= 2, "{read:?}");
+    }
+
+    #[test]
+    fn the_targets_of_links_are_asked_for_unless_somebody_chose() {
+        let mut program = Program::default();
+        let of = |program: &Program, has: bool| {
+            environment(program, |name| has && name == "FORCE_HYPERLINK").remove("FORCE_HYPERLINK")
+        };
+        assert_eq!(of(&program, false).as_deref(), Some("1"));
+        // The person has a value: the program inherits it.
+        assert_eq!(of(&program, true), None);
+        program.env = vec![("FORCE_HYPERLINK".into(), "0".into())];
+        assert_eq!(of(&program, false).as_deref(), Some("0"));
+        assert_eq!(of(&program, true).as_deref(), Some("0"));
     }
 
     #[test]

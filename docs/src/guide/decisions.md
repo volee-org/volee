@@ -41,7 +41,7 @@ wrote about it; when it wrote nothing, nothing is said.
 | --- | --- |
 | `1` to `9` | Give that answer, and go to the next request |
 | `u` | Take the last answer back, during three seconds |
-| `i` | Answer in your own words |
+| `i` | Answer in your own words. Where only the agent's terminal can take them, its conversation opens and you write there |
 | `x` | The agent does not wait for you: only where volee guessed it from its text, or once its session ended. The line says so, and `2` does it too where no answer is left to give |
 | `j` `k`, `J` `K` | Move; scroll a long request |
 | `l` | [What the agents wrote to one another](interface.md#between-agents) |

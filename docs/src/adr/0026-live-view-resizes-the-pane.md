@@ -1,7 +1,9 @@
 # 0026. The live view makes a Rex pane as big as the view
 
 - Status: Accepted. Supersedes the part of [0017](0017-live-view.md) that says
-  the pane is never resized (a pane is still never moved).
+  the pane is never resized (a pane is still never moved). Since
+  [0064](0064-a-conversation-has-two-modes.md) the view is a window, and its size the
+  inside of that window; the pane follows when the person gives it the whole screen.
 - Date: 2026-12-17
 
 ## Context
