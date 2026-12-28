@@ -1,12 +1,19 @@
 //! One screen, three windows over it, and a key that means one thing (ADR 0071).
 
+use std::ops::Range;
+
+use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use ratatui::layout::Rect;
+use ratatui::style::Color;
+use volee_proto::letters::{Letter, LetterState};
+use volee_proto::questions::FeedbackCard;
 use volee_proto::ui::DecisionCard;
 
 use crate::act::{GUARD_MS, Mode};
-use crate::app::{App, Effect, Overlay, Status, Zone};
+use crate::app::{App, Effect, Overlay, Section, Status, Zone};
 use crate::drawer::{Drawer, Press, Shape};
 use crate::fixture::snapshot;
 use crate::screen_tests::{app, screen};
@@ -736,4 +743,198 @@ fn a_card_and_the_panel_say_one_key_to_answer() {
         key(&mut app, KeyCode::Esc);
         app.now += 1_000;
     }
+}
+
+/// The machine of the fixture, where one on its own asks for a permission, and
+/// another would like an opinion and has a letter that did not arrive.
+fn one_opinion(name: &str) -> App {
+    let mut machine = snapshot();
+    let mut ask = machine.decisions[0].clone();
+    ask.id = "more".to_owned();
+    ask.session_id = "try-ratatui".to_owned();
+    machine.decisions.push(ask);
+    let agents = &mut machine.agents;
+    let agent = agents.iter_mut().find(|a| a.session_id == "nightly-deps");
+    let agent = agent.unwrap();
+    agent.name = Some(name.to_owned());
+    agent.letter = Some(Letter {
+        id: 1,
+        session_id: "nightly-deps".to_owned(),
+        text: "Use the new client.".to_owned(),
+        state: LetterState::NotArrived,
+        ..Letter::default()
+    });
+    machine.opinions = vec![FeedbackCard {
+        id: 1,
+        session_id: Some("nightly-deps".to_owned()),
+        asked_by: name.to_owned(),
+        text: "Is this wording clear?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: Some("The wording".to_owned()),
+        since: crate::fixture::minutes(3),
+        lost: None,
+        typed: None,
+    }];
+    let mut app = app();
+    app.take(machine);
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    app.selected = Some("lead-shop".to_owned());
+    app
+}
+
+/// The cells of the first line that says `word` in `area`.
+fn row(app: &mut App, size: (u16, u16), columns: Range<u16>, word: &str) -> Vec<(String, Color)> {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+    crate::draw::draw(app, &mut buffer);
+    // The first line of the screen names those that wait, too.
+    let rows = (2..size.1).map(|y| {
+        let cells = columns.clone().map(|x| &buffer[(x, y)]);
+        cells
+            .map(|cell| (cell.symbol().to_owned(), cell.fg))
+            .collect::<Vec<_>>()
+    });
+    let mut rows = rows.filter(|row| words(row).contains(word));
+    rows.next()
+        .unwrap_or_else(|| panic!("{word} is not at {size:?}"))
+}
+
+fn words(row: &[(String, Color)]) -> String {
+    row.iter().map(|(sign, _)| sign.as_str()).collect()
+}
+
+/// Where `sign` is on a row, in `role`.
+fn sign(row: &[(String, Color)], sign: &str, role: crate::theme::Role) -> Option<usize> {
+    let color = Color::from(role);
+    row.iter().position(|(s, c)| s == sign && *c == color)
+}
+
+/// The rail says who would like an opinion, on the left of the state, which
+/// keeps its column; a letter gives it the place when there is one only.
+#[test]
+fn the_rail_marks_an_opinion_beside_the_state() {
+    for size in SIZES {
+        let narrow = size.0 < crate::draw::NARROW;
+        let long = "a-name-longer-than-the-rail-has-room-for";
+        for name in ["nightly-deps", long] {
+            let mut app = one_opinion(name);
+            if narrow {
+                key(&mut app, KeyCode::Tab);
+                assert_eq!(app.overlay, Some(Overlay::Rail));
+            }
+            let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+            crate::draw::draw(&mut app, &mut buffer);
+            let hit = |id: &str| {
+                let of = |(_, hit): &&(Rect, String)| hit == id;
+                app.hits.iter().rfind(of).map(|(at, _)| *at)
+            };
+            // The rail is drawn first, but for its panel, which is over the rest.
+            let rail = if narrow {
+                hit("nightly-deps")
+            } else {
+                app.hits.iter().find(|h| h.1 == "nightly-deps").map(|h| h.0)
+            };
+            let at = rail.unwrap();
+            let columns = at.x..at.right();
+            let asks = row(&mut app, size, columns.clone(), &name[..8]);
+            let waits = row(&mut app, size, columns.clone(), "try-ratatui");
+            let text = words(&asks);
+            let state = waits.iter().rposition(|(s, _)| s == "◉").unwrap();
+            assert_ne!(asks[state].0, " ", "{size:?}: {text}");
+            let mark = sign(&asks, "◐", crate::theme::YELLOW);
+            assert_eq!(mark, Some(state - 2), "{size:?}: {text}");
+            let letter = sign(&asks, "✉", crate::theme::RED);
+            let there = (name != long).then_some(state - 4);
+            assert_eq!(letter, there, "{size:?}: {text}");
+            assert_eq!(text.contains('…'), name == long, "{size:?}: {text}");
+
+            // Folded, the red of the one that waits goes first.
+            app.folded.insert(Section::Own);
+            let head = row(&mut app, size, columns.clone(), "ON THEIR OWN");
+            assert_eq!(head[state].0, "◉", "{size:?}: {}", words(&head));
+            assert!(!words(&head).contains('◐'), "{size:?}");
+            app.snapshot
+                .decisions
+                .retain(|ask| ask.session_id != "try-ratatui");
+            let head = row(&mut app, size, columns, "ON THEIR OWN");
+            let mark = sign(&head, "◐", crate::theme::YELLOW);
+            assert_eq!(mark, Some(state), "{size:?}: {}", words(&head));
+        }
+    }
+}
+
+/// The list has the same mark, and no column moves for it.
+#[test]
+fn the_list_marks_an_opinion_and_moves_no_column() {
+    for size in SIZES {
+        let left = if size.0 < crate::draw::NARROW { 0 } else { 40 };
+        let columns = left..size.0;
+        let mut app = one_opinion("nightly-deps");
+        app.put_shape(Shape::List);
+        let asks = row(&mut app, size, columns.clone(), "nightly-deps");
+        let titles = words(&row(&mut app, size, columns.clone(), "STATE"));
+        let text = words(&asks);
+        let mark = sign(&asks, "◐", crate::theme::YELLOW).unwrap();
+        assert_ne!(asks[mark + 1].0, " ", "{size:?}: {text}");
+        assert!(text.contains("nightly-deps"), "{size:?}: {text}");
+        let opinions = std::mem::take(&mut app.opinions);
+        let before = words(&row(&mut app, size, columns.clone(), "STATE"));
+        assert_eq!(titles, before, "{size:?}");
+        let quiet = words(&row(&mut app, size, columns.clone(), "nightly-deps"));
+        assert_eq!(text.replace('◐', " "), quiet, "{size:?}");
+        app.opinions = opinions;
+
+        // Folded, the red words of the one that waits go first.
+        app.kept.folded.insert(crate::rows::OWN.to_owned());
+        let head = words(&row(&mut app, size, columns.clone(), "ON THEIR OWN"));
+        assert!(!head.contains('◐'), "{size:?}: {head}");
+        app.snapshot
+            .decisions
+            .retain(|ask| ask.session_id != "try-ratatui");
+        let head = row(&mut app, size, columns, "ON THEIR OWN");
+        let mark = sign(&head, "◐", crate::theme::YELLOW);
+        assert!(mark.is_some(), "{size:?}: {}", words(&head));
+    }
+}
+
+/// After what is blocked, before what is to read, in the list and for `n`.
+#[test]
+fn an_opinion_comes_after_what_is_blocked_and_before_what_is_to_read() {
+    let mut app = one_opinion("nightly-deps");
+    let order: Vec<u8> = app
+        .urgent()
+        .into_iter()
+        .map(|agent| match app.status(agent) {
+            status if status.waits_for_you() => 0,
+            _ if app.opinion_of(agent).is_some() => 1,
+            status if status.is_to_read() => 2,
+            _ => 3,
+        })
+        .collect();
+    assert!(order.is_sorted(), "{order:?}");
+    for place in 0..=3 {
+        assert!(order.contains(&place), "{place}: {order:?}");
+    }
+    let queue = app.queue();
+    let at = queue.iter().position(|line| app.agent(line).is_none());
+    let (waits, to_read) = app.column();
+    assert_eq!(at, Some(waits.len()), "{queue:?}");
+    assert_eq!(queue.len(), waits.len() + 1 + to_read.len());
+
+    // The one that asks goes before a tree where nobody wants the person.
+    app.snapshot.decisions.clear();
+    for agent in &mut app.snapshot.agents {
+        if app_waits(agent) {
+            agent.state = Some(volee_core::state::AgentState::Working);
+        }
+    }
+    let items = crate::rows::all(&app);
+    let place = |id: &str| items.iter().position(|item| item.id == id);
+    assert!(place("nightly-deps") < place("lead-shop"));
+}
+
+fn app_waits(agent: &volee_proto::ui::UiAgent) -> bool {
+    use volee_core::state::AgentState::NeedsInput;
+    matches!(agent.state, Some(NeedsInput { .. }))
 }
