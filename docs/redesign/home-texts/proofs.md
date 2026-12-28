@@ -7,17 +7,26 @@ recorded screens (`*.snap`) and the documentation of that branch. Paths are shor
 `daemon/acts.rs` is `crates/volee-daemon/src/acts.rs`, `tui/` is
 `crates/volee-tui/src/`, `guide/` is `docs/src/guide/`.
 
-## Decided, but not in that commit: not written, or written so that it holds both ways
+## Not in 0.30.0, so not in the texts
+
+The layout of 0.30.0 does not change any more. **The demo and its pictures draw the tree of
+the recorded screens of `c3d7ce4c1`** (`tui/snapshots/volee_tui__shell_tests__tree_*.snap`),
+in a part of their own, to be replaced for 0.31.0. The texts say "one screen" and "the top
+line", never the shape of the tree: they hold in both versions.
+
+### 0.31.0
 
 | What | State at `c3d7ce4c1` | What the texts do |
 | --- | --- | --- |
-| The tree of cards on a trunk in the middle, colours of agents on the cards (ADR 0071, points 8 to 14) | Not there: the recorded screens show the tree of rows, or cards under their lead (`tui/snapshots/volee_tui__shell_tests__tree_200x56.snap`). It is written in the branch of a worker, not delivered (its base is there and unused: `tui/lib.rs:74`, "the cards of the new Tree [...] will read it") | Say "one screen", "the top line", never the shape of the tree |
-| What a command writes, live, with `R`, and `+` as a tree of what runs (ADR 0074) | No code found: only the decision | Not mentioned. To add to the home page once it is there |
-| `s` sorts the list, a click folds a row (ADR 0071, point 16) | Same worker's branch | Not mentioned |
-| Selecting text from the keyboard (ADR 0073) | Written and not used yet (`tui/lib.rs:77`, "VISUAL will use it") | Not mentioned |
+| The tree of cards on a trunk in the middle, one branch per mission, colours of agents on the cards (ADR 0071, points 8 to 14) | Its base is there and unused (`tui/lib.rs:74`, "the cards of the new Tree [...] will read it"). Drawn on `mission/volee-0-31-0` | Not mentioned |
+| `s` sorts the list, a click folds a row (ADR 0071, point 16) | Not there. Written in the branch of a worker of the same work | Not mentioned |
 
-**For the demo and its pictures:** do not draw the tree from the recorded screens of that
-commit. Wait for the delivery of the new tree, or draw it from ADR 0071.
+### Version not known
+
+| What | State at `c3d7ce4c1` | What the texts do |
+| --- | --- | --- |
+| What a command writes, live, with `R`, and `+` as a tree of what runs (ADR 0074) | No code found: only the decision | Not mentioned. To add to the home page once it is there |
+| Selecting text from the keyboard (ADR 0073) | Written and not used yet (`tui/lib.rs:77`, "VISUAL will use it") | Not mentioned |
 
 ## The home page
 
