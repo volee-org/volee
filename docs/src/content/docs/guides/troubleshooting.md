@@ -125,7 +125,7 @@ The volee window is not concerned.
 
 </details>
 
-<details><summary>An agent says "not proven"</summary>
+<details><summary>An agent says “not proven”</summary>
 
 *may be the worker of …, not proven* means that volee started an agent, and cannot tell whether this
 session is that one, after a `/clear` for example. Until you say so, it hands it no message from another
@@ -143,7 +143,7 @@ answers. `mouse.copy` in `config.lua` names another program to copy with.
 
 </details>
 
-<details><summary>The terminal only says "running PreToolUse hooks"</summary>
+<details><summary>The terminal only says “running PreToolUse hooks”</summary>
 
 The connection was written by volee 0.19.1 or before. Run `volee agents setup`.
 

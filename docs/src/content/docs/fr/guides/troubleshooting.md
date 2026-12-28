@@ -137,7 +137,7 @@ remet aucun message d'un autre agent. Tapez `L` (`maj` et `l`) et choisissez sa 
 
 </details>
 
-<details><summary>J'ai copié, et il n'y a rien à coller</summary>
+<details><summary>J’ai copié, et il n’y a rien à coller</summary>
 
 *copied (by the terminal)* (copié par le terminal) veut dire que volee a demandé à votre terminal de copier. Certains
 terminaux refusent, et aucun ne dit s'il l'a fait. Dans `config.lua`, `mouse.copy` choisit un autre programme pour

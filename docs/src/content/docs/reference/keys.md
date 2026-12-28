@@ -16,7 +16,7 @@ what would be merged, and `y` merges it.
 | `L` | Puts a session you started yourself under a lead or in a mission |
 | `space` | Opens the menu: everything that creates, closes or ends |
 
-A capital letter is typed with `shift`: `M` is `shift` and m. `l` and `L` do different things.
+A capital letter is typed with `shift`: `M` is `shift` and `m`. `l` and `L` do different things.
 `space a w` means one key after the other.
 
 Something that has just appeared takes no key for a moment, so that a key meant for something else

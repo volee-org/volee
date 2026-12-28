@@ -16,7 +16,7 @@ second `m` montre ce qui serait fusionné, et `y` le fusionne.
 | `L` | Met une session que vous avez lancée vous-même sous un lead ou dans une mission |
 | `espace` | Ouvre le menu : tout ce qui sert à créer, à clore ou à arrêter |
 
-Une majuscule se tape avec `maj` : `M`, c'est `maj` et m. `l` et `L` font des choses différentes. `espace a w` veut dire une
+Une majuscule se tape avec `maj` : `M`, c'est `maj` et `m`. `l` et `L` font des choses différentes. `espace a w` veut dire une
 touche après l'autre.
 
 Une fenêtre qui vient de s'ouvrir ignore les touches un instant, pour éviter une réponse involontaire.

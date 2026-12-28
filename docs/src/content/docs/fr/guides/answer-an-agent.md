@@ -93,7 +93,7 @@ agent à la tête des autres, [peut répondre aux
 questions](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place) des agents sous ses ordres. Il ne répond
 jamais aux demandes d'autorisation.
 
-<details><summary>Vous êtes dans la conversation d'un autre agent</summary>
+<details><summary>Vous êtes dans la conversation d’un autre agent</summary>
 
 Un badge rouge, `FOR YOU` (pour vous), apparaît sur la dernière ligne, avec le nombre de demandes. `n`
 ouvre la demande par-dessus la conversation. Si vous êtes en train d'écrire à l'agent, tapez d'abord
@@ -102,7 +102,7 @@ la conversation, telle que vous l'aviez laissée.
 
 </details>
 
-<details><summary>Un agent attend, mais n'a rien demandé</summary>
+<details><summary>Un agent attend, mais n’a rien demandé</summary>
 
 Certains agents finissent par « dites-moi quand je peux continuer », sans poser de vraie question. volee
 le lit dans leurs derniers mots, en anglais ou en français, et affiche *seems to wait for you* (semble
@@ -112,7 +112,7 @@ S'il n'attendait pas, dites-le avec `x`.
 
 </details>
 
-<details><summary>Sa conversation ne s'ouvre pas dans volee</summary>
+<details><summary>Sa conversation ne s’ouvre pas dans volee</summary>
 
 Vous avez ouvert cet agent vous-même, dans un terminal ordinaire. Répondez dans ce terminal, ou dans
 Messages. Une fois qu'il a votre réponse, vous pouvez [le faire venir dans

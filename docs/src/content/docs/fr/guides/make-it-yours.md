@@ -107,7 +107,7 @@ endroit. [Tous les réglages](../reference/settings.md).
 
 </details>
 
-<details><summary>Les oiseaux s'affichent mal</summary>
+<details><summary>Les oiseaux s’affichent mal</summary>
 
 Il leur faut un terminal en vraies couleurs (*true color*), d'au moins 80 colonnes et 24 lignes. Sinon, volee
 les montre dans une liste, avec des mots. Si vous voyez des carrés vides, tapez `x` jusqu'à ce que le dessin soit

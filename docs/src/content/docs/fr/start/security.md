@@ -190,7 +190,7 @@ rm -r ~/.config/volee ~/.local/state/volee/daemon
 L'installeur laisse aussi une ligne dans les fichiers de votre shell et quelques petits fichiers. Et
 vous avez peut-être ajouté le fichier qui complète les commandes avec tab :
 
-<details><summary>Enlever ce que l'installeur et la complétion ont laissé</summary>
+<details><summary>Enlever ce que l’installeur et la complétion ont laissé</summary>
 
 Dans `.profile`, `.bashrc`, `.bash_profile`, `.bash_login`, `.zshrc` ou `.zshenv`, effacez
 la ligne qui parle de `volee-cli`. Puis :

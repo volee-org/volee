@@ -129,7 +129,7 @@ instead, an answer of the last seconds may be lost, and nothing says so. The age
 
 </details>
 
-<details><summary>"Too late", but the question is still in the terminal</summary>
+<details><summary>“Too late”, but the question is still in the terminal</summary>
 
 It happens when a message reached the agent in its terminal while its question was there: volee
 takes it for answered. Nothing is lost. Answer in the conversation.
