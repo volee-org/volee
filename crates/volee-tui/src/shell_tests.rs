@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{
 use volee_proto::ui::DecisionCard;
 
 use crate::act::{GUARD_MS, Mode};
-use crate::app::{App, Effect, Overlay, Zone};
+use crate::app::{App, Effect, Overlay, Status, Zone};
 use crate::drawer::{Drawer, Press, Shape};
 use crate::fixture::snapshot;
 use crate::screen_tests::{app, screen};
@@ -694,5 +694,46 @@ fn a_click_on_the_top_line_types_nothing_in_what_is_being_written() {
             matches!(app.overlay, Some(Overlay::Settings(_))),
             "{size:?}"
         );
+    }
+}
+
+/// `M` answers, and is the only key said for it: on a request, `o` opens the
+/// same window.
+#[test]
+fn a_card_and_the_panel_say_one_key_to_answer() {
+    for size in SIZES {
+        let mut app = three_wait();
+        app.selected = Some("api-orders".to_owned());
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("M answer"), "{size:?}\n{text}");
+        for other in [" o answer", " o detail"] {
+            assert!(!text.contains(other), "{size:?}: {other}\n{text}");
+        }
+        letter(&mut app, 'o');
+        assert_eq!(app.drawer(), Some(Drawer::Messages), "{size:?}");
+        assert_eq!(app.selected.as_deref(), Some("api-orders"), "{size:?}");
+    }
+    // Where nothing is asked, `o` opens its detail, and says so.
+    let mut app = three_wait();
+    app.snapshot.decisions.clear();
+    let quiet = |app: &App, agent: &volee_proto::ui::UiAgent| {
+        !app.status(agent).waits_for_you() && !app.has_result(agent) && agent.alive
+    };
+    let agents = app.snapshot.agents.iter();
+    let quiet: Vec<String> = agents
+        .filter(|agent| quiet(&app, agent) && app.status(agent) != Status::Finished)
+        .map(|agent| agent.session_id.clone())
+        .collect();
+    assert_ne!(quiet, Vec::<String>::new());
+    for session in quiet {
+        app.selected = Some(session.clone());
+        let text = screen(&mut app, 200, 56);
+        assert!(text.contains("o detail"), "{session}\n{text}");
+        assert!(!text.contains("M answer"), "{session}\n{text}");
+        letter(&mut app, 'o');
+        assert_eq!(app.overlay, Some(Overlay::Card), "{session}");
+        app.now += 1_000;
+        key(&mut app, KeyCode::Esc);
+        app.now += 1_000;
     }
 }

@@ -1866,7 +1866,7 @@ fn close_over(
             let plan = match judged {
                 Ok(plan) => plan,
                 Err(why) => {
-                    said.push(act::over::stays_open(name, &why));
+                    said.push(act::over::stays_open(plan.named(), &why));
                     continue;
                 }
             };

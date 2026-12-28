@@ -30,7 +30,7 @@ expression: "screen(&mut demo, width, height)"
 │                                │┃                                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                                                   ┃
 │                                │┃                                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                                                   ┃
 │                                │┃                                   ┃                       ┃  │                       │                                                                   ┃
-│                                │┃                                   ┗━ + zoom · o answer ━━━┛  ╰───────────────────────╯                                                                   ┃
+│                                │┃                                   ┗━ + zoom · M answer ━━━┛  ╰───────────────────────╯                                                                   ┃
 │                                │┃                                     ╰─◎ watch the… ● 1 min                                                                                               ┃
 │                                │┃                                     ╰─▷ cargo tes… ● 2 min                                                                                               ┃
 │                                │┃                                     ╰─◇ how order… ● 3 min                                                                                               ┃

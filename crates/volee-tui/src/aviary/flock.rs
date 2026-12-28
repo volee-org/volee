@@ -186,7 +186,12 @@ pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
     // Through a parent that is gone, a worker still finds its mission: the
     // records say it by name.
     let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));
-    seated(agents.map(|a| app.perched(a)).collect(), slots)
+    let mut flock = seated(agents.map(|a| app.perched(a)).collect(), slots);
+    // The name it was opened as is the key of its place; the other is read.
+    for mission in &mut flock.missions {
+        mission.name = app.mission_called(&mission.name).to_owned();
+    }
+    flock
 }
 
 /// The same birds, each on its branch.

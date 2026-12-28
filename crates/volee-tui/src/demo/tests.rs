@@ -256,7 +256,8 @@ fn what_an_agent_proposes_is_started_from_the_end_of_an_action() {
     let shown = screen(&mut demo, 190, 50);
     assert!(shown.contains("41 requests for 40 lines"), "{shown}");
     assert!(shown.contains("new agent · haiku low"), "{shown}");
-    assert_eq!(press(&mut demo, KeyCode::Char('1')), None);
+    keys(&mut demo, "1");
+    assert_eq!(press(&mut demo, KeyCode::Enter), None);
     let cart = demo.agent("slow-cart").expect("still there");
     assert_eq!(cart.action, Some(2));
     // Its mission is its actions.
@@ -280,7 +281,10 @@ fn a_version_is_released_once_confirmed() {
     keys(&mut demo, "+");
     let shown = screen(&mut demo, 190, 50);
     assert!(shown.contains("web 1.4.1 · ready · 2 fixes"), "{shown}");
-    keys(&mut demo, "1y");
+    keys(&mut demo, "V");
+    press(&mut demo, KeyCode::Down);
+    press(&mut demo, KeyCode::Enter);
+    keys(&mut demo, "y");
     let version = demo.agent("web-1.4.1").expect("still there");
     assert_eq!(version.action, Some(3));
 }

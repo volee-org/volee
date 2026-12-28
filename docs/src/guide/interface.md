@@ -93,7 +93,7 @@ Everywhere:
 | `↵` | [Open the agent's conversation](#the-live-view), to read it |
 | `i` | Open it to write |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
-| `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
+| `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
@@ -824,6 +824,9 @@ the branch of the mission, and stay until it is merged, whichever agent goes on.
 `↑` `↓` choose one. `s` starts the one under the cursor, `o` opens its whole result, `a` asks for
 one more, `↵` views the agent. One request goes at a time: a key pressed twice asks once.
 
+A mission nothing was asked of yet says `No action yet · a asks for one` over its agents, and `a`
+opens the same request. While its agent waits for an answer, that comes first.
+
 ### The end of an action
 
 `o` on a result to read opens all of it, whether anything was changed, and what can come next:
@@ -832,13 +835,16 @@ one more, `↵` views the agent. One request goes at a time: a key pressed twice
 NEXT
 1  Read the products in one query     same agent · opus medium
 2  Rename the two config files        new agent · haiku low · prepares or tidies
-n  Something else...
+a  Something else...
 c  Close the mission                  nothing was written, nothing is lost
 ```
 
 Up to three steps are always on screen: a long result is cut first, and `j` reads on.
-A digit starts the line it is on, as it reads, and only when it is on screen. The same agent goes on, unless your words
-call for another model; `e` changes the model and the effort of a line before you start it. The
+A digit chooses the line it is on, `↵` starts it as it reads, and only when it is on screen:
+starting an agent is not taken back, so one key never does it. `o` opens the conversation of the
+agent, `a` asks for something else, and `n` goes to the next agent that waits for you. The same
+agent goes on, unless your words call for another model; `e` changes the model and the effort of a
+line, `↵` ends the change and keeps the line chosen, and `↵` again starts it. The
 model and the effort of a new agent are always said, and are those it gets. `as it is` means that
 volee does not know what the agent there runs with: name one, and a new agent does the action.
 Nine steps have a digit; a line says how many more are proposed, and `+` shows them all.
@@ -851,14 +857,17 @@ commit and no change and nothing would be left behind; otherwise it goes through
 
 A mission that prepares a version shows it: `volee 0.25.1`. Its zoom says who asked for each fix,
 and what it still waits for: `not ready: 1 in progress, 1 asked and not started`. Once it is
-ready, `1` offers the release, says who does it with which model, and `y` starts it: the list is closed then, a later fix goes to
-the next version, and the agent asks you before it pushes. `ready` is only for tests volee saw
-pass. When it saw no run since the last change, the zoom says `tests not known` and why, `1` still
+ready, `V` opens its window on its number, which you can change there: `↓` goes to `release
+0.25.1`, and `↵` asks you to confirm. That window says who does it with which model, and only `y`
+starts it: the list is closed then, a later fix goes to
+the next version, and the agent asks you before it pushes. A number you did not save, or a version
+that is not ready, releases nothing, and the line says why. `ready` is only for tests volee saw
+pass. When it saw no run since the last change, the zoom says `tests not known` and why, `V` still
 offers the release, and the window says it again before `y`. Tests that failed hold the release,
 as an action in progress or asked does. An action, or a release, that its agent did not get says
-`not received` and why: `s`, or `1`, starts it again. `a` adds one more fix, `V` changes
-the number. On a mission that prepares no version, `V` gives it one. When its tag is out,
-`y` opens the window that closes the mission. Nothing
+`not received` and why: `s` starts the action again, `V` then `↓` the release. `a` adds one more
+fix. On a mission that prepares no version, `V` gives it one. When its tag is out, `y` opens the
+window that closes the mission. Nothing
 is released or closed by itself.
 
 ## Another name for a mission

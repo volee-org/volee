@@ -1026,8 +1026,10 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
 pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
     Some(match &app.act.mode {
         Mode::None => return None,
-        Mode::Words(_) | Mode::Fix { .. } | Mode::Ask(_) => {
-            ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
+        Mode::Words(_) | Mode::Fix { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
+        Mode::Ask(ask) => {
+            let (mode, keys) = crate::missions::window::ask_status(app, ask);
+            (mode, theme::YELLOW.into(), keys)
         }
         Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
         Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),

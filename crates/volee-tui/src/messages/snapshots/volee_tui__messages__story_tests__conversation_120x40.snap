@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ct║   i   Write to review-daemon                                                                                 ║   ┃
 │ wh╚═ ↑↓ scroll   i write to review-daemon   h l to volee-0-25-0 instead   esc back to the story ═════════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGE   esc back

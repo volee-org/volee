@@ -21,18 +21,18 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃            ╔═ the number of volee 0.25.1 ═════════════════════════════════════════════════════════════════╗                                              ┃
+│                                │┃            ╔═ volee 0.25.1 ═══════════════════════════════════════════════════════════════════════════════╗                                              ┃
 │                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ║  ▸ number                                                                                    ║                                              ┃
 │                                │┃            ║  │ 0.25.2▏                                                                                   ║                                              ┃
 │                                │┃            ║  The name and the branch of the mission stay as they are.                                    ║                                              ┃
 │                                │┃            ║                                                                                              ║                                              ┃
-│                                │┃            ║  ↵ change   ^u clear   esc cancel                                                            ║                                              ┃
+│                                │┃            ║    release 0.25.1                                                                            ║                                              ┃
+│                                │┃            ║  Save the number first: ↑ goes back to it.                                                   ║                                              ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ║  ↵ change   ↓ release   ^u clear   esc cancel                                                ║                                              ┃
 │                                │┃            ║                                                                                              ║                                              ┃
 │                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                              ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
 ╭─ volee 0.25.1 ─────────────────╮┃                                                                                                                                                          ┃
 │ ● working · 12 min             │┃                                                                                                                                                          ┃
@@ -50,5 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃  not ready: 1 in progress, 1 asked and not started                                                                                                       ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff  o result ──────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  INSERT   ↵ send   esc back

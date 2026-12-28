@@ -30,5 +30,5 @@ expression: "screen(&mut app, columns, rows)"
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
   GONE   nothing you type is sent                                esc closes, then ↵ opens it again

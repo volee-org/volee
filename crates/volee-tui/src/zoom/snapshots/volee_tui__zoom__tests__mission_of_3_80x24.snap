@@ -4,6 +4,7 @@ expression: shown
 ---
  VOLEE   ◉ 1 waits for you  cart-tests
 ┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  repo…  / ━━━━━━┓
+┃  No action yet · a asks for one                                              ┃
 ┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 ┃ ┃ ◉ 1 waits · 4 min                                                        ┃ ┃
 ┃ ┃ Make the cart of 0.27.0 fast on a slow network.                          ┃ ┃
@@ -23,6 +24,5 @@ expression: shown
 ┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.              │ ┃
 ┃ │ │ ◇ subagent: reads the page of the orders                         2 min │ ┃
 ┃ │ ╰────────────────────────────────────────────────────────────────────────╯ ┃
-┃ ├──────────────────────────────────────┐                                     ┃
 ┗━ esc back · 0 auto ━━ ▾ 2 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

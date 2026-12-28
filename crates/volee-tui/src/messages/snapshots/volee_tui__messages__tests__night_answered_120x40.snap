@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║                                     │                                                                        ║   ┃
 │ ct║                                     │                                                                        ║   ┃
 │ wh╚═ ↵ go on   u undo   o its conversation   tab between agents ═════════════════════════════════════════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

@@ -749,7 +749,7 @@ impl App {
             Mode::Fix { text, .. } | Mode::CloseMission { text, .. } | Mode::Gone { text, .. } => {
                 Some(text)
             }
-            Mode::Ask(ask) => Some(&mut ask.text),
+            Mode::Ask(ask) if ask.on_text() => Some(&mut ask.text),
             Mode::Write { session, .. } => Some(self.drafts.text_mut(session)),
             Mode::Prepare(window) => match window {
                 crate::prepare::Window::Project(p) if p.typing => Some(&mut p.commands),
@@ -815,7 +815,8 @@ impl App {
                 let plan = (*plan).clone();
                 // An agent may have started again while the line was typed.
                 if let Some(why) = volee_proto::mission::refusal(&self.snapshot, &name, true) {
-                    self.keep_text(&format!("close mission {name}"), why, text);
+                    let title = format!("close mission {}", self.mission_called(&name));
+                    self.keep_text(&title, why, text);
                     return None;
                 }
                 self.close();
@@ -1366,7 +1367,7 @@ impl App {
             }
             Mode::Release(mission) => return Some(self.release_key(code, &mission)),
             Mode::Next(next) => {
-                if offline && matches!(code, KeyCode::Char('1'..='9' | 'c')) {
+                if offline && code == KeyCode::Char('c') {
                     self.say(crate::can::UNREACHABLE.to_owned());
                     return Some(None);
                 }
