@@ -128,7 +128,7 @@ fn the_tree_shows_all_that_one_mission_left() {
     app.selected = Some(LEFT.to_owned());
     app.put_shape(Shape::Tree);
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("left by the mission"), "{shown}");
+    assert!(shown.contains("left by  the mission checkout"), "{shown}");
     assert_eq!(crate::tree::roots(&app).len(), 2);
 }
 

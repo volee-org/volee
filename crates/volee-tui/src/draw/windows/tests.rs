@@ -35,6 +35,8 @@ fn drawn(app: &mut App, width: u16, height: u16) -> Buffer {
 
 fn opened(who: &str, keys: &str, width: u16, height: u16) -> (App, Buffer, Buffer) {
     let mut app = crate::demo::app("volee", NOW);
+    // What pulses would change by itself.
+    app.act.settings.animations = false;
     drawn(&mut app, width, height);
     app.selected = Some(who.to_owned());
     let before = drawn(&mut app, width, height);

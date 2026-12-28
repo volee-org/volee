@@ -438,16 +438,13 @@ impl App {
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn inbox_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
         let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
-        let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
-        if !self.drawn(Drawer::Messages) || self.act.mode != Mode::None || typing || !plain {
+        if !self.drawn(Drawer::Messages) || self.act.mode != Mode::None || typing {
             return None;
         }
-        if self.talk.picking.is_some() && self.talk.on {
-            return self.story_key(key);
-        }
         // `J` opens the Journal, here as everywhere.
-        if key.modifiers.contains(KeyModifiers::CONTROL) && self.on_the_inbox() {
+        if !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
             match key.code {
+                _ if key.modifiers != KeyModifiers::CONTROL || !self.on_the_inbox() => return None,
                 KeyCode::Char('d') => self.inbox.scroll += SCROLLED,
                 KeyCode::Char('u') => {
                     self.inbox.scroll = self.inbox.scroll.saturating_sub(SCROLLED);
@@ -455,6 +452,9 @@ impl App {
                 _ => return None,
             }
             return Some(None);
+        }
+        if self.talk.picking.is_some() && self.talk.on {
+            return self.story_key(key);
         }
         match key.code {
             KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
@@ -712,7 +712,7 @@ impl App {
             return false;
         }
         if item.card.is_some() && self.act.whole != item.card {
-            self.say("Read it to its end first: ctrl-d goes down.".to_owned());
+            self.say("Read it to its end first: ctrl-d.".to_owned());
             return false;
         }
         true

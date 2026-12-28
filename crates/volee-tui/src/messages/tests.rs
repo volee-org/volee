@@ -75,7 +75,7 @@ fn select(app: &mut App, session: &str) {
 
 fn down(app: &mut App) {
     app.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
-    app.now += GUARD_MS;
+    later(app, GUARD_MS);
 }
 
 #[test]
@@ -211,7 +211,11 @@ fn a_command_cut_by_the_screen_is_read_before_it_is_answered() {
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
     assert_eq!(digit(&mut app, '2'), None);
-    assert!(app.note.as_deref().is_some_and(|note| note.contains("ctrl-d")));
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|note| note.contains("ctrl-d"))
+    );
     for _ in 0..80 {
         down(&mut app);
     }

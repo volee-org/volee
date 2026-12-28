@@ -465,11 +465,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  v  tab       tree or list; the rail, the parts of Messages",
-            text,
-        ),
-        (
-            "  ← →          fold, unfold: in the tree and in the list",
+            "  v tab ← →    tree or list; the rail, other part; fold, unfold",
             text,
         ),
         (

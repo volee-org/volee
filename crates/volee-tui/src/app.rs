@@ -1747,6 +1747,11 @@ impl App {
             return None;
         }
         let told = std::mem::take(&mut self.act.leaving);
+        // The second one leaves: it does not only close what the first one said.
+        if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
+        {
+            self.overlay = None;
+        }
         let mut effect = self.take_key(key);
         if effect == Some(Effect::Quit)
             && !told
@@ -1931,8 +1936,11 @@ impl App {
         // that key does what it always does, but `esc` and `q`, which close it.
         if matches!(self.overlay, Some(Overlay::Told(_))) {
             self.overlay = None;
-            if matches!(key.code, KeyCode::Esc | KeyCode::Char('q')) {
+            if key.code == KeyCode::Char('q') {
                 self.closed_by_a_key();
+                return None;
+            }
+            if key.code == KeyCode::Esc {
                 return None;
             }
         }

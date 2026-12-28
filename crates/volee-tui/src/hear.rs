@@ -235,6 +235,7 @@ mod tests {
         let mut reason = app();
         keys(&mut reason, "o");
         reason.now += GUARD_MS;
+        screen(&mut reason, 100, 30);
         keys(&mut reason, "rbecause");
         reason.hear(report());
         assert!(reason.overlay.is_none());

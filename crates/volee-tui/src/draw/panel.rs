@@ -165,7 +165,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
                 let first = said.by_ref().take(3);
                 lines.extend(first.map(|line| (line.to_owned(), theme::TEXT.into())));
                 if said.next().is_some() {
-                    lines.push(("…".to_owned(), theme::DIM.into()));
+                    lines.push((CUT.to_owned(), theme::DIM.into()));
                 }
             }
         }
@@ -274,6 +274,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
         _ => dim,
     };
     let letter = agent.letter.as_ref();
+    let left = left_by(app, agent).unwrap_or_default();
     let changes = u16::try_from(width.saturating_sub(FACT)).unwrap_or(u16::MAX);
     let facts = [
         ("repo", place_of(agent), text),
@@ -284,6 +285,11 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
         ),
         ("changes", app.changes_of(agent, changes), text),
         ("mission", agent.mission.clone().unwrap_or_default(), text),
+        (
+            "left by",
+            left.strip_prefix("left by ").unwrap_or_default().to_owned(),
+            text,
+        ),
         ("role", role_line(app, agent), text),
         ("model", agent.model.clone().unwrap_or_default(), text),
         ("ctx", percent(agent), text),
@@ -317,6 +323,9 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
     }));
     lines
 }
+
+/// What is written where the rest does not fit.
+const CUT: &str = "… M shows the whole of it";
 
 /// The columns of the name of a fact.
 const FACT: usize = 9;
@@ -387,7 +396,7 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let room = usize::from(inside.height);
     if lines.len() > room {
         lines.truncate(room.saturating_sub(1));
-        lines.push(("… M shows the whole of it".to_owned(), theme::DIM.into()));
+        lines.push((CUT.to_owned(), theme::DIM.into()));
     } else {
         // What is known of it, with the room its request leaves.
         lines.extend(facts(app, agent, width));

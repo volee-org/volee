@@ -565,7 +565,11 @@ impl App {
                 for (at, (text, style)) in words.into_iter().enumerate() {
                     // A row of its own: the mark of a wrapped line would be written out.
                     let text = text.trim_end_matches(crate::select::map::SPACE);
-                    if at == end && more {
+                    if at == 0 && end == 0 && more && text.width() + sign.width() > under {
+                        // A line that is whole stays whole: the second one is free.
+                        say(text, style);
+                        say(sign.trim_start(), style);
+                    } else if at == end && more {
                         let text = fit(text, under.saturating_sub(sign.width()));
                         say(&format!("{}{sign}", text.trim_end()), style);
                     } else {

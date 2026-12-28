@@ -99,13 +99,19 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
         })
         .collect();
     let to_read: Vec<String> = to_read.iter().map(|a| a.session_id.clone()).collect();
-    let mut right = counts(app, area.width, names.len(), &to_read);
+    // With nobody who waits, what is to read is said first: never that nothing
+    // waits while something is there.
+    let read_first = names.is_empty() && !to_read.is_empty();
+    let aside: &[String] = if read_first { &[] } else { &to_read };
+    let mut right = counts(app, area.width, names.len(), aside);
     let head = match names.len() {
+        0 if read_first => format!("✓ {} to read", to_read.len()),
         0 => nobody(app),
         1 => "◉ 1 waits for you".to_owned(),
         many => format!("◉ {many} wait for you"),
     };
     let first = names.first().map(|(.., session)| session.clone());
+    let first = first.or_else(|| to_read.first().cloned());
     let style = if names.is_empty() {
         bold(theme::GREEN)
     } else {

@@ -941,11 +941,11 @@ fn one_that_hands_its_work_over_says_where_it_is() {
 #[test]
 fn the_panel_says_a_result_is_cut_only_when_it_is() {
     let mut app = app("login-times");
-    let more = "opens the whole of it";
+    let more = "M shows the whole of it";
     for (result, cut) in [
         ("One line.".to_owned(), false),
         ("1\n2\n3\n4".to_owned(), true),
-        ("wide ".repeat(60), true),
+        ("wide ".repeat(120), true),
     ] {
         change(&mut app, |m| {
             let mut cards = m.missions.iter_mut();

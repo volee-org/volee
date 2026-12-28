@@ -682,7 +682,12 @@ mod tests {
             ),
             ("web-checkout", "f", "f ask", "has no finished work to read"),
             ("web-checkout", "r", "r re", "has no finished work to read"),
-            ("web-checkout", "y", "y allow", "Nothing here waits for an answer"),
+            (
+                "web-checkout",
+                "y",
+                "y allow",
+                "Nothing here waits for an answer",
+            ),
             ("api-orders", "a", "a always", "M opens the request"),
             ("web-checkout", "R", "R risk", "set on the open work"),
         ] {
@@ -901,8 +906,8 @@ mod tests {
                 }
             }
         });
-        // Fewer keys are on screen while nothing is asked: the panel is not there.
-        assert!(shown > 80 && refused > 100, "{shown} {refused}");
+        // The answers are in Messages only.
+        assert!(shown > 60 && refused > 100, "{shown} {refused}");
     }
 
     #[test]
