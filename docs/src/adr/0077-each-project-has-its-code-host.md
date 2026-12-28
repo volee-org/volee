@@ -84,8 +84,8 @@ answers.
 that opens on its own, and never of an agent. Until then `doctor` and the settings of the
 project say that it is not known. "Not now" is kept too. The answer is a setting that decides
 ([0066](0066-settings-volee-writes.md)): the person changes it, by hand or by a command, and no
-agent does. It is kept for the project and its host, and offered first for another project of
-the same host.
+agent does. It holds for one project and its host. For the next project of the same host it is
+proposed, and the person confirms it: it never applies by itself.
 
 **Special cases:**
 
@@ -129,9 +129,14 @@ Without that, a commit pushed between the reading and the yes would go in unread
   project's own way, and `"rebase"` is refused with the reason, since what the pin protects when the
   branch is rewritten first is not said. A fast-forward may leave no commit of its own: the
   proof is then the squash commit, else the head itself, looked for in the base.
-- **Checks that were not read are not "no checks".** Today both are `ChecksState::None`, which lets a
-  lead merge. A state `Unknown` is added: it refuses a lead and an automatic merge (which waits for the checks from 0.30.1 on), and the person
-  sees "checks not read". Known checks are shown beside the number of the request.
+- **Checks that were not read are not "no checks".** At 0.30.0 both are `ChecksState::None`, which
+  lets a lead merge. 0.30.1 tells them apart, and an automatic merge waits for the checks from then on:
+  step 1c builds on it. Not read refuses a lead and an automatic merge, and the person sees "checks not
+  read". So does every host whose checks no client reads. Known checks are shown beside the number of the
+  request.
+- **Nor is a commit just pushed without checks.** The host takes a moment to write the first one down. An
+  empty list says "no checks" only once it is still empty a while after the commit arrived there. Until
+  then it is "not known yet", and refuses the same.
 - A client that is missing, too old or signed out says so, for its host only, with the command of *that*
   tool.
 
@@ -139,7 +144,7 @@ Without that, a commit pushed between the reading and the yes would go in unread
 
 volee stays useful. Agents, questions, missions, diffs and reviews do not depend on the host.
 
-**Pushing.** volee has never pushed, and this gives it no right to. The person does, or an
+**Pushing.** volee does not push, and has never done so. The person does, or an
 agent on their yes. The window shows the command, ready to be opened in a pane where it is typed and not run
 ([0015](0015-launching-and-proposing.md)).
 
@@ -223,30 +228,24 @@ files and refuses a new one. The places today:
 | 1a | The address, the host, the question | medium | `volee-git` `remote.rs`, `cli.rs`, `forge.rs` and a new `hosts.rs`; `volee-config`; `volee-store` (the cache); `volee-daemon` `forge_ready.rs`, `evidence.rs`, `server.rs`, `worktrees.rs`, `landed.rs`; `doctor.rs` | addresses, aliases and `insteadOf` in throwaway repositories; that no token leaves, with a local server that notes what it gets | nothing |
 | 1b | The words | medium: many files, small changes | those of part 4 | the screens | nothing |
 | 1c | Git alone: the merge window, the page, the fetch, the proof at rest, the checks shown | large | `actions/merge.rs`, `actions/mod.rs`, `acts.rs`, `landed.rs`, `agents_view.rs`, `volee-core/delivery.rs`, `volee-proto`, `act/draw.rs`, `draw/panel.rs` | all of it, with a bare repository in a folder served over SSH or `git://` as the host, each way to merge done by hand | nothing |
-| 2 | GitLab | large | new `volee-git/src/gitlab.rs` and its tests, `forge.rs`, `cmd/daemon.rs`, `messages/effect.rs` | read, checks, merge, a pin that refuses, a subgroup, a fork | a throwaway project on gitlab.com, so an account; or GitLab on this machine |
+| 2 | GitLab | large | new `volee-git/src/gitlab.rs` and its tests, `forge.rs`, `cmd/daemon.rs`, `messages/effect.rs` | read, checks, merge, a pin that refuses, a subgroup, a fork | GitLab on this machine; only if it cannot carry it, an account on gitlab.com |
 | 3 | Gitea | medium | new `gitea.rs`; the same others | the same | Gitea 28 on this machine; no account elsewhere |
 | 4 | Azure DevOps, read only | medium | new `azure.rs`; the same others | read, policies | an organization there |
 | later | Forgejo, Bitbucket | | | | a tool that prints for programs, and pins to merge |
 
-Steps 1a to 1c go first and together make every host correct. GitLab is worth its step because `glab` can
-do all four. Each later step stands alone, and none starts before somebody needs it. GitHub
+Steps 1a, 1b and 1c are the first version: together they make every host correct. GitLab comes next, since
+`glab` can do all four. It is tried first with a GitLab on this machine, if the machine can carry it.
+Each later step stands alone, and none starts before somebody needs it. GitHub
 Enterprise gets no step: it follows from 1a, and stays "not tried" until somebody with one does.
 
-**An account is asked of the person, never made by an agent.** Tests in CI use recorded outputs,
+**An account is asked of the person, only when a step needs it, and never made by an agent.** Tests in CI use recorded outputs,
 without the names or tokens of anybody.
 
 ## To settle before this is accepted
 
-1. **The timed fetch.** Proposed: yes, as in part 3, on by default, with a setting. Without it, volee
-   sees a merge only when it is asked, or at the next worker.
-2. **Who pushes.** Proposed: nothing changes, volee shows the command. The request that led here said
-   "volee pushes", which it never did.
-3. **No merge without a pin**, even when the tool can merge (Azure, and Gitea until one is found). Proposed:
-   yes. The person merges on the site, one key away.
-4. **The answer about a host** counts for one project, as asked, and is offered first for the next.
-   The other way is one answer for the whole host: fewer questions, and one mistake reaches further.
-5. **Bitbucket and Forgejo stay on git alone.** Proposed: yes. Anything else has volee keep a
-   token, or read text made for people.
+**The timed fetch**, which the person decides. Proposed: yes, as in part 3, on by default, with a setting.
+Without it, a merge made on a site is seen only when the person asks, before an act, or at the next worker.
+Until then the finished work stays among what waits for them, and its agent and its worktree with it.
 
 ## Consequences
 
@@ -271,6 +270,9 @@ without the names or tokens of anybody.
 - **Read the text of `fj`.** It is written for people and changes without notice.
 - **Merge here, then push the base.** It passes over the reviews and the protection of the base, and it is
   a right to push.
+- **Bitbucket and Forgejo through their API.** volee would keep a token for them. They stay on git alone.
+- **One answer for a whole host.** Fewer questions, but a mistake reaches every project there.
+- **volee pushes.** It is a right over what others see, and one command away for the person.
 - **Merge without a pin, after a last reading.** The time between both is short, and it is exactly when an
   agent may push.
 - **Never fetch, as today.** The person merges, comes back, and volee says nothing changed.
@@ -289,6 +291,6 @@ without the names or tokens of anybody.
 | A merge made on the site is seen after a `git fetch` by hand, or before a worker | volee fetches the base: when asked, before an act, every five minutes at most | 1c |
 | After a squash, the line of the agent changes only once its session has ended | As soon as the agent rests | 1c |
 | The same lines changed since a squash: proven on GitHub by the pull request, no proof elsewhere | The same on git alone; proven on GitLab too | 2 |
-| The checks are read and shown nowhere | Shown on GitHub, "not read" elsewhere; not read refuses a lead and an automatic merge | 1c |
+| The checks are read and shown nowhere | Shown on GitHub, "not read" elsewhere; not read, or not known yet, refuses a lead and an automatic merge | 0.30.1, then 1c |
 | The checks of a GitLab project are unknown | Shown | 2 |
 | GitHub Enterprise should work, never tried | Its host is named to `gh`. Still not tried | 1a |
