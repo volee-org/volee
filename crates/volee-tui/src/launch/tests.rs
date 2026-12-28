@@ -729,7 +729,7 @@ fn whoever_launches_others_is_told_once_how_to_share_the_work() {
     for lead_answers in [false, true] {
         for kind in [Kind::Lead, Kind::Mission] {
             let told = told(kind, lead_answers);
-            assert_eq!(told.matches(together::SHARING).count(), 1, "{told}");
+            assert_eq!(told.matches(SHARING).count(), 1, "{told}");
             // The limit is in it, and nowhere else to say another.
             assert_eq!(told.matches("three agents").count(), 1, "{told}");
             // What is true of one agent is not said of the mission.
@@ -747,7 +747,7 @@ fn whoever_launches_others_is_told_once_how_to_share_the_work() {
             "{worker}"
         );
     }
-    let text = together::SHARING;
+    let text = SHARING;
     let first = "What the person said about how to work comes first";
     assert!(text.lines().nth(1).unwrap().starts_with(first), "{text}");
     assert!(text.contains("without the person's yes"), "{text}");
