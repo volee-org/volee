@@ -884,15 +884,28 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
         let columns = listed.unwrap().0.x..size.0;
         let asks = row(&mut app, size, columns.clone(), "nightly-deps");
         let titles = words(&row(&mut app, size, columns.clone(), "STATE"));
+        let title = |name: &str| {
+            let before = titles.find(name).map(|at| &titles[..at]);
+            before.map(|before| before.chars().count())
+        };
+        let (state, since) = (title("STATE").unwrap(), title("SINCE").unwrap());
         let text = words(&asks);
+        // After the words of the state, in its column.
         let mark = sign(&asks, "◐", crate::theme::YELLOW).unwrap();
-        assert_ne!(asks[mark + 1].0, " ", "{size:?}: {text}");
-        assert!(text.contains("nightly-deps"), "{size:?}: {text}");
+        assert!((state..since).contains(&mark), "{size:?}: {text}");
+        let said = words(&asks[state..mark]);
+        assert!(said.contains("working"), "{size:?}: {text}");
         let opinions = std::mem::take(&mut app.opinions);
         let before = words(&row(&mut app, size, columns.clone(), "STATE"));
         assert_eq!(titles, before, "{size:?}");
-        let quiet = words(&row(&mut app, size, columns.clone(), "nightly-deps"));
-        assert_eq!(text.replace('◐', " "), quiet, "{size:?}");
+        // What it does is what it would like an opinion about: the rest stays.
+        let end = title("WHAT IT DOES").unwrap_or(asks.len());
+        let quiet = row(&mut app, size, columns.clone(), "nightly-deps");
+        assert_eq!(
+            words(&asks[state..end]).replace('◐', " "),
+            words(&quiet[state..end]),
+            "{size:?}"
+        );
         app.opinions = opinions;
 
         // Folded, the red words of the one that waits go first.
@@ -946,8 +959,11 @@ fn the_overview_marks_an_opinion_and_moves_nothing() {
     }
 }
 
+/// Whole, or not there: on a narrow screen the column leaves the list (ADR 0071,
+/// point 16), and the detail has them.
 #[test]
-fn the_list_has_the_changes_whole() {
+fn the_list_has_the_changes_whole_or_not_at_all() {
+    let whole = "+212 −118 ↑3 dirty";
     for size in SIZES {
         let mut app = app();
         let mut agents = app.snapshot.agents.iter_mut();
@@ -956,8 +972,20 @@ fn the_list_has_the_changes_whole() {
         changes.dirty = true;
         agent.changes = Some(changes);
         app.put_shape(Shape::List);
-        let text = screen(&mut app, size.0, size.1);
-        assert!(text.contains("+212 −118 ↑3 dirty"), "{size:?}\n{text}");
+        app.selected = Some("web-checkout".to_owned());
+        screen(&mut app, size.0, size.1);
+        // The list is drawn after the rail and the box under it, which have them too.
+        let listed = app.hits.iter().rfind(|hit| hit.1 == "web-checkout");
+        let columns = listed.unwrap().0.x..size.0;
+        let titles = words(&row(&mut app, size, columns.clone(), "STATE"));
+        let text = words(&row(&mut app, size, columns, "web-checkout"));
+        let wide = size.0 >= 200;
+        assert_eq!(titles.contains("CHANGES"), wide, "{size:?}: {titles}");
+        assert_eq!(text.contains(whole), wide, "{size:?}: {text}");
+        assert_eq!(text.contains("+212"), wide, "{size:?}: {text}");
+        app.overlay = Some(Overlay::Card);
+        let detail = screen(&mut app, size.0, size.1);
+        assert!(detail.contains(whole), "{size:?}\n{detail}");
     }
 }
 
