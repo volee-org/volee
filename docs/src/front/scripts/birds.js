@@ -27,7 +27,7 @@ const CREAM = [0x4a3f58, 0x9d8ba6, 0xd3c0c8, 0xf5e6df, 0xffffff];
 const GOLD = [0x4d3427, 0x9a6540, 0xd89a57, 0xf9d58c, 0xfff3cf];
 const WOOD = [0x3a2a2e, 0x5f443c, 0x8a6349, 0xb98a5c, 0xdcb27a];
 export const INK = 0x14101f;
-export const LED = { work: M.green, watch: M.lavender, sleep: M.blue, wait: M.red, done: M.yellow, stuck: M.peach, fly: M.sky };
+export const LED = { work: M.green, watch: M.lavender, sleep: M.blue, wait: M.red, done: M.yellow, merged: M.teal, stuck: M.peach, fly: M.sky };
 
 // The pen: how many fine pixels stand for one pixel of the first drawing, on each side.
 // Shapes are computed on the fine grid, small stamps are enlarged and their corners rounded.
@@ -343,7 +343,12 @@ export const egg = memo(function egg(u, c, crack = 0) {
   if (crack) { g.stamp(-3 * s, -5 * s, ['k.k.k.', '.k.k.k'], { k: 0x5a4658 }); }
   g.outline(0x2a2036); return g;
 });
-const shell = memo(function shell(u) { const g = new G(14, 10, 7, 8), k = small(u) ? 2 : 3; g.ell(0, -1, k + .5, k, CREAM); for (let i = -k; i <= k; i++) if (i & 1) g.dot(i, -k + (small(u) ? 1 : 1), -1); g.fill((x, y) => y < -k + 1, -1); g.outline(0x2a2036); return g; });
+/** What is left in the nest of a merged work: the lower half of the egg, its teeth up. */
+export const shell = memo(function shell(u, c) {
+  const from = egg(u, c), g = new G(16, 18, 8, 14), mid = -Math.round((small(u) ? 3 : 4.2) * g.K);
+  for (let k = 0; k < g.px.length; k++) { const x = k % g.w - g.ax, y = Math.floor(k / g.w) - g.ay, line = mid + (g.K > 1 ? [0, 1, 2, 3, 2, 1][(x + 600) % 6] : (x + 600) & 1); g.px[k] = y < line || from.px[k] < 0 ? -1 : y === line ? 0xffffff : from.px[k]; }
+  return g;
+});
 export const letter = memo(() => { const g = new G(11, 9, 5, 4); g.stamp(-3, -2, ['wwwwwww', 'wgwwwgw', 'wwgrgww', 'wwwrwww', 'vvvvvvv'], { w: 0xfff6ec, g: 0xb7a2b4, r: M.red, v: 0xd3c0c8 }); if (g.K > 1) { g.stroke(-3, -2, .5, 1.2, 0xb7a2b4); g.stroke(3.9, -2, .5, 1.2, 0xb7a2b4); } g.outline(INK); return g; });
 
 const CACHE = new Map();

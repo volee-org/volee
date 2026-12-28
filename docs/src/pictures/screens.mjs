@@ -28,11 +28,11 @@ const SCREENS = {
     en: 'The tree: a lead at the top, its missions under it, then their agents. One of them, in red, waits for you.',
     fr: 'L’arbre : un lead en haut, ses missions sous lui, puis leurs agents. L’un d’eux, en rouge, vous attend.' },
 };
-const OAK = { en: 'The oak at night. The lead sits at the top. On the branches under it, each mission has its birds: some sit by a nest with an egg, and one, in red, raises its wings because it waits for you.', fr: 'Le chêne la nuit. Le lead est en haut. Sur les branches, sous lui, chaque mission a ses oiseaux : certains sont près d’un nid avec un œuf, et l’un d’eux, en rouge, lève les ailes parce qu’il vous attend.' };
+const OAK = { en: 'The oak at night. The lead sits at the top. On the branches under it, each mission has its birds: one sits by a nest with an egg, some sleep, and two, in red, raise their wings because they wait for you.', fr: 'Le chêne la nuit. Le lead est en haut. Sur les branches, sous lui, chaque mission a ses oiseaux : l’un est près d’un nid avec un œuf, certains dorment, et deux autres, en rouge, lèvent les ailes parce qu’ils vous attendent.' };
 const made = {};
 /** The picture that `comment` asks for, or nothing. */
 export function screen(comment, lang) {
-  if (comment.startsWith('<!-- PICTURE: the animation')) return `<figure class="oak-picture not-content"><img src="${BASE}oak.png" width="570" height="324" alt="${OAK[lang]}" loading="lazy" decoding="async" /></figure>`;
+  if (comment.startsWith('<!-- PICTURE: the animation')) return `<figure class="oak-picture not-content"><img src="${BASE}oak.png" width="664" height="394" alt="${OAK[lang]}" loading="lazy" decoding="async" /></figure>`;
   const key = Object.keys(SCREENS).find((k) => comment.startsWith(`<!-- PICTURE: ${k}`)); if (!key) return;
   const { keys, tall, ...alt } = SCREENS[key];
   if (!made[key]) { const { picture, css } = album(`s${Object.keys(SCREENS).indexOf(key)}-`), at = play(keys), part = (w, h, line, kind) => picture(at, { w, h, line, kind, cut: [0, 2, w, h - 3] }), html = part(92, tall[0], 1.2, 'broad') + part(42, tall[1], 1.4, 'narrow'); made[key] = `<style>${css()}</style>${html}`; }

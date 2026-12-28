@@ -1,4 +1,5 @@
-// Makes the oak of the README from the site: the birds of its demo, as `b` shows them.
+// Makes the oak of the README, and the one of the page on the birds, from the site: the birds of
+// its demo, as `b` shows them.
 // The tree of the agents is taken from the program itself, by tree.mjs.
 //
 //   (cd docs && npm ci && npm run build)
@@ -23,13 +24,14 @@ try {
   await page.locator("#try").click();
   await page.evaluate(() => globalThis.voleeDemo.Demo.press("b"));
   await page.waitForTimeout(500);
-  const oak = await page.evaluate(() => {
+  const picture = (times) => page.evaluate((times) => {
     const from = document.querySelector("#birds"), to = document.createElement("canvas");
-    to.width = from.width * 2; to.height = from.height * 2;
+    to.width = from.width * times; to.height = from.height * times;
     const pen = to.getContext("2d"); pen.imageSmoothingEnabled = false; pen.drawImage(from, 0, 0, to.width, to.height);
     return to.toDataURL("image/png").split(",")[1];
-  });
-  writeFileSync(`${here}oak.png`, Buffer.from(oak, "base64"));
+  }, times);
+  writeFileSync(`${here}oak.png`, Buffer.from(await picture(2), "base64"));
+  writeFileSync(`${docs}public/oak.png`, Buffer.from(await picture(1), "base64"));
   await browser.close();
 } finally {
   server.kill();

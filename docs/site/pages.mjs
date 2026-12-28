@@ -34,7 +34,7 @@ export const GROUPS = [
     ['guides/when-changes-conflict', 'When two changes conflict', 'Quand deux changements se croisent'],
     ['guides/tidy-up', 'Tidy up', 'Ranger'],
     ['guides/make-it-yours', 'Make it yours', 'Régler volee à votre goût'],
-    ['guides/birds', 'The birds', 'Les oiseaux'],
+    ['guides/birds', 'The birds, state by state', 'Les oiseaux, état par état'],
     ['guides/troubleshooting', 'When something is wrong', 'Quand ça ne va pas'],
   ]],
   ['Look it up', 'Chercher un détail', [

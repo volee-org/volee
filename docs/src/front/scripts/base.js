@@ -40,6 +40,7 @@ export function look(b, T) {
   if (b.state === 'sleep') { pose = 'sleep'; eye = 'closed'; c = mix(c, 0x565a92, .42); }
   if (b.state === 'wait') { pose = (T >> 1) % 2 ? 'up' : 'down'; eye = 'wide'; c = M.red; if (still()) pose = 'up'; }
   if (b.state === 'done') { eye = p < 26 ? 'happy' : eye; pose = 'proud'; if (p === 3 || p === 4) dy = -2; }
+  if (b.state === 'merged') { eye = p < 26 ? 'happy' : eye; pose = 'proud'; }
   if (b.role === 'coord') f = (T + b.off) % 30 < 4 ? 1 : 0;
   if (b.joy > T && b.state !== 'wait') { eye = 'happy'; if (T % 6 < 2) dy = -1; }
   if (still()) { dy = 0; if (b.state === 'work') { pose = 'sit'; tw = 1; } if (eye === 'closed' && b.state !== 'sleep') eye = 'open'; }

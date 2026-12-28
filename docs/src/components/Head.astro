@@ -11,5 +11,6 @@ import { BASE } from '../../site/pages.mjs';
   const frames = document.querySelectorAll<HTMLElement>('.table-frame');
   const look = () => { for (const f of frames) if (f.scrollWidth > f.clientWidth) f.tabIndex = 0; else f.removeAttribute('tabindex'); };
   if (document.querySelector('.film')) import('./film.js');
+  if (document.querySelector('.birds-gallery')) import('./birds.js');
   look(); new ResizeObserver(look).observe(document.documentElement);
 </script>
