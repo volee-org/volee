@@ -132,7 +132,14 @@ def run(j):
     j.check("the person's own ~/.claude/settings.json did not change", J.account_left_alone(real))
     j.config()  # the journey's own config.lua says the hook port again
 
-    ui.keys("m")
+    # That step came by itself: volee holds the keys for a moment and says so (ADR 0041). A key
+    # it says it held is pressed again, as a person does; one that does nothing else is a failure.
+    def taken():
+        ui.keys("m")
+        answer = j.wait(lambda: next((words for words in ("your projects ·", "just changed")
+                                      if words in ui.screen()), None), 15)
+        return answer != "just changed" or not ui.lacks("just changed")
+    j.wait(taken, 30)
     j.require("m lists the projects volee saw, the one a session runs in ticked",
               ui.sees("your projects", os.path.basename(box.path)[:10]))
     j.check("it is ticked", any("[x]" in line and "] " + os.path.basename(box.path)[:10] in line
