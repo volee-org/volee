@@ -106,7 +106,7 @@ projet où vous êtes.
   Worktrees (les copies où travaillent les agents).
 
 Trois signes à connaître : un `◉` rouge vous attend, un `◐` jaune voudrait votre avis et
-continue, un `✓` vert a fini.
+continue, un `✓` vert a fini. [Tous les autres](../../reference/signs.md) (en anglais).
 
 **Vous parlez à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
 conversation de celui qui est sélectionné. Vous la lisez, et rien de ce que vous tapez

@@ -125,6 +125,14 @@ The volee window is not concerned.
 
 </details>
 
+<details><summary>An agent says "not proven"</summary>
+
+*may be the worker of …, not proven* means that volee started an agent, and cannot tell whether this
+session is that one, after a `/clear` for example. Until you say so, it hands it no message from another
+agent. Press `L` (`shift` and `l`) and choose what it is.
+
+</details>
+
 <details><summary>I copied, and there is nothing to paste</summary>
 
 *copied (by the terminal)* means that volee asked your terminal to copy. Some refuse, and none

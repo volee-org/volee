@@ -58,6 +58,9 @@ it with `w`, and answer it from Messages. To open its conversation there too, pr
 it to the background. Then `↵` opens it in volee. In Rex, tmux, tuios or herdr, you do not
 need this: volee finds its pane.
 
+Claude Code can stop a background session after an hour or more of rest. Nothing is lost: write to it
+with `w`, and it starts again on the same conversation.
+
 ### Your Claude account
 
 volee runs `claude` for a few things of its own, and that uses your Claude quota. [What

@@ -83,6 +83,9 @@ Select it, then `,` and `tab`: its model, its effort, its permission mode. volee
 agent rests, stops it, and starts it again on the same conversation. The window says first what
 would be lost: words typed at its prompt, a server it left running.
 
+Claude Code may then list the agent twice in `claude agents`, the old session being stopped. **Leave the
+old one there**: both share one folder, and removing the old one can remove that folder.
+
 ## When the work is too big for one
 
 `space`, `a`, `m` starts a **coordinator** instead: an agent that splits the goal between several

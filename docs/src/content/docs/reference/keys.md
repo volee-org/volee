@@ -42,8 +42,8 @@ does not answer it.
 | `L` | [Links](../guides/work-with-a-lead.md#put-your-own-sessions-under-it) the session to a lead or a mission |
 | `A` | Shows the agents that were cut, to resume them |
 | `x` | Says that it does not wait for you, when volee only guessed it |
-| `Z` | Hides a whole project. `P` shows the hidden ones |
-| `P` | Lists your projects: there, `Z` hides one and `z` brings it back |
+| `Z` | [Ignores a whole project](#ignoring-a-project). `P` shows those you ignore |
+| `P` | Lists your projects: there, `Z` ignores one and `z` brings it back |
 | `u` | Takes back your last answer, for 5 seconds |
 | `d` `r` `f` `m` | [Finished work](#finished-work): the changes, a review, a fix, the merge |
 | `e` `E` | Opens the folder of the agent in your editor |
@@ -55,6 +55,12 @@ does not answer it.
 | `ctrl+c` | Quits |
 
 Quitting volee ends none of your agents.
+
+### Ignoring a project
+
+volee then hides its sessions, and **holds none of their requests**: their permissions and questions
+are asked in their own terminals only. It counts for the copies of the project too, until you bring it
+back.
 
 ## Menu
 
@@ -425,6 +431,8 @@ Later, on the same screen:
 | Click | Selects. Again on the same line, opens |
 | Wheel | Moves, or goes through what an agent wrote |
 | Drag | Selects a text, and copies it |
+| Double click | Copies the word. A path or a web address is one word |
+| Triple click | Copies the whole line |
 | `ctrl`+click, or `alt`+click | Opens the web address under the pointer |
 
 To select as your terminal does, hold `shift` in most of them, or `option` in iTerm2. The setting

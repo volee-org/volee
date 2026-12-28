@@ -88,6 +88,10 @@ agent that finds a problem on its way, can type it.
 number, which you can change, then `release`, which asks for your `y`. It is offered when nothing is
 left to do and no test failed. If volee did not see the tests pass, it says so before you confirm.
 
+**It says *tests not known*?** volee believes only a plain command that runs all the tests, such as
+`npm test`, after the last change. With `npm test | tail`, or a part of the tests, it cannot tell. Ask
+the agent to run them again that way.
+
 The agent then pushes, tags and publishes. It is told to ask for your yes before each of these steps.
 **volee checks who started the release, not that the agent asked.** A lead may start one too.
 

@@ -124,6 +124,9 @@ end.
 If a request would end within the five seconds, your answer leaves at once, and the screen says
 so before. If you quit volee, the answers that wait leave at once too.
 
+Quit with `q` or `ctrl+c`: volee waits until your answer has arrived. If you close the terminal window
+instead, an answer of the last seconds may be lost, and nothing says so. The agent then goes on asking.
+
 </details>
 
 <details><summary>"Too late", but the question is still in the terminal</summary>
