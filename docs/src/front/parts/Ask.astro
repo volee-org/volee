@@ -1,0 +1,7 @@
+---
+const { t } = Astro.props;
+---
+<section class="deep" id="ask"><div class="wrap split">
+  <div><h2 set:html={t('ask.h')} /><p class="is-red" set:html={t('ask.b1')} /><p class="is-yellow" set:html={t('ask.b2')} /></div>
+  <figure class="sky" role="img" aria-label={t('skyask')}><canvas id="sky-ask"></canvas><div id="letter" aria-hidden="true"><b set:html={t('bird')} /><i set:html={t('birdname')} /></div></figure>
+</div></section>

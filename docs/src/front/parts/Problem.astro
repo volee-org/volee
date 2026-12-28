@@ -1,0 +1,12 @@
+---
+import Piece from './Piece.astro';
+const { t } = Astro.props;
+---
+<section class="wrap problem" id="problem">
+  <div class="lead"><h2 set:html={t('problem.h')} /><p set:html={t('problem.b1')} /><p set:html={t('problem.b2')} /></div>
+  <div class="three">
+    <div><p set:html={t('problem.b3.1')} /><Piece show="head" most="58" /></div>
+    <div><p set:html={t('problem.b3.2')} /><Piece show="done" /></div>
+    <div><p set:html={t('problem.b3.3')} /><Piece show="who" /></div>
+  </div>
+</section>

@@ -108,6 +108,7 @@ export const MOVED = {
   'architecture/claude-code': 'architecture/claude-code',
   'architecture/git': 'architecture/git',
   'adr/README': 'adr',
+  'adr/template': 'adr',
 };
 export function moved() {
   const all = Object.entries(MOVED).filter(([, to]) => to !== null).map(([from, to]) => (Array.isArray(to) ? { from, to: to[0], anchors: to[1] } : { from, to, anchors: {} }));

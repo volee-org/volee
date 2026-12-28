@@ -1,0 +1,5 @@
+---
+import { REPO } from '../../../site/pages.mjs';
+const { t, home } = Astro.props;
+---
+<footer class="foot"><div class="wrap"><span class="fine" set:html={t('foot')} /><a href={REPO}>GitHub</a><a href={`${home}start/first-steps/`} set:html={t('nav.docs')} /></div></footer>

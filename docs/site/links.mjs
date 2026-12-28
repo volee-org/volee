@@ -4,8 +4,10 @@
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { roles } from '../src/pictures/roles.mjs';
 import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, moved } from './pages.mjs';
 
+const DRAWINGS = { roles };
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const old = new Map(moved().map((m) => [m.from, m]));
 const address = (slug, hash = '') => BASE + (slug ? `${slug}/` : '') + hash;
@@ -26,7 +28,12 @@ export function addressOf(url, file, warn = () => {}) {
   if (target.startsWith(SRC)) {
     const inside = relative(SRC, target), kept = KEPT.includes(inside.split('/')[0]);
     if (inside === 'adr/index.html') return address('adr', hash); // how the first site named it
-    if (kept && /\.md$/.test(inside) && inside !== 'adr/template.md') { if (!existsSync(target)) throw lost('leads to no file'); return address(slugOf(inside), hash); }
+    if (kept && /\.md$/.test(inside) && inside !== 'adr/template.md') {
+      if (existsSync(target)) return address(slugOf(inside), hash);
+      /* A decision of a version that is not in this branch yet. */
+      if (COMPLETE || !/^adr\/\d{4}-/.test(inside)) throw lost('leads to no file');
+      warn(`${relative(ROOT, file)}: "${url}" is not in this branch yet`); return address('adr');
+    }
     const m = old.get(inside.replace(/\.md$/, ''));
     if (m) { const to = m.anchors[hash.slice(1)] ?? m.to; if (to) return address(to, hash); warn(`${relative(ROOT, file)}: the page that takes over "${url}" is not written yet`); return address(''); }
   }
@@ -42,6 +49,9 @@ export function siteMarkdown(logger) {
     const file = fileURLToPath(fileURL); if (!file.startsWith(SRC)) return;
     const kept = KEPT.some((d) => file.startsWith(`${SRC}${d}/`)), said = (s) => logger.warn(s);
     const point = (node, ctx) => { const to = addressOf(node.url, file, said); if (to !== node.url) ctx.setProperty(node, 'url', to); };
-    return { name: 'volee-site', link: point, definition: point, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
+    const lang = file.startsWith(DOCS + 'fr/') ? 'fr' : 'en';
+    /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing. */
+    const draw = (node, ctx) => { const name = /^<!-- PICTURE: (\w+)/.exec(node.value)?.[1]; if (DRAWINGS[name]) ctx.replaceNode(node, { raw: DRAWINGS[name](lang), mdxExpressions: false }); };
+    return { name: 'volee-site', link: point, definition: point, html: draw, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
   };
 }

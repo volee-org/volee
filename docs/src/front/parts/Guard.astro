@@ -1,0 +1,8 @@
+---
+import Piece from './Piece.astro';
+const { t } = Astro.props;
+---
+<section class="wrap split wide-left" id="guard">
+  <div><h2 set:html={t('guard.h')} /><div class="checks" set:html={t('guard.b1')} /></div>
+  <div><Piece show="merge" /><p class="limits" set:html={t('guard.b2')} /></div>
+</section>

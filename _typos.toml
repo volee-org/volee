@@ -18,6 +18,9 @@ extend-exclude = [
     "docs/src/content/docs/fr/",
     "docs/src/pages/fr/",
     "docs/site/pages.mjs",
+    "docs/src/front/texts/*.fr.*",
+    "docs/src/front/demo/guide.fr.js",
+    "docs/src/pictures/",
     "docs/redesign/texts/fr/",
     "docs/redesign/home-texts/*.fr.md",
     # English and French side by side.

@@ -1,0 +1,4 @@
+/* The drawings in lines: boxes, arrows and words, in the colours of the theme. */
+.picture { display: block; max-width: 100%; height: auto; } .picture text { font: 500 13px var(--body); fill: var(--ink); text-anchor: middle; } .picture .left { text-anchor: start; } .picture .strong { font-weight: 650; } .picture .on { font-weight: 650; fill: var(--on-main); }
+.picture circle { fill: var(--main); } .picture rect { fill: var(--raise); stroke: var(--edge); stroke-width: 1.5; } .picture .chief { stroke: var(--accent); stroke-width: 2.5; } .picture .frame { fill: none; stroke: var(--accent); stroke-dasharray: 5 4; }
+.picture .line, .picture .link { fill: none; stroke: var(--soft); stroke-width: 2; } .picture .link { stroke-width: 1.5; stroke: var(--edge); } .picture .head { fill: var(--soft); }
