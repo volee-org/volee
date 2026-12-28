@@ -5,7 +5,7 @@ body { margin: 0; background: var(--ground); color: var(--ink); font: 400 .9375r
 h1, h2, h3, h4, p, ul, ol, pre, figure, table, dl, dd { margin: 0; } ul, ol { padding: 0; list-style: none; }
 h1, h2 { font-family: var(--head); font-weight: 500; line-height: 1.1; text-wrap: balance; } h3 { font-size: 1rem; font-weight: 650; line-height: 1.35; }
 b, strong { font-weight: 650; } code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
-:not(pre) > code { font-size: .88em; padding: .05em .3em; background: var(--code); } kbd { display: inline-block; min-width: 1.5em; padding: 0 .35em; text-align: center; font-size: .82em; font-weight: 700; line-height: 1.6; background: var(--main); color: var(--on-main); }
+:not(pre) > code { font-size: .88em; padding: .05em .3em; background: var(--chip); -webkit-box-decoration-break: clone; box-decoration-break: clone; } kbd { display: inline-block; min-width: 1.5em; padding: 0 .35em; text-align: center; font-size: .82em; font-weight: 700; line-height: 1.6; background: var(--main); color: var(--on-main); }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; } a:hover { text-decoration-thickness: 2px; }
 button { font: inherit; color: inherit; cursor: pointer; } canvas { display: block; image-rendering: pixelated; } [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }

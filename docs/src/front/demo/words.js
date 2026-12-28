@@ -22,9 +22,9 @@ export const WORDS = {
   },
   list: { NAME: 'NAME', ROLE: 'ROLE', STATE: 'STATE', SINCE: 'SINCE', REPOSITORY: 'REPOSITORY', BRANCH: 'BRANCH', MODEL: 'MODEL', CTX: 'CTX', CHANGES: 'CHANGES' },
   foot: {
-    modes: { tree: ' DEMO ', list: ' DEMO ', merged: ' SEE ', messages: ' MESSAGES ', journal: ' JOURNAL ', worktrees: ' WORKTREES ', work: ' REVIEW ', result: ' RESULT ', merge: ' CONFIRM ', diff: ' DIFF ', keys: ' KEYS ', menu: ' MENU ', view: ' NORMAL ', insert: ' INSERT ', write: ' INSERT ' },
+    modes: { tree: ' DEMO ', list: ' DEMO ', merged: ' SEE ', messages: ' MESSAGES ', journal: ' JOURNAL ', worktrees: ' WORKTREES ', work: ' REVIEW ', result: ' RESULT ', merge: ' CONFIRM ', diff: ' DIFF ', keys: ' KEYS ', menu: ' MENU ', view: ' NORMAL ', insert: ' INSERT ', write: ' INSERT ', birds: ' BIRDS ' },
     open: '↵ open', toList: 'v list', toTree: 'v tree', filter: '/ filter', messages: 'M Messages', journal: 'J Journal', worktrees: 'W Worktrees', menu: '␣ menu', keys: '? keys', leave: 'tab leave',
-    back: 'esc back to the tree', close: 'esc close', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'in the diff: every key goes to it',
+    back: 'esc back to the tree', close: 'esc close', birds: 'any key brings volee back', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'in the diff: every key goes to it',
     leaves: '◷ answer to {name} leaves in {s} s', undo: 'u undo',
     view: 'reading {name}: your keys are volee’s', insert: 'writing to {name}: every key goes to it',
   },
@@ -79,13 +79,13 @@ export const WORDS = {
     rows: [
       ['EVERYWHERE'],
       ['↑↓←→ hjkl', 'move, along the links'], ['↵  i', 'read the agent here; write to it'], ['o  d', 'open: its request, work or card; its diff'],
-      ['M  J  W', 'Messages, Journal, Worktrees: open, close'], ['n  N', 'who waits for you: the next, the one before'], ['v', 'tree or list'], ['g G', 'first, last'],
+      ['M  J  W', 'Messages, Journal, Worktrees: open, close'], ['n  N', 'who waits for you: the next, the one before'], ['v', 'tree or list'], ['b', 'the birds; any key comes back'], ['g G', 'first, last'],
       ['A PERMISSION OR A QUESTION'],
       ['↑↓ 1-9', 'in Messages: choose an answer'], ['↵  i', 'send what is chosen; answer in your own words'], ['u', 'take the last answer back, for 5 seconds'], ['e  x', 'an opinion: see it, set it aside'],
       ['FINISHED WORK'],
       ['d r f m', 'diff, review, ask for a fix, merge (y confirms)'],
       ['NOT IN THIS DEMO', 1],
-      ['+ - 0  .  /', 'zoom; show ended; filter by a word', 1], ['p w L A b', 'in your multiplexer; write; link; resume; birds', 1], ['␣ a …', 'start and close missions, end an agent', 1],
+      ['+ - 0  .  /', 'zoom; show ended; filter by a word', 1], ['p w L A', 'in your multiplexer; write; link; resume', 1], ['␣ a …', 'start and close missions, end an agent', 1],
     ],
   },
   menu: {
@@ -105,7 +105,7 @@ export const WORDS = {
   /* Keys of the program that the demo leaves out, and what they do there. */
   absent: {
     '+': 'it zooms on a card', '-': 'it shows the tree from farther away', '0': 'it lets volee choose the size of the tree', '.': 'it shows the subagents that ended', '/': 'it filters by a word', 'p': 'it opens the agent in your multiplexer', 'w': 'it writes to the agent',
-    'L': 'it links a session to a mission', 'A': 'it resumes the agents that were cut', 'b': 'it opens the birds, shown lower on this page', ',': 'it opens the settings', 'Z': 'it ignores a project', 'P': 'it lists the projects', 'z': 'it takes a project back', 'q': 'it quits volee, and the agents go on',
+    'L': 'it links a session to a mission', 'A': 'it resumes the agents that were cut', ',': 'it opens the settings', 'Z': 'it ignores a project', 'P': 'it lists the projects', 'z': 'it takes a project back', 'q': 'it quits volee, and the agents go on',
     '1': 'it starts the next action of the mission', '2': 'it starts the next action of the mission', '3': 'it starts the next action of the mission',
     'E': 'it opens your editor', 'e': 'it opens your editor', 'R': 'it changes the risk of the work', 's': 'it is not used on this screen', 'c': 'it closes the mission, or shows the last messages of the agent', 'a': 'it asks for another action',
   },

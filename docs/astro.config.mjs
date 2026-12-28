@@ -19,7 +19,7 @@ export default defineConfig({
       editLink: { baseUrl: `${REPO}/edit/main/docs/` },
       sidebar: sidebar(),
       customCss: ['./src/styles/tokens.css', './src/styles/docs.css', './src/styles/pictures.css'],
-      expressiveCode: { defaultProps: { frame: 'none' }, styleOverrides: { borderRadius: '0', borderColor: 'var(--line)', codeBackground: 'var(--code)' } },
+      expressiveCode: { defaultProps: { frame: 'none', wrap: true, hangingIndent: 2 }, styleOverrides: { borderRadius: '0', borderColor: 'var(--line)', codeBackground: 'var(--code)' } },
       disable404Route: true,
       routeMiddleware: './site/route.mjs',
       markdown: { processedDirs: ['./src/architecture', './src/adr'] },

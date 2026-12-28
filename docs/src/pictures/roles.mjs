@@ -10,8 +10,8 @@ const WORDS = {
   fr: {
     you: 'vous', agent: 'agent', worker: 'worker', lead: 'lead', coordinator: 'coordinateur', mission: 'mission : refunds',
     tasks: [['corriger', 'le menu'], ['mettre à jour', 'les paquets'], ['relire', 'le guide']], goals: [['rembourser', ''], ['chercher', 'plus vite'], ['nouveaux', 'paquets']], parts: ['dans le site', 'dans l’API'],
-    alt: 'Avec une seule tâche, vous parlez à un agent. Avec plusieurs tâches sans lien, vous lancez un worker pour chacune. Avec un lead, vous ne parlez qu’à lui et il lance les workers. Avec un grand objectif, un coordinateur le partage entre des workers, dans une seule mission.',
-    titles: ['Une tâche', 'Plusieurs tâches sans lien', 'Plusieurs objectifs, sur des jours', 'Un grand objectif'],
+    alt: 'Avec une seule tâche, vous parlez à un agent. Avec plusieurs tâches sans lien, vous lancez un worker pour chacune. Avec un lead, vous ne parlez qu’à lui et il lance les workers. Avec un gros objectif, un coordinateur le partage entre des workers, dans une seule mission.',
+    titles: ['Une tâche', 'Plusieurs tâches sans lien', 'Plusieurs objectifs, sur plusieurs jours', 'Un gros objectif'],
   },
 };
 const W = 272, H = 232, MID = W / 2;

@@ -11,7 +11,7 @@ import { Screen } from './screen.js';
 import { TALK, WORDS } from './words.js';
 import { Tree } from './tree.js';
 export const Demo = (() => {
-  const box = $('#screen'), rowsBox = box && $('.rows', box), pad = $('#pad'), E = new Engine(), after = [];
+  const box = $('#screen'), rowsBox = box && $('.rows', box), birds = box && $('.birds', box), pad = $('#pad'), E = new Engine(), after = [];
   let size = { w: 0, h: 0, cw: 7.5, ch: 15 }, shown = [], grid = null, faces = [], beat = 0, last = 0, clock = 0, spoken = '', hand = true;
 
   const taken = [];
@@ -33,7 +33,7 @@ export const Demo = (() => {
   function render() {
     grid = Screen.draw(E, size.w, size.h, { beat, moves: !still(), tour: !hand, lang: site.lang }); grid.tall = size.phone;
     grid.rows(PALETTES[site.theme]).forEach((s, i) => { if (s !== shown[i]) { rowsBox.children[i].innerHTML = shown[i] = s; } });
-    portraits(box, grid, size, faces, beat); buttons(); speak(); after.forEach(f => f(E)); E.log.length = 0;
+    birds.hidden = E.win !== 'birds'; birds.style.height = `${4 + (size.h - 1) * size.ch}px`; portraits(box, grid, size, faces, beat); buttons(); speak(); after.forEach(f => f(E)); E.log.length = 0;
   }
   /* A page that only shows pieces of the screen needs the heads, and no more. */
   if (!box) return { portraits };
@@ -53,9 +53,9 @@ export const Demo = (() => {
 
   /* Buttons under the screen, for a finger: the keys that act now. */
   function keysNow() {
-    const w = E.win, it = E.item, K = [['esc', 'esc'], ['up', '↑'], ['down', '↓']];
+    const w = E.win, it = E.item, K = [['esc', 'esc'], ['up', '↑'], ['down', '↓']]; if (w === 'birds') return [['esc', 'esc', 'back']];
     if (E.field) return [['esc', 'esc'], ['enter', '↵']];
-    if (!w) return [['up', '↑'], ['down', '↓'], ['enter', '↵', 'open'], ['M', 'M', 'Messages'], ['o', 'o', 'detail'], ['v', 'v', E.shape === 'list' ? 'tree' : 'list'], ['J', 'J', 'Journal'], ['?', '?', 'keys']];
+    if (!w) return [['up', '↑'], ['down', '↓'], ['enter', '↵', 'open'], ['M', 'M', 'Messages'], ['o', 'o', 'detail'], ['v', 'v', E.shape === 'list' ? 'tree' : 'list'], ['J', 'J', 'Journal'], ['b', 'b', 'birds'], ['?', '?', 'keys']];
     if (w === 'messages') return it ? [...it.choices.map((c, i) => [String(i + 1), String(i + 1)]), ['enter', '↵', 'send'], ['u', 'u', 'undo'], ['n', 'n', 'next'], ['esc', 'esc']] : [['enter', '↵', 'next'], ['u', 'u', 'undo'], ['n', 'n', 'next'], ['esc', 'esc']];
     if (w === 'result') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['o', 'o', 'talk'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'work') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'merge') return [['y', 'y', 'merge'], ['esc', 'esc']];
     if (w === 'diff') return [['down', '↓'], ['up', '↑'], ['q', 'q', 'close']]; if (w === 'view') return [['i', 'i', 'write'], ['d', 'd', 'diff'], ['esc', 'esc']]; return K;
@@ -71,7 +71,7 @@ export const Demo = (() => {
   function speak() {
     const a = E.me, it = E.item, f = E.flown, n = E.waiting.length; let s;
     if (E.said) s = E.said.text; else if (E.field) s = `Writing. ${E.field.text ? '' : 'Enter sends, escape goes back.'}`; else if (E.win === 'messages') { if (E.between) s = 'Messages between agents.'; else if (it) { const p = E.picks[it.line]; s = p !== undefined && it.choices[p] ? `Chosen: ${p + 1}, ${it.choices[p].label}. Enter sends.` : `${Tree.name(it.a)}. ${it.ask} ${it.command ?? ''} ${it.effect?.text ?? ''} ${it.choices.map((c, i) => `${i + 1}: ${c.label}.`).join(' ')}`; } else if (f) s = f.sent ? 'Your answer arrived.' : `Your answer leaves in five seconds: ${f.label}. U takes it back.`; else s = WORDS.box.empty[0]; }
-    else if (E.win === 'result') s = `The result of ${Tree.name(a)}. ${E.work[a.id].says.join(' ')} D diff, M the whole work, escape closes.`; else if (E.win === 'work') s = `The work of ${Tree.name(a)}. ${E.work[a.id].summary} D diff, M merge, escape close.`; else if (E.win === 'merge') s = `Merge ${a.branch} into main? Y merges, escape cancels.`; else if (E.win === 'merged') s = fill(WORDS.merge.done, { name: Tree.name(a) }); else if (E.win === 'diff') s = `The diff of ${Tree.name(a)}: ${a.add} lines added, ${a.del} removed.`; else if (E.win === 'view') { const said = E.talks[a.id]?.findLast(b => b[0] !== 'end'); s = `The conversation of ${Tree.name(a)}. ${said ? said[0] === 'note' ? fill(TALK.note[site.lang], { name: Tree.name(a) }) : [said[0] === 'edit' ? 'Edit' : said[0] === 'runs' ? 'Run' : '', said[1].replace(/\*\*|`/g, ''), said[0] === 'runs' ? said[2].join(', ') : ''].filter(Boolean).join(' ') : a.doing ?? ''} I writes, escape closes.`; } else if (E.win) s = `Window: ${E.win}. Escape closes.`;
+    else if (E.win === 'birds') s = `The oak and its birds: one for each agent. ${n ? n + (n === 1 ? ' is' : ' are') + ' red and waits for you. ' : ''}Any key comes back.`; else if (E.win === 'result') s = `The result of ${Tree.name(a)}. ${E.work[a.id].says.join(' ')} D diff, M the whole work, escape closes.`; else if (E.win === 'work') s = `The work of ${Tree.name(a)}. ${E.work[a.id].summary} D diff, M merge, escape close.`; else if (E.win === 'merge') s = `Merge ${a.branch} into main? Y merges, escape cancels.`; else if (E.win === 'merged') s = fill(WORDS.merge.done, { name: Tree.name(a) }); else if (E.win === 'diff') s = `The diff of ${Tree.name(a)}: ${a.add} lines added, ${a.del} removed.`; else if (E.win === 'view') { const said = E.talks[a.id]?.findLast(b => b[0] !== 'end'); s = `The conversation of ${Tree.name(a)}. ${said ? said[0] === 'note' ? fill(TALK.note[site.lang], { name: Tree.name(a) }) : [said[0] === 'edit' ? 'Edit' : said[0] === 'runs' ? 'Run' : '', said[1].replace(/\*\*|`/g, ''), said[0] === 'runs' ? said[2].join(', ') : ''].filter(Boolean).join(' ') : a.doing ?? ''} I writes, escape closes.`; } else if (E.win) s = `Window: ${E.win}. Escape closes.`;
     else s = `${Tree.name(a)}, ${WORDS.status[a.status]}${a.doing ? ', ' + a.doing : ''}. ${n ? n + (n === 1 ? ' waits' : ' wait') + ' for you.' : 'Nothing waits for you.'}`;
     if (s !== spoken) { spoken = s; if (hand && (document.activeElement === box || pad.contains(document.activeElement))) say(s); }
   }
@@ -86,7 +86,7 @@ export const Demo = (() => {
   let down = null, seen = false, moved = 0;
   box.addEventListener('keydown', key);
   box.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  box.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const h = under(e); take(); if (h) E.act(h.act); render(); });
+  box.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const h = under(e); take(); if (E.win === 'birds') E.press('esc'); else if (h) E.act(h.act); render(); });
   box.addEventListener('dblclick', e => { const h = under(e); if (h?.act.pick) { E.press('enter'); render(); } });
   box.addEventListener('pointermove', e => { const h = under(e); box.style.cursor = h && Object.keys(h.act).length ? 'pointer' : 'default'; });
   box.addEventListener('focus', () => { spoken = ''; speak(); if (!hand && spoken) say(spoken); });

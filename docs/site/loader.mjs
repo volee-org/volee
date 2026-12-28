@@ -1,7 +1,7 @@
 // The pages of the site come from three folders: `content/docs`, and the architecture and the
 // decisions, which stay where the rest of the repository links to them.
 import { glob } from 'astro/loaders';
-import { DOCS, KEPT, SRC, tied, tiedPage, titleOf } from './pages.mjs';
+import { DOCS, KEPT, SRC, tied, tiedPage, titleOf, words } from './pages.mjs';
 
 const from = (dir, prefix) => ({
   dir, prefix,
@@ -11,13 +11,14 @@ const from = (dir, prefix) => ({
   } }).load,
 });
 
-/** The spaces of French, once the page is made: the anchors of its titles stay as they were. */
-function french(page) {
+/** The words of its code, and the spaces of French, once the page is made: the anchors of its titles stay as they were. */
+function dressed(page) {
+  if (page.rendered) page = { ...page, rendered: { ...page.rendered, html: words(page.rendered.html) } };
   if (!page.id.startsWith('fr/')) return page;
-  const { data, rendered } = page, words = Object.fromEntries(['title', 'description'].filter((k) => data[k]).map((k) => [k, tied(data[k])]));
-  if (!rendered) return { ...page, data: { ...data, ...words } };
+  const { data, rendered } = page, said = Object.fromEntries(['title', 'description'].filter((k) => data[k]).map((k) => [k, tied(data[k])]));
+  if (!rendered) return { ...page, data: { ...data, ...said } };
   const headings = rendered.metadata?.headings?.map((h) => ({ ...h, text: tied(h.text) }));
-  return { ...page, data: { ...data, ...words }, rendered: { ...rendered, html: tiedPage(rendered.html), metadata: { ...rendered.metadata, headings } } };
+  return { ...page, data: { ...data, ...said }, rendered: { ...rendered, html: tiedPage(rendered.html), metadata: { ...rendered.metadata, headings } } };
 }
 
 export function siteLoader() {
@@ -28,7 +29,7 @@ export function siteLoader() {
       for (const { prefix, load } of folders) {
         /* Each folder sees its own pages only: it would remove the others as gone. */
         const mine = (id) => (KEPT.find((d) => id === d || id.startsWith(`${d}/`)) ?? '') === prefix;
-        const store = new Proxy(context.store, { get: (s, k) => k === 'keys' ? () => s.keys().filter(mine) : k === 'set' ? (page) => s.set(french(page)) : typeof s[k] === 'function' ? s[k].bind(s) : s[k] });
+        const store = new Proxy(context.store, { get: (s, k) => k === 'keys' ? () => s.keys().filter(mine) : k === 'set' ? (page) => s.set(dressed(page)) : typeof s[k] === 'function' ? s[k].bind(s) : s[k] });
         const parseData = (page) => context.parseData(prefix ? { ...page, data: { title: titleOf(page.filePath), ...(prefix === 'adr' && page.id !== 'adr' && { pagefind: false }), ...page.data } } : page);
         await load({ ...context, store, parseData });
       }

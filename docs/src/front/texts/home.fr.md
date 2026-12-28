@@ -31,7 +31,7 @@ demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
 `M` ouvre Messages : ce que plusieurs agents attendent de vous, réuni pour que rien ne se perde.
 Vous pouvez répondre ici, ou dans la conversation. Pour `search-spike`, `1` choisit et `↵` envoie.
-Pendant cinq secondes, `u` reprend votre réponse. Il reprend ensuite son travail.
+Pendant cinq secondes, `u` reprend votre réponse. Ensuite, l'agent se remet au travail.
 
 ### 4. Vous donnez votre avis
 
@@ -193,7 +193,8 @@ volee. [Premiers pas](first-steps.md) va de là à votre première fusion.
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
 l'agent. Un changement fini y part aussi quand vous demandez une relecture par IA, ou à chaque
-fois si vous avez activé la relecture automatique. Les deux se coupent.
+fois si la relecture automatique est activée : vous l'avez cochée au premier démarrage, ou vous
+avez sauté cette étape. Les deux se coupent.
 
 ### Est-ce que ça coûte des tokens ?
 

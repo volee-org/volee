@@ -139,13 +139,14 @@ export class Engine {
   press(k) {
     this.said = null; const F = this.field;
     if (F) return this.typed(k, F);
-    const w = this.win;
+    const w = this.win; if (w === 'birds') return this.close();
     if (k === 'esc' || (k === 'q' && w)) return this.close();
     if (w === 'merged') { if (k === 'enter') this.close(); else this.say(WORDS.said.escFirst); return; }
     if (w === 'merge') { if (k === 'y') this.merge(); else this.say(WORDS.said.yesOrNo, { key: k === 'enter' ? '↵' : k }); return; }
     if (w === 'menu') { this.stack.pop(); if ('kMJWov'.includes(k)) return this.press(k === 'k' ? '?' : k); return this.absent(k); }
     if (k === '?') { if (w === 'keys') this.stack.pop(); else this.stack.push('keys'); return; }
     if (w === 'keys') return this.say(WORDS.said.escFirst);
+    if (k === 'b' && !w) { this.stack.push('birds'); this.note('birds'); return; }
     if (k === ' ' && !w) { this.stack.push('menu'); return; }
     if (k === 'M') return w === 'messages' ? this.close() : this.openBox();
     if ((k === 'J' || k === 'W') && w !== 'view') { const d = k === 'J' ? 'journal' : 'worktrees'; if (w === d) return this.close(); this.stack = [d]; this.note(d); return; }
@@ -230,7 +231,7 @@ export class Engine {
   /* A click on something drawn. */
   act(d) {
     if (d.key) return this.press({ '↵': 'enter', esc: 'esc', '␣': ' ', tab: 'right' }[d.key] ?? d.key);
-    this.said = null;
+    this.said = null; if (this.win === 'birds') return this.close();
     if (d.pick) return this.pick(d.pick); if (d.line) { this.field = null; if (this.win !== 'messages') return this.openBox(d.line); this.between = false; return this.turn(d.line); }
     if (d.choice !== undefined) { this.field = null; return this.choose(d.choice); } if (d.shape) { this.shape = d.shape; return; } if (d.filter) { this.filter = d.filter; return; }
     if (d.tab !== undefined) { this.between = d.tab; return; } if (d.row) { this.at[d.row[0]] = d.row[1]; } if (d.close) return this.close();

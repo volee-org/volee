@@ -189,7 +189,8 @@ goes from here to your first merge.
 volee has no server and no account. But it runs `claude`, with your own Claude account. The
 start of each agent's task goes to Anthropic, to write the line that says what
 the agent is for. A finished change goes there too when you ask for an AI review, or each
-time if you turned automatic review on. Both can be switched off.
+time if automatic review is on: you ticked it at the first start, or you skipped that step. Both
+can be switched off.
 
 ### Does it use my tokens?
 

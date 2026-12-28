@@ -53,7 +53,7 @@ export const Play = (() => {
   /* The key of the gesture, for a moment, over the screen and never on its words: it takes the
      place of "Scroll to go on". */
   const quiet = () => { flash?.cancel(); dim?.cancel(); };
-  function press(b) { if (!b.show) return; const [key, word] = b.show.map(w => GUIDE[site.lang].keys?.[w] ?? w); quiet(); cap.innerHTML = `<kbd>${key}</kbd>${word ? ` ${word}` : ''}`; flash = cap.animate([{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], 1100); dim = goon.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], 1100); }
+  function press(b) { if (!b.show) return; const [key, word] = b.show.map(w => GUIDE[site.lang].keys?.[w] ?? w); quiet(); cap.innerHTML = `<kbd>${key}</kbd>${word ? ` ${word}` : ''}`; flash = cap.animate([{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], 1100); dim = goon.animate([{ opacity: 0 }, { opacity: 0, offset: .99 }, { opacity: 1 }], 1100); }
   /* Before the first gesture, the name on the top line is the one of the bird. */
   function point() { const r = n === 0 && !Demo.hand ? Demo.find('search-spike 4 min') : null; mark.hidden = !r; if (r) mark.style.cssText = `left:${r.x - 5}px;top:${r.y - 1}px;width:${r.w + 10}px;height:${r.h + 3}px`; }
 
@@ -66,9 +66,11 @@ export const Play = (() => {
   }
   Demo.taken.push(hand);
   function back() { hand(false); place(); if (playing()) { n = -1; Demo.show(Score.states()[Score.at(now())]); follow(); point(); } else show.classList.remove('is-open'); }
+  /* The person asked for the screen: all of it comes into the window. */
+  function seat() { const y = stage.getBoundingClientRect().top; if (Demo.hand && (y < -1 || Demo.box.getBoundingClientRect().bottom > innerHeight + 1)) scrollBy({ top: y, behavior: still() ? 'instant' : 'smooth' }); }
   function open() {
     if (playing()) Demo.take(); else { show.classList.add('is-open'); hand(true); Demo.E.reset(); Demo.take(); Demo.render(); }
-    Demo.box.focus({ preventScroll: true }); say($('#byhand').textContent);
+    Demo.box.focus({ preventScroll: true }); say($('#byhand').textContent); requestAnimationFrame(seat);
   }
 
   function mode() {
