@@ -91,7 +91,9 @@ LOOKS = """os.mkdir(HOME_ + '/daemons/mine'); open(HOME_ + '/daemons/mine/file',
 def fenced(root, number, act, seconds=6, during=None):
     """Runs `act` inside a fence around a made up home. Returns the exit status, what was said,
     and whether the home is as it was."""
-    home, run = os.path.join(root, "home-%d" % number), os.path.join(root, "run-%d" % number)
+    # The folder of the run names its tmux server: another self-test may run beside this one.
+    home = os.path.join(root, "home-%d" % number)
+    run = os.path.join(root, "run-%d-%s" % (number, os.path.basename(root)[-8:]))
     state = os.path.join(home, ".local", "state", "volee", "daemon")
     for folder in (os.path.join(home, ".claude"), os.path.join(home, ".config", "volee"),
                    os.path.join(home, ".local", "bin"), state, run):
@@ -570,12 +572,16 @@ def check_parts(root):
         begun.wait(10)
         os.kill(os.getpid(), signal.SIGINT)
     started = time.time()
+    # A shell that starts this in the background has it ignore ctrl+c.
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
     threading.Thread(target=interrupts, daemon=True).start()
     try:
         beside.run(Parts(root), {"a": waits})
         stopped = False
     except KeyboardInterrupt:
         stopped = True
+    finally:
+        signal.signal(signal.SIGINT, before)
     check("an interruption ends what the parts wait for, before the cleanup",
           stopped and len(ended) == 1 and time.time() - started < 5, time.time() - started)
 
