@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 
+import beside
 import common
 import fence
 import journey as J
@@ -506,6 +507,79 @@ def check_lanes(root):
           and not os.path.exists(run.root) and time.time() - began < 15, text)
 
 
+class Parts:
+    """Stands for the journey whose parts are played side by side."""
+
+    def __init__(self, folder):
+        self.workdir, self.roots, self.prefix, self.ids = folder, [], "vj", []
+        self.said, self.results = [], []
+
+    def say(self, text):
+        self.said.append(text)
+
+    def check(self, what, passed, seen=""):
+        self.results.append((what, bool(passed)))
+        return bool(passed)
+
+
+def check_parts(root):
+    """Parts of a journey side by side."""
+    weights = {"a": 220, "b": 290, "c": 250, "d": 370, "e": 90}
+    check("one group plays the parts in their order", beside.shared_out(weights, 1) == [list("abcde")])
+    groups = beside.shared_out(weights, 2)
+    check("two groups have each part once, and about as much to do", sorted(sum(groups, [])) == list("abcde")
+          and abs(sum(weights[n] for n in groups[0]) - 610) <= 60, groups)
+    check("no group is empty", len(beside.shared_out(weights, 9)) == 5)
+
+    j = Parts(root)
+    both = threading.Barrier(2, timeout=10)
+    def meets(part):
+        both.wait()
+        part.knows("s")
+        return part.check("met", True)
+    done = beside.run(j, {"a": meets, "b": meets})
+    check("the parts run together, and say which they are", done == {"a": True, "b": True}
+          and sorted(j.results) == [("[a] met", True), ("[b] met", True)], (done, j.results))
+    allowed = json.loads(J.read_text(os.path.join(root, "allowed.json")))
+    check("each adds its sessions to those of the run", allowed["ids"] == ["s", "s"], allowed)
+
+    j, went_on = Parts(root), []
+    def fails(part):
+        part.require("a check", False)
+    def breaks(_part):
+        raise ValueError("on purpose: a part that breaks")
+    def goes_on(part):
+        part.wait(lambda: len(j.results) == 2, 10, 0.05)
+        went_on.append(part.check("later", True))
+    try:
+        beside.run(j, {"a": fails, "b": breaks, "c": goes_on})
+        stopped = False
+    except J.Stop:
+        stopped = True
+    check("a part that fails or breaks fails the journey, once the others have ended", stopped and went_on
+          and ("[a] a check", False) in j.results and ("[b] the part runs to its end", False) in j.results, j.results)
+
+    begun, ended = threading.Event(), []
+    def waits(part):
+        begun.set()
+        try:
+            part.wait(lambda: False, 60)
+        finally:
+            ended.append(time.time())
+    def interrupts():
+        begun.wait(10)
+        os.kill(os.getpid(), signal.SIGINT)
+    started = time.time()
+    threading.Thread(target=interrupts, daemon=True).start()
+    try:
+        beside.run(Parts(root), {"a": waits})
+        stopped = False
+    except KeyboardInterrupt:
+        stopped = True
+    check("an interruption ends what the parts wait for, before the cleanup",
+          stopped and len(ended) == 1 and time.time() - started < 5, time.time() - started)
+
+
 def check_account_errors():
     """What the test account says of a limit is told, green or not; a model asked for on purpose
     that does not exist is not."""
@@ -706,6 +780,7 @@ def main():
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()
+    check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))
 
