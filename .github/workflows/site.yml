@@ -2,13 +2,10 @@
 # It publishes nothing: docs.yml does.
 name: Site
 
+# It starts on every pull request, so that "Site OK" always has an answer; the job
+# `changes` says whether there is something to check.
 on:
   pull_request:
-    paths:
-      - "docs/**"
-      - "crates/**"
-      - "README.md"
-      - ".github/workflows/site.yml"
   # For as long as the new site is written: goes when it is in main.
   push:
     branches: [mission/volee-site]
@@ -28,8 +25,42 @@ env:
   SOURCE_REF: mission/volee-0-30-0
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.changes.outputs.site }}
+    steps:
+      # A pull request is checked out as its merge: the first parent is the branch it goes to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        name: Does it touch the site, or what the site speaks of
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          say() { echo "$2"; echo "site=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+          if [ "$EVENT" != "pull_request" ]; then say true "Not a pull request: all is checked."; fi
+          git rev-parse --verify --quiet "HEAD^2" > /dev/null || { echo "This is not the merge of a pull request."; exit 1; }
+          git diff --no-renames --name-only -z "HEAD^1" HEAD | tr '\0' '\n' > "$RUNNER_TEMP/changed"
+          git diff --no-renames --name-only -z --diff-filter=D "HEAD^1" HEAD | tr '\0' '\n' > "$RUNNER_TEMP/removed"
+          cat "$RUNNER_TEMP/changed"
+          if [ ! -s "$RUNNER_TEMP/changed" ]; then say true "No file is named: all is checked."; fi
+          # The pages link to files of the repository: one that goes may leave a dead link.
+          if [ -s "$RUNNER_TEMP/removed" ]; then say true "A file is removed or moved: all is checked."; fi
+          if grep -E '^(docs|crates|assets)/|^[^/]+$|^journeys/README\.md$|^\.github/workflows/site\.yml$' "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/site"; then
+            say true "The site speaks of it: all is checked."
+          fi
+          say false "Nothing here concerns the site."
+
   build:
     name: Build, texts and links
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -73,6 +104,8 @@ jobs:
 
   twins:
     name: English and French
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -88,6 +121,8 @@ jobs:
 
   names:
     name: Names of volee
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -161,16 +196,21 @@ jobs:
   site-ok:
     name: Site OK
     if: always()
-    needs: [build, twins, names, browsers]
+    needs: [changes, build, twins, names, browsers]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if a check did not succeed
+      # Checks that did not run are fine for one reason only: `changes` ended well and said
+      # that nothing concerns the site. Skipped or cancelled for any other reason, it fails.
+      - name: Fail if a check did not end as it had to
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES: ${{ needs.changes.result }}
+          CONCERNED: ${{ needs.changes.outputs.site }}
+          RESULTS: ${{ needs.build.result }} ${{ needs.twins.result }} ${{ needs.names.result }} ${{ needs.browsers.result }}
         run: |
-          echo "Job results: $RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != "success" ]; then
-              exit 1
-            fi
-          done
+          echo "What changed: $CHANGES. The site is concerned: $CONCERNED. The checks: $RESULTS."
+          case "$CHANGES $CONCERNED" in
+            "success true") expected="success success success success" ;;
+            "success false") expected="skipped skipped skipped skipped" ;;
+            *) echo "Nobody knows what changed."; exit 1 ;;
+          esac
+          [ "$RESULTS" = "$expected" ] || { echo "Expected: $expected."; exit 1; }
