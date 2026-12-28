@@ -56,8 +56,9 @@ export function siteMarkdown(logger) {
     const kept = KEPT.some((d) => file.startsWith(`${SRC}${d}/`)), said = (s) => logger.warn(s);
     const point = (node, ctx) => { const to = addressOf(node.url, file, said); if (to !== node.url) ctx.setProperty(node, 'url', to); };
     const lang = file.startsWith(DOCS + 'fr/') ? 'fr' : 'en';
-    /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing; so for a screen. */
-    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: birds,') ? birdsBar(lang) : node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : node.value.startsWith('<!-- PICTURE: who-does-what') ? whoDoesWhat(lang) : screen(node.value, lang); if (raw) ctx.replaceNode(node, { raw, mdxExpressions: false }); };
+    /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing; so for a screen. The other
+       comments are for who writes the pages: they are not published. */
+    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: birds,') ? birdsBar(lang) : node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : node.value.startsWith('<!-- PICTURE: who-does-what') ? whoDoesWhat(lang) : screen(node.value, lang), kept = raw || node.value.replace(/<!--[\s\S]*?-->/g, ''); if (!kept.trim()) ctx.removeNode(node); else if (kept !== node.value) ctx.replaceNode(node, { raw: kept, mdxExpressions: false }); };
     /* The one Mermaid diagram has its drawing for the site. */
     const diagram = (node, ctx) => {
       if (isFlow(node.value)) return ctx.replaceNode(node, { raw: flow(lang), mdxExpressions: false });
