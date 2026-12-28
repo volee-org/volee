@@ -631,6 +631,21 @@ In INSERT, `esc` and `ctrl+c` go to the agent like the rest. Only `ctrl+q` is
 volee's ([`view.back`](configuration.md#view) changes the key): it goes back to
 NORMAL, and pressed again it closes the conversation.
 
+The bottom border gives the keys that do something now, and the last line of the screen
+says in words whose they are:
+
+```text
+╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝
+  NORMAL   reading api-orders: your keys are volee's
+
+╚═ your keys go to api-orders   ctrl+q stop writing   ctrl+q again closes ════════════════════╝
+  INSERT   writing to api-orders: every key goes to it
+```
+
+On a small screen `d` goes first, then `j k`, then `?`: the key to write and the key to
+leave are always there. When the conversation has the whole screen, its last line gives
+the keys and its title says whose they are.
+
 The mode shows three times: its name, ` NORMAL ` or ` INSERT `, the colour of the
 frame, and the cursor, drawn only in INSERT. A click never changes it.
 
@@ -646,7 +661,7 @@ window stays, says why, and no letter becomes a command of volee, however long y
 stop. What was not sent is written there: what still waited for the agent, then all
 that you type or paste from then on, `enter` included. Select it with the mouse to
 copy it; the arrows and the wheel move in it when it is long. Only `esc` and `ctrl+q`
-close, and the bottom line says how to open the agent again from there. A request that
+close, and the bottom border says how to open the agent again from there. A request that
 waits can still be answered over it, but no other conversation opens in its place. The text goes
 with the window: volee writes it nowhere, and keeps 20,000 characters at most (it says
 when it cut). What you typed in the last moment may have gone to a program that never
@@ -690,7 +705,10 @@ pane, else a new tab.
 Its title says whose screen it is: the state, the name, the role, the mission
 with the action in progress, `repo`, `branch` and, for a pane, `in tmux`. The
 branch is there once the agent wrote code or left the base branch. On a narrow
-screen the end goes first, a whole piece at a time.
+screen the end goes first, a whole piece at a time. When the window shows only a part of
+the agent's screen, the title says so, with the key that shows more
+(`part of its screen · f shows more`), or `no room for more` when it has the whole screen
+already.
 
 The mouse stays volee's there, in both modes: a drag selects and copies the
 agent's text, the wheel moves in the history, a click does nothing to the agent.
@@ -700,7 +718,7 @@ agent's text, the wheel moves in the history, a click does nothing to the agent.
 While another agent waits for you, a red badge shows in the bottom line:
 
 ```text
- INSERT   keys go to boss    ● 2 FOR YOU  ctrl+q n opens  drones: question   ctrl+q back to NORMAL
+ INSERT   writing to boss: every key goes to it    ● 2 FOR YOU  ctrl+q n opens  drones: question
 ```
 
 It counts the permissions and the questions that need you. It does not count

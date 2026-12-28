@@ -24,6 +24,11 @@ agent, or it is lost.
    ([0060](0060-one-frame-for-every-window.md)), over the faded screen. Its title says
    the state, the name, the project, the mission and the action. `f` gives it the
    whole screen, and volee remembers it; under 100 columns or 30 rows it always has it.
+   Its bottom border gives the keys that work now, each with a verb, and the last line of
+   the screen says in one sentence whose the keys are. With the whole screen there is no
+   border: the last line gives the keys and the title says whose they are, so the agent
+   loses no row. The keys are never in two places. The size of its terminal is not shown:
+   it helps nobody. That a part of it is out of sight is, with the key that shows more.
 2. **It has two modes, as Vim.** In NORMAL the keys are volee's and none reaches the
    agent. In INSERT all of them are the agent's, `esc` and `ctrl+c` included, but
    one: `view.back` goes to NORMAL, and closes from there.

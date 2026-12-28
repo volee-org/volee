@@ -410,7 +410,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
     let lines = vec![
         title("NORMAL: THE KEYS ARE VOLEE'S"),
         key("i", "write to the agent (INSERT)"),
-        key("j k  ↓ ↑", "move in what it wrote before, line by line"),
+        key("j k  ↓ ↑", "scroll back in what it wrote, line by line"),
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
@@ -419,7 +419,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("f", "the whole screen, or a window: it is remembered"),
         key("q  esc", "close: the agent goes on"),
         title("INSERT: EVERY KEY GOES TO THE AGENT"),
-        key(&back, "back to NORMAL; once more: close"),
+        key(&back, "stop writing (NORMAL); again: close"),
         key("esc ctrl+c", "the agent's, as in its own terminal"),
         title("IN BOTH"),
         key("wheel", "move in what it wrote before"),
