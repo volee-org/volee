@@ -254,7 +254,7 @@ impl App {
     pub(crate) fn answer_said(&mut self, id: &str, acted: &Acted) {
         if !acted.ok {
             self.inbox.out.forget(id);
-            self.refused(id);
+            self.turned_down(id);
             return;
         }
         let now = self.now;

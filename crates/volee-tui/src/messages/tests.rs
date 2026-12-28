@@ -1814,9 +1814,10 @@ fn nothing_answers_a_request_under_another_view() {
         app.by_itself(|app| app.act.mode = Mode::None);
         app.arm();
         assert!(!app.armed_for(&app.page_here().unwrap(), READ_MS));
-        later(&mut app, READ_MS);
-        assert_eq!(key(&mut app, KeyCode::Enter), None);
-        assert!(app.can_undo(), "what was chosen is still there: {over:?}");
+        // What took its place closed it: what was chosen is forgotten.
+        enter_sends_nothing(&mut app, &format!("{over:?}"));
+        answer(&mut app, '1');
+        assert!(app.can_undo(), "{over:?}");
     }
 }
 

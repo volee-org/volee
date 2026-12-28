@@ -664,7 +664,7 @@ impl App {
 
     /// The request `id` is asked again, its answer refused. What was chosen for
     /// it is there, unless the person closed the window since.
-    pub(super) fn refused(&mut self, id: &str) {
+    pub(super) fn turned_down(&mut self, id: &str) {
         self.came_back(id);
         if let Some(pick) = self.inbox.picks.get_mut(id)
             && pick.left
@@ -675,17 +675,18 @@ impl App {
 
     /// Whether the person has the requests open: in Messages, on either of its
     /// tabs, or over a conversation. What takes the place of the window counts
-    /// as closing it: a conversation, a finished work, the birds.
+    /// as closing it: a conversation, a finished work, a result, the
+    /// birds.
     fn has_the_requests(&self) -> bool {
         let covered = self.live.is_some() || self.aviary.on;
-        let place = !covered && !matches!(self.act.mode, Mode::Work(_));
+        let place = !covered && !matches!(self.act.mode, Mode::Work(_) | Mode::Next(_));
         self.asks.is_some() || self.drawn(Drawer::Messages) && place
     }
 
     /// To call before the window closes, or gives its place to another one.
     pub(crate) fn note_the_line(&mut self) {
         if self.drawn(Drawer::Messages) && !self.talk.on {
-            let under = self.selected_under().map(str::to_owned);
+            let under = self.drawers.selected_under().map(str::to_owned);
             self.inbox.was_on = self.selected.clone().map(|line| (line, under));
         }
     }
@@ -696,7 +697,7 @@ impl App {
         let Some((line, under)) = self.inbox.was_on.take() else {
             return;
         };
-        if self.selected_under() == under.as_deref() && self.requests().contains(&line) {
+        if self.drawers.selected_under() == under.as_deref() && self.requests().contains(&line) {
             self.selected = Some(line);
         }
     }
