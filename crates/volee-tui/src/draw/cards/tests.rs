@@ -12,7 +12,7 @@ use volee_core::state::InputRequest;
 use volee_proto::questions::FeedbackCard;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, WaitsForPerson};
 
-use super::coat::{coat, pale};
+use super::coat::{coat, faint, pale};
 use super::*;
 use crate::fixture::{NOW, agent, changes, minutes};
 
@@ -647,6 +647,236 @@ fn a_name_on_the_overview_has_the_color_of_its_agent_unless_it_waits() {
     }
 }
 
+/// A screen in color, under its title.
+fn print(title: &str, buffer: &Buffer) {
+    println!("{title}");
+    for y in 0..buffer.area.height {
+        for x in 0..buffer.area.width {
+            let cell = &buffer[(x, y)];
+            for (layer, color) in [(38, cell.fg), (48, cell.bg)] {
+                if let Color::Rgb(red, green, blue) = color {
+                    print!("\x1b[{layer};2;{red};{green};{blue}m");
+                }
+            }
+            print!("{}", cell.symbol());
+        }
+        println!("\x1b[0m");
+    }
+}
+
+/// An afternoon in an invented shop: every state at once, and at work or at rest,
+/// agents whose coats are close to the green or the yellow of a state.
+fn afternoon() -> Snapshot {
+    use volee_proto::plumage::{Hue, Plumage};
+    let question = AgentState::NeedsInput {
+        request: InputRequest::Question,
+    };
+    let rows = [
+        (
+            "shop-lead",
+            None,
+            Hue::Blue,
+            Idle,
+            6,
+            "",
+            "Run the spring release of the shop",
+        ),
+        (
+            "checkout",
+            Some("shop-lead"),
+            Hue::Mauve,
+            Working,
+            18,
+            "Reads what came back from payment-form",
+            "Pay in one page instead of three",
+        ),
+        (
+            "payment-form",
+            Some("checkout"),
+            Hue::Pink,
+            question,
+            4,
+            "",
+            "Build the form that takes the card",
+        ),
+        (
+            "refund-emails",
+            Some("checkout"),
+            Hue::Green,
+            Working,
+            9,
+            "Edit: emails/refund.html",
+            "Write the message a refund sends",
+        ),
+        (
+            "tax-rules",
+            Some("checkout"),
+            Hue::Sky,
+            Idle,
+            12,
+            "",
+            "Compute the tax of each country",
+        ),
+        (
+            "fast-search",
+            Some("shop-lead"),
+            Hue::Teal,
+            Working,
+            25,
+            "Compares two runs of the benchmark",
+            "Find a product in under 100 ms",
+        ),
+        (
+            "search-index",
+            Some("fast-search"),
+            Hue::Yellow,
+            Working,
+            7,
+            "Bash: cargo bench --bench index",
+            "Keep the index small enough for memory",
+        ),
+        (
+            "typo-matching",
+            Some("fast-search"),
+            Hue::Teal,
+            Idle,
+            31,
+            "",
+            "Find a product whose name is misspelled",
+        ),
+        (
+            "phone-cart",
+            Some("shop-lead"),
+            Hue::Lavender,
+            Working,
+            14,
+            "Waits for the two designs",
+            "Make the cart easy to use with one thumb",
+        ),
+        (
+            "cart-layout",
+            Some("phone-cart"),
+            Hue::Peach,
+            Working,
+            11,
+            "Edit: src/cart/Layout.tsx",
+            "Draw the cart for small screens",
+        ),
+        (
+            "cart-gestures",
+            Some("phone-cart"),
+            Hue::Yellow,
+            Idle,
+            16,
+            "",
+            "Swipe an item to remove it",
+        ),
+    ];
+    let mut machine = Snapshot::default();
+    for (at, (id, above, coat, state, since, doing, goal)) in (1u32..).zip(rows) {
+        let place = match above {
+            None => Place::Lead,
+            Some("shop-lead") => Place::Mission,
+            Some(_) => Place::Worker,
+        };
+        let branch = if place == Place::Lead { "main" } else { id };
+        let mut agent = agent(id, place, above, "shop", branch, state, since);
+        agent.mission = match place {
+            Place::Mission => Some(id.to_owned()),
+            Place::Worker => above.map(str::to_owned),
+            _ => None,
+        };
+        agent.plumage = Some(Plumage {
+            coat,
+            scarf: None,
+            cap: false,
+        });
+        agent.objective = Some(goal.to_owned());
+        agent.doing_for = Some(doing.to_owned()).filter(|doing| !doing.is_empty());
+        agent.context_percent = Some(12 + u8::try_from(at * 5).unwrap());
+        if place == Place::Worker {
+            agent.changes = Some(changes(at, at * 23, at * 4, at / 3));
+        }
+        agent.last_said = match id {
+            "typo-matching" => Some("Two letters swapped are found. Ready for more".to_owned()),
+            "cart-gestures" => Some("The swipe works, and it can be undone".to_owned()),
+            "tax-rules" => Some("Done for 27 countries, with a test each".to_owned()),
+            _ => None,
+        };
+        agent.finished = id == "tax-rules";
+        let runs: &[(&str, &str)] = match id {
+            "search-index" => &[
+                ("bash", "Measure the index"),
+                ("Monitor", "watch the memory"),
+            ],
+            "cart-layout" => &[("bash", "Preview on a small screen")],
+            _ => &[],
+        };
+        for (n, (kind, task)) in runs.iter().enumerate() {
+            agent.drones.push(Drone {
+                id: format!("{id}-{n}"),
+                kind: (*kind).to_owned(),
+                task: Some((*task).to_owned()),
+                started_at: minutes(3),
+                ..Drone::default()
+            });
+        }
+        machine.agents.push(agent);
+    }
+    machine.decisions = vec![asks(
+        "payment-form",
+        "Do we keep the card number when a payment fails?",
+    )];
+    machine
+}
+
+/// `cargo nextest run -p volee-tui draw::cards::tests::one_scene --run-ignored only
+/// --no-capture` prints one scene twice: as volee draws it, then as it would be if a
+/// frame close to the green or the yellow of a state kept its color. The second one
+/// is only painted here: volee has no such setting.
+#[test]
+#[ignore = "a picture, to be looked at"]
+fn one_scene_with_the_gray_frames_and_without() {
+    let mut app = on("shop-lead", afternoon());
+    "catppuccin-mocha".clone_into(&mut app.look.theme);
+    app.look.background = theme::Background::Theme;
+    app.opinions = vec![FeedbackCard {
+        id: 1,
+        session_id: Some("cart-layout".to_owned()),
+        asked_by: "cart-layout".to_owned(),
+        text: "Is the total easier to find at the top?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: minutes(2),
+    }];
+    let mut buffer = draws(&mut app, (200, 56));
+    print("with-the-rule", &buffer);
+    let gray = Color::from(theme::FAINT);
+    let mut painted = 0;
+    for id in ids(&app) {
+        let at = card(&app, &id).unwrap();
+        let agent = app.agent(&id).unwrap();
+        // Gray by the rule, and not because a state or the selection speaks there.
+        if buffer[(at.x, at.y)].fg != gray || pale(agent) != gray {
+            continue;
+        }
+        painted += 1;
+        for y in at.y..at.bottom() {
+            for x in at.x..at.right() {
+                let edge =
+                    [at.x, at.right() - 1].contains(&x) || [at.y, at.bottom() - 1].contains(&y);
+                let cell = &mut buffer[(x, y)];
+                if edge && cell.fg == gray {
+                    cell.set_fg(faint(coat(agent)));
+                }
+            }
+        }
+    }
+    assert!(painted >= 4, "only {painted} frames show the rule");
+    print("without-the-rule", &buffer);
+}
+
 /// `cargo nextest run -p volee-tui draw::cards::tests::beside_a_red --run-ignored only
 /// --no-capture` prints the cards in color: a peach agent that rests beside one that
 /// waits, in the themes where peach is too close to red, and in one where it is not.
@@ -672,19 +902,7 @@ fn beside_a_red_one_a_peach_agent_is_gray_where_they_are_too_close() {
         id.clone_into(&mut app.look.theme);
         app.look.background = theme::Background::Theme;
         let buffer = draws(&mut app, (150, 40));
-        println!("{id}");
-        for y in 0..40 {
-            for x in 0..150 {
-                let cell = &buffer[(x, y)];
-                for (layer, color) in [(38, cell.fg), (48, cell.bg)] {
-                    if let Color::Rgb(red, green, blue) = color {
-                        print!("\x1b[{layer};2;{red};{green};{blue}m");
-                    }
-                }
-                print!("{}", cell.symbol());
-            }
-            println!("\x1b[0m");
-        }
+        print(id, &buffer);
     }
 }
 

@@ -39,7 +39,7 @@ pub(crate) fn pale(agent: &UiAgent) -> Color {
     coat.map_or_else(|| theme::FAINT.into(), faint)
 }
 
-fn faint(coat: Color) -> Color {
+pub(super) fn faint(coat: Color) -> Color {
     theme::mix(coat, theme::BASE, PALE)
 }
 
