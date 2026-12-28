@@ -4,6 +4,7 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import { docs } from "./check-pages.mjs";
 
@@ -89,8 +90,15 @@ export function serve(port) {
       return;
     }
     const found = file ?? (existsSync(join(dist, "404.html")) ? "404.html" : null);
-    response.writeHead(file ? 200 : 404, { "content-type": TYPES[extname(found ?? "")] ?? "application/octet-stream" });
-    response.end(found ? readFileSync(join(dist, found)) : "");
+    const type = TYPES[extname(found ?? "")] ?? "application/octet-stream";
+    const headers = { "content-type": type, vary: "accept-encoding" };
+    const body = found ? readFileSync(join(dist, found)) : "";
+    // Texts travel packed, as on GitHub Pages: a page weighs what a reader gets.
+    if (/text|javascript|json|xml/.test(type) && /\bgzip\b/.test(request.headers["accept-encoding"] ?? "")) {
+      response.writeHead(file ? 200 : 404, { ...headers, "content-encoding": "gzip" }).end(gzipSync(body));
+      return;
+    }
+    response.writeHead(file ? 200 : 404, headers).end(body);
   });
   return new Promise((ready) => server.listen(port, "127.0.0.1", () => ready(server)));
 }
