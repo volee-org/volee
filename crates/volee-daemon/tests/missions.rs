@@ -267,6 +267,44 @@ impl World {
         self.client.call::<MissionFix>(params).await.unwrap()
     }
 
+    /// Changes every open launch beside the daemon, which gives its colours to a new
+    /// one by itself: a change made at that moment would be lost.
+    async fn rewrite(&self, change: impl Fn(&mut LaunchRecord)) {
+        let read = || -> Vec<(String, LaunchRecord)> {
+            let bodies = self.store.open_launches().unwrap().into_iter();
+            let read = bodies.map(|body| (serde_json::from_str(&body).unwrap(), body));
+            read.map(|(record, body)| (body, record)).collect()
+        };
+        let bare = || read().iter().any(|(_, record)| record.plumage.is_none());
+        for _ in 0..TRIES {
+            if !bare() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(!bare(), "a launch never got its colours: {:#?}", read());
+        for (_, LaunchRecord { id, .. }) in read() {
+            let written = (0..TRIES).any(|_| {
+                let its = read().into_iter().find(|(_, record)| record.id == id);
+                let (known, mut record) = its.unwrap();
+                change(&mut record);
+                let body = serde_json::to_string(&record).unwrap();
+                self.store.swap_launch(&id, &known, &body).unwrap()
+            });
+            assert!(written, "{id} is changed all the time");
+        }
+    }
+
+    /// Makes what each action was started for `ms` older.
+    async fn started_before(&self, ms: i64) {
+        self.rewrite(|record| {
+            for action in &mut record.actions {
+                action.started_at = action.started_at.map(|at| at - ms);
+            }
+        })
+        .await;
+    }
+
     /// Launches what an answer says to, and lists it.
     async fn follow(&self, agent: NewAgent, id: &str, pid: u32) -> Result<LaunchRecord, String> {
         let given = self
@@ -559,6 +597,17 @@ fn ask(words: &str) -> Change {
         model: None,
         effort: None,
         now: false,
+    }
+}
+
+/// Starts it without waiting for the agent of the mission.
+fn at_once(id: u32) -> Change {
+    Change::Start {
+        id,
+        model: None,
+        effort: None,
+        now: true,
+        untested: false,
     }
 }
 
@@ -1735,6 +1784,118 @@ fn linking(session: &str, mission: Option<&str>, lead: Option<&str>) -> LinkPara
     }
 }
 
+/// The action of `cart`, whose agent was launched ten minutes ago and gave no sign.
+async fn launched_with_no_sign(world: &World) -> PathBuf {
+    let boss = world.lead("boss").await;
+    let given = {
+        let _by = common::run_by(boss);
+        let asked = LaunchRecord {
+            session_id: None,
+            parent: Some("boss".to_owned()),
+            ..world.worker("cart")
+        };
+        world.seat(asked).await.unwrap()
+    };
+    given.seat.unwrap().folder
+}
+
+/// What the agent above was told of the action, the first first.
+fn told(world: &World) -> Vec<String> {
+    let mut letters = world.store.letters(Some("boss"), 50).unwrap();
+    letters.sort_by_key(|letter| letter.id);
+    let missed = |text: &String| text.contains("did not get it, or gives no sign of it");
+    letters.into_iter().map(|l| l.text).filter(missed).collect()
+}
+
+/// Waits for the letter number `count`, sees that it is the last, and gives it.
+async fn told_again(world: &World, count: usize) -> String {
+    for _ in 0..TRIES {
+        if told(world).len() >= count {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // More than one round of the daemon: it is said once.
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let mut all = told(world);
+    assert_eq!(all.len(), count, "{all:#?}");
+    all.pop().unwrap()
+}
+
+/// Makes what was launched, and its action, ten minutes older.
+async fn long_ago(world: &World) {
+    let before = |at: Option<i64>| at.map(|at| at - 10 * 60_000);
+    let older = |record: &mut LaunchRecord| {
+        record.starts_at = before(record.starts_at);
+        for action in &mut record.actions {
+            action.started_at = before(action.started_at);
+        }
+    };
+    world.rewrite(older).await;
+}
+
+const NEVER_CAME: &str = "it was launched, and never came";
+const DO_NOT: &str = "Do not give it again";
+const GIVE: &str = "mission start cart 1 hands it over again";
+
+/// The agent never came, then a session may be it, then the person says that it is
+/// not: the last letter lets the agent above give the action again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_was_asked_not_to_give_an_action_again_is_told_when_it_may() {
+    let world = start().await;
+    let folder = launched_with_no_sign(&world).await;
+    long_ago(&world).await;
+    let first = told_again(&world, 1).await;
+    assert!(first.contains(NEVER_CAME), "{first}");
+    world.list("cart", &folder, AgentState::Idle, common::a_process());
+    let second = told_again(&world, 2).await;
+    assert!(second.contains(DO_NOT), "{second}");
+    let alone = LinkParams {
+        role: Role::Alone,
+        ..linking("cart", None, None)
+    };
+    world.client.call::<RolesLink>(alone).await.unwrap();
+    let last = told_again(&world, 3).await;
+    assert!(last.contains(NEVER_CAME) && last.contains(GIVE), "{last}");
+    assert!(!last.contains(DO_NOT), "{last}");
+}
+
+/// The other way: a session may be it, that one ends, and it is there again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_doubt_that_comes_back_is_said_again() {
+    let world = start().await;
+    let folder = launched_with_no_sign(&world).await;
+    let pid = common::a_process();
+    world.list("cart", &folder, AgentState::Idle, pid);
+    let there = |s: &Snapshot| s.agents.iter().any(|a| a.session_id == "cart");
+    world.snapshot(there).await;
+    long_ago(&world).await;
+    // The time may be over just before the doubt is seen: then it is said first.
+    let before = usize::from(told_again_any(&world).await.contains(NEVER_CAME));
+    let doubt = told_again(&world, before + 1).await;
+    assert!(doubt.contains(DO_NOT), "{doubt}");
+    world.list("cart", &folder, AgentState::Stopped, pid);
+    let lost = told_again(&world, before + 2).await;
+    assert!(
+        lost.contains(NEVER_CAME) && !lost.contains(DO_NOT),
+        "{lost}"
+    );
+    world.list("cart", &folder, AgentState::Idle, pid);
+    let doubt = told_again(&world, before + 3).await;
+    assert!(doubt.contains(DO_NOT), "{doubt}");
+}
+
+/// The first letter, whichever it is.
+async fn told_again_any(world: &World) -> String {
+    for _ in 0..TRIES {
+        if let Some(first) = told(world).first() {
+            return first.clone();
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("nothing was said");
+}
+
 /// Launched before every launch was part of a mission, and linked to one since.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_agent_of_before_the_missions_is_in_the_one_it_is_linked_to() {
@@ -2833,38 +2994,58 @@ async fn the_next_agent_takes_the_folder_of_the_one_just_released() {
     assert_eq!((seat.folder, seat.own), (given.seat.unwrap().folder, false));
 }
 
-/// Two keys, or two screens: one agent is launched for the action.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_action_started_twice_launches_one_agent() {
-    let world = start().await;
-    let agent = world.process.id();
-    world.launched("cart", None, agent).await;
+/// A mission whose action 2 cannot wait for "cart", which works: two keys, or two
+/// screens, start it, and one agent is launched for it. Nothing shows that agent, and
+/// its time is over: what was to launch it is given back.
+async fn launched_once(world: &World) -> NewAgent {
+    world.launched("cart", None, world.process.id()).await;
     assert!(world.act("cart", ask("More")).await.ok);
-    let begin = || Change::Start {
-        id: 2,
-        model: None,
-        effort: None,
-        now: true,
-        untested: false,
-    };
-    assert!(world.act("cart", begin()).await.launch.is_some());
-    let second = world.act("cart", begin()).await;
+    let first = world.act("cart", at_once(2)).await.launch.unwrap();
+    let second = world.act("cart", at_once(2)).await;
     assert!(!second.ok && second.launch.is_none(), "{second:?}");
     assert!(second.message.contains("is being launched"), "{second:?}");
-    // Its first agent is free meanwhile, and does not get it too.
+    world.started_before(3 * 60_000).await;
+    *first
+}
+
+/// The agent believed dead asks for its place: it is refused, and the one of `launch`
+/// alone has the action.
+async fn comes_too_late(world: &World, late: NewAgent, launch: &str) {
+    let refused = world.follow(late, "late", common::a_process()).await;
+    let why = refused.expect_err("two agents have the action");
+    assert!(why.contains("the action 2 started already"), "{why}");
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some(launch), "{card:?}");
+}
+
+/// Its launch died, and the first agent is free: it gets the action, and asking again
+/// launches nobody.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_whose_launch_died_goes_to_the_agent_that_is_free() {
+    let world = start().await;
+    let late = launched_once(&world).await;
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
-    // That launch died: another one starts it.
-    let bodies = world.store.open_launches().unwrap();
-    for body in bodies {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
-        for action in &mut record.actions {
-            action.started_at = action.started_at.map(|at| at - 3 * 60_000);
-        }
-        let body = serde_json::to_string(&record).unwrap();
-        world.store.rewrite_launch(&record.id, &body).unwrap();
-    }
-    let again = world.act("cart", begin()).await;
-    assert!(again.ok, "{again:?}");
+    let its = |m: &MissionCard| of(m, 2).agent.as_deref() == Some("cart");
+    world.mission("cart", its).await;
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+    assert!(
+        again.message.contains("action 2 started already"),
+        "{again:?}"
+    );
+    comes_too_late(&world, late, "cart").await;
+}
+
+/// Its launch died, and the first agent still works: another one is launched, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_whose_launch_died_is_launched_again_while_the_first_agent_works() {
+    let world = start().await;
+    let late = launched_once(&world).await;
+    let next = world.act("cart", at_once(2)).await.launch.unwrap();
+    let twice = world.act("cart", at_once(2)).await;
+    assert!(!twice.ok && twice.launch.is_none(), "{twice:?}");
+    let next = world.follow(*next, "next", common::a_process()).await;
+    comes_too_late(&world, late, &next.unwrap().id).await;
 }
 
 /// The client died before it launched the agent: the next one that asks launches
@@ -2879,19 +3060,12 @@ async fn a_fix_whose_first_launch_died_gives_the_next_one_a_launch() {
     let next = world.fix("The tax is wrong").await;
     assert_eq!(next.launch, None, "one is on its way");
     assert!(next.message.contains("If none comes"), "{next:?}");
-    let bodies = world.store.open_launches().unwrap();
-    for body in bodies {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
-        for action in &mut record.actions {
-            action.started_at = action.started_at.map(|at| at - 3 * 60_000);
-        }
-        let body = serde_json::to_string(&record).unwrap();
-        assert!(world.store.rewrite_launch(&record.id, &body).unwrap());
-    }
+    world.started_before(3 * 60_000).await;
     let launch = {
         let _by = common::run_by(stranger);
         let asked = world.fix("The title is wrong").await;
-        asked.launch.expect("the first never came")
+        assert!(asked.launch.is_some(), "the first never came: {asked:?}");
+        asked.launch.unwrap()
     };
     let as_stranger = common::run_by(stranger);
     world
@@ -2986,8 +3160,16 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_is_sent_twice_is_done_once() {
     let world = start().await;
-    let given = world.seat(world.worker("cart")).await.unwrap();
-    assert_eq!(world.seat(world.worker("cart")).await.unwrap(), given);
+    // The daemon gives its colours to a new launch by itself, maybe between the two: all
+    // the rest is the same, its id and its place too.
+    let but_colours = |launch: LaunchRecord| LaunchRecord {
+        plumage: None,
+        ..launch
+    };
+    let given = but_colours(world.seat(world.worker("cart")).await.unwrap());
+    let again = but_colours(world.seat(world.worker("cart")).await.unwrap());
+    assert!(given.seat.is_some(), "{given:?}");
+    assert_eq!(again, given);
     let other = LaunchRecord {
         task: Some("Something else".to_owned()),
         ..world.worker("cart")
@@ -3177,14 +3359,12 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
     // Its agent did not get it: nothing starts it again by itself, so what is committed
     // is there to read, and the merge still says what to do with it.
-    for body in world.store.open_launches().unwrap() {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+    let missed = |record: &mut LaunchRecord| {
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == 2) {
             action.missed = Some("its session ended".to_owned());
-            let body = serde_json::to_string(&record).unwrap();
-            world.store.put_launch(&record.id, &body, 1).unwrap();
         }
-    }
+    };
+    world.rewrite(missed).await;
     assert!(finished_work(&world, true).await, "it was not received");
     let refused = merge().await;
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");

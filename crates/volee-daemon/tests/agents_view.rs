@@ -26,7 +26,7 @@ use volee_harness::Harness;
 use volee_proto::client::{Client, ClientError};
 use volee_proto::methods::{AgentCard, AgentsView, Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
-use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_proto::ui::UiSubscribe;
 use volee_store::{NewHookEvent, Store};
 
 /// The real git, counting the two questions only the agents view asks: how
@@ -1410,17 +1410,15 @@ async fn work_finished_before_the_daemon_started_does_not_ring_once_git_is_read(
         daemon.harness.fail(fails);
         let mut client = Client::connect(&daemon.socket).await.unwrap();
         let mut updates = client.take_notifications().unwrap();
-        client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        // What is there already is in the answer: only a change comes after it.
+        let mut snapshot = client.call::<UiSubscribe>(Empty {}).await.unwrap();
         daemon.harness.fail(false);
         view(&daemon).await;
         let mut finished = async |id: &str| {
-            loop {
+            let done = |a: &volee_proto::ui::UiAgent| a.session_id == id && a.finished;
+            while !snapshot.agents.iter().any(done) {
                 let update = updates.recv().await.unwrap();
-                let snapshot: Snapshot = serde_json::from_value(update.params).unwrap();
-                let done = |a: &volee_proto::ui::UiAgent| a.session_id == id && a.finished;
-                if snapshot.agents.iter().any(done) {
-                    break;
-                }
+                snapshot = serde_json::from_value(update.params).unwrap();
             }
         };
         finished(ID).await;

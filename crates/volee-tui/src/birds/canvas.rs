@@ -58,13 +58,61 @@ impl Canvas {
         self.text.fill(None);
     }
 
-    fn put(&mut self, x: i32, y: i32, c: Ink) {
+    /// The scenery itself changes: these pixels take these colours, for good.
+    pub(crate) fn repaint(&mut self, pixels: impl IntoIterator<Item = (u32, Ink)>) {
+        let wide = self.cols * self.k;
+        let mut changed: Vec<usize> = Vec::new();
+        self.clear();
+        for (i, ink) in pixels {
+            (self.base[i as usize], self.px[i as usize]) = (ink, ink);
+            let (x, y) = (i as i32 % wide, i as i32 / wide);
+            let cell = (y / (2 * self.k) * self.cols + x / self.k) as usize;
+            if !self.touched[cell] {
+                self.touched[cell] = true;
+                changed.push(cell);
+            }
+        }
+        for cell in changed {
+            let i = cell as i32;
+            self.base_cells[cell] = self.reduce(i % self.cols, i / self.cols);
+            self.touched[cell] = false;
+        }
+    }
+
+    /// The colour of the scenery at this pixel.
+    pub(crate) fn behind(&self, x: i32, y: i32) -> Ink {
+        let inside = x < self.cols * self.k && y < self.rows * 2 * self.k && x >= 0 && y >= 0;
+        if inside {
+            self.base[(y * self.cols * self.k + x) as usize]
+        } else {
+            DARK
+        }
+    }
+
+    pub(crate) fn put(&mut self, x: i32, y: i32, c: Ink) {
         if x < 0 || y < 0 || x >= self.cols * self.k || y >= self.rows * 2 * self.k {
             return;
         }
         self.px[(y * self.cols * self.k + x) as usize] = c;
         let cell = y / (2 * self.k) * self.cols + x / self.k;
         self.touched[cell as usize] = true;
+    }
+
+    /// The pixels something was painted on, whatever its colour.
+    #[cfg(test)]
+    pub(crate) fn painted(&self) -> Vec<(i32, i32)> {
+        let k = self.k;
+        let cells = self.touched.iter().enumerate().filter(|(_, t)| **t);
+        cells
+            .flat_map(|(i, _)| {
+                let (x, y) = (i as i32 % self.cols * k, i as i32 / self.cols * 2 * k);
+                (0..2 * k * k).map(move |q| (x + q % k, y + q / k))
+            })
+            .filter(|&(x, y)| {
+                let at = (y * self.cols * k + x) as usize;
+                self.px[at] != self.base[at]
+            })
+            .collect()
     }
 
     /// One step, square.
