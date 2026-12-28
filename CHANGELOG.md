@@ -22,6 +22,8 @@ Upgrading:
 
 - **tui**: See the birds in a great oak, its trunk always in the middle. A mission is one branch, on one side, tied with a ribbon of its color, and a lead sits at the top. In every terminal: with finer pixels where volee knows that it draws them, with half blocks everywhere else
 - **tui**: Find a bird where you left it. A mission keeps its side and its height when agents come and go, and the tree is the same when you open the birds again, after you quit volee or closed its terminal
+- **tui**: Read every name in the tree: the name of a mission is beside its ribbon, never on it, and no name is under another bird
+- **tui**: Find a mission you give another name at the same place, with its new name at once, in the film too
 - **tui**: See in its nest what an agent launched, its subagents and its commands, red for one that failed. Choose the bird, and a small panel says each one in words, and for how long it has run
 - **tui**: See that a mission was closed: its birds leave in a V, its branch goes back into the trunk and leaves a cut, which gets darker as others close. A new mission may grow from it
 - **tui**: Open the settings of volee over the birds, with `,`
@@ -30,7 +32,7 @@ Upgrading:
 
 - **tui**: Draw the whole tree again only when somebody has no place left, when a mission starts and the birds can be much larger, or when a lead comes or leaves. Before, one bird that came could move all the others
 - **tui**: Follow what changes with a short movement that hides nothing. Any key or a click ends it at once, and still does its own work. With the animations switched off, nothing moves
-- **tui**: Fold a team that has no room left into the nest of its coordinator, each worker in its own color and the one that waits for you in red. They come out once there is room again
+- **tui**: Fold a team that has no room left into the nest of its coordinator, each worker in its own color and the one that waits for you in red, with its name, as soon as the team is there. They come out once there is room again
 - **tui**: Keep the red bubble of the agent that waits for you when you choose another bird: what yours does is shown beside it when there is room, and the bottom line says who waits, and why
 - **tui**: Make the feathers chosen with `f` the same choice as `plumage` in the settings: every open volee follows
 
