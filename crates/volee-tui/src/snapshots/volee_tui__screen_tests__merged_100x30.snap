@@ -10,7 +10,7 @@ expression: shown
 │                          │┃   │ shop                                                         │   ┃
 │ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ○ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ─────── ○ idle ─╮ ┃
+│   ◆ checkout           ● │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ── ● 1 at work ─╮ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 working · 1 merged · …    │ ┃
 │   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃

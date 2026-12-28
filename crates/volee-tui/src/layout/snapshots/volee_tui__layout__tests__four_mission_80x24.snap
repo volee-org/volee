@@ -5,7 +5,7 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 1 to read
 ┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  repo…  / ━━━━━┓
 ┃ ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-┃ ┃ ○ idle · 9 min                                                           ┃ ┃
+┃ ┃ ● 2 at work                                                              ┃ ┃
 ┃ ┃ Coordinates search                                                       ┃ ┃
 ┃ ┃ index works, results-page finished, typo-tolerance works.                ┃ ┃
 ┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃

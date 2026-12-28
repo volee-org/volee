@@ -582,8 +582,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 }
                 let (badge, badge_color) = if app.calls(agent) {
                     ("◉", app.pulse(theme::RED.into(), 1_000))
-                } else if status == Status::Working {
-                    (app.spinner("●"), color(status))
+                } else if status == Status::Working || app.at_work(agent).is_some() {
+                    (app.spinner("●"), color(Status::Working))
                 } else if status == Status::AsksAbove {
                     (status.glyph(), color(status))
                 } else {

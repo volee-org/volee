@@ -7,12 +7,12 @@ expression: "screen(&mut app, size)"
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
 ┃                   ▸◆ lead-shop  ●                                            ┃
 ┃ ┌─────────────┬────────────┴──────────┐                                      ┃
-┃ │  ◆ mission-billing  ○     ◆ mission-mobile  ○                              ┃
+┃ │  ◆ mission-billing  ●     ◆ mission-mobile  ●                              ┃
 ┃ │    ├─ ● invoices ▷1         ├─ ● offline-cart ▷3                           ┃
 ┃ │    ├─ ● receipts ▷3         ├─ ● onboarding ▷1                             ┃
 ┃ │    └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2                           ┃
 ┃ └────────────┐                                                               ┃
-┃    ◆ mission-search  ○                                                       ┃
+┃    ◆ mission-search  ●                                                       ┃
 ┃      ├─ ● index ▷1                                                           ┃
 ┃      ├─ ✓ results-page ▷2                                                    ┃
 ┃      └─ ● typo-tolerance ▷3                                                  ┃

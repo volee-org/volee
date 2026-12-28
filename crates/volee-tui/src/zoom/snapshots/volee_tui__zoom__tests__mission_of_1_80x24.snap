@@ -6,7 +6,7 @@ expression: shown
 ┏ Tree  List  v ━ all 3  waits for you 0  at work 1  to read 0  repo…  / ━━━━━━┓
 ┃  No action yet · a asks for one                                              ┃
 ┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-┃ ┃ ○ idle · 4 min                                                           ┃ ┃
+┃ ┃ ● 1 at work                                                              ┃ ┃
 ┃ ┃ Make the cart of 0.27.0 fast on a slow network.                          ┃ ┃
 ┃ ┃ Last said: The two halves work together. The page of the orders comes    ┃ ┃
 ┃ ┃ next, once cart-tests knows the currency.                                ┃ ┃

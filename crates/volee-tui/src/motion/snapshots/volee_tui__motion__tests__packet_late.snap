@@ -10,14 +10,14 @@ expression: text(&buffer)
 │                                │┃                                             │ shop                                                         │                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
 │   ◆ auth-refactor            ⠴ │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│   ◆ checkout                 ⠴ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             •                                                                            ┃
 │   ⠴ nightly-deps             ⠴ │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                       ╭─ ◆ auth-refactor ──── ⠴ working ─╮  ┃  ╭─ ◆ checkout ─── ○ idle · 12 min ─╮   ┏━ api-orders ━━━━ ▷1 ⠴ working ━┓ ┃
+│                                │┃                                       ╭─ ◆ auth-refactor ──── ⠴ working ─╮  ┃  ╭─ ◆ checkout ─────── ⠴ 2 at work ─╮   ┏━ api-orders ━━━━ ▷1 ⠴ working ━┓ ┃
 │                                │┃                                       │ shop-api                         │┈┈•┈┈│ Sell more than one thing per     │•●┈┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ cart                             │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                                       │ Opus 5.5                         │     │ 1 finished · 2 working           │ ┊ ┃ feat/orders                    ┃ ┃

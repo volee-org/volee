@@ -9,9 +9,9 @@ expression: "screen(&mut app, size)"
 │▸  ◆ lead-shop          ● │┃ ┃ ● working · 12 min                                               ┃ ┃
 │                          │┃ ┃ missions 3  workers 9                                            ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ mission-billing    ○ │┃ ┌─────────────────────────────────┤                                  ┃
-│   ◆ mission-mobile     ○ │┃ │ ╭─ mission-billing ──────────────────────────────────────────────╮ ┃
-│   ◆ mission-search     ○ │┃ │ │ ○ idle · 9 min                                                 │ ┃
+│   ◆ mission-billing    ● │┃ ┌─────────────────────────────────┤                                  ┃
+│   ◆ mission-mobile     ● │┃ │ ╭─ mission-billing ──────────────────────────────────────────────╮ ┃
+│   ◆ mission-search     ● │┃ │ │ ● 2 at work                                                    │ ┃
 │                          │┃ │ │ Coordinates billing                                            │ ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ ● invoices                                             working │ ┃
 │   ○ nightly-deps       ○ │┃ │ │ ● receipts                                             working │ ┃
@@ -19,7 +19,7 @@ expression: "screen(&mut app, size)"
 │                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
 ╰─ ? keys ─────────────────╯┃ ├──────────────────────────────────┐                                 ┃
 ╭─ lead-shop ──────────────╮┃ │ ╭─ mission-mobile ───────────────────────────────────────────────╮ ┃
-│ ● working · 12 min       │┃ │ │ ○ idle · 9 min                                                 │ ┃
+│ ● working · 12 min       │┃ │ │ ● 2 at work                                                    │ ┃
 │ repo     shop            │┃ │ │ Coordinates mobile                                             │ ┃
 │ branch   main            │┃ │ │ ● offline-cart                                         working │ ┃
 │ role     lead            │┃ │ │ ● onboarding                                           working │ ┃
@@ -27,7 +27,7 @@ expression: "screen(&mut app, size)"
 │ ctx      38%             │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
 │ where    a terminal      │┃ └──────────────────────────────────┐                                 ┃
 │                          │┃   ╭─ mission-search ───────────────────────────────────────────────╮ ┃
-│                          │┃   │ ○ idle · 9 min                                                 │ ┃
+│                          │┃   │ ● 2 at work                                                    │ ┃
 │                          │┃   │ Coordinates search                                             │ ┃
 │                          │┃   │ ● index                                                working │ ┃
 ╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

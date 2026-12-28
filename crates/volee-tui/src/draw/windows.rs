@@ -663,12 +663,17 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         (
             "state",
-            format!(
-                "{} {} {}",
-                super::glyph(app, status),
-                status.words(),
-                since(app, agent)
-            ),
+            match app.at_work(agent) {
+                Some(words) => {
+                    format!("{} {words}", super::glyph(app, crate::app::Status::Working))
+                }
+                None => format!(
+                    "{} {} {}",
+                    super::glyph(app, status),
+                    status.words(),
+                    since(app, agent)
+                ),
+            },
         ),
         ("mission", mission_line(app, agent)),
         ("repo", place_of(agent)),
