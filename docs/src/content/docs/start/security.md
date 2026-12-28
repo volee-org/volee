@@ -142,7 +142,8 @@ lead](../guides/work-with-a-lead.md#what-a-lead-may-do-in-your-place).
 
 ## Remove everything
 
-In this order: the first command needs volee to still be there.
+In this order: the first command needs volee to still be there. If `command -v volee` shows another
+place than `~/.local/bin/volee`, put that one after `rm`.
 
 ```sh
 volee agents remove          # its lines in your agent's settings

@@ -17,6 +17,9 @@ description: Installer volee, répondre à un agent, lui confier un travail, et 
   git add README.md && git commit -m "First commit"
   ```
 
+  Si git demande qui vous êtes, lancez les deux lignes qu'il affiche, avec votre nom et votre adresse,
+  puis de nouveau la dernière ligne.
+
 Pas de compte volee, pas de clé, et pas besoin d'un outil comme tmux. Les versions exactes, et ce qui
 est facultatif, sont dans [Installation](../../start/installation.md#what-you-need) (en anglais).
 
@@ -125,7 +128,8 @@ cd ~/practice
 claude --permission-mode default
 ```
 
-Puis demandez-lui : « crée un fichier vide nommé try.txt avec touch ».
+Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites oui. Puis demandez-lui :
+« crée un fichier vide nommé try.txt avec touch ».
 
 1. Dans volee, la ligne du haut nomme cet agent.
 2. `M` ouvre Messages, où tout ce qui vous attend est réuni. Sa demande y est, avec la commande

@@ -139,7 +139,7 @@ volee completions bash > ~/.local/share/bash-completion/completions/volee
 | --- | --- |
 | Your settings | `~/.config/volee` |
 | Its memory: what it saw, what you decided, its logs | `~/.local/state/volee/daemon` |
-| The program | `~/.local/bin/volee` |
+| The program | `~/.local/bin/volee`, or where `XDG_BIN_HOME` or `XDG_DATA_HOME` says if you set one. `command -v volee` tells |
 
 [A variable](../reference/environment.md) moves each of the first two. That is also how a second
 volee runs beside the first one, without sharing anything with it.

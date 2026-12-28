@@ -158,7 +158,8 @@ Vous pouvez vous passer de lead. Le tableau complet :
 
 ## Tout enlever
 
-Dans cet ordre : la première commande a besoin que volee soit encore là.
+Dans cet ordre : la première commande a besoin que volee soit encore là. Si `command -v volee` montre un
+autre endroit que `~/.local/bin/volee`, mettez-le après `rm`.
 
 ```sh
 volee agents remove          # ses lignes dans les réglages de votre agent

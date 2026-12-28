@@ -14,6 +14,9 @@ description: Install volee, answer an agent, give it something to do, and merge 
   git add README.md && git commit -m "First commit"
   ```
 
+  If git asks who you are, run the two lines it shows, with your name and address, then the last line
+  again.
+
 You need no volee account, no key, and no tool such as tmux.
 
 ## Install volee
@@ -107,7 +110,7 @@ cd ~/practice
 claude --permission-mode default
 ```
 
-Then ask it: "create an empty file named try.txt with touch".
+In a new folder, it first asks whether you trust it: say yes. Then ask it: "create an empty file named try.txt with touch".
 
 1. In volee, the top line names that agent.
 2. `M` opens Messages, where all that waits for you is gathered. Its request is there, with the
