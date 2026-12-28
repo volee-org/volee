@@ -119,6 +119,11 @@ Claude Code. Neither size runs them: the summary names them `NOT RUN`, and the
 report of the release says so. Running them (`VOLEE_JOURNEY_UNFENCED=1`) is an
 explicit choice of the person.
 
+`--lanes 3` plays three journeys at a time, with either size
+([Several at a time](journeys/README.md#several-at-a-time)). One that failed in its lane and passed
+alone is « sensitive to lanes »: its two outputs are read, and the report of the release explains
+each one. It is never passed over: a race of volee looks just like it.
+
 **What a failure means.** Every failed check is read, and rerun alone:
 
 - **A regression always blocks**: what worked in the version before does not any

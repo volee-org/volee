@@ -44,7 +44,10 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
 - the journeys that measure the machine, or a time a person waits, run alone at the end (`ALONE`),
   and so does everything on a system without the fence, whose guard could not tell the lanes apart;
 - a journey that fails in its lane is played again alone, in the sandbox repositories themselves.
-  Green, the summary says « sensitive to lanes »; red, it is a failure. Both outputs stay;
+  Red, it is a failure. Green, the summary counts it as « sensitive to lanes »: the journey may be, or
+  volee may have a race that only a loaded machine shows. Both outputs stay, to be read;
+- the errors the test account answered (a limit, an overload, a retry) are named in the summary, for
+  the green journeys too;
 - `ctrl+c` lets each journey that plays remove what it made, and starts no other.
 
 A new journey that looks at the processes of the machine must know its own: `common.of_another_run`

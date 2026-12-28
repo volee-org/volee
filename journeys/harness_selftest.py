@@ -396,6 +396,8 @@ note("start {{}} {{:.2f}}".format(lane, time.time()))
 note("port {{}}".format(J.free_port()))
 note("sandbox " + J.SANDBOXES)
 print("output of", name, "lane", lane, flush=True)
+if name == "b":
+    print(J.ACCOUNT + "429: a limit", flush=True)
 try:
     time.sleep(30 if name == "sleeps" else 0.6)
 except KeyboardInterrupt:
@@ -484,6 +486,8 @@ def check_lanes(root):
           "PASS shaky" in text and "sensitive to lanes" in text and "shaky.log" in text and "shaky.alone.log" in text
           and "lane None" in J.read_text(os.path.join(out, "shaky.alone.log"))
           and "lane None" not in J.read_text(os.path.join(out, "shaky.log")), text)
+    check("the last lines count those to read, and the errors of the account of a green one too",
+          text.splitlines()[-1].startswith("1 sensitive to lanes: read their output") and "b (1): " + J.ACCOUNT in text, text[-400:])
     check("played again alone, it has the sandboxes themselves", notes_of(notes, "shaky", "sandbox")[-1] == J.SANDBOXES)
     check("red both times is a failure of the run", "FAIL red" in text and "failed again alone" in text and not passed)
     check("a run where only the lanes made one red passes", play("fine", ["a", "shaky"])[3])
@@ -499,6 +503,20 @@ def check_lanes(root):
     check("ctrl+c lets the journeys clean up, once, and starts no other",
           notes_of(notes, "sleeps", "cleaned") == ["cleaned"] and "NOT RUN f" in text and not passed
           and not os.path.exists(run.root) and time.time() - began < 15, text)
+
+
+def check_account_errors():
+    """What the test account says of a limit is told, green or not; a model asked for on purpose
+    that does not exist is not."""
+    def said(status, text):
+        return {"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": status,
+                "message": {"content": [{"type": "text", "text": text}]}}
+    found = J.account_errors([
+        said(404, "There is an issue with the selected model"), said(429, "a limit was reached"),
+        {"type": "system", "subtype": "api_error", "error": {"status": 529}, "retryAttempt": 1},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "the rate limit of 429"}]}}])
+    check("a limit and a retry of the test account are told, and nothing an agent says",
+          found == ["429: a limit was reached", "retried after 529"], found)
 
 
 def check_fence_of_lanes(root):
@@ -686,6 +704,7 @@ def main():
     check_rung()
     check_signals()
     check_lanes(os.path.realpath(root))
+    check_account_errors()
     check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))
 

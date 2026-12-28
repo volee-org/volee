@@ -64,6 +64,8 @@ DAEMON_WRITES = ("volee.db", "volee.db-wal", "volee.db-shm", "volee.db-journal",
 DEFAULT_HOOK_PORT = 47835
 # The number of the lane a journey plays in, when `lanes.py` plays several at a time.
 LANE = "VOLEE_JOURNEY_LANE"
+# What a line of a run begins with when the test account gave an error in place of a turn.
+ACCOUNT = "the test account answered: "
 
 # Variables that say which session, pane or terminal a process belongs to, or where
 # volee keeps its files. A journey started from inside an agent or a multiplexer must
@@ -728,6 +730,37 @@ class Agent:
         return bool(session) and session.get("status") == "idle"
 
 
+def account_errors(entries):
+    """What the test account answered instead of a turn, as the transcripts tell it: a limit, an
+    overload, a retry. Not a model that does not exist (404), which a journey asks for on purpose."""
+    found = []
+    for entry in entries:
+        error = entry.get("error") if isinstance(entry.get("error"), dict) else {}
+        status = entry.get("apiErrorStatus") or error.get("status")
+        if status == 404:
+            continue
+        if entry.get("subtype") == "api_error":
+            found.append("retried after {}".format(status or "an error with no status"))
+        elif entry.get("isApiErrorMessage"):
+            content = (entry.get("message") or {}).get("content")
+            texts = [block.get("text", "") for block in content or [] if isinstance(block, dict)] \
+                if isinstance(content, list) else [str(content)]
+            found.append("{}: {}".format(status or "error", " ".join(texts)[:160]))
+    return found
+
+
+def entries_of(path):
+    """The entries of a transcript; a line cut short is left out."""
+    with open(path, encoding="utf-8", errors="replace") as file:
+        for line in file:
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict):
+                yield entry
+
+
 class Sandbox:
     """A repository Claude Code already trusts, in which journeys work. It remembers
     what was there, and gives it back: only what the journey made is removed."""
@@ -1378,8 +1411,11 @@ class Journey:
 
     def keep_proofs(self):
         """Copies what the proofs need out of the run, to VOLEE_JOURNEY_PROOFS when it is set
-        (the transcripts, the calls of claude), then checks that the test token is in no file of
+        (the transcripts, the calls of claude), says the errors of the test account, then checks that the test token is in no file of
         the run nor of that copy."""
+        for path in glob.glob(os.path.join(self.claude_config, "projects", "*", "*.jsonl")):
+            for what in account_errors(entries_of(path)):
+                self.say(ACCOUNT + what)
         proofs = os.environ.get("VOLEE_JOURNEY_PROOFS")
         kept = []
         if proofs:

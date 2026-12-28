@@ -19,12 +19,14 @@ What journeys share all the same, and what becomes of it:
   and could not tell the lanes apart: there everything runs alone;
 - **tmux, tuios, herdr**: private servers named after the run; **the clipboard, the browser, the
   sound**: files of the run;
-- **the test account**: one login for all, whose limits the lanes reach together;
+- **the test account**: one login for all, whose limits the lanes reach together: each journey says
+  the errors it answered, green or not, and the summary names them;
 - **the processor**: what measures it, or a time a person waits, runs alone (`ALONE`).
 
 A journey that fails in a lane is played again alone, in the sandbox repositories themselves, as a
-run without lanes does. Green, it is said to be sensitive to lanes; red, it is a failure. Both
-outputs stay.
+run without lanes does. Red, it is a failure. Green, it is said to be sensitive to lanes: the
+journey may be, and so may volee, whose own race shows only on a loaded machine. Both outputs stay,
+to be read before a release.
 """
 import collections
 import json
@@ -222,9 +224,9 @@ class Lanes:
             shutil.rmtree(self.root, ignore_errors=True)
 
 
-def summary(jobs, results, stopped):
-    """The lines of the end, and whether everything passed."""
-    lines, passed, seen = [], not stopped, set()
+def summary(jobs, results, stopped, times=None):
+    """The lines of the end, and whether everything passed. The last ones are those to act on."""
+    lines, passed, seen, sensitive, account = [], not stopped, set(), [], []
     for one, again in results:
         seen.add(one.job)
         good = one.passed or bool(again and again.passed)
@@ -232,6 +234,12 @@ def summary(jobs, results, stopped):
         where = "lane {}".format(one.lane) if one.lane else "alone"
         line = "{} {} (run {}, {:.0f} s, {})".format("PASS" if good else "FAIL", one.job.name,
                                                      one.job.turn, one.seconds, where)
+        if again and again.passed:
+            sensitive.append(one.job.name)
+        for log in (one.log, again and again.log):
+            told = [text for text in (J.read_text(log) or "").splitlines() if J.ACCOUNT in text] if log else []
+            if told:
+                account.append("{} ({}): {}".format(one.job.name, len(told), told[0].strip()))
         if again:
             line += (": sensitive to lanes, it failed in its lane and passed alone in {:.0f} s"
                      if again.passed else ": failed again alone, in {:.0f} s").format(again.seconds)
@@ -242,6 +250,14 @@ def summary(jobs, results, stopped):
         if job not in seen:
             passed = False
             lines.append("NOT RUN {} (run {}: the run was stopped)".format(job.name, job.turn))
+    if times:
+        lines.append(times)
+    if account:
+        lines += ["errors of the test account, in {} journeys:".format(len(account))]
+        lines += ["     " + what for what in account]
+    if sensitive:
+        lines.append("{} sensitive to lanes: read their output before you release ({})".format(
+            len(sensitive), ", ".join(sensitive)))
     return lines, passed
 
 
@@ -269,9 +285,9 @@ def main(count, names, repeat, command, paths, rex):
     started = time.time()
     results = lanes.run(jobs, known, alone)
     wall = time.time() - started
-    lines, passed = summary(jobs, results, lanes.stopping)
-    lines.append("{:.0f} min in all, for {:.0f} min of journeys; the load of the machine went up to "
-                 "{:.0f}".format(wall / 60, sum(one.seconds for one, _ in results) / 60, lanes.load))
+    lines, passed = summary(
+        jobs, results, lanes.stopping, "{:.0f} min in all, for {:.0f} min of journeys; the load of the "
+        "machine went up to {:.0f}".format(wall / 60, sum(one.seconds for one, _ in results) / 60, lanes.load))
     measured = {one.job.name: round(one.seconds) for one, _ in results if one.passed}
     J.write_text(os.path.join(out, "durations.json"),
                  json.dumps(dict(known, **measured), indent=0, sort_keys=True) + "\n")
