@@ -18,7 +18,7 @@ use std::path::Path;
 
 use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
-use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
+use volee_proto::work::{Action, Asker, NEVER_CAME, Origin, Step, frozen, one_line, waiting};
 
 use crate::ui::LaunchStore;
 
@@ -231,13 +231,31 @@ pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
     format!("action:{mission}:{}:{at}", action.id)
 }
 
-/// Puts back what the agent of `launch` was started for: it never came.
-pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str) {
+/// Why an action has no agent when it had one.
+const GONE: &str = "its agent is gone";
+
+/// Takes what the agent of `launch` had from it: that launch is closed. What was asked
+/// stays asked, and says why nobody has it: it goes to no other agent in silence.
+/// `is_new` says of an action whether that agent was launched for it.
+pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str, is_new: impl Fn(&Action) -> bool) {
     let its = |a: &&mut Action| a.agent.as_deref() == Some(launch) && a.state != Step::Done;
     for action in record.actions.iter_mut().filter(its) {
-        action.state = Step::Next;
-        (action.agent, action.started_by, action.started_at) = (None, None, None);
-        action.missed = None;
+        let new = action.state == Step::Next && is_new(action);
+        // Who was told already that it waits is not told twice. Who was told not to give
+        // it again is.
+        let told = action.missed.as_deref();
+        if told.is_some_and(|why| !keep::forbids(why)) {
+            action.lost_at = action.started_at;
+        } else {
+            action.missed = Some(if new { NEVER_CAME } else { GONE }.to_owned());
+            action.lost_at = None;
+        }
+        (action.state, action.agent) = (Step::Next, None);
+        if action.release {
+            // Nothing starts it but a choice, and its list is open until then.
+            (action.started_by, action.started_at) = (None, None);
+            (action.missed, action.lost_at) = (None, None);
+        }
     }
 }
 

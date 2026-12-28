@@ -6,6 +6,7 @@ use std::sync::{Arc, PoisonError};
 
 use volee_core::state::AgentState;
 use volee_git::GitCli;
+use volee_proto::prepare::Preparation;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::waits::{Unanswered, unanswered};
@@ -15,7 +16,8 @@ use volee_proto::work::{
 use volee_store::NewJournalEntry;
 
 use super::next::{self, Who};
-use super::{add, asker, closed_list, may_lead, not_closing, record_of};
+use super::under_way::{Launches, is_seen, preparations};
+use super::{NEVER_CAME, add, asker, closed_list, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -94,6 +96,7 @@ pub(super) struct Here<'a> {
     pub(super) by: Asker,
     pub(super) launches: &'a [LaunchRecord],
     pub(super) store: &'a LaunchStore,
+    pub(super) preparations: &'a [Preparation],
     pub(super) now: i64,
 }
 
@@ -131,6 +134,7 @@ pub(super) async fn alone(
 ) -> Result<Answer, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, says).await;
     let store = crate::ui::launch_store(shared)?;
+    let preparations = preparations(shared);
     let did = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
@@ -145,6 +149,7 @@ pub(super) async fn alone(
             caller: &caller,
             launches: &launches,
             store: &store,
+            preparations: &preparations,
             now,
             by: by.clone(),
         });
@@ -591,6 +596,30 @@ pub(super) fn name(
     }
 }
 
+/// Why `action`, which the agent it was launched for did not get, is not given again:
+/// that agent came, runs, or may still come, and two would do it (ADR 0061).
+fn still_comes(here: &Here, action: &Action) -> Result<(), String> {
+    let its = |l: &&LaunchRecord| {
+        action.agent.as_ref() == Some(&l.id) && l.action == Some(action.id) && l.done_at.is_none()
+    };
+    let Some(launch) = here.launches.iter().find(its) else {
+        return Ok(());
+    };
+    let (id, name) = (action.id, &launch.name);
+    if is_seen(here.snapshot, launch) {
+        return Err(format!("action {id} started already: {name} is there"));
+    }
+    let all = Launches {
+        store: here.store,
+        snapshot: here.snapshot,
+        preparations: here.preparations,
+    };
+    let why = all.why(launch)?;
+    why.map_or(Ok(()), |why| {
+        Err(format!("action {id} is not given again: {name} {why}"))
+    })
+}
+
 fn start(
     here: &Here,
     mission: &LaunchRecord,
@@ -613,7 +642,7 @@ fn start(
                  in two minutes, start it again"
             ));
         }
-        Step::Next => {}
+        Step::Next => still_comes(here, action)?,
         Step::Doing => return Err(format!("action {id} started already")),
         Step::Done => return Err(format!("action {id} is done already")),
     }
@@ -637,18 +666,37 @@ fn start(
     } else if let Some(why) = closed_list(mission) {
         return Err(why.to_owned());
     }
+    // Whoever cannot wait gets the new agent they ask for again, though one is free.
+    let launched = |l: &LaunchRecord| Some(&l.id) == action.agent.as_ref() && l.action == Some(id);
+    let anew = now
+        && match action.agent {
+            Some(_) => here.launches.iter().any(launched),
+            None => action.started_at.is_some(),
+        };
     let after = rewritten(here, mission, |record| {
         name(record, id, named);
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
             (action.started_by, action.chosen_at) = (Some(here.by.clone()), Some(here.now));
             // One that was missed goes again, to whoever is free.
-            (action.agent, action.started_at, action.missed) = (None, None, None);
+            (action.agent, action.started_at) = (None, None);
+            (action.missed, action.lost_at) = (None, None);
             if let Some(version) = record.version.as_mut().filter(|_| action.release) {
                 version.began_at.get_or_insert(here.now);
             }
         }
-        next::name_one(here.snapshot, record, id, here.launches, now);
+        if anew {
+            let mut actions = record.actions.iter_mut();
+            if let Some(action) = actions.find(|a| a.id == id) {
+                action.named = None;
+            }
+        } else {
+            next::name_one(here.snapshot, record, id, here.launches, now);
+        }
     })?;
+    if anew {
+        let why = action.missed.as_deref().unwrap_or(NEVER_CAME).to_owned();
+        return Ok(goes(here, &after, id, Who::New(why), "started"));
+    }
     Ok(said(here, &after, id, now, "started"))
 }
 
@@ -688,7 +736,17 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
             format!("action {id} is {what}: the coordinator of the mission is told, and starts it");
         return Did::done(&name, Some(id), message);
     }
-    match next::who(here.snapshot, mission, action, here.launches, now) {
+    let who = next::who(here.snapshot, mission, action, here.launches, now);
+    goes(here, mission, id, who, what)
+}
+
+/// The same, once `who` does it is known.
+fn goes(here: &Here, mission: &LaunchRecord, id: u32, who: Who<'_>, what: &str) -> Did {
+    let name = mission.mission.clone().unwrap_or_default();
+    let Some(action) = mission.actions.iter().find(|a| a.id == id) else {
+        return Did::refused("this action is gone");
+    };
+    match who {
         Who::Free(launch) => Did::done(
             &name,
             Some(id),

@@ -15,8 +15,8 @@ use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
 use super::next::{self, Who};
-use super::under_way::STARTS_MS;
-use super::{begin, letter_key, received, record_of};
+use super::under_way::{STARTS_MS, runs};
+use super::{NEVER_CAME, begin, letter_key, received, record_of};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::prepare::cards::{is_card_of, was_started};
@@ -36,6 +36,8 @@ enum Need {
     Leave,
     /// Its agent did not get it, or gives no sign of it, and why.
     Missed(String),
+    /// An agent was asked for it and nobody has it, and why: say so.
+    Nobody(String),
     /// The agent it was said to go to does not get it: choose again, and say so.
     Again(next::Left),
     /// Tell the coordinator, whose session this is, that somebody asks for it.
@@ -50,8 +52,9 @@ enum Need {
 /// How an action goes to its agent.
 #[derive(Clone, Debug)]
 enum Way {
-    /// It is what the agent was launched for: whether a hook of it was heard.
-    Launch { heard: bool },
+    /// It is what the agent was launched for: whether a hook of it was heard, and
+    /// whether its program runs once its time is over. `None`: that could not be read.
+    Launch { heard: bool, runs: Option<bool> },
     /// By this letter, when it was left.
     Letter(Option<Box<StoredLetter>>),
 }
@@ -73,14 +76,32 @@ pub(crate) fn may_still_start(snapshot: &Snapshot, launch: &LaunchRecord) -> boo
     })
 }
 
-/// Why an action is said missed when nothing showed the agent launched for it.
-const NEVER_CAME: &str = "it was launched, and never came";
+/// Why an action is said missed when nothing showed the agent launched for it, while a
+/// session may be that agent: who reads it must not have the work done twice, and only
+/// the person can say what the session is.
+pub(super) const MAY_RUN: &str = "it may run: a session has its name and its folder, and \
+                                  nothing proves that it is that one. Do not give it again: \
+                                  the person says what it is, with L on it";
 
-/// The same, while a session may be that agent: who reads it must not have the work
-/// done twice, and only the person can say what the session is.
-const MAY_RUN: &str = "it may run: a session has its name and its folder, and nothing proves \
-                       that it is that one. Do not give it again: the person says what it is, \
-                       with L on it";
+/// The same, while its program runs, on a question of its terminal for example.
+const RUNS: &str = "it runs, and Claude Code does not list it yet: look at its terminal, where \
+                    it may ask something. Do not give it again: volee refuses it while that \
+                    program runs";
+
+/// What was said of an agent nothing showed, which what is seen since may change.
+const UNSEEN: [&str; 3] = [NEVER_CAME, MAY_RUN, RUNS];
+
+/// Whether who was told `why` was told not to give the action again.
+pub(super) fn forbids(why: &str) -> bool {
+    [MAY_RUN, RUNS].contains(&why)
+}
+
+/// Whether the time of the agent of `launch` is over: as long as it is not, its client
+/// may still say which session came.
+fn is_overdue(action: &Action, launch: &LaunchRecord, now: i64) -> bool {
+    let since = action.started_at.unwrap_or(action.at);
+    now - launch.starts_at.map_or(since, |at| at.max(since)) >= STARTS_MS
+}
 
 /// The key of the letter that says so at `now`. A reason that takes the place of the one
 /// `action` has is another letter, as often as it changes: who reads the last one must
@@ -110,22 +131,24 @@ fn of_one_sent(
     let agent = next::agent_of(snapshot, launch);
     let since = action.started_at.unwrap_or(action.at);
     match way {
-        Way::Launch { heard: true } => Some(Need::Got(since)),
-        Way::Launch { heard: false } if may_still_start(snapshot, launch) => None,
+        Way::Launch { heard: true, .. } => Some(Need::Got(since)),
+        Way::Launch { .. } if may_still_start(snapshot, launch) => None,
         // A card that is left stands for an agent that nothing showed.
-        Way::Launch { heard: false } => match agent.filter(|a| a.preparation.is_none()) {
+        Way::Launch { runs, .. } => match agent.filter(|a| a.preparation.is_none()) {
             Some(agent) if agent.state == Some(AgentState::Launching) => None,
             Some(_) => Some(Need::Got(since)),
-            // As long as its client may still say which session came.
-            None if now - launch.starts_at.map_or(since, |at| at.max(since)) < STARTS_MS => None,
+            None if !is_overdue(action, launch, now) => None,
             None => {
-                let (why, other) = if next::may_run(snapshot, launch) {
-                    (MAY_RUN, NEVER_CAME)
+                let why = if next::may_run(snapshot, launch) {
+                    MAY_RUN
+                } else if (*runs)? {
+                    RUNS
                 } else {
-                    (NEVER_CAME, MAY_RUN)
+                    NEVER_CAME
                 };
                 // The person said what that session is, it ended, or one came.
-                let changed = action.missed.as_deref() == Some(other);
+                let before = action.missed.as_deref();
+                let changed = before.is_some_and(|b| b != why && UNSEEN.contains(&b));
                 (!said || changed).then(|| Need::Missed(why.to_owned()))
             }
         },
@@ -182,6 +205,13 @@ fn needs(
     let waits =
         |a: &&Action| next::is_wanted(a) && a.agent.is_none() && !next::is_launching(a, now);
     for action in mission.actions.iter().filter(waits) {
+        // An agent was asked for it: nobody else gets it in silence.
+        if let Some(why) = next::nobody_came(action, now) {
+            if action.missed.is_none() || action.lost_at != action.started_at {
+                found.push((action.id, Need::Nobody(why.to_owned())));
+            }
+            continue;
+        }
         if !mission.no_session {
             // Who coordinates starts it.
             let to = mission.session_id.clone();
@@ -334,8 +364,10 @@ impl Keeper {
     /// How each action of `mission` that an agent does not have yet goes to it.
     fn ways(
         &self,
+        snapshot: &Snapshot,
         mission: &LaunchRecord,
         launches: &[LaunchRecord],
+        now: i64,
     ) -> Result<HashMap<u32, Way>, String> {
         let mut ways = HashMap::new();
         for action in mission.actions.iter().filter(|a| a.state == Step::Next) {
@@ -344,7 +376,21 @@ impl Keeper {
             let way = if let Some(launch) = launch.filter(|l| l.action == Some(action.id)) {
                 let session = launch.session_id.as_deref();
                 let heard = session.is_some_and(|id| self.store.was_heard(id));
-                Way::Launch { heard }
+                // The programs are read only for what would be said of it, and no more
+                // once it is said that none came.
+                let looks = !heard
+                    && action.missed.as_deref() != Some(NEVER_CAME)
+                    && is_overdue(action, launch, now)
+                    && !may_still_start(snapshot, launch);
+                let runs = if looks {
+                    let pid = runs(launch).inspect_err(|why| {
+                        tracing::warn!(why, launch = launch.id, "an agent may run unseen");
+                    });
+                    pid.ok().map(|pid| pid.is_some())
+                } else {
+                    Some(false)
+                };
+                Way::Launch { heard, runs }
             } else {
                 let letter = self.store.letter_of(&letter_key(&mission.id, action))?;
                 Way::Letter(letter.map(Box::new))
@@ -403,7 +449,7 @@ impl Keeper {
                 unseen.extend(its.map(|(key, since)| (key.clone(), *since)));
                 continue;
             }
-            let ways = self.ways(mission, &launches)?;
+            let ways = self.ways(&snapshot, mission, &launches, now)?;
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
                 if matches!(&need, Need::Again(left) if left.unseen) {
                     // It may only not be listed yet, by a daemon that just started.
@@ -493,6 +539,84 @@ impl Keeper {
         Ok(written)
     }
 
+    /// Writes that `action` reached its agent, or that nobody has it, and says it: an
+    /// action asked for does not wait in silence, and nobody is launched for one whose
+    /// agent is there after all. The letter is left first, under a key of its own: a daemon
+    /// that dies before it is written says it once.
+    fn lost_or_there(
+        &self,
+        snapshot: &Snapshot,
+        mission: &LaunchRecord,
+        launches: &[LaunchRecord],
+        action: &Action,
+        need: &Need,
+        now: i64,
+    ) -> Result<bool, String> {
+        let id = action.id;
+        let mut its = launches.iter();
+        let agent = its.find(|l| Some(&l.id) == action.agent.as_ref());
+        let name = agent.map_or("its agent", |l| l.name.as_str());
+        let change = |change: &dyn Fn(&mut Action)| {
+            self.store.rewrite(&mission.id, |record| {
+                if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+                    change(action);
+                }
+            })
+        };
+        let above = if mission.no_session {
+            &mission.parent
+        } else {
+            &mission.session_id
+        };
+        let say = |key: String, text: &str| match above.as_deref() {
+            Some(above) => self
+                .leave(snapshot, above, (key, VOLEE), text.to_owned(), now)
+                .map(|_| ()),
+            None => Ok(()),
+        };
+        let (key, why) = match need {
+            Need::Nobody(why) => (format!("nobody:{}", letter_key(&mission.id, action)), why),
+            Need::Missed(why) => (missed_key(&mission.id, action, now), why),
+            &Need::Got(at) => {
+                if let Some(lost) = action.lost_at {
+                    let key = format!("there:{}:{id}:{lost}", mission.id);
+                    say(key, &next::there(mission, action, name))?;
+                }
+                return change(&|action| {
+                    received(action, at);
+                    action.lost_at = None;
+                });
+            }
+            _ => return Ok(false),
+        };
+        let of_a_launch = agent.is_none_or(|l| l.action == Some(id));
+        let text = if agent.is_none() || why == NEVER_CAME {
+            // As it will be, for who could do it now.
+            let mut mission = mission.clone();
+            for action in mission.actions.iter_mut().filter(|a| a.id == id) {
+                action.agent = None;
+            }
+            let who = next::who(snapshot, &mission, action, launches, false);
+            next::nobody(&mission, action, why, &who, &self.program)
+        } else {
+            next::missed(mission, action, name, why, &self.program)
+        };
+        say(key, &text)?;
+        let written = change(&|action| {
+            action.missed = Some(why.clone());
+            if of_a_launch {
+                action.lost_at = action.started_at;
+            }
+        })?;
+        if written && of_a_launch {
+            // For the person, whoever is above.
+            let of = mission.mission.as_deref().unwrap_or(&mission.name);
+            let said = text.strip_prefix("From volee: ").unwrap_or(&text);
+            self.post.note_action(of, said);
+        }
+        Ok(written)
+    }
+
     /// Does what one action needs. A letter has one key, so that a daemon that
     /// dies in between hands nothing twice: the next one leaves what it did not.
     fn meet(
@@ -558,24 +682,8 @@ impl Keeper {
                 )
             }
             Need::Again(left) => self.again(snapshot, mission, launches, action, left, now),
-            Need::Got(at) => change(&|action| received(action, *at)),
-            Need::Missed(why) => {
-                let written = change(&|action| action.missed = Some(why.clone()))?;
-                let above = if mission.no_session {
-                    &mission.parent
-                } else {
-                    &mission.session_id
-                };
-                if let Some(above) = above.as_deref().filter(|_| written) {
-                    let agent = launches
-                        .iter()
-                        .find(|l| Some(&l.id) == action.agent.as_ref());
-                    let agent = agent.map_or("its agent", |l| l.name.as_str());
-                    let text = next::missed(mission, action, agent, why, &self.program);
-                    let key = missed_key(&mission.id, action, now);
-                    self.leave(snapshot, above, (key, VOLEE), text, now)?;
-                }
-                Ok(written)
+            Need::Got(_) | Need::Nobody(_) | Need::Missed(_) => {
+                self.lost_or_there(snapshot, mission, launches, action, need, now)
             }
             Need::Remind(session) => {
                 write(
@@ -626,9 +734,16 @@ pub(crate) fn wait_for_an_agent(
         .actions
         .iter()
         .filter(|a| next::is_wanted(a))
-        .filter_map(|a| match next::who(snapshot, mission, a, launches, false) {
-            Who::New(why) => Some(format!("{}: {why}", next::cited(a))),
-            Who::Free(_) | Who::Busy(_) => None,
+        .filter_map(|a| {
+            // Nobody gets it by itself, though one may be free.
+            let lost = a.missed.as_deref().filter(|_| a.agent.is_none());
+            if let Some(why) = lost {
+                return Some(format!("{}: {why}", next::cited(a)));
+            }
+            match next::who(snapshot, mission, a, launches, false) {
+                Who::New(why) => Some(format!("{}: {why}", next::cited(a))),
+                Who::Free(_) | Who::Busy(_) => None,
+            }
         })
         .collect()
 }
@@ -1177,11 +1292,14 @@ mod tests {
             let arrived = letter(LetterState::Arrived, None);
             assert_eq!(of(arrived, action(before), true), Some(Need::Got(sent_at)));
         }
-        let launched = || Way::Launch { heard: false };
+        let launched = || Way::Launch {
+            heard: false,
+            runs: Some(false),
+        };
         assert_eq!(of(launched(), action(None), true), Some(Need::Got(sent_at)));
         assert_eq!(
             of(launched(), action(None), false),
-            missed("it was launched, and never came")
+            missed("the new agent asked for never came")
         );
         assert_eq!(
             of(launched(), action(Some("late")), true),
@@ -1217,6 +1335,16 @@ mod tests {
 
     /// What the action `launch` was made for, of ten minutes ago, needs.
     fn of_launch(launch: LaunchRecord, agents: Vec<UiAgent>, missed: Option<&str>) -> Option<Need> {
+        of_program(launch, agents, missed, Some(false))
+    }
+
+    /// The same, for one whose program `runs`.
+    fn of_program(
+        launch: LaunchRecord,
+        agents: Vec<UiAgent>,
+        missed: Option<&str>,
+        runs: Option<bool>,
+    ) -> Option<Need> {
         let snapshot = Snapshot {
             agents,
             ..Snapshot::default()
@@ -1229,7 +1357,7 @@ mod tests {
             missed: missed.map(str::to_owned),
             ..Action::default()
         };
-        let ways = HashMap::from([(1, Way::Launch { heard: false })]);
+        let ways = HashMap::from([(1, Way::Launch { heard: false, runs })]);
         let m = mission(vec![action], true);
         let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
         assert!(all.len() < 2, "{all:?}");
@@ -1328,6 +1456,69 @@ mod tests {
             ..unproven()
         };
         assert_eq!(of_launch(starting, vec![namesake(false)], None), None);
+    }
+
+    #[test]
+    fn an_agent_whose_program_runs_is_not_said_lost() {
+        let of = |missed, runs| of_program(unproven(), Vec::new(), missed, runs);
+        let runs = Some(Need::Missed(RUNS.to_owned()));
+        let lost = Some(Need::Missed(NEVER_CAME.to_owned()));
+        assert_eq!(of(None, Some(true)), runs);
+        assert_eq!(of(Some(RUNS), Some(true)), None, "said once");
+        assert_eq!(of(Some(RUNS), Some(false)), lost, "it ended");
+        // The programs could not be read: nothing is said.
+        assert_eq!(of(None, None), None);
+        assert_eq!(of(Some(RUNS), None), None);
+    }
+
+    /// A new agent was asked for, and its launch died before it had its place, or failed.
+    /// Another one is free: it gets nothing, and what happened is said once.
+    #[test]
+    fn what_a_new_agent_was_asked_for_goes_to_nobody_else() {
+        let asked_at = NOW - 2 * STARTS_MS;
+        let action = |started_at: i64, missed: Option<&str>, lost_at: Option<i64>| Action {
+            id: 1,
+            started_by: Some(Asker::person()),
+            started_at: Some(started_at),
+            missed: missed.map(str::to_owned),
+            lost_at,
+            ..Action::default()
+        };
+        let snapshot = Snapshot {
+            agents: vec![UiAgent {
+                session_id: "api".to_owned(),
+                alive: true,
+                state: Some(AgentState::Idle),
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        let of = |action: Action, no_session: bool| {
+            let m = mission(vec![action], no_session);
+            let none = HashMap::new();
+            needs(&snapshot, &none, &m, &[launch()], &HashMap::new(), NOW)
+        };
+        let nobody = [(1, Need::Nobody(NEVER_CAME.to_owned()))];
+        for no_session in [true, false] {
+            let of =
+                |started_at, missed, lost_at| of(action(started_at, missed, lost_at), no_session);
+            let launching = of(NOW - 1000, None, None);
+            assert!(launching.is_empty(), "{launching:?}");
+            assert_eq!(of(asked_at, None, None), nobody);
+            // Its client said that it failed: at once.
+            assert_eq!(of(NOW - 1000, Some(NEVER_CAME), None), nobody);
+            let told = of(asked_at, Some(NEVER_CAME), Some(asked_at));
+            assert!(told.is_empty(), "{told:?}");
+            // Another launch, which died too.
+            assert_eq!(of(asked_at, None, Some(asked_at - 1)), nobody);
+        }
+        let m = mission(
+            vec![action(asked_at, Some(NEVER_CAME), Some(asked_at))],
+            true,
+        );
+        let waits = wait_for_an_agent(&snapshot, &[m, launch()], "cart");
+        assert_eq!(waits.len(), 1, "{waits:?}");
+        assert!(waits[0].ends_with(NEVER_CAME), "{waits:?}");
     }
 
     #[test]

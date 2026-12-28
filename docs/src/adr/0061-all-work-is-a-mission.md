@@ -177,7 +177,7 @@ unless `repos.<name>.versions = false`.
 - **A request sent twice is done once**: it has a key, and a client that had no answer
   sends it again. The same words typed twice are two requests. An action whose agent is
   being launched is not started again before two minutes: then that launch is taken for
-  dead, and what it left goes.
+  dead, what it left goes, and its action waits for somebody to give it again.
 - Words that copy the signature of volee are refused, as in
   [0051](0051-writing-to-an-agent.md).
 - The daemon alone writes actions, versions and what goes with them. What a client
@@ -195,7 +195,23 @@ unless `repos.<name>.versions = false`.
   - its folder is taken, for another launch of the same name too;
   - the client asks the daemon again (`launch.starts`) right before it starts the agent,
     and starts nothing when the launch was released or given up, when the mission is
-    closed or closes, or when that agent runs already.
+    closed or closes, when that agent runs already, or when its action is done or
+    another agent's by now. One believed lost whose action nobody took does start, and has
+    it again, also when it was asked for once more: whoever takes the place second is
+    refused. A launch that names no action, written by an earlier volee, starts as before;
+  - its action is not given again, `--now` included, and the refusal says why: that it is
+    prepared, or may run, and where;
+  - nobody else takes the place of its action, even once it is said missed, before
+    somebody gives that action again.
+- **What a new agent was asked for goes to no other agent in silence.** When its launch
+  fails or brings nobody, the action stays asked, and says that the new agent never came.
+  The coordinator, or the lead above when nobody coordinates, reads it once in a letter
+  with the two ways to go on, which the Journal keeps for the person:
+  `volee mission start <name> <number> --now` launches a new agent, and the same without
+  `--now` gives it to the one that is free. If the first agent comes after all while nobody
+  took the action, it has it, and a second letter says that nobody is to be launched. One
+  whose program runs unlisted is said to run, not to be lost. An action whose agent was
+  closed on it is said and given again the same way.
 
   The agent is taken for not coming two minutes after it was to start, unless a program
   still runs with its id: one that asks something in its terminal may not be listed yet.
@@ -230,8 +246,8 @@ the Journal.
   turn the reminder starts, and its mission is not said to rest before that, for a
   minute at most.
 - When the first launch of `volee launch worker` fails, its mission goes with it:
-  nothing was opened. Any other action whose launch fails waits again, and the answer
-  says how to start it: what was asked with `volee fix` is not lost with a terminal.
+  nothing was opened. Any other action whose launch fails waits for somebody to give it
+  again, and the answer says how: what was asked with `volee fix` is not lost with a terminal.
 - Work that nobody took ([0058](0058-work-nobody-proved.md)) is now in
   an open mission, which that decision refused. When nobody coordinates the mission,
   this work is all there is in it and nothing asked waits, setting it aside closes the

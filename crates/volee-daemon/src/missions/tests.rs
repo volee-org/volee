@@ -39,13 +39,49 @@ fn an_action_goes_before_the_release_and_keeps_its_number() {
     begin(&mut record, three, "w", person(), 3);
     assert!(record.actions[1].on_its_way());
     received(&mut record.actions[1], 4);
-    put_back(&mut record, "other");
+    put_back(&mut record, "other", |_| true);
     assert_eq!(record.actions[1].state, Step::Doing);
-    put_back(&mut record, "w");
+    put_back(&mut record, "w", |_| false);
     assert_eq!(
         (record.actions[1].state, &record.actions[1].agent),
         (Step::Next, &None)
     );
+    assert_eq!(record.actions[1].missed.as_deref(), Some(GONE));
+}
+
+/// Its launch failed: who asked for it, and that nobody has it, stay.
+#[test]
+fn what_a_launch_leaves_is_still_asked_for() {
+    let mut record = mission(None);
+    let id = add(&mut record, "one", Origin::Proposed, Asker::person(), 1);
+    let release = add(&mut record, "release", Origin::Proposed, Asker::person(), 1);
+    record.actions[1].release = true;
+    for id in [id, release] {
+        begin(&mut record, id, "w", Asker::person(), 3);
+    }
+    put_back(&mut record, "w", |_| true);
+    let one = &record.actions[0];
+    assert_eq!(one.missed.as_deref(), Some(NEVER_CAME));
+    assert_eq!((one.agent.as_ref(), one.started_at), (None, Some(3)));
+    assert!(next::is_wanted(one) && !next::is_launching(one, 4));
+    // Said already, it is not said again; what else was said of it is.
+    let ended = "its session ended before it read it";
+    let told = [
+        (NEVER_CAME, NEVER_CAME, Some(3)),
+        (ended, ended, Some(3)),
+        (keep::MAY_RUN, NEVER_CAME, None),
+    ];
+    for (missed, after, lost_at) in told {
+        let action = &mut record.actions[0];
+        action.agent = Some("w".to_owned());
+        action.missed = Some(missed.to_owned());
+        put_back(&mut record, "w", |_| true);
+        let action = &record.actions[0];
+        assert_eq!(action.missed.as_deref(), Some(after));
+        assert_eq!(action.lost_at, lost_at, "{missed}");
+    }
+    // The list of a version is open again.
+    assert!(!frozen(&record.actions));
 }
 
 #[test]

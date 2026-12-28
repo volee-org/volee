@@ -60,6 +60,10 @@ pub struct Action {
     /// and nothing hands it over again by itself: somebody starts it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub missed: Option<String>,
+    /// The [`Self::started_at`] of the launch that was said to have brought nobody:
+    /// it is said once, and so is that its agent came after all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_at: Option<i64>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,
@@ -125,6 +129,9 @@ pub struct Asker {
     pub name: Option<String>,
 }
 
+/// What [`Action::missed`] says when a new agent was asked for, and none came.
+pub const NEVER_CAME: &str = "the new agent asked for never came";
+
 impl Action {
     /// Whether it is on its way to its agent, which did not get it yet.
     #[must_use]
@@ -143,6 +150,17 @@ impl Action {
     pub fn people(&mut self) -> impl Iterator<Item = &mut Asker> {
         let later = [&mut self.started_by, &mut self.done_by];
         std::iter::once(&mut self.by).chain(later.into_iter().flatten())
+    }
+
+    /// Why nobody has it, though an agent was asked for it, when that is sure: somebody
+    /// has to give it again. `None` while an agent may have it, or still come.
+    #[must_use]
+    pub fn nobody_has_it(&self) -> Option<&str> {
+        let why = self.missed.as_deref();
+        why.filter(|why| {
+            // Its launch may be open still: the agent it names is the one that never came.
+            self.state == Step::Next && (self.agent.is_none() || *why == NEVER_CAME)
+        })
     }
 
     /// Whether its agent is on it, or about to be: not once that agent rested
@@ -746,6 +764,27 @@ pub struct NewAgent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nobody_has_an_action_whose_new_agent_never_came() {
+        let of = |agent: Option<&str>, missed: Option<&str>, state| {
+            let action = Action {
+                agent: agent.map(str::to_owned),
+                missed: missed.map(str::to_owned),
+                state,
+                ..Action::default()
+            };
+            action.nobody_has_it().map(str::to_owned)
+        };
+        let never = Some(NEVER_CAME.to_owned());
+        assert_eq!(of(None, Some(NEVER_CAME), Step::Next), never);
+        assert_eq!(of(Some("w"), Some(NEVER_CAME), Step::Next), never);
+        assert!(of(None, Some("its agent is gone"), Step::Next).is_some());
+        // That one may have it.
+        assert_eq!(of(Some("w"), Some("it may run"), Step::Next), None);
+        assert_eq!(of(None, None, Step::Next), None, "it only waits");
+        assert_eq!(of(None, Some(NEVER_CAME), Step::Done), None);
+    }
 
     fn action(id: u32, origin: Origin, state: Step) -> Action {
         Action {
