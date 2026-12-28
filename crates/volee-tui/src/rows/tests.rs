@@ -855,3 +855,68 @@ fn what_an_agent_runs_comes_after_those_under_it() {
     assert_eq!(shown[at - 1], "│ ├─api-orders");
     assert_eq!(shown[at + 1], "│ │ ├─(cart totals)");
 }
+
+/// `s` has a meaning of its own in each window: it never sorts what is behind.
+#[test]
+fn a_window_keeps_its_own_s_over_the_list() {
+    use crate::act::{GUARD_MS, Mode};
+    use crate::app::{Call, Effect};
+    use volee_proto::prepare::{Phase, Preparation};
+    let s = |app: &mut App| app.key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE));
+
+    // The actions of a mission, opened from the list.
+    let mut machine = crate::fixture::missions();
+    let action = &mut machine.missions[0].actions[2];
+    action.started_by = Some(volee_proto::work::Asker::person());
+    action.agent = Some("launch-checkout-slow".to_owned());
+    action.missed = Some("its session ended".to_owned());
+    let mut app = on("checkout-slow", machine);
+    assert_eq!(s(&mut app), None);
+    assert_eq!(app.kept.sort, Sort::Latest, "on the list, it sorts");
+    app.zoom.on = vec!["checkout-slow".to_owned()];
+    assert_eq!(s(&mut app), None);
+    assert_eq!(app.kept.sort, Sort::Name, "the zoom is on the tree only");
+    press(&mut app, "v");
+    app.selected = Some("checkout-slow".to_owned());
+    app.now += GUARD_MS;
+    assert!(app.sheet().is_some());
+    press(&mut app, "j");
+    let started = s(&mut app);
+    assert!(
+        matches!(started, Some(Effect::Call(Call::Act(_)))),
+        "{started:?}"
+    );
+    assert_eq!(app.kept.sort, Sort::Name);
+
+    // Its work, which covers the list.
+    let mut app = on("docs-api", snapshot());
+    app.act.mode = Mode::Work("docs-api".to_owned());
+    assert_eq!(s(&mut app), None);
+    assert_eq!(app.kept.sort, Sort::Urgency);
+
+    // The Worktrees, and one of them read in full.
+    let mut app = on("docs-api", snapshot());
+    app.put_drawer(crate::drawer::Drawer::Worktrees);
+    let _ = s(&mut app);
+    assert_eq!(app.kept.sort, Sort::Urgency);
+    app.act.mode = Mode::Entry(crate::act::lists::Entry::Tree("/w/shop-left".into()));
+    let _ = s(&mut app);
+    assert_eq!(app.kept.sort, Sort::Urgency);
+
+    // The preparation of a worktree that did not go well.
+    let mut machine = snapshot();
+    for agent in &mut machine.agents {
+        agent.preparation = (agent.session_id == "web-checkout").then(|| Preparation {
+            phase: Phase::Failed,
+            launch: "l1".to_owned(),
+            ..Preparation::default()
+        });
+    }
+    let mut app = on("web-checkout", machine);
+    app.now += GUARD_MS;
+    key(&mut app, KeyCode::Enter);
+    assert!(matches!(app.act.mode, Mode::Prepare(_)));
+    app.now += GUARD_MS;
+    assert!(matches!(s(&mut app), Some(Effect::Prepare(_))));
+    assert_eq!(app.kept.sort, Sort::Urgency);
+}

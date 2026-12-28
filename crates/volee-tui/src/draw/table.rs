@@ -13,6 +13,7 @@ use super::cards::face::{doing, plain, purpose, question};
 use super::cards::{Out, edges, subagent_mark};
 use super::{Frame, age, boxed, color, fit, glyph, percent, place_of, put, since};
 use crate::app::{App, Status, Zone};
+use crate::can::Do;
 use crate::drawer::Press;
 use crate::kept::Sort;
 use crate::rows::{self, Item, Line, Shows};
@@ -671,7 +672,13 @@ fn order(app: &App, buffer: &mut Buffer, area: Rect, low: u16) -> (u16, Option<R
         return (0, None);
     };
     let (x, y) = (area.x + 2, area.bottom() - 1);
-    let end = put(buffer, x, y, 3, " s ", bold(theme::LAVENDER));
+    // Under a window the key is not for the list.
+    let key = if app.can_press(Do::Sort).is_ok() {
+        " s "
+    } else {
+        " "
+    };
+    let end = put(buffer, x, y, 3, key, bold(theme::LAVENDER));
     let end = put(buffer, end, y, room, &format!("{words} "), fg(theme::DIM));
     (end - area.x, Some(Rect::new(x, y, end - x, 1)))
 }
