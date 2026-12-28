@@ -11,18 +11,18 @@ expression: shown
 │   ◆ checkout-slow      ● │┃         The word under the pointer is copied, not the line.          ┃
 │▸  ◆ volee 0.25.1       ● │┃    ● 2  The tree jumps when a mission closes   asked by lead, 03:53  ┃
 │   ◆ login-times 3 next ○ │┃    ○ 3  Two birds on one branch         asked by druid-binds, 04:19  ┃
-│   ◆ search-cart        ● │┃                                                                      ┃
-│                          │┃                                                                      ┃
-│  ╔═ the number of volee 0.25.1 ═══════════════════════════════════════════════════════════════╗  ┃
+│  ╔═ volee 0.25.1 ═════════════════════════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
+│  ║  ▸ number                                                                                  ║  ┃
 │  ║  │ 0.25.2▏                                                                                 ║  ┃
-╰─ ║  The name and the branch of the mission stay as they are.                                  ║  ┃
-╭─ ║                                                                                            ║  ┃
-│ ●║  ↵ change   ^u clear   esc cancel                                                          ║  ┃
+│  ║  The name and the branch of the mission stay as they are.                                  ║  ┃
+╰─ ║                                                                                            ║  ┃
+╭─ ║    release 0.25.1                                                                          ║  ┃
+│ ●║  Save the number first: ↑ goes back to it.                                                 ║  ┃
 │ r║                                                                                            ║  ┃
-│ b╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│ changes  +84 −12 ↑2      │┃                                                                      ┃
-│ mission  volee-0.25.1    │┃                                                                      ┃
+│ b║  ↵ change   ↓ release   ^u clear   esc cancel                                              ║  ┃
+│ c║                                                                                            ║  ┃
+│ m╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
 │ role     mission         │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃

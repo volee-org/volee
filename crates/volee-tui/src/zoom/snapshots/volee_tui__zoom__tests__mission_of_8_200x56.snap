@@ -4,11 +4,12 @@ expression: shown
 ---
  VOLEE   ◉ 1 waits for you  cart-tests 12 min                                                                                                                                    3 at work · 1 mission
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
-│   ◆ lead                     ◉ │┃                                ┃ ◉ 1 waits · 4 min                                                                                ┃                                ┃
-│                                │┃                                ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃                                ┃
-│ ▾ MISSIONS ─────────────────── │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
-│▸  ◆ cart                     ◉ │┃                                ┃ knows the currency.                                                                              ┃                                ┃
+│ ▾ LEADS ────────────────────── │┃  No action yet · a asks for one                                                                                                                                    ┃
+│   ◆ lead                     ◉ │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
+│                                │┃                                ┃ ◉ 1 waits · 4 min                                                                                ┃                                ┃
+│ ▾ MISSIONS ─────────────────── │┃                                ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃                                ┃
+│▸  ◆ cart                     ◉ │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
+│                                │┃                                ┃ knows the currency.                                                                              ┃                                ┃
 │                                │┃                                ┃ cart-tests waits for you: Which currency do the refunds use?                                     ┃                                ┃
 │                                │┃                                ┃ Not published yet.                                                                               ┃                                ┃
 │                                │┃                                ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                ┃
@@ -36,7 +37,6 @@ expression: shown
 │                                │┃                                                                                    │ Waits for you: Which currency do   │                                          ┃
 │                                │┃                                                                                    │ the refunds use?                   │                                          ┃
 │                                │┃                                                                                    ╰────────────────────────────────────╯                                          ┃
-│                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                                    ┃

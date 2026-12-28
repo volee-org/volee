@@ -5,29 +5,29 @@ expression: "screen(&mut app, size)"
  VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                 ✓ 2 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━┓
 │ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║    For you  3 to answer · 2 to read   ▌ Between agents  11 messages · 1 not delivered    tab the other part  ║   ┃
-│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
-│ ▾ ║    All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1   shop-design 1                    / filter   ║   ┃
+│   ║    For you  3 to answer · 2 to read   ▌ Between agents  11 messages · 1 not delivered    tab the other part  ║%  ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║%  ┃
+│ ▾ ║    All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1   shop-design 1                    / filter   ║%  ┃
+│   ║                                                                                                              ║%  ┃
+│   ║     05:30    •>     Sixth pass: 4 blocking, 3 important                                      2 messages ▸    ║%  ┃
+│   ║              RD     review-daemon  Four of them block, among which two live agents in one folder…            ║%  ┃
+│   ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                              ║%  ┃
+│   ║                                                                                                              ║%  ┃
+│   ║     06:20    O>     A lead left by /exit comes back                                          2 messages ▸    ║   ┃
+│   ║              AD     actions-daemon  The person leaves its lead by /exit, and ten seconds later volee…        ║   ┃
+│   ║                     with volee-0-25-0                                                                        ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║     05:30    •>     Sixth pass: 4 blocking, 3 important                                      2 messages ▸    ║   ┃
-│   ║              RD     review-daemon  Four of them block, among which two live agents in one folder…            ║   ┃
-│   ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                              ║─╮ ┃
-│   ║                                                                                                              ║ │ ┃
-│   ║     06:20    O>     A lead left by /exit comes back                                          2 messages ▸    ║ │ ┃
-│   ║              AD     actions-daemon  The person leaves its lead by /exit, and ten seconds later volee…        ║ │ ┃
-│   ║                     with volee-0-25-0                                                                        ║ │ ┃
-│   ║                                                                                                              ║─╯ ┃
-│   ║     06:46    O>     The nests are ready to be seen                                            1 message ▸    ║━┓ ┃
-│   ║              BN     birds-nests  What an agent launched, its commits and its egg are all in its nest…        ║ ┃ ┃
-│   ║                     with lead   mission birds-nests                                                          ║ ┃ ┃
-│   ║                                                                                                              ║ ┃ ┃
-│   ║     07:06    •>     One blocking, three important, seven minor                               3 messages ▾    ║ ┃ ┃
-│   ║              RD     review-daemon  The screen saver holds, and the thirteen points of before are…            ║━┛ ┃
-│   ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                              ║─╮ ┃
-│   ║                                                                                                              ║ │ ┃
-│   ║                      O>    volee-0-25-0 → review-daemon                                             06:58    ║ │ ┃
-╰─ ?║                      V0    Seventh pass: the new screens                                                     ║ │ ┃
-╭─ a║                            Your four blocking ones are with actions-daemon. While it fixes them…             ║─╯ ┃
+│   ║     06:46    O>     The nests are ready to be seen                                            1 message ▸    ║   ┃
+│   ║              BN     birds-nests  What an agent launched, its commits and its egg are all in its nest…        ║   ┃
+│   ║                     with lead   mission birds-nests                                                          ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║     07:06    •>     One blocking, three important, seven minor                               3 messages ▾    ║   ┃
+│   ║              RD     review-daemon  The screen saver holds, and the thirteen points of before are…            ║   ┃
+│   ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                              ║   ┃
+│   ║                                                                                                              ║   ┃
+│   ║                      O>    volee-0-25-0 → review-daemon                                             06:58    ║   ┃
+╰─ ?║                      V0    Seventh pass: the new screens                                                     ║   ┃
+╭─ a║                            Your four blocking ones are with actions-daemon. While it fixes them…             ║   ┃
 │ ◉ ║                                                                                                              ║   ┃
 │ Ba║                      •>  ▌ review-daemon → volee-0-25-0                                             07:00    ║   ┃
 │ mi║                      RD  ▌ One blocking, three important, seven minor                                        ║   ┃
@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║                                                                                                              ║   ┃
 │ ct║                           ┄ 2 reports of volee ▸                                                         ↓   ║   ┃
 │ wh╚═ ↑↓ choose   ↵ conversation   i write to review-daemon   / filter   tab for you ═════════════════════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

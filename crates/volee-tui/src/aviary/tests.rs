@@ -1015,3 +1015,24 @@ fn a_worker_named_as_its_mission_is_not_its_coordinator() {
     assert!(mission.coordinator.is_none());
     assert_eq!(mission.workers.len(), 1);
 }
+
+#[test]
+fn a_branch_has_the_name_its_mission_was_given_and_keeps_its_place() {
+    let mut machine = crate::fixture::missions();
+    let mut slots = Slots::default();
+    let before = flock::of(&app(machine.clone()), &mut slots);
+    let mut cards = machine.missions.iter_mut();
+    let card = cards.find(|c| c.name == "search-cart").unwrap();
+    card.shown = Some("faster-search".to_owned());
+    let after = flock::of(&app(machine), &mut slots);
+    let place = |flock: &crate::birds::Flock, name: &str| {
+        let mut missions = flock.missions.iter();
+        missions.find(|m| m.name == name).map(|m| m.slot)
+    };
+    assert!(place(&before, "search-cart").is_some());
+    assert_eq!(
+        place(&after, "faster-search"),
+        place(&before, "search-cart")
+    );
+    assert_eq!(place(&after, "search-cart"), None);
+}

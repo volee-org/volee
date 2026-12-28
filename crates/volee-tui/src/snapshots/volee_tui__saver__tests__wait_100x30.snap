@@ -5,30 +5,30 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor   ╔═ birds by themselves ════════════════════════════════╗                     ┃
-│   ◆ checkout        ║                                                      ║ut ──── ◉ 1 waits ─╮ ┃
-│                     ║    after 1 minute                                    ║ than one thing p… │ ┃
-│ ▾ ON THEIR OWN ─────║  ▸ after 5 minutes ✓                                 ║ 1 finished · …    │ ┃
-│   ● nightly-deps    ║    after 10 minutes                                  ║───────────────────╯ ┃
-│   ○ try-ratatui     ║    after 30 minutes                                  ║r… ━ ◉ permission ━┓ ┃
-│                     ║    never                                             ║pytest             ┃ ┃
-│                     ║                                                      ║orders -q          ┃ ┃
-╰─ ? keys ────────────║  With no key and no mouse for that long, the birds   ║m · o answer ━━━━━━┛ ┃
-╭─ api-orders ────────║  come. Anything you do brings back what was there,   ║api ── ✓ finished ─╮ ┃
-│ ◉ permission · 12 mi║  and does nothing else.                              ║ ↑1            38% │ ┃
-│ Bash  pytest        ║                                                      ║nts the orders en… │ ┃
-│ tests/orders -q     ║  ↑↓ choose   b show them now                         ║───────────────────╯ ┃
-│ Run the order tests ║  ↵ keep   esc back                                   ║heckout ─ ● 3 min ─╮ ┃
-│ repo     shop-api   ║                                                      ║src/cart/CartPage… │ ┃
-│ branch   feat/orders╚══════════════════════════════════════════════════════╝ ↑1            22% │ ┃
-│ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor   ╔═ birds by themselves ════════════════════════════════╗◉ permission    38%  ┃
+│   ◆ checkout        ║                                                      ║           ● 2 min   ┃
+│                     ║    after 1 minute                                    ║           ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────║  ▸ after 5 minutes ✓                                 ║           ● 5 min   ┃
+│   ● nightly-deps    ║    after 10 minutes                                  ║           ● 30 min  ┃
+│   ○ try-ratatui     ║    after 30 minutes                                  ║           ✓ 3 min   ┃
+│                     ║    never                                             ║✓ finished      38%  ┃
+│                     ║                                                      ║● working       22%  ┃
+╰─ ? keys ────────────║  With no key and no mouse for that long, the birds   ║                     ┃
+╭─ api-orders ────────║  come. Anything you do brings back what was there,   ║                     ┃
+│ ◉ permission · 12 mi║  and does nothing else.                              ║                     ┃
+│ Bash  pytest        ║                                                      ║                     ┃
+│ tests/orders -q     ║  ↑↓ choose   b show them now                         ║                     ┃
+│ Run the order tests ║  ↵ keep   esc back                                   ║                     ┃
+│ repo     shop-api   ║                                                      ║                     ┃
+│ branch   feat/orders╚══════════════════════════════════════════════════════╝                     ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
  BIRDS   ↵ keep   esc back

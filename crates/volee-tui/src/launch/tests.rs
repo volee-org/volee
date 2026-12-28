@@ -835,6 +835,10 @@ fn the_briefs_say_whose_yes_counts() {
             assert!(told.contains("to type or to copy a sentence"), "{told}");
             let waits = told.contains("waits \"<what you wait for>\"");
             assert_eq!(waits, kind != Kind::Lead, "{told}");
+            // What it only shows goes another way, said once (ADR 0072).
+            let shows = told.matches(" feedback \"<what you would like to know>\"");
+            assert_eq!(shows.count(), 1, "{told}");
+            assert!(told.contains("it is never a permission"), "{told}");
             let forbids = told.contains("never forbid it the question tool");
             assert_eq!(forbids, kind == Kind::Lead, "{told}");
         }

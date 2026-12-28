@@ -4,31 +4,31 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 6  waits for you 0  at work 3  to read 1  / ━━━━━┓
-│ ▾ MISSIONS ───────────── │┃  ╭─ ◆ volee 0.25.1 ─ ● 12 min ─╮     ╭─ ◆ checkout-slow ─ ● 4 min ─╮ ┃
-│   ◆ checkout-slow      ● │┃  │ Fixes after 0.25.0          │     │ Why is the checkout slow?   │ ┃
-│   ◆ volee 0.25.1       ● │┃  │ +84 −12 ↑2              38% │     │ +36 −8 ↑1               38% │ ┃
-│▸  ◆ login-times 3 next ○ │┃  │ 1 done · 1 doing · 1 next   │     │ Edit: src/cart/query.rs     │ ┃
-│   ◆ search-cart        ● │┃  │ volee                       │     ╰─────────────────────────────╯ ┃
-│                          │┃  ╰─────────────────────────────╯       ◇ product reads        1 min  ┃
+│ ▾ MISSIONS ───────────── │┃                                                                      ┃
+│   ◆ checkout-slow      ● │┃   ◆ checkout-slow  2 next           mission     ● working       38%  ┃
+│   ◆ volee 0.25.1       ● │┃   ╰─ ◇ Explore: product reads                              ● 1 min   ┃
+│▸  ◆ login-times 3 next ○ │┃   ◆ volee 0.25.1  1 next            mission     ● working       38%  ┃
+│   ◆ search-cart        ● │┃ ▸ ◆ login-times  1 done · 3 next    mission     ✓ to read       38%  ┃
 │                          │┃                                                                      ┃
-│                          │┃  ╭─ ◆ search-cart ─ ● working ─╮     ┏━ ◆ login-times ━ ✓ to read ━┓ ┃
-│                          │┃  │ Search inside the cart      │     ┃ How long does a login last? ┃ ┃
-│                          │┃  │ 2 doing                     │     ┃ 1 done · 3 next             ┃ ┃
-│                          │┃  │ shop-api, shop-web          │     ┃ shop-web                    ┃ ┃
-│                          │┃  ╰─────────────────────────────╯     ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃ ┃
-╰─ ? keys ─────────────────╯┃                               ┊      ┗━ + zoom · o result ━━━━━━━━━┛ ┃
-╭─ login-times ────────────╮┃  ╭─ box ─── ○ idle · 3 min ─╮ ┊                                      ┃
-│ ✓ result to read · 6 min │┃  │ shop-web                 │┈•                                      ┃
-│ ✓ How long does a login  │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%         │ ┊                                      ┃
-│ last?                    │┃  │ Opus 5.5                 │ ┊                                      ┃
-│ Thirty days, renewed at  │┃  ╰──────────────────────────╯ ┊                                      ┃
-│ each visit.              │┃                               ┊                                      ┃
-│ The cookie is set in     │┃  ╭─ index ────── ● working ─╮ ┊                                      ┃
-│ `session.ts` with        │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%         │┈•                                      ┃
-│ `maxAge` of thirty days. │┃  │ Opus 5.5                 │                                        ┃
-│ Nothing shortens it when │┃  ╰──────────────────────────╯                                        ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ login-times ────────────╮┃                                                                      ┃
+│ ✓ result to read · 6 min │┃                                                                      ┃
+│ ✓ How long does a login  │┃                                                                      ┃
+│ last?                    │┃                                                                      ┃
+│ Thirty days, renewed at  │┃                                                                      ┃
+│ each visit.              │┃                                                                      ┃
+│ The cookie is set in     │┃                                                                      ┃
+│ `session.ts` with        │┃                                                                      ┃
+│ `maxAge` of thirty days. │┃                                                                      ┃
+│ Nothing shortens it when │┃                                                                      ┃
 │ the password changes: a  │┃                                                                      ┃
 │ stolen cookie lives      │┃                                                                      ┃
 │ … M shows the whole of … │┃                                                                      ┃
-╰ M read  ↵ open  o detail ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  o result ╯┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -609,11 +609,17 @@ impl App {
                 let starts = matches!(asked.what, volee_proto::work::Change::Start { .. });
                 Deed {
                     long: starts,
-                    ..Deed::asked(format!("what you asked of the mission {}", asked.mission))
+                    ..Deed::asked(format!(
+                        "what you asked of the mission {}",
+                        self.mission_called(&asked.mission)
+                    ))
                 }
                 .with_text(text)
             }
-            Call::Rename(asked) => Deed::asked(format!("the new name of {}", asked.mission)),
+            Call::Rename(asked) => Deed::asked(format!(
+                "the new name of {}",
+                self.mission_called(&asked.mission)
+            )),
         })
     }
 }

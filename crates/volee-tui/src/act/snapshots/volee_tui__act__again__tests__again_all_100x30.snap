@@ -5,30 +5,30 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ↺ 3 to resume · A · ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ── ● <1 m ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
-│  ╔═ resume 2 agents? ═════════════════════════════════════════════════════════════════════════╗│ ┃
-│ ▾║                                                                                            ║│ ┃
-│  ║  2 Claude Code sessions will start, in the background, each on its own conversation, in    ║╯ ┃
-│  ║  its directory. They rest at their prompt until you write to them.                         ║┓ ┃
-│  ║                                                                                            ║┃ ┃
-│  ║    api                                                                                     ║┃ ┃
-╰─ ║    refunds                                                                                 ║┛ ┃
-╭─ ║                                                                                            ║╮ ┃
-│ ◉║  y resume 2   esc back                                                                     ║│ ┃
-│ B║                                                                                            ║│ ┃
-│ t╚════════════════════════════════════════════════════════════════════════════════════════════╝╯ ┃
-│ Run the order tests      │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ── ● <1 m ─╮ ┃
-│ repo     shop-api        │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
-│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
-│ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                worker      ◉ permission    38%  ┃
+│   ◆ checkout           ◉ │┃      │  ├─ ◇ Explore: cart totals                          ● <1 m    ┃
+│  ╔═ resume 2 agents? ═════════════════════════════════════════════════════════════════════════╗  ┃
+│ ▾║                                                                                            ║  ┃
+│  ║  2 Claude Code sessions will start, in the background, each on its own conversation, in    ║  ┃
+│  ║  its directory. They rest at their prompt until you write to them.                         ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║    api                                                                                     ║  ┃
+╰─ ║    refunds                                                                                 ║  ┃
+╭─ ║                                                                                            ║  ┃
+│ ◉║  y resume 2   esc back                                                                     ║  ┃
+│ B║                                                                                            ║  ┃
+│ t╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ Run the order tests      │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ branch   feat/orders     │┃                                                                      ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 2 hidden · . show ━┛
  CONFIRM   y yes   esc no

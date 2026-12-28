@@ -29,6 +29,8 @@ fn busy() -> App {
         answers: Vec::new(),
         about: Some("The wording".to_owned()),
         since: minutes(3),
+        lost: None,
+        typed: None,
     }];
     app
 }
@@ -153,5 +155,36 @@ fn the_two_lines_at_every_size() {
         let shown = lines(&mut app, size);
         let said = format!("{}\n{}", shown[0], shown.last().unwrap());
         insta::assert_snapshot!(format!("bars_{}x{}", size.0, size.1), said);
+    }
+}
+
+/// Every key goes to the diff: the last line gives none of the tree's.
+#[test]
+fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
+    let compared = act::diff::Compared {
+        dir: "/code/shop".into(),
+        base: "main".to_owned(),
+        branch: Some("feat/checkout".to_owned()),
+        name: "web-checkout".to_owned(),
+    };
+    for size in SIZES {
+        for drawer in [None, Some(Drawer::Worktrees)] {
+            let mut app = busy();
+            if let Some(drawer) = drawer {
+                app.open_drawer(drawer);
+            }
+            screen(&mut app, size.0, size.1);
+            app.diff_asked(compared.clone(), act::diff::Installed::default());
+            assert!(app.popup.is_some());
+            // Under 100 columns, the popup covers the last line with its own frame.
+            let last = lines(&mut app, size).pop().unwrap();
+            assert!(last.contains("q closes it"), "{size:?}: {last}");
+            assert!(last.contains("keys go to the diff"), "{size:?}: {last}");
+            for tree in ["M Messages", "J Journal", "menu", "q quit", "back to"] {
+                assert!(!last.contains(tree), "{size:?}: {tree}: {last}");
+            }
+            let over = |(at, _): &&(Rect, Press)| at.y == size.1 - 1;
+            assert_eq!(app.presses.iter().filter(over).count(), 0, "{size:?}");
+        }
     }
 }

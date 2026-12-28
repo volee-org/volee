@@ -5,24 +5,24 @@ expression: shown
  VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   web-checkout ✓ 1 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  / ━━━━━━┓
-┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 2 workers wait ─╮       ┃
-┃       │ missions 2  workers 3                                    38% │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
-┃                                       ┃                                      ┃
-┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 2 workers wait ─╮ ┃
-┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
-┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
-┃                                           ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
-┃     ╭─ try-ratatui ─ ◉ permission ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
-┃     │ Bash: pytest tests/orders -q │      ┊ ┗━ + zoom · o answer · ↵ open ━┛ ┃
-┃     ╰──────────────────────────────╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
-┃     ╭─ nightly-deps ─── ● working ─╮      •┈│ +40 −0 ↑1                38% │ ┃
-┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
-┃     ╰──────────────────────────────╯      ┊ ╭─ web-checko… ─ ◉ permission ─╮ ┃
-┃                                           •┈│ Bash: pytest tests/orders -q │ ┃
-┃                                             ╰──────────────────────────────╯ ┃
+┃                                                                              ┃
+┃   ◆ lead-shop                               lead        ◉ 2 wait        38%  ┃
+┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ◉ 2 wait        38%  ┃
+┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
+┃      │  ├─ ◇ Explore: cart totals                                  ● 2 min   ┃
+┃      │  ├─ ◎ monitor: watch the build                              ● 4 min   ┃
+┃      │  ├─ ▷ bash: cargo test --workspace                          ● 5 min   ┃
+┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
+┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
+┃      ├─ ● docs-api                          worker      ✓ finished      38%  ┃
+┃      ╰─ ● web-checkout                      worker      ◉ permission    22%  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  TREE   M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

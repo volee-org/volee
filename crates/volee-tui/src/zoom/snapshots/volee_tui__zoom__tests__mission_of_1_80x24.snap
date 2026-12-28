@@ -4,6 +4,7 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you
 ┏ Tree  List  v ━ all 3  waits for you 0  at work 1  to read 0  repo…  / ━━━━━━┓
+┃  No action yet · a asks for one                                              ┃
 ┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 ┃ ┃ ○ idle · 4 min                                                           ┃ ┃
 ┃ ┃ Make the cart of 0.27.0 fast on a slow network.                          ┃ ┃
@@ -23,6 +24,5 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

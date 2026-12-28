@@ -571,6 +571,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.opinions.clone_from(&self.snapshot.opinions);
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
@@ -1726,7 +1727,7 @@ impl App {
         if self.hasty(key) {
             return None;
         }
-        let bare = self.bare();
+        let bare = self.nothing_over();
         let told = std::mem::take(&mut self.act.leaving);
         // The second one leaves: it does not only close what the first one said.
         if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
@@ -1743,7 +1744,7 @@ impl App {
             effect = None;
         }
         // A window that opens or closes leaves the tree where the wheel put it.
-        if bare && self.bare() {
+        if bare && self.nothing_over() {
             self.zoom.turned = None;
         }
         self.note_confirm();
@@ -1812,11 +1813,15 @@ impl App {
             let there = key.code == KeyCode::Enter
                 && key.modifiers.contains(KeyModifiers::SHIFT)
                 && self.on_an_agent();
+            let under = self.under_a_window();
             let effect = self.press(if there {
                 KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
             } else {
                 key
             });
+            if key.code == KeyCode::Char('q') && under && !self.under_a_window() {
+                self.closed_by_a_key();
+            }
             self.settle_zoom();
             self.leave_words();
             self.arm();
@@ -1824,6 +1829,11 @@ impl App {
         };
         self.catch_up();
         effect
+    }
+
+    /// Whether something is over the tree and its windows, and has the keys.
+    fn under_a_window(&self) -> bool {
+        self.overlay.is_some() || self.act.mode != crate::act::Mode::None
     }
 
     /// Whether the keys are those of an agent: no window, no text to type.

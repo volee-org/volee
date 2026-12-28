@@ -111,6 +111,19 @@ fn waits(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
     Some(said.to_owned())
 }
 
+/// What it would like the person's opinion on, in words (ADR 0072). The answer goes
+/// to it, and would start it again.
+fn asks_an_opinion(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
+    let mut open = snapshot.opinions.iter();
+    let one = open.find(|one| one.session_id.as_ref() == Some(&agent.session_id))?;
+    let about = one.about.as_ref();
+    let about = about.map_or_else(String::new, |about| format!(" about `{about}`"));
+    Some(format!(
+        "it asked for an opinion{about} that the person did not give yet. They answer it or set it \
+         aside (`x` in Messages), or it takes it back (`volee feedback --over`)"
+    ))
+}
+
 /// Why the session must not be ended now, from what the interfaces show.
 fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
     let state = agent.state.as_ref();
@@ -368,7 +381,8 @@ async fn holds(
         return Ok(Some(why));
     }
     let there = agent.filter(|_| step != ReleaseStep::Done);
-    if let Some(why) = there.and_then(|agent| waits(snapshot, agent)) {
+    let held = |agent| waits(snapshot, agent).or_else(|| asks_an_opinion(snapshot, agent));
+    if let Some(why) = there.and_then(held) {
         return Ok(Some(why));
     }
     let running = there.filter(|agent| agent.alive);
@@ -555,6 +569,32 @@ mod tests {
                 .unwrap()
                 .contains("nobody answered")
         );
+    }
+
+    /// Running or not: the answer would start it again.
+    #[test]
+    fn an_opinion_that_was_asked_for_holds_its_agent_back() {
+        let card = |about: Option<&str>| {
+            let card = serde_json::json!({
+                "id": 1, "session_id": "api", "asked_by": "api", "text": "Good?", "since": 1,
+                "about": about
+            });
+            serde_json::from_value(card).unwrap()
+        };
+        let agent = |session: &str| UiAgent {
+            session_id: session.to_owned(),
+            ..UiAgent::default()
+        };
+        let mut snapshot = Snapshot {
+            opinions: vec![card(None)],
+            ..Snapshot::default()
+        };
+        assert_eq!(asks_an_opinion(&snapshot, &agent("web")), None);
+        let why = asks_an_opinion(&snapshot, &agent("api")).unwrap();
+        assert!(why.contains("asked for an opinion that"), "{why}");
+        snapshot.opinions = vec![card(Some("home"))];
+        let why = asks_an_opinion(&snapshot, &agent("api")).unwrap();
+        assert!(why.contains("about `home`"), "{why}");
     }
 
     fn waits_of(agent: &UiAgent) -> Option<String> {

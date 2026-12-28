@@ -22,8 +22,8 @@ pub(crate) fn running(agent: &UiAgent) -> usize {
     agent.drones.iter().filter(|d| d.ended_at.is_none()).count()
 }
 
-/// `◆ mission  ●` or `● worker ▷2`: a mark, a name, and what
-/// runs. The name of one that waits for the person is in red too.
+/// `◆ mission  ●` or `● worker ◐ ▷2`: a mark, a name, that it would like an
+/// opinion, and what runs. The name of one that waits for the person is in red too.
 pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
     let status = app.status(agent);
@@ -37,6 +37,9 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     } else {
         state
     };
+    if app.opinion_of(agent).is_some() {
+        after.push((" ◐".to_owned(), bold(theme::YELLOW)));
+    }
     let runs = running(agent);
     if runs > 0 {
         after.push((format!(" ▷{runs}"), fg(theme::BLUE)));
@@ -182,6 +185,8 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
         let style = fg(color(app.own_status(agent)));
         tell(&mut lines, sentences::waits(app, agent), room, style);
     }
+    let opinion = app.opinion_of(agent).map(|card| format!("◐ {}", card.text));
+    tell(&mut lines, opinion, room, fg(theme::YELLOW));
     if app.is_mission(agent) && !of_lead {
         let out = crate::layout::overflows(app, agent, app.room().0, lines.len() + 3);
         tell(&mut lines, sentences::crew(app, agent, out), room, text);
@@ -254,8 +259,11 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     };
     let name = app.title(agent);
     aside(&mut own, whole, &name, frame);
-    if let Some(call) = app.call_of(agent, status) {
-        border(&mut own, call);
+    match app.call_of(agent, status) {
+        Some(call) if status.waits_for_you() => border(&mut own, call),
+        _ if app.opinion_of(agent).is_some() => border(&mut own, theme::YELLOW.into()),
+        Some(call) => border(&mut own, call),
+        None => {}
     }
     let room = width.saturating_sub(4);
     if selected {

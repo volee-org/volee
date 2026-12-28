@@ -141,7 +141,14 @@ impl App {
     /// frame, its margins and the actions of a mission leave.
     pub(crate) fn room(&self) -> (i32, i32) {
         let area = self.zoom.area;
-        let taken = 2 + i32::from(self.zoom.sheet.rows);
+        // What the last zoom had above its agents is not over the tree.
+        let zoomed = self.level() == Level::Zoom;
+        let above = if zoomed {
+            i32::from(self.zoom.sheet.rows)
+        } else {
+            0
+        };
+        let taken = 2 + above;
         (i32::from(area.width) - 4, i32::from(area.height) - taken)
     }
 
@@ -394,7 +401,7 @@ impl App {
     }
 
     /// Whether nothing is open over the tree or the list: the keys are theirs.
-    pub(crate) fn bare(&self) -> bool {
+    pub(crate) fn nothing_over(&self) -> bool {
         self.drawer().is_none()
             && self.overlay.is_none()
             && self.act.mode == crate::act::Mode::None

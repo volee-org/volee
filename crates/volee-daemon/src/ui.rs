@@ -460,6 +460,7 @@ async fn feed(
             .map(|decisions| decisions.cards())
             .unwrap_or_default();
         cards.extend(shared.questions.cards());
+        let opinions = shared.questions.opinions();
         let settled = decisions
             .as_ref()
             .map(|decisions| decisions.settled())
@@ -470,6 +471,7 @@ async fn feed(
         let settings = Arc::clone(&shared);
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
+            built.opinions = opinions;
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
             let settled = settings.live.read_now();
@@ -488,6 +490,7 @@ async fn feed(
                     a.agents == b.agents
                         && a.decisions == b.decisions
                         && a.lapsed == b.lapsed
+                        && a.opinions == b.opinions
                         && a.error == b.error
                         && a.missions == b.missions
                         && a.settled == b.settled
@@ -1300,6 +1303,13 @@ pub(crate) async fn close_mission(
     let linked = shared.ui.get().map_or_else(Vec::new, |ui| {
         roles::as_launches(&ui.sources.roles(), &params.name, &snapshot.agents)
     });
+    // Those of its agents that do not stay: what they would like an opinion on ends
+    // with it (ADR 0072).
+    let mut gone: Vec<String> = (snapshot.agents.iter())
+        .filter(|a| a.mission.as_deref() == Some(&params.name) && a.place != Place::Lead)
+        .filter(|a| !keep.contains(&a.session_id))
+        .map(|a| a.session_id.clone())
+        .collect();
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
@@ -1353,6 +1363,9 @@ pub(crate) async fn close_mission(
             store.put_launch(id, body, now)?;
         }
         store.close_mission(&mission, &taken, &moved)?;
+        let closed = launches.iter().filter(|record| taken.contains(&record.id));
+        gone.extend(closed.filter_map(|record| record.session_id.clone()));
+        store.close_feedback_of(&gone, now)?;
         if let Some(path) = &roles_file
             && let Err(error) = roles::forget(path, &mission.name)
         {
@@ -2050,6 +2063,13 @@ impl Sources {
             });
             (crate::waits::Kept::read(&store), went_on)
         });
+        let asked = self.store().and_then(|store| {
+            let asked = store.opinions_asked_at();
+            asked
+                .inspect_err(|error| tracing::warn!(%error, "cannot read who asked for an opinion"))
+                .ok()
+        });
+        let asked = asked.unwrap_or_default();
         let read = |session: &str| self.digest(session);
         for agent in &mut agents {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
@@ -2073,6 +2093,7 @@ impl Sources {
                     let letter = self.store()?.letter_of(key).ok()??;
                     Some(crate::letters::view(letter))
                 },
+                asked: &|session| asked.get(session).copied(),
                 now: crate::acts::now_ms(),
             },
         );
@@ -2098,6 +2119,7 @@ impl Sources {
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         Snapshot {
             lapsed,
+            opinions: Vec::new(),
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),

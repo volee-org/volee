@@ -107,30 +107,50 @@ fn letter(row: &Row<'_>) -> rusqlite::Result<StoredLetter> {
     })
 }
 
+/// Stores a message, or finds the one that has its key already.
+pub(crate) fn put(
+    connection: &rusqlite::Connection,
+    new: &NewLetter,
+) -> rusqlite::Result<StoredLetter> {
+    let (sender, sender_name) = new.sender.clone().unzip();
+    connection.execute(
+        "INSERT INTO letters (key, session_id, name, sender, sender_name, text, nonce, \
+             state, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'waiting', ?8) \
+             ON CONFLICT (key) DO NOTHING",
+        params![
+            new.key,
+            new.session_id,
+            new.name,
+            sender,
+            sender_name,
+            new.text,
+            new.nonce,
+            new.at
+        ],
+    )?;
+    connection.query_row(
+        &format!("SELECT {COLUMNS} FROM letters WHERE key = ?1"),
+        [&new.key],
+        letter,
+    )
+}
+
 impl Store {
     /// Stores a message, or finds the one that has its key already.
     pub fn put_letter(&self, new: &NewLetter) -> Result<StoredLetter, StoreError> {
-        let (sender, sender_name) = new.sender.clone().unzip();
-        self.connection.execute(
-            "INSERT INTO letters (key, session_id, name, sender, sender_name, text, nonce, \
-             state, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'waiting', ?8) \
-             ON CONFLICT (key) DO NOTHING",
-            params![
-                new.key,
-                new.session_id,
-                new.name,
-                sender,
-                sender_name,
-                new.text,
-                new.nonce,
-                new.at
-            ],
-        )?;
-        Ok(self.connection.query_row(
-            &format!("SELECT {COLUMNS} FROM letters WHERE key = ?1"),
-            [&new.key],
-            letter,
-        )?)
+        Ok(put(&self.connection, new)?)
+    }
+
+    /// The same for words of the person that answer nothing else: they are taken for
+    /// what they think of the last thing its agent asked them about (ADR 0072).
+    pub fn put_letter_of_the_person(&self, new: &NewLetter) -> Result<StoredLetter, StoreError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let kept = put(&transaction, new)?;
+        if kept.nonce == new.nonce {
+            crate::questions::letter_written(&transaction, kept.id, &kept.session_id)?;
+        }
+        transaction.commit()?;
+        Ok(kept)
     }
 
     /// The message `id`.
@@ -226,16 +246,22 @@ impl Store {
     /// The agent has the message: `via` is the proof. Never for one that was
     /// not handed over.
     pub fn letter_arrived(&self, id: i64, via: &str, at: i64) -> Result<bool, StoreError> {
-        let changed = self.connection.execute(
+        let transaction = self.connection.unchecked_transaction()?;
+        let changed = transaction.execute(
             "UPDATE letters SET state = 'arrived', via = ?2, why = NULL, settled_at = ?3 \
              WHERE id = ?1 AND state IN ('sent', 'not-arrived') AND sent_at IS NOT NULL",
             params![id, via, at],
         )?;
+        if changed == 1 {
+            crate::questions::letter_arrived(&transaction, id, at)?;
+        }
+        transaction.commit()?;
         Ok(changed == 1)
     }
 
     /// The message did not arrive in `session`. Nothing is said of one that is
-    /// for another session since: the agent went on there, with it.
+    /// for another session since: the agent went on there, with it. An opinion it
+    /// answered is open again.
     pub fn letter_lost(
         &self,
         id: i64,
@@ -243,20 +269,31 @@ impl Store {
         why: &str,
         at: i64,
     ) -> Result<bool, StoreError> {
-        let changed = self.connection.execute(
+        let transaction = self.connection.unchecked_transaction()?;
+        let changed = transaction.execute(
             "UPDATE letters SET state = 'not-arrived', why = ?2, settled_at = ?3 \
              WHERE id = ?1 AND session_id = ?4 AND state IN ('waiting', 'sent')",
             params![id, why, at, session],
         )?;
+        if changed == 1 {
+            crate::questions::letter_lost(&transaction, id)?;
+        }
+        transaction.commit()?;
         Ok(changed == 1)
     }
 
-    /// Takes back a message that was not handed over yet.
+    /// Takes back a message that was not handed over yet. An opinion it answered
+    /// is open again.
     pub fn take_letter_back(&self, id: i64) -> Result<bool, StoreError> {
-        let changed = self.connection.execute(
+        let transaction = self.connection.unchecked_transaction()?;
+        let changed = transaction.execute(
             "DELETE FROM letters WHERE id = ?1 AND state = 'waiting'",
             [id],
         )?;
+        if changed == 1 {
+            crate::questions::letter_taken_back(&transaction, id)?;
+        }
+        transaction.commit()?;
         Ok(changed == 1)
     }
 

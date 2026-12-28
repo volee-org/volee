@@ -5,24 +5,24 @@ expression: "text(&cells(&mut app, 80, 24))"
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without╔═ theme ══════════════════════════════════════════════╗
 ┏ Tree  List║                                                      ║…  / ━━━━━━┓
-┃       ╭─ ◆║  ▸ Follow the terminal ✓                             ║s ─╮       ┃
-┃       │ mi║    Classic                                           ║8% │       ┃
-┃       ╰───║    Catppuccin Latte                                  ║───╯       ┃
-┃           ║    Catppuccin Frappé                                 ║           ┃
-┃  ╭─ ◆ auth║    Catppuccin Macchiato                              ║r waits ─╮ ┃
-┃  │ shop-ap║    Catppuccin Mocha                                  ║g per c… │ ┃
-┃  ╰────────║    Tokyo Night                                       ║─────────╯ ┃
-┃           ║    Tokyo Night Light                                 ║mission ━┓ ┃
-┃     ╭─ try║    Gruvbox Dark                                      ║rders -q ┃ ┃
-┃     │ Try ║    Gruvbox Light                                     ║ ↵ open ━┛ ┃
-┃     ╰─────║    Nord                                              ║inished ─╮ ┃
-┃     ╭─ nig║    Dracula                                           ║     38% │ ┃
-┃     │ deps║                                                      ║─────────╯ ┃
-┃     ╰─────║  b  background: the terminal's · b if the text is    ║working ─╮ ┃
-┃           ║  hard to read                                        ║age.tsx  │ ┃
-┃           ║                                                      ║─────────╯ ┃
+┃           ║  ▸ Follow the terminal ✓                             ║           ┃
+┃   ◆ lead-s║    Classic                                           ║      38%  ┃
+┃   ├─ ◆ aut║    Catppuccin Latte                                  ║      38%  ┃
+┃   ╰─ ◆ che║    Catppuccin Frappé                                 ║      38%  ┃
+┃ ▸    ├─ ● ║    Catppuccin Macchiato                              ║on    38%  ┃
+┃      │  ├─║    Catppuccin Mocha                                  ║ ● 2 min   ┃
+┃      │  ├─║    Tokyo Night                                       ║ ● 4 min   ┃
+┃      │  ├─║    Tokyo Night Light                                 ║ ● 5 min   ┃
+┃      │  ├─║    Gruvbox Dark                                      ║ ● 30 min  ┃
+┃      │  ╰─║    Gruvbox Light                                     ║ ✓ 3 min   ┃
+┃      ├─ ● ║    Nord                                              ║      38%  ┃
+┃      ╰─ ● ║    Dracula                                           ║      22%  ┃
+┃           ║                                                      ║           ┃
+┃           ║  b  background: the terminal's · b if the text is    ║           ┃
+┃           ║  hard to read                                        ║           ┃
+┃           ║                                                      ║           ┃
 ┃           ║  ↑↓ look   ↵ keep   esc back                         ║           ┃
 ┃           ║                                                      ║           ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃
-┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  THEME   ↵ keep   esc back

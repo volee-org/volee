@@ -16,6 +16,7 @@
 //! - [`records`]: what volee remembers of the sessions it launched.
 //! - [`settings`]: the settings of volee, listed and changed.
 //! - [`waits`]: who waits for the person without a question volee holds.
+//! - [`web`]: the one check of a web address an agent gives.
 //! - [`work`]: what a mission has to do, and the version it prepares.
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
 //!   start and answer in milliseconds.
@@ -45,6 +46,7 @@ pub mod trees;
 pub mod tune;
 pub mod ui;
 pub mod waits;
+pub mod web;
 pub mod work;
 
 pub use paths::command_name;

@@ -46,7 +46,7 @@ expression: shown
 │ mission  volee-0.25.1          │┃                                                                                                                                                          ┃
 │ role     mission               │┃                                                                                                                                                          ┃
 │ model    Opus 5.5              │┃  volee 0.25.1 · ready · 3 fixes · tests passed 6 min ago                                                                                                 ┃
-│ ctx      38%                   │┃  1    Release 0.25.1          freezes this list; it asks you before it pushes                                                                            ┃
+│ ctx      38%                   │┃  V    Release 0.25.1...       freezes this list; it asks you before it pushes                                                                            ┃
 │ where    a terminal            │┃  a    One more fix first...                                                                                                                              ┃
 │                                │┃  esc  Wait                    the next fix joins this version                                                                                            ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃

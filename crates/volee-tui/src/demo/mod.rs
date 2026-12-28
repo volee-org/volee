@@ -343,14 +343,14 @@ impl App {
                 next
             }
             Call::Opinion(answer) => {
-                self.opinions.retain(|card| card.id != answer.id);
-                let line = crate::messages::opinion_numbered(answer.id);
+                let gone = answer.id;
+                let next = self.changed(|now, _| now.opinions.retain(|card| card.id != gone));
+                let line = crate::messages::opinion_numbered(gone);
                 self.answer_said(&line, &taken());
-                None
+                next
             }
             Call::OpinionAside(id) => {
-                self.opinions.retain(|card| card.id != id);
-                None
+                self.changed(|now, _| now.opinions.retain(|card| card.id != id))
             }
             // Nothing runs out in the demo.
             Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,

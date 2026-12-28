@@ -6,39 +6,39 @@ expression: shown
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
 │ ▾ ╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║  40 entries                                                                                            ▾ 12  ║   ┃
-│   ║    ✓ <1 m    merge    you   shop-web       feat/checkout-with-a-rath… Entry 0: the work was read whole, th…  ║   ┃
-│ ▾ ║    ✓ 7 min   answer   lead  shop-web       feat/checkout-with-a-rath… Entry 1: the work was read whole, th…  ║   ┃
-│   ║  ▸ ✓ 14 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 2: the work was read whole, th…  ║   ┃
+│   ║  40 entries                                                                                            ▾ 12  ║%  ┃
+│   ║    ✓ <1 m    merge    you   shop-web       feat/checkout-with-a-rath… Entry 0: the work was read whole, th…  ║%  ┃
+│ ▾ ║    ✓ 7 min   answer   lead  shop-web       feat/checkout-with-a-rath… Entry 1: the work was read whole, th…  ║%  ┃
+│   ║  ▸ ✓ 14 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 2: the work was read whole, th…  ║%  ┃
 │   ║    ✗ 21 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 3: the work was read whole, th…  ║   ┃
 │   ║    ✓ 28 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 4: the work was read whole, th…  ║   ┃
-│ ▾ ║    ✓ 35 min  answer   lead  shop-web       feat/checkout-with-a-rath… Entry 5: the work was read whole, th…  ║─╮ ┃
-│   ║    ✓ 42 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 6: the work was read whole, th…  ║ │ ┃
-│   ║    ✗ 49 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 7: the work was read whole, th…  ║ │ ┃
-│   ║    ✓ 56 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 8: the work was read whole, th…  ║ │ ┃
-│   ║    ✓ 1╔═ tidy feat/checkout-with-a-rather-long-name-2 ═══════════════════════════════════════════════╗, th…  ║ │ ┃
-│   ║    ✓ 1║                                                                                              ║e, t…  ║─╯ ┃
-│   ║    ✗ 1║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                ║e, t…  ║━┓ ┃
-│   ║    ✓ 1║                                                                                              ║e, t…  ║ ┃ ┃
-│   ║    ✓ 1║  Entry 2: the work was read whole, then its commits went into main, one after the other,     ║e, t…  ║ ┃ ┃
-│   ║    ✓ 1║  and the branch stays until the mission is closed.                                           ║e, t…  ║━┛ ┃
-│   ║    ✗ 1║  Second line of 2.                                                                           ║e, t…  ║n  ┃
-│   ║    ✓ 1║                                                                                              ║e, t…  ║n  ┃
-│   ║    ✓ 1║  ↑↓ scroll   esc back to the list                                                            ║e, t…  ║─╮ ┃
-│   ║    ✓ 2║                                                                                              ║e, t…  ║ │ ┃
-╰─ ?║    ✗ 2╚══════════════════════════════════════════════════════════════════════════════════════════════╝e, t…  ║ │ ┃
-╭─ a║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 20: the work was read whole, t…  ║ │ ┃
-│ ◉ ║    ✓ 2 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 21: the work was read whole, t…  ║ │ ┃
-│ Ba║    ✓ 2 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 22: the work was read whole, t…  ║─╯ ┃
-│ te║    ✗ 2 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 23: the work was read whole, t…  ║─╮ ┃
-│ Ru║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 24: the work was read whole, t…  ║ │ ┃
-│ re║    ✓ 2 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 25: the work was read whole, t…  ║ │ ┃
-│ br║    ✓ 3 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 26: the work was read whole, t…  ║ │ ┃
-│ ch║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 27: the work was read whole, t…  ║ │ ┃
-│ mi║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║─╯ ┃
+│ ▾ ║    ✓ 35 min  answer   lead  shop-web       feat/checkout-with-a-rath… Entry 5: the work was read whole, th…  ║   ┃
+│   ║    ✓ 42 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 6: the work was read whole, th…  ║n  ┃
+│   ║    ✗ 49 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 7: the work was read whole, th…  ║   ┃
+│   ║    ✓ 56 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 8: the work was read whole, th…  ║%  ┃
+│   ║    ✓ 1╔═ tidy feat/checkout-with-a-rather-long-name-2 ═══════════════════════════════════════════════╗, th…  ║%  ┃
+│   ║    ✓ 1║                                                                                              ║e, t…  ║   ┃
+│   ║    ✗ 1║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                ║e, t…  ║   ┃
+│   ║    ✓ 1║                                                                                              ║e, t…  ║   ┃
+│   ║    ✓ 1║  Entry 2: the work was read whole, then its commits went into main, one after the other,     ║e, t…  ║   ┃
+│   ║    ✓ 1║  and the branch stays until the mission is closed.                                           ║e, t…  ║   ┃
+│   ║    ✗ 1║  Second line of 2.                                                                           ║e, t…  ║   ┃
+│   ║    ✓ 1║                                                                                              ║e, t…  ║   ┃
+│   ║    ✓ 1║  ↑↓ scroll   esc back to the list                                                            ║e, t…  ║   ┃
+│   ║    ✓ 2║                                                                                              ║e, t…  ║   ┃
+╰─ ?║    ✗ 2╚══════════════════════════════════════════════════════════════════════════════════════════════╝e, t…  ║   ┃
+╭─ a║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 20: the work was read whole, t…  ║   ┃
+│ ◉ ║    ✓ 2 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 21: the work was read whole, t…  ║   ┃
+│ Ba║    ✓ 2 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 22: the work was read whole, t…  ║   ┃
+│ te║    ✗ 2 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 23: the work was read whole, t…  ║   ┃
+│ Ru║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 24: the work was read whole, t…  ║   ┃
+│ re║    ✓ 2 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 25: the work was read whole, t…  ║   ┃
+│ br║    ✓ 3 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 26: the work was read whole, t…  ║   ┃
+│ ch║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 27: the work was read whole, t…  ║   ┃
+│ mi║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ro║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                                ║   ┃
 │ mo║  Entry 2: the work was read whole, then its commits went into main, one after the other, and the branch      ║   ┃
 │ ct║  stays until the mission is closed. …                                                                        ║   ┃
 │ wh╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════╝   ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  READ   esc back

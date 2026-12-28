@@ -19,7 +19,7 @@ expression: shown
 ┃  ║  y release   esc wait                                                  ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
-┃  1    Release 0.25.1                                                         ┃
+┃  V    Release 0.25.1...                                                      ┃
 ┃       freezes this list; it asks you before it pushes                        ┃
 ┃  a    One more fix first...                                                  ┃
 ┃  esc  Wait                    the next fix joins this version                ┃

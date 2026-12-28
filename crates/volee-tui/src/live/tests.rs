@@ -2062,3 +2062,49 @@ fn no_conversation_opens_for_an_agent_that_did_not_come_back_or_was_left() {
     assert_eq!(app.by_itself(|app| app.take(next)), None);
     assert!(app.live.is_none());
 }
+
+/// Every key goes to the diff: the last line gives none of the conversation's.
+#[test]
+fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
+    let compared = crate::act::diff::Compared {
+        dir: "/code/shop".into(),
+        base: "main".to_owned(),
+        branch: Some("feat/orders".to_owned()),
+        name: "api-orders".to_owned(),
+    };
+    for size in [(280, 84), (200, 56), (120, 40), (100, 30), (80, 24)] {
+        let mut app = app();
+        let mut machine = app.snapshot.clone();
+        let mut other = machine.decisions[0].clone();
+        "elsewhere".clone_into(&mut other.id);
+        "web-checkout".clone_into(&mut other.session_id);
+        machine.decisions.push(other);
+        app.take(machine);
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        app.live_said(Said::Found("Rex"));
+        app.live_said(Said::Update(Update::Frame(Box::new(frame(size.0, size.1)))));
+        let last = |app: &mut App| {
+            let shown = screen(app, size.0, size.1);
+            shown.lines().last().unwrap().to_owned()
+        };
+        let before = last(&mut app);
+        assert!(before.contains("FOR YOU"), "{size:?}: {before}");
+        assert!(app.watch.at.is_some(), "{size:?}");
+        app.diff_asked(compared.clone(), crate::act::diff::Installed::default());
+        assert!(app.popup.is_some());
+        let line = last(&mut app);
+        assert!(
+            line.contains("q closes it · keys go to the diff"),
+            "{size:?}: {line}"
+        );
+        for other in ["FOR YOU", "NORMAL", "writes to", "back", "opens"] {
+            assert!(!line.contains(other), "{size:?}: {other}: {line}");
+        }
+        assert_eq!(app.watch.at, None, "{size:?}: nothing to click");
+        if size == (100, 30) {
+            insta::assert_snapshot!("live_diff_100x30", screen(&mut app, 100, 30));
+        }
+        app.popup = None;
+        assert_eq!(last(&mut app), before, "{size:?}");
+    }
+}

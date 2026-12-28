@@ -5,30 +5,30 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ↺ 3 to resume · A · ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
 │  ╔═ to resume · 3 ════════════════════════════════════════════════════════════════════════════╗  ┃
 │ ▾║                                                                                            ║  ┃
 │  ║  CUT · resumed with a                                                                      ║  ┃
-│  ║  ▸ worker api · refunds                                                                    ║╮ ┃
-│  ║      the machine stopped, 2 h ago                                                          ║│ ┃
-│ ▾║    coordinator refunds                                                                     ║│ ┃
-│  ║      the machine stopped, 2 h ago                                                          ║╯ ┃
-│  ║                                                                                            ║┓ ┃
-│  ║  YOU CHOOSE · volee cannot tell that it was cut                                            ║┃ ┃
-│  ║    worker docs · refunds                                                                   ║┃ ┃
-╰─ ║      you or its terminal ended it, 2 h ago                                                 ║┛ ┃
-╭─ ║                                                                                            ║╮ ┃
-│ ◉║  CANNOT GO ON                                                                              ║│ ┃
-│ B║    worker old · refunds                                                                    ║│ ┃
-│ t║      cannot be resumed: its conversation is not found, 2 h ago                             ║╯ ┃
-│ R║                                                                                            ║╮ ┃
-│ r║  ↵ resume it   a resume the 2 cut   x leave it ended   esc                                 ║│ ┃
-│ b║                                                                                            ║│ ┃
-│ c╚════════════════════════════════════════════════════════════════════════════════════════════╝╯ ┃
+│  ║  ▸ worker api · refunds                                                                    ║  ┃
+│  ║      the machine stopped, 2 h ago                                                          ║  ┃
+│ ▾║    coordinator refunds                                                                     ║  ┃
+│  ║      the machine stopped, 2 h ago                                                          ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  YOU CHOOSE · volee cannot tell that it was cut                                            ║  ┃
+│  ║    worker docs · refunds                                                                   ║  ┃
+╰─ ║      you or its terminal ended it, 2 h ago                                                 ║  ┃
+╭─ ║                                                                                            ║  ┃
+│ ◉║  CANNOT GO ON                                                                              ║  ┃
+│ B║    worker old · refunds                                                                    ║  ┃
+│ t║      cannot be resumed: its conversation is not found, 2 h ago                             ║  ┃
+│ R║                                                                                            ║  ┃
+│ r║  ↵ resume it   a resume the 2 cut   x leave it ended   esc                                 ║  ┃
+│ b║                                                                                            ║  ┃
+│ c╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 2 hidden · . show ━┛
  RESUME   esc close
