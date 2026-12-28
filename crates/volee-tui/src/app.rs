@@ -483,6 +483,8 @@ pub struct App {
     pub(crate) width: u16,
     /// The zoom of the Tree, and where it is drawn.
     pub(crate) zoom: crate::zoom::Zoom,
+    /// Where the list was last scrolled to.
+    pub(crate) roll: crate::rows::Roll,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
     /// What clicks do on what the screen always has, as last drawn.
@@ -2164,6 +2166,8 @@ impl App {
                 }
                 if self.uncovered(Shape::Tree) {
                     self.turn_tree(down);
+                } else if self.uncovered(Shape::List) {
+                    self.turn_list(down);
                 } else {
                     self.step(if down { 1 } else { -1 });
                 }
