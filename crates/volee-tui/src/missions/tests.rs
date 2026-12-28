@@ -1739,7 +1739,7 @@ fn a_mission_is_given_another_name() {
 /// commands do.
 #[test]
 fn the_window_of_another_name_says_one_name() {
-    let mut app = app("volee-0.25.1");
+    let mut app = app("jumps");
     press(&mut app, " an");
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("another name for volee-0.25.1 "), "{shown}");

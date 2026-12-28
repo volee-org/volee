@@ -272,10 +272,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Release(mission) => {
             crate::missions::window::draw_release(app, buffer, area, &mission);
         }
-        Mode::Entry(super::lists::Entry::Done(id)) => {
+        Mode::Entry(lists::Entry::Done(id)) => {
             super::journal::entry(app, buffer, area, id);
         }
-        Mode::Entry(super::lists::Entry::Tree(_)) => super::trees::entry(app, buffer, area),
+        Mode::Entry(lists::Entry::Tree(_)) => super::trees::entry(app, buffer, area),
         // It is in the window of the messages.
         Mode::Message { .. } if app.conversing() => {}
         Mode::Message { message, when } => {

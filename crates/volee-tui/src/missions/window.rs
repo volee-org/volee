@@ -993,7 +993,7 @@ pub(crate) fn ask_status(app: &App, ask: &Ask) -> (&'static str, &'static str) {
     };
     let keys = match ask.on {
         _ if ask.typed == Typed::Name => return ("INSERT", "↵ rename   esc cancel"),
-        _ if ask.typed != Typed::Number => return typing,
+        _ if ask.typed != Typed::Number => return ("INSERT", "↵ ask   esc cancel"),
         0 if closed_list(card).is_none() => return typing,
         0 => "↓ release   esc back",
         _ if app.why_not_from(card, ask).is_some() => "↑ number   esc back",

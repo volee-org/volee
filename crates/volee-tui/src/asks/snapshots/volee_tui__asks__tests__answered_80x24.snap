@@ -4,10 +4,10 @@ expression: shown
 ---
 ━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ 80x22 ━━
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-x╔═ web-checkout has your answer ═════════════════════════════════════════════╗x
+x╔═ Your answer to web-checkout leaves ═══════════════════════════════════════╗x
 x║                                                                            ║x
 x║     O>     web-checkout · worker of checkout                               ║x
-x║     WC     ◷ waits for your answer to leave                                ║x
+x║     WC     ◷ your answer leaves                                            ║x
 x║                                                                            ║x
 x║                                                                            ║x
 x║  Your answer: “red”                                                        ║x

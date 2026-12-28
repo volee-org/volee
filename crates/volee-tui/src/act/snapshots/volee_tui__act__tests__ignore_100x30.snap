@@ -15,9 +15,9 @@ expression: window
 │ ▾╔═ ignore the project shop-api? ═════════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║  /work/shop-api                                                                            ║  ┃
-│  ║  2 session(s) of shop-api are hidden and their events are ignored: nothing is held for     ║  ┃
-│  ║  you, Claude Code asks in its own terminal. P lists the ignored projects, z there takes    ║  ┃
-╰─ ║  one back.                                                                                 ║  ┃
+│  ║  2 sessions of shop-api are hidden and their events are ignored: nothing is held for you,  ║  ┃
+│  ║  Claude Code asks in its own terminal. P lists the ignored projects, z there takes one     ║  ┃
+╰─ ║  back.                                                                                     ║  ┃
 ╭─ ║                                                                                            ║  ┃
 │ ◉║  y ignore   esc cancel                                                                     ║  ┃
 │ B║                                                                                            ║  ┃

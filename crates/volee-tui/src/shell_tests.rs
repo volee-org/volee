@@ -490,6 +490,9 @@ fn a_on_a_mission_adds_an_action_and_answers_nothing() {
     }
     assert_eq!(letter(&mut app, 'a'), None);
     assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    // The bottom line says what the window does.
+    let line = last_line(&mut app, (120, 40));
+    assert!(line.contains("↵ ask") && !line.contains("send"), "{line}");
     assert_eq!(app.snapshot.decisions.len(), 1);
     // `n` goes to who waits, there as everywhere.
     key(&mut app, KeyCode::Esc);

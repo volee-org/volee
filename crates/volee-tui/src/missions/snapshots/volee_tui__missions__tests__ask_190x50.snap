@@ -51,4 +51,4 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
 ╰ ↵ open  d diff  o result ──────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- INSERT   ↵ send   esc back
+ INSERT   ↵ ask   esc cancel
