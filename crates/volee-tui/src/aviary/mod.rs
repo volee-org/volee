@@ -97,6 +97,14 @@ struct Stage {
 }
 
 impl Aviary {
+    /// Draws the birds in `plumage`, those on screen too: it was chosen elsewhere.
+    pub(crate) fn wear(&mut self, plumage: Plumage) {
+        self.taste.plumage = plumage;
+        if let Some(stage) = &mut self.stage {
+            stage.painter.set_plumage(plumage);
+        }
+    }
+
     /// What to draw with; `None` is the list in words.
     pub(crate) fn fineness(&self) -> Option<Fineness> {
         match self.taste.pixels {
@@ -121,6 +129,9 @@ impl App {
         self.aviary.on = true;
         self.aviary.heard = None;
         self.aviary.closed = None;
+        // They come when nobody touches anything: a choice left under them is
+        // one of a while ago.
+        self.let_go();
         self.talk_is_old();
         self.next_read()
     }
@@ -189,10 +200,10 @@ impl App {
                     self.hold_the_sentence();
                 }
             },
-            KeyCode::Char('n') if self.asks_waiting().is_empty() => {
+            KeyCode::Char('n' | 'N') if self.asks_waiting().is_empty() => {
                 self.say("nothing waits for you".to_owned());
             }
-            KeyCode::Char('n') => self.open_asks(),
+            KeyCode::Char('n' | 'N') => self.open_asks(),
             KeyCode::Char('m') => return self.whole_message(),
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
@@ -310,7 +321,8 @@ impl App {
         };
         let mut said = self.title(agent);
         let whole = self.mission_shown(agent).is_some();
-        if let Some(mission) = agent.mission.as_ref().filter(|m| !whole && **m != said) {
+        let mission = self.mission_named(agent);
+        if !whole && !mission.is_empty() && mission != said {
             said = format!("{said} · {mission}");
         }
         // Who leads it, when no mission says it: the lead of a coordinator, or of a worker alone.

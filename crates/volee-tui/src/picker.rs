@@ -15,7 +15,7 @@ const WIDTH: u16 = 56;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picker {
     at: usize,
-    theme: String,
+    pub(crate) theme: String,
     background: Background,
 }
 
@@ -64,6 +64,9 @@ impl App {
                 "theme not kept: config.lua sets theme = \"{set}\", which wins"
             ));
             theme = None;
+        }
+        if let Some(theme) = &theme {
+            self.setting_kept("theme", theme.clone().into());
         }
         Effect::KeepLook(theme::settings::Settings {
             theme,

@@ -64,7 +64,7 @@ fn all_at_the_three_sizes() {
     for (width, height) in SIZES {
         let mut app = app();
         screen(&mut app, width, height);
-        press(&mut app, &[KeyCode::Char('2')]);
+        press(&mut app, &[KeyCode::Char('v')]);
         insta::assert_snapshot!(
             format!("all_{width}x{height}"),
             screen(&mut app, width, height)
@@ -91,7 +91,7 @@ fn the_windows() {
     insta::assert_snapshot!("see_80x24", screen(&mut app, 80, 24));
     app.overlay = None;
     screen(&mut app, 80, 24);
-    press(&mut app, &[KeyCode::Esc]);
+    press(&mut app, &[KeyCode::Tab]);
     insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
 }
 
@@ -164,7 +164,7 @@ fn the_empty_tree_teaches() {
 
 #[test]
 fn the_other_views_show_themselves_with_no_agent() {
-    for key in ['3', '4', '5'] {
+    for key in ['M', 'J', 'W'] {
         let mut app = new("volee");
         app.now = NOW;
         app.take(nothing());
@@ -222,7 +222,7 @@ fn the_view_opens_once_and_then_stays() {
     let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
-    press(&mut app, &[KeyCode::Char('1')]);
+    press(&mut app, &[KeyCode::Char('v'), KeyCode::Char('v')]);
     app.take(newcomer_snapshot());
     assert!(app.uncovered(Shape::Tree));
 }
@@ -284,10 +284,6 @@ fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Down, KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("docs-api"));
-    press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
-    assert_eq!(app.selected.as_deref(), Some("api-orders"), "the column");
-    press(&mut app, &[KeyCode::Char('G')]);
-    assert_eq!(app.selected.as_deref(), Some("docs-api"), "what is to read");
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
@@ -437,7 +433,7 @@ fn filter_hidden_and_quit() {
     assert_eq!(app.hidden(), 0);
     press(
         &mut app,
-        &[KeyCode::Char('.'), KeyCode::Char('2'), KeyCode::Char('/')],
+        &[KeyCode::Char('.'), KeyCode::Char('v'), KeyCode::Char('/')],
     );
     press(
         &mut app,
@@ -451,7 +447,7 @@ fn filter_hidden_and_quit() {
     assert!(app.uncovered(Shape::List));
     assert_eq!(app.selected.as_deref(), Some("web-checkout"));
     press(&mut app, &[KeyCode::Char('/'), KeyCode::Char('q')]);
-    assert_eq!(app.filter, "webq", "q is typed, not obeyed");
+    assert_eq!(app.filter, "webq".into(), "q is typed, not obeyed");
     press(&mut app, &[KeyCode::Esc]);
     assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
 }
@@ -466,7 +462,7 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
     app.now = NOW;
     app.take(snapshot);
     for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {
-        for key in ['1', '2', '3', '?', 'q', 'o', '+'] {
+        for key in ['v', 'M', 'J', 'W', '?', 'q', 'o', '+'] {
             press(&mut app, &[KeyCode::Char(key)]);
             assert!(!screen(&mut app, width, height).contains('\u{1b}'));
         }
@@ -731,7 +727,7 @@ fn a_mission_with_work_going_on_is_not_closed() {
     assert_eq!(
         volee_proto::mission::holds_open(&app.snapshot, "checkout"),
         [
-            "api-orders waits for your permission.",
+            "api-orders asks a permission: accept or refuse it in For you.",
             "web-checkout is working.",
         ]
     );
@@ -874,7 +870,7 @@ fn closed_missions_stay_reachable_once_every_session_is_gone() {
     let mut app = app();
     app.take(snapshot);
     screen(&mut app, 80, 24);
-    press(&mut app, &[KeyCode::Esc]);
+    press(&mut app, &[KeyCode::Tab]);
     while app.selected.as_deref() != Some(crate::app::CLOSED) {
         press(&mut app, &[KeyCode::Down]);
     }
@@ -933,7 +929,7 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     let card = screen(&mut app, 100, 30);
     assert!(card.contains("merged → main e632641"), "{card}");
     press(&mut app, &[KeyCode::Esc]);
-    press(&mut app, &[KeyCode::Char('2')]);
+    press(&mut app, &[KeyCode::Char('v')]);
     let narrow = screen(&mut app, 80, 24);
     assert!(narrow.contains("merged → main"), "{narrow}");
     assert!(!narrow.contains("merged → mai…"), "{narrow}");
@@ -961,15 +957,25 @@ fn the_hooks_lead_wraps_instead_of_being_cut() {
         let mut app = app();
         app.take(snapshot.clone());
         app.selected = Some(id.clone());
-        let shown = screen(&mut app, columns, rows);
-        let flat = shown.split_whitespace().collect::<Vec<_>>().join(" ");
-        for part in ["it joins at its next turn", "volee agents setup"] {
-            assert!(
-                flat.contains(part) || shown.contains(part),
-                "{columns}: {part}\n{shown}"
-            );
+        if columns == 80 {
+            // No rail there, and nothing under it: its card has it.
+            press(&mut app, &[KeyCode::Char('o')]);
         }
+        let shown = screen(&mut app, columns, rows);
         insta::assert_snapshot!(format!("hooks_lead_{columns}x{rows}"), shown);
+        // What the box under the rail cuts, Messages says whole.
+        if shown.contains("… M shows") {
+            press(&mut app, &[KeyCode::Char('M')]);
+        }
+        let shown = screen(&mut app, columns, rows);
+        let words = shown.split(|c: char| c.is_whitespace() || "┃│║".contains(c));
+        let flat = words
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        for part in ["it joins at its next turn", "volee agents setup"] {
+            assert!(flat.contains(part), "{columns}: {part}\n{shown}");
+        }
     }
 }
 
@@ -1053,7 +1059,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert!(finished.iter().any(|a| a.session_id == "pay-worker"));
     let wide = screen(&mut app, 190, 50);
     assert!(wide.contains("pay-worker"), "{wide}");
-    press(&mut app, &[KeyCode::Char('3')]);
+    press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("2 to read"), "{messages}");
     assert!(messages.contains("pay-worker"), "{messages}");
@@ -1077,7 +1083,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
 #[test]
 fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
-    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     assert!(header(&mut app).contains("2 to read"));
     assert_eq!(app.hidden_words(), "1 ended session, 3 old launches");
     for agent in &mut app.snapshot.agents {
@@ -1094,7 +1100,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     assert!(header(&mut app).contains("1 to read"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
     assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
-    press(&mut app, &[KeyCode::Char('3')]);
+    press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("1 to read"), "{messages}");
     press(&mut app, &[KeyCode::Char('.')]);
@@ -1109,11 +1115,11 @@ fn help_scrolls_in_a_terminal_of_24_rows() {
     let top = screen(&mut app, 80, 24);
     assert!(top.contains("EVERYWHERE"), "{top}");
     assert!(top.contains("more keys"), "{top}");
-    assert!(!top.contains("No key decides"), "{top}");
-    press(&mut app, &[KeyCode::Down; 15]);
+    assert!(!top.contains("What just came"), "{top}");
+    press(&mut app, &[KeyCode::Down; 20]);
     let end = screen(&mut app, 80, 24);
     assert!(end.contains("e E"), "{end}");
-    assert!(end.contains("No key decides"), "{end}");
+    assert!(end.contains("What just came"), "{end}");
     // Any other key closes it.
     press(
         &mut app,
@@ -1129,7 +1135,7 @@ fn a_window_that_only_reports_gives_way_to_the_next_key_and_the_key_acts() {
         title: "end".to_owned(),
         lines: vec!["✓ ended web-checkout.".to_owned()],
     }));
-    press(&mut app, &[KeyCode::Char('4')]);
+    press(&mut app, &[KeyCode::Char('J')]);
     assert!(app.overlay.is_none());
     assert!(app.drawn(Drawer::Journal));
     // `esc` closes it and does nothing else.
@@ -1234,7 +1240,7 @@ fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
 fn the_band_counts_the_sessions_without_a_role_and_the_panel_says_where_a_role_comes_from() {
     let mut app = app();
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("without a role  ·  L links them"), "{shown}");
+    assert!(shown.contains("without a role · L links them"), "{shown}");
     assert!(!shown.contains("BACKGROUND"), "{shown}");
     // A linked session says by whom.
     for agent in &mut app.snapshot.agents {
@@ -1564,7 +1570,7 @@ fn an_expired_question_stays_in_for_you_and_says_where_to_answer() {
         assert!(waiting.iter().any(|a| a.session_id == "docs-api"));
         if width == 190 {
             let shown = screen(&mut app, width, height);
-            assert!(shown.contains("answer in its terminal"), "{shown}");
+            assert!(shown.contains("Waits for question"), "{shown}");
         }
         press(&mut app, &[KeyCode::Char('o')]);
         let sheet = screen(&mut app, width, height);
@@ -1623,7 +1629,7 @@ fn an_old_window_never_closes_or_restarts_itself() {
     }
     assert!(app.stale.is_some());
     // Only `q` quits, and it is the person's key; other keys do not.
-    assert_eq!(press(&mut app, &[KeyCode::Char('2')]), None);
+    assert_eq!(press(&mut app, &[KeyCode::Char('v')]), None);
     assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
 }
 
@@ -1647,7 +1653,7 @@ fn a_lost_daemon_is_said_before_an_old_window() {
 /// something is to be read. What was merged since says so, not "idle".
 #[test]
 fn finished_work_is_in_the_header_and_merged_work_says_so() {
-    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     let mut snapshot = snapshot();
     snapshot.decisions.clear();
     for agent in &mut snapshot.agents {
@@ -1683,6 +1689,33 @@ fn finished_work_is_in_the_header_and_merged_work_says_so() {
         assert!(shown.contains("merged"), "{shown}");
         insta::assert_snapshot!(format!("merged_{width}x{height}"), shown);
     }
+}
+
+#[test]
+fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
+    let mut app = app();
+    let says = "the lead answers for you (, changes it)";
+    assert!(!screen(&mut app, 80, 24).contains(says));
+    let mut on = snapshot();
+    on.lead_answers = true;
+    app.take(on);
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(says), "{width}x{height}\n{shown}");
+    }
+    // The window does not change what their own file says.
+    let mut written = snapshot();
+    written.lead_answers = true;
+    written.settings = crate::settings::invented();
+    let mut rows = written.settings.iter_mut();
+    let row = rows.find(|row| row.key == "lead.answers").unwrap();
+    row.source = volee_proto::settings::Source::ConfigLua;
+    app.take(written);
+    let shown = screen(&mut app, 80, 24);
+    let theirs = "the lead answers for you (in config.lua)";
+    assert!(shown.contains(theirs) && !shown.contains(says), "{shown}");
+    app.take(snapshot());
+    assert!(!screen(&mut app, 80, 24).contains("answers for you"));
 }
 
 #[test]

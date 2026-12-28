@@ -6,30 +6,8 @@ use volee_proto::ui::{Place, UiAgent};
 
 use crate::app::App;
 use crate::draw::{cards, zoom};
-use crate::drawer::Drawer;
 use crate::tree;
 use crate::zoom::Level;
-
-/// What stands around the view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Chrome {
-    /// The list of the agents, on the left, where the screen is wide enough.
-    pub(crate) rail: bool,
-    /// What the selection waits for or left to read, under the view.
-    pub(crate) panel: bool,
-}
-
-/// What stands around the agents, or around `drawer`; `need` is whether the panel has something for the
-/// person there ([`crate::draw::panel::serves`]): it is gone the rest of the
-/// time, and the view has its room. Messages takes the whole screen: it shows
-/// the requests itself.
-pub(crate) fn chrome(drawer: Option<Drawer>, need: bool) -> Chrome {
-    let all = drawer != Some(Drawer::Messages);
-    Chrome {
-        rail: all,
-        panel: all && need,
-    }
-}
 
 pub(crate) type Point = (i32, i32);
 
@@ -483,9 +461,9 @@ const LARGE: (i32, i32) = (37, 76);
 /// The widest it is alone, and that of what is zoomed on above others.
 const WHOLE: (i32, i32) = (72, 100);
 
-/// Under this many lines of view, counted without the panel, a lead with
-/// nothing running is one line.
-pub(crate) const SHORT: u16 = 21;
+/// Under this many lines of view, a lead with nothing running is one line: all
+/// that a terminal of 24 lines leaves is short.
+pub(crate) const SHORT: u16 = 23;
 
 /// The lines a larger card has most often, its link included.
 const USUAL: usize = 9;
@@ -501,7 +479,7 @@ fn across(room: i32) -> i32 {
 pub(crate) fn overflows(app: &App, on: &UiAgent, width: i32, above: usize) -> bool {
     let under = tree::zoomed(app, on).len() - 1;
     let rows = under.div_ceil(usize::try_from(across(width)).unwrap_or(1));
-    above + rows * USUAL > usize::from(app.zoom.lines().saturating_sub(2))
+    above + rows * USUAL > usize::from(app.zoom.area.height.saturating_sub(2))
 }
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
@@ -520,7 +498,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     };
     // On few lines, the room is for the missions of a lead. That of a mission is
     // read first: where it is, and what comes next.
-    let short = on.place == Place::Lead && (1..SHORT).contains(&app.zoom.lines());
+    let short = on.place == Place::Lead && (1..SHORT).contains(&app.zoom.area.height);
     // Its actions are above, with what it launched.
     let listed = app.sheet().is_some();
     let look = if listed || short && look == Look::Large && zoom::running(on) == 0 {

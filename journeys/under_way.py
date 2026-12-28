@@ -14,6 +14,7 @@ import os
 import threading
 import time
 
+import common as C
 import journey as J
 from common import REST, card, listed, state
 
@@ -28,7 +29,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     # Tabs open there.
     ui = j.interface(cwd=quick)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     def agents(name):
         """The live sessions called `name`, as Claude Code lists them."""
@@ -41,7 +42,9 @@ def run(j):
         return found
 
     def launch(repo, name, *more):
-        return j.volee("launch", "worker", repo, name, "Say hello, and do nothing else.",
+        # Nothing to greet: a model greeted back, asked what to do, and waited for the person.
+        return j.volee("launch", "worker", repo, name, "Reply with the single word ready. Use no "
+                       "tool, ask nothing, and end your turn.",
                        "--model", "haiku", "--effort", "low", *more)
 
     def rests(name):
@@ -99,18 +102,20 @@ def run(j):
     launching.start()
     j.require("a mission is opened with its agent on the way",
               j.wait(lambda: card(j, three), 30, 0.1))
-    tries, wrong = 0, []
-    while tries < 200:
+    tries, wrong, released = 0, [], False
+    while tries < 200 and not released:
         done = j.volee("release", three)
         tries += 1
-        if done.returncode == 0:
+        released = done.returncode == 0
+        if released:
             j.check("it is said to be released only once it does not run",
                     not agents(three), said(done))
-            break
+            continue
         if "Released" in done.stdout:
             wrong.append(done.stdout)
         time.sleep(0.5)
     launching.join()
+    j.require("it is released in the end", released, said(done))
     j.check("it was refused until then ({} tries)".format(tries), tries > 1 and not wrong, wrong)
     time.sleep(5)
     j.check("and nothing starts it later", not agents(three), agents(three))

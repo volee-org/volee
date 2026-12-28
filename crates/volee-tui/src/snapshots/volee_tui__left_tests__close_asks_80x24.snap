@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-───╔═ close mission checkout? ══════════════════════════════════════════════╗───
-┏━ ║                                                                        ║━━┓
+ VOLEE   ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ T╔═ close mission checkout? ══════════════════════════════════════════════╗━━┓
+┃  ║                                                                        ║  ┃
 ┃  ║  Would stop: checkout, api-orders, web-checkout, docs-api.             ║  ┃
 ┃  ║  Kept the worktree of docs-api (branch docs/orders): uncommitted       ║  ┃
 ┃  ║  changes.                                                              ║  ┃
-┃  ║  api-orders: no proof that its work landed: no merged pull request     ║  ┃
-┃ ▸║  holds it.                                                             ║  ┃
+┃ ▸║  api-orders: no proof that its work landed: no merged pull request     ║  ┃
+┃  ║  holds it.                                                             ║  ┃
 ┃  ║  ▸ remove its worktree: taken over (deduced) by feat/cart              ║  ┃
 ┃  ║  web-checkout: no proof that its work landed: no merged pull request   ║  ┃
 ┃  ║  holds it.                                                             ║  ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
 ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 1 hidden · . show ━┛
-  CONFIRM   api-orders                                    ↵ close   esc cancel
+ CONFIRM   ↵ close   esc cancel

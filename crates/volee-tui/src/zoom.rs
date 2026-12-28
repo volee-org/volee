@@ -36,9 +36,6 @@ pub(crate) struct Zoom {
     pub(crate) top: i32,
     /// Where the Tree was last drawn, its frame included.
     pub(crate) area: Rect,
-    /// The lines the panel under it takes from it. It opens and goes by itself:
-    /// no level is chosen by it.
-    pub(crate) panel: u16,
     /// Until when `+` and `-` wait: the level just changed by itself, and they
     /// would change another one than the person saw.
     pub(crate) waits: i64,
@@ -46,13 +43,6 @@ pub(crate) struct Zoom {
     pub(crate) opening: i64,
     /// The actions of the mission zoomed on.
     pub(crate) sheet: crate::missions::sheet::Sheet,
-}
-
-impl Zoom {
-    /// The lines the Tree has when no panel is open.
-    pub(crate) fn lines(&self) -> u16 {
-        self.area.height + self.panel
-    }
 }
 
 /// How long volee opens after it has the first agents: the daemon gives the
@@ -130,7 +120,7 @@ impl App {
         let fits = match detailed {
             _ if area.width == 0 => true,
             Level::Outline => {
-                tree::rows(self).len() <= usize::from(self.zoom.lines().saturating_sub(2))
+                tree::rows(self).len() <= usize::from(self.zoom.area.height.saturating_sub(2))
             }
             _ => layout::cards_width(self) <= i32::from(area.width) - 4,
         };
@@ -168,7 +158,7 @@ impl App {
             (_, true) => {
                 let agent = self
                     .selected_agent()
-                    .filter(|a| self.shown(a))
+                    .filter(|a| self.stands(a))
                     .ok_or("Select an agent first.")?;
                 if self.zoom.on.last() == Some(&agent.session_id) {
                     return Err("This is all of it: - or esc goes back.".to_owned());
@@ -189,10 +179,10 @@ impl App {
 
     fn on_the_tree(&self) -> Result<(), String> {
         if !self.uncovered(Shape::Tree) {
-            return Err("The zoom is in the Tree: 1 goes there.".to_owned());
+            return Err("The zoom is in the tree: v goes there.".to_owned());
         }
         if crate::act::draw::takes_view(self) {
-            return Err("esc goes back to the Tree first.".to_owned());
+            return Err("esc goes back to the tree first.".to_owned());
         }
         Ok(())
     }
@@ -273,6 +263,7 @@ impl App {
             for id in self.zoom.on.iter_mut().filter(|id| **id == was) {
                 id.clone_from(&now);
             }
+            self.drawers.follow(&was, &now);
             if self.selected.as_ref() == Some(&was) {
                 self.selected = Some(now);
             }
@@ -281,8 +272,12 @@ impl App {
 
     /// Leaves a zoom that has not the selection any more.
     pub(crate) fn settle_zoom(&mut self) {
+        // The selection of a drawer is not that of the tree under it.
+        if self.drawer().is_some() {
+            return;
+        }
         while let Some(on) = self.zoom.on.last() {
-            let there = self.agent(on).is_some_and(|a| self.shown(a));
+            let there = self.agent(on).is_some_and(|a| self.stands(a));
             if there
                 && self
                     .zoomed()

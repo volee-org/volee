@@ -30,14 +30,24 @@ pub(crate) fn demo() -> ExitCode {
         let config = volee_config::Config::load(&paths.config_file(), &super::repos::home())
             .unwrap_or_default();
         let (mouse, after) = (config.mouse, config.birds_after);
-        Ok(volee_tui::demo(
+        closed(volee_tui::demo(
             &super::name(),
             settings,
             theme,
             mouse,
             after,
-        )?)
+        ))
     }))
+}
+
+/// Says what the person did and nobody confirmed, now that the terminal is
+/// theirs again.
+fn closed(closed: volee_tui::Closed) -> Result<()> {
+    if let Some(words) = closed.words(&super::name()) {
+        // It quotes names that agents wrote.
+        eprintln!("{}", crate::text::printable(&words));
+    }
+    Ok(closed.result?)
 }
 
 fn needs_a_terminal() -> Result<()> {
@@ -64,7 +74,7 @@ fn open(setup: bool, finish: bool) -> Result<()> {
     let command = super::name();
     let config =
         volee_config::Config::load(&paths.config_file(), &super::repos::home()).unwrap_or_default();
-    volee_tui::run(&volee_tui::Options {
+    closed(volee_tui::run(&volee_tui::Options {
         socket: paths.socket.clone(),
         launching: super::launch::setup(&paths)?,
         settings: super::theme::file(&paths),
@@ -81,6 +91,5 @@ fn open(setup: bool, finish: bool) -> Result<()> {
         command,
         setup,
         finish,
-    })?;
-    Ok(())
+    }))
 }

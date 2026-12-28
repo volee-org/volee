@@ -9,6 +9,7 @@ the terminal volee holds, and `ctrl+q` gives the list back with the session stil
 import json
 import os
 
+import common as C
 import journey as J
 import livekit as K
 import nomux as N
@@ -30,7 +31,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     ui = K.start_ui(j, rex=True)
     session = j.rex_sessions[-1]
-    j.require("volee is up in Rex", ui.sees("1 Tree", timeout=40))
+    j.require("volee is up in Rex", C.up(ui, timeout=40))
 
     # ---- a worker: in volee, no tab --------------------------------------------------------
     before = len(windows(j, session))
@@ -79,8 +80,7 @@ def run(j):
     j.check("the session lives", N.session_alive(j, name))
     j.check("and the `claude attach` is gone", j.wait(lambda: not N.attach_processes(session_bg), 20))
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

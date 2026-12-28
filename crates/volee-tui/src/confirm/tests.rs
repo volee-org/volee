@@ -8,7 +8,7 @@ use volee_proto::again::Again;
 use volee_proto::disk::{Build, TreeWeight};
 use volee_proto::ui::{Place, Snapshot};
 
-use crate::act::GUARD_MS;
+use crate::act::{GUARD_MS, Mode};
 use crate::app::{App, Effect};
 use crate::drawer::Drawer;
 use crate::fixture::snapshot;
@@ -98,7 +98,7 @@ fn a_word_typed_there_opens_a_window_and_says_yes_to_nothing() {
 
 #[test]
 fn a_yes_after_a_look_is_taken_at_once() {
-    for (open, last) in [("C", 'y'), ("c", 'y'), ("F", 'y'), ("Aa", 'y'), ("A", 'x')] {
+    for (open, last) in [("C", 'y'), ("c", 'y'), ("Z", 'y'), ("Aa", 'y'), ("A", 'x')] {
         let mut app = app(2);
         assert_eq!(types(&mut app, open, GUARD_MS), [], "{open}");
         assert_eq!(types(&mut app, &last.to_string(), 0).len(), 1, "{open}");
@@ -107,7 +107,7 @@ fn a_yes_after_a_look_is_taken_at_once() {
 
 #[test]
 fn what_is_longer_than_its_window_is_read_to_its_end_first() {
-    for open in ["C", "F", "Aa"] {
+    for open in ["C", "Z", "Aa"] {
         let mut app = app(MANY);
         types(&mut app, open, GUARD_MS);
         assert_eq!(types(&mut app, "y", GUARD_MS), [], "{open}");
@@ -118,6 +118,24 @@ fn what_is_longer_than_its_window_is_read_to_its_end_first() {
         types(&mut app, "j", GUARD_MS);
         assert_ne!(screen(&mut app, 100, 30), before, "{open}");
         types(&mut app, "G", GUARD_MS);
+        assert_eq!(types(&mut app, "y", 0).len(), 1, "{open}");
+    }
+}
+
+/// Everywhere else it goes to the next one that waits (ADR 0071).
+#[test]
+fn n_is_no_answer_to_a_window_that_asks() {
+    for open in ["C", "c", "Z", "z", "Aa"] {
+        let mut app = app(2);
+        types(&mut app, open, GUARD_MS);
+        let (asks, drawer, agent) = (app.act.mode.clone(), app.drawer(), app.selected.clone());
+        assert_ne!(asks, Mode::None, "{open}");
+        assert_eq!(types(&mut app, "n", 0), [], "{open}");
+        assert_eq!(app.act.mode, asks, "{open}: the window stays");
+        let shown = screen(&mut app, 80, 24);
+        assert!(shown.contains("y confirms, esc cancels"), "{open}: {shown}");
+        assert_eq!((app.drawer(), &app.selected), (drawer, &agent), "{open}");
+        assert_eq!(types(&mut app, "y", GUARD_MS), [], "{open}: right after it");
         assert_eq!(types(&mut app, "y", 0).len(), 1, "{open}");
     }
 }

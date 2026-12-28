@@ -2,19 +2,13 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees           rex
- ○ 2 next     leads 1  ·  missions 4  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
+ VOLEE   ✓ nothing waits for you · 2 next
+┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
 ┃                                                                              ┃
-┃  ▾ ◆ lead              idle         5 min   shop       38%                   ┃
-┃      ◆ checkout-slow   working      4 min   shop-api   38%   +36 −8 ↑1       ┃
-┃      ◆ volee 0.25.1    working      12 min  volee      38%   +84 −12 ↑2      ┃
-┃▸   ▾ ◆ search-cart     to close             shop-api                         ┃
-┃        ◌ box           to close     3 min   shop-web   38%   no commit       ┃
-┃        ◌ index         to close     20 min  shop-api   38%   no commit       ┃
-┃      ◆ login-times     to close     6 min   shop-web   38%                   ┃
+┃   ◆ login-times  1 done · 3 proposed        mission     ◌ to close      38%  ┃
+┃ ▸ ◆ search-cart  2 done                     mission     ○ to close           ┃
+┃   ├─ ● box                                  agent       ◌ to close      38%  ┃
+┃   ╰─ ● index                                worker      ◌ to close      38%  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
@@ -24,5 +18,11 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   search-cart                                   ␣ menu   ? help   q quit
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   No numbered list here. M Messages, J Journal, W Worktrees.

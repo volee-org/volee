@@ -6,7 +6,8 @@ repository is that journey's own. What a journey says goes to a file of its own.
 
 What journeys share all the same, and what becomes of it:
 
-- **the sandbox repositories** and their locks: a fresh copy for each journey of a lane;
+- **the sandbox repositories** and their locks: a fresh copy for each journey of a lane, and the
+  fence hides those of the others;
 - **the hook port**: each lane takes it in a range of its own (`journey.free_port`);
 - **the binary**: built once, before the lanes, and only read;
 - **the processes of the machine**: a journey knows its own by the folder of its run, its

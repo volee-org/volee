@@ -11,6 +11,7 @@ real (haiku), and nothing is asked of them.
 import json
 import os
 
+import common as C
 import journey as J
 
 
@@ -31,17 +32,16 @@ def run(j):
     # ---- the variable is unset: nobody works for anybody -----------------------
     j.check("the variable is empty in this run", not j.env.get("VOLEE_AGENT_REGISTRY"))
     ui = j.interface()
-    j.require("the header counts two sessions on their own", ui.sees("on their own 2"))
-    ui.keys("2")
-    j.check("the All view lists both with the role `on its own`",
-            ui.sees(lead_name, worker_name) and ui.screen().count("on its own") >= 2)
+    j.require("volee opens on both", C.up(ui) and ui.sees(lead_name, worker_name, timeout=60))
+    C.to_list(ui)
+    j.check("the list has both with the role `on its own`", j.wait(
+        lambda: sum("on its own" in line for line in C.view(ui)) == 2, 15), ui.screen())
     by_name = j.wait(lambda: len(listed(j)) >= 2 and listed(j), 20) or {}
     j.check("volee ls says both are on their own",
             all(by_name.get(n, {}).get("place") == "own" for n in (lead_name, worker_name)),
             {n: {k: v for k, v in a.items() if k in ("place", "role", "parent", "mission")}
              for n, a in by_name.items()})
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
     j.stop_daemon()
 
     # ---- the variable names a file: a lead and its worker ----------------------
@@ -57,23 +57,25 @@ def run(j):
     j._write_wrapper()
     j.require("the daemon starts with the variable", j.start_daemon())
     ui = j.interface()
-    j.require("the header now counts a lead and a worker", ui.sees("leads 1", "workers 1"))
-    j.check("and no session on their own", ui.lacks("on their own"))
-    ui.keys("2")
-    screen = ui.screen()
+    j.require("volee opens on both again", C.up(ui) and ui.sees(lead_name, worker_name, timeout=60))
+    C.to_list(ui)
+    j.check("no session is on its own", ui.lacks("ON THEIR OWN") and ui.lacks("on its own"),
+            ui.screen())
+    screen = "\n".join(C.view(ui))
     rows = {}
-    for line in screen.splitlines():
-        words = line.split("┃")[1].replace("▸", " ").split() if "┃" in line else []
+    for line in C.view(ui):
+        words = line.replace("▸", " ").split()
         for name in (lead_name, worker_name):
             if name in words:
                 rows[name] = words[words.index(name) + 1]
-    j.check("the All view gives the roles lead and worker, and the mission of the worker",
+    j.check("the list gives the roles lead and worker, and the mission of the worker",
             ui.sees(lead_name, worker_name) and rows.get(lead_name) == "lead"
             and rows.get(worker_name) == "worker" and mission in screen, rows)
     ui.show("with the registry")
-    ui.keys("1")
-    j.check("the Tree shows the worker's card under the lead",
-            ui.sees(worker_name, "LEADS"))
+    C.to_tree(ui)
+    j.check("the tree shows the worker with its lead, and the rail has a lead", j.wait(
+        lambda: all(any(name in line for line in C.view(ui)) for name in (lead_name, worker_name)), 15)
+            and "LEADS" in ui.screen(), ui.screen())
     by_name = j.wait(lambda: len(listed(j)) >= 2 and listed(j), 20) or {}
     seen = by_name.get(worker_name, {})
     j.check("volee ls links the worker to the lead and to the mission",
@@ -81,7 +83,7 @@ def run(j):
             and seen.get("place") == "worker" and seen.get("mission") == mission
             and seen.get("parent") == lead.session_id,
             json.dumps(by_name)[:400])
-    ui.keys("q")
+    j.check("q quits again", C.quits(ui))
 
     # ---- a registry that is not JSON links nobody ------------------------------
     j.stop_daemon()
@@ -89,8 +91,9 @@ def run(j):
     j.require("the daemon starts again", j.start_daemon())
     ui = j.interface()
     j.check("a file that is not JSON links nobody: both are on their own again",
-            ui.sees("on their own 2"))
-    ui.keys("q")
+            C.up(ui) and ui.sees("ON THEIR OWN", lead_name, worker_name, timeout=60)
+            and "LEADS" not in ui.screen(), ui.screen())
+    j.check("q quits at the end", C.quits(ui))
 
 
 if __name__ == "__main__":

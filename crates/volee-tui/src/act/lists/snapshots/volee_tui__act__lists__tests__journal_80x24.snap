@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/act/lists/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  40 entries                                                            ▾ 26  ║
+║    ✓ <1 m    merge    feat/checkout-wit… Entry 0: the work was read whole,…  ║
+║    ✓ 7 min   answer   feat/checkout-wit… Entry 1: the work was read whole,…  ║
+║  ▸ ✓ 14 min  tidy     feat/checkout-wit… Entry 2: the work was read whole,…  ║
+║    ✗ 21 min  fix      feat/checkout-wit… Entry 3: the work was read whole,…  ║
+║    ✓ 28 min  merge    feat/checkout-wit… Entry 4: the work was read whole,…  ║
+║    ✓ 35 min  answer   feat/checkout-wit… Entry 5: the work was read whole,…  ║
+║    ✓ 42 min  tidy     feat/checkout-wit… Entry 6: the work was read whole,…  ║
+║    ✗ 49 min  fix      feat/checkout-wit… Entry 7: the work was read whole,…  ║
+║    ✓ 56 min  merge    feat/checkout-wit… Entry 8: the work was read whole,…  ║
+║    ✓ 1 h     answer   feat/checkout-wit… Entry 9: the work was read whole,…  ║
+║    ✓ 1 h     tidy     feat/checkout-wit… Entry 10: the work was read whole…  ║
+║    ✗ 1 h     fix      feat/checkout-wit… Entry 11: the work was read whole…  ║
+║    ✓ 1 h     merge    feat/checkout-wit… Entry 12: the work was read whole…  ║
+║    ✓ 1 h     answer   feat/checkout-wit… Entry 13: the work was read whole…  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min …  ║
+║  Entry 2: the work was read whole, then its commits went into main, one      ║
+║  after the other, and the branch stays until the mission is closed. …        ║
+╚═ ↵ all of it   / filter   j k choose   g G ends ═════════════════════════════╝
+ JOURNAL   esc back to the tree  │ M Messages 2  W Worktrees  │ ? keys

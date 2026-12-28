@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 3 can go ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ ▾ checkout                                                            ┃
-│   ◆ lead-shop        ◉ │ ┃   shop                                                                ┃
-│                        │ ┃   done                                  can go: merged into main      ┃
-│ ▾ MISSIONS ─────────── │ ┃   writing                               no proof that its work land…  ┃
-│   ◆ auth-refactor    ● │ ┃ ▾ no agent any more                                                   ┃
-│   ◆ checkout         ◉ │ ┃   shop                                                                ┃
-│                        │ ┃   last-year                             can go: merged into main      ┃
-│ ▾ ON THEIR OWN ─────── │ ┃ ▸ before-records                        can go if you say so: held …  ┃
-│   ● nightly-deps     ● │ ┃   lost                                  uncommitted changes           ┃
-│   ○ try-ratatui      ○ │ ┃ ▾ main checkouts                                                      ┃
-│                        │ ┃   shop                                                                ┃
-│                        │ ┃   main                                  the main checkout             ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃  /w/shop-before-records                                               ┃
-│                        │ ┃  c remove   p prepare   C remove the 3 that can go                    ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ 1 Tree, or 3 Messages, to decide                                                                 │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ L Link    o Open its card    / Filter                                                            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  WORKTREES   api-orders                 . 4 hidden   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
+║  6 worktrees · 3 can go                                                                          ║
+║    ▾ checkout                                                                                    ║
+║      shop                                                                                        ║
+║      done                                              can go: merged into main                  ║
+║      writing                                           no proof that its work landed             ║
+║    ▾ no agent any more                                                                           ║
+║      shop                                                                                        ║
+║      last-year                                         can go: merged into main                  ║
+║    ▸ before-records                                    can go if you say so: held by pull requ…  ║
+║      lost                                              uncommitted changes                       ║
+║    ▾ main checkouts                                                                              ║
+║      shop                                                                                        ║
+║      main                                              the main checkout                         ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  /w/shop-before-records                                                                          ║
+║  against main                                                                                    ║
+║  can go if you say so: held by pull request #9, merged into main                                 ║
+╚═ ↵ all of it   c remove   p prepare   C remove the 3 that can go   / filter   j k choose ════════╝
+ WORKTREES   esc back to the tree  │ M Messages 2  J Journal  │ ? keys

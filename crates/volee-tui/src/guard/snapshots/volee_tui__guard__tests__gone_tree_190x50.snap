@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
-│   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    12 min │
-│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: rm build                   │
-│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
-│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
-│   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api      finished      26 min │
-│                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
-│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
-│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
-│                              │ ┃  │ ● working · 7 min            │                         │ ◉ 1 worker waits             │                          ┃│                                    │
-│                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
-╭─ worker · web-checkout ──────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
-│ repo     shop-web            │ ┃                                                                           ┊                                         ┃│                                    │
-│ branch   feat/checkout       │ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
-│ model    Opus 5.5            │ ┃             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
-│ ctx      22%                 │ ┃             ║                                                                                              ║━━━━━┓  ┃│                                    │
-│ state    ● working 3 min     │ ┃             ║  This request is gone: it was answered in the terminal, or its hold ran out and the          ║     ┃  ┃│                                    │
-│ mission  checkout            │ ┃             ║  terminal asks now.                                                                          ║     ┃  ┃│                                    │
-│ role     worker              │ ┃             ║  What you wrote is kept here until you close it.                                             ║     ┃  ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃             ║  │ first no, ask me before you quit or remove any of my files▏                               ║     ┃  ┃│                                    │
-│ where    a terminal          │ ┃             ║                                                                                              ║     ┃  ┃│                                    │
-│                              │ ┃             ║  esc close                                                                                   ║rtP… ┃  ┃│                                    │
-│                              │ ┃             ║                                                                                              ║     ┃  ┃│                                    │
-│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝l ━━━┛  ┃│                                    │
-│                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
-│                              │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │
-│                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │
-│                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
-│                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
-│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
-  KEPT   web-checkout                                                                                                                                                              esc close
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
+│   ◆ lead-shop                ◉ │┃                                                      │ ◉ 1 worker waits                         │                                                        ┃
+│                ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│ ▾ MISSIONS ────║  ▌ For you  1 to answer · 1 to read     Between agents                                                                               tab the other part  ║                ┃
+│   ◆ auth-refact║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
+│   ◆ checkout   ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│ ▾ ON THEIR OWN ║                                                                                                                                                          ║                ┃
+│   ● nightly-dep║                                                                                                                                                          ║                ┃
+│   ○ try-ratatui║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                          •>                •>                •>                                                          ║                ┃
+│                ║                                                          WC                AR                ND                                                          ║                ┃
+│                ║                             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                             ║                ┃
+│                ║                             ║                                                                                              ║                             ║                ┃
+│                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║                ┃
+│                ║                             ║  sent.                                                                                       ║                             ║                ┃
+│                ║                             ║  What you wrote is kept here until you close it.                                             ║                             ║                ┃
+│                ║                             ║  │ first no, ask me before you quit or remove any of my files▏                               ║                             ║                ┃
+│                ║                             ║                                                                                              ║                             ║                ┃
+│                ║                             ║  esc close                                                                                   ║                             ║                ┃
+│                ║                             ║                                                                                              ║                             ║                ┃
+│                ║                             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                             ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+╰─ ? keys ───────║                                                                                                                                                          ║                ┃
+╭─ web-checkout ─║                                                                                                                                                          ║                ┃
+│ ● working · 3 m║                                                                                                                                                          ║                ┃
+│ repo     shop-w║                                                                                                                                                          ║                ┃
+│ branch   feat/c║                                                TO ANSWER · 1                                                                                             ║                ┃
+│ changes  +96 −4║                                                  O>   ◉ api-orders                                  1 min                                                ║                ┃
+│ mission  checko║                                                  AO   Bash: rm build                                                                                     ║                ┃
+│ role     worker║                                                                                                                                                          ║                ┃
+│ model    Opus 5║                                                TO READ · 1                                                                                               ║                ┃
+│ ctx      22%   ║                                                ↓ 1 more                                                                                                  ║                ┃
+│ where    a term╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+ KEPT   esc close

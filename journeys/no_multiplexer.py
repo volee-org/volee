@@ -13,6 +13,7 @@ by its answer), `ctrl+q` leaves it running and Enter opens it again.
 import os
 import time
 
+import common as C
 import journey as J
 import nomux as N
 from common import listed, new_worker
@@ -40,7 +41,7 @@ def run(j):
     ui.keys("Enter")
     j.require("choices", ui.sees("your choices"))
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     j.config()
@@ -110,7 +111,7 @@ def run(j):
     old = ui
     ui = N.interface(j, cwd=sandbox)  # Before the old one goes: a server needs a window.
     j.tmux("kill-window", "-t", old.window)
-    j.require("volee opens on its list", ui.sees("1 Tree", timeout=30))
+    j.require("volee opens on its list", C.up(ui, timeout=30))
     worker = j.prefix + "-w"
     new_worker(j, ui, sandbox, worker, "Reply with the single word ok. Use no tool.")
     j.check("the dialog says it opens here, in volee", ui.sees(N.WILL_RUN_HERE))

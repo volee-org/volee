@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/messages/tests.rs
+expression: "screen(&mut app, size)"
+---
+ VOLEE   ✓ nothing waits for you                                                                                                                                                4 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                            ╭─ lead · Opus 5.5 ────────────────────────╮                                                            ┃
+│   ◆ lead                     ○ │┃                                                            │ ○ idle · 50 min                          │                                                            ┃
+│                                │┃                                                            │ missions 3  workers 4                    │                                                            ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                            │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                            ┃
+│   ◆ birds-nests              ● │┃                                                            │ work                                     │                                                            ┃
+│   ◆ shop-design              ○ │┃                                                            ╰──────────────────────────────────────────╯                                                            ┃
+│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║  ▌ For you  nothing waits     Between agents                                                                                         tab the other part  ║                     ┃
+│                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                 •>                •>                •>                •>                                                 ║                     ┃
+│                     ║                                                 V0                AD                RD                BN                                                 ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                            volee-0-25-0     actions-daemon    review-daemon      birds-nests                                             ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                  Nobody waits for you.                                                                   ║                     ┃
+│                     ║                                                                      4 agents work.                                                                      ║                     ┃
+│                     ║                                              You can look away: this window fills when an agent needs you.                                               ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+│                     ║                                                                                                                                                          ║                     ┃
+╰─ ? keys ────────────║                                                                                                                                                          ║                     ┃
+╭─ actions-daemon ────║                                                                                                                                                          ║                     ┃
+│ ● working · 4 min   ║                                                                                                                                                          ║                     ┃
+│ repo     volee      ║                                                                                                                                                          ║                     ┃
+│ branch   actions-dae║                                                                                                                                                          ║                     ┃
+│ mission  volee-0-25-║                                                                                                                                                          ║                     ┃
+│ role     worker     ║                                                                                                                                                          ║                     ┃
+│ model    Opus 5.5   ║                                                                                                                                                          ║                     ┃
+│ ctx      38%        ║                                                                                                                                                          ║                     ┃
+│ where    a terminal ║                                                                                                                                                          ║                     ┃
+│                     ╚═ tab between agents ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                     ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/asks/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                 ✓ 1 to read   2 at work · 2 missions
+ ◇ ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ══════════════════════════════════════════════════════════ 80x22 ══╗
+╭─ ║                                                                                                                ║━━┓
+│ ▾║                                                                                                                ║  ┃
+│▸ ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│ ▾║                                                                                                                ║  ┃
+│  ║               ╭────────────────────────────────────────────────────────────────────────────────╮               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║ ╔═ web-checkout has your answer ═════════════════════════════════════════════════════════════════════════════╗ ║  ┃
+│ ▾║ ║                                                                                                            ║ ║  ┃
+│  ║ ║     O>     web-checkout · worker of checkout                                                               ║ ║  ┃
+│  ║ ║     WC     ◷ waits for your answer to leave                                                                ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║  Your answer: “red”                                                                                        ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║  ██████████████████████████████  leaves in 5 s   u undo                                                    ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║   ↵ Next   api-orders  Bash: rm build/cache                                                                ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+│  ║ ║                                                                                                            ║ ║  ┃
+╰─ ║ ║                                                                                                            ║ ║  ┃
+╭─ ║ ║                                                                                                            ║ ║  ┃
+│ ◉║ ║  ↵ go on   u undo   o its conversation   esc back to lead-shop                                             ║ ║  ┃
+│ r║ ║                                                                                                            ║ ║  ┃
+│ b║ ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ ║  ┃
+│ r║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ m║               ╰────────────────────────────────────────────────────────────────────────────────╯               ║  ┃
+│ c║                the terminal is 80x22: its new size is on its way                                               ║  ┃
+│ w║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+  FOR YOU   keys answer here, none goes to the agent                                          ctrl+q back to lead-shop

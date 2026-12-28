@@ -43,8 +43,8 @@ daemon does not have, so no other client could apply it.
      evidence now also accepts a squash or a cherry-pick with no forge: the
      branch changes something and merging it would change nothing;
   3. a worktree that looks clean may hold files git ignores that nothing else
-     keeps (a lab, a database). They are read right before the removal, build
-     outputs aside (`target`, `node_modules`...), and such a worktree stays
+     keeps (a lab, a database). They are read right before the removal, what a
+     build makes again aside ([how it is told](#what-a-build-makes-again)), and such a worktree stays
      with what, how many and where said. Only `--remove <worktree>`, naming it,
      lets them go: a yes to closing the mission is not that consent, and a
      lead never adds it without asking the person per worktree. Uncommitted
@@ -95,6 +95,48 @@ propose a worktree that is then kept, with the reason.
 Not seen: a commit made on a detached `HEAD`, then amended or reset there before leaving;
 and a file of the person's (a `.env`) in an ignored folder that a build makes again, such as
 `build/`, which goes with that folder.
+
+### What a build makes again
+
+Until 0.28.0 the name was enough: an `out/`, a `build/` or a `dist/` filled by hand went with
+the worktree, and nothing said it. Now the folder needs more than its name, by the rule that
+already chose the builds volee offers to remove
+([0053](0053-preparing-a-worktree.md)), in shared code:
+
+- **a file beside it that makes it**: `target` beside a `Cargo.toml`, `node_modules` beside a
+  `package.json`, `out` beside a `next.config.js`, `book` beside a `book.toml`;
+- **or a file only its tool writes in it**: `pyvenv.cfg` in a `venv`, `CACHEDIR.TAG` in a
+  `target`, `CMakeCache.txt` in a `build`;
+- **or a name only one tool uses**: `.next`, `__pycache__`, `.pytest_cache`. `.DS_Store` and
+  `*.pyc` files never ask either.
+
+Everything else is said, and needs the consent to that worktree by name. The signs inside a
+folder count here and not for 0053, which removes builds of a worktree that stays: a `venv`
+with no list of its packages is not work, but it does not come back by itself.
+
+- **A link** is never followed nor measured: removing a worktree removes the link, not what it
+  points at. One with the name of a build is not said, since nothing is lost with it. Another
+  one is, as one file.
+- **A sign that is a link** does not count.
+- **A folder volee cannot read is unknown, not empty.** It keeps the worktree, and no consent
+  covers it. `git worktree remove` deletes everything around such a folder, then fails; and
+  `git status` calls clean a worktree that holds one git does not ignore.
+- **Empty folders** hold nothing, and are not said.
+- **A git repository in a build** is said, and the build is not: no build makes it again, nor
+  the commits that were not pushed from it.
+- **What git lists and volee does not find** is unknown too, and so is everything when git
+  does not answer.
+
+Known limits:
+
+- a file kept by hand in a `target/` beside a `Cargo.toml` goes with it;
+- a folder with a name only one tool uses is trusted wherever it is;
+- the consent is for the worktree by name, not for the files that were shown: an ignored file
+  that comes after they were read goes with it;
+- git removes a moment after the last look, and a file that comes in between goes too.
+
+Read on the 72 worktrees of one machine: no folder with the name of a build asks that did not
+ask before, since each had its sign. One holds a repository in its `target/`, and asks now.
 
 ## Consequences
 

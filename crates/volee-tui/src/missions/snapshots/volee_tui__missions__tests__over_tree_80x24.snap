@@ -2,10 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ○ 2 next     leads 1  ·  missions 4  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · to close ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ nothing waits for you · 2 next
+┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
 ┃                                                                              ┃
 ┃   ◆ login-times  1 done · 3 proposed        mission     ◌ to close      38%  ┃
 ┃ ▸ ◆ search-cart  2 done                     mission     ○ to close           ┃
@@ -24,5 +22,7 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   search-cart                                  ␣ menu   ? help   q quit
+ TREE   v list  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

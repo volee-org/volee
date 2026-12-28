@@ -21,6 +21,7 @@ import re
 import signal
 import time
 
+import common as C
 import journey as J
 import livekit as K
 import mousekit as M
@@ -137,7 +138,7 @@ def cut(j, ui, agent):
             ui.screen()[-300:])
     ui.keys("Escape", pause=0)
     j.check("esc, once, gives the list back",
-            ui.lacks("the program ended", timeout=3) and ui.sees("1 Tree"))
+            ui.lacks("the program ended", timeout=3) and C.up(ui))
     time.sleep(1)
     ui.keys("Enter")
     j.require("Enter opens it again, in NORMAL", N.opened(ui, name, 30))
@@ -177,7 +178,7 @@ def run(j, nomux=False):
     j.require("Enter opens the conversation, in NORMAL", K.open_view(j, ui, agent))
     j.require("the agent's screen is there", ui.sees("❯", timeout=30))
     ui.show("NORMAL")
-    j.check("in a window, with volee behind it", "╔═" in ui.screen() and ui.sees("1 Tree"))
+    j.check("in a window, with volee behind it", "╔═" in ui.screen() and ui.sees(" VOLEE "))
     ui.type(STRAY)
     j.check("a text typed in one go goes to nobody, and volee says so",
             N.mode(ui, name) == "NORMAL" and ui.sees("went to nobody", timeout=2),
@@ -215,7 +216,7 @@ def run(j, nomux=False):
     j.require("ctrl+q goes back to NORMAL, and the conversation is still there",
               N.opened(ui, name, 5))
     ui.keys("ctrl+q")
-    j.require("once more, it closes", N.closed(ui, name) and ui.sees("1 Tree"))
+    j.require("once more, it closes", N.closed(ui, name) and C.up(ui))
 
     # ---- i from the list, and what does not wait --------------------------------------------
     second = "Reply OK only, no tools. Typed before the screen was there"
@@ -320,10 +321,9 @@ def run(j, nomux=False):
     j.require("the agent answers", rests(j, agent))
 
     # ---- the way back ------------------------------------------------------------------------------
-    j.check("ctrl+q, twice, gives the list back", N.leave(ui, name) and ui.sees("1 Tree"))
+    j.check("ctrl+q, twice, gives the list back", N.leave(ui, name) and C.up(ui))
     j.check("the agent goes on", N.session_alive(j, name) if nomux else agent.listed() is not None)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 def main():

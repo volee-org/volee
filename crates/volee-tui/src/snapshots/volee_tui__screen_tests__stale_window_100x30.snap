@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
   STALE  old window 0.20.1, installed 0.21.0, daemon 0.21.0. Quit (q) and run volee again.
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
-│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
-│                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      │  ├─ ▷ bash: cargo test --workspace                   ● 5 min   ┃
-│   ● nightly-deps     ● │ ┃      │  ├─ ▫ gate.sh                                        ● 30 min  ┃
-│   ○ try-ratatui      ○ │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
-│                        │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
-│                        │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders             . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                worker      ◉ permission    38%  ┃
+│   ◆ checkout           ◉ │┃      │  ├─ ◇ Explore: cart totals                          ● 2 min   ┃
+│                          │┃      │  ├─ ◎ monitor: watch the build                      ● 4 min   ┃
+│ ▾ ON THEIR OWN ───────── │┃      │  ├─ ▷ bash: cargo test --workspace                  ● 5 min   ┃
+│   ● nightly-deps       ● │┃      │  ├─ ▫ gate.sh                                       ● 30 min  ┃
+│   ○ try-ratatui        ○ │┃      │  ╰─ ◇ run tests: pytest orders                      ✓ 3 min   ┃
+│                          │┃      ├─ ● docs-api                  worker      ✓ finished      38%  ┃
+│                          │┃      ╰─ ● web-checkout              worker      ● working       22%  ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ api-orders ─────────────╮┃                                                                      ┃
+│ ◉ permission · 12 min    │┃                                                                      ┃
+│ Bash  pytest             │┃                                                                      ┃
+│ tests/orders -q          │┃                                                                      ┃
+│ Run the order tests      │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ branch   feat/orders     │┃                                                                      ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

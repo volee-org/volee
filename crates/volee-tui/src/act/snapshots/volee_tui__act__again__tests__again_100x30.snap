@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/again_tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ↺ 3 to resume · A   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ↺ 3 to resume · A · ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
 │  ╔═ to resume · 3 ════════════════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│ ▾║  CUT · resumed with a                                                                      ║  ┃
+│ ▾║                                                                                            ║  ┃
+│  ║  CUT · resumed with a                                                                      ║  ┃
 │  ║  ▸ worker api · refunds                                                                    ║  ┃
 │  ║      the machine stopped, 2 h ago                                                          ║  ┃
-│  ║    coordinator refunds                                                                     ║  ┃
-│ ▾║      the machine stopped, 2 h ago                                                          ║  ┃
+│ ▾║    coordinator refunds                                                                     ║  ┃
+│  ║      the machine stopped, 2 h ago                                                          ║  ┃
 │  ║                                                                                            ║  ┃
 │  ║  YOU CHOOSE · volee cannot tell that it was cut                                            ║  ┃
 │  ║    worker docs · refunds                                                                   ║  ┃
-│  ║      you or its terminal ended it, 2 h ago                                                 ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  CANNOT GO ON                                                                              ║  ┃
-│  ║    worker old · refunds                                                                    ║  ┃
-│  ║      cannot be resumed: its conversation is not found, 2 h ago                             ║  ┃
-│  ║                                                                                            ║  ┃
-╰─ ║  ↵ resume it   a resume the 2 cut   x leave it ended   esc                                 ║ ━┛
-╭─ ║                                                                                            ║ ─╮
-│ B╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  RESUME   api-orders                                                                    esc close
+╰─ ║      you or its terminal ended it, 2 h ago                                                 ║  ┃
+╭─ ║                                                                                            ║  ┃
+│ ◉║  CANNOT GO ON                                                                              ║  ┃
+│ B║    worker old · refunds                                                                    ║  ┃
+│ t║      cannot be resumed: its conversation is not found, 2 h ago                             ║  ┃
+│ R║                                                                                            ║  ┃
+│ r║  ↵ resume it   a resume the 2 cut   x leave it ended   esc                                 ║  ┃
+│ b║                                                                                            ║  ┃
+│ c╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 2 hidden · . show ━┛
+ RESUME   esc close

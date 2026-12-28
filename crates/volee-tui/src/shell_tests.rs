@@ -1,0 +1,482 @@
+//! One screen, three windows over it, and a key that means one thing (ADR 0071).
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use volee_proto::ui::DecisionCard;
+
+use crate::act::{GUARD_MS, Mode};
+use crate::app::{App, Effect, Overlay, Zone};
+use crate::drawer::{Drawer, Shape};
+use crate::fixture::snapshot;
+use crate::screen_tests::{app, screen};
+use crate::sift::Filter;
+
+const SIZES: [(u16, u16); 4] = [(280, 84), (200, 56), (120, 40), (80, 24)];
+
+fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+fn letter(app: &mut App, c: char) -> Option<Effect> {
+    key(app, KeyCode::Char(c))
+}
+
+/// The machine of the fixture, with a permission for three agents.
+fn three_wait() -> App {
+    let mut machine = snapshot();
+    let ask = machine.decisions[0].clone();
+    for (at, session) in ["web-checkout", "try-ratatui"].into_iter().enumerate() {
+        machine.decisions.push(DecisionCard {
+            id: format!("more-{at}"),
+            session_id: session.to_owned(),
+            ..ask.clone()
+        });
+    }
+    let mut app = app();
+    app.take(machine);
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    app
+}
+
+/// All that a window gives back.
+fn there(app: &App) -> String {
+    format!(
+        "{:?}",
+        (
+            app.shape,
+            &app.selected,
+            app.zone,
+            &app.filter,
+            &app.zoom.on,
+            app.zoom.top,
+            &app.kept.folded,
+            app.level(),
+        )
+    )
+}
+
+#[test]
+fn each_window_opens_from_each_other_and_its_own_key_closes_it() {
+    for from in [None, Some('M'), Some('J'), Some('W')] {
+        for to in Drawer::ALL {
+            let mut app = three_wait();
+            let before = there(&app);
+            if let Some(from) = from {
+                letter(&mut app, from);
+                app.now += GUARD_MS;
+            }
+            let closes = from == Some(to.key());
+            letter(&mut app, to.key());
+            assert_eq!(app.drawn(to), !closes, "{from:?} {to:?}");
+            if !closes {
+                letter(&mut app, to.key());
+            }
+            assert_eq!(app.drawer(), None, "{from:?} {to:?}");
+            assert_eq!(there(&app), before, "{from:?} {to:?}");
+        }
+    }
+}
+
+#[test]
+fn a_window_gives_back_the_screen_exactly_as_it_was() {
+    for size in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            for (filter, zoomed) in [
+                (Filter::All, false),
+                (Filter::Waits, false),
+                (Filter::All, true),
+            ] {
+                for drawer in Drawer::ALL {
+                    for close in [KeyCode::Esc, KeyCode::Char('q')] {
+                        let mut app = three_wait();
+                        app.put_shape(shape);
+                        app.sift(filter.clone());
+                        app.selected = Some("web-checkout".to_owned());
+                        screen(&mut app, size.0, size.1);
+                        if zoomed && shape == Shape::Tree {
+                            letter(&mut app, '+');
+                        }
+                        screen(&mut app, size.0, size.1);
+                        key(&mut app, KeyCode::Down);
+                        let picture = screen(&mut app, size.0, size.1);
+                        let before = there(&app);
+                        letter(&mut app, drawer.key());
+                        screen(&mut app, size.0, size.1);
+                        // Long enough to be read: a key on a request counts then.
+                        app.now += crate::messages::READ_MS;
+                        key(&mut app, KeyCode::Down);
+                        screen(&mut app, size.0, size.1);
+                        key(&mut app, close);
+                        app.note = None;
+                        let at = format!("{size:?} {shape:?} {filter:?} {drawer:?} {close:?}");
+                        assert_eq!(app.drawer(), None, "{at}");
+                        assert_eq!(there(&app), before, "{at}");
+                        assert_eq!(screen(&mut app, size.0, size.1), picture, "{at}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_q_pressed_twice_closes_a_window_and_does_not_leave_volee() {
+    for drawer in Drawer::ALL {
+        let mut app = three_wait();
+        letter(&mut app, drawer.key());
+        app.now += GUARD_MS;
+        assert_eq!(letter(&mut app, 'q'), None, "{drawer:?}");
+        assert_eq!(app.drawer(), None);
+        app.now += 300;
+        assert_eq!(letter(&mut app, 'q'), None, "{drawer:?}: the same q");
+        app.now += 1_000;
+        assert_eq!(letter(&mut app, 'q'), Some(Effect::Quit), "{drawer:?}");
+    }
+}
+
+/// The work of `api-orders`, read from the tree or from a window.
+fn reading(from: Option<Drawer>) -> App {
+    let mut app = three_wait();
+    if let Some(drawer) = from {
+        app.open_drawer(drawer);
+    }
+    app.act.mode = Mode::Work("api-orders".to_owned());
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    app
+}
+
+#[test]
+fn a_work_closes_as_the_windows_do_and_never_leaves_volee() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Worktrees)] {
+        for close in [KeyCode::Esc, KeyCode::Char('q')] {
+            let mut app = reading(from);
+            assert_eq!(key(&mut app, close), None, "{from:?} {close:?}");
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {close:?}");
+            // What it hid is back.
+            assert_eq!(app.drawer(), from, "{close:?}");
+            app.now += 300;
+            assert_eq!(letter(&mut app, 'q'), None, "{from:?}: the same q");
+        }
+    }
+}
+
+#[test]
+fn the_keys_of_everywhere_work_over_a_work() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Worktrees)] {
+        for drawer in Drawer::ALL {
+            let mut app = reading(from);
+            letter(&mut app, drawer.key());
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {drawer:?}");
+            assert_eq!(app.drawer(), Some(drawer), "{from:?}");
+        }
+        for next in ['n', 'N'] {
+            let mut app = reading(from);
+            letter(&mut app, next);
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {next}");
+            assert!(app.drawn(Drawer::Messages), "{from:?} {next}");
+        }
+        for answer in ['y', 'a', 't'] {
+            let mut app = reading(from);
+            assert_eq!(letter(&mut app, answer), None, "{from:?} {answer}");
+            assert!(matches!(app.act.mode, Mode::Work(_)), "{from:?} {answer}");
+        }
+    }
+    let mut app = reading(None);
+    letter(&mut app, 'v');
+    assert_eq!((&app.act.mode, app.shape), (&Mode::None, Shape::List));
+    let mut app = reading(None);
+    letter(&mut app, '/');
+    assert!(app.filtering && app.act.mode == Mode::None);
+}
+
+#[test]
+fn a_q_on_what_volee_tells_closes_it_and_stays() {
+    let mut app = three_wait();
+    app.overlay = Some(Overlay::Told(crate::app::Report {
+        title: "merged".to_owned(),
+        lines: vec!["api-orders is in main.".to_owned()],
+    }));
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    assert_eq!(letter(&mut app, 'q'), None);
+    assert_eq!(app.overlay, None);
+    app.now += 300;
+    assert_eq!(letter(&mut app, 'q'), None, "the same q");
+}
+
+#[test]
+fn the_bottom_line_always_names_the_windows_the_menu_the_keys_and_q() {
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = three_wait();
+            app.put_shape(shape);
+            let shown = screen(&mut app, width, height);
+            let last = shown.lines().last().unwrap();
+            for named in [
+                "M Messages 4",
+                "J Journal",
+                "W Worktrees",
+                "menu",
+                "? keys",
+                "q quit",
+            ] {
+                assert!(last.contains(named), "{width}x{height} {named}: {last}");
+            }
+        }
+    }
+}
+
+#[test]
+fn as_many_are_at_work_on_the_top_line_as_on_the_filter() {
+    let mut app = three_wait();
+    app.take(snapshot());
+    let shown = screen(&mut app, 200, 56);
+    let working = app.count_of(&Filter::Working);
+    let top = shown.lines().next().unwrap();
+    assert!(top.contains(&format!("{working} at work")), "{top}");
+    assert!(shown.contains(&format!(" at work {working} ")), "{shown}");
+}
+
+/// How a test comes to a screen.
+type Start = (&'static str, fn(&mut App));
+
+#[test]
+fn n_goes_to_each_that_waits_from_everywhere_and_back() {
+    let starts: [Start; 5] = [
+        ("tree", |_| {}),
+        ("list", |app| app.put_shape(Shape::List)),
+        ("messages", |app| {
+            app.open_drawer(Drawer::Messages);
+        }),
+        ("journal", |app| {
+            app.open_drawer(Drawer::Journal);
+        }),
+        ("worktrees", |app| {
+            app.open_drawer(Drawer::Worktrees);
+        }),
+    ];
+    for (name, start) in starts {
+        let mut app = three_wait();
+        app.selected = Some("lead-shop".to_owned());
+        start(&mut app);
+        screen(&mut app, 200, 56);
+        app.now += 5_000;
+        let queue = app.queue();
+        assert!(queue.len() > 3, "{name}: {queue:?}");
+        let mut seen = Vec::new();
+        for _ in &queue {
+            letter(&mut app, 'n');
+            assert!(app.drawn(Drawer::Messages), "{name}");
+            seen.push(app.selected.clone().unwrap());
+            screen(&mut app, 200, 56);
+            app.now += 5_000;
+        }
+        let mut each = seen.clone();
+        each.sort();
+        each.dedup();
+        assert_eq!(each.len(), queue.len(), "{name}: {seen:?}");
+        letter(&mut app, 'N');
+        assert_eq!(app.selected.as_ref(), seen.iter().rev().nth(1), "{name}");
+    }
+}
+
+#[test]
+fn n_on_the_tree_selects_who_waits_there_too() {
+    let mut app = three_wait();
+    app.selected = Some("lead-shop".to_owned());
+    letter(&mut app, 'n');
+    let asked = app.selected.clone();
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.drawer(), None);
+    assert_eq!(app.selected, asked);
+    assert!(app.queue().contains(&asked.unwrap()));
+}
+
+#[test]
+fn messages_opens_on_the_request_of_the_selected_agent_or_on_the_first() {
+    for (on, wanted) in [
+        ("web-checkout", Some("web-checkout")),
+        ("try-ratatui", Some("try-ratatui")),
+        ("lead-shop", None),
+    ] {
+        let mut app = three_wait();
+        app.selected = Some(on.to_owned());
+        letter(&mut app, 'M');
+        screen(&mut app, 200, 56);
+        let first = app.messages()[0].clone();
+        let wanted = wanted.map_or(first, str::to_owned);
+        assert_eq!(app.selected, Some(wanted), "{on}");
+    }
+}
+
+#[test]
+fn a_digit_on_the_tree_chooses_nothing_and_says_the_windows() {
+    for shape in [Shape::Tree, Shape::List] {
+        for digit in '1'..='9' {
+            let mut app = three_wait();
+            app.put_shape(shape);
+            let before = there(&app);
+            assert_eq!(letter(&mut app, digit), None);
+            assert_eq!((app.drawer(), there(&app)), (None, before), "{digit}");
+            let note = app.note.clone().unwrap_or_default();
+            for word in ["M Messages", "J Journal", "W Worktrees"] {
+                assert!(note.contains(word), "{digit}: {note}");
+            }
+        }
+    }
+}
+
+#[test]
+fn escape_takes_the_filter_away_and_never_goes_to_the_rail() {
+    for size in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = three_wait();
+            app.put_shape(shape);
+            app.sift(Filter::Waits);
+            screen(&mut app, size.0, size.1);
+            key(&mut app, KeyCode::Esc);
+            assert_eq!(app.filter, Filter::All, "{size:?}");
+            key(&mut app, KeyCode::Esc);
+            assert_eq!((app.zone, &app.overlay), (Zone::View, &None), "{size:?}");
+            key(&mut app, KeyCode::Tab);
+            let rail = app.zone == Zone::Rail || app.overlay == Some(Overlay::Rail);
+            assert!(rail, "{size:?}");
+        }
+    }
+}
+
+/// A key typed for one of the two never acts in the other (ADR 0041).
+#[test]
+fn what_opens_or_closes_by_itself_holds_the_keys_typed_for_what_it_replaced() {
+    for drawer in Drawer::ALL {
+        let mut opens = three_wait();
+        opens.by_itself(|app| {
+            app.open_drawer(drawer);
+        });
+        let mut closes = three_wait();
+        closes.open_drawer(drawer);
+        closes.now += 5_000;
+        closes.by_itself(App::close_drawer);
+        for mut app in [opens, closes] {
+            for code in [KeyCode::Enter, KeyCode::Char('1'), KeyCode::Char('m')] {
+                assert_eq!(key(&mut app, code), None, "{drawer:?} {code:?}");
+                assert!(app.live.is_none() && app.act.mode == Mode::None);
+                assert_eq!(app.snapshot.decisions.len(), 3);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_window_opened_by_its_key_takes_the_next_one_but_never_as_an_answer() {
+    let mut app = three_wait();
+    letter(&mut app, 'M');
+    app.now += 100;
+    let first = app.selected.clone();
+    assert_eq!(letter(&mut app, '1'), None);
+    assert!(!app.can_undo(), "nothing was answered");
+    app.now += 300;
+    letter(&mut app, 'n');
+    assert_ne!(app.selected, first, "a move is taken at once");
+}
+
+#[test]
+fn a_conversation_closes_on_the_window_it_was_opened_from() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Journal)] {
+        let mut app = three_wait();
+        if let Some(drawer) = from {
+            app.open_drawer(drawer);
+        }
+        app.view_agent("web-checkout".to_owned(), crate::live::ViewMode::Normal);
+        assert!(app.live.is_some());
+        app.now += 5_000;
+        key(&mut app, KeyCode::Esc);
+        assert!(app.live.is_none());
+        assert_eq!(app.drawer(), from);
+    }
+}
+
+/// The four letters that answered answer nothing where the request is not whole.
+#[test]
+fn a_on_a_mission_adds_an_action_and_answers_nothing() {
+    let mut machine = crate::fixture::missions();
+    let ask = snapshot().decisions[0].clone();
+    let mission = "checkout-slow";
+    let worker = machine
+        .agents
+        .iter()
+        .find(|a| a.mission.as_deref() == Some(mission))
+        .unwrap();
+    let session = worker.session_id.clone();
+    machine.decisions = vec![DecisionCard {
+        session_id: session.clone(),
+        ..ask
+    }];
+    let mut app = app();
+    app.take(machine);
+    app.selected = Some(session);
+    screen(&mut app, 200, 56);
+    letter(&mut app, '+');
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    assert!(app.sheet().is_some(), "the sheet is on screen");
+    for c in ['y', 't'] {
+        assert_eq!(letter(&mut app, c), None, "{c}");
+        assert_eq!(app.act.mode, Mode::None, "{c}");
+        app.now += 1_000;
+    }
+    assert_eq!(letter(&mut app, 'a'), None);
+    assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    assert_eq!(app.snapshot.decisions.len(), 1);
+    // `n` goes to who waits, there as everywhere.
+    key(&mut app, KeyCode::Esc);
+    app.now += 5_000;
+    letter(&mut app, 'n');
+    assert!(app.drawn(Drawer::Messages));
+}
+
+#[test]
+fn an_agent_with_a_dialog_in_its_terminal_is_who_n_goes_to_from_a_conversation() {
+    let mut machine = snapshot();
+    machine.decisions.clear();
+    for agent in &mut machine.agents {
+        agent.waits_for_person = None;
+        agent.state = Some(volee_core::state::AgentState::Working);
+        if agent.session_id == "web-checkout" {
+            agent.state = Some(volee_core::state::AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Dialog,
+            });
+        }
+    }
+    let mut app = app();
+    app.take(machine);
+    app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Normal);
+    app.now += 5_000;
+    let waiting = app.asks_waiting();
+    assert_eq!(waiting.len(), 1, "{waiting:?}");
+    assert!(waiting[0].is_of("web-checkout"));
+    letter(&mut app, 'n');
+    assert!(app.asks.is_some());
+    assert_eq!(app.note, None);
+}
+
+#[test]
+fn the_screen_and_its_windows_at_every_size() {
+    for (width, height) in SIZES {
+        for (name, keys) in [
+            ("tree", ""),
+            ("list", "v"),
+            ("messages", "M"),
+            ("journal", "J"),
+            ("worktrees", "W"),
+        ] {
+            let mut app = three_wait();
+            for c in keys.chars() {
+                letter(&mut app, c);
+            }
+            let shown = screen(&mut app, width, height);
+            insta::assert_snapshot!(format!("{name}_{width}x{height}"), shown);
+        }
+    }
+}

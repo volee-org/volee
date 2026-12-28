@@ -90,6 +90,10 @@ Rex command.
   line with the command to attach to it.
 - The live view runs `tuios pane-view` on the agent's window: the window takes
   the size of the view and gets its own back when you leave.
+- With tuios 0.12.1, a character typed fast in the live view may be lost when the
+  machine is very busy: `tuios pane-view` drops a key when too many wait, and says
+  nothing, so volee cannot know it. Read your line before `enter`. According to
+  tuios, 0.13.1 and later fix it; volee was not tried with them.
 - A new tab is a window in the first workspace that holds nothing, named after
   what it runs. With the nine workspaces taken, it opens in the current one.
 - A proposed command is typed in a window of its own that does not take the

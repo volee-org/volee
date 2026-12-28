@@ -88,7 +88,7 @@ impl App {
         if !ask.is_empty() {
             match code {
                 KeyCode::Char('y') if !offline => return self.resume(ask, true),
-                KeyCode::Esc | KeyCode::Char('n' | 'q') => {
+                KeyCode::Esc | KeyCode::Char('q') => {
                     self.act.mode = Mode::Again {
                         on,
                         ask: Vec::new(),
@@ -168,7 +168,7 @@ impl App {
 }
 
 /// "worker api · refunds".
-fn who(row: &Again) -> String {
+fn who(app: &App, row: &Again) -> String {
     let role = match row.place {
         Place::Lead => "lead",
         Place::Mission => "coordinator",
@@ -176,7 +176,9 @@ fn who(row: &Again) -> String {
         Place::Own => "session",
     };
     let mission = row.mission.as_ref().filter(|m| **m != row.name);
-    let mission = mission.map_or_else(String::new, |m| format!(" · {}", honest(m)));
+    let mission = mission.map_or_else(String::new, |m| {
+        format!(" · {}", honest(app.mission_called(m)))
+    });
     format!("{role} {}{mission}", honest(&row.name))
 }
 
@@ -240,7 +242,7 @@ pub(super) fn window(
         let mark = if chosen { "▸" } else { " " };
         wrapped(
             &mut lines,
-            &format!("{mark} {}", who(row)),
+            &format!("{mark} {}", who(app, row)),
             width,
             if chosen { bold(color) } else { fg(color) },
         );

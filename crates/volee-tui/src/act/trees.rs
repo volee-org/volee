@@ -11,10 +11,10 @@ use ratatui::layout::Rect;
 use volee_proto::act::{Acted, WorktreeRow};
 
 use super::draw::{Line, blank, framed, honest, text_width, wrapped};
+use super::lists::{self, Row, column};
 use super::{Call, Effect, Mode};
 use crate::app::App;
 use crate::can::Do;
-use crate::draw::{boxed, put};
 use crate::theme::{self, bold, fg};
 
 /// The worktrees of one mission, or those that share a reason to be there.
@@ -53,8 +53,8 @@ pub(crate) enum Stop {
 pub(crate) struct Going {
     pub(crate) repo: PathBuf,
     pub(crate) path: PathBuf,
-    name: String,
-    proof: String,
+    pub(crate) name: String,
+    pub(crate) proof: String,
     /// volee did not note that it made it: the person says that it goes.
     pub(crate) not_noted: bool,
 }
@@ -71,6 +71,11 @@ pub(crate) struct Tidying {
 }
 
 impl Tidying {
+    /// Those not asked yet.
+    pub(crate) fn names(&self) -> impl Iterator<Item = String> {
+        self.left.iter().map(|one| one.name.clone())
+    }
+
     /// How many are not asked yet.
     pub(crate) fn left(&self) -> usize {
         self.left.len()
@@ -93,8 +98,50 @@ fn proof_of(row: &WorktreeRow) -> Option<&str> {
     }
 }
 
+/// What is said of a worktree: whether it can go, and why or why not.
+fn verdict(row: &WorktreeRow) -> String {
+    match (&row.kept_because, proof_of(row)) {
+        (None, Some(proof)) if row.unread => format!("reading… can go: {proof}"),
+        (None, Some(proof)) => format!("can go: {proof}"),
+        (Some(_), Some(proof)) => format!("can go if you say so: {proof}"),
+        (Some(why), None) => why.clone(),
+        (None, None) => String::new(),
+    }
+}
+
 impl App {
-    fn group_of(&self, row: &WorktreeRow) -> Group {
+    /// Whether the word of the list is in what a worktree says.
+    fn has_the_word(&self, group: &Group, row: &WorktreeRow) -> bool {
+        let word = &self.act.lists.trees.word;
+        if word.trim().is_empty() {
+            return true;
+        }
+        let (name, path, said) = (name_of(row), row.path.to_string_lossy(), verdict(row));
+        let texts = [
+            self.group_title(group),
+            group.title(),
+            &row.repo_name,
+            &name,
+            &path,
+            &said,
+        ];
+        lists::has(
+            word,
+            texts
+                .into_iter()
+                .chain(row.agents.iter().map(String::as_str)),
+        )
+    }
+
+    /// Its name on screen: that of a mission is the one it is called by now.
+    fn group_title<'a>(&'a self, group: &'a Group) -> &'a str {
+        match group {
+            Group::Mission(name) => self.mission_called(name),
+            _ => group.title(),
+        }
+    }
+
+    pub(super) fn group_of(&self, row: &WorktreeRow) -> Group {
         if row.main {
             return Group::Main;
         }
@@ -104,6 +151,7 @@ impl App {
         // Where its agent is now says more than what it was launched for.
         match listed
             .find_map(|agent| agent.mission.clone())
+            .or_else(|| self.mission_by_name(row))
             .or_else(|| row.mission.clone())
         {
             Some(mission) => Group::Mission(mission),
@@ -112,11 +160,30 @@ impl App {
         }
     }
 
-    /// The groups in their order, each with its rows and whether it is folded.
+    /// The mission of those the daemon found in a worktree: it follows the links
+    /// of a path, which git names by where they lead. A name that agents of two
+    /// missions have says nothing.
+    fn mission_by_name(&self, row: &WorktreeRow) -> Option<String> {
+        row.agents.iter().find_map(|name| {
+            let named =
+                |agent: &&volee_proto::ui::UiAgent| agent.alive && Self::name(agent) == *name;
+            let mut found = self.snapshot.agents.iter().filter(named);
+            let mission = found.next()?.mission.as_ref()?;
+            found
+                .all(|agent| agent.mission.as_ref() == Some(mission))
+                .then(|| mission.clone())
+        })
+    }
+
+    /// The groups in their order, each with its rows and whether it is folded:
+    /// of those the word shows, which it never folds.
     pub(crate) fn tree_groups(&self) -> Vec<(Group, Vec<usize>, bool)> {
         let mut groups: Vec<(Group, Vec<usize>, bool)> = Vec::new();
         for (at, row) in self.act.worktrees.rows.iter().enumerate() {
             let group = self.group_of(row);
+            if !self.has_the_word(&group, row) {
+                continue;
+            }
             match groups.iter_mut().find(|(known, ..)| *known == group) {
                 Some((_, rows, _)) => rows.push(at),
                 None => groups.push((group, vec![at], false)),
@@ -126,7 +193,11 @@ impl App {
         let current = groups
             .iter()
             .any(|(group, ..)| matches!(group, Group::Mission(_) | Group::Own));
+        let filtered = !self.act.lists.trees.word.trim().is_empty();
         for (group, rows, folded) in &mut groups {
+            if filtered {
+                continue;
+            }
             // Out of the way of the work that goes on, when there is some.
             let usual = match group {
                 Group::Old => current,
@@ -153,38 +224,15 @@ impl App {
 
     /// The worktree under the cursor of the list.
     pub(crate) fn worktree(&self) -> Option<&WorktreeRow> {
-        match self.tree_stops().get(self.act.cursor)? {
+        match self.tree_stops().get(self.tree_at())? {
             Stop::Row(at) => self.act.worktrees.rows.get(*at),
             Stop::Fold(_) => None,
         }
     }
 
-    /// What the cursor is on, to find it again when the list changed.
+    /// What the cursor is on, to tell when another line comes under it.
     pub(crate) fn tree_place(&self) -> Option<(Group, Option<PathBuf>)> {
-        Some(match self.tree_stops().get(self.act.cursor)? {
-            Stop::Fold(group) => (group.clone(), None),
-            Stop::Row(at) => {
-                let row = self.act.worktrees.rows.get(*at)?;
-                (self.group_of(row), Some(row.path.clone()))
-            }
-        })
-    }
-
-    /// Puts the cursor back: on the same worktree, else on the fold it went
-    /// into, else on the line that took its place.
-    pub(crate) fn back_to_place(&mut self, place: Option<(Group, Option<PathBuf>)>) {
-        let stops = self.tree_stops();
-        let find = |stop: &Stop| stops.iter().position(|known| known == stop);
-        let rows = &self.act.worktrees.rows;
-        let found = place.and_then(|(group, path)| match path {
-            None => find(&Stop::Fold(group)),
-            Some(path) => {
-                let at = rows.iter().position(|row| row.path == path)?;
-                find(&Stop::Row(at)).or_else(|| find(&Stop::Fold(self.group_of(&rows[at]))))
-            }
-        });
-        let bottom = stops.len().saturating_sub(1);
-        self.act.cursor = found.unwrap_or_else(|| self.act.cursor.min(bottom));
+        self.tree_key(self.tree_at())
     }
 
     /// `←` folds the group of the line, `→` unfolds it.
@@ -192,6 +240,9 @@ impl App {
         let Some((group, _)) = self.tree_place() else {
             return;
         };
+        if !self.act.lists.trees.word.trim().is_empty() {
+            return;
+        }
         self.act.folds.insert(group.clone(), fold);
         let stops = self.tree_stops();
         let first = self
@@ -203,7 +254,9 @@ impl App {
             Stop::Fold(known) => *known == group,
             Stop::Row(at) => !fold && Some(*at) == first,
         });
-        self.act.cursor = at.unwrap_or(self.act.cursor);
+        if let Some(at) = at {
+            self.list_to(at);
+        }
     }
 
     /// The worktrees a yes removes, in the order of the screen.
@@ -379,144 +432,213 @@ pub(super) fn ask(
     app.read_to_the_end(whole);
 }
 
-/// The title: what is going on, else what can be done.
+/// The first line: what is going on, else what can be done.
 fn title(app: &App) -> String {
     let list = &app.act.worktrees;
     let left = list.rows.iter().filter(|row| row.unread).count();
     if let Some(tidying) = &app.act.tidying {
         let at = tidying.of - tidying.left.len();
-        return format!("WORKTREES · removing {at} of {}", tidying.of);
+        return format!("removing {at} of {}", tidying.of);
     }
     if let Some(words) = app.cleaning_words() {
-        return format!("WORKTREES · {words}");
+        return words;
+    }
+    if let Some(busy) = app.act.busy {
+        return busy.to_owned();
+    }
+    if list.rows.is_empty() {
+        return String::new();
     }
     if left > 0 {
-        return format!("WORKTREES · {left} of {} still being read", list.rows.len());
+        return format!("{left} of {} still being read", list.rows.len());
     }
+    let shown: usize = app
+        .tree_groups()
+        .iter()
+        .map(|(_, rows, _)| rows.len())
+        .sum();
+    let all = list.rows.len();
+    let many = if shown == all {
+        format!("{all} worktree{}", if all == 1 { "" } else { "s" })
+    } else {
+        format!("{shown} of {all} worktrees")
+    };
     match app.can_go().len() {
-        0 => "WORKTREES".to_owned(),
-        n => format!("WORKTREES · {n} can go"),
+        0 => many,
+        n => format!("{many} · {n} can go"),
     }
 }
 
-/// The view.
-pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
-    // What is said of a row that is still read is not all, or is old.
+/// The list, in the room of its window.
+pub(super) fn view(app: &mut App, buffer: &mut Buffer, room: Rect) {
+    let said = title(app) + &super::builds::free(app);
+    let said = said.trim_start_matches(" · ").to_owned();
+    let none = if app.act.worktrees_read {
+        let error = app.act.worktrees.errors.first();
+        error.map_or("No repository is known yet.", String::as_str)
+    } else {
+        "reading the worktrees…"
+    };
+    let none = none.to_owned();
+    let rows = rows(app, room.width);
+    let foot = foot(app);
+    lists::draw(app, buffer, room, &said, &none, &rows, &foot);
+}
+
+/// The groups, their repositories and their worktrees.
+fn rows(app: &App, width: u16) -> Vec<Row> {
     let list = &app.act.worktrees;
-    let title = title(app) + &super::builds::free(app);
-    let inside = boxed(buffer, area, &title, super::draw::frame_of(app));
-    if inside.height < 5 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    if list.rows.is_empty() {
-        let said = if app.act.worktrees_read {
-            let error = list.errors.first();
-            error.map_or("No repository is known yet.", String::as_str)
-        } else {
-            "reading the worktrees…"
-        };
-        let (x, y) = (inside.x + 2, inside.y + 1);
-        put(buffer, x, y, width, said, fg(theme::DIM));
-        return;
-    }
-    let stops = app.tree_stops();
-    let on = stops.get(app.act.cursor);
-    let mut lines: Vec<(Line, bool)> = Vec::new();
+    let mut lines: Vec<Row> = Vec::new();
+    // The rows of the cursor, in the order of `tree_stops`.
+    let mut stop = 0..;
     for (group, rows, folded) in app.tree_groups() {
-        let rows_of = || rows.iter().map(|at| &list.rows[*at]);
-        let mut head = format!(
-            "{} {}",
-            if folded { "▹" } else { "▾" },
-            honest(group.title())
-        );
+        let mut head = honest(app.group_title(&group));
         if folded {
             let _ = write!(head, " · {}", rows.len());
-            let going = rows_of().filter(|row| proof_of(row).is_some()).count();
+            let going = rows
+                .iter()
+                .filter(|at| proof_of(&list.rows[**at]).is_some());
+            let going = going.count();
             if going > 0 {
                 let _ = write!(head, " · {going} can go");
             }
-        }
-        let selected = on == Some(&Stop::Fold(group.clone()));
-        let color = if selected {
-            theme::LAVENDER
-        } else {
-            theme::MAUVE
-        };
-        lines.push(((head, bold(color)), selected));
-        if folded {
+            let line = (format!("▹ {head}"), bold(theme::MAUVE));
+            lines.push((line, stop.next()));
             continue;
         }
+        lines.push(((format!("▾ {head}"), bold(theme::MAUVE)), None));
         let mut repo = None;
         for at in rows {
             let row = &list.rows[at];
             if repo != Some(&row.repo) {
                 repo = Some(&row.repo);
                 let name = format!("  {}", honest(&row.repo_name));
-                lines.push(((name, fg(theme::BLUE)), false));
+                lines.push(((name, fg(theme::BLUE)), None));
             }
-            let selected = on == Some(&Stop::Row(at));
-            lines.push((line(app, row, selected), selected));
+            lines.push((line(app, row, width), stop.next()));
         }
     }
-    let visible = usize::from(inside.height - 3);
-    let cursor = lines.iter().position(|line| line.1).unwrap_or(0);
-    let skip = (cursor + 1).saturating_sub(visible);
-    for (y, ((line, style), _)) in lines.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(y).unwrap_or(0);
-        put(buffer, inside.x + 1, y, width + 1, line, *style);
-    }
-    if let Some(row) = app.worktree() {
-        let (x, y) = (inside.x + 2, inside.bottom() - 2);
-        let mut said = row.path.display().to_string();
-        if let Some(weight) = app.weight(&row.path) {
-            said = format!("{} · {said}", super::builds::weight_of(weight));
-        }
-        put(buffer, x, y, width, &said, fg(theme::DIM));
-    }
-    let keys = keys(app, on, width);
-    let (x, y) = (inside.x + 2, inside.bottom() - 1);
-    let said = app.act.busy.unwrap_or(&keys);
-    put(buffer, x, y, width, said, fg(theme::LAVENDER));
+    lines
 }
 
-/// The keys of the line the cursor is on.
-fn keys(app: &App, on: Option<&Stop>, width: u16) -> String {
-    let all = match app.can_go().len() {
-        1 => "C remove the one that can go".to_owned(),
-        n => format!("C remove the {n} that can go"),
+/// What the line under the list says of the one the cursor is on.
+fn foot(app: &App) -> Vec<Line> {
+    let list = &app.act.worktrees;
+    let Some(row) = app.worktree() else {
+        let Some((group, None)) = app.tree_place() else {
+            return Vec::new();
+        };
+        let mut groups = app.tree_groups().into_iter();
+        let rows = groups.find(|(known, ..)| *known == group);
+        let rows = rows.map(|(_, rows, _)| rows).unwrap_or_default();
+        let names = rows.iter().map(|at| name_of(&list.rows[*at]));
+        let names = names.collect::<Vec<_>>().join(", ");
+        return vec![(honest(&names), fg(theme::DIM))];
     };
-    let heavy = format!("F free room in {}", app.heavy(None).len());
-    if !app.on_a_list() {
-        "tab goes to this list".to_owned()
-    } else if matches!(on, Some(Stop::Fold(_))) {
-        let mut keys = "→ unfold".to_owned();
-        if app.can_press(Do::RowsRemove).is_ok() {
-            let _ = write!(keys, "   {all}");
+    let path = honest(&row.path.display().to_string());
+    let mut foot = vec![(path, fg(theme::TEXT))];
+    let more = more_of(app, row).join(" · ");
+    if !more.is_empty() {
+        foot.push((more, fg(theme::DIM)));
+    }
+    let (said, color) = said(app, row);
+    foot.push((honest(&said), fg(color)));
+    foot
+}
+
+/// What the line of a worktree has no room for.
+fn more_of(app: &App, row: &WorktreeRow) -> Vec<String> {
+    let mut more = Vec::new();
+    if let Some(base) = row.base.as_deref().filter(|_| !row.main) {
+        let base = super::draw::shown_base(Some(base), row.base_source.as_deref());
+        more.push(format!("against {}", honest(&base)));
+    }
+    if !row.agents.is_empty() {
+        more.push(format!("in it: {}", honest(&row.agents.join(", "))));
+    }
+    if let Some(weight) = app.weight(&row.path) {
+        more.push(super::builds::weight_of(weight));
+    }
+    more
+}
+
+/// One worktree in full, with the keys that act on it.
+pub(super) fn entry(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let Some(row) = app.worktree() else {
+        return;
+    };
+    let width = text_width(area);
+    let mut lines: Vec<Line> = Vec::new();
+    let path = honest(&row.path.display().to_string());
+    wrapped(&mut lines, &path, width, fg(theme::TEXT));
+    let mission = row.mission.as_deref();
+    let mission = mission.map(|name| format!("mission {}", app.mission_called(name)));
+    let state = state(row);
+    let state = Some(state.trim().to_owned()).filter(|state| !state.is_empty());
+    let facts = mission.into_iter().chain(state).chain(more_of(app, row));
+    for fact in facts {
+        wrapped(&mut lines, &honest(&fact), width, fg(theme::DIM));
+    }
+    let builds = app.weight(&row.path).map(|weight| weight.builds.clone());
+    for build in builds.unwrap_or_default() {
+        let size = super::builds::at_most(build.bytes, build.capped);
+        let line = format!("  {} · {size}", honest(&build.folder));
+        wrapped(&mut lines, &line, width, fg(theme::PEACH));
+    }
+    blank(&mut lines);
+    let (said, color) = said(app, row);
+    wrapped(&mut lines, &honest(&said), width, fg(color));
+    if let Some(why) = &row.unproven {
+        wrapped(&mut lines, &honest(why), width, fg(theme::DIM));
+    }
+    let title = format!("{} {}", honest(&row.repo_name), honest(&name_of(row)));
+    let wide = u16::try_from(width).unwrap_or(u16::MAX);
+    let keys = app.key_line(ONE, "   ", wide);
+    let footer = [keys.as_str(), "↑↓ scroll   esc back to the list"];
+    let footer = &footer[usize::from(keys.is_empty())..];
+    let from = usize::from(app.act.scroll);
+    let (_, from) = framed(buffer, area, &title, &lines, footer, from);
+    app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
+}
+
+/// The keys of one worktree.
+const ONE: &[(&str, Do)] = &[
+    ("d diff", Do::RowDiff),
+    ("e editor", Do::RowEdit),
+    ("c remove", Do::RowRemove),
+    ("s set aside", Do::RowAside),
+    ("z free room", Do::RowClean),
+    ("p prepare", Do::RowPrepare),
+];
+
+impl App {
+    /// The keys of the line the cursor is on, for the bottom border.
+    pub(super) fn tree_keys(&self) -> String {
+        if matches!(self.act.mode, Mode::Find { .. }) {
+            return self.list_keys("");
         }
-        if app.can_press(Do::RowsClean).is_ok() {
-            let _ = write!(keys, "   {heavy}");
+        let on = self.tree_stops().get(self.tree_at()).cloned();
+        let first = match on {
+            Some(Stop::Row(_)) => "↵ all of it",
+            Some(Stop::Fold(_)) => "↵ unfold",
+            None => return self.list_keys(""),
+        };
+        let all = match self.can_go().len() {
+            1 => "C remove the one that can go".to_owned(),
+            n => format!("C remove the {n} that can go"),
+        };
+        let heavy = format!("Z free room in {}", self.heavy(None).len());
+        let mut keys = vec![first];
+        if matches!(on, Some(Stop::Row(_))) {
+            keys.extend(self.offered(ONE));
         }
-        keys
-    } else {
-        app.key_line(
-            &[
-                ("d diff", Do::RowDiff),
-                ("e editor", Do::RowEdit),
-                ("c remove", Do::RowRemove),
-                ("s set aside", Do::RowAside),
-                ("p prepare", Do::RowPrepare),
-                (&all, Do::RowsRemove),
-                ("f free room", Do::RowClean),
-                (&heavy, Do::RowsClean),
-            ],
-            "   ",
-            width,
-        )
+        keys.extend(self.offered(&[(&all, Do::RowsRemove), (&heavy, Do::RowsClean)]));
+        self.list_keys(&keys.join("   "))
     }
 }
 
-fn line(app: &App, row: &WorktreeRow, selected: bool) -> Line {
+/// What git says of a worktree, in a few words.
+fn state(row: &WorktreeRow) -> String {
     let mut state = String::new();
     if row.ahead > 0 {
         let _ = write!(state, "↑{} ", row.ahead);
@@ -531,31 +653,33 @@ fn line(app: &App, row: &WorktreeRow, selected: bool) -> Line {
         let base = super::draw::shown_base(row.base.as_deref(), row.base_source.as_deref());
         let _ = write!(state, "into {base} ");
     }
-    let removing = app.act.removing.as_ref() == Some(&row.path);
-    let (said, color) = match (&row.kept_because, proof_of(row)) {
-        _ if removing => ("working…".to_owned(), theme::YELLOW),
-        (None, Some(proof)) if row.unread => (format!("reading… can go: {proof}"), theme::DIM),
-        (None, Some(proof)) => (format!("can go: {proof}"), theme::GREEN),
-        (Some(_), Some(proof)) => (format!("can go if you say so: {proof}"), theme::GREEN),
-        (Some(why), None) => (why.clone(), theme::DIM),
-        (None, None) => (String::new(), theme::DIM),
+    state
+}
+
+/// What is said of it, and its color.
+fn said(app: &App, row: &WorktreeRow) -> (String, theme::Role) {
+    if app.act.removing.as_ref() == Some(&row.path) {
+        return ("working…".to_owned(), theme::YELLOW);
+    }
+    // What is said of a row that is still read is not all, or is old.
+    let color = match proof_of(row) {
+        Some(_) if row.unread && row.kept_because.is_none() => theme::DIM,
+        Some(_) => theme::GREEN,
+        None => theme::DIM,
     };
-    let style = if selected {
-        bold(theme::LAVENDER)
-    } else {
-        fg(color)
-    };
-    let branch = row.branch.as_deref().unwrap_or("(detached)");
-    let mark = if selected { "▸" } else { " " };
+    (verdict(row), color)
+}
+
+fn line(app: &App, row: &WorktreeRow, width: u16) -> Line {
+    let (said, color) = said(app, row);
+    let branch = honest(row.branch.as_deref().unwrap_or("(detached)"));
+    let branch = column(&branch, if width >= 90 { 36 } else { 24 });
     // A column of its own once something was weighed.
     let weight = app.weight(&row.path);
     let weight = match weight.map(|weight| super::builds::short(weight.bytes)) {
         _ if app.act.disk.trees.is_empty() => String::new(),
         said => format!("{:>4} ", said.unwrap_or_default()),
     };
-    let line = format!(
-        "{mark} {branch:<24.24} {weight}{state:<12} {}",
-        honest(&said)
-    );
-    (line, style)
+    let line = format!("  {branch} {weight}{:<12} {}", state(row), honest(&said));
+    (line, fg(color))
 }

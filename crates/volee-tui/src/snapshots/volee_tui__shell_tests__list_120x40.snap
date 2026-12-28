@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/shell_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                     ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃      NAME                     STATE        SINCE   REPOSITORY      CTX   CHANGES         ┃
+│   ◆ lead-shop          ◉ │┃                                                                                          ┃
+│                          │┃  ▾ ON THEIR OWN                                                                          ┃
+│ ▾ MISSIONS ───────────── │┃      ◉ try-ratatui            permission   52 min  sandbox         ?                     ┃
+│   ◆ auth-refactor      ● │┃      ● nightly-deps           working      1 h     shop            38%                   ┃
+│   ◆ checkout           ◉ │┃  ▾ ◆ lead-shop                2 wait       41 min  shop            38%                   ┃
+│                          │┃    ▾ ◆ checkout               2 wait       12 min  shop            38%                   ┃
+│ ▾ ON THEIR OWN ───────── │┃▸       ◉ api-orders           permission   12 min  shop-api        38%   +212 −18 ↑3     ┃
+│   ● nightly-deps       ● │┃        ◉ web-checkout         permission   3 min   shop-web        22%   +96 −4 ↑1       ┃
+│   ◉ try-ratatui        ◉ │┃        ✓ docs-api             finished     26 min  shop-docs       38%   +40 −0 ↑1       ┃
+│                          │┃      ◆ auth-refactor          working      7 min   shop-api        38%                   ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+│                          │┃                                                                                          ┃
+╰─ ? keys ─────────────────╯┃                                                                                          ┃
+╭─ api-orders ─────────────╮┃                                                                                          ┃
+│ ◉ permission · 12 min    │┃                                                                                          ┃
+│ Bash  pytest             │┃                                                                                          ┃
+│ tests/orders -q          │┃                                                                                          ┃
+│ Run the order tests      │┃                                                                                          ┃
+│ repo     shop-api        │┃                                                                                          ┃
+│ branch   feat/orders     │┃                                                                                          ┃
+│ changes  +212 −18 ↑3     │┃                                                                                          ┃
+│ mission  checkout        │┃                                                                                          ┃
+│ role     worker          │┃                                                                                          ┃
+│ model    Opus 5.5        │┃                                                                                          ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  v tree  / filter  │ M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

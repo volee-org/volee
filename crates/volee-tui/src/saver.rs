@@ -35,7 +35,7 @@ pub(crate) struct Waits {
 }
 
 impl Waits {
-    fn after(self) -> After {
+    pub(crate) fn after(self) -> After {
         self.config.or(self.chosen).unwrap_or_default()
     }
 
@@ -116,9 +116,7 @@ impl App {
     fn seen_now(&self) -> Screen {
         if self.live.is_some() || self.popup.is_some() {
             Screen::Agent
-        } else if self.asks.is_some()
-            || matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
-        {
+        } else if self.asks.is_some() || matches!(self.act.mode, Mode::Words(_)) {
             Screen::Question
         } else if self.writes() || self.filtering {
             Screen::Text
@@ -243,6 +241,7 @@ impl App {
                 }
                 let after = After::CHOICES[window.at];
                 self.saver.waits.chosen = Some(after);
+                self.setting_kept("birds_after", after.written());
                 return Some(Effect::KeepWait(after));
             }
             _ => return None,
@@ -418,7 +417,7 @@ mod tests {
         does(&mut app, &key(KeyCode::Char('n')));
         app.idles();
         let shown = screen(&mut app, 100, 30);
-        assert!(shown.contains("y allow"), "{shown}");
+        assert!(shown.contains("1 Allow"), "{shown}");
         // Nothing comes over it, and the birds go with it.
         app.now += 10 * FIVE;
         app.idles();

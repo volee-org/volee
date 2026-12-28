@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: text
+---
+ VOLEE   no session open
+
+    ╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════════════════ esc close ═╗
+    ║                                                                                          ║
+    ║    Nothing was done yet.                                                                 ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ╚══════════════════════════════════════════════════════════════════════════════════════════╝
+
+ JOURNAL   esc back to the tree  │ M Messages  W Worktrees  │ ? keys

@@ -7,7 +7,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 
-use super::{Early, LiveView, Moved, NOT_SENT, Said, Sight, ViewMode};
+use super::{Early, LiveView, Moved, NOT_SENT, Phase, Progress, Said, Sight, Snapshot, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
 use crate::drawer::Shape;
@@ -648,6 +648,23 @@ fn the_top_line_says_what_each_of_its_names_is() {
     insta::assert_snapshot!("top_lines", all.join("\n"));
 }
 
+#[test]
+fn a_conversation_says_the_name_its_mission_was_given_since() {
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    let mut machine = crate::fixture::missions();
+    for card in &mut machine.missions {
+        card.shown = (card.name == "checkout-slow").then(|| "faster-checkout".to_owned());
+    }
+    app.take(machine);
+    app.live = Some(LiveView::own("checkout-slow", "checkout-slow"));
+    app.live_said(Said::Own);
+    app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 22)))));
+    let shown = screen(&mut app, 190, 24);
+    let top = shown.lines().next().unwrap();
+    assert!(top.contains("faster-checkout"), "{top}");
+}
+
 fn mode(app: &App) -> Option<ViewMode> {
     app.live.as_ref().map(|view| view.mode)
 }
@@ -689,7 +706,6 @@ fn a_conversation_opens_in_normal_and_no_key_goes_to_the_agent() {
     for code in [
         KeyCode::Char('x'),
         KeyCode::Char('1'),
-        KeyCode::Char(','),
         KeyCode::Enter,
         KeyCode::Tab,
         KeyCode::Backspace,
@@ -1670,7 +1686,7 @@ fn what_is_typed_before_the_agent_is_reached_waits_for_it_or_is_said_lost() {
 #[test]
 fn the_filter_of_the_list_hides_nobody_from_the_conversations() {
     let mut app = app();
-    app.filter = "api-orders".to_owned();
+    app.filter = "api-orders".into();
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     pause(&mut app);
     let opened = press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE);
@@ -1857,4 +1873,192 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
     let (mut app, mut early) = typed();
     app.live_said(shown(false));
     assert_eq!(early.ready(app.live.as_ref()).len(), 1);
+}
+
+/// `,` in NORMAL: the settings of the agent in front, whoever is selected under it.
+#[test]
+fn the_settings_of_an_agent_open_over_its_conversation() {
+    use crate::act::Call;
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let mut app = reading(width, height);
+        app.selected = Some("lead-shop".to_owned());
+        pause(&mut app);
+        let opened = press(&mut app, KeyCode::Char(','), KeyModifiers::NONE);
+        let read = Effect::Call(Call::Tuning("api-orders".to_owned()));
+        assert_eq!(opened, Some(read.clone()));
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("settings of api-orders"), "{shown}");
+        // What follows at once was written for something else.
+        assert_eq!(burst(&mut app, "quit", 20), "");
+        pause(&mut app);
+        assert!(matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+        // Its own keys, none of the conversation.
+        app.tuning_read("api-orders", Err("busy".to_owned()));
+        let again = press(&mut app, KeyCode::Char('r'), KeyModifiers::NONE);
+        assert_eq!(again, Some(read));
+        // `q` closes it, and leaves neither the conversation nor volee.
+        pause(&mut app);
+        assert_eq!(
+            press(&mut app, KeyCode::Char('q'), KeyModifiers::NONE),
+            None
+        );
+        assert!(app.overlay.is_none());
+        assert_eq!(mode(&app), Some(ViewMode::Normal));
+    }
+    // In INSERT it is a letter of the text.
+    let mut app = viewing(80, 24);
+    assert_eq!(burst(&mut app, ",", 1_000), ",");
+    assert!(app.overlay.is_none());
+}
+
+/// The next snapshot, with `api-orders` in `session` at that point of a change.
+fn changing(app: &App, session: &str, progress: Progress) -> Snapshot {
+    use volee_proto::tune::{Change, Wanted};
+    let mut next = app.snapshot.clone();
+    let mut agents = next.agents.iter_mut();
+    let agent = agents
+        .find(|a| a.launch.as_deref() == Some("l-api"))
+        .unwrap();
+    session.clone_into(&mut agent.session_id);
+    agent.change = Some(Change {
+        wanted: Wanted::default(),
+        by: None,
+        asked_at: 1,
+        since: 1,
+        progress,
+        doubt: None,
+        gone: false,
+    });
+    next
+}
+fn back(session: &str) -> Progress {
+    Progress::Back {
+        session_id: session.to_owned(),
+        model_to_confirm: false,
+    }
+}
+
+fn failed(restored: bool) -> Progress {
+    Progress::Failed {
+        why: "refused".to_owned(),
+        restored,
+    }
+}
+
+fn launched(mut app: App) -> App {
+    let mut next = app.snapshot.clone();
+    let mut agents = next.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == "api-orders").unwrap();
+    agent.launch = Some("l-api".to_owned());
+    app.by_itself(|app| app.take(next));
+    app
+}
+
+/// Its agent stopped for the change, its screen closed with it or not yet.
+fn stopped(mut app: App, ended: bool) -> App {
+    let next = changing(&app, "api-orders", Progress::Stopped);
+    assert_eq!(app.by_itself(|app| app.take(next)), None);
+    if ended {
+        app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+    }
+    app
+}
+
+/// ADR 0067: volee stops the agent in front and starts it again, in a copy or under
+/// the same id.
+#[test]
+fn a_conversation_opens_again_when_its_agent_is_back_from_a_change() {
+    for ended in [false, true] {
+        for (to, over) in [
+            ("api-orders", back("api-orders")),
+            ("api-orders-2", back("api-orders-2")),
+            ("api-orders", failed(true)),
+        ] {
+            let mut app = stopped(launched(reading(80, 24)), ended);
+            let next = changing(&app, to, over.clone());
+            let opened = app.by_itself(|app| app.take(next));
+            assert_eq!(opened, Some(Effect::View(to.to_owned())), "{over:?}");
+            assert_eq!(app.then, None);
+            let view = app.live.as_ref().unwrap();
+            assert!(view.phase == Phase::Opening && view.session == to);
+            assert_eq!(mode(&app), Some(ViewMode::Normal));
+            assert_eq!(app.selected.as_deref(), Some(to));
+            assert_eq!(app.note, None, "it went to no other terminal");
+            // Once: the next snapshot says the same.
+            let next = app.snapshot.clone();
+            assert_eq!(app.by_itself(|app| app.take(next)), None);
+
+            // With the window of its settings over it, that is read again as well.
+            let mut app = launched(reading(80, 24));
+            pause(&mut app);
+            press(&mut app, KeyCode::Char(','), KeyModifiers::NONE);
+            let mut app = stopped(app, ended);
+            app.then = None;
+            let next = changing(&app, to, over);
+            let opened = app.by_itself(|app| app.take(next));
+            assert_eq!(opened, Some(Effect::View(to.to_owned())));
+            assert!(matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+            if to != "api-orders" {
+                let read = crate::act::Call::Tuning(to.to_owned());
+                assert_eq!(app.then, Some(Effect::Call(read)));
+            }
+
+            // Written in, it stays, and says the way to the agent.
+            let mut app = stopped(launched(viewing(80, 24)), ended);
+            assert_eq!(burst(&mut app, "so ", 100), if ended { "" } else { "so " });
+            let next = changing(&app, to, back(to));
+            assert_eq!(app.by_itself(|app| app.take(next)), None);
+            if !ended {
+                app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+            }
+            let shown = screen(&mut app, 100, 30);
+            assert!(
+                shown.contains("esc closes, then ↵ opens it again"),
+                "{shown}"
+            );
+            press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+            pause(&mut app);
+            assert_eq!(
+                press(&mut app, KeyCode::Enter, KeyModifiers::NONE),
+                Some(Effect::View(to.to_owned()))
+            );
+        }
+    }
+}
+
+/// The session a copy was made of stays listed, stopped.
+#[test]
+fn the_session_the_agent_left_hides_its_copy_in_no_order() {
+    for old_first in [true, false] {
+        for change_stays in [true, false] {
+            let mut app = stopped(launched(reading(80, 24)), true);
+            let mut agents = app.snapshot.agents.iter();
+            let old = agents.find(|a| a.session_id == "api-orders").unwrap();
+            let mut old = old.clone();
+            old.alive = false;
+            if !change_stays {
+                old.change = None;
+            }
+            let mut next = changing(&app, "api-orders-2", back("api-orders-2"));
+            let at = if old_first { 0 } else { next.agents.len() };
+            next.agents.insert(at, old);
+            let opened = app.by_itself(|app| app.take(next));
+            let copy = Some(Effect::View("api-orders-2".to_owned()));
+            assert_eq!(opened, copy, "{old_first} {change_stays}");
+            assert_eq!(app.selected.as_deref(), Some("api-orders-2"));
+        }
+    }
+}
+
+#[test]
+fn no_conversation_opens_for_an_agent_that_did_not_come_back_or_was_left() {
+    // One that does not run, or closed by the person: nothing opens.
+    let mut app = stopped(launched(reading(80, 24)), true);
+    let next = changing(&app, "api-orders", failed(false));
+    assert_eq!(app.by_itself(|app| app.take(next)), None);
+    let mut app = stopped(launched(reading(80, 24)), true);
+    app.live = None;
+    let next = changing(&app, "api-orders", back("api-orders"));
+    assert_eq!(app.by_itself(|app| app.take(next)), None);
+    assert!(app.live.is_none());
 }

@@ -2,10 +2,8 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 1  ·  workers 3  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 1 waits for you  cart-tests
+┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  repo…  / ━━━━━━┓
 ┃  cart                                                  asked by lead, 07:10  ┃
 ┃  Make the cart of 0.27.0 fast on a slow network. At most three workers.      ┃
 ┃  mission/cart  Not published yet.                           shop-api → main  ┃
@@ -15,7 +13,7 @@ expression: "screen(&mut app, size)"
 ┃         One query instead of 41.                                             ┃
 ┃         ◇ Explore: reads the page of the orders                     ● 2 min  ┃
 ┃    ○ 2  Do the same for the page of the orders         asked by lead, 07:40  ┃
-┃  ↵ view the agent   o whole result   n new action   esc back                 ┃
+┃  ↵ view the agent   o whole result   a add an action   esc back              ┃
 ┃                                 ▸◆ cart  ◉                                   ┃
 ┃ ┌────────────────────────────────────┴─┐                                     ┃
 ┃ │ ╭─ cart-api ─────────────────────────────────────────────────────────────╮ ┃
@@ -24,5 +22,7 @@ expression: "screen(&mut app, size)"
 ┃ │ │ Last said: The cart reads its products in one query, which takes 12 ms │ ┃
 ┃ │ │ instead of 480 on the largest cart we have. The page of the orders     │ ┃
 ┃ │ │ still reads them one by one.                                           │ ┃
+┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.              │ ┃
+┃ │ │ ◇ subagent: reads the page of the orders                         2 min │ ┃
 ┗━ o detail · ↵ open · esc back · 0 auto ━━ ▾ 3 more · 1 waits ━━━━━━━━━━━━━━━━┛
-  TREE   cart          . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit
+ TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

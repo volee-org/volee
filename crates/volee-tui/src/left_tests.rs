@@ -128,8 +128,19 @@ fn the_tree_shows_all_that_one_mission_left() {
     app.selected = Some(LEFT.to_owned());
     app.put_shape(Shape::Tree);
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("TREE · left by checkout"), "{shown}");
+    assert!(shown.contains("left by  the mission checkout"), "{shown}");
     assert_eq!(crate::tree::roots(&app).len(), 2);
+    // By the name it was given since, in the Tree and where the closed ones are.
+    for card in &mut app.snapshot.missions {
+        if card.name == "checkout" {
+            card.shown = Some("faster-cart".to_owned());
+        }
+    }
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("left by  the mission faster-c"), "{shown}");
+    app.selected = Some(CLOSED.to_owned());
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains(" faster-cart "), "{shown}");
 }
 
 #[test]
@@ -217,7 +228,7 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     app.selected = Some("boss".to_owned());
     assert!(app.closable().is_err());
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("▸ mission · checkout · finished"), "{shown}");
+    assert!(shown.contains("role     mission"), "{shown}");
     for branch in ["feat/checkout", "mission/other"] {
         let app = with(|s| coordinator(s, branch));
         assert!(
@@ -259,8 +270,8 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
     app.take(two);
     app.put_shape(Shape::Tree);
     let shown = screen(&mut app, 190, 50);
-    let title = "TREE · left by lead-developer (gone)";
-    assert!(shown.contains(title), "{shown}");
+    let left = "left by  the former lead";
+    assert!(shown.contains(left), "{shown}");
     // Alone, without any closed mission.
     app.take({
         let mut snapshot = closed();
@@ -330,6 +341,9 @@ fn work_to_read_still_waits_for_the_person() {
     let (_, finished) = app.column();
     assert!(finished.iter().any(|a| a.session_id == LEFT));
     assert!(!own(&app));
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("1 to read"), "{shown}");
+    press(&mut app, &[KeyCode::Char('M')]);
     assert!(screen(&mut app, 190, 50).contains(LEFT));
 }
 

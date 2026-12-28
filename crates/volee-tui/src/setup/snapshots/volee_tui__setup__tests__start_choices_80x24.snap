@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  setup · nothing has been written
-────────────────────────────────────────────────────────────────────────────────
   ┏━ your choices · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                          ┃
   ┃  ▸ [x] connect volee to Claude Code                                      ┃
@@ -13,7 +12,7 @@ expression: shown
   ┃    [ ] review every finished work with Claude (haiku, uses your quota)   ┃
   ┃          off: you ask for a review on a finished work when you want one  ┃
   ┃                                                                          ┃
-  ┃  ~/.config/volee/config.lua  new file, only your choices                 ┃
+  ┃  ~/.config/volee/config.lua  new file, for you to fill                   ┃
   ┃  Nothing else is touched. Your projects, branches and code stay as they  ┃
   ┃  are.                                                                    ┃
   ┃                                                                          ┃
@@ -23,6 +22,7 @@ expression: shown
   ┃                                                                          ┃
   ┃                                                                          ┃
   ┃                                                                          ┃
+  ┃                                                                          ┃
   ┃  space take/leave   o the files   ↵ write ticked   ← back   esc none     ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   3 of 4 · 2 changes to write              ↵ write   esc write nothing
+ SETUP   3 of 4 · 3 changes to write               ↵ write   esc write nothing

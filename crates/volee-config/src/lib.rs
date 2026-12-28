@@ -14,8 +14,11 @@ use std::path::{Path, PathBuf};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
+pub mod chosen;
 pub mod hook_port;
+pub mod locate;
 mod repos;
+pub mod settings;
 
 pub use repos::{
     Added, REPOS_FILE, read_added, repo_name, repos_file, starting_config, with_tilde, write_added,
@@ -107,6 +110,10 @@ pub struct Config {
     /// home directory, to see one written since.
     #[serde(skip)]
     pub absent: Option<(PathBuf, PathBuf)>,
+    /// The settings of [`settings::ROWS`] that the file says, as it says them:
+    /// what tells a value the person wrote from a default.
+    #[serde(skip)]
+    pub written: settings::Written,
     /// Accepted and ignored: a `config.lua` with a `messages` table loads.
     pub messages: Ignored,
     /// Accepted and ignored: a `config.lua` with a `git` table loads.
@@ -844,12 +851,6 @@ impl Config {
             .flatten()
     }
 
-    /// `review.auto` as it is now.
-    pub fn auto_review_now(&self) -> bool {
-        self.written_since()
-            .map_or(self.review.auto, |written| written.review.auto)
-    }
-
     /// Runs configuration text. `path` only names the file in errors.
     pub fn parse(text: &str, path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let source = volee_rules::Source::new(path.display().to_string(), text);
@@ -859,6 +860,13 @@ impl Config {
                 message: error.to_string(),
             })?;
         config.resolve(path, home)?;
+        // It just loaded: what it returned is a table, and stays one.
+        config.written = volee_rules::load_data(&source, volee_rules::Limits::default())
+            .map(|table: serde_json::Value| settings::Written::of(&table))
+            .map_err(|error| ConfigError::Parse {
+                path: path.to_owned(),
+                message: error.to_string(),
+            })?;
         Ok(config)
     }
 
@@ -1504,7 +1512,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(CONFIG_FILE);
         let config = Config::load(&file, Path::new("/home/ada")).unwrap();
-        assert!(config.auto_review_now(), "the default");
         assert!(config.current_repos().is_empty());
         let repos = [("api".to_owned(), PathBuf::from("/home/ada/api"))];
         std::fs::write(
@@ -1512,12 +1519,9 @@ mod tests {
             starting_config(&repos, Path::new("/home/ada"), false, "volee"),
         )
         .unwrap();
-        // The person said no review: the daemon must not start one.
-        assert!(!config.auto_review_now());
         assert_eq!(config.current_repos()["api"].path, repos[0].1);
         // A file that does not load changes nothing.
         std::fs::write(&file, "return {").unwrap();
-        assert!(config.auto_review_now());
         assert!(config.current_repos().is_empty());
     }
 

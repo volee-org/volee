@@ -18,6 +18,15 @@ impl App {
         self.note_until = self.now + HEARD_MS;
     }
 
+    /// The same where a conversation is open: no window covers the agent.
+    pub(crate) fn tell(&mut self, words: String) {
+        if self.live.is_some() {
+            self.mention(words);
+        } else {
+            self.say(words);
+        }
+    }
+
     /// Whether the person is typing, choosing or reading something that a
     /// window, or a view opened by itself, would take from them.
     pub(crate) fn hands_full(&self) -> bool {
@@ -26,7 +35,6 @@ impl App {
             || self.live.is_some()
             || self.popup.is_some()
             || self.filtering
-            || self.act.form.as_ref().is_some_and(|f| f.typing.is_some())
             || !matches!(
                 self.act.mode,
                 Mode::None | Mode::Work(_) | Mode::Projects | Mode::Next(_)
@@ -233,10 +241,14 @@ mod tests {
     fn a_line_being_typed_survives_too() {
         // A fix request, a reason, a filter, and the answer to a question.
         let mut reason = app();
-        keys(&mut reason, "rbecause");
+        keys(&mut reason, "o");
+        reason.now += crate::messages::READ_MS;
+        screen(&mut reason, 100, 30);
+        keys(&mut reason, "ibecause");
         reason.hear(report());
         assert!(reason.overlay.is_none());
-        assert!(matches!(&reason.act.mode, Mode::Reason { text, .. } if text == "because"));
+        assert!(matches!(&reason.act.mode, Mode::Words(id) if id == "d1"));
+        assert_eq!(reason.inbox_item().unwrap().words, "because");
         assert_eq!(reason.launched_here(attach()), None);
 
         let mut filter = app();
@@ -244,7 +256,7 @@ mod tests {
         filter.hear(report());
         assert!(filter.overlay.is_none() && filter.filtering);
         keys(&mut filter, "-o");
-        assert_eq!(filter.filter, "api-o");
+        assert_eq!(filter.filter, "api-o".into());
     }
 
     #[test]
