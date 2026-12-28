@@ -203,6 +203,9 @@ fn row(action: &Action, agents: &[UiAgent]) -> [String; 4] {
         }
         None if action.release => String::new(),
         None => match &action.missed {
+            Some(why) if action.agent.is_none() => {
+                format!("{verb} by {by}. Nobody has it: {why}")
+            }
             Some(why) => format!("{verb} by {by}. Its agent did not get it: {why}"),
             None => format!("{verb} by {by}"),
         },
@@ -239,6 +242,15 @@ pub(super) async fn said(answer: Answer) -> Result<()> {
     }
 }
 
+/// How an action whose new agent did not start is given again.
+fn waits(program: &str, mission: &str, action: u32) -> String {
+    let start = format!("{program} mission start {mission} {action}");
+    format!(
+        "Action {action} of {mission} waits: `{start} --now` launches a new agent for it, and \
+         `{start}` gives it to one that is free, if there is one"
+    )
+}
+
 async fn launched(agent: NewAgent) -> Result<()> {
     let action = agent.record.action.unwrap_or_default();
     let mission = agent.record.mission.clone().unwrap_or_default();
@@ -256,11 +268,9 @@ async fn launched(agent: NewAgent) -> Result<()> {
     if !done.ok {
         // What was asked is not lost with the launch.
         bail!(
-            "{}\nAction {action} of {} waits: `{} mission start {} {action}` tries again",
+            "{}\n{}",
             printable(&text),
-            printable(&mission),
-            super::name(),
-            printable(&mission),
+            printable(&waits(super::name(), &mission, action)),
         );
     }
     println!("{}", printable(&text));
@@ -340,6 +350,25 @@ mod tests {
         let missed = row(&missed, &[]);
         assert_eq!(missed[1], "not received");
         assert!(missed[3].ends_with("did not get it: its session ended"));
+        let lost = Action {
+            missed: Some("the new agent asked for never came".to_owned()),
+            started_by: Some(volee_proto::work::Asker::person()),
+            ..Action::default()
+        };
+        let lost = row(&lost, &[]);
+        assert_eq!(lost[1], "not received");
+        assert!(lost[3].ends_with("Nobody has it: the new agent asked for never came"));
+    }
+
+    #[test]
+    fn a_launch_that_failed_says_the_two_ways_to_give_its_action_again() {
+        let said = waits("volee", "cart", 2);
+        for command in [
+            "`volee mission start cart 2 --now`",
+            "`volee mission start cart 2`",
+        ] {
+            assert!(said.contains(command), "{said}");
+        }
     }
 
     #[test]

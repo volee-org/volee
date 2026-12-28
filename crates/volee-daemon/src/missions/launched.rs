@@ -17,7 +17,7 @@ use super::under_way::{Launches, STARTS_MS};
 use super::{
     add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
 };
-use super::{put_back, record_of};
+use super::{letter_key, put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -177,7 +177,16 @@ impl Halves {
                 changed = true;
             } else {
                 for launch in gone {
-                    changed |= store.rewrite(&mission.id, |record| put_back(record, launch))?;
+                    // One it got from volee went by a letter.
+                    let mut new = Vec::new();
+                    for action in mission.actions.iter().filter(|a| a.state == Step::Next) {
+                        if store.letter_of(&letter_key(&mission.id, action))?.is_none() {
+                            new.push(action.id);
+                        }
+                    }
+                    changed |= store.rewrite(&mission.id, |record| {
+                        put_back(record, launch, |a| new.contains(&a.id));
+                    })?;
                 }
             }
         }
@@ -570,7 +579,9 @@ pub(crate) async fn given_up(
             return store.close(&mission.id);
         }
         store
-            .rewrite(&mission.id, |record| put_back(record, &worker.id))
+            .rewrite(&mission.id, |record| {
+                put_back(record, &worker.id, |a| worker.action == Some(a.id));
+            })
             .map(|_| ())
     })
     .await?
