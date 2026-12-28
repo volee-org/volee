@@ -1743,6 +1743,13 @@ impl App {
 
     /// A key press.
     pub fn key(&mut self, key: KeyEvent) -> Option<Effect> {
+        self.let_go();
+        let effect = self.key_down(key);
+        self.let_go();
+        effect
+    }
+
+    fn key_down(&mut self, key: KeyEvent) -> Option<Effect> {
         if key.kind == KeyEventKind::Release {
             return None;
         }
@@ -2113,6 +2120,13 @@ impl App {
     }
 
     pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        self.let_go();
+        let effect = self.mouse_moved(mouse);
+        self.let_go();
+        effect
+    }
+
+    fn mouse_moved(&mut self, mouse: MouseEvent) -> Option<Effect> {
         let pressed = self.pressed.take();
         if self.popup.is_some() {
             return self.popup_mouse(mouse);

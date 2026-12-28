@@ -2,7 +2,9 @@
 //!
 //! Choosing is not sending (ADR 0071): a digit or an arrow changes only what is
 //! here, and it stays here while the person looks at another request, writes to
-//! an agent, or takes the answer back.
+//! an agent, or takes the answer back. It goes when they close the window: a
+//! choice made minutes ago must not leave with an `Enter` typed for something
+//! else.
 
 use std::collections::BTreeSet;
 
@@ -18,7 +20,11 @@ pub(crate) struct Part {
     pub(crate) words: String,
     /// The words are the answer, not a choice.
     pub(crate) own: bool,
-    /// `Enter` kept this answer, among several questions.
+    /// The words were left behind with the window: they are still there, and are
+    /// no answer beside the ticks until `i` takes them up again.
+    pub(crate) aside: bool,
+    /// `Enter` kept this answer, among several questions, and nothing changed it
+    /// since.
     pub(crate) kept: bool,
 }
 
@@ -27,7 +33,26 @@ impl Part {
     /// always is, as one more of them; else it is once chosen.
     pub(crate) fn said(&self, several: bool) -> Option<&str> {
         let words = self.words.trim();
-        ((self.own || several) && !words.is_empty()).then_some(words)
+        let chosen = if several { !self.aside } else { self.own };
+        (chosen && !words.is_empty()).then_some(words)
+    }
+
+    /// `i`: the answer is `words`, to go on with.
+    pub(crate) fn write(&mut self, words: String) {
+        self.words = words;
+        self.own = true;
+        self.aside = false;
+        self.kept = false;
+    }
+
+    /// Forgets what is chosen, but for what `Enter` kept. The words stay.
+    fn let_go(&mut self) {
+        if !self.kept {
+            self.at = None;
+            self.ticked.clear();
+            self.own = false;
+            self.aside = true;
+        }
     }
 
     /// A digit or a click on the choice at `at`: chooses it, and where several
@@ -35,6 +60,7 @@ impl Part {
     pub(crate) fn choose(&mut self, at: usize, several: bool) {
         self.at = Some(at);
         self.own = false;
+        self.kept = false;
         if several && !self.ticked.remove(&at) {
             self.ticked.insert(at);
         }
@@ -42,10 +68,12 @@ impl Part {
 
     /// An arrow among `many` choices: the first one, or the last, when none was
     /// chosen. The words written before are under the last one.
-    pub(crate) fn step(&mut self, down: bool, many: usize) {
+    pub(crate) fn step(&mut self, down: bool, many: usize, several: bool) {
         let Some(last) = many.checked_sub(1) else {
             return;
         };
+        // Among ticks an arrow only moves.
+        self.kept &= several;
         if self.own {
             if !down {
                 self.own = false;
@@ -72,6 +100,9 @@ pub(crate) struct Pick {
     parts: Vec<Part>,
     /// When the hold of the request was last extended, while the person writes.
     pub(crate) extended_at: i64,
+    /// The person closed the window while this answer was on its way: if it is
+    /// refused, it comes back with nothing chosen.
+    pub(super) left: bool,
 }
 
 impl Pick {
@@ -114,6 +145,20 @@ impl Pick {
         };
     }
 
+    /// The person closed the window: what is chosen and was not sent is
+    /// forgotten. The question they were on, their words and the answers that
+    /// `Enter` kept stay; from the last look it goes back to a question, so that
+    /// one `Enter` alone never sends them.
+    pub(super) fn let_go(&mut self) {
+        self.left = false;
+        for part in &mut self.parts {
+            part.let_go();
+        }
+        if self.step >= self.parts.len() {
+            self.step = self.parts.len().saturating_sub(1);
+        }
+    }
+
     /// Everything the person wrote, to give it back when it can go nowhere.
     pub(crate) fn written(&self) -> Option<String> {
         // As it was typed: the person may still be writing it.
@@ -131,13 +176,13 @@ mod tests {
     fn nothing_is_chosen_until_the_person_moves() {
         let mut part = Part::default();
         assert_eq!(part.at, None);
-        part.step(true, 3);
+        part.step(true, 3, false);
         assert_eq!(part.at, Some(0));
         let mut part = Part::default();
-        part.step(false, 3);
+        part.step(false, 3, false);
         assert_eq!(part.at, Some(2));
         let mut part = Part::default();
-        part.step(true, 0);
+        part.step(true, 0, false);
         assert_eq!(part.at, None, "there is nothing to choose");
     }
 
@@ -152,11 +197,11 @@ mod tests {
         part.choose(1, false);
         assert!(part.said(false).is_none());
         assert_eq!(part.words, "as a tree");
-        part.step(true, 2);
+        part.step(true, 2, false);
         assert!(part.said(false).is_some(), "one more line down");
-        part.step(true, 2);
+        part.step(true, 2, false);
         assert!(part.said(false).is_some());
-        part.step(false, 2);
+        part.step(false, 2, false);
         assert_eq!((part.at, part.said(false).is_some()), (Some(1), false));
     }
 
@@ -165,7 +210,7 @@ mod tests {
         let mut part = Part::default();
         part.choose(0, true);
         part.choose(2, true);
-        part.step(false, 3);
+        part.step(false, 3, true);
         assert_eq!(part.ticked, BTreeSet::from([0, 2]));
         part.choose(0, true);
         assert_eq!(part.ticked, BTreeSet::from([2]));
@@ -188,5 +233,55 @@ mod tests {
         assert_eq!(pick.step, 2);
         pick.turn(true, 3);
         assert_eq!(pick.step, 3);
+    }
+    #[test]
+    fn what_was_not_kept_is_let_go_and_the_words_stay() {
+        let mut pick = Pick::default();
+        pick.here().choose(1, false);
+        pick.keep(3);
+        pick.here().write("as a tree".to_owned());
+        pick.let_go();
+        let kept = pick.part(0).unwrap();
+        assert_eq!((kept.at, kept.kept), (Some(1), true));
+        let part = pick.part(1).unwrap();
+        assert_eq!((part.said(false), part.said(true)), (None, None));
+        assert_eq!(part.words, "as a tree");
+        assert_eq!(pick.step, 1, "the question they were on");
+
+        // An answer that was changed since is no longer the one that was kept.
+        pick.turn(false, 3);
+        pick.here().step(false, 3, false);
+        pick.let_go();
+        assert_eq!(
+            pick.part(0),
+            Some(&Part {
+                aside: true,
+                ..Part::default()
+            })
+        );
+    }
+
+    #[test]
+    fn the_last_look_is_left_for_a_question() {
+        let mut pick = Pick::default();
+        for _ in 0..2 {
+            pick.here().choose(0, false);
+            pick.keep(2);
+        }
+        assert_eq!(pick.step, 2);
+        pick.let_go();
+        assert_eq!(pick.step, 1);
+        assert!(pick.kept(0) && pick.kept(1));
+    }
+
+    #[test]
+    fn words_left_behind_are_no_answer_beside_a_tick() {
+        let mut part = Part::default();
+        part.write("and a pear".to_owned());
+        part.let_go();
+        part.choose(0, true);
+        assert_eq!(part.said(true), None);
+        part.write("and a pear".to_owned());
+        assert_eq!(part.said(true), Some("and a pear"));
     }
 }

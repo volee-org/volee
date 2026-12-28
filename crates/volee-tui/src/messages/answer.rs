@@ -15,6 +15,7 @@ use super::pick::Part;
 use crate::act::{Call, GUARD_MS, Mode, asked};
 use crate::app::{App, Connection, Effect};
 use crate::can::{Do, UNREACHABLE};
+use crate::drawer::Drawer;
 use crate::live::ViewMode;
 use crate::select::text::checked;
 
@@ -333,7 +334,7 @@ impl App {
             return;
         }
         if self.was_there(item) {
-            self.part_of(item).step(down, many);
+            self.part_of(item).step(down, many, item.several());
             self.inbox.follow = true;
         }
     }
@@ -421,10 +422,11 @@ impl App {
             (DecisionKind::Permission, _) => return None,
             (DecisionKind::Question, _) => {
                 let questions = asked(&card);
+                // Before the next question comes: its words are not chosen.
+                self.leave_the_field();
                 let pick = self.inbox.picks.get_mut(&card.id)?;
                 if questions.len() > 1 && !item.recap() {
                     pick.keep(questions.len());
-                    self.leave_the_field();
                     self.arm();
                     return None;
                 }
@@ -589,9 +591,7 @@ impl App {
             Some(id) if item.words.is_empty() => self.typed_before(id, item.step),
             _ => item.words.clone(),
         };
-        let part = self.part_of(item);
-        part.words = before;
-        part.own = true;
+        self.part_of(item).write(before);
         self.act.mode = Mode::Words(item.subject());
         self.inbox.follow = true;
         self.wait_for_the_words()
@@ -659,6 +659,63 @@ impl App {
     pub(super) fn came_back(&mut self, id: &str) {
         if self.inbox.flown.as_deref() == Some(id) {
             self.inbox.flown = None;
+        }
+    }
+
+    /// The request `id` is asked again, its answer refused. What was chosen for
+    /// it is there, unless the person closed the window since.
+    pub(super) fn refused(&mut self, id: &str) {
+        self.came_back(id);
+        if let Some(pick) = self.inbox.picks.get_mut(id)
+            && pick.left
+        {
+            pick.let_go();
+        }
+    }
+
+    /// Whether the person has the requests open: in Messages, on either of its
+    /// tabs, or over a conversation. What takes the place of the window closes
+    /// it: a conversation, a finished work.
+    fn has_the_requests(&self) -> bool {
+        let place = self.live.is_none() && !matches!(self.act.mode, Mode::Work(_));
+        self.asks.is_some() || self.drawn(Drawer::Messages) && place
+    }
+
+    /// To call before the window closes, or gives its place to another one.
+    pub(crate) fn note_the_line(&mut self) {
+        if self.drawn(Drawer::Messages) && !self.talk.on {
+            let under = self.selected_under().map(str::to_owned);
+            self.inbox.was_on = self.selected.clone().map(|line| (line, under));
+        }
+    }
+
+    /// To call when the window opened: the line the person was on, while it asks
+    /// something and the tree is as they left it.
+    pub(crate) fn back_on_the_line(&mut self) {
+        let Some((line, under)) = self.inbox.was_on.take() else {
+            return;
+        };
+        if self.selected_under() == under.as_deref() && self.requests().contains(&line) {
+            self.selected = Some(line);
+        }
+    }
+
+    /// Forgets the choices that were not sent, once the window is closed,
+    /// however it was (ADR 0071). An answer on its way keeps its own, for `u`.
+    /// Called around each key and each click: a window that closes and opens
+    /// again between two drawings forgets them too.
+    pub(crate) fn let_go(&mut self) {
+        if self.inbox.picks.is_empty() || self.has_the_requests() {
+            return;
+        }
+        self.leave_the_field();
+        let out = &self.inbox.out;
+        for (id, pick) in &mut self.inbox.picks {
+            if out.given(id).is_some() {
+                pick.left = true;
+            } else {
+                pick.let_go();
+            }
         }
     }
 

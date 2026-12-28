@@ -656,7 +656,7 @@ fn own_words(app: &App, item: &Item, width: usize, out: &mut Vec<Line>) {
     };
     let mark = span(if on { " ▸ " } else { "   " }, bold(theme::LAVENDER));
     let several = item.several();
-    let ticked = several && !item.words.trim().is_empty();
+    let ticked = item.beside().is_some();
     let tick = if ticked { "[x] " } else { "[ ] " };
     let tick = if several { tick } else { "" };
     let key = span(format!("i {tick}"), bold(theme::LAVENDER));

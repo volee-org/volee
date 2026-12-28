@@ -138,6 +138,8 @@ pub(crate) struct Item {
     /// What the person wrote, and whether it is their answer.
     pub(crate) words: String,
     pub(crate) own: bool,
+    /// The words were left behind with the window: no answer beside the ticks.
+    pub(crate) aside: bool,
 }
 
 /// What `Enter` does now.
@@ -193,7 +195,7 @@ impl Item {
             let ticked = self.choices.iter().enumerate();
             let ticked = ticked.filter(|(_, choice)| choice.ticked == Some(true));
             let ticked: Vec<usize> = ticked.map(|(at, _)| at).collect();
-            return if ticked.is_empty() && words.is_empty() {
+            return if ticked.is_empty() && self.beside().is_none() {
                 Chosen::Nothing
             } else {
                 Chosen::Several(ticked)
@@ -205,6 +207,12 @@ impl Item {
         }
     }
 
+    /// The words that are one more answer, beside what is ticked.
+    pub(crate) fn beside(&self) -> Option<&str> {
+        let words = self.words.trim();
+        (self.several() && !self.aside && !words.is_empty()).then_some(words)
+    }
+
     /// The answer in words, as the screen repeats it.
     pub(crate) fn said(&self) -> String {
         match self.chosen() {
@@ -212,8 +220,7 @@ impl Item {
             Chosen::One(at) => self.choices[at].label.clone(),
             Chosen::Several(ticked) => {
                 let labels = ticked.iter().map(|at| self.choices[*at].label.as_str());
-                let words = Some(self.words.trim()).filter(|words| !words.is_empty());
-                labels.chain(words).collect::<Vec<_>>().join(", ")
+                labels.chain(self.beside()).collect::<Vec<_>>().join(", ")
             }
             Chosen::Words(words) if self.kind == Kind::Permission => {
                 format!("Deny: {words}")
@@ -344,6 +351,7 @@ impl App {
             item.at = part.at.filter(|at| *at < item.choices.len());
             item.words.clone_from(&part.words);
             item.own = part.own;
+            item.aside = part.aside;
         }
         Some(item)
     }
@@ -650,6 +658,7 @@ impl Item {
             at: None,
             words: String::new(),
             own: false,
+            aside: false,
         }
     }
 }

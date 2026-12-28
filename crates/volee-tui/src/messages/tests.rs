@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use volee_proto::act::{Acted, Decision};
 use volee_proto::prepare::{Phase, Preparation};
 use volee_proto::questions::{FeedbackAnswer, FeedbackCard};
@@ -14,8 +16,9 @@ use super::night::{in_words, journal, night, nothing_to_do};
 use super::*;
 use crate::act::{Call, GUARD_MS, Reply, asked};
 use crate::draw::draw;
-use crate::drawer::{Drawer, Shape};
+use crate::drawer::{Drawer, Press, Shape};
 use crate::fixture::NOW;
+use crate::live::ViewMode;
 
 /// The four sizes the screen was made for.
 pub(super) const SIZES: [(u16, u16); 4] = [(280, 84), (200, 56), (120, 40), (80, 24)];
@@ -692,6 +695,247 @@ fn two_parts(several: bool) -> App {
     let mut app = inbox(snapshot);
     select(&mut app, "birds-nests");
     app
+}
+
+/// Clicks on what does `wanted`, on a wide screen: there is room beside the
+/// window there.
+fn click_on(app: &mut App, wanted: &Press) {
+    screen(app, SIZES[0]);
+    let presses = app.presses.clone();
+    let on = presses.iter().rev().find(|(_, press)| press == wanted);
+    let (area, _) = on.unwrap_or_else(|| panic!("{wanted:?} is not on the screen"));
+    click_at(app, area.x, area.y);
+}
+
+fn click_at(app: &mut App, column: u16, row: u16) {
+    screen(app, SIZES[0]);
+    for kind in [MouseEventKind::Down, MouseEventKind::Up] {
+        let modifiers = KeyModifiers::NONE;
+        app.mouse(MouseEvent {
+            kind: kind(MouseButton::Left),
+            column,
+            row,
+            modifiers,
+        });
+    }
+    screen(app, USUAL);
+}
+
+/// Opens a conversation from the tree, then the requests over it.
+fn over_a_conversation(app: &mut App) {
+    if app.live.is_none() {
+        app.view_agent("volee-0-25-0".to_owned(), ViewMode::Normal);
+        screen(app, USUAL);
+    }
+    key(app, KeyCode::F(2));
+    assert!(app.asks.is_some(), "the requests are over the conversation");
+}
+
+/// `Enter` on what is there, then on the request of `actions-daemon`: whatever
+/// was chosen for it before the window closed, nothing leaves.
+fn enter_sends_nothing(app: &mut App, how: &str) {
+    later(app, READ_MS);
+    let effect = key(app, KeyCode::Enter);
+    assert_eq!((effect, app.can_undo()), (None, false), "{how}");
+    select(app, "actions-daemon");
+    let item = app.inbox_item().unwrap();
+    assert_eq!(item.chosen(), Chosen::Nothing, "{how}");
+    let effect = key(app, KeyCode::Enter);
+    assert_eq!((effect, app.can_undo()), (None, false), "{how}");
+}
+
+/// Every way out of the window, by every way back (ADR 0071): what was chosen
+/// and not sent is forgotten, and `Enter` sends nothing.
+#[test]
+fn a_choice_does_not_outlive_its_window() {
+    type Way = (&'static str, fn(&mut App));
+    let ways_out: [Way; 9] = [
+        ("esc", |app| drop(key(app, KeyCode::Esc))),
+        ("q", |app| drop(key(app, KeyCode::Char('q')))),
+        ("M", |app| drop(key(app, KeyCode::Char('M')))),
+        ("J", |app| drop(key(app, KeyCode::Char('J')))),
+        ("W", |app| drop(key(app, KeyCode::Char('W')))),
+        ("a click on esc close", |app| click_on(app, &Press::Close)),
+        ("a click beside", |app| click_at(app, 0, 40)),
+        ("a click on J Journal", |app| {
+            click_on(app, &Press::Drawer(Drawer::Journal));
+        }),
+        ("o, then ctrl+q", |app| {
+            select(app, "volee-0-25-0");
+            key(app, KeyCode::Char('o'));
+            assert!(app.live.is_some());
+            later(app, GUARD_MS);
+            while app.live.is_some() {
+                app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+            }
+            screen(app, USUAL);
+        }),
+    ];
+    let ways_back: [Way; 4] = [
+        ("M", |app| {
+            if !app.drawn(Drawer::Messages) {
+                key(app, KeyCode::Char('M'));
+            }
+        }),
+        ("a click on its name", |app| {
+            click_on(app, &Press::Request("actions-daemon".to_owned()));
+        }),
+        ("n", |app| drop(key(app, KeyCode::Char('n')))),
+        ("over a conversation", over_a_conversation),
+    ];
+    for (out, leave) in ways_out {
+        for (back, come_back) in ways_back {
+            let how = format!("out by {out}, back by {back}");
+            let mut app = inbox(night());
+            select(&mut app, "actions-daemon");
+            key(&mut app, KeyCode::Down);
+            let item = app.inbox_item().unwrap();
+            assert_eq!(item.chosen(), Chosen::One(0), "{how}");
+            leave(&mut app);
+            app.now += 60_000;
+            come_back(&mut app);
+            enter_sends_nothing(&mut app, &how);
+            nothing_left(&mut app);
+        }
+    }
+}
+
+/// The same from the window over a conversation, and with no drawing between
+/// the keys.
+#[test]
+fn a_choice_does_not_outlive_the_window_over_a_conversation() {
+    for back_in_messages in [false, true] {
+        let mut app = inbox(night());
+        key(&mut app, KeyCode::Esc);
+        over_a_conversation(&mut app);
+        select(&mut app, "actions-daemon");
+        key(&mut app, KeyCode::Down);
+        assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::One(0));
+        key(&mut app, KeyCode::Esc);
+        assert!(app.asks.is_none());
+        app.now += 60_000;
+        if back_in_messages {
+            while app.live.is_some() {
+                app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+            }
+            screen(&mut app, USUAL);
+            key(&mut app, KeyCode::Char('M'));
+        } else {
+            over_a_conversation(&mut app);
+        }
+        enter_sends_nothing(&mut app, "from over a conversation");
+        nothing_left(&mut app);
+    }
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    for c in ['1', 'M', 'M'] {
+        app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    }
+    assert!(app.drawn(Drawer::Messages));
+    enter_sends_nothing(&mut app, "closed and opened in one burst");
+}
+
+/// The request, the question, the words and the answers that `Enter` kept.
+#[test]
+fn what_was_written_and_kept_outlives_the_window() {
+    let mut app = two_parts(true);
+    answer(&mut app, '1');
+    later(&mut app, READ_MS);
+    digit(&mut app, '2');
+    key(&mut app, KeyCode::Char('i'));
+    slowly(&mut app, "near the lead");
+    key(&mut app, KeyCode::Esc);
+    let words = "Two, near the lead";
+    assert_eq!(app.inbox_item().unwrap().said(), words);
+    key(&mut app, KeyCode::Esc);
+    assert!(!app.drawn(Drawer::Messages));
+    app.now += 60_000;
+    key(&mut app, KeyCode::Char('M'));
+    later(&mut app, READ_MS);
+    let item = app.inbox_item().unwrap();
+    assert_eq!((&*item.line, item.step), ("birds-nests", 1));
+    assert_eq!(item.tabs[0].answer.as_deref(), Some("One"));
+    assert_eq!(
+        item.chosen(),
+        Chosen::Nothing,
+        "the words are no answer yet"
+    );
+    assert_eq!(item.words, "near the lead");
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("i [ ] near the lead"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert_eq!(app.inbox_item().unwrap().step, 1, "nothing is kept either");
+    // A tick alone does not take them up again: `i` does.
+    digit(&mut app, '2');
+    assert_eq!(app.inbox_item().unwrap().said(), "Two");
+    key(&mut app, KeyCode::Char('i'));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.inbox_item().unwrap().said(), words);
+}
+
+/// All the answers were read again, and one `Enter` was left to press: after the
+/// window closed it takes two, so that one alone never sends.
+#[test]
+fn the_last_look_does_not_outlive_the_window() {
+    let mut app = two_parts(false);
+    for c in ['1', '2'] {
+        answer(&mut app, c);
+        later(&mut app, READ_MS);
+    }
+    assert!(app.inbox_item().unwrap().recap());
+    key(&mut app, KeyCode::Esc);
+    key(&mut app, KeyCode::Char('M'));
+    later(&mut app, READ_MS);
+    let item = app.inbox_item().unwrap();
+    assert_eq!((item.step, item.chosen()), (1, Chosen::One(1)));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(!app.can_undo() && app.inbox_item().unwrap().recap());
+    later(&mut app, READ_MS);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(app.can_undo(), "the last one sends them");
+}
+
+/// An answer on its way when the window closes: `u` shows it again with its
+/// choice, and a refusal comes back with none.
+#[test]
+fn an_answer_on_its_way_keeps_its_choice_for_u_only() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    answer(&mut app, '2');
+    key(&mut app, KeyCode::Esc);
+    key(&mut app, KeyCode::Char('u'));
+    assert!(app.drawn(Drawer::Messages));
+    let item = app.inbox_item().unwrap();
+    assert_eq!(
+        (&*item.line, item.chosen()),
+        ("actions-daemon", Chosen::One(1))
+    );
+    // Closed on it, it is a choice like another.
+    key(&mut app, KeyCode::Esc);
+    key(&mut app, KeyCode::Char('M'));
+    enter_sends_nothing(&mut app, "taken back, then closed");
+
+    answer(&mut app, '1');
+    key(&mut app, KeyCode::Esc);
+    app.now += UNDO_MS;
+    assert!(app.answer_due().is_some());
+    app.reply(sent("d-push", false));
+    key(&mut app, KeyCode::Char('M'));
+    enter_sends_nothing(&mut app, "refused after the window closed");
+}
+
+/// Messages opens where it was closed, or on the agent chosen in the tree since.
+#[test]
+fn messages_opens_again_on_the_request_it_was_closed_on() {
+    let mut app = inbox(night());
+    select(&mut app, "volee-0-25-0");
+    key(&mut app, KeyCode::Esc);
+    key(&mut app, KeyCode::Char('M'));
+    assert_eq!(app.selected.as_deref(), Some("volee-0-25-0"));
+    key(&mut app, KeyCode::Esc);
+    app.selected = Some("birds-nests".to_owned());
+    key(&mut app, KeyCode::Char('M'));
+    assert_eq!(app.selected.as_deref(), Some("birds-nests"));
 }
 
 /// Three keys and a last look: `Enter` keeps each answer, then sends them all.
