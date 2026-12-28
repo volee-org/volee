@@ -21,15 +21,15 @@ expression: shown
 │    ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║ ─╮ ┃
 │    ║                                ╔═ web-checkout has your answer ═══════════════════════════════════════════════════════════════════════════════════════════╗                                ║  │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
-│    ║                                ║     O>     web-checkout · worker of checkout                                                                             ║                                ║  │ ┃
+│    ║                                ║     O>     web-checkout · worker of checkout                                                                             ║                                ║… │ ┃
 │    ║                                ║     WC     ◷ waits for your answer to leave                                                                              ║                                ║  │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
-│    ║                                ║  Your answer: “red”                                                                                                      ║                                ║  │ ┃
-│    ║                                ║                                                                                                                          ║                                ║──╯ ┃
+│    ║                                ║  Your answer: “red”                                                                                                      ║                                ║──╯ ┃
+│    ║                                ║                                                                                                                          ║                                ║in  ┃
 │    ║                                ║  ██████████████████████████████  leaves in 5 s   u undo                                                                  ║                                ║in  ┃
 │    ║                                ║                                                                                                                          ║                                ║in  ┃
-│    ║                                ║   ↵ Next   api-orders  Bash: rm build/cache                                                                              ║                                ║in  ┃
+│    ║                                ║   ↵ Next   api-orders  Bash: rm build/cache                                                                              ║                                ║    ┃
 │    ║                                ║                                                                                                                          ║                                ║ ─╮ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃

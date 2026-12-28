@@ -21,15 +21,15 @@ expression: shown
 │                     ║    ✓ 42 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 6: the work was read whole, then its commits went into main, one after the…  ║━ ▷1 ◉ permission ━┓ ┃
 │                     ║    ✗ 49 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 7: the work was read whole, then its commits went into main, one after the…  ║sts/orders -q      ┃ ┃
 │                     ║    ✓ 56 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 8: the work was read whole, then its commits went into main, one after the…  ║                   ┃ ┃
-│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 9: the work was read whole, then its commits went into main, one after the…  ║rs API behind the  ┃ ┃
+│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 9: the work was read whole, then its commits went into main, one after the…  ║rs API behind the… ┃ ┃
 │                     ║    ✓ 1 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 10: the work was read whole, then its commits went into main, one after th…  ║                   ┃ ┃
-│                     ║    ✗ 1 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 11: the work was read whole, then its commits went into main, one after th…  ║                   ┃ ┃
-│                     ║    ✓ 1 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 12: the work was read whole, then its commits went into main, one after th…  ║%                  ┃ ┃
-│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 13: the work was read whole, then its commits went into main, one after th…  ║                   ┃ ┃
-│                     ║    ✓ 1 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 14: the work was read whole, then its commits went into main, one after th…  ║wer · ↵ open ━━━━━━┛ ┃
-│                     ║    ✗ 1 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 15: the work was read whole, then its commits went into main, one after th…  ║              2 min  ┃
-│                     ║    ✓ 1 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 16: the work was read whole, then its commits went into main, one after th…  ║ld            4 min  ┃
-│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 17: the work was read whole, then its commits went into main, one after th…  ║workspace     5 min  ┃
+│                     ║    ✗ 1 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 11: the work was read whole, then its commits went into main, one after th…  ║%                  ┃ ┃
+│                     ║    ✓ 1 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 12: the work was read whole, then its commits went into main, one after th…  ║                   ┃ ┃
+│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 13: the work was read whole, then its commits went into main, one after th…  ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║    ✓ 1 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 14: the work was read whole, then its commits went into main, one after th…  ║              2 min  ┃
+│                     ║    ✗ 1 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 15: the work was read whole, then its commits went into main, one after th…  ║ld            4 min  ┃
+│                     ║    ✓ 1 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 16: the work was read whole, then its commits went into main, one after th…  ║workspace     5 min  ┃
+│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 17: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 │                     ║    ✓ 2 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 18: the work was read whole, then its commits went into main, one after th…  ║finished · 26 min ─╮ ┃
 │                     ║    ✗ 2 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 19: the work was read whole, then its commits went into main, one after th…  ║                   │ ┃
 │                     ║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 20: the work was read whole, then its commits went into main, one after th…  ║rders endpoints    │ ┃

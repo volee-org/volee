@@ -18,14 +18,14 @@ expression: "screen(&mut demo, width, height)"
 │   ○ notes                    ○ │┃                                                                             ┃                                                                            ┃
 │   ◉ search-spike             ◉ │┃                                       ╭─ ◆ docs-fix ──────── ✓ finished ─╮  ┃  ╭─ ◆ refunds ─ ● working · 17 min ─╮   ┏━ refunds-a… ━ ▷2 ◉ permission ━┓ ┃
 │                                │┃                                       │ Fix the dead links of the guide  │┈┈┃┈┈│ Let a customer be refunded from  │┈•┈┃ Bash: make migrate             ┃ ┃
-│                                │┃                                       │ +15 −12 ↑1                       │     │ the order page                   │ ┊ ┃ +184 −12 ↑2                    ┃ ┃
+│                                │┃                                       │ +15 −12 ↑1                       │     │ the order page                   │ ┊ ┃ +184 −12 ↑2                48% ┃ ┃
 │                                │┃                                       │ docs                             │     │ Reading what the workers         │ ┊ ┃ Adds the refunds table and en… ┃ ┃
 │                                │┃                                       │ ctx ▰▱▱▱▱▱▱▱ 14%                 │     │ reported                         │ ┊ ┃ refunds-api                    ┃ ┃
-│                                │┃                                       │ Haiku 4.5                        │     │ 1 waits · 1 working              │ ┊ ┃ ctx ▰▰▰▰▱▱▱▱ 48%               ┃ ┃
-│                                │┃                                       ╰──────────────────────────────────╯     │ api, web                         │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
-│                                │┃                                                                                │ ctx ▰▰▱▱▱▱▱▱ 22%                 │ ┊   ✗ npm run lint           failed  ┃
-│                                │┃                                                                                │ Sonnet 5.5                       │ ┊   ◎ watch the migration     1 min  ┃
-│                                │┃                                                                                ╰──────────────────────────────────╯ ┊   ▷ cargo test --workspace  2 min  ┃
+│                                │┃                                       │ Haiku 4.5                        │     │ 1 waits · 1 working              │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
+│                                │┃                                       ╰──────────────────────────────────╯     │ api, web                         │ ┊   ✗ npm run lint           failed  ┃
+│                                │┃                                                                                │ ctx ▰▰▱▱▱▱▱▱ 22%                 │ ┊   ◎ watch the migration     1 min  ┃
+│                                │┃                                                                                │ Sonnet 5.5                       │ ┊   ▷ cargo test --workspace  2 min  ┃
+│                                │┃                                                                                ╰──────────────────────────────────╯ ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ refunds-web ────── ● working ─╮ ┃
 │                                │┃                                       ╭─ ◆ slow-cart ──────── ✓ to read ─╮                                          •┈│ Edit:                          │ ┃
 │                                │┃                                       │ Why is the cart slow?            │                                            │ src/orders/RefundButton.tsx    │ ┃

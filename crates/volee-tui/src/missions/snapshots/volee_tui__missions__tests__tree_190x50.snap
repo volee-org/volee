@@ -22,9 +22,9 @@ expression: shown
 │                                │┃                                       ┃ 1 done · 1 doing · 2 next        ┃  ┃  ╰──────────────────────────────────╯ ┊ ╰────────────────────────────────╯ ┃
 │                                │┃                                       ┃ shop-api                         ┃  ┃                                       ┊                                    ┃
 │                                │┃                                       ┃ ctx ▰▰▰▱▱▱▱▱ 38%                 ┃  ┃                                       ┊                                    ┃
-│                                │┃                                       ┃ Opus 5.5                         ┃  ┃                                       ┊                                    ┃
 │                                │┃                                       ┗━ + zoom · o result · ↵ open ━━━━━┛  ┃                                       ┊                                    ┃
 │                                │┃                                         ◇ product reads             1 min   ┃                                       ┊                                    ┃
+│                                │┃                                                                             ┃                                       ┊                                    ┃
 │                                │┃                                                                             ┃                                       ┊ ╭─ index ─── ● working · 20 min ─╮ ┃
 │                                │┃                                       ╭─ ◆ volee 0.25.1 ───── ● working ─╮  ┃                                       •┈│ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │                                │┃                                       │ Fixes after 0.25.0               │┈┈┃                                         │ Opus 5.5                       │ ┃

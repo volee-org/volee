@@ -12,7 +12,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ auth-refa║    M  J  W      Messages, Journal, Worktrees: open, close          ║              ┃
 │   ◆ checkout ║    n  N         who waits for you: the next, the one before        ║ ◉ 1 waits ─╮ ┃
 │              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║ne thing p… │ ┃
-│ ▾ ON THEIR OW║    + -  . /     tree: closer, whole; show ended sessions; filter   ║ing · 1 fi… │ ┃
+│ ▾ ON THEIR OW║    + -  . /     tree: closer, whole; show ended sessions; filter   ║shed · …    │ ┃
 │   ● nightly-d║    mouse        drag: copy a text   ctrl+click: open an address    ║────────────╯ ┃
 │   ○ try-ratat║    w  L  A  x   write; link; resume the cut; not waiting for me    ║permission ━┓ ┃
 │              ║    Z  P  z      ignore a project, list projects, take back         ║            ┃ ┃

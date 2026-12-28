@@ -21,8 +21,7 @@ expression: shown
 │                     ║                                                                                                                                                          ║━ ▷1 ◉ permission ━┓ ┃
 │                     ║                                                                                                                                                          ║sts/orders -q      ┃ ┃
 │                     ║                                                                                                                                                          ║                   ┃ ┃
-│                     ║                                                                                                                                                          ║rs API behind the  ┃ ┃
-│                     ║                                                                                                                                                          ║                   ┃ ┃
+│                     ║                                                                                                                                                          ║rs API behind the… ┃ ┃
 │                     ║                                                                                                                                                          ║                   ┃ ┃
 │                     ║                                                                                                                                                          ║%                  ┃ ┃
 │                     ║                                                                                                                                                          ║                   ┃ ┃
@@ -30,6 +29,7 @@ expression: shown
 │                     ║                                                                                                                                                          ║              2 min  ┃
 │                     ║                                                                                                                                                          ║ld            4 min  ┃
 │                     ║                                                                                                                                                          ║workspace     5 min  ┃
+│                     ║                                                                                                                                                          ║                     ┃
 │                     ║                                                                                                                                                          ║finished · 26 min ─╮ ┃
 │                     ║                                                                                                                                                          ║                   │ ┃
 │                     ║                                                                                                                                                          ║rders endpoints    │ ┃

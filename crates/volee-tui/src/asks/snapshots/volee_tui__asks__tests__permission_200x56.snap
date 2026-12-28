@@ -21,15 +21,15 @@ expression: shown
 │    ║                                ╔═ What api-orders asks you ═══════════════════════════════════════════════════════════════════════════════════════════════╗                                ║ ─╮ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
 │    ║                                ║     O>     api-orders · worker of checkout                                                                               ║                                ║  │ ┃
-│    ║                                ║     AO     ◉ asks you a permission · 2 min                                                                               ║                                ║  │ ┃
+│    ║                                ║     AO     ◉ asks you a permission · 2 min                                                                               ║                                ║… │ ┃
 │    ║                                ║            its terminal asks too: the first answer wins                                                                  ║                                ║  │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
 │    ║                                ║  It wants to run this command:                                                                                           ║                                ║  │ ┃
-│    ║                                ║                                                                                                                          ║                                ║  │ ┃
-│    ║                                ║   $ rm build/cache                                                                                                       ║                                ║──╯ ┃
+│    ║                                ║                                                                                                                          ║                                ║──╯ ┃
+│    ║                                ║   $ rm build/cache                                                                                                       ║                                ║in  ┃
 │    ║                                ║                                                                                                                          ║                                ║in  ┃
 │    ║                                ║  It deletes "build/cache". Nothing brings it back.                                                                       ║                                ║in  ┃
-│    ║                                ║                                                                                                                          ║                                ║in  ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
 │    ║                                ║     1 Allow, this time only                                                                                              ║                                ║ ─╮ ┃
 │    ║                                ║     2 Deny                                                                                                               ║                                ║  │ ┃
 │    ║                                ║     3 Answer it in its own terminal                                                                                      ║                                ║  │ ┃

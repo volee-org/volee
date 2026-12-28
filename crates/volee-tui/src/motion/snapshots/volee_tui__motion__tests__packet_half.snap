@@ -19,15 +19,15 @@ expression: text(&buffer)
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                       ╭─ ◆ auth-refactor ──── ⠏ working ─╮  ┃  ╭─ ◆ checkout ─── ○ idle · 12 min ─╮   ┏━ api-orders ━━━━ ▷1 ⠏ working ━┓ ┃
 │                                │┃                                       │ shop-api                         │┈┈•┈┈│ Sell more than one thing per     │•●┈┃ +212 −18 ↑3                    ┃ ┃
-│                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ cart                             │ ┊ ┃ Builds the orders API behind   ┃ ┃
-│                                │┃                                       │ Opus 5.5                         │     │ 2 working · 1 finished           │ ┊ ┃ the cart                       ┃ ┃
-│                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ feat/orders                    ┃ ┃
-│                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ● ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
-│                                │┃                                                                                │ Opus 5.5                         │ • ┃ Opus 5.5                       ┃ ┃
-│                                │┃                                                                                ╰──────────────────────────────────╯ · ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
-│                                │┃                                                                                                                     ┊   ◆ cart totals             2 min  ┃
+│                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ cart                             │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃                                       │ Opus 5.5                         │     │ 1 finished · 2 working           │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ● ┃ Opus 5.5                       ┃ ┃
+│                                │┃                                                                                │ Opus 5.5                         │ • ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│                                │┃                                                                                ╰──────────────────────────────────╯ ·   ◆ cart totals             2 min  ┃
 │                                │┃                                                                                                                     ┊   ◎ watch the build         4 min  ┃
 │                                │┃                                                                                                                     ┊   ▶ cargo test --workspace  5 min  ┃
+│                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
 │                                │┃    ╭─ nightly-deps ───── ⠏ working ─╮   ╭─ try-ratatui ───────── ○ idle ─╮                                          •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    │ deps                           │   │ Try ratatui widgets on a       │                                          • │ Documents the orders endpoints │ ┃

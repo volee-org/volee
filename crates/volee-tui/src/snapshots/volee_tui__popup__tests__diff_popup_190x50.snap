@@ -23,11 +23,11 @@ expression: "screen(&mut app, width, height)"
 │        ║                                                                                                                                                                         ║hind … ┃ ┃
 │        ║                                                                                                                                                                         ║       ┃ ┃
 │        ║                                                                                                                                                                         ║       ┃ ┃
-│        ║                                                                                                                                                                         ║       ┃ ┃
 │        ║                                                                                                                                                                         ║pen ━━━┛ ┃
 │        ║                                                                                                                                                                         ║  2 min  ┃
 │        ║                                                                                                                                                                         ║  4 min  ┃
 │        ║                                                                                                                                                                         ║  5 min  ┃
+│        ║                                                                                                                                                                         ║         ┃
 │        ║                                                                                                                                                                         ║ished ─╮ ┃
 │        ║                                                                                                                                                                         ║       │ ┃
 │        ║                                                                                                                                                                         ║points │ ┃

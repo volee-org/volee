@@ -12,7 +12,7 @@ expression: "screen(&mut app, width, height)"
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
 │          ╔═ Claude Code connection ═══════════════════════════════════════════════════╗hing p… │ ┃
-│ ▾ ON THEI║                                                                            ║· 1 fi… │ ┃
+│ ▾ ON THEI║                                                                            ║ · …    │ ┃
 │   ● night║  Update the Claude Code connection?                                        ║────────╯ ┃
 │   ○ try-r║                                                                            ║ission ━┓ ┃
 │          ║  volee changed how it hears a question: Claude Code now shows its dialog   ║        ┃ ┃

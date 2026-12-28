@@ -21,15 +21,15 @@ expression: shown
 │                                │┃                                          ╭─ ◆ auth-refactor ────── ● working ─╮  ┃  ╭─ ◆ checkout ──── ◉ 2 workers wait ─╮   ┏━ api-orders ━━━━ ▷1 ◉ permission ━┓ ┃
 │                                │┃                                          │ shop-api                           │┈┈┃┈┈│ Sell more than one thing per cart  │┈•┈┃ Bash: pytest tests/orders -q      ┃ ┃
 │                                │┃                                          │ ctx ▰▰▰▱▱▱▱▱ 38%                   │     │ 2 wait · 1 finished                │ ┊ ┃ +212 −18 ↑3                       ┃ ┃
-│                                │┃                                          │ Opus 5.5                           │     │ shop-api, shop-docs, shop-web      │ ┊ ┃ Builds the orders API behind the  ┃ ┃
-│                                │┃                                          ╰────────────────────────────────────╯     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┊ ┃ cart                              ┃ ┃
-│                                │┃                                                                                     │ Opus 5.5                           │ ┊ ┃ feat/orders                       ┃ ┃
-│                                │┃                                                                                     ╰────────────────────────────────────╯ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
-│                                │┃                                                                                                                            ┊ ┃ Opus 5.5                          ┃ ┃
+│                                │┃                                          │ Opus 5.5                           │     │ shop-api, shop-docs, shop-web      │ ┊ ┃ Builds the orders API behind the… ┃ ┃
+│                                │┃                                          ╰────────────────────────────────────╯     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┊ ┃ feat/orders                       ┃ ┃
+│                                │┃                                                                                     │ Opus 5.5                           │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
+│                                │┃                                                                                     ╰────────────────────────────────────╯ ┊ ┃ Opus 5.5                          ┃ ┃
 │                                │┃                                                                                                                            ┊ ┗━ + zoom · o answer · ↵ open ━━━━━━┛ ┃
 │                                │┃                                                                                                                            ┊   ◇ cart totals                2 min  ┃
 │                                │┃                                                                                                                            ┊   ◎ watch the build            4 min  ┃
 │                                │┃                                                                                                                            ┊   ▷ cargo test --workspace     5 min  ┃
+│                                │┃                                                                                                                            ┊                                       ┃
 │                                │┃                                                                                                                            ┊ ╭─ docs-api ── ✓ finished · 26 min ─╮ ┃
 │                                │┃   ╭─ nightly-deps ── ● working · 1 h ─╮   ╭─ try-ratatui ────── ◉ permission ─╮                                            •┈│ +40 −0 ↑1                         │ ┃
 │                                │┃   │ deps                              │   │ Bash: pytest tests/orders -q      │                                            ┊ │ Documents the orders endpoints    │ ┃

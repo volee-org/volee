@@ -12,7 +12,7 @@ expression: shown
 │   ◆ auth-refactor   ╔═ birds by themselves ════════════════════════════════╗                     ┃
 │   ◆ checkout        ║                                                      ║ut ──── ◉ 1 waits ─╮ ┃
 │                     ║    after 1 minute                                    ║ than one thing p… │ ┃
-│ ▾ ON THEIR OWN ─────║  ▸ after 5 minutes ✓                                 ║ 1 working · 1 fi… │ ┃
+│ ▾ ON THEIR OWN ─────║  ▸ after 5 minutes ✓                                 ║ 1 finished · …    │ ┃
 │   ● nightly-deps    ║    after 10 minutes                                  ║───────────────────╯ ┃
 │   ○ try-ratatui     ║    after 30 minutes                                  ║r… ━ ◉ permission ━┓ ┃
 │                     ║    never                                             ║pytest             ┃ ┃

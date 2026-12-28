@@ -18,9 +18,9 @@ expression: shown
 │                          │┃  │ +84 −12 ↑2                  │  ┃  │ +36 −8 ↑1               38% │ ┃
 ╰─ ? keys ─────────────────╯┃  │ 1 done · 1 doing · 1 next   │  ┃  │ Edit: src/cart/query.rs     │ ┃
 ╭─ login-times ────────────╮┃  │ volee                       │  ┃  │ 1 done · 1 doing · 2 next   │ ┃
-│ ✓ result to read · 6 min │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │  ┃  │ shop-api                    │ ┃
-│ ✓ How long does a login  │┃  │ Opus 5.5                    │  ┃  ╰─────────────────────────────╯ ┃
-│ last?                    │┃  ╰─────────────────────────────╯  ┃    ◇ product reads        1 min  ┃
+│ ✓ result to read · 6 min │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │  ┃  ╰─────────────────────────────╯ ┃
+│ ✓ How long does a login  │┃  │ Opus 5.5                    │  ┃    ◇ product reads        1 min  ┃
+│ last?                    │┃  ╰─────────────────────────────╯  ┃                                  ┃
 │ Thirty days, renewed at  │┃                                   ┃                                  ┃
 │ each visit.              │┃                                   ┃  ┏━ ◆ login-times ━ ✓ to read ━┓ ┃
 │ The cookie is set in     │┃                                   ┃┈┈┃ How long does a login last? ┃ ┃

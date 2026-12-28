@@ -12,7 +12,7 @@ expression: screen(&mut app)
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout    ╔═ sound ══════════════════════════════════════════════════════╗─── ◉ 1 waits ─╮ ┃
 │                 ║                                                              ║n one thing p… │ ┃
-│ ▾ ON THEIR OWN ─║  ▸ sound       on                                            ║orking · 1 fi… │ ┃
+│ ▾ ON THEIR OWN ─║  ▸ sound       on                                            ║inished · …    │ ┃
 │   ● nightly-deps║    volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                 ║───────────────╯ ┃
 │   ○ try-ratatui ║    question    on   Ping  (config.lua)                       ║ ◉ permission ━┓ ┃
 │                 ║    permission  off  Ping                                     ║st             ┃ ┃

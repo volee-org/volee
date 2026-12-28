@@ -12,7 +12,7 @@ expression: shown
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
 │   ▸ closed (2)           │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 idle · 1 finis… │ ┃
+│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
 │   ● nightly-deps       ● │┃                                       ┊ ╭─ api-orders ──── ○ idle ─╮ ┃
 │   ○ try-ratatui        ○ │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +212 −18 ↑3          38% │ ┃

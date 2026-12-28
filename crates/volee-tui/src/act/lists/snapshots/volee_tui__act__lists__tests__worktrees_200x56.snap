@@ -21,15 +21,15 @@ expression: shown
 │                     ║      work-8                                            can go: merged into main                                                                          ║━ ▷1 ◉ permission ━┓ ┃
 │                     ║      work-10                                           uncommitted changes in 3 files                                                                    ║sts/orders -q      ┃ ┃
 │                     ║    ▾ agents on their own                                                                                                                                 ║                   ┃ ┃
-│                     ║      shop                                                                                                                                                ║rs API behind the  ┃ ┃
+│                     ║      shop                                                                                                                                                ║rs API behind the… ┃ ┃
 │                     ║      work-1                               ↑1           uncommitted changes in 3 files                                                                    ║                   ┃ ┃
-│                     ║      work-3                                            can go: merged into main                                                                          ║                   ┃ ┃
-│                     ║      work-5                                            can go: merged into main                                                                          ║%                  ┃ ┃
-│                     ║      work-7                                            uncommitted changes in 3 files                                                                    ║                   ┃ ┃
-│                     ║      work-9                                            can go: merged into main                                                                          ║wer · ↵ open ━━━━━━┛ ┃
-│                     ║      work-11                                           can go: merged into main                                                                          ║              2 min  ┃
-│                     ║                                                                                                                                                          ║ld            4 min  ┃
+│                     ║      work-3                                            can go: merged into main                                                                          ║%                  ┃ ┃
+│                     ║      work-5                                            can go: merged into main                                                                          ║                   ┃ ┃
+│                     ║      work-7                                            uncommitted changes in 3 files                                                                    ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║      work-9                                            can go: merged into main                                                                          ║              2 min  ┃
+│                     ║      work-11                                           can go: merged into main                                                                          ║ld            4 min  ┃
 │                     ║                                                                                                                                                          ║workspace     5 min  ┃
+│                     ║                                                                                                                                                          ║                     ┃
 │                     ║                                                                                                                                                          ║finished · 26 min ─╮ ┃
 │                     ║                                                                                                                                                          ║                   │ ┃
 │                     ║                                                                                                                                                          ║rders endpoints    │ ┃

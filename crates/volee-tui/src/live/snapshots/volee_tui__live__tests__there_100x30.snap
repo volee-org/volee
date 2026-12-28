@@ -12,7 +12,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 working · 1 fi… │ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
 │   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
 │   ○ try-ratatui        ○ │┃                                       ┊ ┏━ api-or… ━ ◉ permission ━┓ ┃
 │                          │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈┃ Bash: pytest             ┃ ┃

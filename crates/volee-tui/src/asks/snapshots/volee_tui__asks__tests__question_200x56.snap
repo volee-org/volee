@@ -21,15 +21,15 @@ expression: shown
 │    ║                                                     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                     ║ ─╮ ┃
 │    ║                                ╔═ What web-checkout asks you ═════════════════════════════════════════════════════════════════════════════════════════════╗                                ║  │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
-│    ║                                ║   ◉   ◉ web-checkout                                                                                             n next  ║                                ║  │ ┃
+│    ║                                ║   ◉   ◉ web-checkout                                                                                             n next  ║                                ║… │ ┃
 │    ║                                ║                                                                                                                          ║                                ║  │ ┃
 │    ║                                ║     O>     web-checkout · worker of checkout                                                                             ║                                ║  │ ┃
 │    ║                                ║     WC     ◉ asks you a question · 1 min                                                                                 ║                                ║  │ ┃
-│    ║                                ║            its terminal asks too: the first answer wins                                                                  ║                                ║  │ ┃
-│    ║                                ║                                                                                                                          ║                                ║──╯ ┃
+│    ║                                ║            its terminal asks too: the first answer wins                                                                  ║                                ║──╯ ┃
+│    ║                                ║                                                                                                                          ║                                ║in  ┃
 │    ║                                ║  Which color?                                                                                                            ║                                ║in  ┃
 │    ║                                ║                                                                                                                          ║                                ║in  ┃
-│    ║                                ║     1 blue                                                                                                               ║                                ║in  ┃
+│    ║                                ║     1 blue                                                                                                               ║                                ║    ┃
 │    ║                                ║     2 red                                                                                                                ║                                ║ ─╮ ┃
 │    ║                                ║     3 Answer it in its own terminal                                                                                      ║                                ║  │ ┃
 │    ║                                ║     i answer in your own words                                                                                           ║                                ║  │ ┃

@@ -20,14 +20,14 @@ expression: "screen(&mut app, width, height)"
 │                                │┃              ╔═ link · try-ratatui ═════════════════════════════════════════════════════════════════════╗r waits ─╮   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
 │                                │┃              ║                                                                                          ║ per     │┈•┈│ Bash: pytest tests/orders -q   │ ┃
 │                                │┃              ║  Claude Code · a terminal · on its own, not linked                                       ║         │ ┊ │ +212 −18 ↑3                    │ ┃
-│                                │┃              ║                                                                                          ║finished │ ┊ │ Builds the orders API behind … │ ┃
+│                                │┃              ║                                                                                          ║ working │ ┊ │ Builds the orders API behind … │ ┃
 │                                │┃              ║  WHERE DOES IT GO?                                                                       ║p-web    │ ┊ │ feat/orders                    │ ┃
 │                                │┃              ║                                                                                          ║         │ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃              ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║         │ ┊ │ Opus 5.5                       │ ┃
-│                                │┃              ║    2  new mission under lead-shop           this session becomes its coordinator         ║─────────╯ ┊ ╰────────────────────────────────╯ ┃
-│                                │┃              ║    3  make it a lead                        you talk to it, it starts the others         ║           ┊   ◇ cart totals             2 min  ┃
-│                                │┃              ║    4  on its own                            no link (this is also how you unlink)        ║           ┊   ◎ watch the build         4 min  ┃
-│                                │┃              ║                                                                                          ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║         │ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃              ║    2  new mission under lead-shop           this session becomes its coordinator         ║─────────╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃              ║    3  make it a lead                        you talk to it, it starts the others         ║           ┊   ◎ watch the build         4 min  ┃
+│                                │┃              ║    4  on its own                            no link (this is also how you unlink)        ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║                                                                                          ║           ┊                                    ┃
 │                                │┃              ║                                                                                          ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
 │                                │┃    ╭─ nightly║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║           •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    │ deps    ║  It stays where it is and is not typed in.                                               ║           ┊ │ Documents the orders endpoints │ ┃

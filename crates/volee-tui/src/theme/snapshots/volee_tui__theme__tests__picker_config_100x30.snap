@@ -12,7 +12,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ◆ auth-refactor   ║    Catppuccin Latte                                  ║                     ┃
 │   ◆ checkout        ║    Catppuccin Frappé                                 ║ut ──── ◉ 1 waits ─╮ ┃
 │                     ║    Catppuccin Macchiato                              ║ than one thing p… │ ┃
-│ ▾ ON THEIR OWN ─────║    Catppuccin Mocha                                  ║ 1 working · 1 fi… │ ┃
+│ ▾ ON THEIR OWN ─────║    Catppuccin Mocha                                  ║ 1 finished · …    │ ┃
 │   ● nightly-deps    ║    Tokyo Night                                       ║───────────────────╯ ┃
 │   ○ try-ratatui     ║    Tokyo Night Light                                 ║r… ━ ◉ permission ━┓ ┃
 │                     ║    Gruvbox Dark                                      ║pytest             ┃ ┃

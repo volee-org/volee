@@ -20,14 +20,14 @@ expression: shown
 │                                │┃              ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║r waits ─╮   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
 │                                │┃              ║    repository   ‹ shop-api ›   /work/shop-api                                            ║ per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
 │                                │┃              ║    name         checkout-slow   from your words                                          ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
-│                                │┃              ║    agents       ‹ one ›   or a coordinator that starts several                           ║finished │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃              ║    agents       ‹ one ›   or a coordinator that starts several                           ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃              ║    under        ‹ nobody ›                                                               ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃              ║    model        ‹ opus ›   best: looks at something                                      ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
-│                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┃ Opus 5.5                       ┃ ┃
-│                                │┃              ║                                                                                          ║─────────╯ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
-│                                │┃              ║  One agent does it all. No branch is shown until it writes something.                    ║           ┊   ◇ cart totals             2 min  ┃
-│                                │┃              ║                                                                                          ║           ┊   ◎ watch the build         4 min  ┃
-│                                │┃              ║  WILL RUN  opens here, in volee: a Claude background session                             ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
+│                                │┃              ║                                                                                          ║─────────╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃              ║  One agent does it all. No branch is shown until it writes something.                    ║           ┊   ◎ watch the build         4 min  ┃
+│                                │┃              ║                                                                                          ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║  WILL RUN  opens here, in volee: a Claude background session                             ║           ┊                                    ┃
 │                                │┃              ║    claude --bg -w checkout-slow --name checkout-slow --model opus --effort medium        ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
 │                                │┃    ╭─ nightly║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║           •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    │ deps    ║    the cart queries'                                                                     ║           ┊ │ Documents the orders endpoints │ ┃

@@ -14,7 +14,7 @@ expression: shown
 │                          │┃                                             ┃                                            ┃
 │ ▾ ON THEIR OWN ───────── │┃  ╭╔═ filter ═════════════════════════════════════════════╗ut ─────── ◉ 1 worker waits ─╮ ┃
 │   ● nightly-deps       ● │┃  │║                                                      ║ than one thing per cart     │ ┃
-│   ○ try-ratatui        ○ │┃  │║  / ▏ a word, or ↑↓                                   ║ 1 working · 1 finished      │ ┃
+│   ○ try-ratatui        ○ │┃  │║  / ▏ a word, or ↑↓                                   ║ 1 finished · 1 working      │ ┃
 │                          │┃  │║                                                      ║ shop-docs, shop-web         │ ┃
 │                          │┃  ╰║  ▌ everything                                     8  ║▱▱▱ 38%                      │ ┃
 │                          │┃   ║    waits for you                                  1  ║─────────────────────────────╯ ┃

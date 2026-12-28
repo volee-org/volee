@@ -21,15 +21,15 @@ expression: shown
 │                     ║  ▌  AO   Bash: pytest tests/orders -q         │                                                                                                          ║━ ▷1 ◉ permission ━┓ ┃
 │                     ║                                               │  $ pytest tests/orders -q                                                                                ║sts/orders -q      ┃ ┃
 │                     ║     O>   ◉ web-checkout               12 min  │                                                                                                          ║                   ┃ ┃
-│                     ║     WC   Bash: pytest tests/orders -q         │ Run the order tests                                                                                      ║rs API behind the  ┃ ┃
+│                     ║     WC   Bash: pytest tests/orders -q         │ Run the order tests                                                                                      ║rs API behind the… ┃ ┃
 │                     ║                                               │                                                                                                          ║                   ┃ ┃
-│                     ║   TO READ · 1                                 │    1 Allow, this time only                                                                               ║                   ┃ ┃
-│                     ║     ^>   ✓ docs-api                   26 min  │                                                                                                          ║%                  ┃ ┃
-│                     ║     DA   +40 −0 · 2 files · 1 commit          │    2 Deny                                                                                                ║                   ┃ ┃
-│                     ║                                               │                                                                                                          ║wer · ↵ open ━━━━━━┛ ┃
-│                     ║                                               │    3 Answer it in its own terminal                                                                       ║              2 min  ┃
-│                     ║                                               │      Its terminal asks it already. volee sends nothing, and holds it no more.                            ║ld            4 min  ┃
-│                     ║                                               │                                                                                                          ║workspace     5 min  ┃
+│                     ║   TO READ · 1                                 │    1 Allow, this time only                                                                               ║%                  ┃ ┃
+│                     ║     ^>   ✓ docs-api                   26 min  │                                                                                                          ║                   ┃ ┃
+│                     ║     DA   +40 −0 · 2 files · 1 commit          │    2 Deny                                                                                                ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║                                               │                                                                                                          ║              2 min  ┃
+│                     ║                                               │    3 Answer it in its own terminal                                                                       ║ld            4 min  ┃
+│                     ║                                               │      Its terminal asks it already. volee sends nothing, and holds it no more.                            ║workspace     5 min  ┃
+│                     ║                                               │                                                                                                          ║                     ┃
 │                     ║                                               │    i deny it, and say why in your own words                                                              ║finished · 26 min ─╮ ┃
 │                     ║                                               │                                                                                                          ║                   │ ┃
 │                     ║                                               │                                                                                                          ║rders endpoints    │ ┃

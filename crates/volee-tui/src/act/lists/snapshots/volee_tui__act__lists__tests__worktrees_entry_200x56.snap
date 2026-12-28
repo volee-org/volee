@@ -21,15 +21,15 @@ expression: shown
 │                     ║      work-8                                            can go: merged into main                                                                          ║━ ▷1 ◉ permission ━┓ ┃
 │                     ║      work-10                                           uncommitted changes in 3 files                                                                    ║sts/orders -q      ┃ ┃
 │                     ║    ▾ agents on their own                                                                                                                                 ║                   ┃ ┃
-│                     ║      shop                                                                                                                                                ║rs API behind the  ┃ ┃
+│                     ║      shop                                                                                                                                                ║rs API behind the… ┃ ┃
 │                     ║      work-1                               ↑1           uncommitted changes in 3 files                                                                    ║                   ┃ ┃
-│                     ║      work-3                 ╔═ shop work-4 ════════════════════════════════════════════════════════════════════════════════╗                             ║                   ┃ ┃
-│                     ║      work-5                 ║                                                                                              ║                             ║%                  ┃ ┃
-│                     ║      work-7                 ║  /w/shop-work-4                                                                              ║                             ║                   ┃ ┃
-│                     ║      work-9                 ║  mission checkout                                                                            ║                             ║wer · ↵ open ━━━━━━┛ ┃
-│                     ║      work-11                ║  against main                                                                                ║                             ║              2 min  ┃
-│                     ║                             ║  in it: agent-4                                                                              ║                             ║ld            4 min  ┃
-│                     ║                             ║                                                                                              ║                             ║workspace     5 min  ┃
+│                     ║      work-3                 ╔═ shop work-4 ════════════════════════════════════════════════════════════════════════════════╗                             ║%                  ┃ ┃
+│                     ║      work-5                 ║                                                                                              ║                             ║                   ┃ ┃
+│                     ║      work-7                 ║  /w/shop-work-4                                                                              ║                             ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║      work-9                 ║  mission checkout                                                                            ║                             ║              2 min  ┃
+│                     ║      work-11                ║  against main                                                                                ║                             ║ld            4 min  ┃
+│                     ║                             ║  in it: agent-4                                                                              ║                             ║workspace     5 min  ┃
+│                     ║                             ║                                                                                              ║                             ║                     ┃
 │                     ║                             ║  uncommitted changes in 3 files                                                              ║                             ║finished · 26 min ─╮ ┃
 │                     ║                             ║                                                                                              ║                             ║                   │ ┃
 │                     ║                             ║  p prepare                                                                                   ║                             ║rders endpoints    │ ┃

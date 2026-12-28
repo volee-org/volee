@@ -12,7 +12,7 @@ expression: screen(&mut app)
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout    ╔═ sound ══════════════════════════════════════════════════════╗─── ◉ 1 waits ─╮ ┃
 │                 ║                                                              ║n one thing p… │ ┃
-│ ▾ ON THEIR OWN ─║  ▸ sound       on                                            ║orking · 1 fi… │ ┃
+│ ▾ ON THEIR OWN ─║  ▸ sound       on                                            ║inished · …    │ ┃
 │   ● nightly-deps║    volume      70%  ▮▮▮▮▮▮▮▯▯▯                               ║───────────────╯ ┃
 │   ○ try-ratatui ║    question    on   Glass                                    ║ ◉ permission ━┓ ┃
 │                 ║    permission  off  Ping                                     ║st             ┃ ┃

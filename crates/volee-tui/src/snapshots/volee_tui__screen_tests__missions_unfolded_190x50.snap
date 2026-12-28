@@ -20,7 +20,7 @@ expression: "screen(&mut app, 190, 50)"
 ┃ ▾ ON THEIR OWN ─────────────── ┃│                                       ╭─ ◆ auth-refactor ──── ● working ─╮  ┃  ╭─ ◆ checkout ─── ○ idle · 12 min ─╮   ╭─ api-orders ─ ○ idle · 12 min ─╮ │
 ┃   ● nightly-deps             ● ┃│                                       │ shop-api                         │┈┈┃┈┈│ Sell more than one thing per     │┈•┈│ +212 −18 ↑3                    │ │
 ┃   ○ try-ratatui              ○ ┃│                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ cart                             │ ┊ │ Builds the orders API behind   │ │
-┃                                ┃│                                       │ Opus 5.5                         │     │ 1 idle · 1 ended · 1 finished    │ ┊ │ the cart                       │ │
+┃                                ┃│                                       │ Opus 5.5                         │     │ 1 finished · 1 idle · 1 ended    │ ┊ │ the cart                       │ │
 ┃                                ┃│                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ │ feat/orders                    │ │
 ┃                                ┃│                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ │
 ┃                                ┃│                                                                                │ Opus 5.5                         │ ┊ │ Opus 5.5                       │ │

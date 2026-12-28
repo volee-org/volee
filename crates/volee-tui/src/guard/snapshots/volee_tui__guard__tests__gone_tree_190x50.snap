@@ -23,11 +23,11 @@ expression: "sized(&mut app, width, height)"
 │                ║                                                          •>                •>                •>                                                          ║ API behind … │ ┃
 │                ║                                                          WC                AR                ND                                                          ║              │ ┃
 │                ║                             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                             ║              │ ┃
-│                ║                             ║                                                                                              ║                             ║              │ ┃
-│                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║──────────────╯ ┃
-│                ║                             ║  sent.                                                                                       ║                             ║         2 min  ┃
-│                ║                             ║  What you wrote is kept here until you close it.                                             ║                             ║         4 min  ┃
-│                ║                             ║  │ first no, ask me before you quit or remove any of my files▏                               ║                             ║rkspace  5 min  ┃
+│                ║                             ║                                                                                              ║                             ║──────────────╯ ┃
+│                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║         2 min  ┃
+│                ║                             ║  sent.                                                                                       ║                             ║         4 min  ┃
+│                ║                             ║  What you wrote is kept here until you close it.                                             ║                             ║rkspace  5 min  ┃
+│                ║                             ║  │ first no, ask me before you quit or remove any of my files▏                               ║                             ║                ┃
 │                ║                             ║                                                                                              ║                             ║─ ✓ finished ─╮ ┃
 │                ║                             ║  esc close                                                                                   ║                             ║              │ ┃
 │                ║                             ║                                                                                              ║                             ║ers endpoints │ ┃

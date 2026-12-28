@@ -20,14 +20,14 @@ expression: text(&buffer)
 │                                │┃                                       ╭─ ◆ auth-refactor ──── ⠹ working ─╮  ┃  ╭─ ◆ checkout ── ◉ 1 worker waits ─╮   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
 │                                │┃                                       │ shop-api                         │┈•┃•┈│ Sell more than one thing per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
 │                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ cart                             │ • ┃ +212 −18 ↑3                    ┃ ┃
-│                                │┃                                       │ Opus 5.5                         │     │ 1 waits · 1 working · 1 finished │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃                                       │ Opus 5.5                         │     │ 1 waits · 1 finished · 1 working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
-│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┃ Opus 5.5                       ┃ ┃
-│                                │┃                                                                                ╰──────────────────────────────────╯ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
-│                                │┃                                                                                                                     •   ◆ cart totals             2 min  ┃
-│                                │┃                                                                                                                     ┊   ◎ watch the build         4 min  ┃
+│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
+│                                │┃                                                                                ╰──────────────────────────────────╯ ┊   ◆ cart totals             2 min  ┃
+│                                │┃                                                                                                                     •   ◎ watch the build         4 min  ┃
 │                                │┃                                                                                                                     ┊   ▶ cargo test --workspace  5 min  ┃
+│                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
 │                                │┃    ╭─ nightly-deps ───── ⠹ working ─╮   ╭─ try-ratatui ───────── ○ idle ─╮                                          •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    │ deps                           │   │ Try ratatui widgets on a       │                                          ┊ │ Documents the orders endpoints │ ┃

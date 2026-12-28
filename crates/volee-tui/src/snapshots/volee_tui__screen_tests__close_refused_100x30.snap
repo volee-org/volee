@@ -12,7 +12,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ○ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ─────── ○ idle ─╮ ┃
 │   ▸ closed (2)           │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 working · 1 ended · 1 fi… │ ┃
+│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 finished · 1 working · …  │ ┃
 │ ▾ O╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗──╯ ┃
 │   ●║                                                                                        ║ ─╮ ┃
 │   ○║  Not closed, nothing changed:                                                          ║% │ ┃

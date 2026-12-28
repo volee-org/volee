@@ -23,11 +23,11 @@ expression: "sized(&mut app, width, height)"
 │    ║                                                │                                                                                │                                                ║… │ ┃
 │    ║                                         ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                                         ║  │ ┃
 │    ║                                         ║                                                                                              ║                                         ║  │ ┃
-│    ║                                         ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                                         ║  │ ┃
-│    ║                                         ║  sent.                                                                                       ║                                         ║──╯ ┃
+│    ║                                         ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                                         ║──╯ ┃
+│    ║                                         ║  sent.                                                                                       ║                                         ║in  ┃
 │    ║                                         ║  What you wrote is kept here until you close it.                                             ║                                         ║in  ┃
 │    ║                                         ║  │ first no, ask me before you quit or remove any of my files▏                               ║                                         ║in  ┃
-│    ║                                         ║                                                                                              ║                                         ║in  ┃
+│    ║                                         ║                                                                                              ║                                         ║    ┃
 │    ║                                         ║  esc close                                                                                   ║                                         ║ ─╮ ┃
 │    ║                                         ║                                                                                              ║                                         ║  │ ┃
 │    ║                                         ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                         ║s │ ┃
