@@ -6,7 +6,8 @@ description: Every key of volee, screen by screen.
 You need four keys to start. The others are here when you look for them, and `?` shows those of the
 screen you are on.
 
-**To merge:** select the agent, open its finished work with `o`, then press `m` and `y`.
+**To merge:** select an agent that has finished, and press `m`: its work opens, for you to read. `m` again shows
+what would be merged, and `y` merges it.
 
 | Key | What it does |
 | --- | --- |
@@ -47,7 +48,7 @@ does not answer it.
 | `Z` | [Ignores a whole project](#ignoring-a-project). `P` shows those you ignore |
 | `P` | Lists your projects: there, `Z` ignores one and `z` brings it back |
 | `u` | Takes back your last answer, for 5 seconds |
-| `d` `r` `f` `m` | [Finished work](#finished-work): the changes, a review, a fix, the merge (`m`, then `y`) |
+| `d` `r` `f` `m` | [Finished work](#finished-work): the changes, a review, a fix, the merge (`m` opens the work, `m` again asks, `y` merges) |
 | `e` `E` | Opens the folder of the agent in your editor |
 | `space` | [The menu](#menu) |
 | `,` | [The settings](#settings) |

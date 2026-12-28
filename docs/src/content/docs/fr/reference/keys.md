@@ -6,7 +6,8 @@ description: Toutes les touches de volee, écran par écran.
 Quatre touches suffisent pour commencer. Les autres sont ici quand vous les cherchez, et `?` montre celles de l'écran où
 vous êtes.
 
-**Pour fusionner :** sélectionnez l'agent, ouvrez son travail fini avec `o`, puis tapez `m` et `y`.
+**Pour fusionner :** sélectionnez un agent qui a fini et tapez `m` : son travail s'ouvre, pour que vous le lisiez. Un
+second `m` montre ce qui serait fusionné, et `y` le fusionne.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
@@ -46,7 +47,7 @@ Une fenêtre qui vient de s'ouvrir ignore les touches un instant, pour éviter u
 | `Z` | [Ignore tout un projet](#ignorer-un-projet). `P` montre ceux que vous ignorez |
 | `P` | Liste vos projets. Dans cette liste, `Z` ignore un projet et `z` le fait revenir |
 | `u` | Annule votre dernière réponse, pendant les 5 secondes qui suivent |
-| `d` `r` `f` `m` | Pour [un travail fini](#un-travail-fini) : voir les changements, demander une relecture, demander une correction, fusionner (`m`, puis `y`) |
+| `d` `r` `f` `m` | Pour [un travail fini](#un-travail-fini) : voir les changements, demander une relecture, demander une correction, fusionner (`m` ouvre le travail, un second `m` demande confirmation, `y` fusionne) |
 | `e` `E` | Ouvre le dossier de l'agent dans votre éditeur |
 | `espace` | Ouvre [le menu](#menu) |
 | `,` | Ouvre [les réglages](#les-réglages) |
