@@ -13,7 +13,8 @@ each part, a way to check it yourself.
 | Your question | What answers it | As installed |
 | --- | --- | --- |
 | Can it allow a command without me? | volee refuses an agent that tries to answer a permission, and silence is never a yes | Always |
-| Can it merge without me? | Only by rules you write, for low risk changes, in the projects you name | Off |
+| Can it merge without me? | By rules you write, for low risk changes, in the projects you name | Off |
+| Can an agent merge? | Only a lead, a session you made the head of others, and only the work done under it | [If you have a lead](#who-can-say-yes) |
 | Can a project loosen my rules? | A project's own rules can only make volee stricter, unless you say that you trust it | Not trusted |
 | Can someone on the network reach it? | It listens on your machine only | Always |
 | Does it send my code somewhere? | Not by itself. It runs `claude`, `git` and `gh`, which do | [See the list](#what-leaves-your-machine) |
@@ -91,6 +92,13 @@ shows the address it listens on.*
   screen you opened.
 - **It never runs a command it suggests.** It writes it in a terminal; you press
   Enter.
+- **It never runs a project's preparation commands without your yes.** A new copy
+  of a project often needs one, to install its packages for example. volee shows
+  you the exact commands; until you agree, they do not run and the agent starts
+  without them. Your yes is for those commands, and for the files volee knows can
+  change what they do, such as the list of packages. If one of them changes, it
+  asks again. That list of files cannot be complete, so agree only for a project
+  you trust.
 - **It never removes an agent's copy of a project by force.** A change that is not
   committed, a file git does not know, a program still in it: it stays. You alone
   can accept to lose files that git ignores.
@@ -116,6 +124,10 @@ recognised as an agent, and in doubt it is not taken for you.
 | Close a mission | Yes | One under it, or that no other lead has | No |
 | Start an agent | Yes | Yes | **Yes** |
 
+A lead is told to merge, or to close, only when you ask it to. volee cannot check
+that you did: it writes down who merged. If you do not want this, have no lead:
+volee works without one.
+
 You are not held to the lead's rules: volee shows you a failing check, and lets
 you merge.
 
@@ -131,7 +143,7 @@ The request is still in Claude Code's terminal.*
 
 - **An agent doing harm with what it is allowed.** Claude Code's permissions
   decide that. In its `auto` mode, volee sees no permission at all.
-- **A program built to deceive.** volee stops an agent that oversteps. A program
+- **A program built to deceive.** volee refuses an agent what is not its role. A program
   that runs as you can open a terminal that looks like yours, or change volee's
   files.
 - **An agent working around a refusal.** A no stops that request. The agent may

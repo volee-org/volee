@@ -12,11 +12,12 @@ et vous donne à chaque fois un moyen de vérifier.
 | Votre question | Ce qui y répond | À l'installation |
 | --- | --- | --- |
 | Peut-il autoriser une commande sans moi ? | volee refuse qu'un agent réponde à une demande d'autorisation, et un silence ne vaut jamais un oui | Toujours |
-| Peut-il fusionner sans moi ? | Seulement par des règles que vous écrivez, pour des changements à faible risque, dans les projets que vous nommez | Désactivé |
+| Peut-il fusionner sans moi ? | Par des règles que vous écrivez, pour des changements à faible risque, dans les projets que vous nommez | Désactivé |
+| Un agent peut-il fusionner ? | Seulement un « lead », une session que vous avez mise à la tête des autres, et seulement le travail fait sous ses ordres | [Si vous avez un lead](#qui-peut-dire-oui) |
 | Un projet peut-il assouplir mes règles ? | Les règles d'un projet peuvent seulement rendre volee plus strict, sauf si vous lui faites confiance | Pas de confiance |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | volee n'écoute que sur votre machine | Toujours |
 | Envoie-t-il mon code quelque part ? | Pas lui-même. Mais il lance `claude`, `git` et `gh`, qui le font | [Voir la liste](#ce-qui-sort-de-votre-machine) |
-| Contient-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable | [Voir les limites](#ce-que-volee-ne-peut-pas-empêcher) |
+| Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable | [Voir les limites](#ce-que-volee-ne-peut-pas-empêcher) |
 
 ## Ce qu'il lit
 
@@ -95,6 +96,14 @@ montre l'adresse sur laquelle il écoute.*
   vous avez ouvert l'écran de cet agent.
 - **Il n'exécute jamais une commande qu'il propose.** Il l'écrit dans un terminal ;
   c'est vous qui appuyez sur Entrée.
+- **Il ne lance jamais les commandes de préparation d'un projet sans votre oui.** Une
+  nouvelle copie d'un projet en a souvent besoin, par exemple pour installer ses
+  paquets. volee vous montre les commandes exactes ; tant que vous n'avez pas dit
+  oui, elles ne tournent pas et l'agent démarre sans elles. Votre oui vaut pour ces
+  commandes, et pour les fichiers que volee connaît et qui changent ce qu'elles
+  font, comme la liste des paquets. Si l'un d'eux change, il redemande. Cette liste
+  de fichiers ne peut pas être complète : ne dites oui que pour un projet en qui
+  vous avez confiance.
 - **Il ne supprime jamais de force la copie de travail d'un agent.** Un changement
   non enregistré dans git, un fichier que git ne connaît pas, un programme encore
   dedans : elle reste. Vous seul pouvez accepter de perdre des fichiers que git
@@ -124,6 +133,10 @@ reconnu comme un agent ; en cas de doute, volee ne le prend pas pour vous.
 | Clore une mission | Oui | Une mission sous ses ordres, ou qu'aucun autre lead ne suit | Non |
 | Lancer un agent | Oui | Oui | **Oui** |
 
+Un lead a pour consigne de ne fusionner, ou de ne clore, que si vous le lui demandez.
+volee ne peut pas vérifier que vous l'avez fait : il note qui a fusionné. Si vous ne
+voulez pas de cela, n'ayez pas de lead : volee marche sans.
+
 Vous n'êtes pas tenu aux règles du lead : volee vous montre un contrôle en échec, et
 vous laisse fusionner.
 
@@ -141,7 +154,7 @@ La demande est toujours dans le terminal de Claude Code.*
 - **Un agent qui fait des dégâts avec ce qu'il a le droit de faire.** Ce sont les
   permissions de Claude Code qui en décident. Dans son mode `auto`, volee ne voit
   passer aucune demande d'autorisation.
-- **Un programme fait pour tromper.** volee arrête un agent qui dépasse son rôle. Un
+- **Un programme fait pour tromper.** volee refuse à un agent ce qui sort de son rôle. Un
   programme qui tourne sous votre nom peut ouvrir un terminal semblable au vôtre, ou
   modifier les fichiers de volee.
 - **Un agent qui contourne un refus.** Votre non arrête cette demande-là. L'agent

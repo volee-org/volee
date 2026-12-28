@@ -81,7 +81,8 @@ essential of both by itself.
 
 ## 2. The demo: three missions
 
-An invented team of four agents, drawn as birds, on one small project. A
+The invented team of `volee demo`, drawn as birds: a lead, a mission and its
+workers. A
 banner says all along: "This is a simulation. Nothing runs, nothing is sent."
 Each mission has at most four actions, in any order one likes, and stands alone.
 
@@ -103,11 +104,46 @@ choice (allowing the forced push) is possible, harmless, and explained.
 
 **How it is made.** A small program in plain JavaScript, written for the page,
 with no library: under 100 kB, loaded only when one starts to play. The other
-way, compiling volee's own interface for the browser, would never drift from the
-real one. But that code also starts programs and reads git, so it would have to
-be taken apart first, and a drawn terminal says nothing to a screen reader. The
-price of our way is drift: words and keys must be compared with volee at each
-release. That is one more line in RELEASING.md.
+way, compiling volee's whole interface for the browser, would never drift from
+the real one. But that code also starts programs and reads git, so it would have
+to be taken apart first, and a drawn terminal says nothing to a screen reader.
+
+**What it shares with volee.** The price of our way is drift, so everything that
+is data is not copied: it is **exported from the Rust code to files in the
+repository, and a test compares them**. Whoever changes a word, a colour or a
+feather sees the test fail, runs one command that writes the files again, and the
+site follows. Read in the code of 0.29.0 and 0.30.0, not tried:
+
+| What | Where it is today | Shared? |
+| --- | --- | --- |
+| The birds | `birds/`, three plumages, drawn by calculation. The folder uses nothing else of volee, and already draws a sheet of every state at every size (`birds::demo::sheet`) | Yes: the sheets, as pixels, with the place of each drawing |
+| The invented team, its question, its permission, its finished work, its messages | `demo/scene.rs` and `demo/work.rs`, in the types the daemon sends, which already know how to become JSON | Yes, whole |
+| What a command does, in words | `messages/effect.rs` | Yes: the sentence for each command of the demo |
+| The themes | `theme/palettes.rs`, a table of eleven; the birds' own colours in `birds/paint.rs` | Yes |
+| The words of the menu, the first gestures and their keys | `leader.rs` and `gestures.rs`, tables | Yes |
+| The other keys | Conditions in the code (`app.rs`), and a help text beside | No: compared by hand. The demo uses few |
+| The tree and the flights | `birds/scene.rs`, `painter.rs` | The tree as a still picture; the flights are redone, simpler |
+| What happens after an answer, the explanations, the sentences for a screen reader, the French | Nowhere | No: written by hand. If a shared text has no French, the build of the site stops |
+
+*On the Rust side*: one test in `volee-tui`, since most of this is private to
+that crate, and the files it writes. No change to the program people install, and
+no new dependency. CI already runs the tests, on macOS and Linux: the drawings
+use a few powers and distances, so check first that both systems give the same
+pixels.
+
+*What it changes in the missions*: `volee demo` already has one question, one
+permission and one finished work. The browser takes **that team** rather than
+another one, so that a person who then types `volee demo` meets the same birds.
+One thing is missing there: its permission is `make migrate`, too mild for "Say
+no". Add the forced push to `volee demo`, or keep it for the browser alone.
+
+*A single source read on both sides* is possible for the birds only: their folder
+could be compiled alone for the browser (WebAssembly), flights included. It asks
+for a crate of its own, one more tool to build the site, and a weight nobody has
+measured. To look at again if redoing the flights by hand turns out poor.
+
+*When*: once 0.29.0 and 0.30.0 are together on `main`. Both change the birds, and
+the first gives them a new tree.
 
 ## 3. The README
 
@@ -210,4 +246,4 @@ an argument one can check.
    section 10 done, the demo tried by people who never saw volee.
 
 Correcting SECURITY.md, the README and the introduction does not need any of
-this: see `security-md-fixes.md` once it is written.
+this: see [security-md-fixes.md](security-md-fixes.md).

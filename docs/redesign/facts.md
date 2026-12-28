@@ -37,6 +37,7 @@ The texts to correct first. "False" means a reader who relies on it is wrong;
 | 13 | configuration.md:3 "Everything volee reads is in `~/.config/volee/`" | True of its settings only: section 2 lists the rest. | Badly worded |
 | 14 | installation.md "Uninstall" | Correct as far as it goes; it leaves the installer's receipt, its `env` files and the lines in shell profiles. It also ends with "worktrees and branches are not touched" without saying that some were made by volee. See section 7. | Incomplete |
 | 15 | getting-started.md:42: automatic review is "off: it uses your Claude quota" | True only of the guided start, which writes `auto = false` unless you tick it (`cli/cmd/setup_host.rs:165`). **With no `config.lua` the review is on** (`config/lib.rs:268`; test at `:1346`). Descriptions are on in both cases, and the guided start does not mention them. | Embellished |
+| 16 | SECURITY.md:60 "volee merges when you confirm it, or by an automatic merge" | A lead merges too, for work under it, with `volee merge` (`daemon/acts.rs:697`, `By::Lead`). It is told to do so only when you ask; volee cannot prove that you did (ADR 0036). | Incomplete |
 
 Two places where the intent documents (AGENTS.md, comments) are behind the code,
 without effect on readers: AGENTS.md still says the daemon observes "hooks over
@@ -162,13 +163,13 @@ Say the exception in the same sentence as the rule.
 | 2 | Types into an agent | In the view you opened, your own keys. A message goes through Claude Code's own channel, never by typing. | `daemon/letters.rs:7`; ADR 0017 |
 | 3 | Runs a command it proposes | It types it at a prompt of its own and leaves Enter to you. | `mux/rex.rs:342`, `mux/tmux.rs:437`; ADR 0015 |
 | 4 | Decides a permission for you | None in volee: a lead cannot either. Claude Code itself decides in its `auto` mode, and then **nothing reaches volee**. | `daemon/delegation.rs:540` `may_decide` |
-| 5 | Merges without a decision | An automatic merge **you turned on in your own rules**: off by default, never for a high risk, never when the base is a guess. | `rules/settings.rs:155`; `daemon/actions/mod.rs:600` |
+| 5 | Merges without a decision | An automatic merge **you turned on in your own rules**: off by default, never for a high risk, never when the base is a guess. And a **lead** merges work under it: it is told to do so only when you ask, but volee cannot prove that you did (ADR 0036). | `rules/settings.rs:155`; `daemon/actions/mod.rs:600` |
 | 6 | Pushes, or deletes a remote branch | A merge through `gh` changes the remote. Whether the forge then deletes the branch is a setting of the forge. | `git/forge.rs:384` |
 | 7 | Forces the removal of a worktree | None. Uncommitted or untracked files, a lock, a living agent or program: it is kept. You, not a lead, may agree to lose the files git ignores, one worktree at a time. | `git/cli.rs:612` `removal_refusal`; `daemon/acts.rs:1660` |
 | 8 | Kills an agent (`SIGKILL`) | It asks it to end, with `SIGTERM` or `claude stop`: when you confirm it, when a mission is closed, or when a worker is released by its coordinator or its lead (`daemon/release.rs:54`). `SIGKILL` is only for what volee started itself and that does not end: git after 2 s, a preparation command. | `tui/close/programs.rs:252`; `git/command.rs:7`; `prepare/run.rs:181` |
 | 9 | Lets a repository loosen your rules | None: `.volee/rules.lua` can raise a risk, not lower it, unless you listed that repository as trusted. | `rules/engine.rs:88` |
 | 10 | Changes another setting of Claude Code | None found. | `setup/agents/claude.rs` |
-| 11 | Runs a repository's setup commands without a yes | None. A yes is for these exact commands: any change asks again. Variables whose names look like secrets are not passed on. | ADR 0053; `prepare/run.rs:277` |
+| 11 | Runs a repository's setup commands without a yes | None. Never agreed: the agent starts without them. A yes, the person's only, is for these exact commands and for the content of the files known to change what runs: a change asks again, and the agent waits. ADR 0053 says that this list of files is never complete. Variables whose names look like secrets are not passed on. | ADR 0053; `prepare/run.rs:277` |
 
 **The limit to state plainly.** volee protects against an agent that oversteps,
 not against a program built to deceive. Anything that runs as you can open a
