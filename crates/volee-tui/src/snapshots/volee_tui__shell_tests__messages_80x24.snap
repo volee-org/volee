@@ -10,7 +10,7 @@ expression: shown
 ║   ◉   ◉ api-orders   ◉   ✓                                           n next  ║
 ║                                                                              ║
 ║   O>    api-orders · worker of checkout                                      ║
-║   AO    ◉ asks you a permission · 12 min   its terminal asks in 9 min        ║
+║   AO    ◉ asks you a permission · 12 min   its terminal asks too             ║
 ║                                                                              ║
 ║  It wants to run this command:                                               ║
 ║   $ pytest tests/orders -q                                                   ║
@@ -18,7 +18,7 @@ expression: shown
 ║                                                                              ║
 ║     1 Allow, this time only                                                  ║
 ║     2 Deny                                                                   ║
-║     3 Let its own terminal ask                                               ║
+║     3 Answer it in its own terminal                                          ║
 ║     i deny it, and say why in your own words                                 ║
 ║                                                                              ║
 ║                                                                              ║

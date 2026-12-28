@@ -9,7 +9,7 @@ expression: "screen(&mut app, 100, 30)"
 ║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
 ║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
 ║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a permission · 12 min                 ║
-║  ▌  AO   Bash: pytest…              │           its terminal asks in 10 min                      ║
+║  ▌  AO   Bash: pytest…              │           its terminal asks too: the first answer wins     ║
 ║                                     │                                                            ║
 ║   TO READ · 2                       │ It wants to run this command:                              ║
 ║     ^>   ✓ docs-api         26 min  │                                                            ║
@@ -21,9 +21,9 @@ expression: "screen(&mut app, 100, 30)"
 ║                                     │                                                            ║
 ║                                     │    2 Deny                                                  ║
 ║                                     │                                                            ║
-║                                     │    3 Let its own terminal ask                              ║
-║                                     │      volee stops holding it, and nothing is answered       ║
-║                                     │      here.                                                 ║
+║                                     │    3 Answer it in its own terminal                         ║
+║                                     │      Its terminal asks it already. volee sends nothing,    ║
+║                                     │      and holds it no more.                                 ║
 ║                                     │                                                            ║
 ║                                     │    i deny it, and say why in your own words                ║
 ║                                     │                                                            ║

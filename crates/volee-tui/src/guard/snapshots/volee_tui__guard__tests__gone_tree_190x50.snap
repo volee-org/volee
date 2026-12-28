@@ -24,7 +24,7 @@ expression: "sized(&mut app, width, height)"
 │                ║                                                          WC                AR                ND                                                          ║                ┃
 │                ║                             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                             ║                ┃
 │                ║                             ║                                                                                              ║                             ║                ┃
-│                ║                             ║  That request is gone: it was answered elsewhere, or its terminal asks now. Nothing was      ║                             ║                ┃
+│                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║                ┃
 │                ║                             ║  sent.                                                                                       ║                             ║                ┃
 │                ║                             ║  What you wrote is kept here until you close it.                                             ║                             ║                ┃
 │                ║                             ║  │ first no, ask me before you quit or remove any of my files▏                               ║                             ║                ┃

@@ -7,7 +7,7 @@ x╔═ What api-orders asks you ═══════════════�
 x║                                                                            ║x
 x║     O>     api-orders · worker of checkout                                 ║x
 x║     AO     ◉ asks you a permission · 2 min                                 ║x
-x║            its terminal asks in 9 min                                      ║x
+x║            its terminal asks too: the first answer wins                    ║x
 x║                                                                            ║x
 x║  It wants to run this command:                                             ║x
 x║                                                                            ║x
@@ -17,7 +17,7 @@ x║  It deletes "build/cache". Nothing brings it back.                         
 x║                                                                            ║x
 x║     1 Allow, this time only                                                ║x
 x║     2 Deny                                                                 ║x
-x║     3 Let its own terminal ask                                             ║x
+x║     3 Answer it in its own terminal                                        ║x
 x║     i deny it, and say why in your own words                               ║x
 x║                                                                            ║x
 x║                                                                            ║x

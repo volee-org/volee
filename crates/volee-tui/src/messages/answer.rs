@@ -724,7 +724,7 @@ impl App {
     fn how_it_went(&self, id: &str) -> String {
         let mut settled = self.snapshot.settled.iter().rev();
         settled.find(|settled| settled.id == id).map_or_else(
-            || "answered elsewhere, or its terminal asks now".to_owned(),
+            || "answered elsewhere, or volee holds it no more".to_owned(),
             |settled| settled.how.clone(),
         )
     }

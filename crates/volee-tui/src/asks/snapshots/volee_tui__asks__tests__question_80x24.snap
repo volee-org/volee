@@ -10,13 +10,13 @@ x║   ◉   ◉ web-checkout                                               n ne
 x║                                                                            ║x
 x║     O>     web-checkout · worker of checkout                               ║x
 x║     WC     ◉ asks you a question · 1 min                                   ║x
-x║            its terminal asks in 9 min                                      ║x
+x║            its terminal asks too: the first answer wins                    ║x
 x║                                                                            ║x
 x║  Which color?                                                              ║x
 x║                                                                            ║x
 x║     1 blue                                                                 ║x
 x║     2 red                                                                  ║x
-x║     3 Let its own terminal ask                                             ║x
+x║     3 Answer it in its own terminal                                        ║x
 x║     i answer in your own words                                             ║x
 x║                                                                            ║x
 x║                                                                            ║x
