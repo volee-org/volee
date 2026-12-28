@@ -4,6 +4,7 @@
     python3 journeys/run.py --short              the short gate: about ten, a quarter of an hour
     python3 journeys/run.py --only permission    some of them (repeatable)
     python3 journeys/run.py --repeat 3           three times in a row
+    python3 journeys/run.py --lanes 3            three at a time, the output of each in a file
     python3 journeys/run.py --volee target/release/volee
 
 The journeys that open panes in Rex run outside the fence. They are left out, and named as not
@@ -18,6 +19,7 @@ import sys
 import time
 
 import journey as J
+import lanes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -69,10 +71,16 @@ def main():
     which.add_argument("--short", action="store_true",
                        help="only the short gate: " + ", ".join(SHORT))
     parser.add_argument("--repeat", type=int, default=1, help="run them this many times")
+    parser.add_argument("--lanes", type=int, default=1, metavar="N",
+                        help="play N at a time (see lanes.py); 1, one after the other, is the default")
     parser.add_argument("--volee", help="the binary under test (default: built here)")
     parser.add_argument("--model", default="haiku", help="the model of the throwaway agents")
     parser.add_argument("--keep", action="store_true", help="leave each journey running")
     args = parser.parse_args()
+    if args.lanes < 1:
+        parser.error("--lanes is at least 1")
+    if args.lanes > 1 and args.keep:
+        parser.error("--keep looks at one journey at a time: without --lanes")
     # The harness checks itself first, with no claude; and no token, no run.
     if subprocess.run([sys.executable, os.path.join(HERE, "harness_selftest.py")], check=False).returncode:
         raise SystemExit("the harness self-test failed: nothing was run")
@@ -80,6 +88,13 @@ def main():
     binary = os.path.abspath(args.volee) if args.volee else J.build()
 
     names, left = chosen(args.only, args.short, os.environ.get("VOLEE_JOURNEY_UNFENCED") == "1")
+    if args.lanes > 1:
+        passed = lanes.main(args.lanes, names, args.repeat, lambda name: [
+            sys.executable, path_of(name), "--volee", binary, "--model", args.model],
+            [path_of(name) for name in names], needs_rex)
+        for name, why in left:
+            print("NOT RUN {} ({})".format(name, why))
+        sys.exit(0 if passed else 1)
     results = []
     for turn in range(1, args.repeat + 1):
         for name in names:

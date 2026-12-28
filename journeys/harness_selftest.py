@@ -23,6 +23,7 @@ import time
 import common
 import fence
 import journey as J
+import lanes
 import ours
 import run as R
 import nomux as N
@@ -163,10 +164,11 @@ def check_fence(root):
             J.write_text(path, "the person wrote this")
         return True
 
-    line = "kernel (Sandbox) Sandbox: claude(7) deny(1) signal others [{}(8)] signum:15"
-    told = {name: bool(fence.refusals(line.format(name), root)[0]) for name in ("ps", "psql", "volee")}
-    check("a signal to a program out of the fence is told, but not to a `ps`: the run's is one too",
-          told == {"ps": False, "psql": True, "volee": True}, told)
+    line = "kernel (Sandbox) Sandbox: claude(7) deny(1) signal {} [{}(8)] signum:15"
+    for whose in ("others", "children"):
+        told = {name: bool(fence.refusals(line.format(whose, name), root)[0]) for name in ("ps", "psql", "volee")}
+        check("a signal to a program out of the fence ({}) is told, but not to a `ps`: the run's is one "
+              "too".format(whose), told == {"ps": False, "psql": True, "volee": True}, told)
 
     acts = list(FAULTS.items())
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -381,6 +383,164 @@ def check_signals():
     check("no journey and no script sends a signal but through ours.py", read and not found, found or "")
 
 
+# A journey of the lanes: says its lane, its copy of a sandbox and its port, and does as its name
+# says. `cleaned` proves that ctrl+c let it clean up, once.
+STAND_IN = """import os, signal, sys, time
+sys.path.insert(0, {here!r})
+import journey as J
+name, notes = sys.argv[1], {notes!r}
+def note(what):
+    with open(os.path.join(notes, name), "a") as file:
+        file.write(what + "\\n")
+lane = os.environ.get(J.LANE)
+note("start {{}} {{:.2f}}".format(lane, time.time()))
+note("port {{}}".format(J.free_port()))
+note("sandbox " + J.SANDBOXES)
+print("output of", name, "lane", lane, flush=True)
+if name == "b":
+    print(J.ACCOUNT + "429: a limit", flush=True)
+try:
+    time.sleep(30 if name == "sleeps" else 0.6)
+except KeyboardInterrupt:
+    time.sleep(0.3)
+    note("cleaned")
+    sys.exit(1)
+note("end {{:.2f}}".format(time.time()))
+sys.exit(1 if name == "red" or name == "shaky" and lane else 0)
+"""
+
+
+def notes_of(folder, name, word):
+    text = J.read_text(os.path.join(folder, name)) or ""
+    return [line.split(" ", 1)[1] if " " in line else line for line in text.splitlines()
+            if line.split(" ")[0] == word]
+
+
+def check_lanes(root):
+    """The runner of several journeys at a time, on stand-ins: no volee and no claude."""
+    names, _ = R.chosen(None, False, False)
+    jobs = [lanes.Job(name, 1) for name in names]
+    known = lanes.durations()
+    shared, alone = lanes.shared_out(jobs, known, lanes.ALONE)
+    check("the lanes and the end share every journey out, each once", sorted(shared + alone) == sorted(jobs)
+          and {job.name for job in alone} == set(lanes.ALONE))
+    times = [known.get(job.name, lanes.UNKNOWN) for job in shared]
+    check("the longest goes first", times == sorted(times, reverse=True) and shared[0].name == "lead-report", times[:5])
+    check("the table of durations names journeys only", not set(known) - set(R.JOURNEYS), set(known) - set(R.JOURNEYS))
+    check("with no fence, nothing runs beside another", lanes.why_not(False) and not lanes.why_not(True))
+
+    boxes, work = os.path.join(root, "boxes"), os.path.join(root, "lanes")
+    origin, copies = os.path.join(boxes, "alpha"), os.path.join(work, "copies")
+    os.makedirs(origin)
+    os.makedirs(copies)
+
+    def git(where, *args):
+        return subprocess.run(["git", "-C", where, "-c", "user.name=x", "-c", "user.email=x@example.invalid", *args],
+                              capture_output=True, text=True, check=False).stdout.strip()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "first")
+    J.write_text(os.path.join(origin, ".git", "info", "exclude"), ".claude/worktrees/\n")
+    tree = os.path.join(origin, ".claude", "worktrees", "mine")
+    git(origin, "worktree", "add", "-q", "-b", "mine", tree)
+    lanes.copy_sandboxes(["alpha", "none"], boxes, copies)
+    copy = os.path.join(copies, "alpha")
+    check("a copy of a sandbox has its main and its ignored files, no other branch, worktree nor remote",
+          git(copy, "rev-parse", "main") == git(origin, "rev-parse", "main") and os.listdir(copies) == ["alpha"]
+          and git(copy, "branch", "--format=%(refname:short)") == "main" and git(copy, "remote") == ""
+          and len(git(copy, "worktree", "list").splitlines()) == 1
+          and J.read_text(os.path.join(copy, ".git", "info", "exclude")) == ".claude/worktrees/\n")
+    check("the sandbox itself kept its worktree", len(git(origin, "worktree", "list").splitlines()) == 2)
+
+    def play(folder, names, alone=(), during=None):
+        notes, out = os.path.join(work, folder), os.path.join(work, folder + "-out")
+        os.makedirs(notes)
+        os.makedirs(out)
+        script = os.path.join(work, folder + ".py")
+        J.write_text(script, STAND_IN.format(here=R.HERE, notes=notes))
+        said = []
+        run = lanes.Lanes(2, lambda name: [sys.executable, script, name], out,
+                          say=lambda text, **_: said.append(text))
+        jobs = [lanes.Job(name, 1) for name in names]
+        helper = threading.Thread(target=during, args=(notes, run)) if during else None
+        if helper:
+            helper.start()
+        results = run.run(jobs, {}, alone)
+        if helper:
+            helper.join()
+        lines, passed = lanes.summary(jobs, results, run.stopping)
+        return notes, out, "\n".join(lines), passed, run
+
+    notes, out, text, passed, run = play("some", ["a", "b", "c", "shaky", "red", "last"], alone=("last",))
+    spans = {name: (float(notes_of(notes, name, "start")[0].split()[1]), float(notes_of(notes, name, "end")[0]))
+             for name in ("a", "b", "c", "last")}
+    check("two journeys run at once", spans["a"][0] < spans["b"][1] and spans["b"][0] < spans["a"][1], spans)
+    check("what is to run alone starts once the lanes are done",
+          spans["last"][0] >= max(spans[name][1] for name in "abc"), spans)
+    check("each has its own output", all("output of " + name in J.read_text(os.path.join(out, name + ".log"))
+                                         for name in ("a", "b", "c", "last")))
+    a, b = notes_of(notes, "a", "sandbox")[0], notes_of(notes, "b", "sandbox")[0]
+    check("each has its own sandboxes, removed with the run", a != b and a != J.SANDBOXES
+          and not os.path.exists(a) and not os.path.exists(run.root))
+    ranges = {(int(port) - 21000) // 500 for name in ("a", "b") for port in notes_of(notes, name, "port")}
+    check("each lane has its own ports", ranges == {1, 2}, ranges)
+    check("red in its lane and green alone: said, passed, and both outputs are kept",
+          "PASS shaky" in text and "sensitive to lanes" in text and "shaky.log" in text and "shaky.alone.log" in text
+          and "lane None" in J.read_text(os.path.join(out, "shaky.alone.log"))
+          and "lane None" not in J.read_text(os.path.join(out, "shaky.log")), text)
+    check("the last lines count those to read, and the errors of the account of a green one too",
+          text.splitlines()[-1].startswith("1 sensitive to lanes: read their output") and "b (1): " + J.ACCOUNT in text, text[-400:])
+    check("played again alone, it has the sandboxes themselves", notes_of(notes, "shaky", "sandbox")[-1] == J.SANDBOXES)
+    check("red both times is a failure of the run", "FAIL red" in text and "failed again alone" in text and not passed)
+    check("a run where only the lanes made one red passes", play("fine", ["a", "shaky"])[3])
+
+    def interrupt(notes, run):
+        wait_for(lambda: all(notes_of(notes, name, "sandbox") for name in ("sleeps",)), 20)
+        time.sleep(0.5)
+        os.kill(os.getpid(), signal.SIGINT)
+        os.kill(os.getpid(), signal.SIGINT)
+    began = time.time()
+    notes, out, text, passed, run = play("stopped", ["sleeps", "a", "b", "c", "d", "e", "f"], alone=("f",),
+                                         during=interrupt)
+    check("ctrl+c lets the journeys clean up, once, and starts no other",
+          notes_of(notes, "sleeps", "cleaned") == ["cleaned"] and "NOT RUN f" in text and not passed
+          and not os.path.exists(run.root) and time.time() - began < 15, text)
+
+
+def check_account_errors():
+    """What the test account says of a limit is told, green or not; a model asked for on purpose
+    that does not exist is not."""
+    def said(status, text):
+        return {"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": status,
+                "message": {"content": [{"type": "text", "text": text}]}}
+    found = J.account_errors([
+        said(404, "There is an issue with the selected model"), said(429, "a limit was reached"),
+        {"type": "system", "subtype": "api_error", "error": {"status": 529}, "retryAttempt": 1},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "the rate limit of 429"}]}}])
+    check("a limit and a retry of the test account are told, and nothing an agent says",
+          found == ["429: a limit was reached", "retried after 529"], found)
+
+
+def check_fence_of_lanes(root):
+    """A journey cannot stop a program of another one that plays beside it."""
+    if not fence.available():
+        return
+    protected = J.protected(os.path.join(root, "nobody"))
+    pid_file, said = os.path.join(root, "other-pid"), []
+    other = threading.Thread(target=lambda: said.append(fence.run(
+        [sys.executable, "-c", "import os, sys, time; sys.path.insert(0, {!r}); import fence; fence.try_canary(); "
+         "open({!r}, 'w').write(str(os.getpid())); time.sleep(8)".format(R.HERE, pid_file)], protected, say=lambda *_, **__: None)))
+    other.start()
+    wait_for(lambda: J.read_text(pid_file), 20)
+    pid = int(J.read_text(pid_file) or 0)
+    status = pid and fence.run(
+        [sys.executable, "-c", "import os, sys, time; sys.path.insert(0, {!r}); import fence; fence.try_canary(); OUTSIDE = {}\n"
+         "try:\n    os.kill(OUTSIDE, 15)\nexcept PermissionError: pass\ntime.sleep(3)".format(R.HERE, pid)],
+        protected, say=lambda *_, **__: None)
+    other.join()
+    check("a run that signals a program of another run is refused, and fails; the other goes on",
+          status == 1 and said == [0], (status, said))
+
+
 def main():
     root = os.path.realpath(tempfile.mkdtemp(prefix="vj-selftest-"))
     run = os.path.join(root, "run")
@@ -545,6 +705,9 @@ def main():
     check_rest(root)
     check_rung()
     check_signals()
+    check_lanes(os.path.realpath(root))
+    check_account_errors()
+    check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))
 
     failed = results.count(False)
