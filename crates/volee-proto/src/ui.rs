@@ -315,6 +315,10 @@ pub struct UiAgent {
     /// asked nothing volee holds (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits_for_person: Option<WaitsForPerson>,
+    /// Its turn ended with a question that the agent above it reads first, in the
+    /// report on it. With no answer it becomes [`Self::waits_for_person`] (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks_above: Option<AsksAbove>,
     /// Since when it has been in this state, in milliseconds since the Unix
     /// epoch, when known.
     pub since: Option<i64>,
@@ -518,6 +522,20 @@ pub struct WaitsForPerson {
     /// an interface says that it only seems so.
     #[serde(default)]
     pub declared: bool,
+}
+
+/// The question that ended the turn of an agent, while the one above it has it
+/// (ADR 0065).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AsksAbove {
+    /// Since when, in milliseconds since the Unix epoch.
+    pub since: i64,
+    /// The question, on one line.
+    pub why: String,
+    /// It said in the same turn what came of its action: it offers something more,
+    /// and nothing waits for the answer.
+    #[serde(default)]
+    pub offer: bool,
 }
 
 /// Where an agent may go on, when nothing proves it (ADR 0063).

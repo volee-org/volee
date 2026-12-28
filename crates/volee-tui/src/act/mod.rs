@@ -515,7 +515,11 @@ impl App {
             .chain(self.orphans().into_iter().map(|d| &d.session_id))
             .chain(late);
         let mut ids: Vec<String> = Vec::new();
-        for id in asked.chain(finished.iter().map(|a| &a.session_id)) {
+        // Those another agent answers first: seen, and nothing to do yet.
+        let above = self.snapshot.agents.iter();
+        let above = above.filter(|a| self.listed(a) && self.own_status(a) == Status::AsksAbove);
+        let left = above.chain(finished).map(|a| &a.session_id);
+        for id in asked.chain(left) {
             if !ids.contains(id) && !self.just_settled(id) {
                 ids.push(id.clone());
             }

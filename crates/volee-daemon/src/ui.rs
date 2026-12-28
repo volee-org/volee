@@ -526,6 +526,11 @@ async fn feed(
         .await;
         match built {
             Ok((mut snapshot, settings)) => {
+                let handed = crate::delegation::hand_over(
+                    &mut snapshot,
+                    settings.reports(),
+                    crate::acts::now_ms(),
+                );
                 snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 if revision == 0 || !shown::same(&snapshot, &published) {
                     revision += 1;
@@ -552,7 +557,7 @@ async fn feed(
                         crate::chime::keep_end(&store, heard.ended());
                     }
                 }
-                rings_at = next.into_iter().chain(rung.next).min();
+                rings_at = next.into_iter().chain(handed).chain(rung.next).min();
                 if let Some(notifier) = &notifier {
                     let anywhere = settings.on(crate::settings::UNFOCUSED);
                     let watching = open.any() && (open.looked_at() || !anywhere);
@@ -2194,6 +2199,7 @@ impl Sources {
                 decisions: &decisions,
                 settled: &settled,
                 kept: &kept,
+                missions: &missions,
                 closed: &missions_closed,
                 digest: &|session| crate::waits::digest_of(session, &went_on, &read),
                 started: &|session| {
@@ -2919,6 +2925,7 @@ mod tests {
             state: AgentState::Idle,
             waiting_for: None,
             waits_for_person: None,
+            asks_above: None,
             repo: None,
             git: None,
             git_error: None,

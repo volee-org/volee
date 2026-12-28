@@ -261,6 +261,13 @@ pub(crate) struct Digest {
     /// When it was heard, and the name of the agent when one started it.
     turn_at: i64,
     turn_of: Option<String>,
+    /// The person spoke, and no turn ended since.
+    spoke: Option<Opener>,
+    /// Somebody else spoke after that: the person cut the turn that answered them,
+    /// or it failed. The one that runs speaks to them too.
+    owed: Option<Opener>,
+    /// The questions that turn sent to other agents.
+    asked_agents: Vec<String>,
     /// When the last turn each agent started began, once it ended.
     heeded: BTreeMap<String, i64>,
     prompts: u32,
@@ -447,6 +454,7 @@ impl Digest {
             "PostToolUse" if question => {
                 self.asked = None;
                 self.person_at = Some(at);
+                self.spoke = Some(Opener::Person);
                 self.waits = None;
             }
             "PreToolUse" | "PostToolUseFailure" | "PermissionDenied" => self.close_dialog(),
@@ -462,9 +470,16 @@ impl Digest {
                 let words = payload
                     .get("last_assistant_message")
                     .and_then(Value::as_str);
-                let runs = self.ended.as_ref().is_some_and(|e| e.background > 0);
-                let found =
-                    words.and_then(|words| waits::Said::read(words, self.opened_by, runs, at));
+                self.spoke = None;
+                let sent = std::mem::take(&mut self.asked_agents);
+                let turn = waits::Turn {
+                    opener: self.owed.unwrap_or(self.opened_by),
+                    writer: self.turn_of.as_deref(),
+                    sent: &sent,
+                };
+                let found = words.and_then(|words| waits::Said::read(words, &turn, at));
+                // Until the person speaks, or a turn asks nothing more.
+                self.owed = self.owed.filter(|_| found.is_some());
                 // Only its last message counts. The same sentence, after a word
                 // that was not the person's, is the same wait.
                 let old = self.waits.take();
@@ -490,6 +505,7 @@ impl Digest {
                 Some("clear") => {
                     self.waits = None;
                     self.asked = None;
+                    (self.spoke, self.owed) = (None, None);
                     self.in_turn = false;
                     self.person_at = Some(at);
                 }
@@ -519,6 +535,9 @@ impl Digest {
         if by.is_the_person() {
             self.person_at = Some(at);
             self.asked = None;
+            (self.spoke, self.owed) = (Some(by), None);
+        } else if self.spoke.is_some() {
+            self.owed = self.spoke;
         }
         // What volee or Claude Code says answers nothing.
         if by != Opener::Machine {
@@ -530,6 +549,7 @@ impl Digest {
             self.turn_at = at;
             let by_an_agent = by == Opener::Agent;
             self.turn_of = by_an_agent.then(|| waits::writer(prompt)).flatten();
+            self.asked_agents.clear();
         }
         self.in_turn = true;
     }
@@ -639,6 +659,10 @@ impl Digest {
                     self.sent.push(Sent { to: line(to), at });
                 }
                 if main {
+                    let words = said("message").unwrap_or_default();
+                    self.asked_agents.extend(waits::words::questions(words));
+                    let old = self.asked_agents.len().saturating_sub(KEPT);
+                    self.asked_agents.drain(..old);
                     self.wrote = said("to")
                         .zip(said("message").or_else(|| said("summary")))
                         .map(|(to, words)| Wrote {

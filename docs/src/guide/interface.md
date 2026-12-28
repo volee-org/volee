@@ -209,6 +209,17 @@ comes from its last message only: it ends also when another agent speaks to it, 
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
 
+The question that ends a turn is for whoever reads it. Another agent never does: it gets
+only the messages sent to it. So volee takes that question for yours, even when another agent
+started the turn, unless the agent sent the same question to one, or names one in it.
+
+An agent under a lead or a coordinator asks that one first, which reads the question in the
+report. You see it at once, without a sound: its card says `asked <who>`, and Messages has it
+under `ANOTHER AGENT ANSWERS`. It becomes yours, with the sound, when nobody answers in five
+minutes, or when the one above has stopped. What an agent offers once its action is done only
+stays in the list, and `x` takes it away. It is yours from the start when it names you, when
+it asks for your approval, or when you spoke to that agent last and cut its answer with `esc`.
+
 Until you answer, or set it aside, the next action it would get stays in the list, and the
 agent is neither reminded nor released. Another agent of the mission that is free goes on with
 its own.

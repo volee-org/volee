@@ -29,15 +29,15 @@ even behind other windows.
 2. **Two sources, told apart on screen.**
    - *Said*: the agent runs `volee waits "<why>"`, from a session volee lists: Claude Code's
      today. The process that calls says which one; the session it names is no proof.
-   - *Guessed*: the daemon reads the last words of the turn, in English and French, by
-     a pure function with a table of sentences that match and of sentences that must
-     not. It prefers to miss one than to call for nothing: a courtesy, a build, another
-     agent are not the person. The screen says "seems to". "You" is the person only when
-     the person started the turn; in an answer to an agent, only words that name the
-     person count. The one who waits must be the agent, or its own work: a form that waits for
-     the user is something it tells about. A question that ends the report of an agent under another is for
-     that one. Who started a turn is read from the envelope of the message before its words: an
-     agent may quote the person.
+   - *Guessed*: the daemon reads the last words of the turn, in English and French, by a pure
+     function with a table of sentences that match and of sentences that must not. It prefers to
+     miss one than to call for nothing: a courtesy, a build, another agent are not the person. The
+     screen says "seems to". "You" is the person only when the person started the turn; in an answer
+     to an agent, only words that name the person count, and the question the message ends with
+     (point 11). The one who waits must be the agent, or its own work: a form that waits for the
+     user is something it tells about. A question that ends the report of an agent under another is
+     for that one first (point 11). Who started a turn is read from the envelope of the message
+     before its words: an agent may quote the person.
 3. **What ends a wait** is the word of the person, from volee or in the terminal. `x` sets a
    guess aside, until a later turn says it again. What an agent says, a question and a
    permission are answered, while the agent is there. Once its session ended, `x` also sets
@@ -132,6 +132,45 @@ even behind other windows.
     closing; the refusal says to answer, or to set it aside when its session ended. A guess
     does not: "shall I close the mission?" is answered by closing it.
 
+11. **The question that ends a turn is for whoever reads it** (2026-12-28). The person chose an
+    answer in the question of an agent, and that turn was cut within seconds. The message of another
+    agent then started a turn, which ended with a plain question ("Do you want me to go on with the
+    refunds?") and a task still running behind it. volee listed the session as finished, for two
+    reasons, each enough: it took "you" for that agent, since an answer chosen in a question was not
+    counted as the person's word in that turn; and it read no question while a task ran. The person
+    waited for hours for something that waited for them. But the last words of a turn are never read
+    by the agent that started it: it gets only what is sent to it. The person reads them, or the
+    agent above, in the report. So:
+
+    - **with nobody above**, that question is the person's, whoever started the turn. Not when
+      something shows that another agent is to answer: the question names it, or a role, first
+      (`Question for the lead: ...`), or the same question went to an agent with `SendMessage` in
+      that turn (two telling words in common at least, and half of those of the shorter one). A turn
+      the person started has no such exception;
+    - **with an agent above**, that one has it first: the report starts with it. The person sees it
+      at once, without a sound: the card says `asked <who>`, and For you has a line for it, apart
+      from what waits for them. Without an answer in five minutes, or at once when the one above is
+      stopped or cannot be told, it becomes a wait of the person, by the rule of the questions held
+      for a lead ([0031](0031-the-lead-answers-for-the-person.md)). One that said in the same turn
+      what came of its action, and has no other to do, only offers more ("Do you want me to do X
+      too?"): its line stays, until `x`, and never rings. Meanwhile the agent is not reminded of its
+      action: a reminder would start a turn, and end the question;
+    - **the person's from the start**, whoever is above: a question that names them, or asks for
+      "your approval" in a turn no agent started;
+    - **and what follows a turn they cut**. The person spoke, typed or chose an answer, no turn
+      ended since, and somebody else speaks: the turns that follow speak to the person too, until
+      they speak again or a turn ends asking nothing. `esc` pressed on purpose, then a message of an
+      agent, may then call for nothing.
+
+    A task left running hides no question: it may run for hours, and when it ends the agent has
+    another turn, whose last words count. The report to the one above does not wait for it either.
+
+    An outright "I wait for your go" in an answer to an agent still counts for nothing, but in that
+    last case: agents do write it after they sent the same thing.
+
+    The report to the agent above starts with what the agent waits for, `waits for the person, in
+    words: "..."`, and no more with the end of its turn.
+
 ## The day, and the connections already written
 
 The hold of a question is the timeout written in the hook entry of `PermissionRequest`, in
@@ -172,9 +211,8 @@ nothing lets volee answer a hook that has ended.
 - A session that starts again while no daemon runs is told from the time Claude Code gives for
   its start. When it gives none, its question shows again only once that session ends.
 - A turn the person cuts with `esc` has no `Stop`. Claude Code says that it waits at its prompt
-  a minute later. Before that, a message of another agent is taken for a part of the
-  turn that was cut, and its answer for one to the person: a call for nothing is possible,
-  never a missed one.
+  a minute later. What another agent starts after that cut speaks to the person too (point
+  11): a call for nothing is possible, never a missed one.
 - Without a terminal that reports its focus, an open volee counts as looked at, as before.
 - Known limit: when the interface panics, the terminal is given back but goes on reporting its
   focus, and may print `^[[I` and `^[[O` until it is reset. Left to a later version: it

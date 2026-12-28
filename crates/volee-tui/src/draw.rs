@@ -357,6 +357,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::InWords { .. }
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
+        Status::AsksAbove => theme::YELLOW.into(),
         Status::Finished | Status::Result => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
         Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
@@ -585,6 +586,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     ("◉", app.pulse(theme::RED.into(), 1_000))
                 } else if status == Status::Working {
                     (app.spinner("●"), color(status))
+                } else if status == Status::AsksAbove {
+                    (status.glyph(), color(status))
                 } else {
                     ("○", color(status))
                 };

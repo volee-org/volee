@@ -232,6 +232,21 @@ pub(crate) fn in_words(declared: bool) -> Snapshot {
     snapshot
 }
 
+/// The same agent, with a question the one above it reads first.
+pub(crate) fn asked_above() -> Snapshot {
+    let mut snapshot = in_words(false);
+    if let Some(agent) = snapshot.agents.get_mut(3) {
+        let asked = agent.waits_for_person.take();
+        agent.asks_above = asked.map(|asked| volee_proto::ui::AsksAbove {
+            since: asked.since,
+            why: asked.why,
+            offer: false,
+        });
+        agent.parent = Some("volee-0-25-0".to_owned());
+    }
+    snapshot
+}
+
 /// What the person settled that day.
 pub(crate) fn journal() -> Vec<JournalLine> {
     let line = |id, ago, kind: &str, message: &str| JournalLine {

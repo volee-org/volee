@@ -582,7 +582,7 @@ impl App {
         let here = item.card.is_some() || item.kind == Kind::Opinion;
         if !here {
             return match item.kind {
-                Kind::InWords { .. } | Kind::ToRead if self.asks.is_none() => {
+                Kind::InWords { .. } | Kind::AsksAbove | Kind::ToRead if self.asks.is_none() => {
                     self.open_write();
                     None
                 }

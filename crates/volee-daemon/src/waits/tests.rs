@@ -76,6 +76,7 @@ impl Session {
                 decisions: &[],
                 settled: &[],
                 kept,
+                missions: &[],
                 closed: &|name| name == "closed",
                 digest: &|session| match session {
                     "s" => Arc::clone(&digest),
@@ -181,16 +182,89 @@ fn after_a_report_only_its_last_message_counts() {
 /// `esc` sends no `Stop`: a minute later, Claude Code says that it waits at its
 /// prompt.
 #[test]
-fn a_turn_the_person_cut_is_not_the_one_an_agent_starts_next() {
+fn a_turn_the_person_cut_still_owes_them_an_answer() {
+    const READY: &str = "Ready. I wait for your approval.";
+    for waited in [true, false] {
+        let mut session = Session::default();
+        session.prompt(PERSON).says("Done.").prompt("and the docs?");
+        if waited {
+            session.hook(
+                "Notification",
+                &json!({"notification_type": "idle_prompt", "message": "Claude is waiting"}),
+            );
+        }
+        // Whoever starts the next turn, and the one after while it still asks.
+        for _ in 0..2 {
+            session.prompt(&from_agent("Are you ready?")).says(READY);
+            assert_eq!(session.why().as_deref(), Some("I wait for your approval."));
+        }
+        // It asks nothing more: the next answer to an agent is for that agent.
+        session.prompt(&from_agent("Thanks.")).says("All done.");
+        session.prompt(&from_agent("Are you ready?")).says(READY);
+        assert_eq!(session.why(), None);
+    }
+}
+
+/// What the person lived: they answered, the turn was cut, another agent wrote, and the
+/// agent asked again, with words that name nobody. A lead is above it.
+#[test]
+fn a_question_after_a_cut_answer_is_for_the_person_even_with_a_lead_above() {
+    const ASKS: &str = "Noted. Do you want me to go on: sort the orders, then the refunds?";
+    let mut coordinator = Session::agent(AgentState::Idle);
+    coordinator.parent = Some("lead".to_owned());
+    let shown = |session: &Session| session.marked(coordinator.clone(), &Kept::default()).0;
     let mut session = Session::default();
-    session.prompt(PERSON).says("Done.").prompt("and the docs?");
-    session.hook(
-        "Notification",
-        &json!({"notification_type": "idle_prompt", "message": "Claude is waiting"}),
-    );
+    session.prompt("Your task: the orders.").says(WAITS);
     session
-        .prompt(&from_agent("Are you ready?"))
-        .says("Ready. I wait for your approval.");
+        .prompt("yes")
+        .prompt(&from_agent("I am done with the pages."));
+    session.says(ASKS);
+    let wait = shown(&session).expect("it waits for the person");
+    assert!(!wait.declared && wait.why.starts_with("Do you want me"));
+    session.prompt("yes").says("Sorted.");
+    assert_eq!(shown(&session), None);
+    // The same with an answer given to a question of its tool.
+    let mut session = Session::default();
+    session.prompt("Your task: the orders.").asks();
+    session.hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
+    session.prompt(&from_agent("I am done.")).says(ASKS);
+    assert!(shown(&session).is_some());
+    // And when another agent had started the turn it was asked in.
+    let mut session = Session::default();
+    session.prompt("Your task: the orders.").says("Sorted.");
+    session.prompt(&from_agent("The pages are done.")).asks();
+    session.hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
+    session.prompt(&from_agent("I am done.")).says(ASKS);
+    assert!(shown(&session).is_some());
+}
+
+/// The agent that wrote never reads the last words of the turn it started.
+#[test]
+fn a_question_ends_an_answer_to_an_agent_for_the_person_unless_it_was_sent() {
+    const ASKS: &str = "Answered. Do you want me to translate the refunds too?";
+    let sends = |session: &mut Session, words: &str| {
+        let input = json!({"to": "api", "message": words});
+        session.hook(
+            "PreToolUse",
+            &json!({"tool_name": "SendMessage", "tool_input": input}),
+        );
+    };
+    let mut session = Session::default();
+    session.prompt(PERSON).says("Done.");
+    session.prompt(&from_agent("Are you ready?"));
+    sends(&mut session, "Yes, all is ready.");
+    session.says(ASKS);
+    assert!(session.why().is_some());
+    session.prompt(&from_agent("And the refunds?"));
+    sends(&mut session, "Shall I translate the refunds too?");
+    session.says(ASKS);
+    assert_eq!(session.why(), None);
+    // What another turn sent says nothing of this one.
+    session.prompt(&from_agent("Later.")).says(ASKS);
+    assert!(session.why().is_some());
+    // It names the one it asks.
+    session.prompt(&from_agent("And now?"));
+    session.says("Question for the lead: do you want me to go on?");
     assert_eq!(session.why(), None);
 }
 
@@ -225,6 +299,39 @@ fn a_question_at_the_end_is_for_who_is_above() {
     assert!(session.marked(worker.clone(), &Kept::default()).0.is_some());
     worker.parent = Some("lead".to_owned());
     assert_eq!(session.marked(worker.clone(), &Kept::default()).0, None);
+    // It is seen all the same, until that one writes.
+    let above = |session: &Session, kept: &Kept| {
+        let mut agents = [worker.clone()];
+        let digest = Arc::new(session.digest.clone());
+        mark(
+            &mut agents,
+            &Scene {
+                decisions: &[],
+                settled: &[],
+                kept,
+                missions: &[],
+                closed: &|_| false,
+                digest: &|_| Arc::clone(&digest),
+                started: &|_| None,
+                letter: &|_| None,
+                asked: &|_| None,
+                now: 1_000_000,
+            },
+        );
+        agents[0].asks_above.clone()
+    };
+    let asked = above(&session, &Kept::default()).expect("the one above has it");
+    assert_eq!(asked.why, "Do you want me to start with the header?");
+    let mut kept = Kept::default();
+    kept.aside.insert("s".to_owned(), asked.since);
+    assert_eq!(above(&session, &kept), None);
+    let mut told = Session {
+        digest: session.digest.clone(),
+        seq: session.seq,
+        ..Session::default()
+    };
+    told.prompt(&from_agent("Yes, the header first."));
+    assert_eq!(above(&told, &Kept::default()), None);
     // Said outright, or asked to the person who wrote to it, it counts.
     session.says(WAITS);
     assert!(session.marked(worker.clone(), &Kept::default()).0.is_some());
@@ -234,17 +341,80 @@ fn a_question_at_the_end_is_for_who_is_above() {
     assert!(session.marked(worker, &Kept::default()).0.is_some());
 }
 
+/// The task may run for hours. When it ends, the agent has another turn.
 #[test]
-fn with_a_task_of_its_own_running_a_last_question_says_nothing() {
+fn a_task_left_running_hides_no_question() {
     let mut session = Session::default();
     let stop =
         |words: &str| json!({"last_assistant_message": words, "background_tasks": [{"id": "b"}]});
-    session
-        .prompt(PERSON)
-        .hook("Stop", &stop("Do you want me to wait for the build?"));
-    assert_eq!(session.why(), None);
-    session.hook("Stop", &stop(WAITS));
+    session.prompt(PERSON);
+    session.hook("Stop", &stop("Do you want me to wait for the build?"));
     assert!(session.why().is_some());
+    // Once the task ended it goes on by itself: at once, it waits no more.
+    session.prompt("<task-notification><task-id>b</task-id></task-notification>");
+    let works = Session::agent(AgentState::Working);
+    assert_eq!(session.marked(works, &Kept::default()).0, None);
+    session.says("The build is green.");
+    assert_eq!(session.why(), None);
+    // What it waits for is the task, not the person.
+    for words in [
+        "Je lance la barrière et j'attends sa fin.",
+        "J'attends la fin de la barrière.",
+        "The gate runs. I'm waiting for it to finish.",
+        "Waiting for the build before I go on.",
+    ] {
+        session.prompt(PERSON).hook("Stop", &stop(words));
+        assert_eq!(session.why(), None, "{words}");
+    }
+}
+
+/// The events of 2026-12-28, one by one: an answer chosen in a question of the agent, the
+/// messages of other agents that waited meanwhile, a turn cut with no event, a message
+/// again, and a question in text that nobody was told of for two hours.
+#[test]
+fn an_answer_chosen_then_cut_and_a_task_left_running() {
+    const ASKS: &str = "Noted. Do you want me to go on: sort the orders, then the refunds?";
+    let running = json!([{"id": "t1", "type": "shell", "status": "running"}]);
+    let mut coordinator = Session::agent(AgentState::Idle);
+    coordinator.parent = Some("lead".to_owned());
+    let shown = |session: &Session| session.marked(coordinator.clone(), &Kept::default());
+    let mut session = Session::default();
+    session.prompt("Your task: the orders.").says("Sorted.");
+    session.prompt(&from_agent("The pages are done.")).asks();
+    session.hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
+    for words in [
+        "The labels are done.",
+        "The stamps are in.",
+        "Noted.",
+        "Which box?",
+    ] {
+        session.prompt(&from_agent(words));
+    }
+    // `esc`, which no event tells.
+    session.prompt(&from_agent("The boxes are closed."));
+    session.hook(
+        "Stop",
+        &json!({"last_assistant_message": ASKS, "background_tasks": running}),
+    );
+    let since = shown(&session).0.expect("it waits for the person").since;
+    for (event, payload) in [
+        (
+            "SubagentStop",
+            json!({"agent_id": "a1", "background_tasks": running}),
+        ),
+        ("Notification", json!({"notification_type": "idle_prompt"})),
+        (
+            "SubagentStop",
+            json!({"agent_id": "a2", "background_tasks": []}),
+        ),
+    ] {
+        session.hook(event, &payload);
+        let (wait, lapsed) = shown(&session);
+        assert_eq!(wait.map(|wait| wait.since), Some(since), "{event}");
+        assert_eq!(lapsed, Vec::new());
+    }
+    session.prompt("yes").says("Sorted.");
+    assert_eq!(shown(&session).0, None);
 }
 
 #[test]
@@ -633,6 +803,7 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
             waits_for_person: None,
+            asks_above: None,
         };
         AgentsView {
             updated_at: Some(volee_core::time::Timestamp::from_millis(20_000)),

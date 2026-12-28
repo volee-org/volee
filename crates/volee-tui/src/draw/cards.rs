@@ -966,6 +966,9 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             let next = app.next_of(agent).filter(|_| status == Status::Result);
             if let Some(next) = next {
                 format!("{} {} · {next}", glyph(app, status), status.said())
+            } else if status == Status::AsksAbove && !app.to_close(agent) {
+                let words = app.words(agent, status);
+                format!("{} {words} · {age}", glyph(app, status))
             } else if age.is_empty() || app.to_close(agent) {
                 format!("{} {}", glyph(app, status), app.words(agent, status))
             } else {
@@ -1038,6 +1041,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             .decision(&agent.session_id)
             .map(|d| d.summary.clone())
             .or_else(|| agent.waits_for_person.as_ref().map(|w| w.why.clone()))
+            .or_else(|| agent.asks_above.as_ref().map(|a| a.why.clone()))
             .or_else(|| agent.doing.clone())
             .or_else(|| agent.waiting_for.clone())
             // Nothing in progress: what the agent is for.

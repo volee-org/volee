@@ -148,20 +148,24 @@ impl App {
     }
 
     /// The lines of « For you », in the order `n` goes: what waits for the
-    /// person, what they are asked an opinion on, what is to read. Each is the
+    /// person, what they are asked an opinion on, what an agent above was asked,
+    /// what is to read. Each is the
     /// session of its agent, but for an opinion, which has a line of its own.
     pub(crate) fn requests(&self) -> Vec<String> {
         let mut waits = Vec::new();
         let mut to_read = Vec::new();
+        let mut above = Vec::new();
         for line in self.messages() {
             match self.item(&line) {
                 Some(item) if item.waits() => waits.push(line),
+                Some(item) if item.kind == Kind::AsksAbove => above.push(line),
                 Some(_) => to_read.push(line),
                 None => {}
             }
         }
         let opinions = self.opinions.iter().map(items::opinion_line);
         waits.extend(opinions.filter(|line| !self.inbox.out.answered(line)));
+        waits.append(&mut above);
         waits.append(&mut to_read);
         waits
     }

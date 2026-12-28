@@ -1200,6 +1200,7 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         git_error: None,
         hooks,
         waits_for_person: None,
+        asks_above: None,
         finished_work: false,
     };
     if worktree_is_gone(session, sources) {

@@ -43,6 +43,8 @@ pub(crate) enum Kind {
     InWords {
         declared: bool,
     },
+    /// The agent above has its question first.
+    AsksAbove,
     /// Its own terminal asks, and only it can take the answer.
     Elsewhere,
     Failed,
@@ -162,12 +164,14 @@ pub(crate) enum Chosen {
 impl Item {
     /// Whether an answer goes to an agent that is held by it.
     pub(crate) fn waits(&self) -> bool {
-        !matches!(self.kind, Kind::ToRead | Kind::Opinion)
+        !matches!(self.kind, Kind::ToRead | Kind::Opinion | Kind::AsksAbove)
     }
 
     /// Why `x` does not put it away.
     pub(crate) fn not_aside(&self) -> &'static str {
-        if self.waits() {
+        if self.kind == Kind::AsksAbove {
+            "Another agent has it first: it leaves this list once that one answers."
+        } else if self.waits() {
             "It is stopped until you answer: a question is not set aside."
         } else {
             "It does not wait for you: it leaves this list once it is read."
@@ -493,6 +497,22 @@ impl App {
                 }
                 self.aside(&mut item, agent);
             }
+            _ if self.own_status(agent) == Status::AsksAbove => {
+                let asked = agent.asks_above.as_ref()?;
+                let who = self.above_it(agent);
+                item.kind = Kind::AsksAbove;
+                item.since = Some(asked.since);
+                item.title = format!("asked {who}: {}", honest(sentence(&asked.why)));
+                item.ask = honest(&asked.why);
+                item.why = format!(
+                    "{who} has it first. Without an answer in five minutes, it waits for you."
+                );
+                if asked.offer {
+                    item.why = format!("{who} has it first. Its work is done: it offers more.");
+                }
+                item.choices = open("Open its conversation", "");
+                self.aside(&mut item, agent);
+            }
             Status::Failed => {
                 item.kind = Kind::Failed;
                 "It stopped on an error".clone_into(&mut item.title);
@@ -528,8 +548,12 @@ impl App {
     fn aside(&self, item: &mut Item, agent: &UiAgent) {
         if let Some(since) = self.may_set_aside(agent) {
             item.first = 2 - item.choices.len();
+            let words = match item.kind {
+                Kind::AsksAbove => "Set it aside",
+                _ => "It does not wait for me",
+            };
             item.choices.push(choice(
-                "It does not wait for me",
+                words,
                 "This line goes, until its next turn ends.",
                 Go::NotWaiting(since),
             ));
