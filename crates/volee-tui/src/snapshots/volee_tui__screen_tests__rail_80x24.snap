@@ -14,7 +14,7 @@ expression: "screen(&mut app, 80, 24)"
 ┃   ◆ checkout                 ◉ ┃───╯     ╰─────────────────────────────────╯ ┃
 ┃                                ┃          ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
 ┃ ▾ ON THEIR OWN ─────────────── ┃e ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
-┃   ● nightly-deps             ● ┃c… │      ┊ ┗━ + zoom · o answer · ↵ open ━┛ ┃
+┃   ● nightly-deps             ● ┃c… │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
 ┃   ○ try-ratatui              ○ ┃───╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
 ┃                                ┃g ─╮      •┈│ +40 −0 ↑1                38% │ ┃
 ┃                                ┃   │      ┊ ╰──────────────────────────────╯ ┃

@@ -14,7 +14,7 @@ expression: "screen(&mut demo, width, height)"
 │   ◆ slow-cart   3 next ○ │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
 │   ◆ web 1.4.1          ○ │┃                                       ┊ ┏━ refund… ━ ◉ permission ━┓ ┃
 │                          │┃  ╭─ ◆ slow-cart ─── ✓ to read ─╮      •┈┃ Bash: make migrate       ┃ ┃
-│ ▾ ON THEIR OWN ───────── │┃  │ Why is the cart slow?       │      ┊ ┗━ + zoom · o answer ━━━━━━┛ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ Why is the cart slow?       │      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
 │   ○ notes              ○ │┃  ╰─────────────────────────────╯      ┊ ╭─ refunds-web ── ● 6 min ─╮ ┃
 │   ◉ search-spike       ◉ │┃                                       •┈│ Edit: src/orders/Refund… │ ┃
 ╰─ ? keys ─────────────────╯┃  ╭─ ◆ web 1.4.1 ─── ✓ to read ─╮        ╰──────────────────────────╯ ┃

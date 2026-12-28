@@ -50,5 +50,5 @@ expression: shown
 │ where    a terminal            │┃  volee 0.25.1: its release was not received: its session ended                                                                                           ┃
 │                                │┃  V    Release it again...     then ↓: it asks you first                                                                                                  ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
-╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  CONFIRM   y yes   esc no

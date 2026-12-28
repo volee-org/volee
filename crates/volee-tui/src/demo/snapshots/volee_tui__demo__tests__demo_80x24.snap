@@ -13,7 +13,7 @@ expression: "screen(&mut demo, width, height)"
 ┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
 ┃  ╭─ ◆ slow-cart ─────── ✓ to read ─╮      ┊ ┏━ refunds… ━ ✗1 ◉ permission ━┓ ┃
 ┃  │ Why is the cart slow?           │      •┈┃ Bash: make migrate           ┃ ┃
-┃  ╰─────────────────────────────────╯      ┊ ┗━ + zoom · o answer · ↵ open ━┛ ┃
+┃  ╰─────────────────────────────────╯      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
 ┃  ╭─ ◆ web 1.4.1 ─────── ✓ to read ─╮      ┊ ╭─ refunds-web ──── ● working ─╮ ┃
 ┃  │ Fixes after 1.4.0               │      •┈│ Edit: src/orders/RefundButt… │ ┃
 ┃  ╰─────────────────────────────────╯        ╰──────────────────────────────╯ ┃

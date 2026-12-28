@@ -5,24 +5,24 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
   STALE  old window 0.20.1 · now 0.21.0. Press q, then run volee again.
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
+┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
+┃       │ missions 2  workers 3                                    38% │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
+┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
+┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
+┃                                           ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
+┃     ╭─ try-ratatui ─────── ○ idle ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
+┃     │ Try ratatui widgets on a sc… │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
+┃     ╰──────────────────────────────╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
+┃     ╭─ nightly-deps ─── ● working ─╮      •┈│ +40 −0 ↑1                38% │ ┃
+┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
+┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃                                           •┈│ Edit: src/cart/CartPage.tsx  │ ┃
+┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
-┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
-┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
-┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
-┃      │  ├─ ◇ Explore: cart totals                                  ● 2 min   ┃
-┃      │  ├─ ◎ monitor: watch the build                              ● 4 min   ┃
-┃      │  ├─ ▷ bash: cargo test --workspace                          ● 5 min   ┃
-┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
-┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
-┃      ├─ ● docs-api                          worker      ✓ finished      38%  ┃
-┃      ╰─ ● web-checkout                      worker      ● working       22%  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -5,9 +5,9 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
-┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
+┃       │ missions 2  workers 3                                    38% │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
 ┃╔═ Claude Code connection ═══════════════════════════════════════════════════╗┃
 ┃║                                                                            ║┃
 ┃║  Update the Claude Code connection?                                        ║┃
@@ -20,9 +20,9 @@ expression: "screen(&mut app, width, height)"
 ┃║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║┃
 ┃║                                                                            ║┃
 ┃╚════════════════════════════════════════════════════════════════════════════╝┃
+┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  UPDATE   esc close

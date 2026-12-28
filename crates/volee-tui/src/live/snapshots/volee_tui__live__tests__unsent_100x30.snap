@@ -10,25 +10,25 @@ expression: "screen(&mut app, columns, rows)"
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ║        ╔═ the pane is gone ═══════════════════════════════════════════════════════╗         ║  ┃
-│ ║        ║                                                                          ║         ║  ┃
-│ ║        ║  closed                                                                  ║         ║  ┃
-│ ║        ║                                                                          ║         ║  ┃
-│ ║        ║  Not sent, select it to copy it:                                         ║         ║  ┃
-│ ║        ║  Hello. The orders are counted twice when the page is loaded again:      ║         ║  ┃
-│ ║        ║  look at the total first, then quit the shop and tell me.                ║         ║  ┃
-│ ║        ║                                                                          ║         ║  ┃
-╰─║        ║      let total = 2;                                                      ║         ║  ┃
-╭─║        ║  and do it                                                               ║         ║  ┃
-│ ║        ║                                                                          ║         ║  ┃
-│ ║        ║  esc closes, and this text goes with it                                  ║         ║  ┃
-│ ║        ║                                                                          ║         ║  ┃
-│ ║        ╚══════════════════════════════════════════════════════════════════════════╝         ║  ┃
-│ ║                                                                                             ║  ┃
-│ ║                                                                                             ║  ┃
-│ ║                                                                                             ║  ┃
+│ ║        ║                                                                          ║         ║╮ ┃
+│ ║        ║  closed                                                                  ║         ║│ ┃
+│ ║        ║                                                                          ║         ║│ ┃
+│ ║        ║  Not sent, select it to copy it:                                         ║         ║╯ ┃
+│ ║        ║  Hello. The orders are counted twice when the page is loaded again:      ║         ║┓ ┃
+│ ║        ║  look at the total first, then quit the shop and tell me.                ║         ║┃ ┃
+│ ║        ║                                                                          ║         ║┃ ┃
+╰─║        ║      let total = 2;                                                      ║         ║┛ ┃
+╭─║        ║  and do it                                                               ║         ║╮ ┃
+│ ║        ║                                                                          ║         ║│ ┃
+│ ║        ║  esc closes, and this text goes with it                                  ║         ║│ ┃
+│ ║        ║                                                                          ║         ║╯ ┃
+│ ║        ╚══════════════════════════════════════════════════════════════════════════╝         ║╮ ┃
+│ ║                                                                                             ║│ ┃
+│ ║                                                                                             ║│ ┃
+│ ║                                                                                             ║╯ ┃
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   GONE   nothing you type is sent                                esc closes, then ↵ opens it again

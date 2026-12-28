@@ -23,7 +23,7 @@ expression: shown
 │                                │┃                                ║                                                      ║s · 1 finished · 1 working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                                ║    after 1 minute                                    ║pi, shop-docs, shop-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃                                ║  ▸ after 5 minutes ✓                                 ║▰▱▱▱▱▱ 38%                 │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
-│                                │┃                                ║    after 10 minutes                                  ║.5                         │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
+│                                │┃                                ║    after 10 minutes                                  ║.5                         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
 │                                │┃                                ║    after 30 minutes                                  ║───────────────────────────╯ ┊   ◇ cart totals             2 min  ┃
 │                                │┃                                ║    never                                             ║                             ┊   ◎ watch the build         4 min  ┃
 │                                │┃                                ║                                                      ║                             ┊   ▷ cargo test --workspace  5 min  ┃

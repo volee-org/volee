@@ -5,48 +5,48 @@ expression: "screen(&mut app, 190, 50)"
  VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
-│   ◆ lead-shop                ○ │┃                                                      │ ○ idle · 41 min                          │                                                        ┃
-│                                │┃                                                      │ missions 2  workers 3                    │                                                        ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                      │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                        ┃
-│   ◆ auth-refactor            ● │┃                                                      │ shop                                     │                                                        ┃
-│   ◆ checkout                 ○ │┃                                                      ╰──────────────────────────────────────────╯                                                        ┃
-│                                │┃                                                                            ┊                                                                             ┃
-│ ▾ ON THEIR OWN ─────────────── │┃                                    •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                            ┃
-│   ● nightly-deps             ● │┃                                    ┊                                                        ┊                                                            ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮                                             ┃
+│   ◆ lead-shop                ○ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ checkout                 ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃        ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗                                          ┃
 │                                │┃        ║                                                                                                      ║                                          ┃
 │                                │┃        ║  ○ idle  ·  mission checkout                                                            context 38%  ║                                          ┃
-│                                │┃        ║                                                                                                      ║                                          ┃
-│                                │┃        ║                          today                to apply                                               ║                                          ┃
-│                                │┃        ║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║                                          ┃
-│                                │┃        ║    effort                high                 high                                                   ║┈┈┈┈┈┈┈┈•                                 ┃
-│                                │┃        ║    permissions           auto (at launch)     auto                                                   ║        ┊                                 ┃
-│                                │┃        ║    the lead answers      yes (for all)        as for all                                             ║eb-checkout ────────╮                     ┃
-│                                │┃        ║                                                                                                      ║working · 3 min     │                     ┃
-│                                │┃        ║  model: everyday work, well described                                                                ║at/checkout         │                     ┃
-│                                │┃        ║                                                                                                      ║us 5.5              │                     ┃
-│                                │┃        ║  WHAT ↵ DOES                                                                                         ║x ▰▰▱▱▱▱▱▱ 22%      │                     ┃
-│                                │┃        ║  › It stops, and starts again at once.                                                               ║6 −4 ↑1             │                     ┃
-│                                │┃        ║  ! Lost: what is typed in its prompt and not sent.                                                   ║it: src/cart/CartP… │                     ┃
-│                                │┃        ║  $ Cost: another model reads about 270 000 tokens once without its cache.                            ║                    │                     ┃
-│                                │┃        ║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║────────────────────╯                     ┃
-│                                │┃        ║  ✓ Kept: its conversation, name, mission, branch and waiting messages.                               ║                                          ┃
-│                                │┃        ║                                                                                                      ║                                          ┃
-│                                │┃        ║                                                                                                      ║                                          ┃
-│                                │┃        ║                                                                                                      ║                                          ┃
-│                                │┃        ║                                                                                                      ║                                          ┃
-╰─ ? keys ───────────────────────╯┃        ║                                                                                                      ║                                          ┃
-╭─ api-orders ───────────────────╮┃        ║                                                                                                      ║                                          ┃
-│ ○ idle · 12 min                │┃        ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║                                          ┃
-│ repo     shop-api              │┃        ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝                                          ┃
-│ branch   feat/orders           │┃                                                                                                                                                          ┃
-│ changes  +212 −18 ↑3           │┃                                                                                                                                                          ┃
-│ mission  checkout              │┃                                                                                                                                                          ┃
-│ role     worker                │┃                                                                                                                                                          ┃
-│ model    Opus 5.5              │┃                                                                                                                                                          ┃
-│ ctx      38%                   │┃                                                                                                                                                          ┃
-│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃        ║                                                                                                      ║n ─╮   ┏━ api-orders ━ ○ idle · 12 min ━┓ ┃
+│                                │┃        ║                          today                to apply                                               ║   │┈•┈┃ +212 −18 ↑3                    ┃ ┃
+│                                │┃        ║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║   │ ┊ ┃ Builds the orders API behind   ┃ ┃
+│                                │┃        ║    effort                high                 high                                                   ║e  │ ┊ ┃ the cart                       ┃ ┃
+│                                │┃        ║    permissions           auto (at launch)     auto                                                   ║   │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃        ║    the lead answers      yes (for all)        as for all                                             ║   │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃        ║                                                                                                      ║   │ ┊ ┃ Opus 5.5                       ┃ ┃
+│                                │┃        ║  model: everyday work, well described                                                                ║───╯ ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│                                │┃        ║                                                                                                      ║     ┊                                    ┃
+│                                │┃        ║  WHAT ↵ DOES                                                                                         ║     ┊                                    ┃
+│                                │┃        ║  › It stops, and starts again at once.                                                               ║     ┊                                    ┃
+│                                │┃        ║  ! Lost: what is typed in its prompt and not sent.                                                   ║     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃    ╭─ n║  $ Cost: another model reads about 270 000 tokens once without its cache.                            ║     •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    │ de║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║     ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    │ ct║  ✓ Kept: its conversation, name, mission, branch and waiting messages.                               ║     ┊ │ docs/orders                    │ ┃
+│                                │┃    │ Op║                                                                                                      ║     ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╰───║                                                                                                      ║     ┊ │ Haiku 4.5                      │ ┃
+│                                │┃        ║                                                                                                      ║     ┊ ╰────────────────────────────────╯ ┃
+│                                │┃        ║                                                                                                      ║     ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃        ║                                                                                                      ║     ┊                                    ┃
+╭─ api-orders ───────────────────╮┃        ║                                                                                                      ║     ┊                                    ┃
+│ ○ idle · 12 min                │┃        ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║     ┊                                    ┃
+│ repo     shop-api              │┃        ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
+│ branch   feat/orders           │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
+│ mission  checkout              │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ role     worker                │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ ctx      38%                   │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ where    a terminal            │┃                                                                                                                       ╰────────────────────────────────╯ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

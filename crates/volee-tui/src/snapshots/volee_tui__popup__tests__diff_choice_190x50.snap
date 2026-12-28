@@ -23,7 +23,7 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                       │ Opus 5.5                         │     │ 1 waits · 1 finished · 1 working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
-│                                │┃                       ╔═ diff · web-checkout ══════════════════════════════════════════════════╗                  │ ┊ ┗━ + zoom · o answer · ↵ open ━━━┛ ┃
+│                                │┃                       ╔═ diff · web-checkout ══════════════════════════════════════════════════╗                  │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
 │                                │┃                       ║                                                                        ║──────────────────╯ ┊   ◇ cart totals             2 min  ┃
 │                                │┃                       ║  ▸ volee      the whole change against main                            ║                    ┊   ◎ watch the build         4 min  ┃
 │                                │┃                       ║    lazygit    what is not committed, and the commits one by one        ║                    ┊   ▷ cargo test --workspace  5 min  ┃
