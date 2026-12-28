@@ -75,7 +75,7 @@ your keys.
 | The same, for one project | `<project>/.claude/settings.local.json` | `volee agents setup --project` | `setup/agents/claude.rs:49` |
 | Its own configuration | `~/.config/volee/`: `config.lua` (created once, never overwritten), `repos.json`, `tui.json`, `sound.json` | Your yes in the guided start, or a change you make in volee | `cli/cmd/setup_host.rs:165`; `config/repos.rs:80` |
 | Its state | `~/.local/state/volee/daemon/`, mode 0700 | As it runs | `daemon/server.rs:665` |
-| Worktrees | `<repository>/.claude/worktrees/` (Claude Code makes most of them; volee makes those it prepares and those of missions) | A launch you, or a lead you started, asked for | `git/mission.rs:86`; ADR 0053 |
+| Worktrees | `<repository>/.claude/worktrees/` (Claude Code makes most of them; volee makes those it prepares and those of missions) | A launch asked for by you or by one of your agents | `git/mission.rs:86`; ADR 0053 |
 | Branches | `mission/<name>`, and the branch of each worktree | Same | `git/mission.rs:86`; ADR 0050 |
 | Ignored files copied into a new worktree | Those `.worktreeinclude` names; never one for production, a key or a certificate; never over an existing file | At a launch | `git/mission.rs` `copy_included`; `git/carry.rs` |
 | A login service | `~/Library/LaunchAgents/org.volee.daemon.plist`, or `~/.config/systemd/user/volee.service` | Only `volee daemon install`: never by the installer or the guided start | `cli/cmd/login.rs:14`, `:100`, `:131` |
@@ -108,8 +108,9 @@ the journal and the launches stay.
    `~/.local/bin`;
 4. writes a receipt, `~/.config/volee-cli/volee-cli-receipt.json`;
 5. unless that folder is already on the `PATH`, or
-   `VOLEE_CLI_NO_MODIFY_PATH=1`: writes `env.sh` and `env.fish` there, adds one
-   line to shell profiles (`.profile`, one bash file, one zsh file) and creates
+   `VOLEE_CLI_NO_MODIFY_PATH=1`: writes `env.sh` and `env.fish` beside the
+   receipt, adds one line to `.profile`, to each of `.bashrc`, `.bash_profile`
+   and `.bash_login` that exists, and to `.zshrc` or `.zshenv`, then creates
    `~/.config/fish/conf.d/volee-cli.env.fish`.
 
 It uses no `sudo`, starts nothing, touches no Claude Code file and installs no
@@ -157,14 +158,14 @@ Say the exception in the same sentence as the rule.
 
 | # | Never | Except | Proof |
 | --- | --- | --- | --- |
-| 1 | Starts a new agent on its own | It starts one when you ask, or a lead you started does. It **resumes** a resting one to hand it a report, a message or an action. | `daemon/actions/fix.rs:235`; ADR 0015, 0030, 0061 |
+| 1 | Starts a new agent on its own | It starts one when you ask, or when one of your agents does with `volee launch`: any agent may launch a worker or a mission (section 6). It **resumes** a resting one to hand it a report, a message or an action. | `daemon/actions/fix.rs:235`; ADR 0015, 0030, 0061 |
 | 2 | Types into an agent | In the view you opened, your own keys. A message goes through Claude Code's own channel, never by typing. | `daemon/letters.rs:7`; ADR 0017 |
 | 3 | Runs a command it proposes | It types it at a prompt of its own and leaves Enter to you. | `mux/rex.rs:342`, `mux/tmux.rs:437`; ADR 0015 |
 | 4 | Decides a permission for you | None in volee: a lead cannot either. Claude Code itself decides in its `auto` mode, and then **nothing reaches volee**. | `daemon/delegation.rs:540` `may_decide` |
 | 5 | Merges without a decision | An automatic merge **you turned on in your own rules**: off by default, never for a high risk, never when the base is a guess. | `rules/settings.rs:155`; `daemon/actions/mod.rs:600` |
 | 6 | Pushes, or deletes a remote branch | A merge through `gh` changes the remote. Whether the forge then deletes the branch is a setting of the forge. | `git/forge.rs:384` |
 | 7 | Forces the removal of a worktree | None. Uncommitted or untracked files, a lock, a living agent or program: it is kept. You, not a lead, may agree to lose the files git ignores, one worktree at a time. | `git/cli.rs:612` `removal_refusal`; `daemon/acts.rs:1660` |
-| 8 | Kills an agent (`SIGKILL`) | It asks it to end, with `SIGTERM` or `claude stop`, once you confirmed. `SIGKILL` is only for what volee started itself and that does not end: git after 2 s, a preparation command. | `tui/close/programs.rs:252`; `git/command.rs:7`; `prepare/run.rs:181` |
+| 8 | Kills an agent (`SIGKILL`) | It asks it to end, with `SIGTERM` or `claude stop`: when you confirm it, when a mission is closed, or when a worker is released by its coordinator or its lead (`daemon/release.rs:54`). `SIGKILL` is only for what volee started itself and that does not end: git after 2 s, a preparation command. | `tui/close/programs.rs:252`; `git/command.rs:7`; `prepare/run.rs:181` |
 | 9 | Lets a repository loosen your rules | None: `.volee/rules.lua` can raise a risk, not lower it, unless you listed that repository as trusted. | `rules/engine.rs:88` |
 | 10 | Changes another setting of Claude Code | None found. | `setup/agents/claude.rs` |
 | 11 | Runs a repository's setup commands without a yes | None. A yes is for these exact commands: any change asks again. Variables whose names look like secrets are not passed on. | ADR 0053; `prepare/run.rs:277` |
@@ -242,7 +243,7 @@ report a hook error and go on, **unverified**, to try before writing it.
 | Claim | Proof |
 | --- | --- |
 | macOS (Apple Silicon, Intel) and Linux (x86_64, ARM64). | `dist-workspace.toml` |
-| Linux binaries need glibc 2.35. Alpine and other musl systems: build from source. | installation.md; **unverified** |
+| Linux binaries need glibc 2.35: the installer checks it and stops when the system is older. Alpine and other musl systems: build from source. | Installer 0.26.0, `check_glibc`, line 517 |
 | No Windows. No Homebrew formula, no crates.io package. | `dist-workspace.toml`; roadmap.md |
 | Claude Code 2.1.330 or later. | `crates/volee-harness/src/claude.rs:38` |
 | git 2.40 or later. | Documentation only (`git/lib.rs:37`): no check in the code. Say "tested with", or have it checked. |
@@ -293,6 +294,5 @@ Not run: this register comes from reading, on a machine where volee was in use.
    of the files before and after.
 3. The installer without `sha256sum`: the message, word for word.
 4. The oldest git that works.
-5. The glibc version the published binaries need.
-6. How many calls to Claude an ordinary day makes for descriptions and reviews.
+5. How many calls to Claude an ordinary day makes for descriptions and reviews.
    No figure exists: give none.

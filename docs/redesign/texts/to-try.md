@@ -1,0 +1,32 @@
+# To try before publishing the texts
+
+The texts come from reading the code (facts.md). What follows is written in them,
+or left out of them, and nobody has tried it yet. A clean account, on macOS and on
+Linux.
+
+## Written in the texts: must be true on the day
+
+| Where | What to do | What the text promises |
+| --- | --- | --- |
+| First steps, 2 | Run the installer, with and without `~/.local/bin` on the `PATH`; list the files before and after | The five steps, in that order; the final sentence `Type volee to start` |
+| First steps, 2 | The same with no `sha256sum` | It skips the check and says so |
+| First steps, 2 | `... \| less` | The script can be read, nothing runs |
+| First steps, 3 | `volee demo` with no network and no Claude Code | It works, `q` leaves, no file is written |
+| First steps, 4 | `setup --dry-run`, `setup`, `status` | Nothing written, then only volee's lines, then `claude: found, current` |
+| First steps, 5 | A session with `--permission-mode default` | A request appears in volee |
+| Safe, what it writes | `ls -la` on the state folder | Only the user can open it |
+| Safe, what leaves | `lsof -nP -iTCP -sTCP:LISTEN \| grep volee`, both systems | `127.0.0.1` only (on Linux, `lsof` may have to be installed) |
+| Safe, cost | Both lines in `config.lua`, then an agent that finishes | No call to a model by volee itself |
+| Safe, who can say yes; How it works | `volee daemon stop` while an agent waits, then while one works | The request stays in the terminal; the agent goes on |
+| Safe, remove | Every command, in order, then list the files | Only what the page says is left; a new terminal opens with no error |
+
+## Left out of the texts: not known
+
+| Question | Why it matters |
+| --- | --- |
+| What does Claude Code show when volee's program was deleted before its lines in the settings? | The page only says "in this order". If the effect is unpleasant, it should say so |
+| What is the oldest git that works? | "Written for 2.40" is all the code says |
+| How many calls does an ordinary day make for descriptions and reviews? | No figure is given |
+
+The first half of First steps does not say how long it takes: time it with someone
+who has never seen volee.
