@@ -81,10 +81,10 @@ export function tiedPage(html) {
 }
 
 /** In the code of a sentence, a short command stays whole, and so does each short word of a long
-    one: `--repo` is never cut after its dashes. A long word, as a path, may still be cut when its
+    one: `--repo` is never cut after its dashes, in a block of code too. A long word, as a path, may still be cut when its
     line is too narrow. On a phone, the name of a setting goes on after its dot (`docs.css`). */
-const whole = (s, most) => s.replace(/&#?\w+;/g, '.').length > most ? s : `<span class="w">${s.replace(/^([a-z]+\.)(?=[a-z_]+$)/, '$1</span><wbr><span class="w">')}</span>`;
-export const words = (html) => html.replace(/<pre[\s\S]*?<\/pre>|<code([^>]*)>([^<]+)<\/code>/g, (all, own, code) => !code || /^\w+$/.test(code) ? all
+const whole = (s, most) => s.replace(/&#?\w+;/g, '.').length > most ? s : `<span class="w">${s.replace(/^([a-z]+\.)(?=[a-z_]+$)(?!json$|lua$|toml$|yml$|sh$)/, '$1</span><wbr><span class="w">')}</span>`;
+export const words = (html) => html.replace(/<pre[\s\S]*?<\/pre>|<code([^>]*)>([^<]+)<\/code>/g, (all, own, code) => !code ? all.replace(/(?<=<span [^>]*>)--?[\w.-]{1,24}(?=<\/span>)/g, '<span class="w">$&</span>') : /^\w+$/.test(code) ? all
   : `<code${own}>${/&#?\w+;/.test(code) || code.length > 16 ? code.replace(/\S+/g, (w) => whole(w, 24)) : whole(code, 16)}</code>`);
 
 /** The first line `# Title` of a page that has no header of its own. */

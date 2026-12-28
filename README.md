@@ -9,14 +9,20 @@
 
 **A control tower for your coding agents, in your terminal.**
 
+[Documentation](https://volee-org.github.io/volee/start/what-volee-is/) ·
+[Try the demo in your browser](https://volee-org.github.io/volee/#demo) ·
+[Documentation en français](https://volee-org.github.io/volee/fr/start/what-volee-is/)
+
 [![CI](https://github.com/volee-org/volee/actions/workflows/ci.yml/badge.svg)](https://github.com/volee-org/volee/actions/workflows/ci.yml)
 
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tree-dark.png">
-  <img alt="volee: the tree of agents. One waits for an answer, one has finished, the others work." src="assets/readme/tree-light.png" width="994">
+  <img alt="volee: the tree of agents. Two wait for an answer, one has finished, the others work." src="assets/readme/tree-light.png" width="994">
 </picture>
+
+<sub>The screen, drawn by the demo of the site: its agents are invented, and a model is named by its size.</sub>
 
 One coding agent is easy to follow. With four, in three projects, you go from terminal to
 terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do

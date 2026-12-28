@@ -26,7 +26,7 @@ for (const p of Object.values(PALETTES)) {
 
 /* Signs that JetBrains Mono does not hold come from another font of the machine:
    each one is kept in a box of one cell, so the columns stay straight. */
-const FOREIGN = /[^\u0020-\u024f\u2010-\u2027\u2190-\u2193\u2212\u2500-\u25a0]/u;
+const FOREIGN = /[^\u0020-\u024f\u2010-\u2027\u2190-\u2193\u2212\u2500-\u2580\u2588-\u25a0]/u;
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
 export const fit = (s, w) => { const a = [...s]; return a.length <= w ? s : w < 1 ? '' : a.slice(0, w - 1).join('').trimEnd() + '…'; };
