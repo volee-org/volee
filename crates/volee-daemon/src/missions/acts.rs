@@ -206,8 +206,7 @@ fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), Stri
             return Err(format!("refused: volee cannot tell who asks: {doubt}"));
         }
     };
-    let launch = crate::trees::launch_of(here.launches, here.snapshot, id);
-    let launch = launch.filter(|l| l.kind == Place::Worker);
+    let launch = crate::trees::work_of(here.launches, here.snapshot, id);
     let mission = launch
         .and_then(|l| l.mission.as_deref())
         .and_then(|name| record_of(here.launches, name));
@@ -271,11 +270,12 @@ fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a 
 /// Why an agent does not say that `action` is done, when another one has it, and
 /// what to do for one that did the work.
 fn not_its_own(here: &Here, mission: &LaunchRecord, action: &Action) -> Option<String> {
-    if !matches!(here.caller, Caller::Agent(_)) || action.agent.is_none() {
+    let Caller::Agent(caller) = here.caller else {
         return None;
-    }
+    };
+    action.agent.as_ref()?;
     let (id, name) = (action.id, name_of_agent(here, action));
-    let above = if !mission.no_session {
+    let above = if !mission.no_session && mission.session_id.as_ref() != Some(caller) {
         " and the coordinator of the mission"
     } else if mission.parent.is_some() {
         " and the lead above the mission"

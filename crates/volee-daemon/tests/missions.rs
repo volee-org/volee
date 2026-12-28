@@ -37,11 +37,13 @@ use volee_proto::records::{
     RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
-use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
+use volee_proto::trees::{
+    DeliverParams, MissionDeliver, MissionRelease, MissionSeat, ReleaseParams, ReleaseStep,
+};
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
-    MissionDone, MissionFix, NewAgent, Origin, Step,
+    MissionDone, MissionFix, NewAgent, Origin, Step, VersionCard,
 };
 use volee_store::Store;
 
@@ -1458,6 +1460,7 @@ async fn a_coordinator_linked_to_an_open_mission_leads_it() {
         linked("coord", coordinates()).await.unwrap();
         let why = linked("second", coordinates()).await.unwrap_err();
         assert!(why.contains("coord coordinates the mission cart"), "{why}");
+        assert!(why.contains("volee link coord alone"), "{why}");
     }
     let under = |s: &Snapshot| {
         let mut agents = s.agents.iter();
@@ -1503,6 +1506,113 @@ async fn a_coordinator_linked_to_an_open_mission_leads_it() {
     }
     let asked = world.act("cart", ask("Fix the name")).await;
     assert!(!asked.message.contains("the coordinator"), "{asked:?}");
+}
+
+/// The agent in the worktree of the mission, linked since as its coordinator: its tests
+/// and its work are still those of the mission, and it still says that its action is done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_agent_of_a_mission_linked_as_its_coordinator_loses_nothing() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let name = "shop-1.2.1";
+    let opened = world.fix("The total is wrong").await;
+    let pid = common::a_process();
+    let given = world
+        .follow(*opened.launch.unwrap(), "a", pid)
+        .await
+        .unwrap();
+    let folder = given.seat.unwrap().folder;
+    let doing = |m: &MissionCard| step(m, 1) == Some(Step::Doing);
+    world.mission(name, doing).await;
+    let role = Role::Coordinator {
+        mission: name.to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let link = LinkParams {
+        session: "a".to_owned(),
+        role,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let is = |s: &Snapshot| place(s, "a") == Some(Place::Mission);
+    world.snapshot(is).await;
+    commit_in(&world, name).await;
+    {
+        let _by = common::run_by(pid);
+        let deliver = world
+            .client
+            .call::<MissionDeliver>(DeliverParams::default());
+        let said = deliver.await.unwrap();
+        assert!(said.ok && said.message.contains("already"), "{said:?}");
+        let said = world.done("Right", &[], None).await;
+        assert!(said.ok, "{said:?}");
+    }
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = ran_in(&folder, "cargo test --workspace", "2099-01-01T00:00:00Z");
+    std::fs::write(dir.join("a.jsonl"), text).unwrap();
+    world.list("a", &folder, AgentState::Idle, pid);
+    world.hook("a", "UserPromptSubmit").await;
+    world.hook("a", "Stop").await;
+    let ready = |m: &MissionCard| m.version.as_ref().is_some_and(VersionCard::ready);
+    world.mission(name, ready).await;
+    assert!(finished_work(&world, true).await, "nobody shows the work");
+}
+
+/// Two links to one mission, left in the file: nobody can tell which came first, and the
+/// person ends it with the command they are told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_person_gets_out_of_two_coordinators_of_one_mission() {
+    let world = start().await;
+    world.lead("boss").await;
+    world.launched("cart", None, common::a_process()).await;
+    let pids = [common::a_process(), common::a_process()];
+    let coordinates = || Role::Coordinator {
+        mission: "cart".to_owned(),
+        objective: None,
+        lead: None,
+    };
+    let path = found(world.repo.parent().unwrap(), "roles.json");
+    let mut file: RolesFile =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for (name, pid) in ["one", "two"].into_iter().zip(pids) {
+        world.list(name, &world.repo, AgentState::Idle, pid);
+        file.roles.push(RoleRecord {
+            session_id: name.to_owned(),
+            name: None,
+            role: coordinates(),
+            source: RoleSource::Linked,
+            at: i64::MAX,
+        });
+    }
+    std::fs::write(path, serde_json::to_string(&file).unwrap()).unwrap();
+    let both = |s: &Snapshot| {
+        let is = |id: &&str| place(s, id) == Some(Place::Mission);
+        ["one", "two"].iter().all(is)
+    };
+    world.snapshot(both).await;
+    let link = |session: &str, role: Role| LinkParams {
+        session: session.to_owned(),
+        role,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    {
+        let _by = common::run_by(pids[1]);
+        let said = world.act("cart", ask("Fix the tax")).await;
+        let way = "volee link one alone";
+        assert!(!said.ok && said.message.contains(way), "{said:?}");
+    }
+    let again = world.client.call::<RolesLink>(link("two", coordinates()));
+    let why = again.await.unwrap_err().to_string();
+    assert!(why.contains("volee link one alone"), "{why}");
+    let alone = world.client.call::<RolesLink>(link("one", Role::Alone));
+    alone.await.unwrap();
+    let _by = common::run_by(pids[1]);
+    let said = world.act("cart", ask("Fix the tax")).await;
+    assert!(said.ok, "{said:?}");
 }
 
 /// Where the session `id` stands, once it is listed.

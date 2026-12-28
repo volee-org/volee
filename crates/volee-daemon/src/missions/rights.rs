@@ -40,6 +40,18 @@ pub(crate) fn coordinators<'a>(
     })
 }
 
+/// What takes the role of coordinator back from `agent`, for the person.
+pub(crate) fn unlink(agent: &UiAgent, agents: &[UiAgent]) -> String {
+    let name = display_name(agent);
+    // Its name, unless another one has it too.
+    let same = agents.iter().filter(|a| display_name(a) == name).count();
+    let called = if same == 1 { &name } else { &agent.session_id };
+    format!(
+        "press `L` on it and choose \"on its own\", or run `volee link {} alone`",
+        volee_mux::shell::quote(called)
+    )
+}
+
 /// The agent the person, or the lead above it, linked since as the coordinator of the
 /// mission `name`, while it runs. Nobody while another one is there too.
 pub(crate) fn linked_coordinator<'a>(agents: &'a [UiAgent], name: &'a str) -> Option<&'a UiAgent> {
@@ -134,18 +146,18 @@ pub(crate) fn may_lead(
     } else {
         // Two agents linked as one: the first keeps its place.
         let name = mission.mission.as_deref().unwrap_or_default();
-        let others = coordinators(&snapshot.agents, name).filter(|a| a.session_id != *id);
-        let others: Vec<String> = others.map(display_name).collect();
+        let mut others = coordinators(&snapshot.agents, name).filter(|a| a.session_id != *id);
+        let other = others.next();
         let seems = coordinators(&snapshot.agents, name).any(|a| a.session_id == *id);
-        let twice = if seems && !is_coordinator && !others.is_empty() {
+        let twice = other.filter(|_| seems && !is_coordinator);
+        let twice = twice.map_or_else(String::new, |other| {
             format!(
                 ". You are linked as its coordinator, and {} is there too: the person, or the \
-                 lead above, says which one it is",
-                others.join(", ")
+                 lead above, says which one it is. To take the role back from that one: {}",
+                display_name(other),
+                unlink(other, &snapshot.agents)
             )
-        } else {
-            String::new()
-        };
+        });
         Err(format!("refused: only {who} {what}{twice}"))
     }
 }

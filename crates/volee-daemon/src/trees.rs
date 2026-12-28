@@ -930,6 +930,31 @@ pub(crate) fn launch_of<'a>(
     placed.find(is).or_else(|| launches.iter().rev().find(is))
 }
 
+/// The launch `session` works by: [`launch_of`], when it is a worker's. One that works
+/// in the worktree of a mission, and was linked since as its coordinator, still does what
+/// it was launched for.
+pub(crate) fn work_of<'a>(
+    launches: &'a [LaunchRecord],
+    snapshot: &Snapshot,
+    session: &str,
+) -> Option<&'a LaunchRecord> {
+    let works = |record: &&LaunchRecord| record.kind == Place::Worker;
+    let coordinates = || {
+        let mut agents = snapshot.agents.iter();
+        let agent = agents.find(|agent| agent.session_id == session)?;
+        launches.iter().rev().filter(works).find(|record| {
+            agent.place == Place::Mission
+                && record.mission.is_some()
+                && record.mission == agent.mission
+                && record.session_id.as_deref() == Some(session)
+                && record.seat.as_ref().is_some_and(|seat| !seat.own)
+        })
+    };
+    launch_of(launches, snapshot, session)
+        .filter(works)
+        .or_else(coordinates)
+}
+
 /// A delivery that moved the branch.
 struct Moved {
     message: String,
@@ -1093,8 +1118,8 @@ pub(crate) async fn deliver(
     let done = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = with_caller(store.open()?, &snapshot, &session);
-        let record = launch_of(&launches, &snapshot, &session)
-            .filter(|record| record.kind == Place::Worker && record.mission.is_some())
+        let record = work_of(&launches, &snapshot, &session)
+            .filter(|record| record.mission.is_some())
             .ok_or("refused: only a worker of a mission delivers")?;
         let moved = deliver_from(&GitCli::new(), record, &launches)?;
         Ok::<_, String>((record.clone(), moved))

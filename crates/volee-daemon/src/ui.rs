@@ -904,10 +904,11 @@ pub(crate) async fn link_role(
         }
         let mut there = crate::missions::coordinators(agents, mission);
         if let Some(first) = there.find(|a| a.session_id != session) {
-            let first = volee_proto::mission::display_name(first);
             return Err(bad(format!(
-                "{first} coordinates the mission {mission} already: `volee link {first} alone` \
-                 takes that back, then link this one"
+                "{} coordinates the mission {mission} already. To take that back: {}. Then link \
+                 this one",
+                volee_proto::mission::display_name(first),
+                crate::missions::unlink(first, agents)
             )));
         }
     }
