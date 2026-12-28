@@ -37,7 +37,7 @@ front of the person, ready.
 - The client tells the daemon what it launched, and takes the record back when
   the launch failed. The records say who works for whom. For what volee did
   not launch, an external agent registry can be named
-  ([`VOLEE_AGENT_REGISTRY`](../reference/environment.md#external-agent-registry)),
+  ([`VOLEE_AGENT_REGISTRY`](../content/docs/reference/environment.md#external-agent-registry)),
   read only; there is none by default.
 - A record is of one session, known by its id. A background session chooses its own:
   `claude --bg` says the start of it, which is written down at once, and the whole id when

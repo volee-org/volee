@@ -163,7 +163,7 @@ class Tmux(Mux):
 
     def start(self):
         self.conf = os.path.join(self.root, "tmux.conf")
-        # What docs/src/guide/multiplexers.md tells a person to set for shift+enter.
+        # What docs/src/content/docs/reference/multiplexers.md tells a person to set for shift+enter.
         J.write_text(self.conf, "set -g extended-keys on\nset -g extended-keys-format csi-u\n"
                                 "set -as terminal-features 'xterm*:extkeys'\n"
                                 "set -as terminal-features 'tmux*:extkeys'\n"
