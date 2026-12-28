@@ -12,6 +12,7 @@ read in its own prompt, never in volee; what the second was answered, in its tra
 import os
 import time
 
+import common as C
 import journey as J
 import livekit as K
 import mousekit as M
@@ -65,21 +66,32 @@ def run(j):
     j.check("the first agent's screen is still there", N.mode(ui, talk.name) == "INSERT" and ui.sees("❯"))
     burst("a", "b", "c", "C-q", "n", "x", "x", "x")
     j.require("ctrl+q then n opens the request over the conversation",
-              ui.sees("touch trials/" + name, "y allow once", "FOR YOU"))
+              ui.sees("touch trials/" + name, "1 Allow", "FOR YOU"))
     ui.show("the permission")
     time.sleep(1)
     j.check("what was typed before ctrl+q is the agent's, what follows is not",
             prompt() == "abc", prompt())
     j.check("nothing was decided by those keys",
             (call("Bash", name) or {}).get("result") is None)
-    burst("y", "y", "y", "y")
+    ui.keys("1")
+    j.check("a digit alone allows nothing", ui.sees("Send", timeout=3)
+            and (call("Bash", name) or {}).get("result") is None, ui.screen())
+    ui.keys("Enter")
+    j.check("the answer waits, over the conversation too", ui.sees("u undo", timeout=2), ui.screen())
+    j.check("the window says that it leaves",
+            ui.sees("Your answer to {} leaves".format(asker.name), timeout=2), ui.screen())
     result = answered("Bash", name)
-    j.check("y allows it, and the command ran", result and not result["error"]
+    j.check("Enter allows it, and the command ran", result and not result["error"]
             and j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 10),
             result and result["result"][:120])
-    j.check("the window closed, the badge left, same conversation, in NORMAL as it was",
+    j.check("then that the agent has it",
+            ui.sees("{} has your answer".format(asker.name), "It arrived.", timeout=10)
+            and "Your answer to" not in ui.screen(), ui.screen())
+    ui.show("the agent has the answer")
+    ui.keys("Enter")  # The window never closes by itself.
+    j.check("Enter closes the window, the badge left, same conversation, in NORMAL as it was",
             N.opened(ui, talk.name, 10) and "FOR YOU" not in ui.screen())
-    j.check("no y reached the first agent", prompt() == "abc", prompt())
+    j.check("none of these keys reached the first agent", prompt() == "abc", prompt())
     j.require("i writes to it again", N.write(ui, talk.name))
     ui.type("def")
     j.check("the keys are its own again", j.wait(lambda: prompt() == "abcdef", 5), prompt())
@@ -88,14 +100,15 @@ def run(j):
     K.tmux_window_size(j, ui, 80, 24)
     j.require("the second agent rests", K.rest(j, asker))
     ask(CHOICE)
-    j.require("the badge says there is a question",
-              ui.sees("● 1 FOR YOU", asker.name + ": question", timeout=60))
+    # The keys of the conversation are on that line too: 80 columns cut the rest of the badge.
+    j.require("the badge says who asks", ui.sees("● 1 FOR YOU", asker.name[:10], timeout=60),
+              ui.screen())
     column, row = M.find(ui, "● 1 FOR YOU")
     M.click(ui, (column + 3, row))
     j.require("a click on the badge, in INSERT, shows its choices",
               ui.sees("Which fruit?", "Apple", "Cherry"))
     ui.show("the question")
-    ui.keys("2")
+    j.require("read, then Banana is chosen", C.pick(ui, "2"), ui.screen())
     burst("Enter", "Enter", "Enter")
     result = answered("AskUserQuestion", "Which fruit?")
     j.check("the agent got the answer chosen, Banana", result and "Banana" in result["result"]
@@ -126,7 +139,7 @@ def run(j):
     j.require("esc closes it, and i writes again", N.write(ui, talk.name))
     ui.type("ghi")
     j.check("the keys are the agent's", j.wait(lambda: prompt() == "abcdefghi", 5), prompt())
-    j.check("ctrl+q, twice, goes back to volee", N.leave(ui, talk.name) and ui.sees("5 Worktrees"))
+    j.check("ctrl+q, twice, goes back to volee", N.leave(ui, talk.name) and C.up(ui))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

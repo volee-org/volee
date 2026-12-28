@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
-━ INSERT  ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 
 
@@ -11,8 +11,8 @@ expression: "sized(&mut app, width, height)"
 
    ╔═ gone ═════════════════════════════════════════════════════════════════╗
    ║                                                                        ║
-   ║  This request is gone: it was answered in the terminal, or its hold    ║
-   ║  ran out and the terminal asks now.                                    ║
+   ║  That request is gone: it was answered elsewhere, or volee holds it    ║
+   ║  no more. Nothing was sent.                                            ║
    ║  What you wrote is kept here until you close it.                       ║
    ║  │ first no, ask me before you quit or remove any of my files▏         ║
    ║                                                                        ║
@@ -25,4 +25,4 @@ expression: "sized(&mut app, width, height)"
 
 
 
-  FOR YOU   keys answer here, none goes to the agent  ctrl+q back to lead-shop
+  FOR YOU   keys answer here, none goes to lead-shop

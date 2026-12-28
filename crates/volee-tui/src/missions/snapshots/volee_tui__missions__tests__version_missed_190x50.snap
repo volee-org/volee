@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ✓ 2 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃  volee 0.25.1 · Fixes after 0.25.0                                                           opened by lead, 03:00  ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead                   ○ │ ┃  mission/volee-0.25.1  Not published yet.                                                             volee → main  ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│ ✓ TO READ · 2                      │
-│ ▾ MISSIONS ───────────────── │ ┃    ✓ 1  A triple click copies the word                                                        asked by lead, 03:00  ┃│ login-times   to read       6 min  │
-│   ◆ checkout-slow   2 next ● │ ┃         Fixed, with a test.                                                                                         ┃│   How long does a login last?      │
-│▸  ◆ volee 0.25.1           ○ │ ┃    ✓ 2  The tree jumps when a mission closes                                                  asked by lead, 03:53  ┃│ volee 0.25.1  to read       12 min │
-│   ◆ login-times     3 next ○ │ ┃         Fixed, with a test.                                                                                         ┃│   Two birds on one branch          │
-│   ◆ search-cart            ● │ ┃  ▸ ✓ 3  Two birds on one branch                                                        asked by druid-binds, 04:19  ┃│                                    │
-│                              │ ┃         Fixed, with a test.                                                                                         ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
-╭─ mission · volee 0.25.1 ─────╮ ┃                                                                                                                     ┃│                                    │
-│ repo     volee               │ ┃                                                                                                                     ┃│                                    │
-│ branch   mission/volee-0.25.1│ ┃                                                                                                                     ┃│                                    │
-│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
-│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
-│ state    ✓ to read 12 min    │ ┃                                                                                                                     ┃│                                    │
-│ mission  volee-0.25.1        │ ┃                                                                                                                     ┃│                                    │
-│ role     mission             │ ┃                                                                                                                     ┃│                                    │
-│ changes  +84 −12 ↑2          │ ┃                                                                                                                     ┃│                                    │
-│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃  volee 0.25.1: its release was not received: its session ended                                                      ┃│                                    │
-│                              │ ┃  1    Start it again                                                                                                ┃│                                    │
-│                              │ ┃  ↵ view the agent   o whole result   w write to it   esc back                                                       ┃│                                    │
-╰──────────────────────────────╯ ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
-╭─ ▸ mission · volee 0.25.1 · result to read ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
-│ ✓ Two birds on one branch                                                                                                                                                                  │
-│ Fixed, with a test.                                                                                                                                                                        │
-│ Mission: Fixes after 0.25.0                                                                                                                                                                │
-│ 3 done                                                                                                                                                                                     │
-│ repo volee · branch mission/volee-0.25.1 · one worker                                                                                                                                      │
-│ ↵ View    w Write    d Diff    L Link    o Whole result    space a c Close mission    / Filter                                                                                             │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   volee 0.25.1                                                                                                                  ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 2 to read                                                                                                                                                  2 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃  volee 0.25.1 · Fixes after 0.25.0                                                                                                opened by lead, 03:00  ┃
+│   ◆ lead                     ○ │┃  mission/volee-0.25.1  Not published yet.                                                                                                  volee → main  ┃
+│                                │┃                                                                                                                                                          ┃
+│ ▾ MISSIONS ─────────────────── │┃    ✓ 1  A triple click copies the word                                                                                             asked by lead, 03:00  ┃
+│   ◆ checkout-slow     2 next ● │┃         Fixed, with a test.                                                                                                                              ┃
+│▸  ◆ volee 0.25.1             ○ │┃    ✓ 2  The tree jumps when a mission closes                                                                                       asked by lead, 03:53  ┃
+│   ◆ login-times       3 next ○ │┃         Fixed, with a test.                                                                                                                              ┃
+│   ◆ search-cart              ● │┃  ▸ ✓ 3  Two birds on one branch                                                                                             asked by druid-binds, 04:19  ┃
+│                                │┃         Fixed, with a test.                                                                                                                              ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ volee 0.25.1 ─────────────────╮┃                                                                                                                                                          ┃
+│ ✓ result to read · 12 min      │┃                                                                                                                                                          ┃
+│ ✓ Two birds on one branch      │┃                                                                                                                                                          ┃
+│ Fixed, with a test.            │┃                                                                                                                                                          ┃
+│ Mission: Fixes after 0.25.0    │┃                                                                                                                                                          ┃
+│ 3 done                         │┃                                                                                                                                                          ┃
+│ repo     volee                 │┃                                                                                                                                                          ┃
+│ branch   mission/volee-0.25.1  │┃                                                                                                                                                          ┃
+│ changes  +84 −12 ↑2            │┃                                                                                                                                                          ┃
+│ mission  volee-0.25.1          │┃                                                                                                                                                          ┃
+│ role     mission               │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃  volee 0.25.1: its release was not received: its session ended                                                                                           ┃
+│                                │┃  V    Release it again...     then ↓: it asks you first                                                                                                  ┃
+│                                │┃  ↵ view the agent   o whole result   w write to it   esc back                                                                                            ┃
+╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

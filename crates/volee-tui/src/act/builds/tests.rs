@@ -25,7 +25,7 @@ fn weight(name: &str, builds: &[(&str, u64)]) -> TreeWeight {
 /// Three worktrees: `busy` has an agent, `rust` and `web` have none.
 fn weighed() -> App {
     let mut app = app();
-    keys(&mut app, "5");
+    keys(&mut app, "W");
     let mut busy = worktree_row("busy");
     busy.agents = vec!["billing".to_owned()];
     let rows = vec![busy, worktree_row("rust"), worktree_row("web")];
@@ -66,15 +66,15 @@ fn builds_are_offered_only_where_no_agent_is() {
     let mut app = weighed();
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("12.4 GB free"), "{shown}");
-    assert!(shown.contains("F free room in 2"), "{shown}");
-    keys(&mut app, "F");
+    assert!(shown.contains("Z free room in 2"), "{shown}");
+    keys(&mut app, "Z");
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("free at most 3.6 GB?"), "{shown}");
     assert!(
         shown.contains("apps/web/.next · at most 512.0 MB"),
         "{shown}"
     );
-    assert!(!shown.contains("9.0 GB"), "{shown}");
+    assert!(!shown.contains("target · at most 9.0 GB"), "{shown}");
     app.now += 2_000;
     screen(&mut app, 100, 30);
     let folders = |effect: Option<Effect>| match effect {
@@ -106,7 +106,7 @@ fn builds_are_offered_only_where_no_agent_is() {
 fn quitting_in_the_middle_says_what_it_leaves() {
     for quit in ['q', 'c'] {
         let mut app = weighed();
-        keys(&mut app, "F");
+        keys(&mut app, "Z");
         app.now += 2_000;
         screen(&mut app, 100, 30);
         keys(&mut app, "y");
@@ -117,6 +117,12 @@ fn quitting_in_the_middle_says_what_it_leaves() {
             }
             app.key(key)
         };
+        if quit == 'q' {
+            // The first one closes Worktrees.
+            assert_eq!(press(&mut app), None);
+            app.now += 2_000;
+            screen(&mut app, 100, 30);
+        }
         assert_eq!(press(&mut app), None);
         let shown = screen(&mut app, 100, 30);
         assert!(
@@ -162,7 +168,7 @@ fn an_agent_keeps_the_builds_of_its_worktree() {
             .unwrap()
             .contains("main checkout")
     );
-    keys(&mut app, "F");
+    keys(&mut app, "Z");
     assert_eq!(keys(&mut app, "\u{1b}"), None);
 }
 
@@ -171,7 +177,7 @@ fn a_disk_nearly_full_is_said_on_every_view() {
     let mut app = app();
     app.snapshot.disk_low = Some(12);
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        for view in ["1", "2", "3", "4", "5"] {
+        for view in ["", "v", "M", "J", "W"] {
             keys(&mut app, view);
             let shown = screen(&mut app, width, height);
             assert!(shown.contains("only 12 GB free"), "{view} {width}\n{shown}");
@@ -186,7 +192,7 @@ fn a_sound_setting_that_cannot_be_read_is_said_on_every_view() {
     let words = "sound.json: \"quiet_hours\" unreadable, no sound";
     app.snapshot.unreadable = Some(words.to_owned());
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        for view in ["1", "2", "3", "4", "5"] {
+        for view in ["", "v", "M", "J", "W"] {
             keys(&mut app, view);
             let shown = screen(&mut app, width, height);
             assert!(shown.contains(words), "{view} {width}\n{shown}");

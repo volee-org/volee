@@ -30,6 +30,7 @@ use volee_proto::blocking;
 use volee_proto::disk::{CleanParams, DiskClean, DiskRead, DiskView};
 use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
+use volee_proto::questions::{AnswerFeedback, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::tune::{CancelParams, TuneAsk, TuneCancel, TuneRead};
@@ -229,7 +230,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     };
 
     // Asked before anything reads the terminal.
-    let terminal_is = theme::detect(env.get("COLORFGBG").map(String::as_str));
+    let (terminal_is, its_own) = theme::detect(env.get("COLORFGBG").map(String::as_str));
     let colorless = env.get("NO_COLOR").is_some_and(|set| !set.is_empty());
     app.look = Look::new(
         options.theme.clone(),
@@ -238,6 +239,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
         terminal_is,
     );
     app.look.colorless = colorless;
+    app.look.told = its_own;
     app.note = app.look.refused();
     let last = theme::settings::load_diff(&options.settings);
     app.act.shown = act::diff::Shown::read(last.as_deref());
@@ -429,18 +431,18 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     base,
                     branch,
                     name,
-                })) => app.diff_asked(
-                    act::diff::Compared {
-                        dir,
-                        base,
-                        branch,
-                        name,
-                    },
-                    act::diff::Installed {
-                        lazygit: on_path("lazygit"),
-                        delta: on_path("delta"),
-                    },
-                ),
+                })) => {
+                    let installed = act::shades::installed(&dir);
+                    app.diff_asked(
+                        act::diff::Compared {
+                            dir,
+                            base,
+                            branch,
+                            name,
+                        },
+                        installed,
+                    )
+                }
                 other => other,
             };
             match effect {
@@ -480,13 +482,15 @@ fn interface(options: &Options, alone: bool) -> Closed {
                             name,
                             claude: app.launching.claude.clone(),
                             size,
+                            colours: app.look.colours(false),
                         },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
                     ));
                 }
-                Some(Effect::Terminal(attach, then)) => {
+                Some(Effect::Terminal(mut attach, then)) => {
+                    attach.program.colours = app.look.colours(false);
                     let size = view_size(terminal.size().ok(), app.kept.full);
                     let (number, feed) = (viewed.next(app.live.as_mut(), size), sender.clone());
                     viewed.handle =
@@ -653,6 +657,10 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     }
                     Err(error) => app.note = Some(error.to_string()),
                 },
+                Some(Effect::Look(what)) => {
+                    let act = Act::Open(what);
+                    hand(act);
+                }
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
@@ -839,7 +847,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     }
     // Then what the person did, while the screen is still there to say it: the
     // answers of the last seconds leave, and nothing goes before its answer came.
-    while let Some(Effect::Call(asked)) = app.answer_left() {
+    for asked in app.last_answers() {
         call(
             &asked,
             &options.socket,
@@ -1200,6 +1208,10 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
         let session = |session_id| AgentRef { session_id };
         let writing = match &asked {
             Call::Decide(id, _) => Some(("decision", id.clone())),
+            Call::Opinion(answer) => {
+                Some(("opinion", crate::messages::opinion_numbered(answer.id)))
+            }
+            Call::OpinionAside(id) => Some(("opinion", crate::messages::opinion_numbered(*id))),
             Call::Fix(_, text) => Some(("fix request", text.clone())),
             _ => None,
         };
@@ -1207,6 +1219,14 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
             Call::Decide(id, decision) => acted(
                 "decision",
                 blocking::call::<Decide>(&socket, DecideParams { id, decision }, quick),
+            ),
+            Call::Opinion(answer) => acted(
+                "opinion",
+                blocking::call::<AnswerFeedback>(&socket, answer, quick),
+            ),
+            Call::OpinionAside(id) => acted(
+                "opinion",
+                blocking::call::<SetFeedbackAside>(&socket, FeedbackRef { id }, quick),
             ),
             Call::Extend(id) => {
                 // A hold that cannot be extended runs out and says so.
@@ -1721,7 +1741,9 @@ fn check_end(app: &App, session: String, socket: &Path, home: &Path, sender: &Se
     });
 }
 
-fn look_to_end(
+/// How one agent can be ended. The daemon says where it runs, so none is found
+/// without it.
+pub(crate) fn look_to_end(
     session: &str,
     claude: &str,
     socket: &Path,
@@ -1731,7 +1753,7 @@ fn look_to_end(
         session_id: session.to_owned(),
     };
     let info = blocking::call::<AgentPanes>(socket, params, Duration::from_secs(5))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| end::no_word(&error))?;
     let env = volee_mux::process_env();
     let adapters = volee_mux::detect(home, &env);
     end::find(session, &end::listing(claude)?, &info, &adapters)
@@ -1848,7 +1870,7 @@ fn close_over(
             let name = &plan.mission;
             let quick = Duration::from_secs(5);
             let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
-                .map_err(|error| error.to_string())
+                .map_err(|error| end::no_word(&error))
                 .and_then(|now| {
                     let found = crate::close::plan_for(&now, name, None, &[], &reach);
                     act::over::again(&now, plan, found)
@@ -1856,7 +1878,7 @@ fn close_over(
             let plan = match judged {
                 Ok(plan) => plan,
                 Err(why) => {
-                    said.push(act::over::stays_open(name, &why));
+                    said.push(act::over::stays_open(plan.named(), &why));
                     continue;
                 }
             };
@@ -1898,12 +1920,12 @@ fn finish(
             end::listing(&claude).is_ok_and(|listed| end::still(&session, &listed, &target));
         let ended = if still {
             // The daemon must not start it again for a report (ADR 0030).
-            end::announce(&socket, EndingParams::ends(&session));
+            let unheard = end::announce(&socket, EndingParams::ends(&session));
             let ended = end::end(&target, &claude, &cwd);
             if ended.is_err() {
-                end::announce(&socket, EndingParams::kept(&session));
+                let _ = end::announce(&socket, EndingParams::kept(&session));
             }
-            ended
+            ended.map(|said| end::without_word(said, unheard.as_deref()))
         } else {
             Err("it changed since you were asked: nothing was done.".to_owned())
         };
@@ -2419,7 +2441,55 @@ mod tests {
             env: Vec::new(),
             unset: Vec::new(),
             at_once: false,
+            colours: volee_live::Colours::default(),
         }
+    }
+
+    /// An answer to a question of the agent, then the way back twice: its terminal gets
+    /// the bytes of the answer, and no other, not even when the view closes.
+    #[test]
+    fn the_way_back_after_an_answer_sends_no_byte_to_the_agent() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = dir.path().join("kept");
+        let (sender, receiver) = mpsc::channel();
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(snapshot());
+        app.view_agent("lead-shop".to_owned(), live::ViewMode::Insert);
+        let mut viewed = Viewed::default();
+        let size = view_size(None, false);
+        let number = viewed.next(app.live.as_mut(), size);
+        viewed.handle = Some(live::io::open_program(keeps(&kept), size, move |said| {
+            let _ = sender.send(Message::Live(number, said));
+        }));
+        let hears = |app: &mut App, viewed: &mut Viewed, message: Message| {
+            app.now += 400;
+            if let Some(Effect::Relay(input)) = received(app, &mut None, message, (number, 0)) {
+                viewed.early.push(input);
+            }
+            viewed.settle(app.live.as_ref())
+        };
+        let live = |app: &App| app.live.as_ref().map(|view| view.phase.clone());
+        while live(&app) != Some(live::Phase::Live) {
+            let message = receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+            hears(&mut app, &mut viewed, message);
+        }
+        for code in [KeyCode::Down, KeyCode::Enter] {
+            hears(&mut app, &mut viewed, key(code));
+        }
+        let read = || std::fs::read(&kept).unwrap_or_default();
+        let answer = b"\x1b[B\r";
+        let came = (0..500).any(|_| {
+            thread::sleep(Duration::from_millis(20));
+            read() == answer
+        });
+        assert!(came, "{:?}", read());
+        assert!(!hears(&mut app, &mut viewed, ctrl_q()), "still open");
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(), answer, "the first one");
+        assert!(hears(&mut app, &mut viewed, ctrl_q()), "closed");
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(), answer, "the second one");
     }
 
     /// The hand-over as the loop does it, with programs on real terminals.

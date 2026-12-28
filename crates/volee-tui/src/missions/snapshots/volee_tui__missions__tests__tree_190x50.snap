@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · lead · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃ 7 agents, too wide as cards here: + shows the cards                                                                 ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead                   ○ │ ┃                                                      ◆ lead  ○                                                      ┃│                                    │
-│                              │ ┃                                         ┌────────────┬───┘                                                          ┃│ ✓ TO READ · 1                      │
-│ ▾ MISSIONS ───────────────── │ ┃                                 ◆ search-cart  ●     ├─▸◆ checkout-slow  ● ▷1 2 next                                ┃│ login-times   to read       6 min  │
-│▸  ◆ checkout-slow   2 next ● │ ┃                                   ├─ ○ box           ├─ ◆ volee 0.25.1  ● 1 next                                    ┃│   How long does a login last?      │
-│   ◆ volee 0.25.1    1 next ● │ ┃                                   └─ ● index         └─ ◆ login-times  ✓ 3 next                                     ┃│                                    │
-│   ◆ login-times     3 next ○ │ ┃                                                                                                                     ┃│                                    │
-│   ◆ search-cart            ● │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
-╭─ mission · checkout-slow ────╮ ┃                                                                                                                     ┃│                                    │
-│ repo     shop-api            │ ┃                                                                                                                     ┃│                                    │
-│ branch   mission/checkout-sl…│ ┃                                                                                                                     ┃│                                    │
-│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
-│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
-│ state    ● working 4 min     │ ┃                                                                                                                     ┃│                                    │
-│ mission  checkout-slow       │ ┃                                                                                                                     ┃│                                    │
-│ role     mission             │ ┃                                                                                                                     ┃│                                    │
-│ changes  +36 −8 ↑1           │ ┃                                                                                                                     ┃│                                    │
-│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│ ◇ product reads              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + cards · o result · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
-  TREE   checkout-slow                                                                                                                 ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                       ╭─ lead · Opus 5.5 ────────────────────────╮                                                       ┃
+│   ◆ lead                     ○ │┃                                                       │ ○ idle · 5 min                           │                                                       ┃
+│                                │┃                                                       │ missions 4  workers 2                    │                                                       ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                       │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                       ┃
+│▸  ◆ checkout-slow     2 next ● │┃                                                       │ shop                                     │                                                       ┃
+│   ◆ volee 0.25.1      1 next ● │┃                                                       ╰──────────────────────────────────────────╯                                                       ┃
+│   ◆ login-times       3 next ○ │┃                                                                             ┊                                                                            ┃
+│   ◆ search-cart              ● │┃                             •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                 ┃
+│                                │┃                             ┊                                          ┊                               ┊                               ┊                 ┃
+│                                │┃             ╭─ search-cart ────────────────╮            ┏━ checkout-slow ━━━━━━━━━━━━┓  ╭─ volee 0.25.1 ─────────────╮  ╭─ login-times ──────────────╮   ┃
+│                                │┃             │ ● 1 working · 1 idle         │            ┃ ● working · 4 min          ┃  │ ● working · 12 min         │  │ ✓ result to read · 3 next  │   ┃
+│                                │┃             │ Search inside the cart       │            ┃ Why is the checkout slow?  ┃  │ Fixes after 0.25.0         │  │ How long does a login las… │   ┃
+│                                │┃             │ 2 doing                      │            ┃ 1 done · 1 doing · 2 next  ┃  │ 1 done · 1 doing · 1 next  │  │ 1 done · 3 next            │   ┃
+│                                │┃             ╰──────────────────────────────╯            ┃ mission/checkout-slow      ┃  │ mission/volee-0.25.1       │  │ shop-web                   │   ┃
+│                                │┃                             ┊                           ┃ Opus 5.5                   ┃  │ Opus 5.5                   │  │ Opus 5.5                   │   ┃
+│                                │┃               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%           │  │ ctx ▰▰▰▱▱▱▱▱ 38%           │   ┃
+│                                │┃               ┊                          ┊              ┃ +36 −8 ↑1                  ┃  │ +84 −12 ↑2                 │  │                            │   ┃
+│                                │┃   ╭─ box ─────────────────╮  ╭─ index ───────────────╮  ┃ Edit: src/cart/query.rs    ┃  │                            │  │                            │   ┃
+│                                │┃   │ ○ idle · 3 min        │  │ ● working · 20 min    │  ┗━ + zoom · o result ━━━━━━━━┛  ╰────────────────────────────╯  ╰────────────────────────────╯   ┃
+│                                │┃   │ mission/search-cart   │  │ mission/search-cart   │    ╰─◇ product reads   ● 1 min                                                                    ┃
+│                                │┃   │ Opus 5.5              │  │ Opus 5.5              │                                                                                                   ┃
+│                                │┃   │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                                                                                                   ┃
+│                                │┃   │ no commit             │  │ no commit             │                                                                                                   ┃
+│                                │┃   │                       │  │                       │                                                                                                   ┃
+│                                │┃   │                       │  │                       │                                                                                                   ┃
+│                                │┃   ╰───────────────────────╯  ╰───────────────────────╯                                                                                                   ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ checkout-slow ────────────────╮┃                                                                                                                                                          ┃
+│ ● working · 4 min              │┃                                                                                                                                                          ┃
+│ repo     shop-api              │┃                                                                                                                                                          ┃
+│ branch   mission/checkout-slow │┃                                                                                                                                                          ┃
+│ changes  +36 −8 ↑1             │┃                                                                                                                                                          ┃
+│ mission  checkout-slow         │┃                                                                                                                                                          ┃
+│ role     mission               │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ product reads                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  d diff  o result ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

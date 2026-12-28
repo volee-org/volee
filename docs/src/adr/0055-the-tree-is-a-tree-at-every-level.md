@@ -43,6 +43,7 @@ How a level is chosen, kept and protected from a key typed too early stays as in
   a single worker beside missions hangs from the lead as they do.
   Sessions on their own are side by side, with no link.
 - Only the tree of the selected agent is shown, as before: another lead has its own.
+  Amended by [0071](0071-the-tree-is-the-only-screen.md), point 12: every lead is there.
 
 ## Amended in 0.26.0
 

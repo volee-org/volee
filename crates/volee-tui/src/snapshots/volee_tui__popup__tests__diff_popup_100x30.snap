@@ -2,11 +2,10 @@
 source: crates/volee-tui/src/popup.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 ╔═ diff · web-checkout · against main ═══════════════════════════════════════════════════╗
-─────║src/cart.rs                                                                             ║─────
-╭─ RA║+ let total = 3;                                                                        ║━━━━┓
-│ ▾ L║                                                                                        ║    ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 ╔═ diff · web-checkout · against main ═══════════════════════════════════════════════════╗
+╭─ RA║src/cart.rs                                                                             ║━━━━┓
+│ ▾ L║+ let total = 3;                                                                        ║    ┃
 │   ◆║                                                                                        ║8%  ┃
 │    ║                                                                                        ║8%  ┃
 │ ▾ M║                                                                                        ║8%  ┃
@@ -18,17 +17,18 @@ expression: "screen(&mut app, width, height)"
 │   ○║                                                                                        ║n   ┃
 │    ║                                                                                        ║8%  ┃
 │    ║                                                                                        ║2%  ┃
-│    ║                                                                                        ║    ┃
-│    ║                                                                                        ║    ┃
-│    ║                                                                                        ║    ┃
-│    ║                                                                                        ║    ┃
-│    ║                                                                                        ║    ┃
-╰─ ? ║                                                                                        ║ow ━┛
-╭─ ▸ ║                                                                                        ║in ─╮
-│ Bas║                                                                                        ║    │
-│    ║                                                                                        ║    │
-│ y a║                                                                                        ║    │
-│ rep║                                                                                        ║    │
-│ ↵ V╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝    │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders             . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+╰─ ? ║                                                                                        ║    ┃
+╭─ ap║                                                                                        ║    ┃
+│ ◉ p║                                                                                        ║    ┃
+│ Bas║                                                                                        ║    ┃
+│ tes║                                                                                        ║    ┃
+│ Run║                                                                                        ║    ┃
+│ rep║                                                                                        ║    ┃
+│ bra║                                                                                        ║    ┃
+│ cha║                                                                                        ║    ┃
+│ mis║                                                                                        ║    ┃
+│ rol║                                                                                        ║    ┃
+│ mod║                                                                                        ║    ┃
+│ ctx╚═ q closes it ══════════════════════════════════════════════════════════════════════════╝    ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ DIFF   in the diff: every key goes to it

@@ -478,6 +478,12 @@ impl App {
         .collect()
     }
 
+    /// Who asked for the opinion `id`.
+    fn who_asks(&self, id: i64) -> String {
+        let card = self.opinions.iter().find(|card| card.id == id);
+        card.map_or_else(|| "an agent".to_owned(), |card| card.asked_by.clone())
+    }
+
     fn whose(&self, session: &str) -> String {
         self.agent(session)
             .map_or_else(|| "an agent".to_owned(), Self::name)
@@ -545,6 +551,14 @@ impl App {
                 Deed::asked_long(format!("{} set aside", folder(&asked.path)))
             }
             Call::Decide(id, decision) => self.answering(id, decision),
+            Call::Opinion(answer) => {
+                Deed::asked(format!("your opinion for {}", self.who_asks(answer.id)))
+                    .with_text(&answer.answer)
+            }
+            Call::OpinionAside(id) => Deed::asked(format!(
+                "the opinion {} asked, set aside",
+                self.who_asks(*id)
+            )),
             Call::Review(session) => Deed::asked(format!("a review of {}", self.whose(session))),
             Call::Merge(session, ..) => {
                 Deed::asked_long(format!("the merge of {}", self.whose(session)))
@@ -595,11 +609,17 @@ impl App {
                 let starts = matches!(asked.what, volee_proto::work::Change::Start { .. });
                 Deed {
                     long: starts,
-                    ..Deed::asked(format!("what you asked of the mission {}", asked.mission))
+                    ..Deed::asked(format!(
+                        "what you asked of the mission {}",
+                        self.mission_called(&asked.mission)
+                    ))
                 }
                 .with_text(text)
             }
-            Call::Rename(asked) => Deed::asked(format!("the new name of {}", asked.mission)),
+            Call::Rename(asked) => Deed::asked(format!(
+                "the new name of {}",
+                self.mission_called(&asked.mission)
+            )),
         })
     }
 }

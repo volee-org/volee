@@ -75,6 +75,10 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0068](0068-a-mission-has-another-name.md) | A mission is shown with another name, and keeps its own |
 | [0069](0069-messages-is-a-box-and-a-story.md) | Messages is a box to answer in, and a story to read |
 | [0070](0070-agents-share-the-work.md) | Agents work at the same time, in small deliveries, unless the person says otherwise |
+| [0071](0071-the-tree-is-the-only-screen.md) | The tree is the only screen, the rest opens over it |
+| [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
+| [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
+| [0074](0074-what-a-command-writes-is-shown.md) | What a command writes is shown, live |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

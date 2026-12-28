@@ -1,138 +1,131 @@
-//! The two tabs of Messages, and what was just answered.
+//! The two parts of Messages, on its first line.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
 use super::Click;
-use super::spans::{Span, cut, fill, high_ground, low_ground, soft, span, width, write};
+use super::items::Kind;
+use super::spans::{Span, fill, high_ground, span, width, write, write_right};
 use crate::app::App;
-use crate::theme::{self, badge, bold, fg};
+use crate::draw::put;
+use crate::theme::{self, bold, fg};
 
 /// `n` of something, in words.
 pub(crate) fn many(n: usize, one: &str, several: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { several })
 }
 
-/// The line of the tabs.
-pub(crate) fn tabs(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    fill(buffer, area, low_ground());
-    let small = area.width < 70;
-    let lines = app.messages();
-    let to_read = lines
-        .iter()
-        .filter(|id| app.item(id).is_some_and(|item| !item.waits()))
-        .count();
-    let waiting = lines.len() - to_read;
-    let between = app.talk.on;
-    let mut mine: Vec<Span> = Vec::new();
-    let color = if waiting > 0 {
-        theme::YELLOW
-    } else {
-        theme::GREEN
-    };
-    mine.push(if small {
-        span(format!(" {waiting}"), bold(color))
-    } else if waiting == 0 {
-        span("  nothing waits for you", bold(color))
-    } else {
-        let words = many(waiting, "waits for you", "wait for you");
-        span(format!("  {words}"), bold(color))
-    });
-    if to_read > 0 {
-        let joint = if area.width < 100 { ", " } else { " · " };
-        mine.push(span(format!("{joint}{to_read} to read"), fg(theme::DIM)));
+/// What « For you » holds: what waits, the opinions, what is to read.
+fn counts(app: &App) -> Vec<Span> {
+    let (mut waits, mut opinions, mut to_read) = (0, 0, 0);
+    for line in app.requests() {
+        match app.item(&line).map(|item| item.kind) {
+            Some(Kind::ToRead) => to_read += 1,
+            Some(Kind::Opinion) => opinions += 1,
+            // Seen in the list: it calls nobody.
+            Some(Kind::AsksAbove) | None => {}
+            Some(_) => waits += 1,
+        }
     }
-    let mut theirs: Vec<Span> = Vec::new();
-    if let Some(page) = &app.talk.page {
-        let messages = &page.said.messages;
-        let written = messages.iter().filter(|m| !m.by_volee).count();
-        let lost = messages
-            .iter()
-            .filter(|m| m.state == volee_proto::between::Delivery::Failed)
-            .count();
-        theirs.push(if small {
-            span(format!(" {written}"), fg(theme::DIM))
-        } else {
-            let words = many(written, "message", "messages");
-            span(format!("  {words}"), fg(theme::DIM))
-        });
-        if lost > 0 {
-            theirs.push(span(
-                match area.width {
-                    0..70 => format!(" ✗{lost}"),
-                    70..100 => format!("  ✗ {lost}"),
-                    _ => format!(" · {lost} not delivered"),
-                },
-                bold(theme::RED),
-            ));
+    let mut spans = Vec::new();
+    let mut add = |words: String, style| {
+        let joint = if spans.is_empty() { "  " } else { " · " };
+        spans.push(span(joint, fg(theme::DIM)));
+        spans.push(span(words, style));
+    };
+    if waits > 0 {
+        add(format!("{waits} to answer"), bold(theme::RED));
+    }
+    if opinions > 0 {
+        add(many(opinions, "opinion", "opinions"), bold(theme::YELLOW));
+    }
+    if to_read > 0 {
+        add(format!("{to_read} to read"), fg(theme::GREEN));
+    }
+    if spans.is_empty() {
+        spans.push(span("  nothing waits", fg(theme::GREEN)));
+    }
+    spans
+}
+
+/// What « Between agents » holds.
+fn between(app: &App) -> Vec<Span> {
+    let Some(page) = &app.talk.page else {
+        return Vec::new();
+    };
+    let messages = &page.said.messages;
+    let written = messages.iter().filter(|m| !m.by_volee).count();
+    let failed = volee_proto::between::Delivery::Failed;
+    let lost = messages.iter().filter(|m| m.state == failed).count();
+    let words = many(written, "message", "messages");
+    let mut spans = vec![span(format!("  {words}"), fg(theme::DIM))];
+    if lost > 0 {
+        spans.push(span(format!(" · {lost} not delivered"), bold(theme::RED)));
+    }
+    spans
+}
+
+/// Draws the two parts and the line under them; returns the room left.
+pub(crate) fn tabs(app: &mut App, buffer: &mut Buffer, area: Rect) -> Rect {
+    let on = app.talk.on;
+    let mut parts = [
+        ("For you", counts(app), false),
+        ("Between agents", between(app), true),
+    ];
+    let titles = |parts: &[(&str, Vec<Span>, bool)]| -> usize {
+        let each = parts.iter().map(|part| part.0.len() + width(&part.1) + 5);
+        each.sum()
+    };
+    // The part on screen says what it holds last.
+    let other = usize::from(!on);
+    for at in [other, usize::from(on)] {
+        if titles(&parts) > usize::from(area.width) {
+            parts[at].1.clear();
         }
     }
     let mut x = area.x;
-    let tabs = [("For you", mine, false), ("Between agents", theirs, true)];
-    for (title, words, on) in tabs {
-        let here = between == on;
-        let mut spans = vec![span(
-            title,
-            bold(if here { theme::TEXT } else { theme::DIM }),
-        )];
+    for (title, words, between) in parts {
+        let here = on == between;
+        let color = if here { theme::TEXT } else { theme::DIM };
+        let mut spans = vec![span(title, bold(color))];
         spans.extend(words);
-        let columns = u16::try_from(width(&spans)).unwrap_or(u16::MAX);
-        let tab = Rect::new(x, area.y, columns.saturating_add(4), 1).intersection(area);
+        let columns = u16::try_from(width(&spans) + 4).unwrap_or(u16::MAX);
+        let tab = Rect::new(x, area.y, columns, 1).intersection(area);
         if tab.width < 5 {
             break;
         }
         if here {
             fill(buffer, tab, high_ground());
-            write(
-                buffer,
-                x,
-                area.y,
-                tab.right(),
-                &[span("▌", bold(theme::LAVENDER))],
-            );
+            let mark = [span("▌", bold(theme::LAVENDER))];
+            write(buffer, x, area.y, tab.right(), &mark);
         }
         write(buffer, x + 2, area.y, tab.right(), &spans);
-        app.inbox.hits.push((tab, Click::Tab(on)));
+        app.inbox.hits.push((tab, Click::Tab(between)));
         x = tab.right() + 1;
     }
-}
-
-/// The line that says what was just answered, and whether it can be taken back.
-pub(crate) fn answered(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let Some(said) = app.said().cloned() else {
-        return;
-    };
-    let small = area.width < 70;
-    let undo = app.can_undo();
-    fill(buffer, area, theme::mix(theme::BASE, theme::GREEN, 0.15));
-    let color = app
-        .agent(&said.session)
-        .map_or_else(|| theme::TEXT.into(), |agent| app.color_of(agent));
-    let name = cut(&said.name, usize::from(area.width) / 3);
-    let head = vec![
-        span("✓ ", bold(theme::GREEN)),
-        span(name, bold(color)),
-        span(": ", soft()),
+    let key = [
+        span("tab", bold(theme::LAVENDER)),
+        span(" the other part", fg(theme::DIM)),
     ];
-    let mut tail = Vec::new();
-    if undo {
-        tail.push(span("  ", soft()));
-        tail.push(span(" u ", badge(theme::LAVENDER)));
-        tail.push(span(
-            match (small, area.width) {
-                (true, _) => " undo".to_owned(),
-                (_, 0..100) => " undo, 3 seconds: it waits".to_owned(),
-                _ => " undo, for 3 seconds: it waits meanwhile, nothing was sent yet".to_owned(),
-            },
-            soft(),
-        ));
+    let used = u16::try_from(width(&key)).unwrap_or(u16::MAX);
+    if x + used <= area.right() {
+        write_right(buffer, area.right(), area.y, &key);
     }
-    let room = usize::from(area.width).saturating_sub(width(&head) + width(&tail) + 2);
-    let mut spans = head;
-    spans.push(span(cut(&said.words, room), bold(theme::TEXT)));
-    spans.extend(tail);
-    write(buffer, area.x + 1, area.y, area.right(), &spans);
-    if undo {
-        app.inbox.hits.push((area, Click::Undo));
+    let rule = "─".repeat(usize::from(area.width));
+    if area.height > 1 {
+        put(
+            buffer,
+            area.x,
+            area.y + 1,
+            area.width,
+            &rule,
+            fg(theme::FAINT),
+        );
+    }
+    let taken = 2.min(area.height);
+    Rect {
+        y: area.y + taken,
+        height: area.height - taken,
+        ..area
     }
 }

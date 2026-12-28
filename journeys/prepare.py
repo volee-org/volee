@@ -17,6 +17,7 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 from common import choose, listed, listed_session, of_another_run, processes, to_field
 
@@ -54,14 +55,15 @@ def run(j):
     j.volee("repos", "add", app)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface(cwd=app)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
-    def sizes(title, *needles):
+    def sizes(title, *needles, short=()):
+        """At each size; under 100 columns, the state is said in the words of `short`."""
         for cols, rows in SIZES:
             j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
             time.sleep(0.8)
             j.check("{}, readable at {}x{}".format(title, cols, rows),
-                    ui.sees(*needles, timeout=4), ui.screen())
+                    ui.sees(*(short if short and cols < 100 else needles), timeout=4), ui.screen())
             ui.show("{}, {}x{}".format(title, cols, rows))
 
     def tree(name):
@@ -74,7 +76,7 @@ def run(j):
         return shown, j.volee("prepare", "agree", app, "--shown", code)
 
     # ---- the person agrees ------------------------------------------------------------
-    ui.keys("5")
+    C.show(ui, "Worktrees")
     j.require("Worktrees lists the main checkout", ui.sees("main", timeout=20))
     ui.keys("p")
     j.require("p shows the exact command", ui.sees("COMMANDS", "bun install --frozen-lockfile"))
@@ -132,7 +134,7 @@ def run(j):
 
     # ---- it works -----------------------------------------------------------------------
     one = j.prefix + "-one"
-    ui.keys("1")
+    C.back(ui)
     ui.keys("Space", "a", "w")
     j.require("the dialog opens on what is wanted", ui.sees("▸ what", "‹ choose ›"))
     ui.type("Run exactly this one shell command, then stop: {} prepare never {}".format(
@@ -144,7 +146,8 @@ def run(j):
     ui.keys("Enter")
     j.require("the worker says that its worktree is prepared",
               ui.sees("preparing", "bun install", timeout=30), ui.screen())
-    ui.keys("Escape", "1")
+    ui.keys("Escape")
+    C.to_tree(ui)
     j.check("no agent runs meanwhile", listed_session(j, one) is None)
     sizes("the card that is prepared", one, " prep")
     session = j.wait(lambda: listed_session(j, one), 90, 0.5)
@@ -193,10 +196,9 @@ def run(j):
     said = j.volee("prepare", "show", "--agent", two).stdout
     j.check("`show --agent` says what changed, before any yes",
             "WHAT CHANGED" in said and "echo no compiler" in said, said)
-    ui.keys("/")
-    ui.type(two)
-    ui.keys("Enter")
-    sizes("the worker that waits", "needs your yes")
+    j.require("it is selected", C.find(ui, two), ui.screen())
+    C.to_tree(ui)
+    sizes("the worker that waits", "needs your yes", short=[two, "◉ your yes?"])
     ui.keys("Enter")
     j.require("Enter says what changed", ui.sees("postinstall in package.json"), ui.screen())
     sizes("what changed", "This changed since you agreed")
@@ -211,8 +213,9 @@ def run(j):
     # ---- it fails, and the agent does not start --------------------------------------------
     j.require("the new script fails, and the card says so",
               ui.sees("did not start", timeout=60), ui.screen())
-    ui.keys("Escape", "1")
-    sizes("the failure", "did not start")
+    ui.keys("Escape")
+    C.to_tree(ui)
+    sizes("the failure", "did not start", short=[two, "✗ no start"])
     ui.keys("Enter")
     j.require("its window has the reason", ui.sees("exit code 3"), ui.screen())
     sizes("the reason of the failure", "exit code", "r try again")
@@ -235,12 +238,10 @@ def run(j):
     j.check("agreeing by command says what runs", marker in shown and done.returncode == 0,
             shown + done.stdout + done.stderr)
     j.volee("launch", "worker", app, three, "Reply with the single word ok.", "--model", "haiku")
-    ui.keys("/")
-    ui.keys("C-u")
     j.require("the long script runs", j.wait(lambda: processes(marker), 60, 0.5), ui.screen())
-    ui.keys("Escape", "/")
-    ui.type(three)
-    ui.keys("Enter", "Enter")
+    ui.keys("Escape")
+    j.require("it is selected", C.find(ui, three), ui.screen())
+    ui.keys("Enter")
     j.require("Enter shows it", ui.sees("prepare " + three, "c stop it"), ui.screen())
     time.sleep(1)
     ui.keys("c")
@@ -249,8 +250,9 @@ def run(j):
             processes(marker))
     ui.show("a preparation that was stopped")
     ui.keys("Escape")
+    C.to_tree(ui)
     j.check("its card stays, and counts among what waits",
-            ui.sees("stopped by you", "WAITING FOR YOU · 1") and "ended session" not in ui.screen(),
+            ui.sees("stopped by you") and C.waiting(ui) == 1 and "ended session" not in ui.screen(),
             ui.screen())
     ui.show("the card of one that was stopped")
     ui.keys("Enter")
@@ -274,11 +276,11 @@ def run(j):
     j.volee("daemon", "stop")
     j.check("stopping volee stops it", j.wait(lambda: not processes(marker), 15), processes(marker))
     j.volee("daemon", "start")
-    ui.keys("Escape", "Escape", "/")
-    ui.type(four)
-    ui.keys("Enter")
+    ui.keys("Escape")
+    j.require("the last one is selected", C.find(ui, four, timeout=60), ui.screen())
+    C.to_tree(ui)
     j.require("volee is back, and it asks", ui.sees("did not start", timeout=60), ui.screen())
-    sizes("cut by volee", "did not start")
+    sizes("cut by volee", "did not start", short=[four, "✗ no start"])
     ui.keys("Enter")
     j.check("its window says why", ui.sees("volee stopped while it ran", "r try again"), ui.screen())
     ui.show("a preparation volee cut")

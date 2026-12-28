@@ -116,9 +116,7 @@ impl App {
     fn seen_now(&self) -> Screen {
         if self.live.is_some() || self.popup.is_some() {
             Screen::Agent
-        } else if self.asks.is_some()
-            || matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
-        {
+        } else if self.asks.is_some() || matches!(self.act.mode, Mode::Words(_)) {
             Screen::Question
         } else if self.writes() || self.filtering {
             Screen::Text
@@ -196,7 +194,7 @@ impl App {
                 _ => Gesture::Wheel,
             },
         };
-        let waits = !self.asks_waiting().is_empty();
+        let waits = !self.asks_lines().is_empty();
         match self.saver.idle.gesture(self.now, gesture, waits) {
             Fate::Passes => false,
             Fate::Dropped => true,
@@ -230,8 +228,7 @@ impl App {
                 self.overlay = None;
                 return self.open_birds();
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.overlay = None;
                 return None;
             }
@@ -419,7 +416,7 @@ mod tests {
         does(&mut app, &key(KeyCode::Char('n')));
         app.idles();
         let shown = screen(&mut app, 100, 30);
-        assert!(shown.contains("y allow"), "{shown}");
+        assert!(shown.contains("1 Allow"), "{shown}");
         // Nothing comes over it, and the birds go with it.
         app.now += 10 * FIVE;
         app.idles();

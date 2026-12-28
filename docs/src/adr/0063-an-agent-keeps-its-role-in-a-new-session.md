@@ -111,7 +111,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    Meanwhile its mission is not closed and it is not released: it would run on alone. The
    refusal names the session to look at, or the terminal. `volee resume` says the same
    reason, and lets the person decide. A message of theirs waits, with that reason and its
-   text kept, and a fix request is refused: either would start the first session again.
+   text kept, and a fix request is refused: either would start the first session again. A fix request
+   is judged on the agent the screen shows, once the screen knows what was listed last.
    **The person settles it with `volee link`.** To the very role and mission of the agent, it
    is the same agent: the step is made as if it were proven, and its goal and its lead stay
    when the link does not name others. `alone`, or another role or mission, says that it is

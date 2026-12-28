@@ -316,6 +316,8 @@ pub(crate) struct Scene<'a> {
     pub(crate) roles: &'a RolesFile,
     pub(crate) missions: &'a [MissionCard],
     pub(crate) agents: &'a [UiAgent],
+    /// Whether git was read once since the daemon started.
+    pub(crate) whole: bool,
     pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
     /// The sessions a decision or a message still waits for.
     pub(crate) awaited: &'a dyn Fn(&str) -> bool,
@@ -360,7 +362,15 @@ impl Scene<'_> {
             })
             .filter(|(session, at)| !(self.ended)(session, Some(*at)))
             .collect();
-        let gone = all.iter().filter(|(known, _)| !alive(known));
+        // One that just ended may have nothing left to do: git says it in a moment, and
+        // nobody starts it again before. The first reading is not waited for.
+        let not_read = |known: &Known| {
+            let mut agents = self.agents.iter();
+            self.whole && agents.any(|a| a.session_id == known.session && a.unread)
+        };
+        let gone = all
+            .iter()
+            .filter(|(known, _)| !alive(known) && !not_read(known));
         let mut rows: Vec<(Start, bool)> = gone
             .filter_map(|(known, digest)| self.one(known, digest, &ends))
             .collect();
@@ -384,7 +394,9 @@ impl Scene<'_> {
     /// Whether nothing is left for this worker: it never committed, its last
     /// turn ended, and nothing waits for it. In doubt, no.
     fn nothing_left(&self, known: &Known, digest: &Digest, seen: Option<&UiAgent>) -> bool {
-        let Some(agent) = seen.filter(|_| known.place == Place::Worker) else {
+        // Its changes may be of before its last turn.
+        let read = seen.filter(|agent| !agent.unread);
+        let Some(agent) = read.filter(|_| known.place == Place::Worker) else {
             return false;
         };
         // With a branch of its own, what it delivered is no longer counted.
@@ -521,7 +533,8 @@ impl Scene<'_> {
 /// other worktree, where it may have left some.
 fn only_there(agent: &UiAgent, digest: &Digest) -> bool {
     let root = crate::agents_view::git_root;
-    let there = root(agent.folder());
+    // As its hooks name it: a link stays one on both sides.
+    let there = root(&agent.cwd);
     let places = digest
         .worked_at
         .as_ref()

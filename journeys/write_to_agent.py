@@ -18,6 +18,7 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 from common import listed, state
 from resume import cut, running
@@ -62,10 +63,9 @@ def once(j, agent, words):
 
 
 def select(ui, name):
-    ui.keys("Escape", "Escape", "2", "/")
-    ui.type(name)
-    ui.keys("Enter", pause=1.2)
-    return ui.sees("▸", name)
+    """Selects the agent `name` in the list, whatever is open over it."""
+    ui.keys("Escape", "Escape")
+    return C.find(ui, name)
 
 
 def run(j):
@@ -78,7 +78,7 @@ def run(j):
     rest = j.agent("rest", "Reply with the single word ready.")
     j.require("the first agent rests", j.wait(rest.resting, 90, 1))
     ui = j.interface()
-    j.require("the interface is up", ui.sees("1 Tree"))
+    j.require("the interface is up", C.up(ui))
     draft = "a draft of mine, not sent"
     rest.pane.type(draft, pause=1)
     j.require("the person's draft is at its prompt", rest.pane.sees(draft))
@@ -93,10 +93,9 @@ def run(j):
     ui.keys("Escape")
     j.check("esc closes it and sends nothing",
             ui.lacks("write to " + rest.name) and not letters(j), letters(j))
-    ui.keys("q")
-    j.require("volee is closed with the text not sent", ui.sees("volee-ended 0"))
+    j.require("volee is closed with the text not sent", C.quits(ui))
     ui = j.interface()
-    j.require("volee opens again", ui.sees("1 Tree"))
+    j.require("volee opens again", C.up(ui))
     j.require("the agent is selected again", select(ui, rest.name))
     ui.keys("w")
     j.check("the text is still there", ui.sees("Reply with the single word pear", "and nothing else."))
@@ -148,10 +147,11 @@ def run(j):
             not any("quince" in json.dumps(e) for e in asks.transcript())
             and asks.tool_calls("Bash")[0]["result"] is None)
     j.require("the agent that asks is selected", select(ui, asks.name))
-    j.check("the panel says it waits", ui.sees("waits: it waits for your permission"))
+    C.to_tree(ui)
+    j.check("volee shows that it waits", ui.sees("waits: it waits"), ui.screen())
     ui.show("a message that waits")
-    ui.keys("y")
-    j.require("the person allows it", j.wait(
+    j.require("Messages shows the request", C.request(ui, name), ui.screen())
+    j.require("the person allows it", C.answer(ui, "1") and j.wait(
         lambda: asks.tool_calls("Bash")[0]["result"] is not None, 30))
 
     # ---- 4. a question is open, and the daemon restarts --------------------------------------
@@ -196,7 +196,6 @@ def run(j):
         s.get("pid") for s in j.claude_sessions()
         if s.get("sessionId") == background.session_id)
         and not (listed(j).get(worker) or {}).get("alive"), 60, 1), listed(j).get(worker))
-    ui.keys("Escape", "Escape")
     j.require("it is still in the list, and it is selected", select(ui, worker))
     ui.keys("w")
     j.check("the window says that volee starts it again", ui.sees("It is stopped: volee starts it again"))
@@ -239,12 +238,11 @@ def run(j):
     j.check("a message to the mission arrives at its coordinator", sent.returncode == 0
             and once(j, rest, "word rowan"), (sent.stdout, sent.stderr[-300:]))
     j.check("the draft was never touched", rest.pane.sees(draft), rest.pane.screen()[-600:])
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal says how the messages went, without their words",
             ui.sees("message to " + rest.name, timeout=30) and "rowan" not in ui.screen())
     ui.show("the Journal")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

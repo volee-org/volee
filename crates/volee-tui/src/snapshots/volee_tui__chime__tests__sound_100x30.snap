@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/chime.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗rmission    38%  ┃
 │   ◆ checkout    ║                                                              ║       ● 2 min   ┃
 │                 ║  ▸ sound       on                                            ║       ● 4 min   ┃
 │ ▾ ON THEIR OWN ─║    volume      70%  ▮▮▮▮▮▮▮▯▯▯                               ║       ● 5 min   ┃
 │   ● nightly-deps║    question    on   Glass                                    ║       ● 30 min  ┃
 │   ○ try-ratatui ║    permission  off  Ping                                     ║       ✓ 3 min   ┃
-│                 ║    finished    off  Hero                                     ║nished      38%  ┃
-│                 ║                                                              ║rking       22%  ┃
-│                 ║  The daemon plays it, whether or not this window is open.    ║                 ┃
-│                 ║                                                              ║                 ┃
-│                 ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║                 ┃
-│                 ║  ↵ keep   esc back                                           ║                 ┃
-│                 ║                                                              ║                 ┃
-╰─ ? keys ────────╚══════════════════════════════════════════════════════════════╝hidden · . show ━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  SOUND   api-orders                                                             ↵ keep   esc back
+│                 ║    opinion     off  Purr                                     ║nished      38%  ┃
+│                 ║    finished    off  Hero                                     ║rking       22%  ┃
+╰─ ? keys ────────║                                                              ║                 ┃
+╭─ api-orders ────║  The daemon plays it, whether or not this window is open.    ║                 ┃
+│ ◉ permission · 1║                                                              ║                 ┃
+│ Bash  pytest    ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║                 ┃
+│ tests/orders -q ║  ↵ keep   esc back                                           ║                 ┃
+│ Run the order te║                                                              ║                 ┃
+│ repo     shop-ap╚══════════════════════════════════════════════════════════════╝                 ┃
+│ branch   feat/orders     │┃                                                                      ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ SOUND   ↵ keep   esc back

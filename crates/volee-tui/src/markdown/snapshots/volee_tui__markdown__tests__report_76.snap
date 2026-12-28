@@ -1,0 +1,36 @@
+---
+source: crates/volee-tui/src/markdown/tests.rs
+expression: said
+---
+The export is ready
+
+The CSV export works from the Orders page, on branch feat/csv-export.
+Three commits, cargo nextest run passes: 412 tests, 0 failure.
+
+What changed
+
+• src/export.rs: one function, rows(), reads the orders in pages of 500
+• the button of the page
+  • hidden when there is no order
+  • a second one in the menu removed, nobody asked for it
+1. Build it with just build
+2. Open https://shop.example/orders?from=1&to=2
+☑ tests
+☐ the guide, see the issue (https://git.example/shop/issues/12)
+
+▎ Do we keep the old format for v1 clients?
+▎ Nobody answered yet.
+
+rust
+│ fn rows(from: usize) -> Vec<Row> {
+│     // 500 at a time: **not** a sign here
+│     orders.iter().skip(from).take(500).collect()
+│ }
+
+File          │ Lines │ What for
+──────────────┼───────┼──────────────────────────────────
+src/export.rs │   120 │ the export itself, and its errors
+src/orders.rs │     8 │ a button
+
+────────────────────────────────────────────────────────────────────────────
+Left: the paths src/*.rs and tests/*.rs, 2 * 3 * 4, snake_case, a ` alone.

@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/sift/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List╔═ filter ═════════════════════════════════════════════╗…  / ━━━━━━┓
+┃           ║                                                      ║           ┃
+┃   ◆ lead-s║  / ▏ a word, or ↑↓                                   ║      38%  ┃
+┃   ├─ ◆ aut║                                                      ║      38%  ┃
+┃   ╰─ ◆ che║  ▌ everything                                     8  ║      38%  ┃
+┃ ▸    ├─ ● ║    waits for you                                  1  ║on    38%  ┃
+┃      │  ├─║    at work                                        3  ║ ● 2 min   ┃
+┃      │  ├─║    to read                                        1  ║ ● 4 min   ┃
+┃      │  ├─║    opinion                                        0  ║ ● 5 min   ┃
+┃      │  ├─║    repo sandbox                                   1  ║ ● 30 min  ┃
+┃      │  ╰─║    repo shop                                      3  ║ ✓ 3 min   ┃
+┃      ├─ ● ║    repo shop-api                                  2  ║      38%  ┃
+┃      ╰─ ● ║    repo shop-docs                                 1  ║      22%  ┃
+┃           ║    repo shop-web                                  1  ║           ┃
+┃           ║    mission checkout                               4  ║           ┃
+┃           ║                                                      ║           ┃
+┃           ║  ↵ keep   ↑↓ choose   esc as it was                  ║           ┃
+┃           ║                                                      ║           ┃
+┃           ╚══════════════════════════════════════════════════════╝           ┃
+┃                                                                              ┃
+┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ FILTER   ↵ keep   esc as it was

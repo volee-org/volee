@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
-│▸  ◆ lead-shop        ● │ ┃                                                                       ┃
-│                        │ ┃▸ ▾ ◆ lead-shop        working    12 min shop     38%                  ┃
-│ ▾ MISSIONS ─────────── │ ┃    ▾ ◆ mission-billi… idle       9 min  shop     38%                  ┃
-│   ◆ mission-billing  ○ │ ┃        ✓ taxes        finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
-│   ◆ mission-mobile   ○ │ ┃        ● invoices     working    2 min  shop-api 38%  +212 −18 ↑2     ┃
-│   ◆ mission-search   ○ │ ┃        ● receipts     working    10 min shop-web 38%  +132 −18 ↑2     ┃
-│                        │ ┃    ▾ ◆ mission-mobile idle       9 min  shop     38%                  ┃
-│ ▾ ON THEIR OWN ─────── │ ┃        ✓ push-notices finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
-│   ○ nightly-deps     ○ │ ┃        ● onboarding   working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
-│   ○ try-ratatui      ○ │ ┃        ● offline-cart working    10 min shop-ios 38%  +132 −18 ↑2     ┃
-│                        │ ┃    ▾ ◆ mission-search idle       9 min  shop     38%                  ┃
-│                        │ ┃        ✓ results-page finished   6 min  shop-web 38%  +172 −18 ↑2     ┃
-│                        │ ┃        ● index        working    2 min  shop-se… 38%  +212 −18 ↑2     ┃
-│                        │ ┃        ● typo-tolera… working    10 min shop-se… 38%  +132 −18 ↑2     ┃
-│                        │ ┃  ▾ ON THEIR OWN                                                       ┃
-│                        │ ┃      ○ nightly-deps   idle       52 min sandbox  38%                  ┃
-│                        │ ┃      ○ try-ratatui    idle       52 min sandbox  38%                  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   lead-shop                            ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
+│▸  ◆ lead-shop          ● │┃                                                                      ┃
+│                          │┃▸ ▾ ◆ lead-shop       working    12 min shop     38%                  ┃
+│ ▾ MISSIONS ───────────── │┃    ▾ ◆ mission-bill… idle       9 min  shop     38%                  ┃
+│   ◆ mission-billing    ○ │┃        ✓ taxes       finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
+│   ◆ mission-mobile     ○ │┃        ● invoices    working    2 min  shop-api 38%  +212 −18 ↑2     ┃
+│   ◆ mission-search     ○ │┃        ● receipts    working    10 min shop-web 38%  +132 −18 ↑2     ┃
+│                          │┃    ▾ ◆ mission-mobi… idle       9 min  shop     38%                  ┃
+│ ▾ ON THEIR OWN ───────── │┃        ✓ push-notic… finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
+│   ○ nightly-deps       ○ │┃        ● onboarding  working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
+│   ○ try-ratatui        ○ │┃        ● offline-ca… working    10 min shop-ios 38%  +132 −18 ↑2     ┃
+│                          │┃    ▾ ◆ mission-sear… idle       9 min  shop     38%                  ┃
+╰─ ? keys ─────────────────╯┃        ✓ results-pa… finished   6 min  shop-web 38%  +172 −18 ↑2     ┃
+╭─ lead-shop ──────────────╮┃        ● index       working    2 min  shop-se… 38%  +212 −18 ↑2     ┃
+│ ● working · 12 min       │┃        ● typo-toler… working    10 min shop-se… 38%  +132 −18 ↑2     ┃
+│ repo     shop            │┃  ▾ ON THEIR OWN                                                      ┃
+│ branch   main            │┃      ○ nightly-deps  idle       52 min sandbox  38%                  ┃
+│ role     lead            │┃      ○ try-ratatui   idle       52 min sandbox  38%                  ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  o detail ────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

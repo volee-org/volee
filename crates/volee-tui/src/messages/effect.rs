@@ -15,16 +15,6 @@ pub(crate) enum Level {
     High,
 }
 
-impl Level {
-    pub(crate) const fn word(self) -> &'static str {
-        match self {
-            Self::Low => "low",
-            Self::Medium => "medium",
-            Self::High => "high",
-        }
-    }
-}
-
 /// What is known of a request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Effect {

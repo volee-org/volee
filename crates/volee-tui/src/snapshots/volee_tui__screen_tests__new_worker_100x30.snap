@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ R╔═ new mission ════════════════════════════════════════════════════════════════════════════╗━━━┓
-│ ▾ ║                                                                                          ║   ┃
-│   ║  ▸ what         ▏                                                                        ║%  ┃
-│   ║    repository   ‹ shop-api ›   /work/shop-api                                            ║%  ┃
-│ ▾ ║    name                                                                                  ║%  ┃
-│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║%  ┃
-│   ║    under        ‹ nobody ›                                                               ║   ┃
-│   ║    model        ‹ opus ›                                                                 ║   ┃
-│ ▾ ║    effort       ‹ medium ›                                                               ║   ┃
-│   ║                                                                                          ║n  ┃
-│   ║  One agent does it all. No branch is shown until it writes something.                    ║   ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗   ┃
 │   ║                                                                                          ║%  ┃
-│   ║  WILL RUN  claude --bg -w name --name name --model opus --effort medium…                 ║%  ┃
-│   ║            ctrl+o the whole command                                                      ║   ┃
+│   ║  ▸ what         ▏                                                                        ║%  ┃
+│ ▾ ║    repository   ‹ shop-api ›   /work/shop-api                                            ║%  ┃
+│   ║    name                                                                                  ║%  ┃
+│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║   ┃
+│   ║    under        ‹ nobody ›                                                               ║   ┃
+│ ▾ ║    model        ‹ opus ›                                                                 ║   ┃
+│   ║    effort       ‹ medium ›                                                               ║n  ┃
 │   ║                                                                                          ║   ┃
-│   ║                                                                                          ║   ┃
-│   ║                                                                                          ║   ┃
-│   ║                                                                                          ║   ┃
-╰─ ?║                                                                                          ║w ━┛
-╭─ ▸║                                                                                          ║n ─╮
-│ Ba║                                                                                          ║   │
-│   ║  tab next field   ↵ launch   esc cancel                                                  ║   │
-│ y ║                                                                                          ║   │
-│ re╚══════════════════════════════════════════════════════════════════════════════════════════╝   │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  NEW   api-orders                                                                       esc close
+│   ║  One agent does it all. No branch is shown until it writes something.                    ║%  ┃
+│   ║                                                                                          ║%  ┃
+╰─ ?║  WILL RUN  claude --bg -w name --name name --model opus --effort medium…                 ║   ┃
+╭─ a║            ctrl+o the whole command                                                      ║   ┃
+│ ◉ ║                                                                                          ║   ┃
+│ Ba║                                                                                          ║   ┃
+│ te║                                                                                          ║   ┃
+│ Ru║                                                                                          ║   ┃
+│ re║                                                                                          ║   ┃
+│ br║                                                                                          ║   ┃
+│ ch║                                                                                          ║   ┃
+│ mi║  tab next field   ↵ launch   esc cancel                                                  ║   ┃
+│ ro║                                                                                          ║   ┃
+│ mo╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ NEW   esc close

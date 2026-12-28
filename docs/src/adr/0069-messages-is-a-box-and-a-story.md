@@ -1,7 +1,9 @@
 # 0069. Messages is a box to answer in, and a story to read
 
 - Status: Accepted. Amends [0057](0057-a-yes-answers-what-was-read.md) for the
-  screen Messages: an answer leaves three seconds after its key. Builds on
+  screen Messages: an answer leaves three seconds after its key. Amended by
+  [0071](0071-the-tree-is-the-only-screen.md), point 7, for that delay and what
+  ends it. Builds on
   [0051](0051-writing-to-an-agent.md) and
   [0062](0062-one-colour-per-agent.md).
 - Date: 2026-12-27

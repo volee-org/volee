@@ -1,12 +1,16 @@
 //! The questions agents ask the person with `ask_human`: they wait among the
 //! decisions until answered, and the agent reads the answer when it next asks
-//! for it.
+//! for it. [`feedback`] is what they ask an opinion on, while they go on.
+
+pub(crate) mod feedback;
 
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
-use volee_proto::questions::{Answered, AskParams, Asked, Asker, MAX_OPTIONS, MIN_OPTIONS};
+use volee_proto::questions::{
+    Answered, AskParams, Asked, Asker, MAX_OPTIONS, MIN_OPTIONS, NOT_A_PERMISSION,
+};
 use volee_proto::ui::{DecisionCard, DecisionKind};
 use volee_store::{Question, Store};
 
@@ -96,10 +100,13 @@ impl Questions {
             .store()
             .take_answers(&stored(asker), at)?
             .into_iter()
-            .map(|question| Answered {
-                id: question.id,
-                question: question.question,
-                answer: question.answer.unwrap_or_default(),
+            .map(|answer| Answered {
+                id: answer.to.id,
+                question: answer.to.asked.text,
+                answer: answer.to.answer.unwrap_or_default(),
+                look: answer.to.asked.look,
+                about: answer.to.asked.about,
+                note: (!answer.blocks).then(|| NOT_A_PERMISSION.to_owned()),
             })
             .collect())
     }

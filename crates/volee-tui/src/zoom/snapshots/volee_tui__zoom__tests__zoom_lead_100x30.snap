@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ ┏━ lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-│▸  ◆ lead-shop        ● │ ┃ ┃ ● working · 12 min                                                ┃ ┃
-│                        │ ┃ ┃ missions 3  workers 9                                             ┃ ┃
-│ ▾ MISSIONS ─────────── │ ┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ mission-billing  ○ │ ┃ ┌─────────────────────────────────┤                                   ┃
-│   ◆ mission-mobile   ○ │ ┃ │ ╭─ mission-billing ───────────────────────────────────────────────╮ ┃
-│   ◆ mission-search   ○ │ ┃ │ │ ○ idle · 9 min                                                  │ ┃
-│                        │ ┃ │ │ Coordinates billing                                             │ ┃
-│ ▾ ON THEIR OWN ─────── │ ┃ │ │ ● invoices                                              working │ ┃
-│   ○ nightly-deps     ○ │ ┃ │ │ ● receipts                                              working │ ┃
-│   ○ try-ratatui      ○ │ ┃ │ │ ✓ taxes                                                finished │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃ ├──────────────────────────────────┐                                  ┃
-│                        │ ┃ │ ╭─ mission-mobile ────────────────────────────────────────────────╮ ┃
-│                        │ ┃ │ │ ○ idle · 9 min                                                  │ ┃
-│                        │ ┃ │ │ Coordinates mobile                                              │ ┃
-│                        │ ┃ │ │ ● offline-cart                                          working │ ┃
-│                        │ ┃ │ │ ● onboarding                                            working │ ┃
-│                        │ ┃ │ │ ✓ push-notices                                         finished │ ┃
-│                        │ ┃ │ ╰─────────────────────────────────────────────────────────────────╯ ┃
-│                        │ ┃ └──────────────────────────────────┐                                  ┃
-│                        │ ┃   ╭─ mission-search ────────────────────────────────────────────────╮ ┃
-│                        │ ┃   │ ○ idle · 9 min                                                  │ ┃
-│                        │ ┃   │ Coordinates search                                              │ ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   lead-shop                           ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃ ┏━ lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│▸  ◆ lead-shop          ● │┃ ┃ ● working · 12 min                                               ┃ ┃
+│                          │┃ ┃ missions 3  workers 9                                            ┃ ┃
+│ ▾ MISSIONS ───────────── │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ◆ mission-billing    ○ │┃ ┌─────────────────────────────────┤                                  ┃
+│   ◆ mission-mobile     ○ │┃ │ ╭─ mission-billing ──────────────────────────────────────────────╮ ┃
+│   ◆ mission-search     ○ │┃ │ │ ○ idle · 9 min                                                 │ ┃
+│                          │┃ │ │ Coordinates billing                                            │ ┃
+│ ▾ ON THEIR OWN ───────── │┃ │ │ ● invoices                                             working │ ┃
+│   ○ nightly-deps       ○ │┃ │ │ ● receipts                                             working │ ┃
+│   ○ try-ratatui        ○ │┃ │ │ ✓ taxes                                               finished │ ┃
+│                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+╰─ ? keys ─────────────────╯┃ ├──────────────────────────────────┐                                 ┃
+╭─ lead-shop ──────────────╮┃ │ ╭─ mission-mobile ───────────────────────────────────────────────╮ ┃
+│ ● working · 12 min       │┃ │ │ ○ idle · 9 min                                                 │ ┃
+│ repo     shop            │┃ │ │ Coordinates mobile                                             │ ┃
+│ branch   main            │┃ │ │ ● offline-cart                                         working │ ┃
+│ role     lead            │┃ │ │ ● onboarding                                           working │ ┃
+│ model    Opus 5.5        │┃ │ │ ✓ push-notices                                        finished │ ┃
+│ ctx      38%             │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
+│ where    a terminal      │┃ └──────────────────────────────────┐                                 ┃
+│                          │┃   ╭─ mission-search ───────────────────────────────────────────────╮ ┃
+│                          │┃   │ ○ idle · 9 min                                                 │ ┃
+│                          │┃   │ Coordinates search                                             │ ┃
+│                          │┃   │ ● index                                                working │ ┃
+╰ ↵ open  o detail ────────╯┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

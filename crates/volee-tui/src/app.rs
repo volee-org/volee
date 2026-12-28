@@ -17,47 +17,12 @@ use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, S
 
 use crate::act::{Act, Call, Open};
 use crate::can::Do;
+use crate::drawer::{Drawer, Shape};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::layout::Way;
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
 use crate::zoom::Level;
-
-/// One of the five views.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum View {
-    /// Lead, missions, workers, subagents.
-    #[default]
-    Tree,
-    /// One line per agent, the most urgent first.
-    All,
-    /// What waits for the person, then what is to read.
-    Messages,
-    /// What was done, newest first.
-    Journal,
-    /// The worktrees of the known repositories.
-    Worktrees,
-}
-
-impl View {
-    pub(crate) const ALL: [Self; 5] = [
-        Self::Tree,
-        Self::All,
-        Self::Messages,
-        Self::Journal,
-        Self::Worktrees,
-    ];
-
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Tree => "Tree",
-            Self::All => "All",
-            Self::Messages => "Messages",
-            Self::Journal => "Journal",
-            Self::Worktrees => "Worktrees",
-        }
-    }
-}
 
 /// The part of the screen the arrows move in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,8 +32,6 @@ pub enum Zone {
     /// The view itself.
     #[default]
     View,
-    /// The column of what waits, beside the Tree on a wide screen.
-    Column,
 }
 
 /// A section of the rail.
@@ -173,6 +136,9 @@ pub enum Status {
         /// It said so itself; otherwise volee deduced it from its last message.
         declared: bool,
     },
+    /// It ended its turn with a question that the agent above it reads first
+    /// (ADR 0065).
+    AsksAbove,
     /// It stopped and left commits to read.
     Finished,
     /// It said what came of its action, and the person did not read it.
@@ -219,6 +185,7 @@ impl Status {
             Self::Question => "question".to_owned(),
             Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
             Self::InWords { declared: false } => "seems to wait".to_owned(),
+            Self::AsksAbove => "asked above".to_owned(),
             Self::Finished => "finished".to_owned(),
             Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
@@ -237,6 +204,7 @@ impl Status {
             | Self::Question
             | Self::Waiting
             | Self::InWords { .. }
+            | Self::AsksAbove
             | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
@@ -253,13 +221,14 @@ impl Status {
             Self::Question => 1,
             Self::Waiting | Self::InWords { .. } => 2,
             Self::Failed => 3,
-            Self::Finished => 4,
-            Self::Result => 5,
-            Self::Working => 6,
-            Self::Waits(_) => 7,
-            Self::Merged => 8,
-            Self::Idle => 9,
-            Self::Gone => 10,
+            Self::AsksAbove => 4,
+            Self::Finished => 5,
+            Self::Result => 6,
+            Self::Working => 7,
+            Self::Waits(_) => 8,
+            Self::Merged => 9,
+            Self::Idle => 10,
+            Self::Gone => 11,
         }
     }
 }
@@ -395,6 +364,8 @@ pub enum Effect {
     },
     /// Open an editor or the diff tool.
     Open(Open),
+    /// Show this web address, or this file, as the system does.
+    Look(String),
     /// Start this tool in the popup that just opened.
     Tool(Box<crate::popup::Tool>),
     /// Send this to the tool in the popup.
@@ -418,6 +389,8 @@ struct Pressed {
     click: Option<crate::messages::Click>,
     /// A row, by the session it is about.
     row: Option<String>,
+    /// What the screen always has: the top line, the bottom one, the frames.
+    press: Option<crate::drawer::Press>,
 }
 
 /// The whole state of the interface.
@@ -431,8 +404,10 @@ pub struct App {
     pub connection: Connection,
     /// This window is older than the daemon or the installed program.
     pub stale: Option<crate::stale::Stale>,
-    /// The view on screen.
-    pub view: View,
+    /// How the only screen shows the agents.
+    pub shape: Shape,
+    /// The window over it, if one is.
+    pub(crate) drawers: crate::drawer::Drawers,
     /// Where the arrows move.
     pub zone: Zone,
     /// The selected session. It never moves by itself.
@@ -447,10 +422,12 @@ pub struct App {
     pub(crate) kept: crate::kept::Kept,
     /// Whether the closed missions are unfolded.
     pub closed_open: bool,
-    /// The filter typed after `/`.
-    pub filter: String,
-    /// Whether keys go to the filter.
+    /// Who the tree and the list show.
+    pub filter: crate::sift::Filter,
+    /// Whether keys go to the list of filters.
     pub filtering: bool,
+    /// That list.
+    pub(crate) picker: crate::sift::Picker,
     /// Sections of the rail that are folded.
     pub folded: BTreeSet<Section>,
     /// The window over the screen.
@@ -497,8 +474,8 @@ pub struct App {
     pub inside: Option<&'static str>,
     /// The invented machine of the demo, when this interface is one.
     pub(crate) demo: Option<Box<crate::demo::Demo>>,
-    /// Whether the opening view was chosen, by volee or by a view key.
-    opened: bool,
+    /// Whether what volee opens on was chosen, by volee or by a key.
+    pub(crate) opened: bool,
     /// How this program is called, for the commands it suggests.
     pub command: String,
     /// The time, in milliseconds since the Unix epoch.
@@ -515,6 +492,10 @@ pub struct App {
     pub(crate) zoom: crate::zoom::Zoom,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
+    /// What clicks do on what the screen always has, as last drawn.
+    pub(crate) presses: Vec<(Rect, crate::drawer::Press)>,
+    /// The opinions agents would like, and go on without (ADR 0072).
+    pub(crate) opinions: Vec<volee_proto::questions::FeedbackCard>,
     /// What is being decided, read or tidied.
     pub(crate) act: Act,
     /// What the animations remember.
@@ -554,6 +535,10 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
     facts
 }
 
+/// What a digit says on the tree and on the list: short, it has the bottom line
+/// of the smallest screen.
+const DIGIT: &str = "No numbered list here. M Messages, J Journal, W Worktrees.";
+
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
 
@@ -575,6 +560,11 @@ impl App {
         // What is around the selection on screen, the nearest below first, to
         // hand it to a neighbour.
         let around = self.around();
+        // The same for the tree or the list under a drawer.
+        let under = self
+            .drawer()
+            .is_some()
+            .then(|| self.beneath(|app| (app.around(), app.mission_selected())));
         // Before the agents of this snapshot are followed: volee knows where this
         // one went.
         let back = self.back_from_a_change(&snapshot);
@@ -588,6 +578,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.opinions.clone_from(&self.snapshot.opinions);
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
@@ -602,53 +593,39 @@ impl App {
             .is_some_and(|id| self.decision(id).is_some());
         // Under a conversation too: closing it comes back to that line, for as
         // long as it is one.
-        let on_a_line = self.view == View::Messages
+        let on_a_line = self.drawn(Drawer::Messages)
             && !self.talk.on
             && self
                 .selected
                 .as_ref()
-                .is_some_and(|id| self.inbox_lines().contains(id));
+                .is_some_and(|id| self.flown().is_some() || self.requests().contains(id));
         let on_closed = self.on_a_heading()
             || on_a_line
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
-        // An agent that ended and left the list is not a selection to keep.
-        let left = self.selected_agent().is_none_or(|a| !self.shown(a));
-        if left && !asked && !on_closed {
-            let listed = self.urgent();
-            // A zoom stays on what it shows.
-            let zoomed = self
-                .zoom
-                .on
-                .iter()
-                .rev()
-                .find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
-            // What waits for the person first, else the neighbour of the one
-            // that left, else the most urgent.
-            let waiting = listed
-                .first()
-                .filter(|a| self.status(a).waits_for_you())
-                .or_else(|| {
-                    let listed = |id: &String| listed.iter().find(|a| &a.session_id == id);
-                    around.iter().find_map(listed)
-                })
-                .or_else(|| listed.first());
-            let next = zoomed.cloned();
-            self.selected = next
-                .or_else(|| waiting.map(|a| a.session_id.clone()))
-                .or_else(|| {
-                    let first = self.cards().next();
-                    first.map(|d| d.session_id.clone())
-                });
+        if !asked && !on_closed {
+            self.keep_a_selection(&around);
         }
-        // Opens once: on All until a lead or a mission exists.
+        if let Some((around, on)) = under {
+            self.beneath(|app| {
+                app.follow_selected(on);
+                let closed = app.selected.as_deref() == Some(CLOSED);
+                let on_closed = closed && !app.closed_missions().is_empty();
+                if !app.on_a_heading() && !on_closed {
+                    app.keep_a_selection(&around);
+                }
+            });
+        }
+        // Opens once: as the person left it, else on the list until a lead or a
+        // mission exists.
         if !self.opened && !self.urgent().is_empty() {
             self.opened = true;
             self.zoom.opening = self.now + crate::zoom::OPENING_MS;
-            self.view = if self.newcomer() {
-                View::All
+            let by_itself = if self.newcomer() {
+                Shape::List
             } else {
-                View::Tree
+                Shape::Tree
             };
+            self.shape = self.kept.shape.unwrap_or(by_itself);
         }
         self.settle_zoom();
         self.observe();
@@ -657,7 +634,7 @@ impl App {
         self.watch_asks();
         let settings = self.follow_agent_settings();
         let reads = settings.or_else(|| {
-            (moved && self.view == View::Worktrees)
+            (moved && self.drawn(Drawer::Worktrees))
                 .then(|| self.read_worktrees())
                 .flatten()
         });
@@ -666,6 +643,35 @@ impl App {
         }
         self.then = reads;
         opens
+    }
+
+    /// An agent that ended and left the list is not a selection to keep: another
+    /// one takes it, of those `around` it first.
+    fn keep_a_selection(&mut self, around: &[String]) {
+        if self.selected_agent().is_some_and(|a| self.stands(a)) {
+            return;
+        }
+        let listed = self.urgent();
+        // A zoom stays on what it shows.
+        let mut zoomed = self.zoom.on.iter().rev();
+        let zoomed = zoomed.find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
+        // What waits for the person first, else the neighbour of the one that
+        // left, else the most urgent.
+        let waiting = listed
+            .first()
+            .filter(|a| self.status(a).waits_for_you())
+            .or_else(|| {
+                let listed = |id: &String| listed.iter().find(|a| &a.session_id == id);
+                around.iter().find_map(listed)
+            })
+            .or_else(|| listed.first());
+        self.selected = zoomed
+            .cloned()
+            .or_else(|| waiting.map(|a| a.session_id.clone()))
+            .or_else(|| {
+                let first = self.cards().next();
+                first.map(|d| d.session_id.clone())
+            });
     }
 
     /// The daemon went away.
@@ -708,8 +714,10 @@ impl App {
         if let Some(late) = late.find(|late| late.card.session_id == *session) {
             return (!agent.alive).then_some(late.card.created_at);
         }
-        let Status::InWords { declared } = self.own_status(agent) else {
-            return None;
+        let declared = match self.own_status(agent) {
+            Status::InWords { declared } => declared,
+            Status::AsksAbove => return agent.asks_above.as_ref().map(|asked| asked.since),
+            _ => return None,
         };
         let wait = agent.waits_for_person.as_ref()?;
         (!declared || !agent.alive).then_some(wait.since)
@@ -746,6 +754,7 @@ impl App {
         let words = agent.waits_for_person.as_ref().map(|w| Status::InWords {
             declared: w.declared,
         });
+        let words = words.or(agent.asks_above.as_ref().map(|_| Status::AsksAbove));
         if let Some(waits) = words.filter(|_| !agent.alive) {
             return waits;
         }
@@ -790,8 +799,17 @@ impl App {
         if self.to_close(agent) {
             return TO_CLOSE.to_owned();
         }
+        if status == Status::AsksAbove {
+            return format!("asked {}", self.above_it(agent));
+        }
         self.preparing_short(agent)
             .unwrap_or_else(|| status.words())
+    }
+
+    /// What the agent above `agent` is called.
+    pub(crate) fn above_it(&self, agent: &UiAgent) -> String {
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        above.map_or_else(|| "the one above".to_owned(), Self::name)
     }
 
     /// The agents under `session`, at any depth.
@@ -818,7 +836,7 @@ impl App {
         let own = self.own_status(agent);
         if matches!(
             own,
-            Status::Idle | Status::Merged | Status::Finished | Status::Result
+            Status::Idle | Status::Merged | Status::Finished | Status::Result | Status::AsksAbove
         ) {
             let waiting = self
                 .under(&agent.session_id)
@@ -876,8 +894,11 @@ impl App {
 
     /// Keeps a listed agent selected as the filter is typed: the one that has
     /// this very name, for the workers of a mission match by its branch too.
-    fn follow_filter(&mut self) {
-        let wanted = self.filter.to_lowercase();
+    pub(crate) fn follow_filter(&mut self) {
+        let wanted = match &self.filter {
+            crate::sift::Filter::Word(word) => word.to_lowercase(),
+            _ => String::new(),
+        };
         let listed = self.urgent();
         let named = |a: &&&UiAgent| Self::name(a).to_lowercase() == wanted;
         let kept = self.selected_agent().is_some_and(|a| self.shown(a));
@@ -889,22 +910,6 @@ impl App {
         if next.is_some() {
             self.selected = next;
         }
-    }
-
-    fn matches(&self, agent: &UiAgent) -> bool {
-        let wanted = self.filter.to_lowercase();
-        wanted.is_empty()
-            || [
-                Some(Self::name(agent)),
-                agent.repo.clone(),
-                agent.branch.clone(),
-                agent.former_lead.clone(),
-                agent.mission.as_ref().map(|_| self.title(agent)),
-                Some(self.mission_named(agent).to_owned()),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|text| text.to_lowercase().contains(&wanted))
     }
 
     /// Whether the agent is listed now.
@@ -931,7 +936,6 @@ impl App {
     /// The closed missions that match the filter, the newest first, then those
     /// only an agent they left names, which the daemon no longer sends.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
-        let wanted = self.filter.to_lowercase();
         let mut left: BTreeMap<Left<'_>, Vec<&UiAgent>> = BTreeMap::new();
         for agent in self.snapshot.agents.iter().filter(|a| self.shown(a)) {
             if let Some(from) = self.left_under(agent) {
@@ -950,7 +954,7 @@ impl App {
             let from = Left::Mission(&card.name);
             let agents = left.remove(&from).unwrap_or_default();
             let named = [card.name.as_str(), card.called()];
-            let named = named.iter().any(|n| n.to_lowercase().contains(&wanted));
+            let named = named.iter().any(|name| self.filter.names(name));
             if !agents.is_empty() || named {
                 closed.push(ClosedMission {
                     from,
@@ -1113,17 +1117,30 @@ impl App {
     /// The listed agents, the most urgent first, then the one that has been
     /// so the longest among those that wait, else the newest change.
     pub(crate) fn urgent(&self) -> Vec<&UiAgent> {
-        let mut agents: Vec<&UiAgent> = self
-            .snapshot
-            .agents
-            .iter()
-            .filter(|a| self.shown(a))
-            .collect();
+        self.by_urgency(|agent| self.shown(agent))
+    }
+
+    fn by_urgency(&self, keep: impl Fn(&UiAgent) -> bool) -> Vec<&UiAgent> {
+        let agents = self.snapshot.agents.iter();
+        let mut agents: Vec<&UiAgent> = agents.filter(|agent| keep(agent)).collect();
         agents.sort_by_cached_key(|agent| self.urgency(agent));
         agents
     }
 
-    /// The place of an agent among others: the smallest is the most urgent.
+    /// What the person is wanted for by the agent or one under it: 0 when one is
+    /// blocked, 1 for an opinion, 2 for neither (ADR 0072).
+    pub(crate) fn wanted(&self, agent: &UiAgent) -> u8 {
+        if self.calls(agent) {
+            0
+        } else if self.seeks_opinion(agent) {
+            1
+        } else {
+            2
+        }
+    }
+
+    /// The place of an agent among others: the smallest is the most urgent. An
+    /// opinion comes after what is blocked, before what is to read.
     pub(crate) fn urgency(&self, agent: &UiAgent) -> impl Ord + use<> {
         let status = self.status(agent);
         let since = agent.since.unwrap_or(0);
@@ -1132,7 +1149,10 @@ impl App {
         } else {
             -since
         };
+        let after = !status.waits_for_you();
         (
+            after,
+            after && self.opinion_of(agent).is_none(),
             status.rank(),
             order,
             Self::name(agent),
@@ -1177,15 +1197,19 @@ impl App {
         agents
     }
 
-    /// What the column beside the Tree lists: what waits for you, then what
-    /// is finished and unread.
+    /// Who waits for the person, then whose work is finished and unread, for the
+    /// top line and Messages. The filter of the tree hides none of them. Whoever
+    /// has an answer given here waits no more, unless it is taken back or lost.
+    /// On purpose, this is not what the tree says: here is what is left for the
+    /// person to do, there the state of an agent, which is held until it leaves.
     pub(crate) fn column(&self) -> (Vec<&UiAgent>, Vec<&UiAgent>) {
-        let urgent = self.urgent();
+        let urgent = self.by_urgency(|agent| self.listed(agent));
         (
             urgent
                 .iter()
                 .copied()
                 .filter(|a| self.status(a).waits_for_you())
+                .filter(|a| !self.just_settled(&a.session_id))
                 .collect(),
             urgent
                 .iter()
@@ -1216,22 +1240,17 @@ impl App {
 
     /// The ids the arrows walk in the zone that has them.
     fn walked(&self) -> Vec<String> {
-        let ids = |agents: Vec<&UiAgent>| agents.iter().map(|a| a.session_id.clone()).collect();
         match (&self.overlay, self.zone) {
             (Some(Overlay::Rail), _) | (_, Zone::Rail) => self.rail_ids(),
-            (_, Zone::Column) => {
-                let (waiting, finished) = self.column();
-                ids(waiting.into_iter().chain(finished).collect())
-            }
-            _ => match self.view {
-                View::All => crate::rows::all(self)
+            _ => match (self.drawer(), self.shape) {
+                (None, Shape::List) => crate::rows::all(self)
                     .into_iter()
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                View::Messages => self.inbox_lines(),
-                View::Tree if self.level() == Level::Zoom => self.zoomed(),
-                View::Tree => crate::tree::rows(self)
+                (Some(Drawer::Messages), _) => self.requests(),
+                (None, Shape::Tree) if self.level() == Level::Zoom => self.zoomed(),
+                (None, Shape::Tree) => crate::tree::rows(self)
                     .iter()
                     .filter_map(|row| row.id.clone())
                     .collect(),
@@ -1308,8 +1327,8 @@ impl App {
 
     fn arrow(&mut self, key: KeyCode) {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
-        let tree = self.view == View::Tree && self.zone == Zone::View && !on_rail;
-        let all = self.view == View::All && self.zone == Zone::View && !on_rail;
+        let tree = self.uncovered(Shape::Tree) && self.zone == Zone::View && !on_rail;
+        let all = self.uncovered(Shape::List) && self.zone == Zone::View && !on_rail;
         if tree {
             match (self.level(), key) {
                 (Level::Cards, _) => return self.link_step(key),
@@ -1372,7 +1391,7 @@ impl App {
 
     /// Whether the rail is on screen, for the keys to go to.
     fn has_rail(&self) -> bool {
-        self.width >= crate::draw::NARROW && crate::layout::chrome(self.view, true).rail
+        self.width >= crate::draw::NARROW && self.drawer().is_none()
     }
 
     fn zones(&self) -> Vec<Zone> {
@@ -1381,9 +1400,6 @@ impl App {
             zones.push(Zone::Rail);
         }
         zones.push(Zone::View);
-        if self.view == View::Tree && self.width >= crate::draw::WIDE {
-            zones.push(Zone::Column);
-        }
         zones
     }
 
@@ -1584,6 +1600,7 @@ impl App {
             Act::Work(c) => return self.work_key(c),
             Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
+            Act::Settings => self.open_settings(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Birds => self.choose_wait(),
@@ -1594,12 +1611,9 @@ impl App {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
             }
-            Act::Messages => {
-                self.view = View::Messages;
-                self.opened = true;
-                self.zone = Zone::View;
-                return self.entered();
-            }
+            Act::Open(drawer) => return self.open_drawer(drawer),
+            Act::Turn => self.turn_over(),
+            Act::Filter => self.open_sift(None),
             Act::Quit => return Some(Effect::Quit),
         }
         None
@@ -1810,6 +1824,13 @@ impl App {
 
     /// A key press.
     pub fn key(&mut self, key: KeyEvent) -> Option<Effect> {
+        self.let_go();
+        let effect = self.key_down(key);
+        self.let_go();
+        effect
+    }
+
+    fn key_down(&mut self, key: KeyEvent) -> Option<Effect> {
         if key.kind == KeyEventKind::Release {
             return None;
         }
@@ -1820,6 +1841,11 @@ impl App {
             return None;
         }
         let told = std::mem::take(&mut self.act.leaving);
+        // The second one leaves: it does not only close what the first one said.
+        if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
+        {
+            self.overlay = None;
+        }
         let mut effect = self.take_key(key);
         if effect == Some(Effect::Quit)
             && !told
@@ -1895,11 +1921,15 @@ impl App {
             let there = key.code == KeyCode::Enter
                 && key.modifiers.contains(KeyModifiers::SHIFT)
                 && self.on_an_agent();
+            let under = self.under_a_window();
             let effect = self.press(if there {
                 KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
             } else {
                 key
             });
+            if key.code == KeyCode::Char('q') && under && !self.under_a_window() {
+                self.closed_by_a_key();
+            }
             self.settle_zoom();
             self.leave_words();
             self.arm();
@@ -1909,6 +1939,11 @@ impl App {
         effect
     }
 
+    /// Whether something is over the tree and its windows, and has the keys.
+    fn under_a_window(&self) -> bool {
+        self.overlay.is_some() || self.act.mode != crate::act::Mode::None
+    }
+
     /// Whether the keys are those of an agent: no window, no text to type.
     fn on_an_agent(&self) -> bool {
         self.setup.is_none()
@@ -1916,7 +1951,7 @@ impl App {
             && !self.filtering
             && matches!(
                 self.act.mode,
-                crate::act::Mode::None | crate::act::Mode::Request(_) | crate::act::Mode::Work(_)
+                crate::act::Mode::None | crate::act::Mode::Work(_)
             )
     }
 
@@ -1941,19 +1976,7 @@ impl App {
             return self.setup_key(key.code);
         }
         if self.filtering {
-            match key.code {
-                KeyCode::Enter => self.filtering = false,
-                KeyCode::Esc => {
-                    self.filtering = false;
-                    self.filter.clear();
-                }
-                KeyCode::Backspace => {
-                    self.filter.pop();
-                }
-                KeyCode::Char(c) => self.filter.push(c),
-                _ => {}
-            }
-            self.follow_filter();
+            self.sift_key(key.code);
             return None;
         }
         if let Some(Overlay::Diff(choice)) = self.overlay.clone() {
@@ -2019,9 +2042,13 @@ impl App {
             };
         }
         // A window that only reports a result gives way to the next key, and
-        // that key does what it always does: `esc` is the only one it keeps.
+        // that key does what it always does, but `esc` and `q`, which close it.
         if matches!(self.overlay, Some(Overlay::Told(_))) {
             self.overlay = None;
+            if key.code == KeyCode::Char('q') {
+                self.closed_by_a_key();
+                return None;
+            }
             if key.code == KeyCode::Esc {
                 return None;
             }
@@ -2030,7 +2057,10 @@ impl App {
             let rail = *overlay == Overlay::Rail;
             match key.code {
                 KeyCode::Esc => self.overlay = None,
-                KeyCode::Char('q') => return Some(Effect::Quit),
+                KeyCode::Char('q') => {
+                    self.overlay = None;
+                    self.closed_by_a_key();
+                }
                 KeyCode::Down | KeyCode::Char('j') if *overlay == Overlay::Help => {
                     self.help_scroll += 1;
                 }
@@ -2054,6 +2084,9 @@ impl App {
         if self.aviary.on {
             return self.aviary_key(key);
         }
+        if let Some(effect) = self.everywhere(key) {
+            return effect;
+        }
         if let Some(effect) = self.act_key(key) {
             return effect;
         }
@@ -2061,6 +2094,9 @@ impl App {
             return None;
         }
         match key.code {
+            KeyCode::Char('q') if self.drawer().is_some() => self.close_drawer(),
+            // The `q` that closed a window, pressed twice, leaves nothing.
+            KeyCode::Char('q') if self.closed_a_moment_ago() => {}
             KeyCode::Char('q') => return Some(Effect::Quit),
             code if crate::gestures::HELP.is(code) => {
                 self.help_scroll = 0;
@@ -2081,20 +2117,8 @@ impl App {
                 Ok(()) => self.overlay = Some(Overlay::Card),
                 Err(why) => self.say(why),
             },
-            KeyCode::Char(c @ '1'..='5') => {
-                // Only All has the headings: elsewhere, what one heads.
-                if let Some(section) = self.selected.as_deref().and_then(crate::rows::heads) {
-                    let first = self.section(section);
-                    let first = first.first().map(|a| a.session_id.clone());
-                    self.selected = first;
-                }
-                self.view = View::ALL[usize::from(c as u8 - b'1')];
-                self.opened = true;
-                if self.zone == Zone::Column || matches!(c, '3'..='5') {
-                    self.zone = Zone::View;
-                }
-                return self.entered();
-            }
+            KeyCode::Char('1'..='9') => self.say(DIGIT.to_owned()),
+            KeyCode::Char('v') if self.drawer().is_none() => self.turn_over(),
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
             KeyCode::Left | KeyCode::Char('h') => self.arrow(KeyCode::Left),
@@ -2113,8 +2137,8 @@ impl App {
             },
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
-            // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
-            KeyCode::Tab | KeyCode::BackTab if !self.has_rail() => {
+            // Under 100 columns the rail is a panel: `tab` opens it.
+            KeyCode::Tab | KeyCode::BackTab if self.drawer().is_none() && !self.has_rail() => {
                 self.overlay = Some(Overlay::Rail);
             }
             KeyCode::Tab => self.next_zone(1),
@@ -2125,19 +2149,22 @@ impl App {
             },
             // Never refused, whatever the list: what follows is a text, and
             // its letters would act as keys.
-            KeyCode::Char('/') => self.filtering = true,
+            KeyCode::Char('/') if self.drawer().is_none() => self.open_sift(None),
+            KeyCode::Char('/') => {
+                self.say("The filter is that of the tree: esc goes back to it.".to_owned());
+                self.hold_the_sentence();
+            }
+            KeyCode::Esc if self.drawer().is_some() => self.close_drawer(),
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
-                } else if self.view == View::Tree && !self.zoom.on.is_empty() {
+                } else if self.uncovered(Shape::Tree) && !self.zoom.on.is_empty() {
                     self.zoom_out();
-                } else if !self.has_rail() {
-                    self.overlay = Some(Overlay::Rail);
                 } else {
-                    self.zone = Zone::Rail;
+                    self.zone = Zone::View;
                 }
             }
-            KeyCode::Enter if self.view == View::All && self.on_a_heading() => {
+            KeyCode::Enter if self.uncovered(Shape::List) && self.on_a_heading() => {
                 self.toggle_heading();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
@@ -2178,6 +2205,7 @@ impl App {
             at,
             click: self.inbox_hit(at),
             row: row.map(|(_, id)| id.clone()),
+            press: self.press_at(at),
         }
     }
 
@@ -2189,13 +2217,21 @@ impl App {
     }
 
     pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        self.let_go();
+        let effect = self.mouse_moved(mouse);
+        self.let_go();
+        effect
+    }
+
+    fn mouse_moved(&mut self, mouse: MouseEvent) -> Option<Effect> {
         let pressed = self.pressed.take();
         if self.popup.is_some() {
             return self.popup_mouse(mouse);
         }
         if self.asks.is_some() {
-            self.asks_mouse(mouse);
-            return None;
+            let effect = self.asks_mouse(mouse);
+            self.arm();
+            return self.played(effect);
         }
         if self.live.is_some() {
             return self.live_mouse(mouse);
@@ -2209,12 +2245,19 @@ impl App {
                 self.ends_the_word();
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
-                let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
+                let Pressed {
+                    click, row, press, ..
+                } = pressed.unwrap_or_else(|| self.hit(at));
                 if let Some(effect) = click.and_then(|click| self.inbox_click(click)) {
                     self.arm();
                     let effect = self.played(effect);
                     self.carry_the_hold();
                     return effect;
+                }
+                if let Some(press) = press {
+                    let effect = self.do_press(press);
+                    // As a key: nothing of the demo reaches the daemon.
+                    return self.played(effect);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
@@ -2223,10 +2266,14 @@ impl App {
             }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let down = mouse.kind == MouseEventKind::ScrollDown;
-                if self.wheel(down) {
+                if self.filtering {
+                    self.sift_key(if down { KeyCode::Down } else { KeyCode::Up });
                     return None;
                 }
-                if self.view == View::Tree
+                if self.list_wheel(down) || self.wheel(down) {
+                    return None;
+                }
+                if self.uncovered(Shape::Tree)
                     && self.zone == Zone::View
                     && matches!(self.level(), Level::Overview | Level::Zoom)
                 {

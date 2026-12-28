@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
   ┏━ you're set ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
   ┃  WHAT IS SET                                                                                 ┃
@@ -16,7 +15,7 @@ expression: shown
   ┃                                                                                              ┃
   ┃  FOUR GESTURES                                                                               ┃
   ┃    ↵    opens an agent, to read it; there, i writes to it                                    ┃
-  ┃    y n  answers what waits for you, shown at the top                                         ┃
+  ┃    M    answers who waits for you, named at the top                                          ┃
   ┃    L    links a session you started yourself to a lead or a mission                          ┃
   ┃    ␣    opens the menu: new agent, theme, setup, all keys                                    ┃
   ┃                                                                                              ┃
@@ -29,6 +28,7 @@ expression: shown
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃  ↵ go to volee                                                                               ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   you're set                                                                 ↵ go to volee
+ SETUP   you're set                                                                  ↵ go to volee

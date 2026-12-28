@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/live/tests.rs
+expression: "all.join(\"\\n\")"
+---
+reading
+━ NORMAL  ◉ permission  api-orders  ·  worker ━━━━━━━━━ your keys are volee's ━━
+
+  NORMAL   i write   j k scroll back   d diff   esc back to volee   ? all keys
+ ◇╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ═══╗
+│ ╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝  ┃
+  NORMAL   reading api-orders: your keys are volee's
+ ◇ 2 ╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ════════════════════════════════════════════════════════════════════════════════════════╗
+│ whe╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+  NORMAL   reading api-orders: your keys are volee's
+writing
+━ INSERT  ◉ permission  api-orders  ·  worker ━━━━━━━━━━ every key goes to it ━━
+
+  INSERT   ctrl+q stop writing   esc goes to the agent   ctrl+q again closes
+ ◇╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ═══╗
+│ ╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ═════════════════════════╝  ┃
+  INSERT   writing to api-orders: every key goes to it
+ ◇ 2 ╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ════════════════════════════════════════════════════════════════════════════════════════╗
+│ whe╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ══════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+  INSERT   writing to api-orders: every key goes to it
+reading, a long name
+━ NORMAL  ◉ permission  a-very-long-name-that-somebo… ━ your keys are volee's ━━
+
+  NORMAL   i write   j k scroll back   d diff   esc back to volee   ? all keys
+ ◇╔═ ◉ permission  a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop ═╗
+│ ╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝  ┃
+  NORMAL   reading a-very-long-name-that-somebody-gave-to-the-agent-of-the…: your keys are volee's
+ ◇ 2 ╔═ ◉ permission  a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ═══════════════════════╗
+│ whe╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+  NORMAL   reading a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop: your keys are volee's
+writing, a long name
+━ INSERT  ◉ permission  a-very-long-name-that-somebod… ━ every key goes to it ━━
+
+  INSERT   ctrl+q stop writing   esc goes to the agent   ctrl+q again closes
+ ◇╔═ ◉ permission  a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop ═╗
+│ ╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ═════════════════════════╝  ┃
+  INSERT   writing to a-very-long-name-that-somebody-gave-to-the-agent-of-t…: every key goes to it
+ ◇ 2 ╔═ ◉ permission  a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ═══════════════════════╗
+│ whe╚═ ctrl+q stop writing   esc goes to the agent   ctrl+q again closes ══════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+  INSERT   writing to a-very-long-name-that-somebody-gave-to-the-agent-of-the-refunds-of-the-shop: every key goes to it

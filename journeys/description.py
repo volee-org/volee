@@ -13,6 +13,7 @@ description run as an agent.
 import json
 import re
 
+import common as C
 import journey as J
 import nomux as N
 from common import choose, launch, to_field
@@ -60,7 +61,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     worker = j.prefix + "-w"
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     ui.keys("Space", "a", "w")
     j.require("the dialog opens on what is wanted", ui.sees("new mission", "\u25b8 what"))
@@ -77,8 +78,7 @@ def run(j):
                                  for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
 
     # The card, opened as soon as the line is there.
-    ui.keys("2")
-    j.require("the All view lists the worker", ui.sees(worker))
+    j.require("the list has the worker", C.find(ui, worker), ui.screen())
     line = []
 
     def opened():
@@ -118,8 +118,7 @@ def run(j):
     j.check("the description run is not listed as an agent",
             not any("volee-describe" in (a.get("name") or "")
                     for a in json.loads(j.volee("ls", "--json").stdout or "[]")))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

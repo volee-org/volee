@@ -20,6 +20,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 
+use unicode_width::UnicodeWidthStr as _;
 use volee_proto::film::What;
 use volee_proto::settings::find;
 use volee_proto::tune::Change;
@@ -94,7 +95,13 @@ pub(crate) struct Aviary {
     closed: Option<BTreeSet<(String, Option<i64>)>>,
     /// What `n` said last, when it opened nothing.
     answer: String,
+    /// The window they came over, to give it back as it was.
+    under: Option<Under>,
 }
+
+/// What was chosen in the window the birds came over.
+#[derive(Clone, Debug)]
+struct Under(Option<String>);
 
 /// A message nobody saw yet.
 struct News {
@@ -193,9 +200,16 @@ fn rgb(ink: Ink) -> Color {
 impl App {
     /// Opens the birds' screen.
     pub(crate) fn open_birds(&mut self) -> Option<Effect> {
+        if !self.aviary.on {
+            let window = self.drawer().is_some();
+            self.aviary.under = window.then(|| Under(self.selected.clone()));
+        }
         self.aviary.on = true;
         self.aviary.heard = None;
         self.aviary.closed = None;
+        // They come when nobody touches anything: a choice left under them is
+        // one of a while ago.
+        self.let_go();
         self.talk_is_old();
         self.next_read()
     }
@@ -203,6 +217,11 @@ impl App {
     /// Closes it and forgets what it drew: nothing is left to run.
     pub(crate) fn close_birds(&mut self) {
         self.aviary.on = false;
+        if let Some(Under(chosen)) = self.aviary.under.take()
+            && self.drawer().is_some()
+        {
+            self.selected = chosen;
+        }
         self.aviary.clear();
         self.aviary.film = None;
         self.aviary.since = film::Since::default();
@@ -267,11 +286,13 @@ impl App {
                     self.hold_the_sentence();
                 }
             },
-            KeyCode::Char('n') if self.asks_waiting().is_empty() => {
+            KeyCode::Char('n' | 'N') if self.asks_lines().is_empty() => {
                 self.aviary.answer = self.who_waits();
                 self.say(self.aviary.answer.clone());
             }
-            KeyCode::Char('n') => self.open_asks(),
+            KeyCode::Char('n' | 'N') => self.open_asks(),
+            // The last answer, while it did not leave: from any screen.
+            KeyCode::Char('u') if self.can_undo() => self.undo(),
             KeyCode::Char('m') => return self.whole_message(),
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
@@ -354,22 +375,57 @@ impl App {
             own.max_by_key(|m| m.at).map(|m| m.id.clone())
         };
         let Some(id) = shown.or_else(last) else {
-            self.say("no message of this bird: all of them are in Messages (3)".to_owned());
+            self.say("no message of this bird: all of them are in Messages (M)".to_owned());
             return None;
         };
         self.act.busy = Some("reading the message…");
         Some(Effect::Call(crate::act::Call::Message(id)))
     }
 
+    /// How many wait for the person, on the birds' screen: whoever has an answer
+    /// given here waits no more, unless it is taken back.
+    fn birds_waiting(&self) -> usize {
+        let settled = self
+            .snapshot
+            .agents
+            .iter()
+            .filter(|a| self.status(a).waits_for_you() && self.just_settled(&a.session_id));
+        self.counts().0.saturating_sub(settled.count())
+    }
+
+    /// Who would like an opinion and the key that opens it, once nobody is blocked: by name on a
+    /// `wide` screen, where the names have room.
+    fn birds_opinion(&self, wide: bool) -> Option<String> {
+        // Columns of the bottom line, whose left says more.
+        const NAMES: usize = 40;
+        if self.asks.is_some() || self.birds_waiting() > 0 || !self.asks_waiting().is_empty() {
+            return None;
+        }
+        let open = |id: i64| !self.answered_here(&crate::messages::opinion_numbered(id));
+        let opinions = self.opinions.iter().filter(|card| open(card.id));
+        let names: Vec<&str> = opinions.map(|card| card.asked_by.as_str()).collect();
+        let who = names.join(", ");
+        let said = match names.len() {
+            0 => return None,
+            _ if wide && who.width() <= NAMES => format!("{who}: your opinion"),
+            1 => "1 opinion".to_owned(),
+            many => format!("{many} opinions"),
+        };
+        Some(format!("◐ {said} · {}", self.asks_opener()))
+    }
+
     /// What waits and what is to read, as every view counts it.
-    fn birds_counts(&self) -> Vec<(String, Ink)> {
-        let (waiting, to_read) = self.counts();
+    fn birds_counts(&self, wide: bool) -> Vec<(String, Ink)> {
+        let (waiting, to_read) = (self.birds_waiting(), self.counts().1);
         let badge = self.asks_waiting().len();
         let mut counts = Vec::new();
         // The badge beside it already says it.
         if waiting > 0 && waiting != badge {
             let verb = if waiting == 1 { "waits" } else { "wait" };
             counts.push((format!("{waiting} {verb}"), hue::RED));
+        }
+        if let Some(said) = self.birds_opinion(wide) {
+            counts.push((said, hue::YELLOW));
         }
         if to_read > 0 {
             counts.push((format!("{to_read} to read"), hue::YELLOW));
@@ -435,10 +491,14 @@ impl App {
         // An answer to `n` is false as soon as somebody else waits, or nobody.
         let stale = |note: &String| {
             *note == self.aviary.answer
-                && (!self.asks_waiting().is_empty() || *note != self.who_waits())
+                && (!self.asks_lines().is_empty() || *note != self.who_waits())
         };
         let note = || self.note.clone().filter(|note| !stale(note));
-        if let Some(words) = self.dropped_words().or_else(note) {
+        let leaving = || {
+            let room = if wide { 60 } else { 30 };
+            crate::draw::leaving_words(self, room).map(|words| words.trim_start().to_owned())
+        };
+        if let Some(words) = self.dropped_words().or_else(leaving).or_else(note) {
             return Some(words);
         }
         if let Some(player) = &self.aviary.film {
@@ -935,7 +995,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     let mut counts = match &app.aviary.film {
         Some(player) if wide => vec![(player.bar(), hue::SOFT)],
         Some(_) => Vec::new(),
-        None => app.birds_counts(),
+        None => app.birds_counts(wide),
     };
     // Nobody is lost: who has no bird, or no place for it, is counted.
     let missing = match app.aviary.film {
@@ -943,7 +1003,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         None => stage.scene.unseated() + app.grounded(),
     };
     if missing > 0 {
-        counts.push((format!("+{missing} in All"), hue::PEACH));
+        counts.push((format!("+{missing} in the list"), hue::PEACH));
     }
     let missed = stage.scene.missed();
     if missed > 0 {

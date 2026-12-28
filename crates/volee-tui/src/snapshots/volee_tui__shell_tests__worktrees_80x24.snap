@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/shell_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   web-checkout ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════ esc close ═╗
+║                                                                              ║
+║    reading the worktrees…                                                    ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+ WORKTREES   esc back to the tree  │ M Messages 4  J Journal  │ ? keys

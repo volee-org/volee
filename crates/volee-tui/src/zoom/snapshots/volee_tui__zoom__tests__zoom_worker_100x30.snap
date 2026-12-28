@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · typo-tolerance · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                          ◆ mission-search  ○                          ┃
-│   ◆ lead-shop        ● │ ┃                                   │                                   ┃
-│                        │ ┃ ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-│ ▾ MISSIONS ─────────── │ ┃ ┃ ● working · 10 min                                                ┃ ┃
-│   ◆ mission-billing  ○ │ ┃ ┃ Builds the typo-tolerance of search                               ┃ ┃
-│   ◆ mission-mobile   ○ │ ┃ ┃ 2 commits, not in main yet.                                       ┃ ┃
-│   ◆ mission-search   ○ │ ┃ ┃ ◇ subagent: reads part 0 of typo-tolerance                  2 min ┃ ┃
-│                        │ ┃ ┃ ◇ subagent: reads part 2 of typo-tolerance                  4 min ┃ ┃
-│ ▾ ON THEIR OWN ─────── │ ┃ ┃ ◇ subagent: reads part 4 of typo-tolerance                  6 min ┃ ┃
-│   ○ nightly-deps     ○ │ ┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ○ try-ratatui      ○ │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  TREE   typo-tolerance                      ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃                          ◆ mission-search  ○                         ┃
+│   ◆ lead-shop          ● │┃                                   │                                  ┃
+│                          │┃ ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+│ ▾ MISSIONS ───────────── │┃ ┃ ● working · 10 min                                               ┃ ┃
+│   ◆ mission-billing    ○ │┃ ┃ Builds the typo-tolerance of search                              ┃ ┃
+│   ◆ mission-mobile     ○ │┃ ┃ 2 commits, not in main yet.                                      ┃ ┃
+│   ◆ mission-search     ○ │┃ ┃ ◇ subagent: reads part 0 of typo-tolerance                 2 min ┃ ┃
+│                          │┃ ┃ ◇ subagent: reads part 2 of typo-tolerance                 4 min ┃ ┃
+│ ▾ ON THEIR OWN ───────── │┃ ┃ ◇ subagent: reads part 4 of typo-tolerance                 6 min ┃ ┃
+│   ○ nightly-deps       ○ │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ○ try-ratatui        ○ │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ typo-tolerance ─────────╮┃                                                                      ┃
+│ ● working · 10 min       │┃                                                                      ┃
+│ repo     shop-search     │┃                                                                      ┃
+│ branch   feat/typo-tole… │┃                                                                      ┃
+│ changes  +132 −18 ↑2     │┃                                                                      ┃
+│ mission  search          │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│ ◇ reads part 0 of typo-… │┃                                                                      ┃
+│ ◇ reads part 2 of typo-… │┃                                                                      ┃
+╰ ↵ open  d diff ──────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

@@ -149,3 +149,71 @@ fn a_program_that_runs_from_a_worktree_keeps_it() {
     let pid = started.0.id();
     assert!(why.is_some_and(|why| why.contains(&format!("pid {pid}"))));
 }
+
+/// Several agents start together: each has the answer of a reading begun after it asked.
+#[test]
+fn who_asks_together_shares_one_reading_even_one_that_failed() {
+    use std::sync::Barrier;
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    const MANY: usize = 12;
+    for answer in [Some(7), None] {
+        let (last, reads, together) = (Last::default(), AtomicUsize::new(0), Barrier::new(MANY));
+        let ask = || {
+            together.wait();
+            let began = || {
+                thread::sleep(Duration::from_millis(300));
+                reads.fetch_add(1, SeqCst) + 1
+            };
+            let read = || (began(), answer);
+            at_one_reading(&last, read, |(_, said)| assert_eq!(*said, answer));
+        };
+        thread::scope(|scope| {
+            for _ in 0..MANY {
+                scope.spawn(ask);
+            }
+        });
+        let count = reads.load(SeqCst);
+        assert!(count < MANY, "{count}");
+        // Whoever comes later is not told what was read before.
+        let next = at_one_reading(&last, || (0, answer), |(read, _)| *read);
+        assert_eq!(next, 0);
+    }
+}
+
+/// A hook runs in a shell, and the agent may run another one of its own.
+#[test]
+fn the_ai_that_runs_a_process_is_the_nearest_one() {
+    let day = "00:10 Sat Dec 20 10:11:12 2026";
+    let table = [
+        (1, 0, "/sbin/launchd"),
+        (10, 1, "/bin/zsh"),
+        (20, 10, "/home/me/.local/bin/claude"),
+        (30, 20, "/bin/sh"),
+        (31, 30, "/home/me/.local/bin/volee"),
+        (40, 20, "/bin/sh"),
+        (41, 40, "/home/me/.local/bin/claude"),
+        (42, 41, "/home/me/.local/bin/volee"),
+    ];
+    let lines = table.map(|(pid, ppid, path)| format!("{pid} {ppid} {day} {path}"));
+    let words = "claude --settings /b/cart-l1.json";
+    let commands = HashMap::from([
+        (10, "zsh with a secret".to_owned()),
+        (20, words.to_owned()),
+        (41, "claude".to_owned()),
+    ]);
+    let agents = agents_of(process::rows(&lines.join("\n")), commands);
+    let of = |pid: u32| nearest_agent(&agents, pid);
+    let its = of(31).unwrap();
+    assert_eq!(
+        (its.pid, its.start.as_str()),
+        (20, "Sat Dec 20 10:11:12 2026")
+    );
+    assert_eq!(its.command, words);
+    assert_eq!(of(42).unwrap().pid, 41);
+    assert_eq!(of(41).unwrap().pid, 41, "itself first");
+    // The person's own shell, and a process that is gone.
+    assert_eq!(of(10), None);
+    assert_eq!(of(99), None);
+    // Nothing of the programs that are no AI is kept.
+    assert_eq!(agents.programs.len(), 2);
+}

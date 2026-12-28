@@ -68,6 +68,8 @@ pub(crate) struct Opening {
     pub(crate) claude: String,
     /// The size of the view, for a terminal of volee's own.
     pub(crate) size: volee_live::Size,
+    /// What it is told of its colors there.
+    pub(crate) colours: volee_live::Colours,
 }
 
 /// Why there is no pane to view.
@@ -150,6 +152,7 @@ fn target(
         endpoint,
         pane: found.pane,
         agent_pid,
+        colours: opening.colours,
     };
     Ok((target, multiplexer))
 }
@@ -176,7 +179,8 @@ pub(crate) fn open(
             })
             .and_then(|info| target(&opening, &info, &adapters));
         match found {
-            Err(Not::Attach(program)) => {
+            Err(Not::Attach(mut program)) => {
+                program.colours = opening.colours;
                 said(Said::Own);
                 volee_live::run_program(inbox, &program, opening.size, &mut |update| {
                     said(Said::Update(update));
@@ -309,6 +313,7 @@ mod tests {
                 columns: 80,
                 rows: 24,
             },
+            colours: volee_live::Colours::default(),
         }
     }
 

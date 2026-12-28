@@ -159,6 +159,26 @@ worker works and the `--frozen` case, and what a close keeps (ignored folders, r
 unmerged work). `mission_branch` covers two workers who share the branch of a mission: nothing
 lost, nothing left. They use real agents on the test account, and each runs alone in its sandbox.
 
+#### Is it heavier than the version before?
+
+volee stays open all day beside the agents: a version must not cost more than the one it replaces.
+Before each version, on a machine where nothing else works, give the binary of the version before:
+
+```sh
+python3 journeys/perf.py --before path/to/volee-before --save X.Y.Z
+```
+
+It needs no account and calls no model, and takes under ten minutes once this checkout is built. The
+two binaries get the same load in turns, and only the difference between them decides:
+
+- **not worse** (0): commit `journeys/perf-results/X.Y.Z.json` with the release.
+- **worse** (1): read which measure, and with how many agents. It is corrected, or the report of the
+  release says what the version gives for that price and the person accepts it.
+- **too busy** (2), or **not run to its end** (3): nothing is proven, run it again.
+
+After a change of what volee keeps in memory or in its database, run a week of work too
+(`--hours 0.5`): the memory must stop rising once the number of agents no longer changes.
+
 ### 1. Choose the version
 
 volee follows [Semantic Versioning](https://semver.org). While the version is below 1.0, a

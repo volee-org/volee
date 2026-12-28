@@ -1,7 +1,7 @@
 """Free room: what the worktrees weigh, and the builds of those no agent is in.
 
 A repository of the run's own with four worktrees that hold a `target`. The Worktrees screen says
-what is free and what each weighs. `F` shows the folders and their sizes; `esc` removes nothing.
+what is free and what each weighs. `Z` shows the folders and their sizes; `esc` removes nothing.
 Then `y`: the build nobody uses goes; the one another worktree links to is not even offered; the
 one a program works in stays, with the reason; files git ignores that no tool makes again stay.
 With `disk.warn_below` above what is free, the top line says it. No agent is started.
@@ -14,6 +14,7 @@ import signal
 import subprocess
 import time
 
+import common as C
 import journey as J
 import ours
 
@@ -53,40 +54,43 @@ def run(j):
     j.config("  disk = { warn_below = 1000000 },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface(cwd=app)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     j.check("the top line says that little is free", ui.sees("GB free", timeout=20), ui.screen())
-    ui.keys("5")
-    j.require("the worktrees are weighed", ui.sees("24M", " free ━", timeout=30), ui.screen())
+    C.show(ui, "Worktrees")
+    j.require("the worktrees are weighed", ui.sees("24M", timeout=30), ui.screen())
+    j.check("and the window says what is free", any(
+        "worktrees" in line and " free" in line for line in C.inside(ui)), ui.screen())
 
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)
         j.check("the weights, readable at {}x{}".format(cols, rows), ui.sees("24M"))
         ui.show("the weights, {}x{}".format(cols, rows))
-        ui.keys("F")
-        j.check("F shows what would go at {}x{}".format(cols, rows),
+        ui.keys("Z")
+        j.check("Z shows what would go at {}x{}".format(cols, rows),
                 ui.sees("app free", "target · at most 12"), ui.screen())
         shown = ui.screen()
         j.check("the linked build is not offered", "app linked" not in shown, shown)
         j.check("nor the one that holds a repository", "app holds" not in shown, shown)
-        ui.show("what F shows, {}x{}".format(cols, rows))
+        ui.show("what Z shows, {}x{}".format(cols, rows))
         ui.keys("Escape")
     holds = lambda name, folder: os.path.exists(os.path.join(trees[name], folder, "blob"))
     j.check("esc removes nothing", holds("free", "target") and holds("busy", "target"))
 
     # Words typed in the wrong place: a letter opens the window, another says yes.
-    for word in ("Friday", "friday"):
+    for word in ("Zany", "zany"):
         ui.type(word)
         time.sleep(1)
         ui.show("after the word " + word)
         j.check("the word {} removes nothing".format(word),
                 holds("free", "target") and holds("busy", "target"), ui.screen())
-        ui.keys("Escape", "Escape", "5")
+        ui.keys("Escape", "Escape")
+        C.show(ui, "Worktrees")
 
     program = subprocess.Popen([server, "600"], cwd="/")
     try:
-        ui.keys("F")
-        j.require("F asks again", ui.sees("y remove them"))
+        ui.keys("Z")
+        j.require("Z asks again", ui.sees("y remove them"))
         time.sleep(1)
         ui.keys("y")
         j.require("it says what went and what stayed",
@@ -101,7 +105,8 @@ def run(j):
     finally:
         ours.send(program, signal.SIGTERM)
         program.wait()
-    ui.keys("Escape", "4")
+    ui.keys("Escape")
+    C.show(ui, "Journal")
     j.check("the journal has it", ui.sees("Removed target of free"), ui.screen())
 
 

@@ -1147,6 +1147,23 @@ async fn a_mission_being_closed_starts_no_coordinator_again() {
         undone: Vec::new(),
         leaves: None,
     };
+    // Not while they work: nobody would be stopped in the middle of a turn.
+    let asked = running.client.call::<RecordsEnding>(closing(true)).await;
+    let refused = asked.unwrap_err().to_string();
+    assert!(refused.contains("api is working."), "{refused}");
+    let mut coordinator = listed(&running.work, "s-coord", "refunds", AgentState::Idle);
+    coordinator.pid = None;
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Working),
+        coordinator,
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+    until(&mut running.updates, |s| {
+        let its = |a: &&volee_proto::ui::UiAgent| a.session_id != "s-lead";
+        let mut its = s.agents.iter().filter(its);
+        its.all(|a| a.state == Some(AgentState::Idle))
+    })
+    .await;
     running
         .client
         .call::<RecordsEnding>(closing(true))

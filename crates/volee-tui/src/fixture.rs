@@ -247,7 +247,9 @@ fn plain() -> Snapshot {
     let mut ended = agent("old-fix", Place::Own, None, "shop", "fix/old", Stopped, 600);
     ended.alive = false;
     Snapshot {
+        unread: false,
         lapsed: Vec::new(),
+        opinions: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),

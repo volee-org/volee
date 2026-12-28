@@ -6,8 +6,8 @@ keys are being typed:
 
 - the key the person set for the requests (`view.requests`, here `alt+n`) closes them over a
   conversation in INSERT: what follows in the same burst is the agent's, all of it;
-- two reasons for a denial are sent while the daemon does not answer (it is stopped with
-  SIGSTOP, then goes on): both texts come back, one after the other;
+- two reasons for a denial are written while the daemon does not answer (it is stopped with
+  SIGSTOP, then goes on): each is there again on its own request, and nothing else is asked;
 - the terminal of the agent in the live view is closed in the middle of a sentence: `esc`
   closes the view, and the letters after it change no view and do not quit;
 - in the rail of a narrow screen, the selected session ends: an Enter pressed at once does
@@ -78,7 +78,7 @@ def run(j):
     j.require("two requests wait, and the badge names the key that was set",
               ui.sees("● 2 FOR YOU", "alt+n opens", timeout=60), ui.screen()[-300:])
     ui.keys("M-n")
-    j.require("alt+n opens them, in INSERT", ui.sees(one.name, two.name, "permission"))
+    j.require("alt+n opens them, in INSERT", ui.sees("asks you a permission", "1 Allow"), ui.screen())
     burst("M-n", "g", "o", "o", "n")
     j.check("alt+n closes them, and the whole word typed at once is in the agent's prompt",
             j.wait(lambda: (prompt_line(talk) or "").replace("❯", "").strip() == "goon", 5),
@@ -91,22 +91,34 @@ def run(j):
     j.require("it is held still", ours.send(j.daemon, signal.SIGSTOP))
     try:
         for agent, text in texts.items():
+            C.back(ui)
             pick(agent)
-            time.sleep(0.4)
-            ui.keys("r", pause=0.1)
+            C.show(ui, "Messages")
+            j.require("the request of {} is there".format(agent.name),
+                      ui.sees("touch trials/{}-{}".format(j.prefix, agent.name), "1 Allow"), ui.screen())
+            time.sleep(1)
+            ui.keys("i", pause=0.1)
             ui.type(text, pause=0.1)
-            ui.keys("Enter", pause=0.1)
-        first = j.wait(lambda: next((t for t in texts.values() if t in ui.screen()), None), 30, 0.2)
-        ui.show("the first text comes back")
-        j.require("a text that was not taken comes back", first)
-        other = next(t for t in texts.values() if t != first)
-        j.wait(lambda: False, 6)
-        j.check("it stays until esc, and the other waits behind it",
-                first in ui.screen() and other not in ui.screen(), ui.screen())
-        ui.keys("Escape")
-        j.check("then the other comes back too", ui.sees(other, timeout=10), ui.screen())
-        ui.show("the second text comes back")
-        ui.keys("Escape")
+            ui.keys("Enter")
+            if "Your answer:" not in ui.screen():
+                ui.keys("Escape")  # volee knows already that the daemon is not there: the text stays.
+
+        def again(text):
+            """Whether a request is asked again, not answered, with this text still on it."""
+            screen = ui.screen()
+            return (text in screen and "asks you a permission" in screen
+                    and "Your answer:" not in screen and "◷" not in screen)
+
+        for text in texts.values():
+            def found():
+                if again(text):
+                    return True
+                ui.keys("n", pause=0.8)
+                return False
+            j.check("a text that was not taken is there again, on its request: " + text,
+                    j.wait(found, 40, 0.2), ui.screen())
+            ui.show("a text that was not taken")
+        C.back(ui)
     finally:
         ours.send(j.daemon, signal.SIGCONT)
     j.require("the daemon goes on", j.wait(lambda: j.volee("ls").returncode == 0, 20))
@@ -117,32 +129,38 @@ def run(j):
                                    if n.startswith(j.prefix)])
 
     # ---- the view ends in the middle of a sentence ----------------------------------------
-    ui.keys("1")
+    time.sleep(3)
+    for _ in texts:
+        if "volee-ended" in ui.screen() or C.shape(ui):
+            break
+        # A window gives each text back, when its request left meanwhile.
+        ui.keys("Escape", pause=1)
+    C.to_tree(ui)
     j.require("the conversation opens again, to write", K.talk_to(j, ui, talk))
     burst("a", "a")
     j.tmux("kill-window", "-t", talk.pane.window)
     j.require("its terminal is closed while letters are typed",
-              until(lambda s: "keys go to " + talk.name not in s, key="a"))
+              until(lambda s: "writing to " + talk.name not in s, key="a"))
     ui.show("the view that ended")
-    for key in ("a", "Escape", "2", "4", "q", "X", "y"):
+    for key in ("a", "Escape", "v", "J", "q", "X", "y"):
         burst(key)
         time.sleep(0.08)
     time.sleep(0.3)
     ui.show("after esc and the rest of the sentence")
-    j.check("the letters after esc commanded nothing: volee is there, on the same view",
-            "[1 Tree]" in ui.screen() and "volee-ended" not in ui.screen(), ui.screen())
+    j.check("the letters after esc commanded nothing: volee is there, on the same tree",
+            C.up(ui) and C.shape(ui) == "tree" and "volee-ended" not in ui.screen(), ui.screen())
     time.sleep(1)
-    ui.keys("2")
-    j.check("after a pause a key is volee's again", ui.sees("[2 All]"))
-    ui.keys("1")
+    ui.keys("v")
+    j.check("after a pause a key is volee's again", j.wait(lambda: C.shape(ui) == "list", 10))
+    C.to_tree(ui)
 
     # ---- the rail of a narrow screen ------------------------------------------------------
     K.clear_filter(ui)
     K.tmux_window_size(j, ui, 80, 24)
     pick(two)
     K.clear_filter(ui)
-    ui.keys("Escape")
-    j.require("esc opens the rail, on the session about to end",
+    ui.keys("Tab")
+    j.require("tab opens the rail, on the session about to end",
               ui.sees("RAIL", "▸  ○ " + two.name), ui.screen())
     j.tmux("kill-window", "-t", two.pane.window)
     j.require("it leaves the list by itself", until(lambda s: two.name not in s, timeout=60))
@@ -161,7 +179,7 @@ def run(j):
     name = j.prefix + "-story"
     C.new_worker(j, ui, j.sandbox.path, name, STORY)
     ui.keys("Enter", pause=0)
-    j.require("it opens by itself", until(lambda s: "i writes to " + name in s, timeout=90))
+    j.require("it opens by itself", until(lambda s: "reading " + name in s, timeout=90))
     burst("i")
     burst("C-c")
     time.sleep(0.2)

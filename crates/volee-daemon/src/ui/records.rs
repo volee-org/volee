@@ -80,9 +80,9 @@ pub(super) fn keep(
         .collect();
     let lasts: BTreeSet<&str> = lasting(records).map(|record| record.id.as_str()).collect();
     for agent in agents {
-        let may_be = agent.may_be.as_ref().map(|launch| launch.launch.as_str());
-        agent.kept =
-            kept.contains(&agent.session_id) || may_be.is_some_and(|id| lasts.contains(id));
+        let mut may_be = agent.may_be.iter().flat_map(MayBe::all);
+        agent.kept = kept.contains(&agent.session_id)
+            || may_be.any(|launch| lasts.contains(launch.launch.as_str()));
     }
 }
 
@@ -137,7 +137,8 @@ fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAg
 }
 
 /// Says of each session on its own that it may be the agent of a launch whose
-/// session nobody knows, when it has its name and its folder. It is given
+/// session nobody knows, when it has its name and its folder, or when it is the one its
+/// client named. That one goes first, then the oldest, and none hides another. It is given
 /// nothing for that. `said` tells the sessions the person, or a lead, already
 /// said something of. After [`link`], and once the launches that wait for their
 /// project have their card.
@@ -161,25 +162,51 @@ pub(super) fn doubt(
     let open = |record: &&LaunchRecord| {
         record.is_unproven() && !record.no_session && record.done_at.is_none()
     };
+    let mut found: BTreeMap<String, Vec<(bool, MayBe)>> = BTreeMap::new();
     for record in records.iter().filter(open) {
         if may_come(record, agents) {
             continue;
         }
-        let its = |agent: &&mut UiAgent| {
+        // One its client named may have another name by now, and work elsewhere.
+        let named = record.as_said();
+        let is_like = |agent: &UiAgent| {
+            agent.name.as_ref() == Some(&record.name) && agent.cwd.starts_with(&record.cwd)
+        };
+        let its = |agent: &&UiAgent| {
             agent.place == Place::Own
                 && agent.launch.is_none()
-                && agent.name.as_ref() == Some(&record.name)
-                && agent.cwd.starts_with(&record.cwd)
+                && (named.is_of(&agent.session_id) || is_like(agent))
                 && !said(&agent.session_id)
         };
-        for agent in agents.iter_mut().filter(its) {
-            agent.may_be = Some(MayBe {
+        for agent in agents.iter().filter(its) {
+            let may_be = MayBe {
                 launch: record.id.clone(),
                 place: record.kind,
                 mission: record.mission.clone(),
-                went_from: None,
+                ..MayBe::default()
+            };
+            let is_named = named.is_of(&agent.session_id);
+            let its = found.entry(agent.session_id.clone()).or_default();
+            its.push((is_named, may_be));
+        }
+    }
+    for agent in agents {
+        if let Some(mut its) = found.remove(&agent.session_id) {
+            // The records are the oldest first, and those of one kind stay so.
+            its.sort_by_key(|(is_named, _)| !is_named);
+            let mut its = its.into_iter().map(|(_, may_be)| may_be);
+            agent.may_be = its.next().map(|first| MayBe {
+                others: its.collect(),
+                ..first
             });
         }
+    }
+}
+
+fn alone(may_be: MayBe) -> MayBe {
+    MayBe {
+        others: Vec::new(),
+        ..may_be
     }
 }
 
@@ -200,6 +227,7 @@ pub(super) fn may_go_on(
             place: agent.place,
             mission: agent.mission.clone(),
             went_from: Some(agent.session_id.clone()),
+            others: Vec::new(),
         };
         Some((session, may_be))
     };
@@ -211,7 +239,16 @@ pub(super) fn may_go_on(
             && agent.launch.is_none()
             && !said(&session)
         {
-            agent.may_be = Some(may_be);
+            let known = agent.may_be.take();
+            agent.may_be = Some(MayBe {
+                others: known
+                    .iter()
+                    .flat_map(MayBe::all)
+                    .cloned()
+                    .map(alone)
+                    .collect(),
+                ..may_be
+            });
         }
     }
 }
@@ -511,6 +548,40 @@ mod tests {
         doubt(std::slice::from_ref(&worker), &mut agents, &nobody, 0);
         assert_eq!((agents[0].place, &agents[0].may_be), (Place::Own, &None));
         assert_eq!((agents[1].place, &agents[1].may_be), (Place::Worker, &None));
+    }
+
+    /// Two missions may each have a worker of one name in one repository.
+    #[test]
+    fn a_session_that_may_be_of_two_launches_says_both() {
+        let of = |id: &str, mission: &str| {
+            let mut worker = record(Place::Worker, "cart", None);
+            (worker.id, worker.mission) = (id.to_owned(), Some(mission.to_owned()));
+            worker
+        };
+        let nobody = |_: &str| false;
+        let launches = |agents: &[UiAgent]| -> Vec<String> {
+            let its = agents[0].may_be.iter().flat_map(MayBe::all);
+            its.map(|its| its.launch.clone()).collect()
+        };
+        let scene = || vec![agent(CAME, "cart", "/work"), agent("old", "x", "/work")];
+        let mut both = [of("a", "refunds"), of("b", "taxes")];
+        let mut agents = scene();
+        doubt(&both, &mut agents, &nobody, 0);
+        assert_eq!(launches(&agents), ["a", "b"], "the oldest first");
+        // The one whose client named it goes first.
+        both[1].said = Some(volee_proto::records::SaidSession {
+            session_id: None,
+            short_id: Some("28ea197e".to_owned()),
+        });
+        let mut agents = scene();
+        doubt(&both, &mut agents, &nobody, 0);
+        assert_eq!(launches(&agents), ["b", "a"]);
+        // Where another agent may go on hides neither.
+        agents[1].launch = Some("c".to_owned());
+        agents[1].alive = false;
+        let into = |session: &str| (session == "old").then(|| CAME.to_owned());
+        may_go_on(&mut agents, &nobody, &into);
+        assert_eq!(launches(&agents), ["c", "b", "a"]);
     }
 
     #[test]

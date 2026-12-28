@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead-shop        ◉ │ ┃                                                                       ┃
-│                        │ ┃  ▾ ◆ lead-shop        1 waits    41 min shop     38%                  ┃
-│ ▾ MISSIONS ─────────── │ ┃    ▾ ◆ checkout       1 waits    12 min shop     38%                  ┃
-│   ◆ auth-refactor    ● │ ┃▸       ◉ api-orders   permission 12 min shop-api 38%  +212 −18 ↑3     ┃
-│   ◆ checkout         ◉ │ ┃        ✓ docs-api     finished   26 min shop-do… 38%  +40 −0 ↑1       ┃
-│                        │ ┃        ● web-checkout working    3 min  shop-web 22%  +96 −4 ↑1       ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      ◆ auth-refactor  working    7 min  shop-api 38%                  ┃
-│   ● nightly-deps     ● │ ┃  ▾ ON THEIR OWN                                                       ┃
-│   ○ try-ratatui      ○ │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
-│                        │ ┃      ○ try-ratatui    idle       52 min sandbox  ?                    ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  ALL   api-orders              . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
+│   ◆ lead-shop          ◉ │┃                                                                      ┃
+│                          │┃  ▾ ◆ lead-shop       1 waits    41 min shop     38%                  ┃
+│ ▾ MISSIONS ───────────── │┃    ▾ ◆ checkout      1 waits    12 min shop     38%                  ┃
+│   ◆ auth-refactor      ● │┃▸       ◉ api-orders  permission 12 min shop-api 38%  +212 −18 ↑3     ┃
+│   ◆ checkout           ◉ │┃        ✓ docs-api    finished   26 min shop-do… 38%  +40 −0 ↑1       ┃
+│                          │┃        ● web-checko… working    3 min  shop-web 22%  +96 −4 ↑1       ┃
+│ ▾ ON THEIR OWN ───────── │┃      ◆ auth-refactor working    7 min  shop-api 38%                  ┃
+│   ● nightly-deps       ● │┃  ▾ ON THEIR OWN                                                      ┃
+│   ○ try-ratatui        ○ │┃      ● nightly-deps  working    1 h    shop     38%                  ┃
+│                          │┃      ○ try-ratatui   idle       52 min sandbox  ?                    ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ api-orders ─────────────╮┃                                                                      ┃
+│ ◉ permission · 12 min    │┃                                                                      ┃
+│ Bash  pytest             │┃                                                                      ┃
+│ tests/orders -q          │┃                                                                      ┃
+│ Run the order tests      │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ branch   feat/orders     │┃                                                                      ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
