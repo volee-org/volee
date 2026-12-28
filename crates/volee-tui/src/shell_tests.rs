@@ -586,6 +586,9 @@ fn an_answer_that_did_not_leave_is_said_with_the_key_that_takes_it_back() {
             app.close_drawer();
             letter(&mut app, 'u');
             assert!(!app.can_undo(), "{size:?} {over:?}");
+            // It goes back to the request.
+            assert_eq!(app.drawer(), Some(Drawer::Messages));
+            app.close_drawer();
             app.note = None;
             let line = last_line(&mut app, size);
             assert!(!line.contains("u undo"), "{size:?} {over:?}: {line}");
@@ -604,6 +607,7 @@ fn with_several_answers_the_last_line_says_how_many_and_which_one_comes_back() {
         assert!(line.contains("u undo"), "{size:?}: {line}");
         assert!(line.contains("W Worktrees"), "{size:?}: {line}");
         letter(&mut app, 'u');
+        app.close_drawer();
         app.note = None;
         let line = last_line(&mut app, size);
         assert_eq!(app.leaving().unwrap().0, "web-checkout");
@@ -645,17 +649,10 @@ fn a_click_on_the_top_line_types_nothing_in_what_is_being_written() {
         // In the filter of the tree.
         letter(&mut app, '/');
         letter(&mut app, 'w');
+        // Nothing under its list is clicked, and what was pressed types nothing.
         screen(&mut app, size.0, size.1);
-        let at = app.presses.iter().find(|(_, on)| *on == press(','));
-        let at = at.expect("the line can be clicked").0;
-        let click = MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: at.x,
-            row: at.y,
-            modifiers: KeyModifiers::NONE,
-        };
+        assert!(!app.presses.iter().any(|(_, on)| *on == press(',')));
         let word = app.picker.word.clone();
-        assert_eq!(app.mouse(click), None, "{size:?}");
         for c in [',', 'A', '/', 'u'] {
             assert_eq!(app.do_press(press(c)), None, "{size:?} {c}");
         }
@@ -671,6 +668,16 @@ fn a_click_on_the_top_line_types_nothing_in_what_is_being_written() {
         app.now += 1_000;
         letter(&mut app, 'w');
         let words = app.inbox_item().map(|item| item.words.clone());
+        screen(&mut app, size.0, size.1);
+        let at = app.presses.iter().find(|(_, on)| *on == press(','));
+        let at = at.expect("the line can be clicked").0;
+        let click = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        };
+        assert_eq!(app.mouse(click), None, "{size:?}");
         for c in [',', 'A', '/', 'u'] {
             assert_eq!(app.do_press(press(c)), None, "{size:?} {c}");
         }

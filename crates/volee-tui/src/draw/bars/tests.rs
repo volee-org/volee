@@ -159,7 +159,7 @@ fn the_two_lines_at_every_size() {
 /// Every key goes to the diff: the last line gives none of the tree's.
 #[test]
 fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
-    let compared = crate::act::diff::Compared {
+    let compared = act::diff::Compared {
         dir: "/code/shop".into(),
         base: "main".to_owned(),
         branch: Some("feat/checkout".to_owned()),
@@ -172,7 +172,7 @@ fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
                 app.open_drawer(drawer);
             }
             screen(&mut app, size.0, size.1);
-            app.diff_asked(compared.clone(), crate::act::diff::Installed::default());
+            app.diff_asked(compared.clone(), act::diff::Installed::default());
             assert!(app.popup.is_some());
             // Under 100 columns, the popup covers the last line with its own frame.
             let last = lines(&mut app, size).pop().unwrap();
