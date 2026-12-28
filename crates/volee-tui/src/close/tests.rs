@@ -278,6 +278,35 @@ fn the_caller_and_leads_are_never_stopped() {
     assert_eq!(found.untouched[0].why, "it is the one that asks");
 }
 
+/// The person opened the repository through a link: git names the worktrees by their
+/// real path, and the mission is closed as it would be without the link.
+#[test]
+fn a_repository_opened_through_a_link_forgets_no_worktree() {
+    let mut left = row("/r/.wt/web", "web");
+    left.delivered = None;
+    let rows = [main_row(), row("/r/.wt/api", "api"), left];
+    let of = |agents: Vec<UiAgent>| {
+        let find = |a: &UiAgent| pane(&a.session_id);
+        plan(&snapshot(agents), "m", None, &rows, &find).unwrap()
+    };
+    let at = |session: &str, name: &str| {
+        let there = format!("/r/.wt/{name}");
+        agent(session, name, Place::Worker, &there)
+    };
+    let linked = |session: &str, name: &str| UiAgent {
+        cwd: format!("/link/.wt/{name}").into(),
+        real_folder: Some(format!("/r/.wt/{name}").into()),
+        ..at(session, name)
+    };
+    let found = of(vec![linked("w1", "api"), linked("w2", "web")]);
+    let expected = of(vec![at("w1", "api"), at("w2", "web")]);
+    assert_eq!(found.tidy, expected.tidy);
+    assert_eq!(found.kept, expected.kept);
+    assert_eq!(found.places, expected.places);
+    assert_eq!(found.tidy[0].name, "api");
+    assert_eq!(found.kept[0].name, "web");
+}
+
 /// Seen for real with 0.24.0: after a `cd`, closing the mission removed the
 /// person's own worktree in the name of the worker, and never said the work.
 #[test]

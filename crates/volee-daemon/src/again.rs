@@ -523,7 +523,8 @@ impl Scene<'_> {
 /// other worktree, where it may have left some.
 fn only_there(agent: &UiAgent, digest: &Digest) -> bool {
     let root = crate::agents_view::git_root;
-    let there = root(agent.folder());
+    // As its hooks name it: a link stays one on both sides.
+    let there = root(&agent.cwd);
     let places = digest
         .worked_at
         .as_ref()

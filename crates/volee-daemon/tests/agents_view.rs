@@ -401,9 +401,16 @@ async fn a_reading_that_breaks_is_said_and_forgets_nothing() {
     assert!(why.contains("reading the agents failed"), "{why}");
     assert_eq!(broken.agents[0].git.as_ref().unwrap().ahead, 1);
     // The screen says it too, on the state of now.
-    let shown = common::snapshot(&daemon.socket).await;
-    assert_eq!(shown.agents[0].state, Some(AgentState::Idle));
+    let mut shown = common::snapshot(&daemon.socket).await;
+    for _ in 0..common::TRIES {
+        if shown.error.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        shown = common::snapshot(&daemon.socket).await;
+    }
     assert!(shown.error.is_some());
+    assert_eq!(shown.agents[0].state, Some(AgentState::Idle));
 
     daemon.counting.breaks.store(false, Ordering::SeqCst);
     let read = view(&daemon).await;

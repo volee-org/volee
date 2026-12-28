@@ -393,13 +393,16 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
             lines.push(Line::Blank);
         }
         let folded = app.folded.contains(&section);
-        lines.push(Line::Head(section, folded, agents.len()));
+        let mark = held(app, &agents).filter(|_| folded);
+        lines.push(Line::Head(section, folded, agents.len(), mark));
         if !folded {
             lines.extend(agents.iter().map(|a| Line::Agent(a.session_id.clone())));
             if !closed.is_empty() {
                 let unfolded = app.closed_unfolded();
+                let left: Vec<_> = closed.iter().flat_map(|m| &m.agents).copied().collect();
                 lines.push(Line::Closed(
                     unfolded,
+                    held(app, &left).filter(|_| !unfolded),
                     app.closed_words(usize::from(inside.width.saturating_sub(6))),
                 ));
                 for mission in closed.iter().filter(|_| unfolded) {
@@ -445,7 +448,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     fg(*note_color),
                 );
             }
-            Line::Closed(unfolded, words) => {
+            Line::Closed(unfolded, held, words) => {
                 let selected = app.selected.as_deref() == Some(CLOSED);
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
@@ -463,11 +466,15 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                         fg(theme::DIM)
                     },
                 );
+                if let Some((sign, color)) = held {
+                    put(buffer, inside.right() - 2, y, 1, sign, fg(*color));
+                }
                 hits.push((Rect::new(inside.x, y, inside.width, 1), CLOSED.to_owned()));
             }
-            Line::Head(section, folded, count) => {
+            Line::Head(section, folded, count, held) => {
                 let mark = if *folded { "▸" } else { "▾" };
-                let room = usize::from(inside.width.saturating_sub(4));
+                let kept = if held.is_some() { 9 } else { 4 };
+                let room = usize::from(inside.width.saturating_sub(kept));
                 let mut text = format!("{mark} {}", section.title_in(room));
                 if *folded && *count > 0 {
                     text = format!("{text} {count}");
@@ -485,6 +492,16 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 }
                 let rule = inside.right().saturating_sub(x + 2);
                 map::mark(Rect::new(x + 1, y, rule, 1));
+                if let Some((sign, color)) = held {
+                    put(
+                        buffer,
+                        inside.right() - 3,
+                        y,
+                        3,
+                        &format!(" {sign} "),
+                        fg(*color),
+                    );
+                }
             }
             Line::Agent(id) | Line::Left(id) => {
                 // Under its mission, two columns further.
@@ -516,19 +533,36 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                         color(status)
                     }),
                 );
+                let title = app.title(agent);
+                let room = inside.width.saturating_sub(8 + indent);
+                // The state keeps its column, its marks are on its left: the
+                // opinion first, and the letter where the name leaves room.
+                let mut marks: Vec<_> = app
+                    .seeks_opinion(agent)
+                    .then_some(("◐", theme::YELLOW.into()))
+                    .into_iter()
+                    .chain(letter_mark(agent).map(|color| ("✉", color)))
+                    .collect();
+                if size(title.width()) + 4 > room {
+                    marks.truncate(1);
+                }
+                let taken = 2 * size(marks.len());
                 let end = put(
                     buffer,
                     inside.x + 5 + indent,
                     y,
-                    inside.width.saturating_sub(8 + indent),
-                    &app.title(agent),
+                    room.saturating_sub(taken),
+                    &title,
                     name_style,
                 );
+                for (at, (sign, color)) in (0..).zip(&marks) {
+                    put(buffer, inside.right() - 4 - 2 * at, y, 1, sign, fg(*color));
+                }
                 // Whole after the name, or not at all.
                 if let Some(next) = app.next_of(agent)
-                    && end + 1 + size(next.width()) < inside.right() - 2
+                    && end + 1 + size(next.width()) + taken < inside.right() - 2
                 {
-                    let x = inside.right() - 3 - size(next.width());
+                    let x = inside.right() - 3 - taken - size(next.width());
                     put(buffer, x, y, size(next.width()), &next, fg(theme::DIM));
                 }
                 let (badge, badge_color) = if app.calls(agent) {
@@ -539,23 +573,6 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     ("○", color(status))
                 };
                 put(buffer, inside.right() - 2, y, 1, badge, fg(badge_color));
-                let waits = |state: Option<volee_proto::notice::NoticeState>| {
-                    state == Some(volee_proto::notice::NoticeState::Waiting)
-                };
-                let letter = agent.letter.as_ref();
-                let letter = letter.filter(|l| l.state != LetterState::Arrived);
-                if let Some(letter) = letter {
-                    let color = crate::write::color(letter);
-                    put(buffer, inside.right() - 4, y, 1, "✉", fg(color));
-                } else if waits(agent.role_notice.as_ref().map(|n| n.state))
-                    || waits(agent.report.as_ref().map(|r| r.state))
-                {
-                    put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::YELLOW));
-                } else if agent.report.as_ref().map(|r| r.state)
-                    == Some(volee_proto::notice::NoticeState::NotDelivered)
-                {
-                    put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::RED));
-                }
                 hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
             }
         }
@@ -563,14 +580,43 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
     app.hits.extend(hits);
 }
 
+/// A sign and its color.
+type Mark = (&'static str, ratatui::style::Color);
+
+/// What a fold that hides `agents` says: one waits, else one would like an
+/// opinion.
+fn held(app: &App, agents: &[&UiAgent]) -> Option<Mark> {
+    match agents.iter().map(|agent| app.wanted(agent)).min() {
+        Some(0) => Some(("◉", app.pulse(theme::RED.into(), 1_000))),
+        Some(1) => Some(("◐", theme::YELLOW.into())),
+        _ => None,
+    }
+}
+
+/// The color of the `✉` of an agent, when a letter for it did not arrive.
+fn letter_mark(agent: &UiAgent) -> Option<ratatui::style::Color> {
+    use volee_proto::notice::NoticeState::{NotDelivered, Waiting};
+    let letter = agent.letter.as_ref();
+    if let Some(letter) = letter.filter(|l| l.state != LetterState::Arrived) {
+        return Some(crate::write::color(letter));
+    }
+    let report = agent.report.as_ref().map(|r| r.state);
+    if report == Some(Waiting) || agent.role_notice.as_ref().map(|n| n.state) == Some(Waiting) {
+        return Some(theme::YELLOW.into());
+    }
+    (report == Some(NotDelivered)).then(|| theme::RED.into())
+}
+
 enum Line {
     Blank,
-    Head(Section, bool, usize),
+    /// The last one is what it hides, folded, that wants the person.
+    Head(Section, bool, usize, Option<Mark>),
     Agent(String),
     /// An agent a closed mission left, under that mission.
     Left(String),
-    /// The count of closed missions, and whether they are unfolded.
-    Closed(bool, String),
+    /// The count of closed missions, whether they are unfolded, and what is
+    /// hidden there.
+    Closed(bool, Option<Mark>, String),
     Note(String, ratatui::style::Color),
 }
 

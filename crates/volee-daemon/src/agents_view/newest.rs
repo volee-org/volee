@@ -426,11 +426,17 @@ mod tests {
                 &mut agents.newest(),
                 &[session("lead", AgentState::Idle), at_work],
             );
-            agents.may_work(&["lead".to_owned(), "worker".to_owned()], &[hers.clone()])
+            agents.may_work(
+                &["lead".to_owned(), "worker".to_owned()],
+                std::slice::from_ref(&hers),
+            )
         };
         assert!(may("worker", &other), "one of the crew");
         assert!(may("came-by-clear", &hers), "another life of one");
         assert!(!may("stranger", &other));
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&hers, &link).unwrap();
+        assert!(may("came-by-a-link", &link), "the same folder");
         // It worked and rests again, all since git was read.
         take(
             &mut agents.newest(),

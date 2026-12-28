@@ -390,14 +390,16 @@ impl Agents {
         let Some(now) = self.known().filter(|now| now.view.error.is_none()) else {
             return true;
         };
-        let trees: HashSet<_> = folders.iter().filter_map(|at| git_root(at)).collect();
+        // By the real path: a seat may be reached through a link.
+        let tree = |at: &Path| git_root(at).map(|root| root.canonicalize().unwrap_or(root));
+        let trees: HashSet<_> = folders.iter().filter_map(|at| tree(at)).collect();
         let unseen = self.unseen();
         let mut moves = now.view.agents.iter().chain(&unseen).filter(|card| {
             now.unread.contains(&card.session_id) || card.alive && busy(&card.state)
         });
         moves.any(|card| {
             sessions.contains(&card.session_id)
-                || git_root(&card.cwd).is_some_and(|at| trees.contains(&at))
+                || tree(&card.cwd).is_some_and(|at| trees.contains(&at))
         })
     }
 
@@ -1675,6 +1677,7 @@ mod tests {
 
     pub(super) fn no_sources(git: Option<Arc<dyn Git>>) -> Sources {
         Sources {
+            asked: Mutex::default(),
             git,
             forge: None,
             store: None,

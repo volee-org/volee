@@ -20,7 +20,10 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 - **The rail**, on the left: **Leads**, **Missions**, **No mission** (what volee
   launched before 0.25.0, as long as there is some), **On their own** (what you
   opened yourself) and **Background**, one line per agent with its state (a worker
-  under a mission is reached through the mission in the tree). `←` and `→` fold a section.
+  under a mission is reached through the mission in the tree). A yellow `◐` on the left
+  of the state, here and in the list, says that the agent would like
+  [your opinion](decisions.md#for-you), or, here, one under it. `←` and `→` fold a section: it then says `◉` when
+  it hides one that waits for you, else `◐`.
   Under 100 columns it is a panel over the tree, opened with `tab`.
 - **Under the rail**, always in the same place: what the selected agent asks, or the few
   facts volee has on it. Without a rail, its card says it.

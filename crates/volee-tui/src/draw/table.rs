@@ -226,8 +226,17 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
         None => " ",
     };
     put(buffer, x, y, room.min(1), fold, fg(theme::MAUVE));
+    // A heading has no state to put the mark beside: its words have it, unless
+    // somebody waits.
+    let is_agent = app.agent(&item.id).is_some();
+    let asked = item.opinion && !is_agent && item.waiting == 0;
+    if item.opinion && is_agent {
+        put(buffer, x + 1, y, room.min(1), "◐", fg(theme::YELLOW));
+    }
     let words_style = if item.waiting > 0 {
         bold(app.pulse(theme::RED.into(), 1_000))
+    } else if asked {
+        fg(theme::YELLOW)
     } else {
         fg(theme::DIM)
     };
@@ -275,6 +284,9 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
     let mut words = fold_words(item);
     if label.width() + words.width() > usize::from(room) {
         words = fold_short(item);
+    }
+    if asked {
+        words.push_str(" ◐");
     }
     let said = u16::try_from(words.width()).unwrap_or(0).min(room);
     let label = fit(&label, usize::from(room - said));

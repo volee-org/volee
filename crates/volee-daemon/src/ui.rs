@@ -8,6 +8,7 @@
 mod born;
 mod plumage;
 pub(crate) mod programs;
+mod real;
 mod records;
 mod registry;
 pub(crate) mod roles;
@@ -23,7 +24,7 @@ use tokio::sync::{Notify, watch};
 use volee_core::state::AgentState;
 use volee_proto::act::Acted;
 use volee_proto::again::Start;
-use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
+use volee_proto::methods::{AgentCard, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
@@ -204,6 +205,8 @@ struct Sources {
     /// The deliveries the journal had when it was last read, and the id of its
     /// last entry then.
     delivered: Mutex<(i64, Vec<volee_store::Delivery>)>,
+    /// Where the folders reached through a link really are.
+    real: real::Folders,
 }
 
 #[derive(Clone)]
@@ -246,6 +249,7 @@ impl Ui {
                 life: crate::again::Lifetime::default(),
                 followed: Mutex::default(),
                 delivered: Mutex::default(),
+                real: real::Folders::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -349,7 +353,9 @@ pub(crate) fn start(
             life.beat(&dir);
         });
     }
+    let (launched, seen_launches) = watch::channel(0);
     let sources = Arc::new(Sources {
+        real: real::Folders::waking(launched.clone()),
         life,
         files,
         store,
@@ -364,7 +370,6 @@ pub(crate) fn start(
     });
     let (sender, latest) = watch::channel(None);
     let (built, last_built) = watch::channel(0);
-    let (launched, seen_launches) = watch::channel(0);
     let opened = Arc::new(Notify::new());
     let open = Open::default();
     let task = tokio::spawn(feed(
@@ -2034,6 +2039,11 @@ impl Sources {
             agent.worked_in = (folder != agent.cwd).then_some(folder);
             agent.place_guessed = !sure;
         }
+        let folders: Vec<PathBuf> = agents.iter().map(|a| a.folder().to_owned()).collect();
+        let links = self.real.of(&folders);
+        for (agent, folder) in agents.iter_mut().zip(&folders) {
+            agent.real_folder = links.get(folder).cloned();
+        }
         records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
             crate::agents_view::git_root(agent.folder())
@@ -2362,8 +2372,19 @@ impl Sources {
                 continue;
             };
             let repo = record.cwd.to_string_lossy();
+            // One started again under its name delivers for itself from then on.
+            let next = launches
+                .iter()
+                .filter(|r| r.name == record.name && r.cwd == record.cwd)
+                .filter_map(|r| r.seat.as_ref())
+                .filter(|s| s.branch == seat.branch && s.given_at > seat.given_at)
+                .map(|s| s.given_at)
+                .min();
             let its = told.iter().filter(|told| {
-                told.at >= seat.given_at && told.repo == repo && told.branch == seat.branch
+                told.at >= seat.given_at
+                    && next.is_none_or(|next| told.at < next)
+                    && told.repo == repo
+                    && told.branch == seat.branch
             });
             let commits = its.filter_map(|told| {
                 crate::trees::commits_said(&told.message, &record.name, &seat.branch)
@@ -2699,6 +2720,7 @@ mod close_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use volee_proto::methods::AgentsView;
 
     /// The launches were read, then a launch came and its preparation began.
     #[test]
@@ -2782,6 +2804,21 @@ mod tests {
             assert_eq!(agents[0].delivered, Some(4));
             assert_eq!(ui.sources.delivered.lock().unwrap().1.len(), 3);
         }
+        // Released, and another one started under its name: each has its own.
+        let mut launches = launches.to_vec();
+        let mut again = launches[0].clone();
+        again.id = "own-again".to_owned();
+        again.seat.as_mut().unwrap().given_at = 20;
+        launches.push(again);
+        agents[1].launch = Some("own-again".to_owned());
+        told(
+            &ui,
+            21,
+            "own: Delivered into mission/cart: 2 commits, 1 file",
+        );
+        ui.sources.count_deliveries(&launches, &mut agents);
+        assert_eq!(agents[0].delivered, Some(4), "not what came after it");
+        assert_eq!(agents[1].delivered, Some(2));
     }
 
     #[test]

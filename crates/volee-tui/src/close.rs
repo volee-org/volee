@@ -1297,6 +1297,10 @@ fn run_within(
         kept: plan.kept.clone(),
         ..Report::default()
     };
+    // Nothing was left by the first close: nobody to ask, and no record to change.
+    if plan.resumed && plan.is_empty() {
+        return Ok(report);
+    }
     let mut under_lead = plan.under_lead.clone();
     let mut leaves = plan.leaves.clone();
     let mut all_stopped = true;
@@ -1403,10 +1407,6 @@ fn run_within(
         undone: closing.undone.clone(),
         leaves: Some(leaves),
     };
-    // Nothing was left by the first close: there is no record to change.
-    if plan.resumed && plan.is_empty() {
-        return Ok(report);
-    }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
         .map_err(|error| report.unfinished(&end::no_word(&error)))?;
     report.adrift = adrift;

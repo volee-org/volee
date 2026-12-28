@@ -63,6 +63,11 @@ fn start() -> World {
 /// waits for git for `patience` before it refuses an act, and stops a git command after
 /// `stopped`. git does not answer from the start when it is `held`.
 fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
+    start_ruled(patience, stopped, held, None)
+}
+
+/// The same, under these rules of the person, `{REPO}` being the repository.
+fn start_ruled(patience: Duration, stopped: Duration, mute: bool, rules: Option<&str>) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let repo = root.join("alpha");
@@ -86,6 +91,11 @@ fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
 
     let paths = Paths::rooted(root.join("volee"));
     std::fs::create_dir_all(&paths.state_dir).unwrap();
+    if let Some(rules) = rules {
+        std::fs::create_dir_all(&paths.config_dir).unwrap();
+        let rules = rules.replace("{REPO}", &repo.to_string_lossy());
+        std::fs::write(paths.config_dir.join("rules.lua"), rules).unwrap();
+    }
     let database = paths.database();
     let socket = paths.socket.clone();
     let listener = UnixListener::bind(&socket).unwrap();
@@ -112,7 +122,7 @@ fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
     };
     world.says("UserPromptSubmit", AFTER, "");
     world.is(AgentState::Working);
-    if held {
+    if mute {
         world.hold_git();
     }
     let git = volee_git::GitCli::with_program(&program)
@@ -397,7 +407,7 @@ impl World {
         assert!(said.contains("try again"), "{said}");
         assert!(!self.has_landed() && self.worktree.is_dir());
         let branch = git(&self.repo, &["branch", "--list", "feat/invoices"]);
-        assert!(!branch.is_empty());
+        assert_ne!(branch, "");
     }
 
     fn tidying(&self) -> TidyWorktree {
@@ -546,9 +556,9 @@ async fn nothing_is_merged_while_the_sessions_cannot_be_listed() {
     let failed = async { while read(updates.recv().await.unwrap()).error.is_none() {} };
     let failed = tokio::time::timeout(Duration::from_secs(60), failed).await;
     failed.expect("the failure is said");
-    let client = common::client(&world.socket).await;
-    let refused = client.call::<Merge>(world.merging()).await.unwrap_err();
-    let refused = refused.to_string();
+    let refused = world.merge().await;
+    assert!(!refused.ok && !world.has_landed());
+    let refused = refused.message;
     assert!(refused.contains("cannot list sessions"), "{refused}");
     assert!(refused.contains("try again"), "{refused}");
     world.harness.fail(false);
@@ -570,6 +580,39 @@ async fn a_start_shows_who_is_there_before_git_answers() {
     world.let_git_go();
     let shown = until(&mut updates, |agent| agent.finished).await;
     assert_eq!(one(&shown).branch.as_deref(), Some("feat/invoices"));
+}
+
+/// The rules merge by themselves, with nobody to see that the work goes on.
+#[tokio::test]
+async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
+    const OTHER: &str = "33333333-2222-4333-8444-555555555555";
+    let rules = "return { auto_merge_repos = { '{REPO}' }, \
+                 auto_merge = function() return true, 'any' end }";
+    let world = start_ruled(LONG, LONG, false, Some(rules));
+    let both = |mine, other| {
+        let sessions = vec![world.session(ID, mine), world.session(OTHER, other)];
+        world.harness.set(sessions);
+    };
+    let (_client, mut updates) = world.interface().await;
+    both(AgentState::Working, AgentState::Working);
+    let joined = async { while read(updates.recv().await.unwrap()).agents.len() < 2 {} };
+    let joined = tokio::time::timeout(Duration::from_secs(60), joined).await;
+    joined.expect("the other one shows");
+    world.says("Stop", AFTER + 100, "Done.");
+    both(AgentState::Idle, AgentState::Working);
+    until(&mut updates, |agent| agent.finished).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(!world.has_landed(), "the other one still works there");
+
+    // A merge that failed is not tried again: none was.
+    both(AgentState::Idle, AgentState::Idle);
+    for _ in 0..TRIES {
+        if world.has_landed() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("never merged once both rest");
 }
 
 /// `/clear`: the same program, in another session, while git is read.
@@ -653,7 +696,7 @@ async fn the_worktrees_say_where_git_did_not_answer() {
     assert_eq!(answered.rows.len(), 2);
     world.hold_git();
     let silent = list().await.unwrap();
-    assert_eq!(silent.silent, [world.repo.clone()]);
+    assert_eq!(silent.silent, std::slice::from_ref(&world.repo));
     world.let_git_go();
 }
 
@@ -666,6 +709,7 @@ async fn a_repository_git_never_answered_for_is_not_left_out_of_the_list() {
     let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
     assert!(one(&first).branch.is_none());
     let list = client.call::<WorktreesList>(ListWorktrees::default());
-    assert_eq!(list.await.unwrap().silent, [world.repo.clone()]);
+    let silent = list.await.unwrap().silent;
+    assert_eq!(silent, std::slice::from_ref(&world.repo));
     world.let_git_go();
 }
