@@ -1,0 +1,74 @@
+# Proofs of the texts of this folder
+
+Read on `mission/volee-0-30-0` at commit `c3d7ce4c1` (28 December 2026), which
+contains 0.27.0, 0.28.0 and 0.29.0. Several of its commits say "wip, not compiled":
+**read again on the day 0.30.0 is tagged.** Nothing was run: this is the code, the
+recorded screens (`*.snap`) and the documentation of that branch. Paths are short:
+`daemon/acts.rs` is `crates/volee-daemon/src/acts.rs`, `tui/` is
+`crates/volee-tui/src/`, `guide/` is `docs/src/guide/`.
+
+## Decided, but not in that commit: not written, or written so that it holds both ways
+
+| What | State at `c3d7ce4c1` | What the texts do |
+| --- | --- | --- |
+| The tree of cards on a trunk in the middle, colours of agents on the cards (ADR 0071, points 8 to 14) | Not there: the recorded screens show the tree of rows, or cards under their lead (`tui/snapshots/volee_tui__shell_tests__tree_200x56.snap`). It is written in the branch of a worker, not delivered (its base is there and unused: `tui/lib.rs:74`, "the cards of the new Tree [...] will read it") | Say "one screen", "the top line", never the shape of the tree |
+| What a command writes, live, with `R`, and `+` as a tree of what runs (ADR 0074) | No code found: only the decision | Not mentioned. To add to the home page once it is there |
+| `s` sorts the list, a click folds a row (ADR 0071, point 16) | Same worker's branch | Not mentioned |
+| Selecting text from the keyboard (ADR 0073) | Written and not used yet (`tui/lib.rs:77`, "VISUAL will use it") | Not mentioned |
+
+**For the demo and its pictures:** do not draw the tree from the recorded screens of that
+commit. Wait for the delivery of the new tree, or draw it from ADR 0071.
+
+## The home page
+
+| Section | Claim | Proof |
+| --- | --- | --- |
+| Title | All Claude Code agents, answers from there, finished work stays until read and merged or tidied | `claude agents --json`: guide/concepts.md "Agent"; guide/decisions.md "Finished work" |
+| | Not in the list: a `claude -p` run | guide/concepts.md "Agent" |
+| | Free and open | `LICENSE-MIT`, `LICENSE-APACHE` |
+| The problem | By name and since when; what was left open; for whom | `tui/draw/bars.rs:111`; `tui/snapshots/volee_tui__shell_tests__tree_120x40.snap`; guide/decisions.md "Finished work" |
+| How it works, 1 | Asks before it writes | `tui/setup/snapshots/volee_tui__setup__tests__start_choices_100x30.snap` ("nothing has been written") |
+| | Its own lines, the others untouched | `setup/agents/claude.rs:17` (16 events), `:399` (removal) |
+| How it works, 2 | `M`, then a digit, then `↵` | ADR 0071, points 5 to 7; `tui/messages/request.rs:711` "nothing leaves without ↵"; `tui/gestures.rs:39` |
+| | Five seconds, `u` | `tui/messages/outbox.rs:23`. **Exception**: a request that would end within that time is answered at once, and the screen says so (`:26`; guide/decisions.md) |
+| How it works, 3 | Finished is "committed and stopped"; summary, files, risk, left open | `daemon/agents_view.rs:1157`; `tui/act/snapshots/volee_tui__act__tests__work_100x30.snap` |
+| | The risk is judged by rules: paths, migrations, size, tests | `rules/defaults.rs:31` |
+| | `d`, `f`, `m` then `y` | guide/decisions.md, table of keys; `tui/act/snapshots/volee_tui__act__tests__merge_100x30.snap` |
+| One mission | `space a w`, one agent; `space a m`, a coordinator | `tui/leader.rs`, `AGENTS`; `tui/snapshots/volee_tui__screen_tests__launch_100x30.snap` ("WILL RUN") |
+| | A separate copy (a git worktree) | `tui/launch/mod.rs:936` (`claude -w`) |
+| | `mission/<name>`, one per repository, the first agent right on it | `daemon/trees.rs:463`; ADR 0050; guide/concepts.md "One branch for a mission" |
+| | Forward only, the second to deliver settles the conflict | `git/mission.rs:181`, `:221` (`--ff-only`); `daemon/trees.rs:1056` |
+| | Read once everybody rests and all is delivered | ADR 0050; guide/concepts.md |
+| A question, an opinion | Red `◉`, yellow `◐`, opinions after what is stopped | `tui/draw.rs:558`; `tui/messages/request.rs:63`; ADR 0072, points 3 and 4 |
+| | Sound for a question on, for an opinion off, **for a permission off** | `config/settings.rs`, `ROWS`: `sound.question` ON, `sound.permission` OFF, `sound.opinion` OFF |
+| | Silence is never a yes | `daemon/decisions.rs:13`, `:24`. Held one hour (permission) and one day (question): `config/lib.rs:622`, `:624` |
+| | One text, and something to look at if there is any | ADR 0072, point 2; `cli/main.rs`, `Feedback` |
+| | The answer goes as a message, and says it is not a permission | `daemon/questions/feedback.rs:480`; `proto/questions.rs:106` |
+| Before anything is merged | Refused if the branch moved | `daemon/acts.rs:791` |
+| | Automatic merge off, by repository, never high | `rules/settings.rs:155`, `:160`; `rules/engine.rs:320` |
+| | Removal never forced; uncommitted work; an agent in it | `git/cli.rs:868`, `:654`; `daemon/acts.rs:1865` |
+| | Ignored files: kept, unless agreed to, or a build makes them again. **The folder is now judged by the file beside it, no longer by its name alone** | `git/builds.rs:28`, `:61`; `git/sensitive.rs:31`; `daemon/acts.rs:1839`. A file kept by hand in such a folder still goes: `git/sensitive.rs`, first lines |
+| | No `git push` | No call in `crates/` but in tests. A merge through `gh` does change GitHub |
+| | A lead merges only what is under it, told to do so when asked | `daemon/acts.rs:762`, `:772`; `tui/launch/lead.rs:163`. Refused when the base is a guess, the last tests failed, or checks fail or run: `daemon/actions/mod.rs:643`, `daemon/actions/merge.rs:175` |
+| Set it your way | The lines of the window | `config/settings.rs`, `ROWS`; `tui/settings/snapshots/volee_tui__settings__tests__settings_held_120x40.snap` |
+| | `tab`: model, effort, permission mode of the selected agent | `tui/settings/agent/snapshots/volee_tui__settings__agent__tests__agent_120x40.snap`. It stops the agent and starts it again |
+| | `config.lua` wins, volee writes it only when there is none | ADR 0066; `cli/cmd/setup_host.rs:70` |
+| | The four keys of the extract | guide/configuration.md; `config/lib.rs:1198` (`quiet_hours`); `config/example.lua`. The extract was not run. A change of `repos` needs `volee daemon stop`; the three others hold within two seconds |
+| What it works with | Claude Code 2.1.330 | `harness/claude.rs:38` |
+| | Other AIs: a question, an opinion, reading answers; "not supported yet" for the rest | `mcp/server.rs:105`, `:133`, `:170`; `setup/ais.rs:297`; reference/mcp.md. **No other AI was tried for this page** |
+| | What volee starts opens in volee | `tui/live/io.rs:104`; guide/multiplexers.md "Without a multiplexer" |
+| | A session opened by hand has no screen in volee; `←` at its empty prompt | `tui/see.rs:237` |
+| | Rex, tmux, tuios, herdr; Zellij | `mux/lib.rs:217`; `tui/see.rs:264`. Tried by the project with the versions named in guide/multiplexers.md |
+| When you step away | Five minutes, any key, `b`, never | `tui/idle.rs:33`, `:41`; `tui/app.rs:2086`; guide/birds.md. A mouse only pushed aside brings nothing back, and `n` opens a request over the birds |
+| Install | Systems, glibc | `dist-workspace.toml`, `targets`; guide/installation.md |
+| | git 2.40: documentation only, no check in the code | guide/installation.md |
+| | The demo starts nothing | `cli/cmd/tui.rs:25`; `tui/demo/mod.rs:1` |
+| Questions | The start of a task, 1,500 characters, small model, on by default | `daemon/describe.rs:62`, `:478`; `config/lib.rs:310` |
+| | Reviews: off at the guided start unless ticked, **on by default** | `tui/setup/mod.rs:502`; `config/settings.rs`, `ROWS`, `review.auto` ON; `config/lib.rs:277` |
+| | Reports, messages, actions start a resting agent again | `daemon/reports.rs:9`; `daemon/actions/fix.rs:235`; `config/lib.rs:359` |
+| | Closing volee | `cli/connect.rs:91`, `:109`; `daemon/decisions.rs:24`; `cli/cmd/hook.rs:10` |
+| | Removing | guide/installation.md "Uninstall"; [facts.md](../facts.md), section 7, for what the installer leaves |
+| | Nobody answers a permission for the person | `daemon/delegation.rs:539` |
+| | A lead may answer questions, off | `config/lib.rs:415`; `config/settings.rs`, `ROWS`, `lead.answers` OFF |
+| | "Not a program made to pass for you" | ADR 0066, consequences; ADR 0059 |
+| From the documentation | The two answers and their words | `tui/messages/items.rs:734`; `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |

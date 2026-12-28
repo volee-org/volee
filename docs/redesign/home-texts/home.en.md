@@ -1,0 +1,201 @@
+<!-- The home page, in the order it is read. Written for 0.30.0; every claim is in
+     proofs.md, under the same title. The words in `code` are those of the screen. -->
+
+# See which of your coding agents needs you
+
+volee puts all your Claude Code agents on one screen, in your terminal. It names the
+one that waits for you, lets you answer from there, and keeps finished work until you
+have read it.
+
+*Free and open source. macOS and Linux.*
+
+Buttons: **Play the demo** · **Install**
+
+## The problem
+
+One agent is easy to follow. With four, in three projects, you go from terminal to
+terminal. One stopped ten minutes ago to ask you something. Another has finished, and
+you do not know what it changed. The last two may be editing the same file.
+
+The agents write fast. What runs short is your attention. volee answers three questions
+at any time:
+
+- **Who is waiting for me?** By name, and since when.
+- **What is finished?** With what changed, and what was left open.
+- **Who is working on what?** And for whom.
+
+## How it works
+
+### 1. Connect once
+
+The first time, volee looks at your machine and asks before it writes anything. With
+your yes, it adds its own lines to Claude Code's settings. You go on starting `claude`
+as you always do: your sessions show up in volee.
+
+### 2. Answer from one place
+
+The top line names who is waiting. `M` shows the whole request: the command an agent
+wants to run, or its question. A number chooses, `↵` sends. For five seconds, `u` takes
+your answer back.
+
+### 3. Read, then merge
+
+When an agent has committed its work and stops, volee shows its summary, the files it
+changed, how risky the change looks, and what is left to do. `d` opens the changes, `f`
+asks for a fix, `m` then `y` merges.
+
+## One mission, one branch
+
+A mission is one thing you want done. Press `space`, `a`, `w` and say what: volee shows
+the command it will run, then starts one agent on a separate copy of your project. For
+something larger, `space`, `a`, `m` starts a coordinator, which splits the work between
+several agents, in one project or more.
+
+However many they are, a mission has **one branch per repository**. The first agent works
+right on it, and the others deliver to it. When two changes meet, the second agent to
+deliver settles the conflict, not you. Once everyone is done, you read one change per
+repository, and you merge it once.
+
+## A question, or just your opinion
+
+**A stopped agent** cannot go on without you. It is red, marked `◉`, and comes before
+everything else. A question also plays a sound. Your silence is never taken for a yes: if you do not
+answer, Claude Code goes on asking in its own terminal.
+
+**An agent that would like your opinion** goes on working. It can show you a page, a
+picture or a file, and asks what you think. It is yellow, marked `◐`, comes after those that are
+stopped, and makes no sound unless you want one. Your answer reaches it as a message. An
+opinion is never a permission to publish or to delete.
+
+## Before anything is merged or deleted
+
+- **You merge what you read.** If the branch has moved since, volee refuses.
+- **No automatic merge** unless you turn it on, project by project, and never for a change
+  your rules call high risk.
+- **No forced removal.** An agent's copy of the project stays while it holds uncommitted
+  work, or while an agent is in it. Files that git ignores keep it too, unless you accept to
+  lose them or a build makes them again.
+- **No `git push`** from volee itself.
+
+**The limits.** volee is not a sandbox: an agent can do whatever Claude Code lets it do. In
+its `auto` mode, Claude Code grants permissions by itself, and volee never sees them. And a
+"lead", a session you put in charge of others, can merge their work: it is told to do so
+only when you ask. [Is it safe?](security.md) says all of it.
+
+## Set it your way
+
+`,` opens the settings. You choose what calls you: which sounds, a notification, a
+reminder, quiet hours. What decides in your place, or uses your quota: the automatic
+review, and whether a lead may answer questions for you. How it looks: the theme, the
+animations. A change holds at once. `tab` goes to the selected agent: its model, its
+effort, its permission mode.
+
+Prefer a file? `config.lua` always wins, and volee never edits it once it is there:
+
+```lua
+-- ~/.config/volee/config.lua
+return {
+  repos = {
+    api = { path = "~/code/api", base = "develop", merge = "squash" },
+  },
+  review = { auto = false },                 -- no AI review unless you ask
+  sound  = { quiet_hours = "22:00-08:00" },
+  lead   = { answers = false },              -- questions wait for you
+}
+```
+
+## What it works with
+
+| Agent | What works |
+| --- | --- |
+| **Claude Code** 2.1.330 or later | Everything on this page |
+| **Codex CLI, Gemini CLI** and others that accept an MCP server | They can ask you a question or your opinion, and read your answer. volee does not list them, start them or see their work |
+
+| Terminal | What works |
+| --- | --- |
+| **Any terminal** | Everything on this page. An agent started from volee opens inside volee. For one you started yourself in another window, you see its state and you answer it; to read its screen, move it to Claude Code's background with `←` |
+| **Rex, tmux, tuios, herdr** | You also read and write to the agents that run in their panes, and `p` takes you there |
+| **Zellij** | Like any terminal: volee cannot take you to a pane yet |
+
+## When you step away
+
+After five minutes without a key, your agents become small birds in a great oak: the one
+at work weaves its nest, the one that waits for you turns red and calls. It is only there
+for the pleasure of it: any key brings your screen back, `b` opens it when you like, and
+you can turn it off.
+
+## Install
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
+```
+
+- **macOS**, Apple Silicon or Intel.
+- **Linux**, x86_64 or ARM64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12).
+- **Claude Code** 2.1.330 or later, and **git** 2.40 or later.
+- Optional: `gh`, to merge through GitHub.
+
+No Windows version. To look before you connect anything, `volee demo` opens the real
+interface on invented agents: it starts none, and costs nothing. Then `volee` starts for
+good.
+
+## Questions
+
+### Does it send my code somewhere?
+
+volee has no server and no account. But it runs Claude Code, with your own Claude
+account. The start of each agent's task goes to Anthropic, to write the line that says what
+the agent is for. A finished change goes there too when you ask for an AI review, or each
+time if you turned automatic review on. Both can be switched off.
+
+### Does it use my tokens?
+
+Watching your agents: no. These use your Claude quota: that line about each agent (a short
+call to a small model), AI reviews, and the help of an AI at the first start if you accept
+it. And whatever reaches a resting agent starts it again: a message, a report from an agent
+under it, the next step of a mission. The first start leaves automatic review off unless you
+tick it. If you skip that step, it is on.
+
+### Do I need tmux, or another multiplexer?
+
+No. volee works in a plain terminal. If you already use Rex, tmux, tuios or herdr, it
+finds your agents in their panes.
+
+### What happens if I close volee?
+
+Your agents go on. `q` closes the screen, and a small program stays in the background to
+keep track. If that program stops too, Claude Code asks its questions in its own terminal,
+as if volee did not exist.
+
+### Can I remove everything?
+
+Yes. `volee agents remove` takes its lines out of Claude Code's settings and leaves yours.
+Then you delete the program and two folders. Your projects, your branches and the copies
+agents worked in stay. [The commands](security.md#remove-everything).
+
+### Does it work with an AI other than Claude Code?
+
+Only a little. Another AI can ask you a question or your opinion through volee. It is not
+listed, started or followed.
+
+### Do I have to change how I work?
+
+No. Run `claude` in your projects as before, and volee shows those sessions. Missions and
+leads are there for the day you want them.
+
+### Can an agent answer in my place?
+
+Never for a permission. For questions, only a lead, only for the agents under it, and only
+if you turned that on: it is off at first. volee checks which program is calling. That stops
+an agent that oversteps, not a program made to pass for you.
+
+## From the documentation
+
+> **Your first answer**
+>
+> `M` opens Messages on the request. You read the command whole, as it is.
+>
+> `1` chooses *Allow, this time only*, `2` chooses *Deny*. Nothing leaves until you press
+> `↵`. Then you have five seconds: `u` takes your answer back.
+
+From [First steps](first-steps.md): from the install to your first merge.
