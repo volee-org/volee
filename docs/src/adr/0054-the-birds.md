@@ -222,6 +222,22 @@ The most expensive moment is a mission that starts and has the whole tree drawn 
 during 9 seconds, at 190x50 in octants. With everybody at rest the open screen takes 0.1 to 0.5 %; once
 it is closed, not a byte is written. The first picture comes 13 to 180 ms after `b`, by the size of the window.
 
+Then against 0.28.0, on 2026-12-28, in half blocks at 280x84 with 24 agents: a lead and 23 workers in seven
+named missions, each with a tool call every 1.5 to 3.5 s. One run of each, in slices of 10 s:
+
+| At work | Frames in a second | One frame | Of a core |
+| --- | --- | --- | --- |
+| 0.28.0, 0 to 40 s | 7.0 | 7.7 kB | 1.9 % |
+| 0.29.0, 0 to 40 s | 7.4 | 13.3 kB | 2.6 % |
+| 0.29.0, 160 to 200 s | 7.1 | 11.9 kB | 2.0 % |
+
+The first ten seconds are the dearest, 3.7 %. 0.28.0 was not measured past 40 s, so nothing is said of the two after
+three minutes. A frame writes more because the birds are larger. Before that run 0.29.0 took 3.9 %: a third of it
+went to the places of the names, searched at each frame without need.
+
+With the 23 works finished and not read, the screen does not calm down: five frames a second after 70 s, in both.
+That took 0.7 to 1.5 % of a core in 0.28.0 and 1.3 to 2.4 % in 0.29.0, measured before the names were corrected.
+
 Then the drawing alone, with 30 agents, the median:
 
 | Terminal | Octants | Half blocks |
