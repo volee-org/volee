@@ -19,7 +19,8 @@ export function pages(folder = content) {
 }
 
 /**
- * One page: `spans` are the pieces of inline code, `blocks` the fenced ones.
+ * One page: `spans` are the pieces of inline code, `blocks` the fenced ones,
+ * `titles` its headings, `prose` its lines without the front matter and the code.
  * Each has the `section` it is in: the headings above it, the nearest last.
  */
 export function page(path, name = relative(content, path)) {
@@ -28,6 +29,8 @@ export function page(path, name = relative(content, path)) {
   const blocks = [];
   const rows = [];
   const headings = [];
+  const titles = [];
+  const prose = [];
   let block = null;
   let front = lines[0] === "---";
   let header = null;
@@ -55,13 +58,15 @@ export function page(path, name = relative(content, path)) {
     }
     if (fence) {
       spansOf();
-      block = { fence: fence[1], language: fence[2], section: [...headings], lines: [] };
+      block = { fence: fence[1], language: fence[2], section: [...headings], lines: [], at };
       blocks.push(block);
       return;
     }
+    prose.push({ at, text: line });
     const heading = line.match(/^(#{1,6})\s+(.*?)\s*(?:\{#.*\})?$/);
     if (heading) {
       spansOf();
+      titles.push({ at, level: heading[1].length, text: heading[2] });
       headings.length = Math.max(0, heading[1].length - 2);
       headings.push(heading[2].replaceAll("`", ""));
     }
@@ -77,7 +82,7 @@ export function page(path, name = relative(content, path)) {
     } else header = null;
   });
   spansOf();
-  return { path, name: name.replaceAll("\\", "/"), lines, spans, blocks, rows };
+  return { path, name: name.replaceAll("\\", "/"), lines, spans, blocks, rows, titles, prose };
 }
 
 /** Prints what is wrong, and says how the check ends. */

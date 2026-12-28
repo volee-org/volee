@@ -61,6 +61,21 @@ jobs:
         if: success() || failure()
         working-directory: docs
 
+  twins:
+    name: English and French
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # It needs no package.
+      - run: node scripts/check-twins.mjs
+        working-directory: docs
+
   names:
     name: Names of volee
     runs-on: ubuntu-latest
@@ -136,7 +151,7 @@ jobs:
   site-ok:
     name: Site OK
     if: always()
-    needs: [build, names, browsers]
+    needs: [build, twins, names, browsers]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if a check did not succeed
