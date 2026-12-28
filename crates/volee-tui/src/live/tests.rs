@@ -2322,10 +2322,9 @@ fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
         app.diff_asked(compared.clone(), crate::act::diff::Installed::default());
         assert!(app.popup.is_some());
         let line = last(&mut app);
-        assert!(
-            line.contains("q closes it · keys go to the diff"),
-            "{size:?}: {line}"
-        );
+        let covered = size.0 < 100;
+        assert_eq!(line.contains("q closes it"), covered, "{size:?}: {line}");
+        assert!(line.contains("every key goes to"), "{size:?}: {line}");
         for other in ["FOR YOU", "NORMAL", "writes to", "back", "opens"] {
             assert!(!line.contains(other), "{size:?}: {other}: {line}");
         }

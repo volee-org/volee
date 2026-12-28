@@ -569,9 +569,9 @@ fn mode_words(
     }
 }
 
-/// A popup has every key and every click: the bottom line gives its own only.
+/// A popup has every key and every click: the bottom line says so, and nothing else.
 fn popup_line(app: &App, buffer: &mut Buffer, y: u16) -> bool {
-    let Some((popup, (words, style))) = app.popup.as_ref().zip(crate::popup::foot(app)) else {
+    let Some((popup, (words, style))) = app.popup.as_ref().zip(crate::popup::sentence(app)) else {
         return false;
     };
     let mode = format!(" {} ", popup.mode());
@@ -586,7 +586,7 @@ fn popup_line(app: &App, buffer: &mut Buffer, y: u16) -> bool {
 /// The last line of the screen: the mode, where the person is, and the badge of what
 /// waits elsewhere. Without a window around the conversation it gives the keys
 /// instead. On a narrow screen the badge and the keys stay, the words go. Under a
-/// popup, what closes the popup.
+/// popup, that every key is the popup's.
 fn bottom(app: &mut App, buffer: &mut Buffer) {
     let Some(view) = &app.live else {
         return;

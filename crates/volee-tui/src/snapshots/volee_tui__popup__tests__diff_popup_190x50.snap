@@ -48,7 +48,7 @@ expression: "screen(&mut app, width, height)"
 │ role   ║                                                                                                                                                                         ║         ┃
 │ model  ║                                                                                                                                                                         ║         ┃
 │ ctx    ║                                                                                                                                                                         ║         ┃
-│ where  ╚═ q closes it · keys go to the diff ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝         ┃
+│ where  ╚═ q closes it ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝         ┃
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
- DIFF   q closes it · keys go to the diff
+ DIFF   in the diff: every key goes to it

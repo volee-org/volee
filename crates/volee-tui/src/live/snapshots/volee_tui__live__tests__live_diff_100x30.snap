@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
-│ ╚══╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝═╝  ┃
+│ ╚══╚═ q closes it ══════════════════════════════════════════════════════════════════════════╝═╝  ┃
 ╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
-  DIFF   q closes it · keys go to the diff
+  DIFF   in the diff: every key goes to it
