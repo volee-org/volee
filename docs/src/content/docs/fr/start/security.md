@@ -197,4 +197,5 @@ rm -f "${fpath[1]}/_volee"   # dans zsh seulement
 **Ce qui reste, parce que c'est à vous :** vos projets, les copies où des agents ont
 travaillé et leurs branches, les sessions de vos agents, et les agents encore ouverts.
 
-*Pour vérifier, avant les `rm` : `volee agents status` dit `claude: found, missing`.*
+**Pour vérifier, avant les `rm` :** `volee agents status` dit `claude: found, missing`.
+*Found* : Claude Code est là. *Missing* : les lignes de volee ne sont plus dans ses réglages.
