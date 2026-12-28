@@ -373,3 +373,169 @@ fn the_list_at_the_four_sizes() {
         insta::assert_snapshot!(format!("list_{width}x{height}"), lines.join("\n"));
     }
 }
+
+fn wheel(app: &mut App, down: bool) {
+    use ratatui::crossterm::event::{MouseEvent, MouseEventKind};
+    app.mouse(MouseEvent {
+        kind: if down {
+            MouseEventKind::ScrollDown
+        } else {
+            MouseEventKind::ScrollUp
+        },
+        column: app.width / 2,
+        row: 8,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+fn draws(app: &mut App, (width, height): (u16, u16)) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    crate::draw::draw(app, &mut buffer);
+    whole(&buffer)
+}
+
+/// Whether the list has the row of `id`: the rail may show it too.
+fn listed(app: &App, id: &str) -> bool {
+    let lines = rows::lines(app);
+    let on = |line: &Line| matches!(&line.shows, Shows::Row(item) if item.id == id);
+    let at = lines.iter().position(on).unwrap();
+    (app.roll.top..app.roll.top + app.roll.room).contains(&at)
+}
+
+/// It scrolls and nothing else (ADR 0071, point 11).
+#[test]
+fn the_wheel_does_nothing_while_the_whole_list_is_on_the_screen() {
+    for size in [(280, 84), (200, 56)] {
+        for zone in [Zone::View, Zone::Rail] {
+            let mut app = on("lead-shop", big());
+            app.zone = zone;
+            let before = draws(&mut app, size);
+            for down in [true, true, false] {
+                wheel(&mut app, down);
+                assert_eq!(draws(&mut app, size), before, "{size:?}");
+            }
+            assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+        }
+    }
+}
+
+#[test]
+fn the_wheel_scrolls_the_list_and_a_key_shows_the_selected_agent_again() {
+    let size = (120, 20);
+    let mut app = on("lead-shop", big());
+    draws(&mut app, size);
+    assert!(listed(&app, "lead-shop"));
+    // Beyond the end it goes no further, and comes back at once.
+    for _ in 0..200 {
+        wheel(&mut app, true);
+    }
+    let end = draws(&mut app, size);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+    assert!(!listed(&app, "lead-shop") && listed(&app, "try-ratatui"));
+    wheel(&mut app, false);
+    assert_ne!(draws(&mut app, size), end);
+    wheel(&mut app, true);
+    assert_eq!(draws(&mut app, size), end);
+    // What the agents do does not bring it back.
+    let mut later = big();
+    later.agents[2].since = Some(NOW);
+    app.by_itself(|app| app.take(later));
+    draws(&mut app, size);
+    assert!(!listed(&app, "lead-shop"));
+    // What opens over the list and closes gives back the same screen.
+    let there = draws(&mut app, size);
+    for opens in ['M', 'J', 'W', '?', ' '] {
+        app.key(KeyEvent::new(KeyCode::Char(opens), KeyModifiers::NONE));
+        assert!(!app.bare(), "{opens}");
+        draws(&mut app, size);
+        app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(app.bare(), "{opens}");
+        assert_eq!(draws(&mut app, size), there, "{opens}");
+        assert_eq!(app.selected.as_deref(), Some("lead-shop"), "{opens}");
+    }
+    app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    draws(&mut app, size);
+    let selected = app.selected.clone().unwrap();
+    assert_ne!(selected, "lead-shop");
+    assert!(listed(&app, &selected), "{selected}");
+}
+
+/// The rows do not run away from the mouse.
+#[test]
+fn a_click_on_a_row_moves_nothing() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let size = (120, 20);
+    let mut app = on("lead-shop", big());
+    draws(&mut app, size);
+    wheel(&mut app, true);
+    wheel(&mut app, true);
+    draws(&mut app, size);
+    let top = app.roll.top;
+    assert!(top > 0);
+    let (at, id) = app.hits.last().cloned().unwrap();
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: at.x + at.width / 2,
+        row: at.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    draws(&mut app, size);
+    assert_eq!(app.selected.as_ref(), Some(&id));
+    assert_eq!(app.roll.top, top);
+}
+
+/// ADR 0067: the row says it as the card does.
+#[test]
+fn what_volee_waits_for_about_the_settings_of_an_agent_is_said_on_its_row() {
+    use volee_proto::tune::{CARD_PREFIX, Change, Progress, Wanted};
+    let mut machine = snapshot();
+    let mut card = machine.decisions[0].clone();
+    card.id = format!("{CARD_PREFIX}1");
+    card.session_id = "docs-api".to_owned();
+    card.summary = "Change its model to opus?".to_owned();
+    machine.decisions.push(card);
+    for agent in &mut machine.agents {
+        if agent.session_id == "web-checkout" {
+            agent.state = Some(AgentState::Stopped);
+            agent.change = Some(Change {
+                wanted: Wanted::default(),
+                by: None,
+                asked_at: NOW,
+                since: NOW,
+                progress: Progress::Stopped,
+                doubt: Some("nobody lists it".to_owned()),
+                gone: false,
+            });
+        }
+    }
+    let mut app = on("lead-shop", machine);
+    let buffer = drawn(&mut app, 200, 56);
+    let row = line(&buffer, row_of(&app, "docs-api"));
+    assert!(row.contains("Change its model to opus?"), "{row}");
+    let row = line(&buffer, row_of(&app, "web-checkout"));
+    assert!(row.contains("◉ waits for you"), "{row}");
+    assert!(row.contains("Stopped for a change of its settings"), "{row}");
+}
+
+/// ADR 0068: the name the person gave to a mission, wherever a row says it.
+#[test]
+fn a_mission_has_the_name_the_person_gave_it() {
+    let mut machine = snapshot();
+    machine.missions = vec![volee_proto::ui::MissionCard {
+        name: "checkout".to_owned(),
+        shown: Some("One cart".to_owned()),
+        ..volee_proto::ui::MissionCard::default()
+    }];
+    for agent in &mut machine.agents {
+        if agent.session_id == "try-ratatui" {
+            agent.left_by = Some("checkout".to_owned());
+        }
+    }
+    let mut app = on("try-ratatui", machine);
+    let buffer = drawn(&mut app, 200, 56);
+    let row = line(&buffer, row_of(&app, "checkout"));
+    assert!(row.contains("◆ One cart"), "{row}");
+    let shown = whole(&buffer);
+    assert!(shown.contains("left by the mission One cart"), "{shown}");
+    assert!(!shown.contains("mission checkout"), "{shown}");
+}

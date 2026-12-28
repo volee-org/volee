@@ -421,6 +421,15 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
     walk.items
 }
 
+/// Which lines of the list are on screen.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Roll {
+    /// The first one.
+    pub(crate) top: usize,
+    /// How many there is room for, as last drawn.
+    pub(crate) room: usize,
+}
+
 /// What a line of the list shows.
 #[derive(Clone, Debug)]
 pub(crate) enum Shows<'a> {
@@ -511,6 +520,38 @@ fn guides(depths: &[usize]) -> Vec<String> {
 }
 
 impl App {
+    /// The first line on screen in a list with room for `room` of `lines`: the
+    /// last one, moved only as much as the selected agent needs to be there. After
+    /// the wheel it needs nothing, until a key (ADR 0071).
+    pub(crate) fn first_line(&self, lines: &[Line], room: usize) -> usize {
+        let top = self.roll.top.min(lines.len().saturating_sub(room));
+        let turned = self.zoom.turned.as_ref();
+        let wanted = self.selected.as_ref().filter(|id| turned != Some(*id));
+        let on = |line: &Line| matches!(&line.shows, Shows::Row(item) if Some(&item.id) == wanted);
+        match lines.iter().position(on) {
+            Some(at) if at < top => at,
+            Some(at) => top.max((at + 1).saturating_sub(room)),
+            None => top,
+        }
+    }
+
+    /// The wheel in the list: it scrolls, and never moves the selection. Nothing
+    /// moves while all is on the screen.
+    pub(crate) fn turn_list(&mut self, down: bool) {
+        const LINES: usize = 3;
+        let lines = lines(self).len();
+        let top = if down {
+            self.roll.top + LINES
+        } else {
+            self.roll.top.saturating_sub(LINES)
+        };
+        let top = top.min(lines.saturating_sub(self.roll.room));
+        if top != self.roll.top {
+            self.roll.top = top;
+            self.zoom.turned.clone_from(&self.selected);
+        }
+    }
+
     /// `h` in the list: folds the row, or goes to what it is under.
     pub(crate) fn fold(&mut self) {
         let items = all(self);

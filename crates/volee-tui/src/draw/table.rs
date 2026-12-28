@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, UiAgent};
 
 use super::cards::coat::coat;
-use super::cards::face::{doing, plain, purpose, question};
+use super::cards::face::{counts, doing, plain, purpose, question};
 use super::cards::{Out, edges, subagent_mark};
 use super::panel::left_by;
 use super::{Frame, age, boxed, color, fit, glyph, percent, place_of, put, since};
@@ -17,7 +17,7 @@ use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::drawer::Press;
 use crate::kept::Sort;
-use crate::rows::{self, Item, Line, Shows};
+use crate::rows::{self, Item, Line, Roll, Shows};
 use crate::theme::{self, bold, fg};
 
 /// What a column says, after the name, the state and since when.
@@ -90,7 +90,7 @@ impl Column {
         let dim = fg(theme::DIM);
         let text = fg(theme::TEXT);
         match self {
-            Self::Does => does(app, item, agent),
+            Self::Does => does(app, item, agent, usize::from(width)),
             Self::Repository => (place_of(agent), text),
             Self::Changes => (app.changes_of(agent, width), text),
             Self::Branch => (app.branch_of(agent).unwrap_or_default().to_owned(), dim),
@@ -111,8 +111,9 @@ impl Column {
 }
 
 /// The first line its card would say (ADR 0071, point 13): what it wants from the
-/// person, then what it does; for a mission, what it is for.
-fn does(app: &App, item: &Item, agent: &UiAgent) -> (String, Style) {
+/// person, then what it does; for a lead and a mission, what it is for and how far
+/// those under it are.
+fn does(app: &App, item: &Item, agent: &UiAgent, width: usize) -> (String, Style) {
     if let Some(question) = question(app, agent) {
         return (plain(&question), fg(theme::TEXT));
     }
@@ -138,7 +139,16 @@ fn does(app: &App, item: &Item, agent: &UiAgent) -> (String, Style) {
     } else {
         now().or_else(goal)
     };
-    (plain(&words.unwrap_or_default()), fg(theme::DIM))
+    let mut words = plain(&words.unwrap_or_default());
+    if app.leads(agent) {
+        let counts = counts(app, agent, width);
+        if words.is_empty() {
+            words = counts;
+        } else if !counts.is_empty() && words.width() + 3 + counts.width() <= width {
+            words = format!("{words} · {counts}");
+        }
+    }
+    (words, fg(theme::DIM))
 }
 
 /// How the state is said, in all its words then in fewer. The sign is never
@@ -622,15 +632,6 @@ fn run(
     }
 }
 
-/// The first line on screen: the selection stays in the middle, and there is no
-/// blank under the last one.
-fn first(lines: &[Line], selected: Option<&String>, visible: usize) -> usize {
-    let on = |line: &Line| matches!(&line.shows, Shows::Row(item) if Some(&item.id) == selected);
-    let at = lines.iter().position(on).unwrap_or(0);
-    let most = lines.len().saturating_sub(visible);
-    at.saturating_sub(visible / 2).min(most)
-}
-
 /// The agents of the rows out of sight, on each side, those in a fold included.
 fn out(app: &App, lines: &[Line], from: usize, to: usize) -> Out {
     let mut out = Out::default();
@@ -704,12 +705,12 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let height = inside.height - if teaches { under } else { 0 };
     let visible = usize::from(height - 1);
     let mut clicks = Clicks::default();
-    let (drawn, sorts) = {
+    let (from, drawn, sorts) = {
         let app = &*app;
         let lines = rows::lines(app);
         let columns = Columns::of(app, &lines, inside.width - 1);
         titles(buffer, inside.x + 1, inside.y, &columns);
-        let from = first(&lines, app.selected.as_ref(), visible);
+        let from = app.first_line(&lines, visible);
         let shown = lines.iter().skip(from).take(visible);
         for (y, line) in (inside.y + 1..).zip(shown) {
             match &line.shows {
@@ -728,7 +729,11 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
         let (left, sorts) = order(app, buffer, area, out.low());
         edges(buffer, area, left, 0, out);
         bare_edges(buffer, area, left, (from > 0, to < lines.len()), out);
-        (to - from, sorts)
+        (from, to - from, sorts)
+    };
+    app.roll = Roll {
+        top: from,
+        room: visible,
     };
     app.hits.extend(clicks.rows);
     app.presses.extend(clicks.folds);
@@ -736,8 +741,8 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
     app.presses.extend(sorts.map(|area| (area, key)));
     if teaches {
         let width = inside.width.saturating_sub(2);
-        let from = inside.y + 2 + u16::try_from(drawn).unwrap_or(0);
-        for (y, line) in (from..inside.bottom()).zip(&taught) {
+        let under = inside.y + 2 + u16::try_from(drawn).unwrap_or(0);
+        for (y, line) in (under..inside.bottom()).zip(&taught) {
             put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
         }
     }
