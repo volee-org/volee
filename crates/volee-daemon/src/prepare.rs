@@ -1089,7 +1089,7 @@ pub(crate) async fn abandon(
         acted(true, format!("{name} is given up; {what}."))
     })
     .await?;
-    crate::missions::given_up(shared, record).await?;
+    crate::missions::given_up(shared, record, true).await?;
     Ok(said)
 }
 
