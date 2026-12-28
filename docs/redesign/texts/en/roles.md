@@ -84,6 +84,11 @@ goes on when you give it the next step, and remembers what it did.
 - *Nothing stops it*: starting another agent, which uses your quota. Nor does volee lock files: a
   command that you allow can write outside its copy.
 
+**One exception: the release of a version.** The worker that does it pushes, tags, publishes and
+installs. volee checks who starts the release: only you, or the lead above. Then the worker is told
+to ask for your yes before each of these steps, and volee does not check that it did. If you let the
+lead answer questions for you, its yes counts there too.
+
 **Whom it reports to.** The agent that started it. If that is you, volee shows you.
 
 **How to start one.** `space`, `a`, `w`. [Give work to an agent](give-work.md)

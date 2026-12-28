@@ -14,7 +14,7 @@ travail : « ajoute les remboursements au site et à l'API ».
 4. **Les nouvelles remontent.** volee prévient chaque agent quand un autre, sous lui, s'arrête.
 5. **Vous fusionnez**, après avoir lu.
 
-Une permission vient droit à vous. [Les rôles](roles.md) (en anglais)
+Une demande d'autorisation vient droit à vous. [Les rôles](roles.md) (en anglais)
 
 ## Les légendes
 

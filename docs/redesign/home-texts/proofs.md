@@ -270,7 +270,8 @@ with a lead".
 | | Reports go up by themselves, and wake | ADR 0030; `reports.wake` can turn the waking off |
 | Three kinds | volee recognizes who asks | `daemon/delegation.rs`, `Caller`; ADR 0059 |
 | Worker | Refused: merge, close, answer, its own settings | `daemon/delegation.rs`, `acting_lead`, `may_close`, `may_answer`; `daemon/tune.rs`, `may_change` |
-| | Told: no push, no merge towards the base, no branch deleted, small parts | `tui/launch/mod.rs`, `WORKER_MOVES`; `tui/launch/together.rs`. **One exception, not in the text**: the release of a version, on the person's yes |
+| | Told: no push, no merge towards the base, no branch deleted, small parts | `tui/launch/mod.rs`, `WORKER_MOVES`; `tui/launch/together.rs` |
+| | The exception, a release: who starts it is checked, the yes before each step is not | `daemon/missions/acts.rs:462`, `may_lead`; `daemon/missions/version.rs:350`, `RELEASE`, an instruction; `tui/launch/mod.rs`, `where_to_ask`, for the yes of a lead |
 | | Any agent can start another | [facts.md](../facts.md), section 6; ADR 0059 |
 | Coordinator | Refused: merge, close its own mission, answer, change a model | The same functions: each asks for a lead, or the person |
 | | Without Edit, Write and NotebookEdit; the terminal stays | `tui/launch/mod.rs`, `HANDS_OUT`, added for all but a worker. No other tool is taken away: **a terminal command can still write a file** |
