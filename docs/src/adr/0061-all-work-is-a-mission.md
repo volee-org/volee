@@ -211,7 +211,9 @@ unless `repos.<name>.versions = false`.
   `--now` gives it to the one that is free. If the first agent comes after all while nobody
   took the action, it has it, and a second letter says that nobody is to be launched. One
   whose program runs unlisted is said to run, not to be lost. An action whose agent was
-  closed on it is said and given again the same way.
+  closed on it is said and given again the same way. No letter says that something failed
+  when somebody stopped that agent, gave up its launch or is closing the mission: the list
+  of actions says that nobody has it.
 
   The agent is taken for not coming two minutes after it was to start, unless a program
   still runs with its id: one that asks something in its terminal may not be listed yet.

@@ -231,6 +231,10 @@ pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
     format!("action:{mission}:{}:{at}", action.id)
 }
 
+/// Why nobody has an action whose new agent was given up before it started: whoever did
+/// that knows it, and is told nothing.
+pub(crate) const GIVEN_UP: &str = "the launch of its new agent was given up";
+
 /// Why an action has no agent when it had one.
 const GONE: &str = "its agent is gone";
 
