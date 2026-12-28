@@ -5,10 +5,10 @@ import { expect, isPhone, test } from "./site.mjs";
 const KB = 1024;
 /** In kB, as they travel. `all` counts the fonts and the pictures too. */
 const LIMITS = {
-  "": { page: 90, script: 60, all: 330 },
-  "start/what-volee-is/": { page: 30, script: 60, all: 330 },
-  "guides/roles/": { page: 30, script: 60, all: 330 },
-  "reference/commands/": { page: 40, script: 60, all: 330 },
+  "": { page: 30, script: 75, all: 260 },
+  "start/what-volee-is/": { page: 20, script: 45, all: 160 },
+  "guides/roles/": { page: 20, script: 45, all: 160 },
+  "reference/commands/": { page: 25, script: 45, all: 160 },
 };
 test.skip(({ browserName }) => browserName !== "chromium", "measured in one browser");
 

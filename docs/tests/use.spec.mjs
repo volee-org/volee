@@ -1,6 +1,6 @@
 // What a reader does: search, the menu, the language, the theme, a command to
 // copy, the keyboard alone, an old address.
-import { PAGES, expect, isPhone, test } from "./site.mjs";
+import { PAGES, expect, isPhone, sideways, test } from "./site.mjs";
 
 const PAGE = "guides/roles/";
 const both = (path) => PAGES.includes(path) && PAGES.includes(`fr/${path}`);
@@ -198,10 +198,12 @@ test.describe("an address of the first site", () => {
 
 test.describe("an address that leads nowhere", () => {
   test.use({ expected: [[/404/], { option: true }] });
-  test("says so and leads back", async ({ page }) => {
-    const response = await page.goto("no/such/page/");
+  test("gets a page that leads back", async ({ page }) => {
+    const response = await page.goto("nowhere/");
     expect(response.status()).toBe(404);
-    await expect(page.locator("h1")).toBeVisible();
-    await expect(page.getByRole("link", { name: "volee" }).first()).toHaveAttribute("href", "/volee/");
+    await expect(page.locator("h1").first()).toBeVisible();
+    expect(await sideways(page)).toEqual([]);
+    await page.locator('a[href$="/volee/"]').filter({ visible: true }).first().click();
+    await page.waitForURL("**/volee/");
   });
 });
