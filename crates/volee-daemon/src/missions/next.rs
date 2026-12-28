@@ -641,6 +641,17 @@ pub(crate) fn there(mission: &LaunchRecord, action: &Action, agent: &str) -> Str
     )
 }
 
+/// What who is above reads when the agent `late` runs for an action that `has` has now.
+pub(crate) fn twice(mission: &LaunchRecord, action: &Action, late: &str, has: &str) -> String {
+    format!(
+        "From volee: {} of the mission \"{}\" may be done twice: \"{late}\", which was launched \
+         for it and believed lost, runs, and \"{has}\" has it now. volee stops neither. Look at \
+         what each one does, and keep one.",
+        cited(action),
+        name_of(mission)
+    )
+}
+
 /// What becomes of an action whose agent does not get it: who was named, why, and
 /// who gets it now, or how a new one does.
 pub(crate) fn renamed(

@@ -37,7 +37,7 @@ use volee_proto::act::{
 use volee_proto::methods::{Empty, Shutdown, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
-    CloseMissionParams, CloseParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
+    CloseMissionParams, FailedParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
     RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
@@ -3148,7 +3148,7 @@ async fn a_launch_taken_back_before_it_was_read_is_not_written() {
     };
     let id = late.id.clone();
     client
-        .call::<RecordsClose>(CloseParams { id })
+        .call::<RecordsClose>(FailedParams::of(id))
         .await
         .unwrap();
     assert!(client.call::<RecordsPut>(late.clone()).await.is_err());

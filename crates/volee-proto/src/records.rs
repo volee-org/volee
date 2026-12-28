@@ -247,13 +247,14 @@ impl Method for RecordsPut {
     type Output = Empty;
 }
 
-/// Forgets a launch: its session is on its own again.
+/// Forgets a launch: its session is on its own again. Sent by a client that could not
+/// start its agent: one that may still come keeps its launch (ADR 0061).
 #[derive(Debug, Clone, Copy)]
 pub struct RecordsClose;
 
 impl Method for RecordsClose {
     const NAME: &'static str = "records.close";
-    type Params = CloseParams;
+    type Params = FailedParams;
     type Output = Empty;
 }
 
@@ -291,7 +292,29 @@ pub struct CameParams {
     pub parent: Option<u32>,
 }
 
-/// Parameters of [`RecordsClose`] and of [`LaunchStarts`].
+/// Parameters of [`RecordsClose`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FailedParams {
+    /// The record's id.
+    pub id: String,
+    /// Whether its agent may come all the same: `false` when nothing was started, `true`
+    /// when its program was, and nothing says what became of it. `None` when the client
+    /// cannot tell, or is from before this: the running programs are looked at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub may_come: Option<bool>,
+}
+
+impl FailedParams {
+    /// The launch `id` failed, and the client cannot tell more.
+    pub fn of(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            may_come: None,
+        }
+    }
+}
+
+/// Parameters of [`LaunchStarts`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloseParams {
     /// The record's id.

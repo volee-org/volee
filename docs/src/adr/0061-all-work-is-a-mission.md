@@ -218,6 +218,15 @@ unless `repos.<name>.versions = false`.
   One whose preparation failed or was stopped waits for the person, who gives it up before
   the mission is closed.
 
+  A client that could not start an agent says so, and is not believed blindly: Claude Code may
+  have started the session without an answer. The launch is closed at once when the client says
+  that nothing was started. When it says that its program was, or when a program of that launch
+  runs, or that cannot be read, the launch stays open, keeps its action, and is judged after two
+  minutes as any other. A launch whose program runs is not given up either.
+
+  An agent that asks to start once its action is another's is refused. When it runs already,
+  nobody is stopped: who is above reads once that two agents may do one action, and chooses.
+
   No letter says that something failed when somebody stopped the agent of an action before it
   read it, or gave up its launch. The coordinator, or the lead above, reads that the action
   waits and why, unless they did it themselves; with nobody above, the person did it, and

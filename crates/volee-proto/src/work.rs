@@ -68,6 +68,10 @@ pub struct Action {
     /// had since then to go on. `None` until it is, a few seconds after the loss.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nobody_at: Option<i64>,
+    /// The launches whose agents run for it too, though it is another agent's, and that
+    /// were said to: volee stops none of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,
