@@ -69,6 +69,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use volee_core::delivery::Delivery;
 
+mod ask;
 pub mod builds;
 pub mod carry;
 mod cli;
@@ -87,6 +88,7 @@ mod replay;
 pub mod sensitive;
 mod taken;
 
+pub use ask::ask;
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
 pub use forge::{

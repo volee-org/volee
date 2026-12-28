@@ -1310,12 +1310,10 @@ pub(crate) fn inside_dir(path: &Path, dir: &Path) -> bool {
 }
 
 /// What `git` says in `repo`: its exit code and its output. `None` when it did
-/// not answer in time (a network mount that is gone), which proves nothing.
+/// not answer in time (a network mount that is gone), which proves nothing. Only for what
+/// reads: it ends with volee where the thread is on its [`volee_git::Leash`].
 pub(crate) fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
-    let mut command = std::process::Command::new("git");
-    command.arg("-C").arg(repo).args(args);
-    let said = volee_mux::exec::answer(command, "", volee_git::GitCli::DEFAULT_TIMEOUT).ok()?;
-    Some((said.code, said.out.trim().to_owned()))
+    volee_git::ask(repo, args).ok()
 }
 
 /// Whether `tip` is already part of `base`: an empty branch, a fast-forward

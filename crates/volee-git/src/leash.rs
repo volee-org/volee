@@ -41,8 +41,9 @@ impl Leash {
         *waited.unwrap_or_else(PoisonError::into_inner).0 == 0
     }
 
-    /// What this thread is held by.
-    pub(crate) fn held() -> Option<Arc<Self>> {
+    /// What this thread is held by, for the thread it starts.
+    #[must_use]
+    pub fn held() -> Option<Arc<Self>> {
         HELD.with_borrow(Clone::clone)
     }
 
