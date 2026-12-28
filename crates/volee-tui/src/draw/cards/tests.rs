@@ -10,7 +10,7 @@ use ratatui::style::Color;
 use volee_core::AgentState::{self, Idle, Working};
 use volee_core::state::InputRequest;
 use volee_proto::questions::FeedbackCard;
-use volee_proto::ui::Snapshot;
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 
 use super::coat::{coat, pale};
 use super::*;
@@ -259,13 +259,56 @@ fn a_mission_keeps_its_side_when_others_come_and_go() {
     }
 }
 
+/// A question of `session` that volee holds.
+fn asks(session: &str, question: &str) -> DecisionCard {
+    DecisionCard {
+        id: "d1".to_owned(),
+        kind: DecisionKind::Question,
+        session_id: session.to_owned(),
+        tool_name: "AskUserQuestion".to_owned(),
+        summary: question.to_owned(),
+        tool_input: serde_json::Value::Null,
+        suggestions: Vec::new(),
+        questions: serde_json::Value::Null,
+        created_at: minutes(1),
+        expires_at: 0,
+        asked_by: None,
+    }
+}
+
+#[test]
+fn a_question_without_its_words_leaves_the_line_to_what_the_agent_does() {
+    let mut machine = busy(1);
+    let id = "hand-00-0";
+    let hand = machine.agents.iter_mut().find(|a| a.session_id == id);
+    let hand = hand.unwrap();
+    hand.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    hand.waiting_for = Some("an answer to a question".to_owned());
+    let said = |machine: Snapshot| {
+        let mut app = on("lead", machine);
+        let buffer = draws(&mut app, (200, 56));
+        let at = card(&app, id).unwrap();
+        (at.y..at.bottom()).map(|y| row(&buffer, at, y)).collect::<String>()
+    };
+    let without = said(machine.clone());
+    assert!(without.contains("◉ question"), "{without}");
+    assert!(without.contains("Write the tests of the cart"), "{without}");
+    assert!(!without.contains("an answer to"), "{without}");
+    // Held by volee, its words are there, first.
+    machine.decisions = vec![asks(id, "Which currency do the refunds use?")];
+    let with = said(machine);
+    assert!(with.contains("Which currency do the refunds use?"), "{with}");
+    assert!(!with.contains("Write the tests of the cart"), "{with}");
+}
+
 #[test]
 fn a_card_says_the_most_useful_at_every_height() {
     let mut machine = busy(1);
     let hand = machine.agents.iter_mut().find(|a| a.place == Place::Worker);
     let hand = hand.unwrap();
     let id = hand.session_id.clone();
-    hand.waiting_for = Some("Which currency do the refunds use?".to_owned());
     hand.state = Some(AgentState::NeedsInput {
         request: InputRequest::Question,
     });
@@ -278,6 +321,7 @@ fn a_card_says_the_most_useful_at_every_height() {
             ..Drone::default()
         });
     }
+    machine.decisions = vec![asks(&id, "Which currency do the refunds use?")];
     let mut app = on("lead", machine);
     app.opinions = vec![FeedbackCard {
         id: 1,
@@ -321,6 +365,106 @@ fn a_card_says_the_most_useful_at_every_height() {
         for line in &lines[1..last] {
             let inside = line.trim_matches([' ', '│', '┃']);
             assert!(!inside.is_empty(), "{rows}: an empty line in {lines:?}");
+        }
+    }
+}
+
+/// The first row of a card of `width` by `height`, drawn alone.
+fn frame_of(app: &App, id: &str, width: i32, height: i32) -> String {
+    let (wide, high) = app.room();
+    let mut slot = app.trunk(wide, high).plan.slot(id).unwrap().clone();
+    (slot.x, slot.y, slot.width, slot.height) = (0, 0, width, height);
+    let area = Rect::new(0, 0, u16::try_from(width).unwrap(), 16);
+    let mut buffer = Buffer::empty(area);
+    let face = Face::of(app, &slot).unwrap();
+    face.draw(app, &window(area, 0), &mut buffer, &slot, None);
+    row(&buffer, area, 0)
+}
+
+/// A lead, a coordinator and a worker that wait, each running many things.
+fn waiting(wait: &AgentState) -> Snapshot {
+    let mut machine = busy(3);
+    for agent in &mut machine.agents {
+        agent.state = Some(wait.clone());
+        for n in 0..5 {
+            agent.drones.push(Drone {
+                id: n.to_string(),
+                kind: "bash".to_owned(),
+                task: Some(format!("cargo test part {n}")),
+                started_at: minutes(5),
+                ..Drone::default()
+            });
+        }
+    }
+    machine
+}
+
+/// The most important rule of the screen: who waits for the person says so in
+/// words. Its name is cut before that, and the counts go.
+#[test]
+fn who_waits_says_it_in_words_at_every_size() {
+    let needs = |request| AgentState::NeedsInput { request };
+    let waits = [
+        (needs(InputRequest::Permission { tool: None }), "◉ permission"),
+        (needs(InputRequest::Question), "◉ question"),
+        (needs(InputRequest::Dialog), "◉ waits for you"),
+    ];
+    for (wait, word) in waits {
+        for leads in [1, 2, 3, 5] {
+            let mut machine = waiting(&wait);
+            for n in 1..leads {
+                let mut lead = machine.agents[0].clone();
+                lead.session_id = format!("lead-{n}");
+                machine.agents.push(lead);
+            }
+            let mut app = on("lead", machine);
+            // The widths the trunk gives, to each kind of agent.
+            // The rail and the panel come after 80 columns: the narrowest tree is not
+            // that of the narrowest terminal.
+            let rooms = (80..=130).map(|columns| {
+                draws(&mut app, (columns, 40));
+                app.room().0
+            });
+            let narrowest = rooms.min().unwrap();
+            let mut widths = BTreeSet::new();
+            for width in narrowest..=240 {
+                for slot in &app.trunk(width, 36).plan.slots {
+                    widths.insert((app.agent(slot.id).unwrap().place, slot.width));
+                }
+            }
+            for id in ["lead", "chief-00", "hand-00-0", "alone-a"] {
+                let place = app.agent(id).unwrap().place;
+                for &(_, width) in widths.iter().filter(|(of, _)| *of == place) {
+                    for height in 3..=13 {
+                        let top = frame_of(&app, id, width, height);
+                        assert!(top.contains(word), "{width}x{height}: {top}");
+                        // And a name that is still read: six columns, its mark included.
+                        let name = if id.starts_with("hand") { &id[..5] } else { &id[..3] };
+                        assert!(top.contains(name), "{width}x{height}: {top}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Under 80 columns the cards are narrower: the sign is always there, and the word
+/// as soon as six columns of the name fit beside it.
+#[test]
+fn a_very_narrow_card_keeps_the_sign_of_who_waits() {
+    let wait = AgentState::NeedsInput {
+        request: InputRequest::Permission { tool: None },
+    };
+    let mut app = on("lead", waiting(&wait));
+    draws(&mut app, (200, 56));
+    for width in 10..=40 {
+        for height in 3..=13 {
+            let top = frame_of(&app, "hand-00-0", width, height);
+            assert!(top.contains('◉'), "{width}x{height}: {top}");
+            // The corners and a cell of frame beside them, six of the name, a space
+            // on both sides of the name and of the word, a cell of frame between.
+            let both = width >= 4 + 6 + 3 + 12 + 2;
+            assert_eq!(top.contains("◉ permission"), both, "{width}x{height}: {top}");
         }
     }
 }
@@ -462,6 +606,7 @@ fn beside_a_red_one_a_peach_agent_is_gray_where_they_are_too_close() {
             });
         }
     }
+    machine.decisions = vec![asks(second, "Which currency do the refunds use?")];
     for id in ["catppuccin-mocha", "catppuccin-frappe", "gruvbox-dark"] {
         let mut app = on("lead", machine.clone());
         id.clone_into(&mut app.look.theme);

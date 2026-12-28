@@ -12,7 +12,7 @@ const TALL: i32 = 13;
 const COORDINATOR: (i32, i32) = (32, 52);
 const WORKER: (i32, i32) = (30, 60);
 /// A lead is as wide as this, and has another row rather than less than that.
-const LEAD: (i32, i32) = (24, 64);
+const LEAD: (i32, i32) = (28, 64);
 /// Columns between two leads.
 const APART: i32 = 2;
 
@@ -141,7 +141,8 @@ impl Crown {
         let across = if leads <= fit.max(1) {
             leads
         } else {
-            (fit / 2 * 2).max(2)
+            let half = (side_room(width) + START) / (LEAD.0 + APART);
+            half.max(1) * 2
         };
         Self {
             across,

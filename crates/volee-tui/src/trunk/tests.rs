@@ -701,16 +701,13 @@ fn a_question_is_never_left_out_and_no_row_is_lost() {
             assert!(card.inside.iter().all(|(_, lines)| *lines > 0));
             assert_eq!(card.under + card.counted, known.programs);
             assert!(card.under <= 3);
-            // A short card is a tall one cut from below, but for the percentage alone.
+            // A short card is a tall one cut from below.
             let what = |card: &super::lines::Said| -> Vec<What> {
-                let all = card.inside.iter().map(|(w, _)| *w);
-                all.filter(|w| *w != What::Diff || known.diff).collect()
+                card.inside.iter().map(|(w, _)| *w).collect()
             };
             assert!(what(&whole).starts_with(&what(&card)));
             // The percentage is said once.
-            assert!(
-                !(known.percent && !known.diff && card.has(What::Gauge) && card.has(What::Diff))
-            );
+            assert!(!(card.has(What::Gauge) && card.beside_percent().is_some()));
             if card.height() + card.under < rows {
                 // Nothing is left to say.
                 assert_eq!(card, whole, "{rows}: {known:?}");
@@ -727,15 +724,46 @@ fn more_rows_never_say_less() {
             assert!(more.under >= less.under);
             for (what, lines) in &less.inside {
                 let own = more.inside.iter().find(|(w, _)| w == what);
-                // But the percentage alone, which goes to the gauge.
-                assert!(
-                    own.is_some_and(|(_, n)| n >= lines)
-                        || *what == What::Diff && more.has(What::Gauge),
-                    "{known:?} {rows}"
-                );
+                assert!(own.is_some_and(|(_, n)| n >= lines), "{known:?} {rows}");
             }
         }
     });
+}
+
+#[test]
+fn the_percentage_never_goes_before_what_the_agent_does() {
+    use What::{Branch, Counts, Diff, Doing, Gauge, Purpose};
+    let agent = Known {
+        doing: 1,
+        purpose: 1,
+        percent: true,
+        branch: true,
+        ..Known::default()
+    };
+    let of = |known: &Known, rows| {
+        let card = said(known, rows);
+        let what: Vec<What> = card.inside.iter().map(|(w, _)| *w).collect();
+        (what, card.beside_percent())
+    };
+    // Right of the diff, whatever else there is.
+    let diff = Known {
+        diff: true,
+        counts: true,
+        ..agent
+    };
+    assert_eq!(of(&diff, 4), (vec![Doing, Diff], Some(Diff)));
+    assert_eq!(of(&diff, 5), (vec![Doing, Diff, Counts], Some(Diff)));
+    // Without a diff, right of the count.
+    let counts = Known {
+        diff: false,
+        ..diff
+    };
+    assert_eq!(of(&counts, 3), (vec![Doing], None));
+    assert_eq!(of(&counts, 4), (vec![Doing, Counts], Some(Counts)));
+    // Without either, on its own line, after what it is for and where.
+    assert_eq!(of(&agent, 5), (vec![Doing, Purpose, Branch], None));
+    let own = vec![Doing, Purpose, Branch, Gauge];
+    assert_eq!(of(&agent, 6), (own, None));
 }
 
 #[test]

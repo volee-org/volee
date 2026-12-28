@@ -5,6 +5,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
+use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
 
 use super::coat::{coat, pale};
@@ -22,8 +23,10 @@ use crate::trunk::lines::{self, Known, Said, What};
 const FRAME: i32 = 4;
 /// The most of a text that is read: two lines of the widest card.
 const READ: usize = 400;
-/// The least columns a name keeps before the state of one that waits is shortened.
-const NAME: usize = 8;
+/// The least columns a name keeps beside the word of an agent that waits for the
+/// person: under that nobody reads it, and the sign is left alone. Every card of a
+/// terminal of 80 columns or more has the room for both.
+const NAME: usize = 6;
 
 pub(super) struct Face<'a> {
     pub(super) agent: &'a UiAgent,
@@ -71,15 +74,22 @@ fn plain(text: &str) -> String {
     words.join(" ").chars().take(READ).collect()
 }
 
-/// The question that waits for the person.
+/// The question that waits for the person. Without its words, the frame has said
+/// all volee knows of it: what the agent does is worth more.
 fn question(app: &App, agent: &UiAgent) -> Option<String> {
     let own = app.own_status(agent);
     if !own.waits_for_you() || own == Status::Failed {
         return None;
     }
+    let said = matches!(
+        &agent.state,
+        Some(AgentState::NeedsInput {
+            request: InputRequest::Question | InputRequest::Permission { tool: None },
+        })
+    );
     let held = app.decision(&agent.session_id).map(|d| d.summary.clone());
     held.or_else(|| agent.waits_for_person.as_ref().map(|w| w.why.clone()))
-        .or_else(|| agent.waiting_for.clone())
+        .or_else(|| agent.waiting_for.clone().filter(|_| !said))
 }
 
 /// What it does now; at rest, the last thing it said.
@@ -296,8 +306,18 @@ impl<'a> Face<'a> {
             put(&mut own, 2, y, text, &rest, fg(theme::DIM));
             y += 1;
         }
+        let known = self.agent.context_percent.is_some();
+        let beside = self.said.beside_percent().filter(|_| known);
         for &(what, lines) in &self.said.inside {
             let (words, style) = self.line(what);
+            let mut room = text;
+            if beside == Some(what) {
+                let share = percent(self.agent);
+                let long = size(i32::try_from(share.width()).unwrap_or(0));
+                let x = width.saturating_sub(2 + long);
+                put(&mut own, x, y, long, &share, fg(theme::DIM));
+                room = room.saturating_sub(long + 1);
+            }
             let words = match what {
                 What::Gauge => vec![format!(
                     "ctx {} {}",
@@ -309,24 +329,11 @@ impl<'a> Face<'a> {
                     let over = words.chars().count().saturating_sub(usize::from(text));
                     vec![words.chars().skip(over).collect()]
                 }
-                What::Diff if words.is_empty() => vec![format!("ctx {}", percent(self.agent))],
-                _ => cut(words, usize::from(text), lines),
+                _ => cut(words, usize::from(room), lines),
             };
             for line in &words {
                 // Drawn aside: where the line goes on is noted on the screen itself.
                 let (line, joint) = map::unmarked(line);
-                let mut room = text;
-                if what == What::Diff
-                    && !self.texts.diff.is_empty()
-                    && self.agent.context_percent.is_some()
-                    && !self.said.has(What::Gauge)
-                {
-                    let share = percent(self.agent);
-                    let long = size(i32::try_from(share.width()).unwrap_or(0));
-                    let x = width.saturating_sub(2 + long);
-                    put(&mut own, x, y, long, &share, fg(theme::DIM));
-                    room = room.saturating_sub(long + 1);
-                }
                 let end = put(&mut own, 2, y, room, line, style);
                 joints.extend(joint.map(|joint| (i32::from(end) - 1, i32::from(y), joint)));
                 y += 1;
@@ -464,24 +471,39 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
         app.title(agent)
     };
     let room = usize::from(area.width.saturating_sub(4));
-    let marked: usize = marks.iter().map(|(text, _)| text.width()).sum();
     // A space on both sides of each, and a cell of the frame between them.
-    let taken = |state: &str| marked + state.width() + 2;
-    let leaves = |state: &str, name: usize| name + 3 + taken(state) <= room;
+    let taken = |marks: &[(String, Style)], state: &str| {
+        let marked: usize = marks.iter().map(|(text, _)| text.width()).sum();
+        marked + state.width() + 2
+    };
+    let fits = |marks: &[(String, Style)], state: &str, name: usize| {
+        name + 3 + taken(marks, state) <= room
+    };
     let ways = states(app, agent, status);
     let least = name.width().min(NAME);
     // What it wants from the person is worth more than the end of its name. Else
     // the name has the room: two missions cut short look the same.
     let tells = status.waits_for_you() || agent.preparation.is_some();
-    let state = ways
-        .iter()
-        .find(|state| leaves(state, name.width()))
-        .or_else(|| {
-            let mut shorter = ways[1..].iter().filter(|_| tells);
-            shorter.find(|state| leaves(state, least))
-        })
+    // Its word goes before the marks too: they give way from the last, and the
+    // sign is there at any width.
+    let word = ways[1..3].iter().find(|word| fits(&[], word, least));
+    let must = word.filter(|_| tells).map_or((&ways[3], 0), |word| (word, least));
+    let mut marks = marks;
+    while !fits(marks, must.0, must.1) {
+        let Some((_, rest)) = marks.split_last() else {
+            break;
+        };
+        marks = rest;
+    }
+    let leaves = |state: &str, name: usize| fits(marks, state, name);
+    let whole = |state: &&String| leaves(state, name.width());
+    let cut = |state: &&String| tells && leaves(state, least);
+    let state = (ways[..2].iter().find(whole))
+        .or_else(|| ways[1..2].iter().find(cut))
+        .or_else(|| ways[2..].iter().find(whole))
+        .or_else(|| ways[2..].iter().find(cut))
         .unwrap_or(&ways[3]);
-    let right = taken(state).min(room);
+    let right = taken(marks, state).min(room);
     let columns = |of: usize| u16::try_from(of).unwrap_or(0);
     let left = columns(room.saturating_sub(right + 1));
     if left > 2 {
