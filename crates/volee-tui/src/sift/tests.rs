@@ -210,3 +210,21 @@ fn the_list_at_every_size() {
         insta::assert_snapshot!(format!("filter_{width}x{height}"), shown);
     }
 }
+
+/// The tree has every lead, mission and session at once: the filter leaves nobody
+/// out, whoever is selected.
+#[test]
+fn a_filter_shows_in_the_tree_all_that_it_shows_in_the_list() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.sift(Filter::Working);
+        for selected in ["web-checkout", "nightly-deps"] {
+            app.selected = Some(selected.to_owned());
+            assert_eq!(crate::tree::elsewhere(&app), 0);
+            let text = screen(&mut app, width, height);
+            assert!(text.contains("nightly-deps"), "{text}");
+            assert!(text.contains("web-checkout"), "{text}");
+            assert!(!text.contains("v lists all"), "{text}");
+        }
+    }
+}

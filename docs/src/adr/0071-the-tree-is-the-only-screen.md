@@ -98,7 +98,9 @@ when there is no room, and to see what is running in the tree, but not what has 
 
     1. the curve of activity;
     2. the model;
-    3. the gauge of the context: its percentage stays, right of the diff;
+    3. the gauge of the context: its percentage stays, right of the diff, else right of how
+       many agents work, wait or rest; with neither, on a line of its own that goes before the
+       repository does;
     4. the repository or the branch, already left out when it is the mission's;
     5. what the agent is for, its second line before all the rest;
     6. the second and the third thing it runs, which are then counted on the frame (`▷2`);
@@ -115,12 +117,17 @@ when there is no room, and to see what is running in the tree, but not what has 
 
     **An agent has its colour here too**, the coat the daemon chose for it
     ([0062](0062-one-colour-per-agent.md)): on its name, on the link that goes to it and,
-    fainter, on the frame of its card when no state speaks there. The list has it on the name. This replaces point 4 of ADR
-    0062, as in the mock-up the person accepted: an agent is then the same on its card, in its
-    messages and among the birds. The frame is red when it waits for the person, yellow when it
-    asks for an opinion, green when its work is finished. Red stays for who waits and for what failed: a colour that
-    a theme draws too close to its red is not used on a card, and a test measures it. A state is
-    always written with a word or a sign as well, never told by a colour alone.
+    fainter, on the frame of its card when no state speaks there. The list has it on the name.
+    This replaces point 4 of ADR 0062, as in the mock-up the person accepted: an agent is then
+    the same on its card, in its messages and among the birds. The frame is red when it waits
+    for the person, yellow when it asks for an opinion, green when its work is finished. Red
+    stays for who waits and for what failed: a colour that a theme draws too close to its red is
+    not used on a card, name included. One that a theme draws close to its green or its yellow
+    is not used on the frame, which is grey then; the name and the link keep it. The full tones
+    are compared, not the faint ones, which are all far from them: a green or a yellow frame
+    always tells a state. A test measures both in each theme. A state is always written with a
+    word or a sign as well, never told by a colour alone, and where a card is narrow the word of
+    an agent that waits is the last thing to go: the name is cut before it, then the marks.
 14. **What runs is shown under the card of who launched it**: commands, subagents, monitors,
     programs left on their own. Three lines at most, each with a name a person understands and since
     when. The name is the description the agent gave, else the program and its own argument

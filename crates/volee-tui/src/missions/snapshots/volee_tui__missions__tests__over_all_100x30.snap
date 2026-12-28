@@ -13,14 +13,14 @@ expression: shown
 │   ◆ login-times        ○ │┃                                                                      ┃
 │▸  ◆ search-cart        ○ │┃                                                                      ┃
 │                          │┃                                                                      ┃
-│    ╔═ not now ══════════════════════════════════════════════════════════════════════════════╗    ┃
-│    ║                                                                                        ║    ┃
-│    ║  A digit chooses in a numbered list. Here: M Messages, J Journal, W Worktrees, v tree  ║    ┃
-╰─ ? ║  or list.                                                                              ║    ┃
-╭─ se║                                                                                        ║    ┃
-│ ○ t║  esc close                                                                             ║    ┃
-│ rep║                                                                                        ║    ┃
-│ mis╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ search-cart ────────────╮┃                                                                      ┃
+│ ○ to close               │┃                                                                      ┃
+│ repo     shop-api        │┃                                                                      ┃
+│ mission  search-cart     │┃                                                                      ┃
 │ role     mission         │┃                                                                      ┃
 │ ctx      ?               │┃                                                                      ┃
 │                          │┃                                                                      ┃
@@ -31,4 +31,4 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰──────────────────────────╯┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- SEE   esc close
+ TREE   No numbered list here. M Messages, J Journal, W Worktrees.

@@ -63,21 +63,35 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Level::Overview | Level::Zoom => upright(app, buffer, inside, level),
     };
     let left = levels(app, buffer, area, level, out);
-    // A zoom hides nothing. What an agent launched and is over has no line in the
-    // tree, with `.` or without: only the sessions are counted.
-    let hidden = if level == Level::Zoom {
-        0
-    } else {
-        app.hidden_parts().0
+    // Who the filter shows and is not here comes first, else the ended sessions `.`
+    // would show, in full then in fewer words. What an agent launched and is over
+    // has no line in the tree, with `.` or without. A zoom hides nothing.
+    let missing = match (level, tree::elsewhere(app), app.hidden_parts().0) {
+        (Level::Zoom, _, _) | (_, 0, 0) => None,
+        (_, 0, hidden) => {
+            let sessions = if hidden == 1 { "session" } else { "sessions" };
+            Some((
+                format!(" {hidden} ended {sessions} hidden · . show "),
+                format!(" {hidden} hidden · . show "),
+            ))
+        }
+        (_, more, _) => {
+            let here = match tree::group(app) {
+                Some(_) => "this group",
+                None => "the tree",
+            };
+            Some((
+                format!(" {more} more outside {here} · v lists all "),
+                format!(" {more} more · v lists all "),
+            ))
+        }
     };
-    let brief = format!(" {hidden} hidden · . show ");
-    let brief_width = u16::try_from(brief.width()).unwrap_or(0);
-    let kept = if hidden > 0 { brief_width + 2 } else { 0 };
+    let kept = missing.as_ref().map_or(0, |(_, brief)| {
+        u16::try_from(brief.width()).unwrap_or(0) + 2
+    });
     let left = left + edges(buffer, area, left, kept, out);
     crate::demo::notes(app, buffer, inside);
-    if hidden > 0 {
-        let sessions = if hidden == 1 { "session" } else { "sessions" };
-        let mut text = format!(" {hidden} ended {sessions} hidden · . show ");
+    if let Some((mut text, brief)) = missing {
         if area.width <= u16::try_from(text.width()).unwrap_or(0) + 4 + left {
             text = brief;
         }

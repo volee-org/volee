@@ -325,6 +325,22 @@ pub(crate) fn programs<'a>(app: &App, agent: &'a UiAgent) -> Vec<&'a Drone> {
     kept
 }
 
+/// How many agents the filter shows that have no place on screen: beside the whole
+/// tree, those a closed mission left and the missions to close; beside one group,
+/// everybody else. The list has them all.
+pub(crate) fn elsewhere(app: &App) -> usize {
+    if app.filter.is_empty() {
+        return 0;
+    }
+    let here: HashSet<&str> = roots(app)
+        .into_iter()
+        .flat_map(|root| subtree(app, root))
+        .map(|agent| agent.session_id.as_str())
+        .collect();
+    app.count_of(&app.filter)
+        .saturating_sub(here.iter().filter(|id| app.shows(id)).count())
+}
+
 /// How many ended drones stay listed under one agent.
 const ENDED: usize = 3;
 
