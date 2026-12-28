@@ -13,7 +13,7 @@ import { BASE } from './pages.mjs';
 const BIRDS = fileURLToPath(new URL('../public/birds/', import.meta.url)), MOST = 150 * 1024;
 const files = existsSync(BIRDS) ? readdirSync(BIRDS).filter((f) => f.endsWith('.webp')) : [];
 const sizes = new Map(await Promise.all(files.map(async (f) => [f.slice(0, -5), await imageMetadata(readFileSync(BIRDS + f), f)])));
-const WORDS = { en: { play: ['Play', 'Play the movement of the birds'], pause: ['Pause', 'Pause the birds'] }, fr: { play: ['Lire', 'Lire : les oiseaux bougent'], pause: ['Pause', 'Pause : les oiseaux s’arrêtent'] } };
+const WORDS = { en: { play: 'Let the birds move', pause: 'Stop the birds' }, fr: { play: 'Faire bouger les oiseaux', pause: 'Arrêter les oiseaux' } };
 const escaped = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** The bird that the picture `node` asks for, in HTML; nothing when it is another picture. */
@@ -31,7 +31,7 @@ export function birdPicture(node, ctx, file, root) {
 
 const MARK = '<div class="birds-bar">';
 /** The button that stops them all. */
-export const birdsBar = (lang) => { const { play, pause } = WORDS[lang]; return `${MARK}<button class="film-button" type="button" hidden data-play="${play.join('|')}" data-pause="${pause.join('|')}" aria-label="${play[1]}">${play[0]}</button></div>`; };
+export const birdsBar = (lang) => { const { play, pause } = WORDS[lang]; return `${MARK}<button class="film-button" type="button" hidden data-play="${play}" data-pause="${pause}">${play}</button></div>`; };
 
 /** Makes the cards, once the page is in HTML. The state needs the person when the last of its four
     lines does not say "nothing": its card is then larger, and that line is a band of its own. */

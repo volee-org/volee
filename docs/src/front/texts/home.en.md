@@ -167,7 +167,7 @@ return {
 ## When you step away
 
 After five minutes without a key, your agents become small birds in a great oak: the one
-at work weaves its nest, the one that waits for you turns red and calls. It is only there
+at work weaves its nest, the one that waits for you turns bright pink and calls. It is only there
 for the pleasure of it: any key brings your screen back, `b` opens it when you like, and
 you can turn it off. [The birds, state by state](guides/birds.md)
 

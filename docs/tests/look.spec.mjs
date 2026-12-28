@@ -1,6 +1,6 @@
 // What a check of the text cannot see: how the code of a page is cut into lines, and what
 // the buttons of the demo bring into the window.
-import { expect, test } from "./site.mjs";
+import { expect, isPhone, sideways, test } from "./site.mjs";
 
 test("the cells of a row start on the same line, and no option is cut after its dashes", async ({ page }) => {
   const looked = { rows: 0, options: 0 };
@@ -82,4 +82,40 @@ test("who asks for the demo has all of its screen, and `b` shows the birds", asy
   })).toBeGreaterThan(8);
   await screen.press("x");
   await expect(page.locator("#birds")).toBeHidden();
+});
+
+test("the words of the home page never touch its drawing", async ({ page }, testInfo) => {
+  test.skip(isPhone(testInfo), "a phone has the drawing under the words");
+  for (const width of [800, 1024, 1100, 1280, 1366, 1440]) for (const path of ["", "fr/"]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    await expect(page.locator("#ask-bird")).toBeVisible();
+    const { words, bubble, oak, ground, edge, folded } = await page.evaluate(async () => {
+      await document.fonts.ready;
+      for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+      const box = ({ left, right, top, bottom }) => ({ left, right, top, bottom });
+      const words = [...document.querySelectorAll(".pitch > :not(.cmd), .pitch .doors a")].flatMap((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(one);
+        return [...range.getClientRects()].map((line) => ({ what: one.className || one.localName, ...box(line) }));
+      });
+      words.push({ what: "command", ...box(document.querySelector(".pitch .cmd").getBoundingClientRect()) });
+      const canvas = document.querySelector("#oak");
+      const { data } = canvas.getContext("2d").getImageData(0, 0, 1, canvas.height), edge = new Set();
+      for (let at = 0; at < data.length; at += 4) edge.add(`rgb(${data[at]}, ${data[at + 1]}, ${data[at + 2]})`);
+      return {
+        words, edge: [...edge], bubble: box(document.querySelector("#ask-bird").getBoundingClientRect()),
+        oak: box(document.querySelector(".oak").getBoundingClientRect()),
+        ground: getComputedStyle(document.querySelector(".open")).backgroundColor,
+        folded: [...document.querySelectorAll(".top nav a")].filter((one) => one.getClientRects().length && one.offsetHeight > 48).map(({ textContent }) => textContent),
+      };
+    });
+    const where = `${path || "home"} at ${width}`;
+    expect(words.length, where).toBeGreaterThan(5);
+    expect(words.filter(({ right }) => right > oak.left + 1), `${where}: over the drawing`).toEqual([]);
+    expect(words.filter((one) => one.right > bubble.left && one.left < bubble.right && one.bottom > bubble.top && one.top < bubble.bottom), `${where}: under the question`).toEqual([]);
+    expect(edge, `${where}: the drawing begins with the ground of the words`).toEqual([ground]);
+    expect(folded, `${where}: a link of the top on two lines`).toEqual([]);
+    expect(await sideways(page), where).toEqual([]);
+  }
 });
