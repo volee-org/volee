@@ -3,7 +3,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::facts::is_node;
 use crate::act::{Call, Mode};
 use crate::app::{App, Effect, Section, Status};
-use crate::drawer::{Drawer, Shape};
+use crate::drawer::Shape;
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
 use volee_proto::ui::MissionCard;
@@ -46,7 +46,7 @@ fn a_mission_with_one_agent_is_one_line_everywhere() {
     look(&mut app, "tree");
     app.put_shape(Shape::List);
     look(&mut app, "all");
-    app.put_drawer(Drawer::Messages);
+    press(&mut app, "M");
     look(&mut app, "messages");
     let rail = app.section(Section::Missions);
     let titles: Vec<String> = rail.iter().map(|a| app.title(a)).collect();
@@ -355,6 +355,29 @@ fn a_version_says_what_it_waits_for_then_offers_its_release() {
     look(&mut app, "version_out");
     let closes = key(&mut app, KeyCode::Char('y'));
     assert_eq!(closes, Some(Effect::PlanClose("volee-0.25.1".to_owned())));
+}
+
+#[test]
+fn what_nothing_undoes_waits_for_the_answer_to_its_agent() {
+    // A `y` meant for that request closes no mission.
+    for (tagged, c) in [(false, '1'), (true, 'y')] {
+        let mut app = zoomed("jumps");
+        version(&mut app, tagged);
+        let mut asks = crate::fixture::snapshot().decisions.remove(0);
+        asks.session_id = "jumps".to_owned();
+        app.snapshot.decisions = vec![asks];
+        screen(&mut app, 200, 56);
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
+        assert_eq!(app.act.mode, Mode::None, "{c}");
+        let why = format!("{:?} {:?}", app.note, app.overlay);
+        assert!(why.contains("your answer first"), "{c} {why}");
+        // Another action may be written there all the same.
+        app.overlay = None;
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char('a')), None);
+        assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    }
 }
 
 #[test]
@@ -918,11 +941,11 @@ fn one_that_hands_its_work_over_says_where_it_is() {
 #[test]
 fn the_panel_says_a_result_is_cut_only_when_it_is() {
     let mut app = app("login-times");
-    let more = "opens the whole of it";
+    let more = "M shows the whole of it";
     for (result, cut) in [
         ("One line.".to_owned(), false),
         ("1\n2\n3\n4".to_owned(), true),
-        ("wide ".repeat(60), true),
+        ("wide ".repeat(120), true),
     ] {
         change(&mut app, |m| {
             let mut cards = m.missions.iter_mut();
@@ -933,7 +956,7 @@ fn the_panel_says_a_result_is_cut_only_when_it_is() {
                 }
             }
         });
-        for (width, height) in [(80, 24), (190, 50)] {
+        for (width, height) in [(190, 50), (280, 84)] {
             let shown = screen(&mut app, width, height);
             assert_eq!(shown.matches(more).count(), usize::from(cut), "{shown}");
         }

@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
- ╔═ review-daemon ⇄ volee-0-25-0 ═════════════════════════════════════════════╗
- ║  O>    volee-0-25-0 → review-daemon                                06:58 ↑ ║
- ║  V0    Seventh pass: the new screens                                       ║
- ║        Your four blocking ones are with actions-daemon. While it fixes     ║
- ║        them, read the screens: closed missions, birds, screen saver.       ║
- ║                                                                            ║
- ║  •>  ▌ review-daemon → volee-0-25-0                                07:00   ║
- ║  RD  ▌ One blocking, three important, seven minor                          ║
- ║      ▌ The screen saver holds, and the thirteen points of before are       ║
- ║      ▌ fixed. The blocking one: an agent is said delivered while its       ║
- ║      ▌ commit is nowhere.                                                  ║
- ║                                                                            ║
- ║       ┄ volee  review-daemon has finished its turn. It rests.              ║
- ║                                                                            ║
- ║  O>    volee-0-25-0 → review-daemon  sent, no proof yet            07:47   ║
- ║  V0    Eighth pass: the fixed screens                                      ║
- ║        Do not stop what you do. Tell me plainly whether something still    ║
- ║        blocks.                                                             ║
- ║────────────────────────────────────────────────────────────────────────────║
- ║  i   Write to review-daemon                                                ║
- ║ j k scroll   tab to volee-0-25-0   q close                                 ║
- ╚════════════════════════════════════════════════════════════════════════════╝
-  MESSAGE                                                             esc back
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1       ✓ 2 to read
+╔╔═ review-daemon ⇄ volee-0-25-0 ═════════════════════════════════════════════╗╗
+║║  O>    volee-0-25-0 → review-daemon                                06:58 ↑ ║║
+║║  V0    Seventh pass: the new screens                                       ║║
+║║        Your four blocking ones are with actions-daemon. While it fixes     ║║
+║║        them, read the screens: closed missions, birds, screen saver.       ║║
+║║                                                                            ║║
+║║  •>  ▌ review-daemon → volee-0-25-0                                07:00   ║║
+║║  RD  ▌ One blocking, three important, seven minor                          ║║
+║║      ▌ The screen saver holds, and the thirteen points of before are       ║║
+║║      ▌ fixed. The blocking one: an agent is said delivered while its       ║║
+║║      ▌ commit is nowhere.                                                  ║║
+║║                                                                            ║║
+║║       ┄ volee  review-daemon has finished its turn. It rests.              ║║
+║║                                                                            ║║
+║║  O>    volee-0-25-0 → review-daemon  sent, no proof yet            07:47   ║║
+║║  V0    Eighth pass: the fixed screens                                      ║║
+║║        Do not stop what you do. Tell me plainly whether something still    ║║
+║║        blocks.                                                             ║║
+║║────────────────────────────────────────────────────────────────────────────║║
+║║  i   Write to review-daemon                                                ║║
+║║ j k scroll   tab to volee-0-25-0   q close                                 ║║
+╚╚════════════════════════════════════════════════════════════════════════════╝╝
+ MESSAGE   esc back

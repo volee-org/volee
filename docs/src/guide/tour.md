@@ -36,24 +36,25 @@ does everything on this page.
 ## <span class="step">2</span> Read the main screen
 
 <figure class="tour">
-  <img src="../images/tour/screen.gif" alt="volee demo: the five views, then the levels of the Tree">
-  <figcaption>The five views (<kbd>1</kbd> to <kbd>5</kbd>), then <kbd>-</kbd> for the whole tree and <kbd>+</kbd> to go closer.</figcaption>
+  <img src="../images/tour/screen.gif" alt="volee demo: the tree, the list, the three windows, then the levels of the tree">
+  <figcaption>The tree and its list (<kbd>v</kbd>), the windows over it (<kbd>M</kbd>, <kbd>J</kbd>, <kbd>W</kbd>), then <kbd>-</kbd> for the whole tree and <kbd>+</kbd> to go closer.</figcaption>
 </figure>
 
 The **rail** on the left lists your sessions by role: **leads**, **missions**
-and the sessions **on their own**. The **Tree** in the middle shows who works
+and the sessions **on their own**. The **tree** in the middle shows who works
 for whom, with one state per agent: `working`, `permission`, `question`,
-`finished`... The selected card says its keys on its lower edge. When its agent
-needs you, a **panel** opens at the bottom: what it asks or left to read, and the
-keys that answer.
+`finished`... The selected card says its keys on its lower edge, and what its agent asks
+is under the rail. The top line names who waits for you.
 
-The top line holds the five views: <kbd>1</kbd> Tree, <kbd>2</kbd> All (every
-agent under the one that leads it, one line each), <kbd>3</kbd> Messages (what waits for you, and what the agents wrote to one another),
-<kbd>4</kbd> Journal (what was decided, and by whom) and <kbd>5</kbd>
-Worktrees. <kbd>/</kbd> filters. Details in [The interface](interface.md).
+The tree is the only screen. <kbd>v</kbd> turns it into a list, one line per agent, and
+<kbd>/</kbd> filters both. Three windows open over it, and their keys are always on the
+bottom line: <kbd>M</kbd> Messages (what waits for you, and what the agents wrote to one
+another), <kbd>J</kbd> Journal (what was decided, and by whom) and <kbd>W</kbd>
+Worktrees. <kbd>esc</kbd> gives the tree back as it was, and <kbd>n</kbd> goes to the next
+agent that waits, from anywhere. Details in [The interface](interface.md).
 
 <figure class="tour">
-  <img src="../images/tour/hero.gif" alt="volee demo: moving along the tree, the All view, a filter, Messages">
+  <img src="../images/tour/hero.gif" alt="volee demo: moving along the tree, the list, a filter, Messages">
   <figcaption>Move with the arrows, filter with <kbd>/</kbd>, read what waits for you in Messages.</figcaption>
 </figure>
 

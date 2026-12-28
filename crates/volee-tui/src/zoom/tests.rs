@@ -148,8 +148,8 @@ fn a_zoom_on_a_lead_shows_all_its_missions_with_who_works_there() {
 #[test]
 fn the_level_keys_say_where_they_act() {
     let mut app = on("lead-shop", snapshot(), WIDE);
-    press(&mut app, "2+");
-    assert!(app.note.as_deref().unwrap().contains("1 goes there"));
+    press(&mut app, "v+");
+    assert!(app.note.as_deref().unwrap().contains("v goes there"));
     assert_eq!(app.zoom.on, [""; 0]);
 }
 
@@ -268,7 +268,7 @@ fn the_overview_never_goes_sideways() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("lead-shop", big(), size);
         let shown = screen(&mut app, size);
-        assert!(shown.contains("overview"), "{size:?}\n{shown}");
+        assert_eq!(app.level(), Level::Overview, "{size:?}\n{shown}");
         assert!(!shown.contains('◂'), "{size:?}");
         for id in tree::rows(&app).iter().filter_map(|row| row.id.clone()) {
             app.selected = Some(id.clone());
@@ -345,8 +345,9 @@ fn left_in_the_overview_goes_to_a_parent_that_is_listed() {
     key(&mut app, KeyCode::Enter);
     press(&mut app, "-");
     assert_eq!(app.selected.as_deref(), Some("invoices"));
+    // A filter keeps what is above each match.
     key(&mut app, KeyCode::Left);
-    assert_eq!(app.selected.as_deref(), Some("invoices"));
+    assert_eq!(app.selected.as_deref(), Some("mission-billing"));
 }
 
 #[test]

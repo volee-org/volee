@@ -2,11 +2,11 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · checkout-slow · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 to read
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
 ┃  checkout-slow · Why is the checkout slow?              asked by you, 07:46  ┃
+┃  mission/checkout-slow  Not published yet.                  shop-api → main  ┃
+┃                                                                              ┃
 ┃  ╔═ one more action for checkout-slow ════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  │ Rename the two config files▏                                        ║  ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃  ↵ view the agent   w write to it   esc back                                 ┃
 ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  INSERT   checkout-slow                                     ↵ send   esc back
+ INSERT   ↵ send   esc back

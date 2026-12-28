@@ -234,6 +234,7 @@ mod tests {
         let mut reason = app();
         keys(&mut reason, "o");
         reason.now += crate::messages::READ_MS;
+        screen(&mut reason, 100, 30);
         keys(&mut reason, "ibecause");
         reason.hear(report());
         assert!(reason.overlay.is_none());
@@ -246,7 +247,7 @@ mod tests {
         filter.hear(report());
         assert!(filter.overlay.is_none() && filter.filtering);
         keys(&mut filter, "-o");
-        assert_eq!(filter.filter, "api-o");
+        assert_eq!(filter.filter, "api-o".into());
     }
 
     #[test]

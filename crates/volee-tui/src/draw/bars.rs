@@ -7,11 +7,10 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::Place;
 
 use super::{NARROW, age, put, size};
 use crate::act;
-use crate::app::{App, Connection, Overlay, Section, Status};
+use crate::app::{App, Connection, Overlay, Section};
 use crate::can::Do;
 use crate::drawer::{Drawer, Press, Shape};
 use crate::theme::{self, badge, bold, fg};
@@ -100,13 +99,19 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
         })
         .collect();
     let to_read: Vec<String> = to_read.iter().map(|a| a.session_id.clone()).collect();
-    let mut right = counts(app, area.width, names.len(), &to_read);
+    // With nobody who waits, what is to read is said first: never that nothing
+    // waits while something is there.
+    let read_first = names.is_empty() && !to_read.is_empty();
+    let aside: &[String] = if read_first { &[] } else { &to_read };
+    let mut right = counts(app, area.width, names.len(), aside);
     let head = match names.len() {
+        0 if read_first => format!("✓ {} to read", to_read.len()),
         0 => nobody(app),
         1 => "◉ 1 waits for you".to_owned(),
         many => format!("◉ {many} wait for you"),
     };
     let first = names.first().map(|(.., session)| session.clone());
+    let first = first.or_else(|| to_read.first().cloned());
     let style = if names.is_empty() {
         bold(theme::GREEN)
     } else {
@@ -172,9 +177,9 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     let mut parts = Vec::new();
     if let Some(first) = app.opinions.first() {
         let names: Vec<&str> = app.opinions.iter().map(|c| c.asked_by.as_str()).collect();
-        let named = format!("◐ {}: your opinion", names.join(", "));
-        let words = if width >= NAMES && named.width() <= usize::from(width / 4) {
-            named
+        let asked = format!("◐ {}: your opinion", names.join(", "));
+        let words = if width >= NAMES && asked.width() <= usize::from(width / 4) {
+            asked
         } else {
             let ends = if names.len() == 1 { "" } else { "s" };
             format!("◐ {} opinion{ends}", names.len())
@@ -191,12 +196,9 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     }
     let from = if waiting > 2 { NAMES } else { AGES };
     if width >= from && !app.snapshot.agents.is_empty() {
-        let working = app
-            .snapshot
-            .agents
-            .iter()
-            .filter(|a| a.place != Place::Mission && app.own_status(a) == Status::Working);
-        let mut words = format!("{} at work", working.count());
+        // The same number as on the filter of that name.
+        let working = app.count_of(&crate::sift::Filter::Working);
+        let mut words = format!("{working} at work");
         let missions = app.snapshot.agents.iter().filter(|a| app.listed(a));
         let missions = missions.filter(|a| app.section_of(a) == Some(Section::Missions));
         match missions.count() {
@@ -466,13 +468,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     while x + across(&groups) > end + 4 {
         // What is least useful first: the windows never leave.
-        if groups[0].len() > 1 {
-            groups[0].pop();
-        } else if groups[2].len() > 1 {
-            groups[2].pop();
-        } else if !groups[0].is_empty() {
-            groups[0].clear();
-        } else {
+        if groups[0].pop().is_none() && (groups[2].len() < 2 || groups[2].pop().is_none()) {
             break;
         }
     }

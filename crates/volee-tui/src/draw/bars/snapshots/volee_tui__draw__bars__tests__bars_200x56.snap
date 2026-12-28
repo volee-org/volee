@@ -1,0 +1,6 @@
+---
+source: crates/volee-tui/src/draw/bars/tests.rs
+expression: said
+---
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                 ◐ docs-api: your opinion   ✓ 1 to read   2 at work · 2 missions
+ TREE   ↵ open  v list  / filter  │ M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

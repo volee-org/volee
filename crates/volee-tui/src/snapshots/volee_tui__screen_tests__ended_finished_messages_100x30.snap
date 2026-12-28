@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
-▌ For you  1 waits for you · 2 to read     Between agents
-
-▌ ! Bash: pytest tests/orders -q                                                             12 min
-  ✓ Documents the orders endpoints                                                           26 min
-  ✓ Documents the orders endpoints                                                           26 min
-  ▸ Settled in the last day · 0
-────────────────────────────────────────────────────────────────────────────────────────────────────
-     O>     api-orders
-     AO     worker, mission checkout · shop-api
-            ! permission · 12 min   its terminal asks in 10 min
-
-  It wants to run a command.
-
-  Run the order tests
-
-   $ pytest tests/orders -q
-  volee does not know what this does: read it before you allow it.
-
-  Your answer
-
-   1   Allow, this time only
-       → The command runs at once, then it goes on.
-
-   2   Deny
-       → Nothing runs. It is told no, and goes on without it.
-
-   i   Deny, and say why in your own words
-
-  MESSAGES             1-2 answer   i write   ↵ view   l between agents   ␣ menu   ? help   q tree
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 2 to read
+ ◇ 2 without a role · L links them
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════ esc close ═╗
+║  ▌ For you  1 waits for you, 2 to read     Between agents                                        ║
+║                                                                                                  ║
+║  ▌ ! Bash: pytest tests/orders -q                                                       12 min   ║
+║    ✓ Documents the orders endpoints                                                     26 min   ║
+║    ✓ Documents the orders endpoints                                                     26 min   ║
+║    ▸ Settled in the last day · 0                                                                 ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║       O>     api-orders                                                                          ║
+║       AO     worker, mission checkout · shop-api                                                 ║
+║              ! permission · 12 min   its terminal asks in 10 min                                 ║
+║                                                                                                  ║
+║    It wants to run a command.                                                                    ║
+║                                                                                                  ║
+║    Run the order tests                                                                           ║
+║                                                                                                  ║
+║     $ pytest tests/orders -q                                                                     ║
+║    volee does not know what this does: read it before you allow it.                              ║
+║                                                                                                  ║
+║    Your answer                                                                                   ║
+║     1   Allow, this time only                                                                    ║
+║         → The command runs at once, then it goes on.                                             ║
+║     2   Deny                                                                                     ║
+║         → Nothing runs. It is told no, and goes on without it.                                   ║
+║     i   Deny, and say why in your own words                                                      ║
+║                                                                                                  ║
+╚═ 1-2 answer   i write   ↵ view   l between agents   ␣ menu   ? help   q tree ════════════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

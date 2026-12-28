@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 1 can go ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ ▾ no agent any more                                                   ┃
-│   ◆ lead-shop        ◉ │ ┃   shop                                                                ┃
-│                        │ ┃   busy                                  uncommitted changes           ┃
-│ ▾ MISSIONS ─────────── │ ┃ ▸ done                                  can go: merged into main      ┃
-│   ◆ auth-refactor    ● │ ┃                                                                       ┃
-│   ◆ checkout         ◉ │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│ ▾╔═ remove this worktree? ════════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│  ║  /w/shop-done                                                                              ║  ┃
-│  ║  Its work landed. The branch done is kept; the daemon checks again first.                  ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  y remove   esc cancel                                                                     ║  ┃
-│  ║                                                                                            ║  ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│                        │ ┃  /w/shop-done                                                         ┃
-│                        │ ┃  c remove   p prepare   C remove the one that can go                  ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ 1 Tree, or 3 Messages, to decide                                                                 │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ L Link    o Open its card    / Filter                                                            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  CONFIRM   api-orders                                                              y yes   esc no
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
+║  WORKTREES · 1 can go                                                                            ║
+║   ▾ no agent any more                                                                            ║
+║     shop                                                                                         ║
+║     busy                                  uncommitted changes                                    ║
+║   ▸ done                                  can go: merged into main                               ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║  ╔═ remove this worktree? ════════════════════════════════════════════════════════════════════╗  ║
+║  ║                                                                                            ║  ║
+║  ║  /w/shop-done                                                                              ║  ║
+║  ║  Its work landed. The branch done is kept; the daemon checks again first.                  ║  ║
+║  ║                                                                                            ║  ║
+║  ║  y remove   esc cancel                                                                     ║  ║
+║  ║                                                                                            ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║    /w/shop-done                                                                                  ║
+║    c remove   p prepare   C remove the one that can go                                           ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ CONFIRM   y yes   esc no

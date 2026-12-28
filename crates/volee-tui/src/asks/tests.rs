@@ -794,7 +794,7 @@ fn x_sets_a_guess_aside_and_nothing_else_and_never_reaches_the_agent() {
         app.live = None;
         app.selected = Some(session);
         let shown = screen(&mut app, 190, 50);
-        assert_eq!(shown.contains("x It does not wait for me"), !guess);
+        assert_eq!(shown.contains("x not waiting"), !guess);
         app.now += 5_000;
         assert_eq!(press(&mut app, KeyCode::Char('x')), expected);
     }

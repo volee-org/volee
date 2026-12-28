@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                                                                                                                   daemon ok
-  For you  3 wait for you · 2 to read   ▌ Between agents  11 messages · 1 not delivered
-
-  All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1   shop-design 1                                                                                                        f filter
-
-                      05:30    •>     Sixth pass: 4 blocking, 3 important                                                                                    2 messages ▸
-                               RD     review-daemon  Four of them block, among which two live agents in one folder, proven for real in two ways. The worst…
-                                      with volee-0-25-0 and actions-daemon   mission volee-0-25-0
-
-                      06:20    O>     A lead left by /exit comes back                                                                                        2 messages ▸
-                               AD     actions-daemon  The person leaves its lead by /exit, and ten seconds later volee starts it again to hand it a report…
-                                      with volee-0-25-0
-
-                      06:46    O>     The nests are ready to be seen                                                                                          1 message ▸
-                               BN     birds-nests  What an agent launched, its commits and its egg are all in its nest…
-                                      with lead   mission birds-nests
-
-                      07:06    •>     One blocking, three important, seven minor                                                                             3 messages ▾
-                               RD     review-daemon  The screen saver holds, and the thirteen points of before are fixed. The blocking one…
-                                      with volee-0-25-0 and actions-daemon   mission volee-0-25-0
-
-                                       O>    volee-0-25-0 → review-daemon                                                                                           06:58
-                                       V0    Seventh pass: the new screens
-                                             Your four blocking ones are with actions-daemon. While it fixes them, read the screens: closed missions, birds…
-
-                                       •>  ▌ review-daemon → volee-0-25-0                                                                                           07:00
-                                       RD  ▌ One blocking, three important, seven minor
-                                           ▌ The screen saver holds, and the thirteen points of before are fixed. The blocking one: an agent is said delivered while its
-                                           ▌ commit is nowhere.
-
-                                       O>    volee-0-25-0 → actions-daemon                                                                                          07:01
-                                       V0    The blocking one first
-                                             Say "delivered" only when volee checked where the commit is. It is the second time that this sentence is false.
-
-                                            ┄ 2 reports of volee ▸
-
-                      07:12    ->     Where is the design?                                                                                 ✗ 1 not delivered  1 message ▸
-                               L      lead  The document has waited to be read for nine days. Tell me whether it still holds.
-                                      with shop-design   mission shop-design
-
-                      07:47    O>     Fixed and delivered, 42 trials out of 42                                                                               2 messages ▸
-                               AD     actions-daemon  "Delivered" now asks that git was read on the branch of the mission. The blocking one…
-                                      with volee-0-25-0 and review-daemon   mission volee-0-25-0
-
-
-
-
-
-
-  MESSAGES                                                                                                  ↵ conversation   i write to review-daemon   h for you   ␣ menu   ? help   q tree
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                              ✓ 2 to read   1 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                       ╭─ lead · Opus 5.5 ────────────────────────╮                                                       ┃
+│   ◆ lead                     ◉ │┃                                                       │ ◉ 3 workers wait                         │                                                       ┃
+│                                │┃                                                       │ missions 3  workers 4                    │                                                       ┃
+│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│   ◆ birds-nests║    For you  3 wait for you · 2 to read   ▌ Between agents  11 messages · 1 not delivered                                                                 ║                ┃
+│   ◆ shop-design║                                                                                                                                                          ║                ┃
+│   ◆ volee-0-25-║    All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1   shop-design 1                                                                f filter   ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║     05:30    •>     Sixth pass: 4 blocking, 3 important                                                                                  2 messages ▸    ║                ┃
+│                ║              RD     review-daemon  Four of them block, among which two live agents in one folder, proven for real in two ways. The worst…                ║                ┃
+│                ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║     06:20    O>     A lead left by /exit comes back                                                                                      2 messages ▸    ║                ┃
+│                ║              AD     actions-daemon  The person leaves its lead by /exit, and ten seconds later volee starts it again to hand it a report…                ║                ┃
+│                ║                     with volee-0-25-0                                                                                                                    ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║     06:46    O>     The nests are ready to be seen                                                                                        1 message ▸    ║                ┃
+│                ║              BN     birds-nests  What an agent launched, its commits and its egg are all in its nest…                                                    ║                ┃
+│                ║                     with lead   mission birds-nests                                                                                                      ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║     07:06    •>     One blocking, three important, seven minor                                                                           3 messages ▾    ║                ┃
+│                ║              RD     review-daemon  The screen saver holds, and the thirteen points of before are fixed. The blocking one…                                ║                ┃
+│                ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                      O>    volee-0-25-0 → review-daemon                                                                                         06:58    ║                ┃
+│                ║                      V0    Seventh pass: the new screens                                                                                                 ║                ┃
+│                ║                            Your four blocking ones are with actions-daemon. While it fixes them, read the screens: closed missions, birds…               ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                      •>  ▌ review-daemon → volee-0-25-0                                                                                         07:00    ║                ┃
+╰─ ? keys ───────║                      RD  ▌ One blocking, three important, seven minor                                                                                    ║                ┃
+╭─ actions-daemon║                          ▌ The screen saver holds, and the thirteen points of before are fixed. The blocking one: an agent is said delivered while       ║                ┃
+│ ◉ permission · ║                          ▌ its commit is nowhere.                                                                                                        ║                ┃
+│ Bash  git push ║                                                                                                                                                          ║                ┃
+│ mission/volee-0║                      O>    volee-0-25-0 → actions-daemon                                                                                        07:01    ║                ┃
+│ The tests on Li║                      V0    The blocking one first                                                                                                        ║                ┃
+│ there.         ║                            Say "delivered" only when volee checked where the commit is. It is the second time that this sentence is false.               ║                ┃
+│ repo     volee ║                                                                                                                                                          ║                ┃
+│ branch   action║                           ┄ 2 reports of volee ▸                                                                                                         ║                ┃
+│ mission  volee-║                                                                                                                                                          ║                ┃
+│ role     worker║     07:12    ->     Where is the design?                                                                               ✗ 1 not delivered  1 message ▸    ║                ┃
+│ model    Opus 5║              L      lead  The document has waited to be read for nine days. Tell me whether it still holds.                                              ║                ┃
+│ ctx      38%   ║                     with shop-design   mission shop-design                                                                                           ↓   ║                ┃
+│ where    a term╚═ ↵ conversation   i write to review-daemon   h for you   ␣ menu   ? help   q tree ═══════════════════════════════════════════════════════════════════════╝                ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  o detail ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

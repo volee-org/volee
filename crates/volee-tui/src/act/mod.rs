@@ -1484,9 +1484,15 @@ impl App {
                 return Some(None);
             }
             Mode::Work(session) => match code {
-                KeyCode::Esc => {
+                KeyCode::Esc | KeyCode::Char('q') => {
                     self.close();
+                    self.closed_by_a_key();
                     return Some(None);
+                }
+                // They act on what this work hides.
+                KeyCode::Char('v' | '/') => {
+                    self.close();
+                    return None;
                 }
                 KeyCode::Up | KeyCode::Char('k') => {
                     if self.act.cursor == 0 {
@@ -1510,14 +1516,14 @@ impl App {
                 }
                 KeyCode::Char('i') => return Some(self.write_to(session)),
                 KeyCode::Char(c) => {
-                    if matches!(c, 'y' | 'a' | 'n' | 't') {
-                        self.say("Nothing is decided here: esc goes back.".to_owned());
+                    if matches!(c, 'y' | 'a' | 't') {
+                        self.say("Nothing is answered here: M opens what waits.".to_owned());
                         return Some(None);
                     }
                     if let Some(effect) = self.agent_key(c) {
                         return Some(effect);
                     }
-                    // Views, help and quit keep working from here.
+                    // The help and the menu keep working from here.
                     return None;
                 }
                 _ => return None,

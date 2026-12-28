@@ -1388,13 +1388,11 @@ fn q_goes_to_the_tree_with_a_filter_too() {
         if between {
             key(&mut app, KeyCode::Tab);
         }
-        // `esc` clears the filter first.
-        let mut cleared = app.clone();
-        key(&mut cleared, KeyCode::Esc);
-        assert_eq!(
-            (cleared.drawer(), cleared.filter.as_str()),
-            (Some(Drawer::Messages), "")
-        );
+        // So does `esc`: only the tree takes the filter away.
+        let mut closed = app.clone();
+        key(&mut closed, KeyCode::Esc);
+        assert!(closed.uncovered(Shape::Tree));
+        assert_eq!(closed.filter, "api".into());
         assert_eq!(key(&mut app, KeyCode::Char('q')), None);
         assert!(app.uncovered(Shape::Tree));
         assert_eq!(app.filter, "api".into());

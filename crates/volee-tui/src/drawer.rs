@@ -1,9 +1,9 @@
 //! What is on screen (ADR 0071): one screen, drawn as a tree or as a list, and
 //! at most one of the three windows over it, which are called drawers here.
 //!
-//! [`App::open_drawer`] opens one and [`App::close_drawer`] closes it: nothing
-//! else changes which one is open, and [`App::drawer`] says it. Its frame and
-//! the room inside are [`frame`]: the drawers draw only what they show.
+//! `App::open_drawer` opens one and `App::close_drawer` closes it: nothing
+//! else changes which one is open, and `App::drawer` says it. Its frame and
+//! the room inside are `frame`: the drawers draw only what they show.
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -194,7 +194,7 @@ impl App {
         self.drawers.closed_at = Some(self.now);
     }
 
-    pub(crate) fn just_closed(&self) -> bool {
+    pub(crate) fn closed_a_moment_ago(&self) -> bool {
         let at = self.drawers.closed_at;
         at.is_some_and(|at| (0..TWICE_MS).contains(&(self.now - at)))
     }
@@ -216,15 +216,26 @@ impl App {
     /// the drawers, and who waits next. `None` where another window has the keys.
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn everywhere(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        let free = matches!(self.act.mode, Mode::None);
+        let work = matches!(self.act.mode, Mode::Work(_));
+        let free = work || matches!(self.act.mode, Mode::None);
         if !free || !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
             return None;
         }
         let KeyCode::Char(c) = key.code else {
             return None;
         };
-        if let Some(drawer) = Drawer::ALL.into_iter().find(|drawer| drawer.key() == c) {
-            return Some(self.toggle_drawer(drawer));
+        let drawer = Drawer::ALL.into_iter().find(|drawer| drawer.key() == c);
+        // A work has the place of the tree and of the drawers: they come back.
+        let back = matches!(c, 'n' | 'N') || c == 'u' && self.can_undo();
+        if work && (drawer.is_some() || back) {
+            self.close();
+        }
+        if let Some(drawer) = drawer {
+            return Some(if work {
+                self.open_drawer(drawer)
+            } else {
+                self.toggle_drawer(drawer)
+            });
         }
         match c {
             'n' => Some(self.next_waiting(true)),
@@ -264,7 +275,7 @@ impl App {
         }
         let next = match (at, forward) {
             (Some(at), true) => (at + 1) % (last + 1),
-            (Some(0), false) | (None, false) => last,
+            (Some(0) | None, false) => last,
             (Some(at), false) => at - 1,
             (None, true) => 0,
         };
@@ -336,18 +347,6 @@ impl App {
         self.settle_zoom();
         self.arm();
         effect
-    }
-
-    /// Closes the drawer on `session`, which it shows: a filter that hides it is
-    /// taken away.
-    pub(crate) fn close_drawer_on(&mut self, session: String) {
-        self.close_drawer();
-        if self.agent(&session).is_some_and(|a| !self.shown(a)) {
-            self.filter.clear();
-        }
-        self.selected = Some(session);
-        self.zone = Zone::View;
-        self.settle_zoom();
     }
 
     /// Runs `act` on the tree or the list, as if no drawer were over it: the

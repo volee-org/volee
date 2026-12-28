@@ -1201,7 +1201,8 @@ fn a_filter_typed_before_the_first_agent_comes_is_whole() {
             app.now += 15;
             assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
         }
-        assert_eq!(app.filter, "drone ".into(), "moment {moment}");
+        assert_eq!(app.picker.word, "drone ", "moment {moment}");
+        assert_eq!(app.filter, "drone".into(), "moment {moment}");
     }
 }
 
@@ -1328,7 +1329,7 @@ fn two_texts_refused_in_a_row_each_come_back_with_their_own_refusal() {
 fn a_row_that_changes_in_the_narrow_rail_does_not_take_the_enter() {
     let mut app = app("web-checkout", Vec::new());
     sized(&mut app, 80, 24);
-    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Tab);
     assert_eq!(app.overlay, Some(Overlay::Rail));
     press(&mut app, KeyCode::Char('j'));
     let on = app.selected.clone().unwrap();

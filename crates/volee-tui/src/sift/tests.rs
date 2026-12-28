@@ -142,9 +142,9 @@ fn a_choice_of_the_frame_is_clicked_and_clicked_again_goes_away() {
         for shape in [Shape::Tree, Shape::List] {
             let mut app = app();
             app.put_shape(shape);
-            assert!(click(&mut app, size, " at work "), "{size:?}");
-            assert_eq!(app.filter, Filter::Working, "{size:?}");
             let words = format!(" at work {} ", app.count_of(&Filter::Working));
+            assert!(click(&mut app, size, &words), "{size:?}");
+            assert_eq!(app.filter, Filter::Working, "{size:?}");
             assert!(click(&mut app, size, &words), "{size:?}");
             assert_eq!(app.filter, Filter::All, "{size:?}");
         }
@@ -180,7 +180,7 @@ fn the_shape_is_changed_with_the_mouse_at_every_size() {
 fn a_filter_that_shows_nobody_says_so_and_hides_nobody_from_the_top_line() {
     let mut app = app();
     app.sift(Filter::from("no such name"));
-    assert!(shown(&app).is_empty());
+    assert_eq!(shown(&app), [""; 0]);
     let (waiting, _) = app.column();
     assert!(!waiting.is_empty(), "who waits is never filtered");
     for (width, height) in SIZES {

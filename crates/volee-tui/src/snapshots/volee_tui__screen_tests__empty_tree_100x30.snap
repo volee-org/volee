@@ -2,9 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ✓ nothing waits for you · no session open
-────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   no session open
 
    ┏━ no agent yet · how volee arranges them ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
    ┃                                                                                            ┃
@@ -29,6 +27,8 @@ expression: "screen(&mut app, width, height)"
    ┃  agent volee follows. A lead and missions can wait.                                        ┃
    ┃                                                                                            ┃
    ┃  ␣ a w start an agent      ␣ u s setup      ␣ u d demo      ? keys                         ┃
+   ┃                                                                                            ┃
    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-  TREE   no agent                                        ␣ a w new   ␣ u s setup   ? help   q quit
+
+ TREE   ␣ a w new  ␣ u s setup  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

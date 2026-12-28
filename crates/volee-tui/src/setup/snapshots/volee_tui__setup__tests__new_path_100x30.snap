@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ nothing waits for you · no session open
-────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   no session open
+
+
     ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗
     ║                                                                                          ║
     ║    what         Write the intro                                                          ║
@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
     ╚══════════════════════════════════════════════════════════════════════════════════════════╝
 
 
-  NEW   no agent                                                                         esc close
+ NEW   esc close

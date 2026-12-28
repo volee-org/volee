@@ -132,9 +132,116 @@ fn a_q_pressed_twice_closes_a_window_and_does_not_leave_volee() {
     }
 }
 
+/// The work of `api-orders`, read from the tree or from a window.
+fn reading(from: Option<Drawer>) -> App {
+    let mut app = three_wait();
+    if let Some(drawer) = from {
+        app.open_drawer(drawer);
+    }
+    app.act.mode = Mode::Work("api-orders".to_owned());
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    app
+}
+
+#[test]
+fn a_work_closes_as_the_windows_do_and_never_leaves_volee() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Worktrees)] {
+        for close in [KeyCode::Esc, KeyCode::Char('q')] {
+            let mut app = reading(from);
+            assert_eq!(key(&mut app, close), None, "{from:?} {close:?}");
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {close:?}");
+            // What it hid is back.
+            assert_eq!(app.drawer(), from, "{close:?}");
+            app.now += 300;
+            assert_eq!(letter(&mut app, 'q'), None, "{from:?}: the same q");
+        }
+    }
+}
+
+#[test]
+fn the_keys_of_everywhere_work_over_a_work() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Worktrees)] {
+        for drawer in Drawer::ALL {
+            let mut app = reading(from);
+            letter(&mut app, drawer.key());
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {drawer:?}");
+            assert_eq!(app.drawer(), Some(drawer), "{from:?}");
+        }
+        for next in ['n', 'N'] {
+            let mut app = reading(from);
+            letter(&mut app, next);
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {next}");
+            assert!(app.drawn(Drawer::Messages), "{from:?} {next}");
+        }
+        for answer in ['y', 'a', 't'] {
+            let mut app = reading(from);
+            assert_eq!(letter(&mut app, answer), None, "{from:?} {answer}");
+            assert!(matches!(app.act.mode, Mode::Work(_)), "{from:?} {answer}");
+        }
+    }
+    let mut app = reading(None);
+    letter(&mut app, 'v');
+    assert_eq!((&app.act.mode, app.shape), (&Mode::None, Shape::List));
+    let mut app = reading(None);
+    letter(&mut app, '/');
+    assert!(app.filtering && app.act.mode == Mode::None);
+}
+
+#[test]
+fn a_q_on_what_volee_tells_closes_it_and_stays() {
+    let mut app = three_wait();
+    app.overlay = Some(Overlay::Told(crate::app::Report {
+        title: "merged".to_owned(),
+        lines: vec!["api-orders is in main.".to_owned()],
+    }));
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    assert_eq!(letter(&mut app, 'q'), None);
+    assert_eq!(app.overlay, None);
+    app.now += 300;
+    assert_eq!(letter(&mut app, 'q'), None, "the same q");
+}
+
+#[test]
+fn the_bottom_line_always_names_the_windows_the_menu_the_keys_and_q() {
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = three_wait();
+            app.put_shape(shape);
+            let shown = screen(&mut app, width, height);
+            let last = shown.lines().last().unwrap();
+            for named in [
+                "M Messages 4",
+                "J Journal",
+                "W Worktrees",
+                "menu",
+                "? keys",
+                "q quit",
+            ] {
+                assert!(last.contains(named), "{width}x{height} {named}: {last}");
+            }
+        }
+    }
+}
+
+#[test]
+fn as_many_are_at_work_on_the_top_line_as_on_the_filter() {
+    let mut app = three_wait();
+    app.take(snapshot());
+    let shown = screen(&mut app, 200, 56);
+    let working = app.count_of(&Filter::Working);
+    let top = shown.lines().next().unwrap();
+    assert!(top.contains(&format!("{working} at work")), "{top}");
+    assert!(shown.contains(&format!(" at work {working} ")), "{shown}");
+}
+
+/// How a test comes to a screen.
+type Start = (&'static str, fn(&mut App));
+
 #[test]
 fn n_goes_to_each_that_waits_from_everywhere_and_back() {
-    let starts: [(&str, fn(&mut App)); 5] = [
+    let starts: [Start; 5] = [
         ("tree", |_| {}),
         ("list", |app| app.put_shape(Shape::List)),
         ("messages", |app| {
@@ -346,7 +453,7 @@ fn an_agent_with_a_dialog_in_its_terminal_is_who_n_goes_to_from_a_conversation()
     app.now += 5_000;
     let waiting = app.asks_waiting();
     assert_eq!(waiting.len(), 1, "{waiting:?}");
-    assert_eq!(waiting[0].session, "web-checkout");
+    assert!(waiting[0].is_of("web-checkout"));
     letter(&mut app, 'n');
     assert!(app.asks.is_some());
     assert_eq!(app.note, None);

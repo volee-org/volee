@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                worker      ◉ permission    38%  ┃
 │  ╔═ api-orders wants to run a command · terminal asks in 9 min ═══════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
-│  ║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
-│ ▾║                                                                                            ║  ┃
+│ ▾║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
+│  ║                                                                                            ║  ┃
 │  ║  BASH                                                                                      ║  ┃
 │  ║  pytest tests/orders -q                                                                    ║  ┃
 │  ║  Run the order tests                                                                       ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  The terminal shows its own dialog too: the first answer wins.                             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  y allow once   n deny   r deny with a reason                                              ║  ┃
-│  ║  t answer in its terminal   ↵ view the agent   esc later                                   ║  ┃
-│  ║                                                                                            ║  ┃
-╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  DECIDE   api-orders                                                           esc later   ? help
+╰─ ║                                                                                            ║  ┃
+╭─ ║  The terminal shows its own dialog too: the first answer wins.                             ║  ┃
+│ ◉║                                                                                            ║  ┃
+│ B║  y allow once   n deny   r deny with a reason                                              ║  ┃
+│ t║  t answer in its terminal   ↵ view the agent   esc later                                   ║  ┃
+│ R║                                                                                            ║  ┃
+│ r╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ branch   feat/orders     │┃                                                                      ┃
+│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ mission  checkout        │┃                                                                      ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ DECIDE   esc later   ? help

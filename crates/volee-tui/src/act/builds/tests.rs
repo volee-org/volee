@@ -74,7 +74,7 @@ fn builds_are_offered_only_where_no_agent_is() {
         shown.contains("apps/web/.next · at most 512.0 MB"),
         "{shown}"
     );
-    assert!(!shown.contains("9.0 GB"), "{shown}");
+    assert!(!shown.contains("target · at most 9.0 GB"), "{shown}");
     app.now += 2_000;
     screen(&mut app, 100, 30);
     let folders = |effect: Option<Effect>| match effect {
@@ -117,6 +117,12 @@ fn quitting_in_the_middle_says_what_it_leaves() {
             }
             app.key(key)
         };
+        if quit == 'q' {
+            // The first one closes Worktrees.
+            assert_eq!(press(&mut app), None);
+            app.now += 2_000;
+            screen(&mut app, 100, 30);
+        }
         assert_eq!(press(&mut app), None);
         let shown = screen(&mut app, 100, 30);
         assert!(

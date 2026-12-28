@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/write/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read  
+ ◇ 2 without a role · L links them                                              
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
+┃                                                                              ┃
 ┃  ╔═ write to web-checkout ════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  It works: it reads your message at its next step, without being       ║  ┃
@@ -18,11 +18,11 @@ expression: shown
 ┃  ║  │ one.                                                                ║  ┃
 ┃  ║  │ Then run the tests.▏                                                ║  ┃
 ┃  ║                                                                        ║  ┃
-┃  ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it          ║  ┃
-┃ ▸║                                                                        ║  ┃
+┃ ▸║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it          ║  ┃
+┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 2 hidden · . show ━┛
-  INSERT   web-checkout                                   ↵ send   esc keep it
+ INSERT   web-checkout  ↵ send   esc keep it

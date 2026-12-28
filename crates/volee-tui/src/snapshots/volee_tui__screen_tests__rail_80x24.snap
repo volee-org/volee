@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ ▾ LEADS ────────────────────── ┃                                             ┃
-┃   ◆ lead-shop                ◉ ┃            lead        ◉ 1 waits       38%  ┃
-┃                                ┃            mission     ● working       38%  ┃
-┃ ▾ MISSIONS ─────────────────── ┃            mission     ◉ 1 waits       38%  ┃
-┃   ◆ auth-refactor            ● ┃            worker      ◉ permission    38%  ┃
-┃   ◆ checkout                 ◉ ┃s                                  ● 2 min   ┃
-┃                                ┃build                              ● 4 min   ┃
-┃ ▾ ON THEIR OWN ─────────────── ┃workspace                          ● 5 min   ┃
-┃   ● nightly-deps             ● ┃                                   ● 30 min  ┃
-┃   ○ try-ratatui              ○ ┃rders                              ✓ 3 min   ┃
-┃                                ┃            worker      ✓ finished      38%  ┃
-┃                                ┃overview ━━ ▾ 1 more ━━━━ 4 hidden · . show ━┛
-┃                                ┃ion ──────────────────────────────── 12 min ─╮
-┃                                ┃                                             │
-┃                                ┃                                             │
-┃                                ┃t terminal  o whole                          │
-┃                                ┃rs · worker of checkout                      │
-┃                                ┃ Link    o Open its card    / Filter         │
-┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
-  TREE   api-orders                                                  esc close
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓                                             ┃
+┃ ▾ LEADS ────────────────────── ┃            lead        ◉ 1 waits       38%  ┃
+┃   ◆ lead-shop                ◉ ┃            mission     ● working       38%  ┃
+┃                                ┃            mission     ◉ 1 waits       38%  ┃
+┃ ▾ MISSIONS ─────────────────── ┃            worker      ◉ permission    38%  ┃
+┃   ◆ auth-refactor            ● ┃s                                  ● 2 min   ┃
+┃   ◆ checkout                 ◉ ┃build                              ● 4 min   ┃
+┃                                ┃workspace                          ● 5 min   ┃
+┃ ▾ ON THEIR OWN ─────────────── ┃                                   ● 30 min  ┃
+┃   ● nightly-deps             ● ┃rders                              ✓ 3 min   ┃
+┃   ○ try-ratatui              ○ ┃            worker      ✓ finished      38%  ┃
+┃                                ┃            worker      ● working       22%  ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ TREE   esc close

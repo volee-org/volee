@@ -79,10 +79,10 @@ fn the_bottom_line_teaches_the_windows_at_every_size() {
             "W Worktrees".to_owned(),
             "␣ menu".to_owned(),
             "? keys".to_owned(),
+            "q quit".to_owned(),
         ] {
             assert!(last.contains(&words), "{size:?}: {words}: {last}");
         }
-        assert_eq!(last.contains("q quit"), size.0 >= 100, "{size:?}: {last}");
     }
 }
 

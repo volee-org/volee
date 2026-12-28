@@ -41,7 +41,7 @@ pub(crate) fn expired_question(app: &App, agent: &UiAgent) -> Option<String> {
 /// What the selection waits for or does, one entry per line, and how each
 /// line is painted.
 #[allow(clippy::too_many_lines)] // One arm per state.
-pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
     if let Some(lines) = crate::prepare::panel(agent) {
         return lines;
     }
@@ -137,12 +137,13 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 let pr = found
                     .pull_request
                     .map_or_else(String::new, |n| format!(" · PR #{n}"));
+                // The size of the change is one of the facts under it.
+                let of = |n: u32, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
                 lines.push((
                     format!(
-                        "{} in {} files · {} commits{pr}",
-                        app.work_of(agent, u16::MAX),
-                        found.files,
-                        found.ahead
+                        "{} · {}{pr}",
+                        of(found.files, "file"),
+                        of(found.ahead, "commit")
                     ),
                     theme::GREEN.into(),
                 ));
@@ -164,7 +165,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 let first = said.by_ref().take(3);
                 lines.extend(first.map(|line| (line.to_owned(), theme::TEXT.into())));
                 if said.next().is_some() {
-                    lines.push(("…".to_owned(), theme::DIM.into()));
+                    lines.push((CUT.to_owned(), theme::DIM.into()));
                 }
             }
         }
@@ -191,7 +192,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
 }
 
 /// The mission it works for, or is: its goal, and how far it is.
-fn mission_lines(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+fn mission_lines(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
     let mut lines = Vec::new();
     let card = app.mission_shown(agent);
     let objective = card.and_then(|card| card.objective.as_ref());
@@ -273,6 +274,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
         _ => dim,
     };
     let letter = agent.letter.as_ref();
+    let left = left_by(app, agent).unwrap_or_default();
     let changes = u16::try_from(width.saturating_sub(FACT)).unwrap_or(u16::MAX);
     let facts = [
         ("repo", place_of(agent), text),
@@ -283,6 +285,11 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
         ),
         ("changes", app.changes_of(agent, changes), text),
         ("mission", agent.mission.clone().unwrap_or_default(), text),
+        (
+            "left by",
+            left.strip_prefix("left by ").unwrap_or_default().to_owned(),
+            text,
+        ),
         ("role", role_line(app, agent), text),
         ("model", agent.model.clone().unwrap_or_default(), text),
         ("ctx", percent(agent), text),
@@ -316,6 +323,9 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
     }));
     lines
 }
+
+/// What is written where the rest does not fit.
+const CUT: &str = "… M shows the whole of it";
 
 /// The columns of the name of a fact.
 const FACT: usize = 9;
@@ -386,7 +396,7 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let room = usize::from(inside.height);
     if lines.len() > room {
         lines.truncate(room.saturating_sub(1));
-        lines.push(("… M shows the whole of it".to_owned(), theme::DIM.into()));
+        lines.push((CUT.to_owned(), theme::DIM.into()));
     } else {
         // What is known of it, with the room its request leaves.
         lines.extend(facts(app, agent, width));

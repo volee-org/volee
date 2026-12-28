@@ -248,7 +248,7 @@ fn the_panel_says_where_the_message_is_in_full_and_not_for_ever() {
     };
     let why = "it asks you a question, and gets your message once that is over";
     let waits = shown(&mut app, LetterState::Waiting, Some(why), None);
-    assert!(waits.contains(&format!("✉ waits: {why}")), "{waits}");
+    assert!(waits.contains("✉ waits: it asks you a question"), "{waits}");
     let now = app.now;
     let arrived = shown(&mut app, LetterState::Arrived, None, Some(now));
     assert!(arrived.contains("✉ arrived (its prompt hook)"), "{arrived}");

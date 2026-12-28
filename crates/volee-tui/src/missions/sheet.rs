@@ -169,10 +169,6 @@ impl App {
     /// Whether the keys of the actions can be used now, and on which mission.
     fn on_actions(&self) -> Result<&MissionCard, String> {
         if let Some(card) = self.sheet_keys() {
-            // `y` and `n` answer what waits, here as elsewhere.
-            if self.request().is_some() {
-                return Err("It waits for your answer first: o opens it.".to_owned());
-            }
             return Ok(card);
         }
         Err("The actions are in the zoom on a mission: + opens it.".to_owned())
@@ -186,6 +182,12 @@ impl App {
                 .ok_or("This mission is closed.")?,
             _ => self.on_actions()?,
         };
+        // What nothing undoes comes after what its agent asks: a `y` meant for
+        // that request closes no mission.
+        let last = matches!(what, Do::Release | Do::CloseReleased);
+        if last && self.request().is_some() {
+            return Err("It waits for your answer first: M opens it.".to_owned());
+        }
         let version = card.version.as_ref();
         let closed = version.filter(|v| v.frozen).map(|v| {
             format!(
@@ -563,7 +565,11 @@ impl App {
                 for (at, (text, style)) in words.into_iter().enumerate() {
                     // A row of its own: the mark of a wrapped line would be written out.
                     let text = text.trim_end_matches(crate::select::map::SPACE);
-                    if at == end && more {
+                    if at == 0 && end == 0 && more && text.width() + sign.width() > under {
+                        // A line that is whole stays whole: the second one is free.
+                        say(text, style);
+                        say(sign.trim_start(), style);
+                    } else if at == end && more {
                         let text = fit(text, under.saturating_sub(sign.width()));
                         say(&format!("{}{sign}", text.trim_end()), style);
                     } else {
@@ -714,7 +720,7 @@ impl App {
             }
             let then = "freezes this list; it asks you before it pushes";
             choice(&mut rows, "1", &format!("Release {number}"), then);
-            choice(&mut rows, "n", "One more fix first...", "");
+            choice(&mut rows, "a", "One more fix first...", "");
             choice(&mut rows, "esc", "Wait", "the next fix joins this version");
             return rows;
         }
@@ -733,7 +739,7 @@ impl App {
     /// few lines, the room is for the actions, which say who does them. With no
     /// action left to start, whoever coordinates says what comes next.
     fn where_it_is(&self, on: &UiAgent, card: &MissionCard, width: u16, above: usize) -> Vec<Row> {
-        let out = self.zoom.lines() >= crate::layout::SHORT
+        let out = self.zoom.area.height >= crate::layout::SHORT
             && crate::layout::overflows(self, on, i32::from(width) - 2, above);
         let mut said = Vec::from_iter(sentences::crew(self, on, out));
         let to_start = card.actions.iter().any(|action| action.state == Step::Next);

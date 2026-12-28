@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: text
+---
+ VOLEE   no session open
+
+    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════ esc close ═╗
+    ║  ▌ For you  nothing waits for you     Between agents                                     ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                  Nothing waits for you.                                  ║
+    ║                                                                                          ║
+    ║                                    No agent runs now.                                    ║
+    ║                                                                                          ║
+    ║              You can look away: this screen fills when an agent needs you.               ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║                                                                                          ║
+    ║   ▌ ▸ Settled in the last day · 0                                                        ║
+    ╚═ ↵ show   l between agents   ␣ menu   ? help   q tree ═══════════════════════════════════╝
+
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

@@ -575,7 +575,8 @@ impl App {
             self.beneath(|app| {
                 app.follow_selected(on);
                 let closed = app.selected.as_deref() == Some(CLOSED);
-                if !app.on_a_heading() && !(closed && !app.closed_missions().is_empty()) {
+                let on_closed = closed && !app.closed_missions().is_empty();
+                if !app.on_a_heading() && !on_closed {
                     app.keep_a_selection(&around);
                 }
             });
@@ -1748,6 +1749,11 @@ impl App {
             return None;
         }
         let told = std::mem::take(&mut self.act.leaving);
+        // The second one leaves: it does not only close what the first one said.
+        if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
+        {
+            self.overlay = None;
+        }
         let mut effect = self.take_key(key);
         if effect == Some(Effect::Quit)
             && !told
@@ -1929,9 +1935,13 @@ impl App {
             };
         }
         // A window that only reports a result gives way to the next key, and
-        // that key does what it always does: `esc` is the only one it keeps.
+        // that key does what it always does, but `esc` and `q`, which close it.
         if matches!(self.overlay, Some(Overlay::Told(_))) {
             self.overlay = None;
+            if key.code == KeyCode::Char('q') {
+                self.closed_by_a_key();
+                return None;
+            }
             if key.code == KeyCode::Esc {
                 return None;
             }
@@ -1979,7 +1989,7 @@ impl App {
         match key.code {
             KeyCode::Char('q') if self.drawer().is_some() => self.close_drawer(),
             // The `q` that closed a window, pressed twice, leaves nothing.
-            KeyCode::Char('q') if self.just_closed() => {}
+            KeyCode::Char('q') if self.closed_a_moment_ago() => {}
             KeyCode::Char('q') => return Some(Effect::Quit),
             code if crate::gestures::HELP.is(code) => {
                 self.help_scroll = 0;
@@ -2130,7 +2140,9 @@ impl App {
                     return effect;
                 }
                 if let Some(press) = press {
-                    return self.do_press(press);
+                    let effect = self.do_press(press);
+                    // As a key: nothing of the demo reaches the daemon.
+                    return self.played(effect);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {

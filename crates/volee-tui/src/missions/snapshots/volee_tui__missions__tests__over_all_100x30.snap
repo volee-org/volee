@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
- ○ 2 next     leads 1  ·  missions 4  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead             ○ │ ┃                                                                       ┃
-│                        │ ┃  ▾ ◆ lead             idle       5 min  shop     38%                  ┃
-│ ▾ MISSIONS ─────────── │ ┃      ◆ checkout-slow  working    4 min  shop-api 38%  +36 −8 ↑1       ┃
-│   ◆ checkout-slow    ● │ ┃      ◆ volee 0.25.1   working    12 min volee    38%  +84 −12 ↑2      ┃
-│   ◆ volee 0.25.1     ● │ ┃▸   ▾ ◆ search-cart    to close          shop-api                      ┃
-│   ◆ login-times      ○ │ ┃        ◌ box          to close   3 min  shop-web 38%  no commit       ┃
-│▸  ◆ search-cart      ○ │ ┃        ◌ index        to close   20 min shop-api 38%  no commit       ┃
-│                        │ ┃      ◆ login-times    to close   6 min  shop-web 38%                  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  ALL   search-cart                                            / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ nothing waits for you · 2 next
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead               ○ │┃   ◆ login-times  3 proposed         mission     ◌ to close      38%  ┃
+│                          │┃ ▸ ◆ search-cart  2 done             mission     ○ to close           ┃
+│ ▾ MISSIONS ───────────── │┃   ├─ ● box                          agent       ◌ to close      38%  ┃
+│   ◆ checkout-slow      ● │┃   ╰─ ● index                        worker      ◌ to close      38%  ┃
+│   ◆ volee 0.25.1       ● │┃                                                                      ┃
+│   ◆ login-times        ○ │┃                                                                      ┃
+│▸  ◆ search-cart        ○ │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│    ╔═ not now ══════════════════════════════════════════════════════════════════════════════╗    ┃
+│    ║                                                                                        ║    ┃
+│    ║  A digit chooses in a numbered list. Here: M Messages, J Journal, W Worktrees, v tree  ║    ┃
+╰─ ? ║  or list.                                                                              ║    ┃
+╭─ se║                                                                                        ║    ┃
+│ ○ t║  esc close                                                                             ║    ┃
+│ rep║                                                                                        ║    ┃
+│ mis╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│ role     mission         │┃                                                                      ┃
+│ ctx      ?               │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰──────────────────────────╯┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SEE   esc close

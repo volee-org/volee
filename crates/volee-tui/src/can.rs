@@ -682,8 +682,13 @@ mod tests {
             ),
             ("web-checkout", "f", "f ask", "has no finished work to read"),
             ("web-checkout", "r", "r re", "has no finished work to read"),
-            ("web-checkout", "y", "y allow", "No permission waits here"),
-            ("api-orders", "a", "a always", "suggests no rule here"),
+            (
+                "web-checkout",
+                "y",
+                "y allow",
+                "Nothing here waits for an answer",
+            ),
+            ("api-orders", "a", "a always", "M opens the request"),
             ("web-checkout", "R", "R risk", "set on the open work"),
         ] {
             let mut app = app(who);
@@ -771,7 +776,7 @@ mod tests {
 
     #[test]
     fn without_the_daemon_every_key_that_needs_it_says_so() {
-        for keys in ["d", "p", "L", "P", "Z", "y", " a"] {
+        for keys in ["d", "p", "L", "P", "Z", " a"] {
             let mut app = app("docs-api");
             app.lost();
             assert_eq!(press(&mut app, keys), None, "{keys}");
@@ -798,7 +803,7 @@ mod tests {
         ('R', &["R risk"], Do::Risk),
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
-        ('x', &["x It does not wait"], Do::NotWaiting),
+        ('x', &["x not waiting"], Do::NotWaiting),
         (
             'o',
             &[
@@ -894,8 +899,8 @@ mod tests {
                 }
             }
         });
-        // Fewer keys are on screen while nothing is asked: the panel is not there.
-        assert!(shown > 80 && refused > 100, "{shown} {refused}");
+        // The answers are in Messages only.
+        assert!(shown > 60 && refused > 100, "{shown} {refused}");
     }
 
     #[test]
