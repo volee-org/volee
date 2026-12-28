@@ -3,6 +3,7 @@
 //! sure that none comes. The one place that says so. A launch is known by its
 //! id: two may have one name.
 
+use std::collections::HashMap;
 use std::sync::{Arc, PoisonError};
 
 use volee_proto::methods::Empty;
@@ -132,10 +133,13 @@ pub(super) fn is_seen(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
 pub(crate) fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
     let commands = volee_mux::process::commands();
     let commands = commands.ok_or("the running programs could not be read")?;
-    Ok(commands
-        .into_iter()
-        .find(|(_, command)| is_of(command, &launch.id))
-        .map(|(pid, _)| pid))
+    Ok(among(&commands, launch))
+}
+
+/// The same, among `commands`: those of every program, by its process.
+pub(super) fn among(commands: &HashMap<u32, String>, launch: &LaunchRecord) -> Option<u32> {
+    let its = |(_, command): &(&u32, &String)| is_of(command, &launch.id);
+    commands.iter().find(its).map(|(pid, _)| *pid)
 }
 
 /// Whether `command` starts the agent of the launch `id`: its session has that
