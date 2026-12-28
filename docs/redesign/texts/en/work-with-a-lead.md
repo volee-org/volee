@@ -67,7 +67,7 @@ You can also tell the lead: "merge the refunds mission", then "close it".
 | Allow a command | Yes | No | No |
 | Answer another agent's question | Yes | Only if you turn it on, and only for agents under it | No |
 | Give an opinion | Yes | No | No |
-| Merge | Yes | Work under it. Not if its last tests failed, nor while the checks of its pull request fail or still run | No |
+| Merge | Yes | Work under it. Not if its last tests failed, nor while the checks of its pull request fail or still run. If GitHub shows volee no check, it is not refused | No |
 | Change an agent's model or effort | Yes | Agents under it | No |
 | Change what an agent may do without asking | Yes | No | No |
 | End an agent whose work is delivered, and put its copy away | Yes | One under it | Only the coordinator of its mission |

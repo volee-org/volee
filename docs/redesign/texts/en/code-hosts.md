@@ -24,12 +24,16 @@ follows depends on the host:
 | `git@host:owner/project.git`, `https://host/owner/project` | On a code host, whichever it is |
 | None, a folder, or an address with no owner, such as `git@host:project.git` | Only on your machine |
 
-## GitHub
+## On GitHub
 
 ### Read the work
 
 Nothing to install. With `gh`, GitHub's own command, volee also shows the number of the pull
 request.
+
+**Signed out on one host, `gh` counts as signed out on all.** The list of agents then shows no pull
+request, whatever the project. `volee daemon status` says it, on its line *forge*. You can still
+merge where `gh` is signed in.
 
 ### Merge
 
@@ -53,7 +57,8 @@ work once `gh` is signed in there: `gh auth login --hostname <your host>`. We ha
 
 volee does not show it: look at the pull request before you merge. Your own merge, and an
 [automatic one](read-and-merge.md), do not wait for the checks. What GitHub itself requires still
-holds. A [lead](work-with-a-lead.md) is refused while they fail or still run.
+holds. A [lead](work-with-a-lead.md) is refused while they fail or still run. When GitHub shows volee no
+check, the lead is not refused.
 
 **Before you turn on automatic merging**, make these checks required on GitHub, for the base branch.
 Then nothing goes in without them.

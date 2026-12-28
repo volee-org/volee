@@ -206,6 +206,8 @@ A person who merges is **not** stopped by the checks of a pull request, and vole
 **not** show their state (read again at `c46bb4e39`; an earlier version of this file said
 that it did). An automatic merge does not look at them either. Only a lead is refused while
 they fail or still run (`daemon/actions/mod.rs:666`; `daemon/actions/merge.rs:171`).
+Checks that GitHub does not show to volee count as none, and refuse nobody
+(`git/forge.rs`, `checks_state`).
 
 **With no answer:**
 

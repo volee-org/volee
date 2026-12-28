@@ -232,6 +232,7 @@ is to wait for the checks of the pull request. Until then these say that it does
 make the checks required on the code host. To change that day, once read in the code:
 
 - "Code hosts": "State of the checks", under GitHub.
+- "Work with a lead": the row "Merge", for what happens when no check is shown.
 - "Read and merge its work": "Let volee merge by itself".
 - "Is it safe?", in English and in French: the row "Can it merge without me?".
 - `SECURITY.md`, at the root: "An automatic merge never applies to a change rated high risk".
@@ -448,9 +449,12 @@ repository, with `gh` 2.103.3 and git 2.56.0, without volee.
 | | The main branch here does not move | Nothing in `merge.rs` touches it when there is an address |
 | | Without `gh`: refused | `git/error.rs:17`, "could not run". Read, not tried in volee |
 | | GitHub Enterprise | The host is ignored: `git/remote.rs:16`; `gh` decides. **Not tried** |
-| | If one account of `gh` is broken, on any host, volee counts it as signed out in the lists | `git/forge.rs`, `status`; `gh auth status --help`. Not on the page |
+| GitHub, read | One account of `gh` signed out, on any host, counts for all in the list of agents | `git/forge.rs`, `status`, reads the exit code of `gh auth status`, which is 1 "if an account on any host has authentication issues" (its `--help`); `daemon/agents_view.rs:1573`; `daemon/landed.rs:474`. **Read, not tried** |
+| | The line *forge* of `volee daemon status`; merging does not ask it | `cli/cmd/daemon.rs:349`; `daemon/actions/mod.rs:662` hands `gh` over as it is |
+| Not on the page | Of `group/team/app`, volee keeps `team/app` | `git/remote.rs:36`. True, with no effect to see: it is only compared with the pull requests that `gh` finds, and GitHub has no such groups |
 | State of the checks | Read, and never shown | `ChecksState` is used by `daemon/actions/merge.rs:171` only; its one sentence, `core/delivery.rs`, `summary`, is called by tests only |
 | | A lead is refused; the person and a rule are not | `daemon/actions/mod.rs:666`, `checks_passed` for `By::Lead` only |
+| | No check shown to volee: nobody is refused | `git/forge.rs`, `status_check_rollup` and `checks_state`: a list that is empty or absent is `ChecksState::None`; `may_merge` lets it pass |
 | | What GitHub requires still holds | `git/forge.rs`, `merge`: it never passes `--admin` |
 | GitHub, tidy up | A merged pull request is a proof | `daemon/worktrees.rs`, `complete`; `daemon/acts.rs`, `delivery_proof` |
 | Elsewhere, merge | The window says "a merge commit on this machine" | `tui/act/draw.rs:328`: no pull request is known |
