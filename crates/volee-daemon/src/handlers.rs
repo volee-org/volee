@@ -185,6 +185,10 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::settings::SettingsSet>(params)?;
             respond(crate::settings::set(shared, peer, params).await)
         }
+        volee_proto::conversation::ConversationTail::NAME => {
+            let params = parse::<volee_proto::conversation::ConversationTail>(params)?;
+            respond(crate::ui::conversation::tail(shared, peer, params).await)
+        }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
         }

@@ -60,7 +60,8 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
   with the session, `caffeinate`), the git Claude Code runs for itself to watch
   the repository (`git -c protocol.ext.allow=never`) with all that is under it and anything younger than three seconds are
   not. A program that stops running ended: the exit code is not in the
-  process table, so it is `done`.
+  process table, so how it ended is not known, and that is said (since 0.31.0; it was
+  `done` before).
 - **Said once.** The process of a command or a monitor the hooks told of is not
   listed again as a program: its shell is recognised by the command it runs.
 - **An agent is itself a boundary.** What runs under another agent is shown under
@@ -85,6 +86,22 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
 - **Folded after a while.** Running drones are always listed; the last three that
   ended in the past five minutes stay; the rest fold into `N finished`
   (`.` lists them all).
+- **The command the agent waits for** (since 0.31.0) is listed like the others. The hooks
+  give the call and its end; its shell in the process table proves that it runs, because
+  no hook says that the person allowed it. Without that shell its program is shown, as
+  before. One that ended within three seconds is only among the last tool calls.
+- **How it ended is only what something said** (since 0.31.0): `done`, `failed` with its
+  code, `stopped`, or `unknown`: a task a `Stop` no longer lists, a program that went, a
+  session that was cut. A failure stays among what runs until the agent launches something
+  again or its turn ends.
+- **A clear name** (since 0.31.0, [ADR 0071](0071-the-tree-is-the-only-screen.md)): what the agent
+  said the command is for, else its program and its own argument. A command can hold a
+  secret: its name shows no option, path, variable, address nor value, and the program
+  alone when in doubt. The whole command stays in the daemon.
+- **Bounded** (since 0.31.0): what runs, the failures that stay and the last five ends are
+  sent, the others are counted.
+- **What runs follows its agent** into its next session
+  ([ADR 0063](0063-an-agent-keeps-its-role-in-a-new-session.md)) while the program it was started in runs.
 - **Words.** The interface says "launched" (neutral), the code says drone.
 
 ## Consequences

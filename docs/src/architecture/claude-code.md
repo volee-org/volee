@@ -8,7 +8,7 @@ format tolerantly. It never parses Claude Code's internal files
 | --- | --- | --- |
 | Hooks over `http` | Every event as it happens, and a way to answer | Activity, held permissions and questions |
 | `claude agents --json` | Which sessions exist and their state | The agents |
-| Transcripts | What the agent was asked, planned, ran and said | The work screen |
+| Transcripts | What the agent was asked, planned, ran and said | The work screen, the last messages |
 | `/code-review` | Findings on a branch | The review |
 | The session's messaging socket, or `claude --bg --resume` | A way to say something to a session | A fix request you ask for, a message you write ([ADR 0051](../adr/0051-writing-to-an-agent.md)), a report; with no text, by the client, an agent you resume ([ADR 0052](../adr/0052-resuming-the-agents-that-were-cut.md)) |
 
@@ -73,6 +73,10 @@ One module, `crates/volee-daemon/src/transcript.rs`, knows the format of
 `~/.claude/projects/<directory>/<session>.jsonl`. A line that does not parse,
 or of an unknown type, is skipped and counted. An unreadable file means "no
 transcript", and the work screen shows git and hook facts only.
+
+The last messages of an agent are read from the end of the same file
+(`conversation.tail`), only when you ask for them in an open interface. The
+answer is bounded, kept nowhere and never logged; an agent that asks is refused.
 
 ## A fix request
 

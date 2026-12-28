@@ -6,6 +6,7 @@
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
 mod born;
+pub(crate) mod conversation;
 mod launched;
 mod plumage;
 pub(crate) mod programs;
