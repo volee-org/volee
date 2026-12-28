@@ -89,7 +89,7 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
             _ => json!({"prompt": format!("<task-notification><task-id>{id}</task-id>\
                 <status>killed</status></task-notification>")}),
         },
-        "PreToolUse" => match dice.roll(5) {
+        "PreToolUse" => match dice.roll(8) {
             0 => {
                 json!({"tool_name": "Agent", "tool_input": {"description": format!("task {seq}")}})
             }
@@ -104,7 +104,7 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
         },
         // Of one of the last calls, whether it was a command or not.
         "PostToolUseFailure" => {
-            let call = seq - 1 - i64::try_from(dice.roll(12)).unwrap();
+            let call = seq - 1 - i64::try_from(dice.roll(4)).unwrap();
             let mut payload = json!({"tool_use_id": format!("toolu_{call}"),
                 "error": "Exit code 7\nwords", "is_interrupt": dice.roll(3) == 0});
             if dice.roll(2) == 0 {
@@ -121,7 +121,7 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
                 "tool_use_id": format!("toolu_{}", seq - 1),
                 "tool_response": {"backgroundTaskId": id}}),
             2 | 3 => {
-                let call = seq - 1 - i64::try_from(dice.roll(12)).unwrap();
+                let call = seq - 1 - i64::try_from(dice.roll(4)).unwrap();
                 json!({"tool_name": "Bash", "tool_use_id": format!("toolu_{call}"),
                     "tool_response": {"interrupted": dice.roll(4) == 0}})
             }
@@ -191,6 +191,7 @@ fn assert_equals_a_reading(digest: &Digest, events: &[HookEvent], what: &str) {
 
 #[test]
 fn a_summary_made_event_by_event_equals_a_full_reading_in_any_order() {
+    let mut fronts: BTreeMap<String, usize> = BTreeMap::new();
     for seed in 1..=300 {
         let mut dice = Dice(seed * 7919);
         let events: Vec<HookEvent> = (1..=90).map(|seq| any(&mut dice, seq)).collect();
@@ -208,7 +209,18 @@ fn a_summary_made_event_by_event_equals_a_full_reading_in_any_order() {
                 assert_equals_a_reading(&digest, &events[..=index], &what);
             }
         }
+        for front in digest.drones().iter().filter(|drone| drone.front) {
+            *fronts.entry(format!("{:?}", front.how)).or_default() += 1;
+        }
     }
+    // The two readings would also agree on commands in front that never end.
+    let often = |how: How| {
+        fronts
+            .get(&format!("{:?}", Some(how)))
+            .is_some_and(|n| *n >= 10)
+    };
+    let ends = [How::Done, How::Failed, How::Stopped, How::Unknown];
+    assert!(ends.into_iter().all(often), "{fronts:?}");
 }
 
 fn stored(store: &Store, event: &HookEvent) {
