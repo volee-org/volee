@@ -102,7 +102,7 @@ utiliser. Aucun réglage ne change ce texte. Un agent que vous avez ouvert vous-
 commenté, et `volee config check` dit s'il est juste.
 
 **Ce que dit ce fichier l'emporte.** La fenêtre montre alors `config.lua` à côté de la ligne, et `e` l'ouvre à cet
-endroit. [Tous les réglages](../../reference/settings.md).
+endroit. [Tous les réglages](../reference/settings.md).
 
 </details>
 

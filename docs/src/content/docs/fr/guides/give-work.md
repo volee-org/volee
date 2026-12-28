@@ -119,7 +119,7 @@ volee launch worker shop-api cart-total "Ne compte plus les lignes remboursées 
 volee tell cart-total "Garde l'ancien arrondi"
 ```
 
-[Toutes les commandes](../../reference/commands.md).
+[Toutes les commandes](../reference/commands.md).
 
 </details>
 

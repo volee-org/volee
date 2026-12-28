@@ -87,5 +87,5 @@ ce qu'il trouve et n'écrit rien.
 
 volee ne démarre avec votre ordinateur que si vous lancez `volee daemon install`.
 
-Pour choisir ce que volee a le droit de faire : les [réglages](../../reference/settings.md) et les
-[règles](../../reference/rules.md).
+Pour choisir ce que volee a le droit de faire : les [réglages](settings.md) et les
+[règles](rules.md).
