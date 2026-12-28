@@ -21,3 +21,8 @@ h1#_top { font-family: var(--head); font-weight: 500; line-height: 1.1; } .sl-ma
 /* ---- the four drawings of the page "Roles" ---- */
 .pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: 1.5rem 0; padding: 1.25rem; background: var(--raise); } .pictures > div { margin: 0; display: grid; justify-items: center; gap: .75rem; } .pictures rect { fill: var(--ground); }
 @media (max-width: 599px) { .pictures { grid-template-columns: minmax(0, 1fr); } }
+
+/* A short command stays whole: `--version` never breaks after its first dash. */
+.sl-markdown-content :not(pre, a) > code { display: inline-block; max-width: 100%; }
+/* In the French menu, a page that is only in English. */
+.sidebar-content .only-english { background: none; border-color: var(--line, currentColor); color: var(--soft); font-family: var(--body); font-size: .6875rem; }
