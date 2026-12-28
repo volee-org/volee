@@ -151,6 +151,12 @@ impl Cleaning {
     pub(crate) fn left(&self) -> usize {
         self.left.len()
     }
+
+    /// The worktrees of those.
+    pub(crate) fn names(&self) -> impl Iterator<Item = String> {
+        let folders = self.left.iter().map(|one| one.path.file_name());
+        folders.map(|name| name.unwrap_or_default().to_string_lossy().into_owned())
+    }
 }
 
 impl App {

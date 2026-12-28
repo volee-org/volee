@@ -37,7 +37,7 @@ def run(j):
     ui.keys("Enter")
     j.require("choices", ui.sees("your choices"))
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     before = N.session_ids(j)

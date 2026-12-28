@@ -137,7 +137,7 @@ impl App {
             Filter::ToRead => self.own_status(agent).is_to_read(),
             Filter::Opinion => self.opinion_of(agent).is_some(),
             Filter::Repository(name) => agent.repo.as_ref() == Some(name),
-            Filter::Mission(name) => self.mission_named(agent).as_ref() == Some(name),
+            Filter::Mission(name) => self.mission_kept(agent).as_ref() == Some(name),
             Filter::Word(word) => {
                 let wanted = word.to_lowercase();
                 [
@@ -146,6 +146,7 @@ impl App {
                     agent.branch.clone(),
                     agent.former_lead.clone(),
                     agent.mission.as_ref().map(|_| self.title(agent)),
+                    Some(self.mission_named(agent).to_owned()),
                 ]
                 .into_iter()
                 .flatten()
@@ -161,10 +162,19 @@ impl App {
         opinions.find(|card| card.session_id.as_deref() == session)
     }
 
-    /// The mission an agent is of, or is.
-    fn mission_named(&self, agent: &UiAgent) -> Option<String> {
+    /// The mission an agent is of, or is, by the name it was opened with: a filter
+    /// goes on when the mission is given another one.
+    fn mission_kept(&self, agent: &UiAgent) -> Option<String> {
         let card = self.mission_of(agent).map(|card| card.name.clone());
         card.or_else(|| agent.mission.clone())
+    }
+
+    /// What a filter is called on screen: a mission by the name it has now.
+    pub(crate) fn filter_words(&self, filter: &Filter) -> String {
+        match filter {
+            Filter::Mission(name) => format!("mission {}", self.mission_called(name)),
+            other => other.words(),
+        }
     }
 
     /// Whether the agent has its place in the tree: it is shown, or one under it
@@ -236,7 +246,7 @@ impl App {
         let mut missions: Vec<String> = Vec::new();
         for agent in self.snapshot.agents.iter().filter(|a| self.listed(a)) {
             repositories.extend(agent.repo.clone());
-            missions.extend(self.mission_named(agent));
+            missions.extend(self.mission_kept(agent));
         }
         for names in [&mut repositories, &mut missions] {
             names.sort_unstable();
@@ -253,7 +263,7 @@ impl App {
         if only != Some(Named::Repositories) {
             lines.extend(missions.into_iter().map(Filter::Mission));
         }
-        lines.retain(|line| line.words().to_lowercase().contains(&typed));
+        lines.retain(|line| self.filter_words(line).to_lowercase().contains(&typed));
         if !word.is_empty() && only.is_none() {
             lines.insert(0, Filter::from(word));
         }
@@ -355,7 +365,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
         let words = match filter {
             Filter::All => "everything".to_owned(),
             Filter::Word(word) => format!("names with « {word} »"),
-            other => other.words(),
+            other => app.filter_words(other),
         };
         let count = count.to_string();
         let long = columns(&count);
@@ -438,7 +448,7 @@ pub(crate) fn border(app: &mut App, buffer: &mut Buffer, area: Rect) {
     ] {
         let on = named == Some(kind);
         let words = if on {
-            app.filter.words()
+            app.filter_words(&app.filter)
         } else {
             words.to_owned()
         };
@@ -446,7 +456,7 @@ pub(crate) fn border(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     if word {
         chips.push((
-            app.filter.words(),
+            app.filter_words(&app.filter),
             true,
             dim,
             Press::Key(KeyCode::Char('/')),

@@ -12,8 +12,8 @@ use volee_proto::records::{
 };
 use volee_proto::rpc::RpcError;
 use volee_proto::{
-    act, anomaly, between, disk, film, letters, notice, prepare, questions, roles, trees, ui,
-    waits, work,
+    act, anomaly, between, disk, film, letters, notice, prepare, questions, roles, settings, trees,
+    tune, ui, waits, work,
 };
 use volee_store::NewJournalEntry;
 
@@ -61,6 +61,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         work::MissionDone::NAME => ToItsEnd("the end of an action"),
         work::MissionFix::NAME => ToItsEnd("a fix"),
         work::MissionAct::NAME => ToItsEnd("a change of a mission"),
+        work::MissionRename::NAME => ToItsEnd("another name for a mission"),
         trees::MissionDeliver::NAME => ToItsEnd("a delivery"),
         trees::MissionRelease::NAME => ToItsEnd("the release of a worker"),
         roles::RolesLink::NAME => ToItsEnd("a role"),
@@ -69,7 +70,10 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         RecordsCloseMission::NAME => ToItsEnd("closing a mission"),
         RecordsEnding::NAME => ToItsEnd("ending an agent"),
         AgainDone::NAME => ToItsEnd("an agent started again"),
+        tune::TuneAsk::NAME => ToItsEnd("a change of the settings of an agent"),
+        tune::TuneCancel::NAME => ToItsEnd("letting a change of settings go"),
         // The disk and the settings.
+        settings::SettingsSet::NAME => ToItsEnd("a setting"),
         act::WorktreesTidy::NAME => ToItsEnd("tidying a worktree"),
         act::WorktreesSetAside::NAME => ToItsEnd("setting a work aside"),
         disk::DiskClean::NAME => ToItsEnd("making room on the disk"),
@@ -97,6 +101,8 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | act::ReviewGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME
+        | settings::SettingsList::NAME
+        | tune::TuneRead::NAME
         | act::JournalList::NAME
         | act::WorktreesList::NAME
         | act::ProjectsList::NAME

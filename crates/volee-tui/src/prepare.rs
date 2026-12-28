@@ -45,6 +45,13 @@ pub enum Ask {
     GiveUp(String),
 }
 
+impl Ask {
+    /// Whether it does something, rather than read.
+    pub(crate) fn changes(&self) -> bool {
+        !matches!(self, Self::Look(_))
+    }
+}
+
 /// What came of it.
 #[derive(Clone, Debug)]
 pub enum Said {

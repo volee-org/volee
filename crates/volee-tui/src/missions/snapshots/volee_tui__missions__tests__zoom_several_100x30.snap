@@ -9,7 +9,7 @@ expression: shown
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃  ▸ ● 1  Index the cart lines                   opus medium   20 min  ┃
 │   ◆ checkout-slow      ● │┃    ● 2  Draw the search box                    opus medium   18 min  ┃
-│   ◆ volee 0.25.1       ● │┃  a add an action   esc back                                          ┃
+│   ◆ volee 0.25.1       ● │┃  a add an action   V prepare a version   esc back                    ┃
 │   ◆ login-times 3 next ○ │┃                          ▸◆ search-cart  ●                           ┃
 │▸  ◆ search-cart        ● │┃ ┌─────────────────────────────────┤                                  ┃
 │                          │┃ │ ╭─ box ──────────────────────────────────────────────────────────╮ ┃

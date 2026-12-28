@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use volee_proto::paths::Paths;
 use volee_tui::theme::{self, Theme, settings};
 
@@ -60,14 +60,8 @@ pub(crate) fn set(name: &str) -> Result<()> {
     if let Some(why) = theme.unavailable {
         bail!("theme \"{name}\" is unavailable: {why}");
     }
-    let paths = paths()?;
-    if let Some(set) = configured(&paths) {
+    if let Some(set) = configured(&paths()?) {
         bail!("config.lua sets theme = \"{set}\", which wins: change it there");
     }
-    let file = file(&paths);
-    let mut chosen = settings::load(&file);
-    chosen.theme = Some(name.to_owned());
-    settings::save(&file, &chosen).with_context(|| format!("cannot write {}", file.display()))?;
-    println!("theme \"{name}\" kept in {}", file.display());
-    Ok(())
+    super::settings::choose("theme", Some(name.into()))
 }

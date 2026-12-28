@@ -8,6 +8,7 @@ use serde_json::Value;
 use volee_proto::act::Decision;
 use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::questions::FeedbackCard;
+use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
 
 use super::effect::{self, Effect};
@@ -15,6 +16,7 @@ use super::pick::Pick;
 use crate::act::draw::{honest, request_text};
 use crate::act::{Asked, asked};
 use crate::app::{App, Status};
+use crate::draw::panel;
 
 /// How the line of an opinion starts: its agent may ask something else too, so
 /// it has a line of its own, by its number.
@@ -236,6 +238,11 @@ impl Item {
     /// Whether `i` writes: here, or in the conversation when only its own
     /// terminal takes the answer.
     pub(crate) fn takes_words(&self) -> bool {
+        // The daemon takes only a yes or a no to a change of settings.
+        let of_settings = |id: &String| id.starts_with(volee_proto::tune::CARD_PREFIX);
+        if self.card.as_ref().is_some_and(of_settings) {
+            return false;
+        }
         match self.kind {
             Kind::Unstarted => false,
             Kind::Elsewhere | Kind::Failed => self.choices.iter().any(|c| c.go == Go::Open),
@@ -482,6 +489,11 @@ impl App {
                 item.choices = open("Open it", "");
             }
             Status::Finished | Status::Result => self.finished_item(&mut item, agent),
+            Status::Waiting if agent.change.as_ref().is_some_and(Change::is_lost) => {
+                panel::OUT_OF_SIGHT.clone_into(&mut item.title);
+                panel::OUT_OF_SIGHT.clone_into(&mut item.ask);
+                panel::OUT_OF_SIGHT_DOES.clone_into(&mut item.why);
+            }
             status if status.waits_for_you() => {
                 let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
                 item.title = honest(&what);

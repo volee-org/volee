@@ -26,6 +26,9 @@ fn by(entry: &JournalLine) -> &'static str {
         (true, "answer" | "tidy" | "aside") => "lead",
         (true, "merge") if entry.message.contains("by agent ") => "lead",
         (true, _) => "auto",
+        // Nothing proves who did it: the message says from where (ADR 0066).
+        (false, "setting") => "",
+        (false, "rename") if !entry.message.ends_with(", by you") => "agent",
         (false, _) => "you",
     }
 }
@@ -142,4 +145,27 @@ pub(super) fn entry(app: &mut App, buffer: &mut Buffer, area: Rect, id: i64) {
     let from = usize::from(app.act.scroll);
     let (_, from) = framed(buffer, area, title.trim_end(), &lines, &footer, from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_journal_says_you_only_of_what_is_known_to_be_yours() {
+        let by = |kind: &str, message: &str| {
+            super::by(&volee_proto::act::JournalLine {
+                id: 1,
+                at: 0,
+                repo: String::new(),
+                branch: String::new(),
+                kind: kind.to_owned(),
+                ok: true,
+                automatic: false,
+                message: message.to_owned(),
+            })
+        };
+        assert_eq!(by("setting", "lead.answers: off → on, in config.lua"), "");
+        assert_eq!(by("rename", "renamed from a to b, by boss"), "agent");
+        assert_eq!(by("rename", "renamed from a to b, by you"), "you");
+        assert_eq!(by("merge", "merged"), "you");
+    }
 }

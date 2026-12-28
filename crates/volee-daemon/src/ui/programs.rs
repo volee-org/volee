@@ -400,6 +400,7 @@ impl<'a> Machine<'a> {
                     kind,
                     task,
                     source: DroneSource::Program,
+                    uncertain: self.agent_above(p).is_none(),
                     started_at: started(p),
                     ..Drone::default()
                 }
@@ -424,7 +425,11 @@ pub(crate) fn follow(before: &mut Vec<Drone>, running: Vec<Drone>, now_ms: i64) 
     }
     for drone in running {
         match before.iter_mut().find(|d| d.id == drone.id) {
-            Some(known) if known.ended_at.is_none() => known.task = drone.task,
+            // Once seen under its agent, it stays its own after it left it.
+            Some(known) if known.ended_at.is_none() => {
+                known.task = drone.task;
+                known.uncertain &= drone.uncertain;
+            }
             // A new program that reuses a process id.
             Some(known) => *known = drone,
             None => before.push(drone),

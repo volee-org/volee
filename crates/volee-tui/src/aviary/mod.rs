@@ -97,6 +97,14 @@ struct Stage {
 }
 
 impl Aviary {
+    /// Draws the birds in `plumage`, those on screen too: it was chosen elsewhere.
+    pub(crate) fn wear(&mut self, plumage: Plumage) {
+        self.taste.plumage = plumage;
+        if let Some(stage) = &mut self.stage {
+            stage.painter.set_plumage(plumage);
+        }
+    }
+
     /// What to draw with; `None` is the list in words.
     pub(crate) fn fineness(&self) -> Option<Fineness> {
         match self.taste.pixels {
@@ -313,7 +321,8 @@ impl App {
         };
         let mut said = self.title(agent);
         let whole = self.mission_shown(agent).is_some();
-        if let Some(mission) = agent.mission.as_ref().filter(|m| !whole && **m != said) {
+        let mission = self.mission_named(agent);
+        if !whole && !mission.is_empty() && mission != said {
             said = format!("{said} · {mission}");
         }
         // Who leads it, when no mission says it: the lead of a coordinator, or of a worker alone.

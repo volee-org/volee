@@ -151,5 +151,6 @@ Removing a worktree is asked for in the
 worktree, a worktree with uncommitted changes or untracked files, and a detached
 `HEAD` that no local branch contains, since those commits could be lost with the
 worktree: what `origin` had at the last fetch may be gone from there. The daemon refuses too when a program
-runs in it, or when it cannot tell. Ignored files, such as build outputs,
-are deleted with it. The branch is always kept.
+runs in it, or when it cannot tell. Ignored files are deleted with it, so
+one that holds some a build does not make again
+([ADR 0028](../adr/0028-closing-a-mission-tidies.md#what-a-build-makes-again)) is kept too. The branch is always kept.

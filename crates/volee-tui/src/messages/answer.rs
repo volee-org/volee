@@ -584,6 +584,11 @@ impl App {
             self.say("h goes back to a question, to change its answer.".to_owned());
             return None;
         }
+        if !item.takes_words() {
+            self.say(crate::act::ONLY_ITS_ANSWERS.to_owned());
+            self.hold_the_sentence();
+            return None;
+        }
         if !self.may_answer(item) {
             return None;
         }

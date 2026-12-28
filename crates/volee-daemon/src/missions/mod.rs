@@ -8,6 +8,7 @@ mod closes;
 mod facts;
 mod keep;
 mod launched;
+mod names;
 mod next;
 mod rights;
 mod under_way;
@@ -22,17 +23,18 @@ use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
 use crate::ui::LaunchStore;
 
 pub(crate) use acts::{act, done};
-pub(crate) use alive::{Alive, another_lives, harness, lives_in};
+pub(crate) use alive::{Alive, agents_of, another_lives, harness, lives_in};
 pub(crate) use closes::may_close;
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{
     Halves, asked_again, given_up, joined, linked, not_started, opened, started, told,
 };
+pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, resolve_some};
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
 pub(crate) use rights::{asker, called, coordinators, led, linked_coordinator, may_lead, unlink};
-pub(crate) use under_way::{Launches, preparations, starts};
+pub(crate) use under_way::{Launches, STARTS_MS, preparations, starts};
 pub(crate) use version::fix;
 
 /// The open launch that makes `mission`, whether an agent coordinates it or
@@ -53,6 +55,7 @@ pub(crate) fn in_progress(
     launches: &[LaunchRecord],
     session: &str,
     program: &str,
+    called: impl Fn(&str) -> Option<String>,
 ) -> Option<String> {
     let its = |id: &String| {
         let mut all = launches.iter();
@@ -66,6 +69,7 @@ pub(crate) fn in_progress(
     });
     let (mission, action) = doing.max_by_key(|(_, action)| action.started_at)?;
     let name = mission.mission.as_deref().unwrap_or(&mission.name);
+    let name = called(name).unwrap_or_else(|| name.to_owned());
     Some(format!(
         "You were on {} of the mission \"{name}\", which has no result yet: go on with it, \
          unless the person asks for something else. When it is done, say so: {program} done \
@@ -80,12 +84,28 @@ pub(crate) fn is_open(store: &LaunchStore, launches: &[LaunchRecord], name: &str
     record_of(launches, name).is_some() || store.is_linked(name)
 }
 
+/// The open mission that shows `name`, or did, without having been opened with it
+/// (ADR 0068). A new one of that name could not be told from it.
+pub(crate) fn shown_by(
+    store: &LaunchStore,
+    launches: &[LaunchRecord],
+    name: &str,
+) -> Option<String> {
+    let names = store.names().unwrap_or_else(|why| {
+        tracing::warn!(why, "a mission may be opened with a name another one shows");
+        Names::default()
+    });
+    names.holder(launches, name).map(str::to_owned)
+}
+
 /// Whether the name `mission` is somebody's: an open mission has it, or an open
 /// launch does, which was started for a mission that is no more. A new one would
 /// take them in.
 pub(crate) fn is_taken(store: &LaunchStore, launches: &[LaunchRecord], mission: &str) -> bool {
     let of = |record: &LaunchRecord| record.mission.as_deref() == Some(mission);
-    launches.iter().any(of) || store.is_linked(mission)
+    launches.iter().any(of)
+        || store.is_linked(mission)
+        || shown_by(store, launches, mission).is_some()
 }
 
 /// Why nothing more goes in the version `mission` prepares.

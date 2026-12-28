@@ -137,6 +137,24 @@ pub(crate) fn lives_in(all: &Launches<'_>, folder: &Path, alive: &Alive) -> Opti
     })
 }
 
+/// The agents whose place is in `folder`, by session and name, running or not.
+pub(crate) fn agents_of(all: &Launches<'_>, folder: &Path) -> Vec<(String, String)> {
+    let inside = |path: &Path| crate::acts::inside_dir(path, folder);
+    let shown = all.snapshot.agents.iter().filter(|a| inside(a.folder()));
+    let mut agents: Vec<_> = shown
+        .map(|a| (a.session_id.clone(), display_name(a)))
+        .collect();
+    for launch in all.store.open().unwrap_or_default() {
+        let its = launch.seat.is_some_and(|seat| inside(&seat.folder));
+        if let Some(session) = launch.session_id.filter(|_| its)
+            && !agents.iter().any(|(known, _)| *known == session)
+        {
+            agents.push((session, launch.name));
+        }
+    }
+    agents
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

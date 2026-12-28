@@ -1,9 +1,9 @@
 //! What a build or a package manager makes again, in a worktree: what may be
 //! removed to give the disk its room back (ADR 0053).
 //!
-//! Stricter than what a worktree may lose when it goes: the folder must be
-//! ignored by git, hold nothing git tracks, carry a known name, sit beside what
-//! makes it again, and be a folder itself, not a link to one.
+//! The folder must be ignored by git, hold nothing git tracks, carry a known
+//! name, sit beside what makes it again, and be a folder itself, not a link to
+//! one. [`crate::sensitive`] judges what goes with a worktree by the same rule.
 
 use std::fs;
 use std::io;
@@ -45,9 +45,20 @@ const BESIDE: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Whether `path`, relative to `dir`, is a folder a tool makes again.
-fn known(dir: &Path, path: &str) -> bool {
-    let path = Path::new(path.trim_end_matches('/'));
+/// Whether `name` is one a build gives its folders. The name proves nothing.
+pub(crate) fn named_as_a_build(name: &str) -> bool {
+    ALWAYS.contains(&name) || BESIDE.iter().any(|(known, _)| *known == name)
+}
+
+/// Whether `path` is a file, and not a link to one: a link says nothing of the
+/// folder it is in.
+pub(crate) fn is_sign(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file())
+}
+
+/// Whether `path`, relative to `dir`, is a folder a tool makes again: its name
+/// and what is beside it say so, or only its tool writes there.
+pub(crate) fn known(dir: &Path, path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
         return false;
     };
@@ -64,7 +75,7 @@ fn known(dir: &Path, path: &str) -> bool {
     let parent = at.parent().unwrap_or(dir);
     ALWAYS.contains(&name)
         || BESIDE.iter().any(|(known, beside)| {
-            *known == name && beside.iter().any(|file| parent.join(file).is_file())
+            *known == name && beside.iter().any(|file| is_sign(&parent.join(file)))
         })
 }
 
@@ -133,9 +144,7 @@ pub fn linked_folders(dir: &Path) -> io::Result<Vec<PathBuf>> {
                 found.extend(path.canonicalize().ok().filter(|real| real.is_dir()));
             } else if kind.is_dir() {
                 let name = entry.file_name();
-                let build = name.to_str().is_some_and(|name| {
-                    ALWAYS.contains(&name) || BESIDE.iter().any(|(known, _)| *known == name)
-                });
+                let build = name.to_str().is_some_and(named_as_a_build);
                 if !build && name != ".git" && !path.join(".git").exists() {
                     stack.push(path);
                 }
@@ -145,30 +154,43 @@ pub fn linked_folders(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-/// Whether a repository is somewhere in `dir`: what it holds may be nowhere
-/// else. Links are not followed.
+/// The repositories somewhere in `dir`: what they hold may be nowhere else. Links
+/// are not followed, and none is looked for inside another.
 ///
 /// # Errors
 ///
 /// When a folder is not read: what it holds is then not known.
-pub fn holds_repository(dir: &Path) -> io::Result<bool> {
+pub fn repositories_in(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
     let mut stack = vec![dir.to_owned()];
     while let Some(next) = stack.pop() {
-        let mut names = Vec::new();
+        let (mut names, mut folders) = (Vec::new(), Vec::new());
         for entry in fs::read_dir(&next)? {
             let entry = entry?;
             if entry.file_type()?.is_dir() {
-                stack.push(entry.path());
+                folders.push(entry.path());
             }
             names.push(entry.file_name());
         }
         let has = |name: &str| names.iter().any(|one| one == name);
         // A bare one has no `.git`.
         if has(".git") || (has("HEAD") && has("objects") && has("refs")) {
-            return Ok(true);
+            found.push(next);
+        } else {
+            stack.extend(folders);
         }
     }
-    Ok(false)
+    found.sort();
+    Ok(found)
+}
+
+/// Whether a repository is somewhere in `dir`.
+///
+/// # Errors
+///
+/// When a folder is not read: what it holds is then not known.
+pub fn holds_repository(dir: &Path) -> io::Result<bool> {
+    repositories_in(dir).map(|found| !found.is_empty())
 }
 
 impl GitCli {
@@ -194,7 +216,7 @@ impl GitCli {
         let mut found: Vec<String> = listed
             .split(|byte| *byte == 0)
             .filter_map(|name| std::str::from_utf8(name).ok())
-            .filter(|name| name.ends_with('/') && known(dir, name))
+            .filter(|name| name.ends_with('/') && known(dir, Path::new(name)))
             .filter(|name| {
                 dir.join(name).canonicalize().is_ok_and(|real| {
                     !used

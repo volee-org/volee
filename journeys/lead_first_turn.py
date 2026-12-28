@@ -76,7 +76,7 @@ def _run(j, sandbox, nomux, merged, branch):
         ui.keys("Enter")
         j.require(needle, ui.sees(needle))
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", timeout=30))
     ui.keys("m")  # By hand: no AI is asked about the projects.

@@ -333,6 +333,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         undone: Vec::new(),
         mission: "m".to_owned(),
+        called: None,
         dry_run: true,
         resumed: false,
         decided: Vec::new(),
@@ -929,7 +930,7 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
         assert!(out.status.success(), "git {args:?}: {out:?}");
     };
     git(&main, &["init", "-q", "-b", "main"]);
-    fs::write(main.join(".gitignore"), "target/\nlab/\n").unwrap();
+    fs::write(main.join(".gitignore"), "target/\nlab/\nout/\n").unwrap();
     git(&main, &["add", "."]);
     git(&main, &["commit", "-q", "-m", "root"]);
     let wt = root.join("wt-api");
@@ -937,9 +938,11 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
         &main,
         &["worktree", "add", "-q", "-b", "api", wt.to_str().unwrap()],
     );
-    // Clean to git; a build output and a lab, both ignored.
+    // Clean to git; a build output, a lab, and an `out/` filled by hand, all ignored.
     fs::create_dir_all(wt.join("target")).unwrap();
-    fs::write(wt.join("target/x"), "build").unwrap();
+    fs::write(wt.join("target/CACHEDIR.TAG"), "build").unwrap();
+    fs::create_dir_all(wt.join("out")).unwrap();
+    fs::write(wt.join("out/notes.md"), "notes").unwrap();
     fs::create_dir_all(wt.join("lab")).unwrap();
     fs::write(wt.join("lab/results.db"), vec![1u8; 2048]).unwrap();
     let mut api = row(wt.to_str().unwrap(), "api");
@@ -959,7 +962,7 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
     assert_eq!(
         kept.kept[0].why,
         "it holds files git ignores and nothing else keeps, which removing it would lose: \
-         lab/ (1 file, 2.0 KB)"
+         lab/ (1 file, 2.0 KB), out/ (1 file, 5 B)"
     );
     // Named, it is let go.
     let agreed = super::plan(
@@ -972,6 +975,39 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
     .unwrap();
     assert_eq!(agreed.tidy.len(), 1);
     assert!(agreed.tidy[0].consented);
+}
+
+/// What could not be read is known to nobody: no yes covers it.
+#[test]
+fn a_folder_that_was_not_read_keeps_the_worktree_and_offers_nothing() {
+    let shut = Sensitive {
+        closed: vec!["lab/".to_owned()],
+        ..Sensitive::default()
+    };
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let allow = ["api".to_owned()];
+    let plan = plan_with(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &rows,
+        &|a| pane(&a.session_id),
+        &|_| shut.clone(),
+        &allow,
+    )
+    .unwrap();
+    assert!(plan.tidy.is_empty());
+    assert!(plan.kept[0].why.contains("could not read lab/"));
+    assert_eq!(plan.kept[0].consent, None);
+    let tidy = Tidy {
+        name: "api".to_owned(),
+        repo: "/r".into(),
+        path: "/r/.wt/api".into(),
+        branch: "api".to_owned(),
+        ..Tidy::default()
+    };
+    assert_eq!(guard(&tidy, &shut).unwrap().consent, None);
 }
 
 fn frozen_snapshot() -> Snapshot {
@@ -1507,5 +1543,82 @@ fn the_worktree_of_a_mission_kept_at_the_last_moment_has_somebody_to_find_it_by(
         let note = found.tidy.last().unwrap().stays("sh runs in it".to_owned());
         assert_eq!(note.name, "m");
         assert_eq!(who_stays(&found, &note), [stands]);
+    }
+}
+
+/// `volee release` itself: an `out/` filled by hand keeps the worker and its
+/// worktree, whether it is there at the first look or comes while the session ends.
+#[test]
+fn a_release_never_takes_a_folder_filled_by_hand() {
+    use volee_proto::records::Seat;
+    let git = |dir: &Path, args: &[&str]| {
+        let mut git = std::process::Command::new("git");
+        let git = git.arg("-C").arg(dir).args(["-c", "user.name=t"]);
+        let git = git.args(["-c", "user.email=t@t", "-c", "commit.gpgsign=false"]);
+        let out = git.args(args).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    };
+    let fill = |folder: &Path| {
+        fs::create_dir(folder.join("out")).unwrap();
+        fs::write(folder.join("out/notes.md"), "notes").unwrap();
+    };
+    for (first, late) in [(false, false), (true, false), (false, true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (repo, folder) = (root.join("repo"), root.join("api"));
+        fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        fs::write(repo.join(".gitignore"), "out/\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-qm", "root"]);
+        let at = folder.to_str().unwrap();
+        git(&repo, &["worktree", "add", "-q", "-b", "api", at]);
+        if first {
+            fill(&folder);
+        }
+        let record = LaunchRecord {
+            id: "l1".to_owned(),
+            name: "api".to_owned(),
+            session_id: Some("w1".to_owned()),
+            seat: Some(Seat {
+                folder: folder.clone(),
+                own: true,
+                ..Seat::default()
+            }),
+            ..LaunchRecord::default()
+        };
+        let list = json!({"rows": [WorktreeRow { repo, ..row(at, "api") }], "errors": []});
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heard = std::sync::Arc::clone(&asked);
+        let there = folder.clone();
+        fake_daemon(&root.join("d.sock"), move |method, params| {
+            let step = params["step"].as_str().unwrap_or(method).to_owned();
+            if late && step == "ends" {
+                fill(&there);
+            }
+            heard.lock().unwrap().push(step);
+            Some(match method {
+                "mission.release" => Ok(json!({"ok": true, "message": "", "record": record})),
+                "worktrees.list" => Ok(list.clone()),
+                "worktrees.tidy" => Ok(json!({"ok": true, "message": "Removed"})),
+                _ => at_rest(method),
+            })
+        });
+        let said =
+            crate::release::release("w1", &crate::release::Asked::default(), &reach_of(&root));
+        let asked = asked.lock().unwrap().clone();
+        let tidied = asked.iter().any(|step| step == "worktrees.tidy");
+        assert_eq!(tidied, !first && !late, "{asked:?} {said:?}");
+        if first {
+            let why = said.unwrap_err();
+            assert!(why.contains("out/ (1 file, 5 B)"), "{why}");
+            assert!(why.contains("nothing was ended"), "{why}");
+            assert!(!asked.iter().any(|step| step == "ends"), "{asked:?}");
+        } else if late {
+            let lines = said.unwrap().join("\n");
+            assert!(lines.contains("out/ (1 file, 5 B)"), "{lines}");
+        } else {
+            said.unwrap();
+        }
     }
 }
