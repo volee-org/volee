@@ -23,6 +23,7 @@ for (const [path, limits] of Object.entries(LIMITS)) {
     });
     await network.send("Emulation.setCPUThrottlingRate", { rate: isPhone(testInfo) ? 4 : 2 });
     await page.addInitScript(() => {
+      const box = ({ x, y, width, height }) => [x, y, width, height].map(Math.round).join(" ");
       window.seen = { largest: 0, moved: 0, what: [] };
       new PerformanceObserver((list) => { window.seen.largest = list.getEntries().at(-1).startTime; })
         .observe({ type: "largest-contentful-paint", buffered: true });
@@ -31,7 +32,7 @@ for (const [path, limits] of Object.entries(LIMITS)) {
           if (one.hadRecentInput) continue;
           window.seen.moved += one.value;
           const moved = one.sources.map(({ node, previousRect: was, currentRect: is }) =>
-            `${node?.nodeName.toLowerCase()}.${node?.className ?? ""} from ${was.y | 0} (${was.height | 0} high) to ${is.y | 0} (${is.height | 0} high)`);
+            `${node?.nodeName.toLowerCase()} "${(node?.textContent ?? "").trim().slice(0, 20)}" from ${box(was)} to ${box(is)}`);
           window.seen.what.push(`${one.value.toFixed(3)} at ${one.startTime | 0} ms: ${moved.join(", ")}`);
         }
       }).observe({ type: "layout-shift", buffered: true });
