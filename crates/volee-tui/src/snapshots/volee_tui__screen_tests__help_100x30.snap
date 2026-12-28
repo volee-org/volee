@@ -23,7 +23,7 @@ expression: "screen(&mut app, 100, 30)"
 │ Bash  pytest ║    ␣ u t        theme; u s: setup                                  ║ orders en… │ ┃
 │ tests/orders ║    q  ctrl+c    quit (the daemon keeps running)                    ║────────────╯ ┃
 │ Run the order║  A PERMISSION OR A QUESTION                                        ║ ─ ● 3 min ─╮ ┃
-│ repo     shop║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║t/CartPage… │ ┃
+│ repo     shop║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║age.tsx     │ ┃
 │ branch   feat║    ↵  i         send what is chosen; answer in your own words      ║        22% │ ┃
 │ changes  +212║    u            take the last answer back, for 5 seconds           ║────────────╯ ┃
 │ mission  chec║    ctrl-d -u    scroll what is long   h l  its questions           ║              ┃

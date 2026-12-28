@@ -23,7 +23,7 @@ expression: shown
 │ repo     shop-docs       │┃     │ deps                     │      ┊ ┃ Documents the orders en… ┃ ┃
 │ branch   docs/orders     │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ┗━ + zoom · o detail ━━━━━━┛ ┃
 │ changes  merged → main   │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
-│ mission  checkout        │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
+│ mission  checkout        │┃                                       •┈│ changes CartPage.tsx     │ ┃
 │ role     worker          │┃                                         │ +96 −4 ↑1            22% │ ┃
 │ model    Haiku 4.5       │┃                                         ╰──────────────────────────╯ ┃
 │ ctx      38%             │┃                                                                      ┃

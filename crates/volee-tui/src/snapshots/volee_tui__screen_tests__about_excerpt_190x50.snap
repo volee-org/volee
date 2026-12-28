@@ -40,7 +40,7 @@ expression: excerpt
 ╭─ try-ratatui ──────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ○ idle · 52 min                │┃                                                                                                                     ┊                                    ┃
 │ repo     sandbox               │┃                                                                                                                     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
-│ branch   main                  │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ branch   main                  │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ role     on its own · no lead… │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ ctx      ?                     │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ where    a terminal            │┃                                                                                                                       │ feat/checkout                  │ ┃

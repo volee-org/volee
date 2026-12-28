@@ -40,7 +40,7 @@ expression: "sized(&mut app, width, height)"
 ╭─ web-checkout ─║                                                                                                                                                          ║                ┃
 │ ● working · 3 m║                                                                                                                                                          ║                ┃
 │ repo     shop-w║                                                                                                                                                          ║━━ ● working ━┓ ┃
-│ branch   feat/c║                                                TO ANSWER · 1                                                                                             ║rtPage.tsx    ┃ ┃
+│ branch   feat/c║                                                TO ANSWER · 1                                                                                             ║tsx           ┃ ┃
 │ changes  +96 −4║                                                  O>   ◉ api-orders                                  1 min                                                ║              ┃ ┃
 │ mission  checko║                                                  AO   Bash: rm build                                                                                     ║kout page     ┃ ┃
 │ role     worker║                                                                                                                                                          ║              ┃ ┃

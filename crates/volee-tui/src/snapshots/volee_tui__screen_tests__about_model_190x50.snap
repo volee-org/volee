@@ -32,7 +32,7 @@ expression: by_model
 │                                │┃    ╭║  process    48000                                                                                          ║  •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    │║  session    web-checkout                                                                                   ║  ┊ │ Documents the orders endpoints │ ┃
 │                                │┃    │║                                                                                                            ║  ┊ │ docs/orders                    │ ┃
-│                                │┃    │║  Edit: src/cart/CartPage.tsx                                                                               ║  ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    │║  changes CartPage.tsx                                                                                      ║  ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │                                │┃    ╰║                                                                                                            ║  ┊ │ Haiku 4.5                      │ ┃
 │                                │┃     ║  esc close                                                                                                 ║  ┊ ╰────────────────────────────────╯ ┃
 │                                │┃     ║                                                                                                            ║  ┊                                    ┃
@@ -40,7 +40,7 @@ expression: by_model
 ╭─ web-checkout ─────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ● working · 3 min              │┃                                                                                                                     ┊                                    ┃
 │ repo     shop-web              │┃                                                                                                                     ┊ ┏━ web-checkout ━━━━━ ● working ━┓ ┃
-│ branch   feat/checkout         │┃                                                                                                                     •┈┃ Edit: src/cart/CartPage.tsx    ┃ ┃
+│ branch   feat/checkout         │┃                                                                                                                     •┈┃ changes CartPage.tsx           ┃ ┃
 │ changes  +96 −4 ↑1             │┃                                                                                                                       ┃ +96 −4 ↑1                      ┃ ┃
 │ mission  checkout              │┃                                                                                                                       ┃ Rebuilds the checkout page     ┃ ┃
 │ role     worker                │┃                                                                                                                       ┃ feat/checkout                  ┃ ┃

@@ -6,11 +6,11 @@ expression: shown
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  / ━━━━━┓
 │ ▾ LEADS ──────────────── │┃  ┏━ web-checkout ━━━━ ◌ ended ━┓                                     ┃
-│   ◆ lead-shop          ○ │┃  ┃ Edit: src/cart/CartPage.tsx ┃                                     ┃
-│                          │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
-│ ▾ MISSIONS ───────────── │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
-│   ◆ auth-refactor      ● │┃  ┃ feat/checkout               ┃                                     ┃
-│   ▾ closed (1)           │┃  ┃ ctx ▰▰▱▱▱▱▱▱ 22%            ┃                                     ┃
+│   ◆ lead-shop          ○ │┃  ┃ Last did: changes           ┃                                     ┃
+│                          │┃  ┃ CartPage.tsx                ┃                                     ┃
+│ ▾ MISSIONS ───────────── │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
+│   ◆ auth-refactor      ● │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
+│   ▾ closed (1)           │┃  ┃ feat/checkout               ┃                                     ┃
 │  ╔═ set this work aside? ═════════════════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │▸ ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                    ║  ┃

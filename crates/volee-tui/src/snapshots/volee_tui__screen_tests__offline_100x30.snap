@@ -23,7 +23,7 @@ expression: "screen(&mut app, 100, 30)"
 │ Bash  pytest             │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃
 │ tests/orders -q          │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ╰──────────────────────────╯ ┃
 │ Run the order tests      │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 5 min ─╮ ┃
-│ repo     shop-api        │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
+│ repo     shop-api        │┃                                       •┈│ changes CartPage.tsx     │ ┃
 │ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃

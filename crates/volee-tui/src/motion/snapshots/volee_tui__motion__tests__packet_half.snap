@@ -40,7 +40,7 @@ expression: text(&buffer)
 ╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ⠏ working · 12 min             │┃                                                                                                                     ┊                                    ┃
 │ repo     shop-api              │┃                                                                                                                     ┊ ╭─ web-checkout ───── ⠏ working ─╮ ┃
-│ branch   feat/orders           │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ branch   feat/orders           │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ changes  +212 −18 ↑3           │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ mission  checkout              │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ role     worker                │┃                                                                                                                       │ feat/checkout                  │ ┃

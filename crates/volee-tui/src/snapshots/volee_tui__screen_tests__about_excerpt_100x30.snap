@@ -23,7 +23,7 @@ expression: excerpt
 │ rep║  session    try-ratatui                                                                ║… │ ┃
 │ bra║                                                                                        ║──╯ ┃
 │ rol║  Waits for its next instruction.                                                       ║ ─╮ ┃
-│ ctx║                                                                                        ║… │ ┃
+│ ctx║                                                                                        ║  │ ┃
 │ whe║  esc close                                                                             ║% │ ┃
 │    ║                                                                                        ║──╯ ┃
 │    ╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃

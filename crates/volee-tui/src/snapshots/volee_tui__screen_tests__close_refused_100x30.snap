@@ -23,7 +23,7 @@ expression: "screen(&mut app, 100, 30)"
 │ 2 f╚════════════════════════════════════════════════════════════════════════════════════════╝… ┃ ┃
 │ repo     shop-docs       │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ┗━ + zoom · o read ━━━━━━━━┛ ┃
 │ branch   docs/orders     │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
-│ changes  +40 −0 ↑1       │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
+│ changes  +40 −0 ↑1       │┃                                       •┈│ Last did: changes CartP… │ ┃
 │ mission  checkout        │┃                                         │ +96 −4 ↑1            22% │ ┃
 │ role     worker          │┃                                         ╰──────────────────────────╯ ┃
 │ model    Haiku 4.5       │┃                                                                      ┃

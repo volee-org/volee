@@ -19,7 +19,7 @@ expression: "screen(&mut app(), width, height)"
 ┃     ╭─ nightly-deps ─── ● working ─╮      •┈│ +40 −0 ↑1                38% │ ┃
 ┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
 ┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
-┃                                           •┈│ Edit: src/cart/CartPage.tsx  │ ┃
+┃                                           •┈│ changes CartPage.tsx         │ ┃
 ┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

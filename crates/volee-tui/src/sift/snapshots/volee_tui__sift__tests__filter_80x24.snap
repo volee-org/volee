@@ -19,7 +19,7 @@ expression: shown
 ┃     ╭─ nig║    repo shop-docs                                 1  ║     38% │ ┃
 ┃     │ deps║    repo shop-web                                  1  ║─────────╯ ┃
 ┃     ╰─────║    mission checkout                               4  ║working ─╮ ┃
-┃           ║                                                      ║age.tsx  │ ┃
+┃           ║                                                      ║         │ ┃
 ┃           ║  ↵ keep   ↑↓ choose   esc as it was                  ║─────────╯ ┃
 ┃           ║                                                      ║           ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃

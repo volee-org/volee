@@ -40,7 +40,7 @@ expression: folded
 ╭─ checkout ─────────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ○ idle · 12 min                │┃                                                                                                                     ┊                                    ┃
 │ repo     shop                  │┃                                                                                                                     ┊ ╭─ web-checkout ─────── ◌ ended ─╮ ┃
-│ branch   main                  │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ branch   main                  │┃                                                                                                                     •┈│ Last did: changes CartPage.tsx │ ┃
 │ mission  checkout              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ role     mission               │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ model    Opus 5.5              │┃                                                                                                                       │ feat/checkout                  │ ┃

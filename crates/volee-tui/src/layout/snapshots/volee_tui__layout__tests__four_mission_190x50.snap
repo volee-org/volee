@@ -14,16 +14,16 @@ expression: "screen(&mut app, size)"
 │▸  ◆ mission-search           ○ │┃ │ Builds the index of search                    │  │ Builds the results-page of search             │  │ Builds the typo-tolerance of search           │  ┃
 │                                │┃ │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  ┃
 │                                │┃ │ ◇ subagent: reads part 0 of index       2 min │  │ ◇ subagent: reads part 0 of             2 min │  │ ◇ subagent: reads part 0 of             2 min │  ┃
+│                                │┃ │ FINISHED                                      │  │   results-page                                │  │   typo-tolerance                              │  ┃
+│                                │┃ │ ✓ subagent: reads part 1 of index       2 min │  │ ◇ subagent: reads part 2 of             4 min │  │ ◇ subagent: reads part 2 of             4 min │  ┃
 │                                │┃ ╰───────────────────────────────────────────────╯  │   results-page                                │  │   typo-tolerance                              │  ┃
-│                                │┃                                                    │ ◇ subagent: reads part 2 of             4 min │  │ ◇ subagent: reads part 2 of             4 min │  ┃
-│                                │┃                                                    │   results-page                                │  │   typo-tolerance                              │  ┃
-│                                │┃                                                    ╰───────────────────────────────────────────────╯  │ ◇ subagent: reads part 4 of             6 min │  ┃
-│                                │┃                                                                                                       │   typo-tolerance                              │  ┃
+│                                │┃                                                    │ FINISHED                                      │  │ ◇ subagent: reads part 4 of             6 min │  ┃
+│                                │┃                                                    │ ✓ subagent: reads part 1 of results-p…  2 min │  │   typo-tolerance                              │  ┃
+│                                │┃                                                    │ ✓ subagent: reads part 3 of results-p…  2 min │  │ FINISHED                                      │  ┃
+│                                │┃                                                    ╰───────────────────────────────────────────────╯  │ ✓ subagent: reads part 1 of typo-tole…  2 min │  ┃
+│                                │┃                                                                                                       │ ✓ subagent: reads part 3 of typo-tole…  2 min │  ┃
+│                                │┃                                                                                                       │ ✓ subagent: reads part 5 of typo-tole…  2 min │  ┃
 │                                │┃                                                                                                       ╰───────────────────────────────────────────────╯  ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

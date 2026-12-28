@@ -6,7 +6,7 @@ expression: shown
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃               ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━ ◌ ended · 3 min ━┓                                                                               ┃
-│   ◆ lead-shop                ○ │┃               ┃ Edit: src/cart/CartPage.tsx                              ┃                                                                               ┃
+│   ◆ lead-shop                ○ │┃               ┃ Last did: changes CartPage.tsx                           ┃                                                                               ┃
 │                                │┃               ┃ +96 −4 ↑1                                                ┃                                                                               ┃
 │ ▾ MISSIONS ─────────────────── │┃               ┃ Rebuilds the checkout page                               ┃                                                                               ┃
 │   ◆ auth-refactor            ● │┃               ┃ feat/checkout                                            ┃                                                                               ┃

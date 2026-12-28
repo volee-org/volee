@@ -40,7 +40,7 @@ expression: "screen(app, width, height)"
 ╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
 │ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃
 │ Bash  pytest tests/orders ║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
-│ Run the order tests       ║                                                                   │                                                                ║src/cart/CartPage.tsx    │ ┃
+│ Run the order tests       ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
 │ repo     shop-api         ║                                                                                                                                    ║ ↑1                      │ ┃
 │ branch   feat/orders      ║  ↑↓ line   e open config.lua   tab agent   esc close                                                                               ║ds the checkout page     │ ┃
 │ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃

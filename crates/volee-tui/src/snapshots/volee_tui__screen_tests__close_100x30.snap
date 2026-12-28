@@ -23,7 +23,7 @@ expression: "screen(&mut app, 100, 30)"
 │ r║                                                                                            ║│ ┃
 │ b╚════════════════════════════════════════════════════════════════════════════════════════════╝╯ ┃
 │ mission  checkout        │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
-│ role     mission         │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
+│ role     mission         │┃                                       •┈│ Last did: changes CartP… │ ┃
 │ model    Opus 5.5        │┃                                         │ +96 −4 ↑1            22% │ ┃
 │ ctx      38%             │┃                                         ╰──────────────────────────╯ ┃
 │ where    a terminal      │┃                                                                      ┃

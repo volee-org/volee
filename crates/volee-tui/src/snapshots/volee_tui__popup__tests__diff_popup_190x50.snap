@@ -40,7 +40,7 @@ expression: "screen(&mut app, width, height)"
 ╭─ api-or║                                                                                                                                                                         ║         ┃
 │ ◉ permi║                                                                                                                                                                         ║         ┃
 │ Bash  p║                                                                                                                                                                         ║rking ─╮ ┃
-│ Run the║                                                                                                                                                                         ║tsx    │ ┃
+│ Run the║                                                                                                                                                                         ║       │ ┃
 │ repo   ║                                                                                                                                                                         ║       │ ┃
 │ branch ║                                                                                                                                                                         ║ge     │ ┃
 │ changes║                                                                                                                                                                         ║       │ ┃

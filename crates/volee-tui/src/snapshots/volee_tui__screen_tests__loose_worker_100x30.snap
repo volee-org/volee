@@ -16,14 +16,14 @@ expression: "screen(&mut app, 100, 30)"
 │   ● loose-worker       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
 │   ● nightly-deps       ● │┃                                       ┊ ┏━ api-or… ━ ◉ permission ━┓ ┃
 │   ○ try-ratatui        ○ │┃     ╭─ loose-worker ─ ● 3 min ─╮      •┈┃ Bash: pytest             ┃ ┃
-│                          │┃     │ Edit: src/cart/CartPage… │      ┊ ┃ tests/orders -q          ┃ ┃
+│                          │┃     │ changes CartPage.tsx     │      ┊ ┃ tests/orders -q          ┃ ┃
 ╰─ ? keys ─────────────────╯┃     │ +96 −4 ↑1            22% │      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
 ╭─ api-orders ─────────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
 │ ◉ permission · 12 min    │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +40 −0 ↑1            38% │ ┃
 │ Bash  pytest             │┃     │ Try ratatui widgets on … │      ┊ │ Documents the orders en… │ ┃
 │ tests/orders -q          │┃     │ main                     │      ┊ ╰──────────────────────────╯ ┃
 │ Run the order tests      │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
-│ repo     shop-api        │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ Edit: src/cart/CartPage… │ ┃
+│ repo     shop-api        │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ changes CartPage.tsx     │ ┃
 │ branch   feat/orders     │┃     │ deps                     │        │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │        ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃     ╰──────────────────────────╯                                     ┃
