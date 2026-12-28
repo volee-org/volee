@@ -159,6 +159,8 @@ when there is no room, and to see what is running in the tree, but not what has 
     split, and an agent counts as urgent as the most urgent under it. `h` and `l` fold and
     unfold; a folded row says how many it hides and whether one waits. The list moves only as
     far as the selected row needs, as the tree does: a click never moves the rows under it.
+    On a narrow screen whole columns leave, in this order: model, activity, context, branch,
+    diff, repository, what it does; the name, the state and since when stay.
 
 ### Only facts
 
