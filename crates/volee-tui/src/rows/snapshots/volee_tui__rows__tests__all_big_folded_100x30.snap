@@ -9,9 +9,9 @@ expression: "screen(&mut app, width, height)"
 │   ◆ lead-shop          ● │┃                                                                      ┃
 │                          │┃  ▾ ◆ lead-shop       working    12 min shop     38%                  ┃
 │ ▾ MISSIONS ───────────── │┃    ▸ ◆ mission-b… +3 idle       9 min  shop     38%                  ┃
-│   ◆ mission-billing    ○ │┃    ▾ ◆ mission-mobi… idle       9 min  shop     38%                  ┃
-│   ◆ mission-mobile     ○ │┃        ✓ push-notic… finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
-│▸  ◆ mission-search     ○ │┃        ● onboarding  working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
+│   ◆ mission-billing    ● │┃    ▾ ◆ mission-mobi… idle       9 min  shop     38%                  ┃
+│   ◆ mission-mobile     ● │┃        ✓ push-notic… finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
+│▸  ◆ mission-search     ● │┃        ● onboarding  working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
 │                          │┃        ● offline-ca… working    10 min shop-ios 38%  +132 −18 ↑2     ┃
 │ ▾ ON THEIR OWN ───────── │┃▸   ▸ ◆ mission-s… +3 idle       9 min  shop     38%                  ┃
 │   ○ nightly-deps       ○ │┃  ▾ ON THEIR OWN                                                      ┃
@@ -19,7 +19,7 @@ expression: "screen(&mut app, width, height)"
 │                          │┃      ○ try-ratatui   idle       52 min sandbox  38%                  ┃
 ╰─ ? keys ─────────────────╯┃                                                                      ┃
 ╭─ mission-search ─────────╮┃                                                                      ┃
-│ ○ idle · 9 min           │┃                                                                      ┃
+│ ● 2 at work              │┃                                                                      ┃
 │ repo     shop            │┃                                                                      ┃
 │ branch   main            │┃                                                                      ┃
 │ mission  search          │┃                                                                      ┃

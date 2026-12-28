@@ -6,12 +6,12 @@ expression: "screen(&mut app, size)"
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                           ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                           ┃
-│   ◆ lead-shop                ● │┃                           ┃ ○ idle · 9 min                                                                                   ┃                           ┃
+│   ◆ lead-shop                ● │┃                           ┃ ● 2 at work                                                                                      ┃                           ┃
 │                                │┃                           ┃ Coordinates search                                                                               ┃                           ┃
 │ ▾ MISSIONS ─────────────────── │┃                           ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                           ┃
-│   ◆ mission-billing          ○ │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
-│   ◆ mission-mobile           ○ │┃ ╭─ index ───────────────────────────────────────╮  ╭─ results-page ────────────────────────────────╮  ╭─ typo-tolerance ──────────────────────────────╮  ┃
-│▸  ◆ mission-search           ○ │┃ │ ● working · 2 min                             │  │ ✓ finished · 6 min                            │  │ ● working · 10 min                            │  ┃
+│   ◆ mission-billing          ● │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
+│   ◆ mission-mobile           ● │┃ ╭─ index ───────────────────────────────────────╮  ╭─ results-page ────────────────────────────────╮  ╭─ typo-tolerance ──────────────────────────────╮  ┃
+│▸  ◆ mission-search           ● │┃ │ ● working · 2 min                             │  │ ✓ finished · 6 min                            │  │ ● working · 10 min                            │  ┃
 │                                │┃ │ Builds the index of search                    │  │ Builds the results-page of search             │  │ Builds the typo-tolerance of search           │  ┃
 │ ▾ ON THEIR OWN ─────────────── │┃ │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  ┃
 │   ○ nightly-deps             ○ │┃ │ ◇ subagent: reads part 0 of index       2 min │  │ ◇ subagent: reads part 0 of             2 min │  │ ◇ subagent: reads part 0 of             2 min │  ┃
@@ -38,7 +38,7 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                          ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
 ╭─ mission-search ───────────────╮┃                                                                                                                                                          ┃
-│ ○ idle · 9 min                 │┃                                                                                                                                                          ┃
+│ ● 2 at work                    │┃                                                                                                                                                          ┃
 │ repo     shop                  │┃                                                                                                                                                          ┃
 │ branch   main                  │┃                                                                                                                                                          ┃
 │ mission  search                │┃                                                                                                                                                          ┃
