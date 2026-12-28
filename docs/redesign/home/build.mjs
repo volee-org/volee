@@ -4,7 +4,9 @@ import fs from 'node:fs';
 const here = new URL('.', import.meta.url).pathname, read = p => fs.readFileSync(here + p, 'utf8'), at = p => fs.existsSync(here + p);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const LINK = { 'first-steps.md': 'first-steps.html' };
-const inline = s => esc(s).replace(/`([^`]+)`/g, (m, c) => /^(space|tab|esc|↵|␣|[A-Za-z,?]|[1-9])$/.test(c) ? `<kbd>${c}</kbd>` : `<code>${c}</code>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>').replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, w, u) => { const [f, h] = u.split('#'); const to = u.startsWith('http') ? u : u.startsWith('#') ? u : LINK[f] ? LINK[f] + (h ? '#' + h : '') : null; return to ? `<a href="${to}">${w}</a>` : `<a href="first-steps.html#soon" data-soon>${w}</a>`; }).replace(/ ([!?:;»])/g, '&nbsp;$1').replace(/« /g, '«&nbsp;');
+/* A straight apostrophe between two letters becomes a curved one, except in code. */
+const curl = s => s.split(/(`[^`]+`)/).map((x, i) => i % 2 ? x : x.replace(/(\p{L})'(?=\p{L})/gu, '$1’')).join('');
+const inline = s => esc(curl(s)).replace(/`([^`]+)`/g, (m, c) => /^(e?space|tab|esc|ctrl\+q|↵|␣|[A-Za-z,?]|[1-9])$/.test(c) ? `<kbd>${c}</kbd>` : `<code>${c}</code>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>').replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, w, u) => { const [f, h] = u.split('#'); const to = u.startsWith('http') ? u : u.startsWith('#') ? u : LINK[f] ? LINK[f] + (h ? '#' + h : '') : null; return to ? `<a href="${to}">${w}</a>` : `<a href="first-steps.html#soon" data-soon>${w}</a>`; }).replace(/ ([!?:;»])/g, '&nbsp;$1').replace(/« /g, '«&nbsp;');
 const SHARED = { en: JSON.parse(read('words.en.json')), fr: JSON.parse(read('words.fr.json')) };
 let ids = 0, LANG = 'en';
 function blocks(md, page) {
@@ -34,12 +36,24 @@ function texts(file, keys, page) {
 }
 function page(src, out, file, keys, more = () => ({})) {
   const en = { ...SHARED.en, ...texts(file + '.en.md', keys, 'x') }, fr = { ...SHARED.fr, ...texts(file + '.fr.md', keys, 'x') }; Object.assign(en, more(en, 'en')); Object.assign(fr, more(fr, 'fr'));
-  const used = new Set(), html = read(src).replace(/\{\{>([\w.-]+)\}\}/g, (m, f) => read('parts/' + f).trim()).replace(/data-t="([\w.]+)"([^>]*)>\{\{\}\}/g, (m, k, rest) => { if (en[k] === undefined || fr[k] === undefined) throw new Error(`no text ${k}`); used.add(k); return `data-t="${k}"${rest}>${en[k]}`; }).replace(/data-label="([\w.]+)"/g, (m, k) => { used.add(k); return `${m} aria-label="${en[k]}"`; });
+  const used = new Set(); let html = read(src).replace(/\{\{>([\w.-]+)\}\}/g, (m, f) => read('parts/' + f).trim()).replace(/data-t="([\w.]+)"([^>]*)>\{\{\}\}/g, (m, k, rest) => { if (en[k] === undefined || fr[k] === undefined) throw new Error(`no text ${k}`); used.add(k); return `data-t="${k}"${rest}>${en[k]}`; }).replace(/data-label="([\w.]+)"/g, (m, k) => { used.add(k); return `${m} aria-label="${en[k]}"`; });
   /* A text of site-docs that no template shows is said here, so that none is lost. */
   const under = k => Object.keys(en).filter(x => x.startsWith(k + '.') && !x.slice(k.length + 1).includes('.') && !x.endsWith('.h'));
   const shown = k => used.has(k) || !en[k] || under(k).filter(x => /\.(b?\d+)$/.test(x)).some(x => used.has(x)) && under(k).filter(x => /\.b\d+$/.test(x) || /b\d+$/.test(k)).every(shown);
-  for (const k in en) if (!(k in SHARED.en) && !['intro', 'introLines'].includes(k) && !/\.b\d+/.test(k) && !shown(k)) console.log(out, 'does not show', k);
+  for (const k in en) if (!(k in SHARED.en) && !['intro', 'introLines'].includes(k) && !/\.b\d+/.test(k) && k !== 'install' /* its command is in the template */ && !shown(k)) console.log(out, 'does not show', k);
+  html = html.replace(`<a href="${out}" data-t="nav`, `<a href="${out}" aria-current="page" data-t="nav`).replace(/data-hint="([\w.]+)"/g, (m, k) => `${m} placeholder="${en[k]}"`);
+  /* A browser closes a <p> at the next block: the text would stay in English. */
+  const bad = html.match(/<(?:p|h\d)\b[^>]*data-t="([\w.]+)"[^>]*><(?:p|ul|ol|div|table)\b/); if (bad) throw new Error(`${bad[1]} is a block in a paragraph`);
   fs.writeFileSync(here + out, html); fs.writeFileSync(here + out.replace('.html', '.fr.js'), `/* Written by build.mjs from ../home-texts. */\nObject.assign(FR, ${JSON.stringify(Object.fromEntries([...used].map(k => [k, fr[k]])), null, 1)});\n`);
 }
 page('home.src.html', 'index.html', 'home', ['problem', 'how', 'missions', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq', 'doc'], T => ({ sub: T.introLines[0], free: T.introLines[1].replace(/<\/?em>/g, '') }));
-if (at('first.src.html')) page('first.src.html', 'first-steps.html', 'first-steps', []);
+/* The menu of ../home-texts/menu.md: three groups of pages. */
+const PAGES = { 1: 'index.html', 2: 'index.html#demo', 5: 'first-steps.html' };
+function menu(T, lang) {
+  return { menu: read('../home-texts/menu.md').split(/^## /m).slice(1, 4).map(g => {
+    const [head, ...L] = g.split('\n'), title = head.split(' · ')[lang === 'fr' ? 1 : 0];
+    const rows = L.filter(l => /^\| \d/.test(l)).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
+    return `<h2>${inline(title)}</h2><ul>${rows.map(([n, en, fr, has]) => `<li><a href="${PAGES[n] ?? '#soon'}"${PAGES[n] ? '' : ' data-soon'}${n === '5' ? ' aria-current="page"' : ''}>${inline(lang === 'fr' ? fr : en)}${lang === 'fr' && has === 'EN' ? ` <abbr title="${T.enonly}">EN</abbr>` : ''}</a></li>`).join('')}</ul>`;
+  }).join('') };
+}
+page('first.src.html', 'first-steps.html', 'first-steps', [], menu);

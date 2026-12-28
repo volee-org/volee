@@ -3,7 +3,7 @@
    focus, and Tab always leaves it. */
 'use strict';
 const Demo = (() => {
-  const box = $('#screen'), rowsBox = $('.rows', box), pad = $('#pad'), E = new Engine(), after = [];
+  const box = $('#screen'), rowsBox = box && $('.rows', box), pad = $('#pad'), E = new Engine(), after = [];
   let size = { w: 0, h: 0, cw: 7.5, ch: 15 }, shown = [], grid = null, faces = [], beat = 0, last = 0, clock = 0, spoken = '';
 
   function measure() {
@@ -18,6 +18,8 @@ const Demo = (() => {
     grid.rows(PALETTES[site.theme]).forEach((s, i) => { if (s !== shown[i]) { rowsBox.children[i].innerHTML = shown[i] = s; } });
     portraits(box, grid, size, faces, beat); buttons(); speak(); after.forEach(f => f(E)); E.log.length = 0;
   }
+  /* A page that only shows pieces of the screen needs the heads, and no more. */
+  if (!box) return { portraits };
   /* The heads beside the names: the birds of volee, on a ground of their colour. */
   function portraits(box, grid, size, faces, beat) {
     while (faces.length < grid.faces.length) { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.append(c); faces.push(c); }

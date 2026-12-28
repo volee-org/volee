@@ -10,6 +10,7 @@ nothing is loaded from elsewhere.
 | `index.html`, `first-steps.html`, `*.fr.js` | written by `build.mjs`, never by hand |
 | `demo/` | the screen of volee: `words.js` (every word), `grid.js` (the cells), `tree.js` (the tree, alone), `engine.js` (what the keys do), `screen.js` (the drawing), `demo.js` (keyboard, mouse, size), `guide.js` (the three missions) |
 | `decor.js` | the sky, the oak and the small birds behind the screen |
+| `pieces.js`, `branches.js`, `oak.js` | the pieces of the screen in the text, the drawing of the branches, the oak of the screen saver |
 | `fidelity.md` | what in the demo is not the real program |
 
 The fonts and the birds come from `../styles`, with their licences in

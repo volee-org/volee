@@ -17,5 +17,15 @@
   "foot": "volee is free software, under the MIT or Apache 2.0 licence. The agents of the demo are invented.",
   "branchescap": "The mission “refunds” in two repositories. Each dot is a commit.",
   "branchesalt": "Drawing of the branches of one mission. In the repository api, the branch of refunds-api is delivered to mission/refunds. In the repository web, the same for refunds-web. You merge each mission/refunds into main, once.",
-  "oakalt": "A great oak with nine small birds, one for each agent of the demo."
+  "oakalt": "A great oak with nine small birds, one for each agent of the demo.",
+  "find": "Search",
+  "nofind": "Search does not work yet: this page is a draft.",
+  "menuword": "All the pages",
+  "onpage": "On this page",
+  "soon": "That page is not written yet. This draft holds the home page and First steps.",
+  "close": "Close",
+  "cap5": "The whole screen, with the invented agents of the demo.",
+  "cap6": "A request in Messages. A digit chooses, and nothing leaves before the last key.",
+  "cap8": "Finished work, open to read.",
+  "enonly": "in English"
 }

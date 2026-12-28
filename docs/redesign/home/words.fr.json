@@ -15,7 +15,17 @@
   "guidelabel": "Guide de la démo",
   "keyslabel": "Touches de la démo",
   "foot": "volee est un logiciel libre, sous licence MIT ou Apache 2.0. Les agents de la démo sont inventés.",
-  "branchescap": "La mission « refunds » dans deux dépôts. Chaque point est un commit.",
+  "branchescap": "La mission « refunds » dans deux dépôts. Chaque point est un commit.",
   "branchesalt": "Dessin des branches d’une mission. Dans le dépôt api, la branche de refunds-api est livrée à mission/refunds. Dans le dépôt web, la même chose pour refunds-web. Vous fusionnez chaque mission/refunds dans main, une seule fois.",
-  "oakalt": "Un grand chêne avec neuf petits oiseaux, un pour chaque agent de la démo."
+  "oakalt": "Un grand chêne avec neuf petits oiseaux, un pour chaque agent de la démo.",
+  "find": "Chercher",
+  "nofind": "La recherche ne marche pas encore : cette page est un brouillon.",
+  "menuword": "Toutes les pages",
+  "onpage": "Sur cette page",
+  "soon": "Cette page n’est pas encore écrite. Ce brouillon contient la page d’accueil et Premiers pas.",
+  "close": "Fermer",
+  "cap5": "L’écran entier, avec les agents inventés de la démo.",
+  "cap6": "Une demande dans Messages. Un chiffre choisit, et rien ne part avant la dernière touche.",
+  "cap8": "Un travail fini, ouvert pour être lu.",
+  "enonly": "en anglais"
 }
