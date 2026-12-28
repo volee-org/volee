@@ -10,14 +10,14 @@ expression: shown
 ┃   ├─ ● box                                  agent       ◌ to close      38%  ┃
 ┃   ╰─ ● index                                worker      ◌ to close      38%  ┃
 ┃                                                                              ┃
-┃╔═ not now ══════════════════════════════════════════════════════════════════╗┃
-┃║                                                                            ║┃
-┃║  A digit chooses in a numbered list. Here: M Messages, J Journal, W        ║┃
-┃║  Worktrees, v tree or list.                                                ║┃
-┃║                                                                            ║┃
-┃║  esc close                                                                 ║┃
-┃║                                                                            ║┃
-┃╚════════════════════════════════════════════════════════════════════════════╝┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- SEE   esc close
+ TREE   No numbered list here. M Messages, J Journal, W Worktrees.

@@ -510,9 +510,9 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
     facts
 }
 
-/// What a digit says on the tree and on the list.
-const DIGIT: &str = "A digit chooses in a numbered list. Here: M Messages, J Journal, W Worktrees, \
-                     v tree or list.";
+/// What a digit says on the tree and on the list: short, it has the bottom line
+/// of the smallest screen.
+const DIGIT: &str = "No numbered list here. M Messages, J Journal, W Worktrees.";
 
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;

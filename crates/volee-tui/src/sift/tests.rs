@@ -210,3 +210,24 @@ fn the_list_at_every_size() {
         insta::assert_snapshot!(format!("filter_{width}x{height}"), shown);
     }
 }
+
+/// The tree has one tree at a time: who the filter shows in another one is said.
+#[test]
+fn a_filter_says_who_it_shows_in_another_tree() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.sift(Filter::Working);
+        app.selected = Some("web-checkout".to_owned());
+        let elsewhere = crate::tree::elsewhere(&app);
+        assert_eq!(elsewhere, 1, "nightly-deps, on its own");
+        let text = screen(&mut app, width, height);
+        assert!(text.contains("1 more"), "{text}");
+        assert!(text.contains("v lists all"), "{text}");
+        app.key(KeyCode::Char('v').into());
+        let text = screen(&mut app, width, height);
+        assert!(text.contains("nightly-deps"), "{text}");
+        assert!(!text.contains("v lists all"), "{text}");
+        app.sift(Filter::All);
+        assert_eq!(crate::tree::elsewhere(&app), 0);
+    }
+}
