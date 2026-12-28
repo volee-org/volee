@@ -52,7 +52,7 @@ Upgrading:
 - A program that draws the whole screen and does not read the mouse has no history that volee could show: it says so.
 - An address broken over several rows opens at the first click only when the program names its target, as Claude Code does, and in tmux from its version 3.4.
 
-## [0.26.0] - 2026-12-27
+## [0.26.0] - 2026-12-28
 
 Nothing waits for you in silence any more. An agent that ends its turn with "I wait for your go" is counted, shown in red and heard like one that asks a question, and a question no longer runs out while you sleep. An agent keeps its role when you clear its conversation or send it to the background. And Messages is a new screen: whole requests that you answer with one digit, and the story of what your agents wrote to one another.
 
@@ -108,6 +108,10 @@ Upgrading:
 - After `←`, volee may wait for you to say, with `volee link`, that two sessions are one agent: when you had copied that conversation yourself, or when the daemon was stopped meanwhile.
 - A copy you make by hand of the conversation of an agent, right before you quit it (ten seconds), may get its role.
 - Codex, OpenCode and the others say that they wait with `ask_human` only.
+- A question is asked to stay for a day. It was measured held for 65 minutes with a real Claude Code, not for a whole day: if Claude Code lets go of it sooner, volee keeps the question and says how to answer it.
+- A session you opened by hand, killed while it waits for you in its words only, takes that wait with it. A question asked with the question tool stays.
+- An action you start while its agent is still ending its turn may stay held. volee says by what, and how to free it: `x` when the agent does not wait for you, or write to it.
+- `volee mission close`, typed in the instant after a launch, may say that no such mission is open. Type it again.
 
 ## [0.25.0] - 2026-12-27
 
