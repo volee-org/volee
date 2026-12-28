@@ -4,25 +4,25 @@ expression: "sized(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
-┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
-┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃  ╔═ gone ═════════════════════════════════════════════════════════════════╗  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  This request is gone: it was answered in the terminal, or its hold    ║  ┃
-┃  ║  ran out and the terminal asks now.                                    ║  ┃
-┃  ║  What you wrote is kept here until you close it.                       ║  ┃
-┃  ║  │ first no, ask me before you quit or remove any of my files▏         ║  ┃
-┃  ║                                                                        ║  ┃
-┃ ▸║  esc close                                                             ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  1 to answer · 1 to read     Between agents   tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║                                                                              ║
+║                                                                              ║
+║  ╔═ gone ═════════════════════════════════════════════════════════════════╗  ║
+║  ║                                                                        ║  ║
+║  ║  That request is gone: it was answered elsewhere, or its terminal      ║  ║
+║  ║  asks now. Nothing was sent.                                           ║  ║
+║  ║  What you wrote is kept here until you close it.                       ║  ║
+║  ║  │ first no, ask me before you quit or remove any of my files▏         ║  ║
+║  ║                                                                        ║  ║
+║  ║  esc close                                                             ║  ║
+║  ║                                                                        ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════╝  ║
+║            O>   ◉ api-orders                                  1 min          ║
+║            AO   Bash: rm build                                               ║
+║                                                                              ║
+║          TO READ · 1                                                         ║
+║          ↓ 1 more                                                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
  KEPT   esc close

@@ -1524,6 +1524,8 @@ fn nothing_answers_a_request_under_another_view() {
             key(&mut app, code);
             assert!(!app.can_undo(), "{over:?}: {code:?}");
             app.act.mode = over.clone();
+            // Enter there opens the conversation of its agent.
+            app.live = None;
         }
         // Back on it, it is read again before a key answers it.
         app.by_itself(|app| app.act.mode = Mode::None);

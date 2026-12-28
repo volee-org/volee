@@ -23,12 +23,12 @@ expression: "screen(&mut app, 100, 30)"
 │ Bash  pytest ║    ␣ u t        theme; u s: setup                                  ║              ┃
 │ tests/orders ║    q  ctrl+c    quit (the daemon keeps running)                    ║              ┃
 │ Run the order║  A PERMISSION OR A QUESTION                                        ║              ┃
-│ repo     shop║    o            read the whole of it, answer it                    ║              ┃
-│ branch   feat║                 y a n: allow once, always, deny                    ║              ┃
-│ changes  +212║    r t          deny with a reason, leave it to the terminal       ║              ┃
-│ mission  chec║  FINISHED WORK                                                     ║              ┃
-│ role     work║    o d r        read it, open the diff, ask for a review           ║              ┃
-│ model    Opus║    f m R        ask for a fix, merge, set the risk                 ║              ┃
+│ repo     shop║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║              ┃
+│ branch   feat║    ↵  i         send what is chosen; answer in your own words      ║              ┃
+│ changes  +212║    u            take the last answer back, for 5 seconds           ║              ┃
+│ mission  chec║    ctrl-d -u    scroll what is long   h l  its questions           ║              ┃
+│ role     work║    e  x  c      an opinion: see it, set it aside; the context      ║              ┃
+│ model    Opus║  FINISHED WORK                                                     ║              ┃
 │ ctx      38% ║  ↑↓ jk more keys   esc close                                       ║              ┃
 ╰ M answer  ↵ o╚════════════════════════════════════════════════════════════════════╝den · . show ━┛
  TREE   esc close

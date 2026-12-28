@@ -158,7 +158,11 @@ fn a_line_wider_than_the_window_is_read_whole() {
     let command = format!("echo {} && rm -r build", "x".repeat(150));
     wide.decisions[0].tool_input = json!({ "command": command });
     let mut app = opened(app_with(wide));
-    assert!(screen(&mut app).contains("rm -r build"));
+    // Cut between two words, never inside one.
+    let shown = screen(&mut app);
+    let (first, rest) = shown.split_once("&& rm -r ").expect("the end of it");
+    assert!(first.contains("$ echo"), "{shown}");
+    assert!(rest.contains(" build "), "{shown}");
     keys(&mut app, "y");
     assert_eq!(sent(&mut app), allow());
 }
@@ -700,12 +704,18 @@ fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
         .map(|a| a.session_id.clone())
         .collect();
     let merged = finished.first().unwrap().clone();
-    while app.selected.as_ref() != Some(&merged) {
-        keys(&mut app, "j");
+    for _ in &before {
+        if app.selected.as_ref() != Some(&merged) {
+            keys(&mut app, "n");
+        }
     }
     let at = before.iter().position(|id| *id == merged).unwrap();
     // Its work is read, then merged from the card: the card stays.
-    keys(&mut app, "o");
+    screen(&mut app);
+    app.now += READ_MS;
+    keys(&mut app, "2");
+    key(&mut app, KeyCode::Enter);
+    assert!(matches!(app.act.mode, Mode::Work(_)));
     for agent in &mut snapshot.agents {
         if agent.session_id == merged {
             agent.finished = false;
@@ -717,7 +727,7 @@ fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
     let after = app.messages();
     assert!(!after.contains(&merged));
     assert_eq!(app.selected.as_ref(), after.get(at.min(after.len() - 1)));
-    assert!(screen(&mut app).contains('▸'), "a line is highlighted");
+    assert!(screen(&mut app).contains('▌'), "a line is highlighted");
 }
 
 #[test]

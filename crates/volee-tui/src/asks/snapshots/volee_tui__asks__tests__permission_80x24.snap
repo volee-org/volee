@@ -3,26 +3,26 @@ source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
 ━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ 80x22 ━━
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxx╔═ api-orders wants to run a command · terminal asks in 10 min ══════════╗xxx
-xxx║                                                                        ║xxx
-xxx║  repo shop-api · branch feat/orders · worker · of checkout             ║xxx
-xxx║                                                                        ║xxx
-xxx║  BASH                                                                  ║xxx
-xxx║  rm build/cache                                                        ║xxx
-xxx║                                                                        ║xxx
-xxx║  The terminal shows its own dialog too: the first answer wins.         ║xxx
-xxx║                                                                        ║xxx
-xxx║  y allow once   n deny   r deny with a reason                          ║xxx
-xxx║  t answer in its terminal   ↵ view the agent   esc later               ║xxx
-xxx║                                                                        ║xxx
-xxx╚════════════════════════════════════════════════════════════════════════╝xxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+x╔═ What api-orders asks you ═════════════════════════════════════════════════╗x
+x║                                                                            ║x
+x║     O>     api-orders · worker of checkout                                 ║x
+x║     AO     ◉ asks you a permission · 2 min                                 ║x
+x║            its terminal asks in 9 min                                      ║x
+x║                                                                            ║x
+x║  It wants to run this command:                                             ║x
+x║                                                                            ║x
+x║   $ rm build/cache                                                         ║x
+x║                                                                            ║x
+x║  It deletes "build/cache". Nothing brings it back.                         ║x
+x║                                                                            ║x
+x║     1 Allow, this time only                                                ║x
+x║     2 Deny                                                                 ║x
+x║     3 Let its own terminal ask                                             ║x
+x║     i deny it, and say why in your own words                               ║x
+x║                                                                            ║x
+x║                                                                            ║x
+x║  Choose with ↓ or a digit: nothing leaves without ↵.                       ║x
+x║  ↑↓ 1-3 choose   i write   u undo   esc back to lead-shop                  ║x
+x║                                                                            ║x
+x╚════════════════════════════════════════════════════════════════════════════╝x
   FOR YOU   keys answer here, none goes to the agent  ctrl+q back to lead-shop

@@ -919,6 +919,8 @@ mod tests {
     fn the_help_keeps_every_key() {
         let mut app = app("try-ratatui");
         press(&mut app, "?");
+        screen(&mut app);
+        press(&mut app, "jjj");
         let shown = screen(&mut app);
         assert!(shown.contains("diff") && shown.contains("merge"), "{shown}");
     }

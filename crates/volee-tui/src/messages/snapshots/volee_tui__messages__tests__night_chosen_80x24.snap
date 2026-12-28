@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/messages/tests.rs
+expression: "screen(&mut app, size)"
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon   +2       ◐ 1 opinion   ✓ 2 to read
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  3 to answer · 1 opinion · 2 to read     Between agents           ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ◉   ◉   ◉ volee-0-25-0   ◐   ✓   ✓                                 n next  ║
+║                                                                              ║
+║     O>     volee-0-25-0 · mission · volee                                    ║
+║     V0     ◉ asks you a question · 12 min                                    ║
+║                                                                              ║
+║                                                                              ║
+║  Everything is green, but for 7 minor defects. Do I publish 0.25.0?          ║
+║                                                                              ║
+║  You said yes "once all is green". The blocking one and the 3 important      ║
+║  ones are fixed. Seven details of display are left: none loses any work.     ║
+║                                                                              ║
+║   ▸ 1 Yes, publish. The 7 go into 0.26.0  advised                            ║
+║       It merges, publishes, then installs 0.25.0 on this Mac.                ║
+║     2 No, fix them first                                                     ║
+║     3 Show me the 7 first                                                    ║
+║     i answer in your own words                                               ║
+║                                                                              ║
+║   ↵ Send   “Yes, publish. The 7 go into 0.26.0”                              ║
+╚═ ↑↓ 1-3 choose   ↵ send   i write   n next, it comes back ═══════════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

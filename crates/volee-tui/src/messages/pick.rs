@@ -116,8 +116,9 @@ impl Pick {
 
     /// Everything the person wrote, to give it back when it can go nowhere.
     pub(crate) fn written(&self) -> Option<String> {
-        let words = self.parts.iter().map(|part| part.words.trim());
-        let words: Vec<&str> = words.filter(|words| !words.is_empty()).collect();
+        // As it was typed: the person may still be writing it.
+        let words = self.parts.iter().map(|part| part.words.as_str());
+        let words: Vec<&str> = words.filter(|words| !words.trim().is_empty()).collect();
         (!words.is_empty()).then(|| words.join("\n"))
     }
 }

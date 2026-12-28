@@ -599,8 +599,9 @@ impl App {
                 'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0' | '+' | '-' | '=' | '_' | 'v' | 'n'
                 | 'N' | 'M' | 'J' | 'W',
             ) => in_views,
-            // It closed the window that went, if one did.
-            KeyCode::Char('q') => held == Held::Row,
+            // It closed the window that went, if one did. The requests over a
+            // conversation stay open on the next one: it is a letter there.
+            KeyCode::Char('q') => held == Held::Row && !matches!(now, Surface::Asks(..)),
             _ => false,
         }
     }

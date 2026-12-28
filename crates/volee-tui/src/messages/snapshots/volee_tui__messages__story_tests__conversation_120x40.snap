@@ -3,42 +3,42 @@ source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                 ✓ 2 to read
-╭─ R╔═ review-daemon ⇄ volee-0-25-0 ═══════════════════════════════════════════════════════════════════════════════╗━━━┓
-│ ▾ ║  •>    review-daemon → volee-0-25-0                                                                  05:29   ║   ┃
-│   ║  RD    Sixth pass: 4 blocking, 3 important                                                                   ║%  ┃
-│   ║        Four of them block, among which two live agents in one folder, proven for real in two ways. The       ║%  ┃
-│ ▾ ║        worst: to release an agent while its project is being prepared puts two agents in the same folder.    ║%  ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━┓
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
+│   ║    For you  3 to answer · 2 to read   ▌ Between agents  11 messages · 1 not delivered    tab the other part  ║%  ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║%  ┃
+│ ▾ ║  review-daemon ⇄ volee-0-25-0                                                                 esc the story  ║%  ┃
 │   ║                                                                                                              ║%  ┃
-│   ║       ┄ volee  review-daemon has finished its turn. It rests.                                                ║%  ┃
-│   ║                                                                                                              ║%  ┃
-│   ║  O>    volee-0-25-0 → review-daemon                                                                  06:58   ║%  ┃
-│   ║  V0    Seventh pass: the new screens                                                                         ║%  ┃
-│   ║        Your four blocking ones are with actions-daemon. While it fixes them, read the screens: closed        ║   ┃
-│   ║        missions, birds, screen saver.                                                                        ║   ┃
+│   ║   •>    review-daemon → volee-0-25-0                                                                05:29    ║%  ┃
+│   ║   RD    Sixth pass: 4 blocking, 3 important                                                                  ║%  ┃
+│   ║         Four of them block, among which two live agents in one folder, proven for real in two ways. The      ║%  ┃
+│   ║         worst: to release an agent while its project is being prepared puts two agents in the same           ║%  ┃
+│   ║         folder.                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║  •>  ▌ review-daemon → volee-0-25-0                                                                  07:00   ║   ┃
-│   ║  RD  ▌ One blocking, three important, seven minor                                                            ║   ┃
-│   ║      ▌ The screen saver holds, and the thirteen points of before are fixed. The blocking one: an agent is    ║   ┃
-│   ║      ▌ said delivered while its commit is nowhere.                                                           ║   ┃
+│   ║        ┄ volee  review-daemon has finished its turn. It rests.                                               ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║       ┄ volee  review-daemon has finished its turn. It rests.                                                ║   ┃
+│   ║   O>    volee-0-25-0 → review-daemon                                                                06:58    ║   ┃
+│   ║   V0    Seventh pass: the new screens                                                                        ║   ┃
+│   ║         Your four blocking ones are with actions-daemon. While it fixes them, read the screens: closed       ║   ┃
+│   ║         missions, birds, screen saver.                                                                       ║   ┃
 │   ║                                                                                                              ║   ┃
-│   ║  O>    volee-0-25-0 → review-daemon  sent, no proof yet                                              07:47   ║   ┃
-│   ║  V0    Eighth pass: the fixed screens                                                                        ║   ┃
-│   ║        Do not stop what you do. Tell me plainly whether something still blocks.                              ║   ┃
+│   ║   •>  ▌ review-daemon → volee-0-25-0                                                                07:00    ║   ┃
+│   ║   RD  ▌ One blocking, three important, seven minor                                                           ║   ┃
+│   ║       ▌ The screen saver holds, and the thirteen points of before are fixed. The blocking one: an agent      ║   ┃
+│   ║       ▌ is said delivered while its commit is nowhere.                                                       ║   ┃
 ╰─ ?║                                                                                                              ║   ┃
-╭─ a║                                                                                                              ║   ┃
+╭─ a║        ┄ volee  review-daemon has finished its turn. It rests.                                               ║   ┃
 │ ◉ ║                                                                                                              ║   ┃
-│ Ba║                                                                                                              ║   ┃
-│ mi║                                                                                                              ║   ┃
-│ Th║                                                                                                              ║   ┃
+│ Ba║   O>    volee-0-25-0 → review-daemon  sent, no proof yet                                            07:47    ║   ┃
+│ mi║   V0    Eighth pass: the fixed screens                                                                       ║   ┃
+│ Th║         Do not stop what you do. Tell me plainly whether something still blocks.                             ║   ┃
 │ ru║                                                                                                              ║   ┃
 │ re║                                                                                                              ║   ┃
 │ br║                                                                                                              ║   ┃
 │ mi║                                                                                                              ║   ┃
 │ ro║                                                                                                              ║   ┃
-│ mo║──────────────────────────────────────────────────────────────────────────────────────────────────────────────║   ┃
-│ ct║  i   Write to review-daemon                                                                                  ║   ┃
-│ wh║ j k scroll   tab to volee-0-25-0   q close                                                                   ║   ┃
-╰ M ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════╝━━━┛
+│ mo║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
+│ ct║   i   Write to review-daemon                                                                                 ║   ┃
+│ wh╚═ ↑↓ scroll   i write to review-daemon   h l to volee-0-25-0 instead   esc back to the story ═════════════════╝   ┃
+╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGE   esc back

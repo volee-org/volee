@@ -134,6 +134,13 @@ impl App {
             _ if !(key.modifiers - KeyModifiers::SHIFT).is_empty() => return None,
             KeyCode::PageDown => self.turn_text(true),
             KeyCode::PageUp => self.turn_text(false),
+            KeyCode::Char('u') => {
+                let writes = !self.can_undo();
+                self.undo();
+                if writes {
+                    self.hold_the_sentence();
+                }
+            }
             _ if self.flown().is_some() => return self.flown_key(key),
             code => {
                 let item = self.inbox_item()?;
@@ -455,6 +462,10 @@ impl App {
 
     /// `x`: an opinion that will get no answer, or a wait that is none.
     pub(super) fn set_aside(&mut self, item: &Item) -> Option<Effect> {
+        if matches!(self.connection, Connection::Offline(_)) {
+            self.say(UNREACHABLE.to_owned());
+            return None;
+        }
         if !self.was_there(item) {
             return None;
         }
