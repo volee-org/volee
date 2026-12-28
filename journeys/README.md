@@ -12,6 +12,7 @@ python3 journeys/run.py                        # build volee, run every journey 
 python3 journeys/run.py --short                # the ten essential ones, about a quarter of an hour
 python3 journeys/run.py --only permission      # some of them (repeatable)
 python3 journeys/run.py --repeat 3             # three times in a row
+python3 journeys/run.py --lanes 3              # three at a time, see below
 python3 journeys/run.py --volee path/to/volee  # a binary that is already built
 python3 journeys/permission.py                 # one journey on its own
 ```
@@ -30,6 +31,24 @@ installed, **a test token** (below), and the sandbox repositories `alpha`, `beta
 `~/volee-sandboxes` (or the folder named by `VOLEE_JOURNEY_SANDBOXES`), each with a `main` branch and trusted by Claude Code
 once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
 (`--model` changes it): a full run spends a little quota.
+
+## Several at a time
+
+`--lanes N` plays N journeys at a time, the longest first (`durations.json` says how long each took).
+[`lanes.py`](lanes.py) lists what the journeys share and what becomes of it. In short:
+
+- each journey of a lane has copies of the sandbox repositories made for it, and a hook port of
+  its lane: a lane never waits for another, and yours are not touched by it;
+- what a journey says goes to a file of its own, in `target/journeys/<date>/`, with the summary and
+  the durations measured (copy those over `durations.json` when they moved much);
+- the journeys that measure the machine, or a time a person waits, run alone at the end (`ALONE`),
+  and so does everything on a system without the fence, whose guard could not tell the lanes apart;
+- a journey that fails in its lane is played again alone, in the sandbox repositories themselves.
+  Green, the summary says « sensitive to lanes »; red, it is a failure. Both outputs stay;
+- `ctrl+c` lets each journey that plays remove what it made, and starts no other.
+
+A new journey that looks at the processes of the machine must know its own: `common.of_another_run`
+sets aside those proven to be of another run, and only those.
 
 ## Run by an agent
 
