@@ -41,8 +41,9 @@ for a terminal known to draw them itself: nothing can be asked of one, and an em
 box is worse than a big pixel. Without true color, or under 80x24, words.
 
 **Few frames.** Ten a second while a bird flies, calls or hatches, five
-otherwise, none when nothing can move. A still part of the picture costs nothing: only the
-cells that changed are written. Time that passed unseen is not played.
+otherwise, none when nothing can move: every agent is only awake, or its work is in the base. An agent
+asleep (its `z`), work to read (its egg shines) and one that is stuck (its `!`) keep the five a second, for as
+long as they are there. A still part of the picture costs nothing: only the cells that changed are written. Time that passed unseen is not played.
 
 **The film replays what is stored.** `film.read` gives the moments of a period, from the
 hook events, the messages, the journal and the closed missions, read when asked and stored
@@ -180,7 +181,8 @@ out of five at work, 20 seconds each), 0.23.1 before, this screen after:
 | 30 | 6.2 kB/s, 0.6 % | 6.2 kB/s, 0.8 % | 47 kB/s, 1.0 % | 0.6 %, 0.7 % |
 
 At 80x24 the birds write 2, 6 and 13 kB/s. Closed, the screen costs nothing: the Tree is
-as before, and with everybody at rest not a byte is written in ten seconds. The film
+as before, and with everybody at rest not a byte is written in ten seconds. Open, it writes nothing only when
+nothing can move, as said above. The film
 is the most expensive. The night of `volee demo`, ten birds, 34 seconds, on a terminal that
 draws octants (measured on 2026-12-25):
 
