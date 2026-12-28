@@ -15,7 +15,7 @@ charge aujourd'hui.
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Un silence ne vaut jamais un oui, et volee refuse un agent qui essaie |
 | Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans qu'on le lui demande : le début de la tâche de chaque agent. Les changements eux-mêmes, si la relecture automatique est activée. Jamais à nous : volee n'a pas de serveur |
-| Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque |
+| Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../en/code-hosts.md) (en anglais) |
 | Un agent peut-il fusionner ? | **Seulement un « lead »**, un agent que vous avez mis à la tête des autres, et seulement leur travail |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
@@ -40,7 +40,7 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une IA | Quand vous la demandez. D'elle-même si vous avez coché ce choix la première fois, **ou si vous avez passé cette question** : elle est activée tant que vous n'avez pas choisi | *automatic review*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou la tâche suivante, à un agent au repos | Quand un agent sous ses ordres finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez de l'aide la première fois | Dites non : vous faites la même chose à la main |
-| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub |
+| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub. [Chez un autre hébergeur](../en/code-hosts.md) (en anglais), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission prépare une version | Pas de réglage |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. Une description est un
@@ -142,7 +142,7 @@ anglais).
   une compilation les refait : volee cherche le fichier qui le montre, comme `Cargo.toml` à
   côté de `target`. **Ce que vous mettez vous-même dans un tel dossier part avec lui** : n'y
   rangez rien à vous.
-- **Il ne supprime jamais une branche sur GitHub.** Sur votre machine, il supprime les
+- **Il ne supprime jamais une branche chez votre hébergeur de code.** Sur votre machine, il supprime les
   siennes : quand il est prouvé que leur travail est dans la base, la branche où vous
   fusionnez, ou quand personne ne s'en est servi.
 - **Il ne tue jamais un agent.** Il lui demande de s'arrêter. Sans vous le demander,

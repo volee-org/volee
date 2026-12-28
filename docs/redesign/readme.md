@@ -8,6 +8,7 @@
        https://volee-org.github.io/volee/first-steps/   page 5
        https://volee-org.github.io/volee/security/      page 6
        https://volee-org.github.io/volee/agents/        page 20
+       https://volee-org.github.io/volee/code-hosts/    page 21
 
      Remove this comment, and the one of the picture, when it is published. -->
 
@@ -123,8 +124,9 @@ and the details.
 - macOS, or Linux with glibc 2.35 or later. No Windows version.
 - git 2.40 or later, and Claude Code 2.1.330 or later
   ([what volee does with it](https://volee-org.github.io/volee/agents/)).
-- `gh`, signed in, to merge a project that is on GitHub, through a pull request. volee cannot
-  merge a project hosted elsewhere, such as GitLab.
+- To merge from volee: `gh`, signed in, for a project that is on GitHub; nothing more for one that
+  is only on your machine. On another code host, such as GitLab, the rest works, but you merge
+  there ([what changes](https://volee-org.github.io/volee/code-hosts/)).
 
 From source, with Rust 1.90 or later:
 

@@ -52,7 +52,7 @@ work once `gh` is signed in there: `gh auth login --hostname <your host>`. We ha
 ### State of the checks
 
 volee does not show it: look at the pull request before you merge. Your own merge, and an
-[automatic one](read-and-merge.md#when-volee-refuses-to-merge), do not wait for the checks. What
+[automatic one](read-and-merge.md), do not wait for the checks. What
 GitHub itself requires still holds. A [lead](work-with-a-lead.md) is refused while they fail or
 still run.
 
@@ -79,8 +79,8 @@ Signing in changes nothing here: `gh` only knows GitHub.
 2. Open the merge request, and merge it on your host.
 3. In your project, run `git fetch`. volee does it only before it starts a worker there.
 
-volee then reads in git that the work is merged. If your host squashed the commits, the line of the
-agent says so only once its session has ended.
+volee then reads in git that the work is merged. If your host squashed or rebased the commits, the
+line of the agent says so only once its session has ended.
 
 **No page to merge on?** Merge with git in your main folder, then push: there is nothing to fetch.
 
@@ -91,9 +91,9 @@ volee knows nothing of it. Look on your host.
 ### Tidy up
 
 After the `git fetch`, `W` lists the copies whose work is in the base branch, and they [can
-go](tidy-up.md). Squashed commits count too: volee compares the changes, not the commits.
+go](tidy-up.md). Squashed or rebased commits count too: volee compares the changes, not the commits.
 
-One case stays without a proof: the commits were squashed, and somebody changed the same lines
+One case stays without a proof: the commits were squashed or rebased, and somebody changed the same lines
 since. The copy then stays. Once its mission is closed, `s` puts it away, and the branch is kept.
 
 ## Only on your machine

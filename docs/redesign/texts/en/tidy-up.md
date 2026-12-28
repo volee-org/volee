@@ -99,7 +99,7 @@ Journal keeps the command that brings it back:
 git branch <name> <commit>
 ```
 
-volee never deletes a branch on GitHub.
+volee never deletes a branch on your code host.
 
 </details>
 

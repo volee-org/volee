@@ -61,9 +61,11 @@ What happens then depends on your project:
 
 | Your project | What `y` does | What it needs |
 | --- | --- | --- |
-| **On GitHub** | Merges the pull request | An open pull request that holds this commit, and `gh` signed in |
+| **On a code host** | Merges the pull request, if volee can merge on [that host](code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](code-hosts.md#hosted-elsewhere) | An open pull request that holds this commit |
 | **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, with nothing uncommitted |
-| **Hosted elsewhere**, such as GitLab | Refuses | Merge it there |
+
+volee does not show the state of the [checks of your code host](code-hosts.md): look at them there
+before you merge.
 
 **No pull request yet?** Then volee refuses, even if the window said *a merge commit on this
 machine* just before. An agent started from volee is told not to push. Press `w` and ask it:
@@ -82,6 +84,7 @@ It says why, and has changed nothing. The usual reasons:
 | --- | --- |
 | The branch moved since you read it | The agent committed again: read it, then `m` |
 | No open pull request at its tip | The last commit is not pushed: ask the agent for it |
+| No "known GitHub host" | Your project is on another code host: [merge it there](code-hosts.md#hosted-elsewhere) |
 | A step of the mission did not start | Start it, or drop it: a mission is merged once, whole |
 | This is a version | Its release merges it: `V` on the mission |
 | A conflict | Ask the agent to bring the base branch into its own, and to settle it |
@@ -108,7 +111,7 @@ If you chose colors for delta or for git's diff in your git settings, yours are 
 
 Off, for every project. You turn it on in a [rules file](rules.md), project by project. With the
 usual rules, only a low risk change is merged; your own rules can allow more, never one rated
-high.
+high. It does not wait for the checks of your code host, unless the host itself requires them.
 
 </details>
 

@@ -81,8 +81,9 @@ that you did: it writes down who merged.
 **Any agent can start another one**, and that spends your quota. No setting prevents it
 today. A lead is told not to go over three at once without your yes; volee does not check it.
 
-You are not held to the lead's rules: volee shows you a failing check, and lets you
-merge. One rule holds for both of you: a project on GitHub is merged [through an open pull
+You are not held to the lead's rules: volee lets you merge when tests failed, and shows you that
+they did. It does not show you the [checks of your code host](code-hosts.md). One rule holds for
+both of you: a project on a code host is merged [through an open pull
 request](read-and-merge.md#merge).
 
 ## Let it answer questions for you

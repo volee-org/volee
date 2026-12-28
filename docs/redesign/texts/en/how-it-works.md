@@ -20,12 +20,13 @@ everything else.
                    answer        |
                                  | asks
                                  v
-                         git, and GitHub's gh
+                         git, and your code host
 ```
 
 Your agents tell volee what happens. volee shows it to you. Your answer goes back
 by the same way. You can also open any agent from volee and talk to it, whether it
-asked something or not. For everything about the code, volee asks git.
+asked something or not. For everything about the code, volee asks git, and
+[your code host](code-hosts.md) when it can.
 
 ## Five words
 

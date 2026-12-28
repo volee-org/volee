@@ -65,11 +65,15 @@ While it asks you something, its prompt is not empty: answer first, in that term
 ## A merge is refused
 
 The message says why, and [Read and merge its work](read-and-merge.md#when-volee-refuses-to-merge)
-says what to do. Most often, the project is on GitHub and no pull request is open.
+says what to do. Most often, no pull request is open, or the project is on a [code host where volee
+cannot merge](code-hosts.md#hosted-elsewhere).
 
 ## A copy cannot be removed
 
 `W` says what keeps it. [What you can do](tidy-up.md#when-a-copy-stays) for each reason.
+
+You merged its work on your [code host](code-hosts.md#hosted-elsewhere)? Run `git fetch` in the
+project: volee reads the merge there.
 
 ## There is no sound
 

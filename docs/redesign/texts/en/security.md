@@ -14,7 +14,7 @@ This page is about volee with Claude Code, the agent it supports today.
 | --- | --- |
 | Can it allow a command without me? | **No.** Silence is never a yes, and volee refuses an agent that tries |
 | Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, if the automatic review is on. Never to us: volee has no server |
-| Can it merge without me? | **Not unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high |
+| Can it merge without me? | **Not unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It does not wait for the checks of your [code host](code-hosts.md) |
 | Can an agent merge? | **Only a lead**, an agent you put in charge of others, and only their work |
 | Can someone on the network reach it? | **No.** It listens on your machine only |
 | Does it stop an agent that goes wrong? | **No.** volee is not a sandbox. See [what it cannot prevent](#what-volee-cannot-prevent) |
@@ -37,7 +37,7 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | **To Anthropic:** the changes of a finished work, for a review by an AI | When you ask. By itself if you ticked it the first time, **or if you skipped that question**: it is on until you choose | *automatic review*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent under it ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
 | **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept help the first time | Say no: you do the same by hand |
-| **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub |
+| **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](code-hosts.md), it never merges |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission prepares a version | No setting |
 
 All that goes to Anthropic uses your Claude quota. A description is one short call to a
@@ -130,7 +130,7 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
   Files that git ignores do too, unless you accept to lose them, or a build makes them
   again: volee looks for the file that shows it, such as `Cargo.toml` beside `target`.
   **What you put yourself in such a folder goes with it**, so keep nothing of yours there.
-- **It never deletes a branch on GitHub.** On your machine it deletes its own: once the
+- **It never deletes a branch on your code host.** On your machine it deletes its own: once the
   work is proven to be in the base, the branch you merge into, or when nobody used it.
 - **It never kills an agent.** It asks it to stop. Without asking you, in three cases:
   a copy that Claude Code started by mistake; an agent whose work is delivered, when the one

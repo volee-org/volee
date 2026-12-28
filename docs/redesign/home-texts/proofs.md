@@ -209,7 +209,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | An AI | `r`, its cost, by itself | `daemon/review.rs:112`; "Is it safe?" above |
 | What `d` shows | Nothing to install; the colors of the theme; delta colors the code; the choice with lazygit; the person's own colors kept | Read at `f3e5d5028`: `tui/act/diff.rs:100`, `:154`, `:211`; `tui/act/shades.rs:33`, `:68`; guide/interface.md "The diff". With everything committed, lazygit has nothing to show and volee's own opens |
 | A fix | The same conversation, started again if it had stopped; *not delivered* | `daemon/actions/fix.rs:1`. The text starts empty (`tui/act/mod.rs:1208`); the guide of `ddc9a6935` says that it is prefilled, and is being corrected |
-| Merge | A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
+| Merge | [Code hosts](../texts/en/code-hosts.md): proofs at the end of this file. A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
 | | On the machine: base checked out, no change to a tracked file | `git/cli.rs:991` |
 | | An agent started by volee is told not to push | `tui/launch/mod.rs:617`, `WORKER_MOVES` |
 | | No branch deleted, the Journal | `tui/act/draw.rs:361` |
@@ -222,15 +222,15 @@ and 0.31.0 is to correct it.
 
 | What the program does today | The sentence that depends on it |
 | --- | --- |
-| With a remote and no open pull request, the merge window says "a merge commit on this machine" (`tui/act/draw.rs:326`), and `y` is then refused | "No pull request yet?" under "Merge", and its row under "When volee refuses to merge"; "Is the project on GitHub?" in First steps |
+| With a remote and no open pull request, the merge window says "a merge commit on this machine" (`tui/act/draw.rs:326`), and `y` is then refused | "No pull request yet?" under "Merge", and its row under "When volee refuses to merge"; "Is the project on a code host?" in First steps; "Hosted elsewhere", "Merge", in Code hosts |
 
 In it, only "even if the window said *a merge commit on this machine* just before" goes. The need
 for a pull request stays.
 
 **The rule of the merge is the same everywhere**: a project with a remote is merged through an
 open pull request, by `gh`; one on the machine only, by a merge commit; one hosted elsewhere, not
-at all. It is said in "Install" (home), "What you need" (First steps), "What leaves your machine"
-(Is it safe?), "What a lead may do in your place", and in full on this page.
+at all. It is said in full on the page "Code hosts", and once in "What it works with" (home), "What
+you need" (First steps, README), "What leaves your machine" (Is it safe?) and "Merge" (this page).
 
 ## Give work to an agent
 
@@ -391,9 +391,9 @@ what it says of the machine comes from "Is it safe?", proven above.
 | Your machine | What it writes and sends; the memory not encrypted; the review on when the step is skipped | "Is it safe?"; sections 1 to 4 of [facts.md](../facts.md) |
 | | The local files an agent can read | "Is it safe?", "What it reads and writes" |
 | | The exceptions: lead, branches, the three stops, a mission closed by the agent above | "Is it safe?", "Never, 7"; `daemon/delegation.rs`, `may_end` and `may_close` |
-| What you need | Versions, `gh`, no GitLab | "First steps"; `git/remote.rs:13`; `Cargo.toml`, `rust-version` |
+| What you need | Versions, `gh`, what changes on another code host | "First steps"; `git/remote.rs:13`; `Cargo.toml`, `rust-version` |
 
-**Before publishing**: the picture; the four addresses of the site, listed at the top of the file;
+**Before publishing**: the picture; the five addresses of the site, listed at the top of the file;
 Rust 1.90 and Claude Code 2.1.330 read again.
 
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
@@ -422,3 +422,31 @@ Rust 1.90 and Claude Code 2.1.330 read again.
 | | Not said: `bypassPermissions` and `dontAsk`, which volee does not offer | `proto/tune.rs:61` |
 | The background | What volee starts; `←`, then `↵`; a pane is found | guide/interface.md "The live view"; `tui/see.rs:237` |
 | An AI that is not in this list | A question, an opinion, reading answers, nothing wakes it; not listed, started or followed | `mcp/server.rs:105`, `:133`, `:170`; `setup/ais.rs:297`; reference/mcp.md. **No other AI was tried** |
+
+## The page "Code hosts"
+
+[Its text](../texts/en/code-hosts.md), read at `c46bb4e39`. *Tried* means: in a throwaway
+repository, with `gh` 2.103.3 and git 2.56.0, without volee.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| How volee tells | Only `origin`; two names at the end of its address; a folder, `file://` or no owner is "none" | `git/remote.rs:20` and its tests; `git/cli.rs:1134` |
+| GitHub, merge | The open pull request at the tip, a draft marked ready, the method set or the first allowed | `daemon/actions/merge.rs:59`; `git/forge.rs`, `merge` |
+| | The main branch here does not move | Nothing in `merge.rs` touches it when there is an address |
+| | Without `gh`: refused | `git/error.rs:17`, "could not run". Read, not tried in volee |
+| | GitHub Enterprise | The host is ignored: `git/remote.rs:16`; `gh` decides. **Not tried** |
+| | If one account of `gh` is broken, on any host, volee counts it as signed out in the lists | `git/forge.rs`, `status`; `gh auth status --help`. Not on the page |
+| State of the checks | Read, and never shown | `ChecksState` is used by `daemon/actions/merge.rs:171` only; its one sentence, `core/delivery.rs`, `summary`, is called by tests only |
+| | A lead is refused; the person and a rule are not | `daemon/actions/mod.rs:666`, `checks_passed` for `By::Lead` only |
+| | What GitHub requires still holds | `git/forge.rs`, `merge`: it never passes `--admin` |
+| GitHub, tidy up | A merged pull request is a proof | `daemon/worktrees.rs`, `complete`; `daemon/acts.rs`, `delivery_proof` |
+| Elsewhere, merge | The window says "a merge commit on this machine" | `tui/act/draw.rs:328`: no pull request is known |
+| | `y` refuses; the reason comes from `gh` | `daemon/actions/merge.rs:98`. Tried: with a GitLab `origin`, and with a server of one's own, `gh pr list` ends with "none of the git remotes configured for this repository point to a known GitHub host. To tell gh about a new GitHub host, please use `gh auth login`" |
+| | No fetch after a merge; one before a worker starts | `tui/launch/run.rs:111`; `tui/launch/mod.rs:987`: `Kind::Worker` only |
+| | A merge commit is read in the history, in the base here or in `origin/<base>` | `daemon/acts.rs`, `delivery_proof`, `held_at` |
+| | After a squash, the line of the agent changes once its session has ended | `daemon/agents_view.rs:1065`, `:1230`: `note_landed` when it is not alive |
+| Elsewhere, tidy up | A squash is proven by comparing the changes | `daemon/acts.rs:1317`, `adds_nothing_to`. Tried with git: not before the fetch, yes after it |
+| | Not when the same lines changed since | Tried with git: no proof. On GitHub, `held_by_merged` looks in the pull requests too |
+| | `s` | guide/interface.md "Work nobody took"; ADR 0058 |
+| Only on your machine | A merge commit in the main folder, on the base, clean; nothing pushed | `daemon/actions/merge.rs:182`, `local`; "Read and merge its work" above |
+| Your agents work the same everywhere | Nothing else asks the code host, but for the tags of a version, by git | `git/refs.rs:56` |

@@ -24,6 +24,8 @@ Linux.
 | Safe, what leaves | A new account that skips the first screens, then a finished work | The review starts by itself: the page says so |
 | Safe, details | `volee feedback` with the address `https://example.org@example.net` | It is refused |
 | Home, step 1; First steps; Answer an agent | An agent started from volee asks for a permission: `↵`, `i`, allow it there. Again, and refuse it there | Its request leaves Messages in both cases. Read in the code, never tried; after a refusal it may leave only at the next event of the agent |
+| Code hosts; Home | A project whose `origin` is on GitLab: `m`, `y`; then merge there, once with a merge commit and once with a squash, `git fetch`, `W` | volee refuses and changes nothing; after the fetch, both copies can go |
+| Code hosts | GitHub Enterprise, with `gh` signed in there: `m`, `y` | The pull request is merged |
 | Safe, never types | Open an agent, press keys without choosing to write | Nothing reaches the agent |
 | Safe, what leaves | `lsof -nP -iTCP -sTCP:LISTEN \| grep volee`, both systems | `127.0.0.1` only (on Linux, `lsof` may have to be installed) |
 | Safe, cost | The three lines in `config.lua`, then an agent that finishes | No call to a model by volee itself |
