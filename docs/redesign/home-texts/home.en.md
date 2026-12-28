@@ -1,13 +1,16 @@
 <!-- The home page, in the order it is read. Written for 0.30.0; every claim is in
-     proofs.md, under the same title. The words in `code` are those of the screen. -->
+     proofs.md, under the same title. The words in `code` are those of the screen.
+     "Supported agent today" stands beside the install command, always in sight: nobody
+     installs volee without knowing it. -->
 
 # See which of your coding agents needs you
 
-volee puts all your Claude Code agents on one screen, in your terminal. It names the
-one that waits for you, lets you answer from there, and keeps finished work until you
-have read it.
+volee puts your coding agents on one screen, in your terminal. It names the one that
+waits for you, lets you answer from there, and keeps finished work until you have read it.
 
 *Free and open source. macOS and Linux.*
+
+Supported agent today: Claude Code.
 
 Buttons: **Play the demo** · **Install**
 
@@ -29,8 +32,8 @@ at any time:
 ### 1. Connect once
 
 The first time, volee looks at your machine and asks before it writes anything. With
-your yes, it adds its own lines to Claude Code's settings. You go on starting `claude`
-as you always do: your sessions show up in volee.
+your yes, it adds its own lines to your agent's settings. You go on starting your agents
+as you always do: they show up in volee.
 
 ### 2. Answer from one place
 
@@ -60,7 +63,7 @@ repository, and you merge it once.
 
 **A stopped agent** cannot go on without you. It is red, marked `◉`, and comes before
 everything else. A question also plays a sound. Your silence is never taken for a yes: if you do not
-answer, Claude Code goes on asking in its own terminal.
+answer, the agent goes on asking in its own terminal.
 
 **An agent that would like your opinion** goes on working. It can show you a page, a
 picture or a file, and asks what you think. It is yellow, marked `◐`, comes after those that are
@@ -77,10 +80,10 @@ opinion is never a permission to publish or to delete.
   lose them or a build makes them again.
 - **No `git push`** from volee itself.
 
-**The limits.** volee is not a sandbox: an agent can do whatever Claude Code lets it do. In
-its `auto` mode, Claude Code grants permissions by itself, and volee never sees them. And a
-"lead", a session you put in charge of others, can merge their work: it is told to do so
-only when you ask. [Is it safe?](security.md) says all of it.
+**The limits.** volee is not a sandbox: an agent can do whatever its own permissions allow.
+In a mode that grants them without asking, such as `auto` in Claude Code, volee sees no
+request. And a "lead", an agent you put in charge of others, can merge their work: it is told
+to do so only when you ask. [Is it safe?](security.md) says all of it.
 
 ## Set it your way
 
@@ -108,14 +111,13 @@ return {
 
 | Agent | What works |
 | --- | --- |
-| **Claude Code** 2.1.330 or later | Everything on this page |
-| **Codex CLI, Gemini CLI** and others that accept an MCP server | They can ask you a question or your opinion, and read your answer. volee does not list them, start them or see their work |
+| **Claude Code** 2.1.330 or later | Everything on this page. [What volee does with it](agents.md#claude-code) |
 
 | Terminal | What works |
 | --- | --- |
-| **Any terminal** | Everything on this page. An agent started from volee opens inside volee. For one you started yourself in another window, you see its state and you answer it; to read its screen, move it to Claude Code's background with `←` |
+| **Any terminal** | Everything on this page. An agent started from volee opens inside volee. For one you started yourself in another window, you see its state and you answer it; to read its screen too, [move it to the background](agents.md#the-background) first |
 | **Rex, tmux, tuios, herdr** | You also read and write to the agents that run in their panes, and `p` takes you there |
-| **Zellij** | Like any terminal: volee cannot take you to a pane yet |
+| **Zellij** | Like any terminal: volee cannot take you to a pane |
 
 ## When you step away
 
@@ -132,7 +134,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 
 - **macOS**, Apple Silicon or Intel.
 - **Linux**, x86_64 or ARM64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12).
-- **Claude Code** 2.1.330 or later, and **git** 2.40 or later.
+- **git** 2.40 or later, and [your agent](agents.md).
 - Optional: `gh`, to merge through GitHub.
 
 No Windows version. To look before you connect anything, `volee demo` opens the real
@@ -143,8 +145,8 @@ good.
 
 ### Does it send my code somewhere?
 
-volee has no server and no account. But it runs Claude Code, with your own Claude
-account. The start of each agent's task goes to Anthropic, to write the line that says what
+volee has no server and no account. But it runs `claude`, with your own Claude account. The
+start of each agent's task goes to Anthropic, to write the line that says what
 the agent is for. A finished change goes there too when you ask for an AI review, or each
 time if you turned automatic review on. Both can be switched off.
 
@@ -164,23 +166,18 @@ finds your agents in their panes.
 ### What happens if I close volee?
 
 Your agents go on. `q` closes the screen, and a small program stays in the background to
-keep track. If that program stops too, Claude Code asks its questions in its own terminal,
-as if volee did not exist.
+keep track. If that program stops too, your agents ask their questions in their own
+terminals, as if volee did not exist.
 
 ### Can I remove everything?
 
-Yes. `volee agents remove` takes its lines out of Claude Code's settings and leaves yours.
+Yes. `volee agents remove` takes its lines out of your agent's settings and leaves yours.
 Then you delete the program and two folders. Your projects, your branches and the copies
 agents worked in stay. [The commands](security.md#remove-everything).
 
-### Does it work with an AI other than Claude Code?
-
-Only a little. Another AI can ask you a question or your opinion through volee. It is not
-listed, started or followed.
-
 ### Do I have to change how I work?
 
-No. Run `claude` in your projects as before, and volee shows those sessions. Missions and
+No. Start your agents in your projects as before, and volee shows them. Missions and
 leads are there for the day you want them.
 
 ### Can an agent answer in my place?

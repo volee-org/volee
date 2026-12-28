@@ -32,7 +32,7 @@ line", never the shape of the tree: they hold in both versions.
 
 | Section | Claim | Proof |
 | --- | --- | --- |
-| Title | All Claude Code agents, answers from there, finished work stays until read and merged or tidied | `claude agents --json`: guide/concepts.md "Agent"; guide/decisions.md "Finished work" |
+| Title | Your agents on one screen, answers from there, finished work stays until read and merged or tidied. **True of the agents volee supports, so of Claude Code only**: the line "Supported agent today" must stay in sight beside the install command | `harness/claude.rs`; `claude agents --json`: guide/concepts.md "Agent"; guide/decisions.md "Finished work" |
 | | Not in the list: a `claude -p` run | guide/concepts.md "Agent" |
 | | Free and open | `LICENSE-MIT`, `LICENSE-APACHE` |
 | The problem | By name and since when; what was left open; for whom | `tui/draw/bars.rs:111`; `tui/snapshots/volee_tui__shell_tests__tree_120x40.snap`; guide/decisions.md "Finished work" |
@@ -64,7 +64,6 @@ line", never the shape of the tree: they hold in both versions.
 | | `config.lua` wins, volee writes it only when there is none | ADR 0066; `cli/cmd/setup_host.rs:70` |
 | | The four keys of the extract | guide/configuration.md; `config/lib.rs:1198` (`quiet_hours`); `config/example.lua`. The extract was not run. A change of `repos` needs `volee daemon stop`; the three others hold within two seconds |
 | What it works with | Claude Code 2.1.330 | `harness/claude.rs:38` |
-| | Other AIs: a question, an opinion, reading answers; "not supported yet" for the rest | `mcp/server.rs:105`, `:133`, `:170`; `setup/ais.rs:297`; reference/mcp.md. **No other AI was tried for this page** |
 | | What volee starts opens in volee | `tui/live/io.rs:104`; guide/multiplexers.md "Without a multiplexer" |
 | | A session opened by hand has no screen in volee; `←` at its empty prompt | `tui/see.rs:237` |
 | | Rex, tmux, tuios, herdr; Zellij | `mux/lib.rs:217`; `tui/see.rs:264`. Tried by the project with the versions named in guide/multiplexers.md |
@@ -98,7 +97,7 @@ and 8) for the installer.
 | | `--dry-run`, `--project .` | guide/installation.md "Hooks" |
 | Read the screen | The four parts and their keys | guide/interface.md "The screen"; `tui/snapshots/volee_tui__shell_tests__tree_120x40.snap`. Under 100 columns the left part is a panel, opened with `tab`: the page does not say it |
 | | `↵` to read, `i` to write, `ctrl+q` twice | guide/interface.md "The live view" |
-| Answer your first request | No request in `auto` mode | guide/getting-started.md "See it work" |
+| Answer your first request | No request in a mode that grants permissions by itself (`auto`) | guide/getting-started.md "See it work" |
 | | The first answer wins | `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
 | Give an agent something to do | The name from the words, **WILL RUN**, `↵` | `tui/snapshots/volee_tui__screen_tests__launch_100x30.snap` |
 | | It opens in volee; Claude Code may ask to trust the folder | guide/interface.md "New mission or lead" |
@@ -113,4 +112,5 @@ and 8) for the installer.
    mission must really end with a commit.
 2. The extract of `config.lua`, with `volee config check`.
 3. A session opened by hand, in a plain terminal: `←` at its empty prompt, then `↵` in volee.
-4. A question and an opinion from Codex CLI and from Gemini CLI, through `volee mcp`.
+4. For the page "Agents": a question and an opinion from an AI volee does not list, through
+   `volee mcp`.

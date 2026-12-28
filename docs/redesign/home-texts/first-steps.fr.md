@@ -3,14 +3,15 @@
 
 # Premiers pas
 
-À la fin de cette page, volee est installé et montre vos sessions Claude Code. Vous aurez
-répondu à une demande, confié un travail à un agent, et fusionné ce qu'il a fait. Vous pouvez
-vous arrêter après n'importe quelle étape.
+À la fin de cette page, volee est installé et montre vos agents. Vous aurez répondu à une
+demande, confié un travail à un agent, et fusionné ce qu'il a fait. Vous pouvez vous arrêter
+après n'importe quelle étape.
 
 ## Ce qu'il vous faut
 
 - macOS, ou un Linux avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12).
-- Claude Code 2.1.330 ou plus récent. Pour voir votre version : `claude --version`.
+- Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent. Pour voir
+  votre version : `claude --version`.
 - git 2.40 ou plus récent.
 - Pour fusionner sur GitHub : sa commande `gh`, connectée à votre compte. Sans elle, volee
   fusionne sur votre machine.
@@ -27,7 +28,7 @@ Vous préférez le lire avant ? Remplacez le `sh` de la fin par `less`.
 
 Le script télécharge volee depuis GitHub et pose un seul programme dans `~/.local/bin`. Si ce
 dossier n'est pas dans votre `PATH`, il ajoute une ligne aux fichiers de votre shell. Il ne
-démarre rien et ne touche pas à Claude Code. [Tout ce qu'il écrit](security.md).
+démarre rien et ne touche pas à votre agent. [Tout ce qu'il écrit](security.md).
 
 **Vous verrez** `Type volee to start`. Ouvrez un nouveau terminal, et vérifiez :
 
@@ -56,18 +57,18 @@ volee
 
 La première fois, quatre petits écrans s'ouvrent. Rien n'est écrit sans votre accord.
 
-1. **Ce qu'il a trouvé.** Claude Code, git, et le nombre de projets où une IA a travaillé.
+1. **Ce qu'il a trouvé.** Votre agent, git, et le nombre de projets où une IA a travaillé.
 2. **Les couleurs.** Choisissez un thème ; l'écran change à mesure que vous avancez.
 3. **Vos choix.** *connect volee to Claude Code* (relier volee à Claude Code) est coché :
-   volee ajoute ses propres lignes dans `~/.claude/settings.json`, pour que Claude Code le
-   prévienne quand une session attend. La relecture automatique n'est pas cochée : elle
+   volee ajoute ses propres lignes dans `~/.claude/settings.json`, pour que vos agents le
+   préviennent quand ils vous attendent. La relecture automatique n'est pas cochée : elle
    utilise votre quota Claude. `espace` coche ou décoche, `o` montre les fichiers, `↵` puis
    `y` écrit.
 4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
    fichier, et utilise votre quota Claude. Ou tapez `m` et cochez-les vous-même.
 
 Si des sessions tournent, ou si vous n'avez pas encore de lead, un écran de plus suit : **your
-sessions** (vos sessions). La ligne *Create your lead* est cochée. Un lead est une session qui
+sessions** (vos sessions). La ligne *Create your lead* est cochée. Un lead est un agent qui
 distribue le travail à d'autres, et en démarrer un utilise votre quota. Vous n'en avez pas
 besoin aujourd'hui : `espace` décoche la ligne.
 
@@ -95,9 +96,9 @@ la conversation.
 
 ## Répondre à votre première demande
 
-En mode `auto`, que beaucoup utilisent, Claude Code accorde lui-même les autorisations, et
-volee n'en a aucune à vous montrer. Ouvrez donc une session qui demande, dans un de vos
-projets :
+Dans certains [modes](agents.md#permission-modes) (en anglais), un agent accorde lui-même les
+autorisations, et volee n'en a aucune à vous montrer. Lancez donc un agent qui demande, dans un
+de vos projets :
 
 ```sh
 claude --permission-mode default
@@ -105,13 +106,13 @@ claude --permission-mode default
 
 Puis demandez-lui de lancer une commande, par exemple : « crée un fichier vide avec touch ».
 
-1. Dans volee, la ligne du haut nomme cette session.
+1. Dans volee, la ligne du haut nomme cet agent.
 2. `M` ouvre Messages sur sa demande, avec la commande telle qu'elle est.
 3. `1` choisit *Allow, this time only* (autoriser cette fois seulement), `2` choisit *Deny*
    (refuser). Rien ne part encore.
 4. `↵` envoie. Pendant cinq secondes, `u` reprend votre réponse.
 
-Claude Code pose la question en même temps dans son propre terminal. Répondez où vous voulez :
+L'agent pose la question en même temps dans son propre terminal. Répondez où vous voulez :
 la première réponse compte.
 
 ## Confier un travail à un agent
@@ -120,8 +121,7 @@ Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots, et vérifiez 
 trouve un nom et montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas.
-Il s'ouvre dans volee. Si Claude Code demande si vous faites confiance au dossier, répondez
-là.
+Il s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez là.
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
@@ -142,7 +142,7 @@ et n'efface aucune branche.
 
 `q` ferme l'écran. Vos agents continuent, et `volee` le rouvre.
 
-Pour retirer les lignes de volee des réglages de Claude Code : `volee agents remove`. Pour
+Pour retirer les lignes de volee des réglages de votre agent : `volee agents remove`. Pour
 enlever aussi le reste : [Tout enlever](security.md#tout-enlever).
 
 **Ensuite :** [Est-ce sans danger ?](security.md) dit ce que volee lit, écrit et envoie.

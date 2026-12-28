@@ -37,7 +37,7 @@ English.
 | 16 | Commands | Les commandes | EN |
 | 17 | Rules | Les règles | EN |
 | 18 | With tmux, Rex, tuios or herdr | Avec tmux, Rex, tuios ou herdr | EN |
-| 19 | Other AIs | Les autres IA | EN |
+| 19 | Agents | Les agents | EN |
 | 20 | Update and go back | Mettre à jour, revenir en arrière | EN |
 
 ## The headings of "First steps"

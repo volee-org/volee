@@ -3,11 +3,13 @@
 
 # Voyez lequel de vos agents a besoin de vous
 
-volee réunit tous vos agents Claude Code sur un seul écran, dans votre terminal. Il nomme
-celui qui vous attend, vous permet de lui répondre de là, et garde le travail fini jusqu'à
-ce que vous l'ayez lu.
+volee réunit vos agents de code sur un seul écran, dans votre terminal. Il nomme celui qui
+vous attend, vous permet de lui répondre de là, et garde le travail fini jusqu'à ce que vous
+l'ayez lu.
 
 *Gratuit et ouvert. macOS et Linux. L'interface est en anglais.*
+
+Agent pris en charge aujourd'hui : Claude Code.
 
 Boutons : **Jouer la démo** · **Installer**
 
@@ -30,8 +32,8 @@ questions, à tout moment :
 ### 1. Reliez-le une fois
 
 La première fois, volee regarde votre machine et demande avant d'écrire quoi que ce soit.
-Si vous dites oui, il ajoute ses propres lignes aux réglages de Claude Code. Vous continuez
-à lancer `claude` comme d'habitude : vos sessions apparaissent dans volee.
+Si vous dites oui, il ajoute ses propres lignes aux réglages de votre agent. Vous continuez
+à lancer vos agents comme d'habitude : ils apparaissent dans volee.
 
 ### 2. Répondez depuis un seul endroit
 
@@ -61,7 +63,7 @@ ont fini, vous lisez un seul changement par dépôt, et vous le fusionnez une se
 
 **Un agent arrêté** ne peut pas continuer sans vous. Il est en rouge, marqué `◉`, et passe
 avant tout le reste. Une question fait aussi entendre un son. Votre silence ne vaut jamais un
-oui : si vous ne répondez pas, Claude Code continue de poser la question dans son propre
+oui : si vous ne répondez pas, l'agent continue de poser la question dans son propre
 terminal.
 
 **Un agent qui voudrait votre avis** continue de travailler. Il peut vous montrer une page,
@@ -80,11 +82,11 @@ sous forme de message. Un avis n'est jamais une autorisation de publier ou d'eff
   refait.
 - **Pas de `git push`** de la part de volee.
 
-**Les limites.** volee n'est pas un bac à sable : un agent peut faire tout ce que Claude Code
-lui permet. Dans son mode `auto`, Claude Code accorde lui-même les autorisations, et volee ne
-les voit pas. Et un « lead », une session que vous mettez à la tête des autres, peut fusionner
-leur travail : il a pour consigne de ne le faire que si vous le demandez. [Est-ce sans
-danger ?](security.md) dit tout.
+**Les limites.** volee n'est pas un bac à sable : un agent peut faire tout ce que ses propres
+autorisations permettent. Dans un mode qui les accorde sans demander, comme `auto` dans Claude
+Code, volee ne voit passer aucune demande. Et un « lead », un agent que vous mettez à la tête
+des autres, peut fusionner leur travail : il a pour consigne de ne le faire que si vous le
+demandez. [Est-ce sans danger ?](security.md) dit tout.
 
 ## Réglez-le à votre goût
 
@@ -113,14 +115,13 @@ return {
 
 | Agent | Ce qui marche |
 | --- | --- |
-| **Claude Code** 2.1.330 ou plus récent | Tout ce qui est sur cette page |
-| **Codex CLI, Gemini CLI** et les autres qui acceptent un serveur MCP | Ils peuvent vous poser une question ou demander votre avis, et lire votre réponse. volee ne les liste pas, ne les lance pas et ne voit pas leur travail |
+| **Claude Code** 2.1.330 ou plus récent | Tout ce qui est sur cette page. [Ce que volee fait avec lui](agents.md#claude-code) (en anglais) |
 
 | Terminal | Ce qui marche |
 | --- | --- |
-| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état et vous lui répondez ; pour lire son écran, passez-le en arrière-plan de Claude Code avec `←` |
+| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état et vous lui répondez ; pour lire aussi son écran, [passez-le d'abord en arrière-plan](agents.md#the-background) (en anglais) |
 | **Rex, tmux, tuios, herdr** | Vous lisez aussi les agents qui tournent dans leurs panneaux, vous leur écrivez, et `p` vous y emmène |
-| **Zellij** | Comme n'importe quel terminal : volee ne sait pas encore vous emmener à un panneau |
+| **Zellij** | Comme n'importe quel terminal : volee ne sait pas vous emmener à un panneau |
 
 ## Quand vous vous éloignez
 
@@ -137,7 +138,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 
 - **macOS**, Apple Silicon ou Intel.
 - **Linux**, x86_64 ou ARM64, avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12).
-- **Claude Code** 2.1.330 ou plus récent, et **git** 2.40 ou plus récent.
+- **git** 2.40 ou plus récent, et [votre agent](agents.md) (en anglais).
 - Facultatif : `gh`, pour fusionner sur GitHub.
 
 Pas de version Windows. Pour regarder avant de relier quoi que ce soit, `volee demo` ouvre la
@@ -148,7 +149,7 @@ vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rie
 
 ### Est-ce que ça envoie mon code quelque part ?
 
-volee n'a ni serveur ni compte. Mais il lance Claude Code, avec votre propre compte Claude. Le
+volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
 l'agent. Un changement fini y part aussi quand vous demandez une relecture par IA, ou à chaque
 fois si vous avez activé la relecture automatique. Les deux se coupent.
@@ -170,24 +171,19 @@ il retrouve vos agents dans leurs panneaux.
 ### Que se passe-t-il si je ferme volee ?
 
 Vos agents continuent. `q` ferme l'écran, et un petit programme reste en arrière-plan pour
-suivre ce qui se passe. S'il s'arrête aussi, Claude Code pose ses questions dans son propre
-terminal, comme si volee n'existait pas.
+suivre ce qui se passe. S'il s'arrête aussi, vos agents posent leurs questions dans leur
+propre terminal, comme si volee n'existait pas.
 
 ### Puis-je tout enlever ?
 
-Oui. `volee agents remove` retire ses lignes des réglages de Claude Code et laisse les vôtres.
+Oui. `volee agents remove` retire ses lignes des réglages de votre agent et laisse les vôtres.
 Il reste ensuite à supprimer le programme et deux dossiers. Vos projets, vos branches et les
 copies où les agents ont travaillé restent. [Les commandes](security.md#tout-enlever).
 
-### Est-ce que ça marche avec une autre IA que Claude Code ?
-
-Très peu. Une autre IA peut vous poser une question ou demander votre avis à travers volee. Elle
-n'est ni listée, ni lancée, ni suivie.
-
 ### Dois-je changer ma façon de travailler ?
 
-Non. Lancez `claude` dans vos projets comme avant, et volee montre ces sessions. Les missions et
-les leads sont là pour le jour où vous en voudrez.
+Non. Lancez vos agents dans vos projets comme avant, et volee les montre. Les missions et les
+leads sont là pour le jour où vous en voudrez.
 
 ### Un agent peut-il répondre à ma place ?
 
