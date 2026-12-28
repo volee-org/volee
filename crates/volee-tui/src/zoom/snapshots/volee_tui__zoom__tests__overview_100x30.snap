@@ -5,19 +5,19 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃ 13 agents, too tall with details here: + shows them                  ┃
-│▸  ◆ lead-shop          ● │┃                  ▸◆ lead-shop  ●                                     ┃
-│                          │┃ ┌────────────┬───────────┴─────────┐                                 ┃
-│ ▾ MISSIONS ───────────── │┃ │  ◆ mission-billing  ○   ◆ mission-mobile  ○                        ┃
-│   ◆ mission-billing    ○ │┃ │    ├─ ● invoices ▷1       ├─ ● offline-cart ▷3                     ┃
-│   ◆ mission-mobile     ○ │┃ │    ├─ ● receipts ▷3       ├─ ● onboarding ▷1                       ┃
-│   ◆ mission-search     ○ │┃ │    └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2                     ┃
-│                          │┃ └───────────┐                                                        ┃
-│ ▾ ON THEIR OWN ───────── │┃    ◆ mission-search  ○                                               ┃
-│   ○ nightly-deps       ○ │┃      ├─ ● index ▷1                                                   ┃
-│   ○ try-ratatui        ○ │┃      ├─ ✓ results-page ▷2                                            ┃
-│                          │┃      └─ ● typo-tolerance ▷3                                          ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃                  ▸◆ lead-shop  ●                                     ┃
+│▸  ◆ lead-shop          ● │┃ ┌────────────┬───────────┴─────────┐                                 ┃
+│                          │┃ │  ◆ mission-billing  ○   ◆ mission-mobile  ○                        ┃
+│ ▾ MISSIONS ───────────── │┃ │    ├─ ● invoices ▷1       ├─ ● offline-cart ▷3                     ┃
+│   ◆ mission-billing    ○ │┃ │    ├─ ● receipts ▷3       ├─ ● onboarding ▷1                       ┃
+│   ◆ mission-mobile     ○ │┃ │    └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2                     ┃
+│   ◆ mission-search     ○ │┃ └───────────┐                                                        ┃
+│                          │┃    ◆ mission-search  ○                                               ┃
+│ ▾ ON THEIR OWN ───────── │┃      ├─ ● index ▷1                                                   ┃
+│   ○ nightly-deps       ○ │┃      ├─ ✓ results-page ▷2                                            ┃
+│   ○ try-ratatui        ○ │┃      └─ ● typo-tolerance ▷3                                          ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃  ○ nightly-deps   ○ try-ratatui                                      ┃
 ╭─ lead-shop ──────────────╮┃                                                                      ┃
 │ ● working · 12 min       │┃                                                                      ┃
 │ repo     shop            │┃                                                                      ┃

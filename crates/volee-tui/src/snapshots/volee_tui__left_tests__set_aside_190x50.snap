@@ -5,15 +5,15 @@ expression: shown
  VOLEE   ✓ nothing waits for you                                                                                                                                       2 at work · 1 mission
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                                ┏━ web-checkout ━━━━━━━━┓                                                                 ┃
-│   ◆ lead-shop                ○ │┃                                                                ┃ ◌ ended · 3 min       ┃                                                                 ┃
-│                                │┃                                                                ┃ feat/checkout         ┃                                                                 ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                                ┃ Opus 5.5              ┃                                                                 ┃
-│   ◆ auth-refactor            ● │┃                                                                ┃ ctx ▰▰▱▱▱▱▱▱ 22%      ┃                                                                 ┃
-│   ▾ closed (1)                 │┃                                                                ┃ +96 −4 ↑1             ┃                                                                 ┃
-│     2026-12-23 checkout        │┃                                                                ┃ Edit: src/cart/CartP… ┃                                                                 ┃
-│       Sell more than one thing │┃                                                                ┃                       ┃                                                                 ┃
-│▸    ◌ web-checkout           ○ │┃                                                                ┗━ + zoom · o detail ━━━┛                                                                 ┃
+│ ▾ LEADS ────────────────────── │┃               ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━ ◌ ended · 3 min ━┓                                                                               ┃
+│   ◆ lead-shop                ○ │┃               ┃ Edit: src/cart/CartPage.tsx                              ┃                                                                               ┃
+│                                │┃               ┃ +96 −4 ↑1                                                ┃                                                                               ┃
+│ ▾ MISSIONS ─────────────────── │┃               ┃ Rebuilds the checkout page                               ┃                                                                               ┃
+│   ◆ auth-refactor            ● │┃               ┃ feat/checkout                                            ┃                                                                               ┃
+│   ▾ closed (1)                 │┃               ┃ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%                                     ┃                                                                               ┃
+│     2026-12-23 checkout        │┃               ┃ Opus 5.5                                                 ┃                                                                               ┃
+│       Sell more than one thing │┃               ┗━ + zoom · o detail ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                               ┃
+│▸    ◌ web-checkout           ○ │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
 │   ● nightly-deps             ● │┃                                                                                                                                                          ┃

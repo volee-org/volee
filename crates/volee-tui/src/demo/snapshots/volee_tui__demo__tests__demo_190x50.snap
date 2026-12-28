@@ -5,47 +5,47 @@ expression: "screen(&mut demo, width, height)"
  VOLEE   ◉ 2 wait for you  refunds-api 2 min   search-spike 4 min                                                                                       ✓ 3 to read   3 at work · 4 missions
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                       ╭─ lead · Opus 5.5 ────────────────────────╮                                                       ┃
-│   ◆ lead                     ◉ │┃                                                       │ ● working · 24 min                       │                                                       ┃
-│                                │┃                                                       │ missions 2  workers 2                    │                                                       ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                       │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                     │                                                       ┃
-│   ◆ docs-fix                 ○ │┃                                                       │ api                                      │                                                       ┃
-│   ◆ refunds                  ◉ │┃                                                       ╰──────────────────────────────────────────╯                                                       ┃
-│   ◆ slow-cart         3 next ○ │┃                                                                             ┊                                                                            ┃
-│   ◆ web 1.4.1                ○ │┃                                                             •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                 ┃
-│                                │┃                                                             ┊                                          ┊                                                 ┃
-│ ▾ ON THEIR OWN ─────────────── │┃                                             ╭─ refunds · Sonnet 5.5 ───────╮            ╭─ docs-fix ─────────────────╮                                   ┃
-│   ○ notes                    ○ │┃                                             │ ● working · 17 min           │            │ ✓ finished · 9 min         │                                   ┃
-│   ◉ search-spike             ◉ │┃                                             │ api, web                     │            │ Fix the dead links of the… │                                   ┃
-│                                │┃                                             │ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%         │            │ docs-fix                   │                                   ┃
-│                                │┃                                             ╰──────────────────────────────╯            │ Haiku 4.5                  │                                   ┃
-│                                │┃                                                             ┊                           │ ctx ▰▱▱▱▱▱▱▱ 14%           │                                   ┃
-│                                │┃                                               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              │ +15 −12 ↑1                 │                                   ┃
-│                                │┃                                               ┊                          ┊              │                            │                                   ┃
-│                                │┃                                   ┏━ refunds-api ━━━━━━━━━┓  ╭─ refunds-web ─────────╮  │                            │                                   ┃
-│                                │┃                                   ┃ ◉ permission · 2 min  ┃  │ ● working · 6 min     │  ╰────────────────────────────╯                                   ┃
-│                                │┃                                   ┃ refunds-api           ┃  │ refunds-web           │                                                                   ┃
-│                                │┃                                   ┃ Sonnet 5.5            ┃  │ Sonnet 5.5            │                                                                   ┃
-│                                │┃                                   ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                                                   ┃
-│                                │┃                                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                                                   ┃
-│                                │┃                                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                                                   ┃
-│                                │┃                                   ┃                       ┃  │                       │                                                                   ┃
-│                                │┃                                   ┗━ + zoom · M answer ━━━┛  ╰───────────────────────╯                                                                   ┃
-│                                │┃                                     ╰─◎ watch the… ● 1 min                                                                                               ┃
-│                                │┃                                     ╰─▷ cargo tes… ● 2 min                                                                                               ┃
-│                                │┃                                     ╰─◇ how order… ● 3 min                                                                                               ┃
-│                                │┃                                     ╰─▫ gate.sh    ● 40 min                                                                                              ┃
-│                                │┃                                     ╰─✗ npm run l… ✗ 1 min                                                                                               ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────── ● working · 24 min ─╮                                             ┃
+│   ◆ lead                     ◉ │┃                                             │ Waits for the report of the refunds mission                  │                                             ┃
+│                                │┃                                             │ missions 2  workers 2                                        │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ Ships the refunds and tidies the docs                        │                                             ┃
+│   ◆ docs-fix                 ○ │┃                                             │ api                                                          │                                             ┃
+│   ◆ refunds                  ◉ │┃                                             │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                                         │                                             ┃
+│   ◆ slow-cart         3 next ○ │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ web 1.4.1                ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ○ notes                    ○ │┃                                                                             ┃                                                                            ┃
+│   ◉ search-spike             ◉ │┃                                       ╭─ ◆ docs-fix ──────── ✓ finished ─╮  ┃  ╭─ ◆ refunds ─ ● working · 17 min ─╮   ┏━ refunds-a… ━ ▷2 ◉ permission ━┓ ┃
+│                                │┃                                       │ Fix the dead links of the guide  │┈┈┃┈┈│ Let a customer be refunded from  │┈•┈┃ Bash: make migrate             ┃ ┃
+│                                │┃                                       │ +15 −12 ↑1                       │     │ the order page                   │ ┊ ┃ +184 −12 ↑2                48% ┃ ┃
+│                                │┃                                       │ docs                             │     │ Reading what the workers         │ ┊ ┃ Adds the refunds table and en… ┃ ┃
+│                                │┃                                       │ ctx ▰▱▱▱▱▱▱▱ 14%                 │     │ reported                         │ ┊ ┃ refunds-api                    ┃ ┃
+│                                │┃                                       │ Haiku 4.5                        │     │ 1 waits · 1 working              │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
+│                                │┃                                       ╰──────────────────────────────────╯     │ api, web                         │ ┊   ✗ npm run lint           failed  ┃
+│                                │┃                                                                                │ ctx ▰▰▱▱▱▱▱▱ 22%                 │ ┊   ◎ watch the migration     1 min  ┃
+│                                │┃                                                                                │ Sonnet 5.5                       │ ┊   ▷ cargo test --workspace  2 min  ┃
+│                                │┃                                                                                ╰──────────────────────────────────╯ ┊                                    ┃
+│                                │┃                                                                                                                     ┊ ╭─ refunds-web ────── ● working ─╮ ┃
+│                                │┃                                       ╭─ ◆ slow-cart ──────── ✓ to read ─╮                                          •┈│ Edit:                          │ ┃
+│                                │┃                                       │ Why is the cart slow?            │                                            │ src/orders/RefundButton.tsx    │ ┃
+│                                │┃                                       │ 1 done · 3 next                  │                                            │ +71 −5 ↑1                      │ ┃
+│                                │┃                                       │ web                              │                                            │ Adds a refund button to the    │ ┃
+│                                │┃                                       │ ctx ▰▱▱▱▱▱▱▱ 14%                 │                                            │ order page                     │ ┃
+│                                │┃                                       │ Opus 5.5                         │                                            │ refunds-web                    │ ┃
+│                                │┃                                       ╰──────────────────────────────────╯                                            │ ctx ▰▰▱▱▱▱▱▱ 27%               │ ┃
+│                                │┃                                                                                                                       │ Sonnet 5.5                     │ ┃
+│                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
-╭─ refunds-api ──────────────────╮┃                                                                                                                                                          ┃
-│ ◉ permission                   │┃                                                                                                                                                          ┃
-│ Bash  make migrate             │┃                                                                                                                                                          ┃
-│ Apply the refunds table to the │┃                                                                                                                                                          ┃
-│ local database                 │┃                                                                                                                                                          ┃
-│ repo     api                   │┃                                                                                                                                                          ┃
-│ branch   refunds-api           │┃                                                                                                                                                          ┃
-│ changes  +184 −12 ↑2           │┃                                                                                                                                                          ┃
-│ mission  refunds               │┃                                                                                                                                                          ┃
+╭─ refunds-api ──────────────────╮┃                                                                                ╭─ notes ────── ○ idle · 52 min ─╮   ╭─ search-spike ──── ◉ question ─╮   ┃
+│ ◉ permission                   │┃                                       ╭─ ◆ web 1.4.1 ──────── ✓ to read ─╮     │ main                           │   │ Which search index should I    │   ┃
+│ Bash  make migrate             │┃                                       │ Fixes after 1.4.0                │     │ ctx ▰▱▱▱▱▱▱▱ 12%               │   │ try first?                     │   ┃
+│ Apply the refunds table to the │┃                                       │ +62 −18 ↑2                       │     │ Haiku 4.5                      │   │ Try a search index on the      │   ┃
+│ local database                 │┃                                       │ 2 done                           │     ╰────────────────────────────────╯   │ orders                         │   ┃
+│ repo     api                   │┃                                       │ web                              │                                          │ search                         │   ┃
+│ branch   refunds-api           │┃                                       │ ctx ▰▱▱▱▱▱▱▱ 14%                 │                                          │ ctx ▰▱▱▱▱▱▱▱ 18%               │   ┃
+│ changes  +184 −12 ↑2           │┃                                       │ Opus 5.5                         │                                          │ Opus 5.5                       │   ┃
+│ mission  refunds               │┃                                       ╰──────────────────────────────────╯                                          ╰────────────────────────────────╯   ┃
 │ role     worker                │┃                                                                                                                                                          ┃
 │ model    Sonnet 5.5            │┃  A mission is one line while one agent does it: + shows its actions.                                                                                     ┃
 │ ctx      48%                   │┃  docs-fix is finished: select it and press o to read it.                                                                                                 ┃

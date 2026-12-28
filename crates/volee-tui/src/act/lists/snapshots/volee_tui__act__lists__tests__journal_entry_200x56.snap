@@ -5,11 +5,11 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                     ✓ 1 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                           ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                             ┃
-│   ◆ lead-shop                ◉ │┃                                                           │ ◉ 1 worker waits                         │                                                             ┃
-│                                │┃                                                           │ missions 2  workers 3                    │                                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                           │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                             ┃
-│   ◆ auth-refactor            ● │┃                                                           │ shop                                     │                                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  │ missions 2  workers 3                                        │                                                  ┃
+│                                │┃                                                  │ shop                                                         │                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
+│   ◆ auth-refactor            ● │┃                                                  │ Opus 5.5                                                     │                                                  ┃
 │   ◆ checkout        ╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  40 entries                                                                                                                                         ▾ 7  ║                     ┃
 │ ▾ ON THEIR OWN ─────║    ✓ <1 m    merge    you   shop-web       feat/checkout-with-a-rath… Entry 0: the work was read whole, then its commits went into main, one after the…  ║                     ┃
@@ -18,43 +18,43 @@ expression: shown
 │                     ║    ✗ 21 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 3: the work was read whole, then its commits went into main, one after the…  ║                     ┃
 │                     ║    ✓ 28 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 4: the work was read whole, then its commits went into main, one after the…  ║                     ┃
 │                     ║    ✓ 35 min  answer   lead  shop-web       feat/checkout-with-a-rath… Entry 5: the work was read whole, then its commits went into main, one after the…  ║                     ┃
-│                     ║    ✓ 42 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 6: the work was read whole, then its commits went into main, one after the…  ║                     ┃
-│                     ║    ✗ 49 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 7: the work was read whole, then its commits went into main, one after the…  ║                     ┃
-│                     ║    ✓ 56 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 8: the work was read whole, then its commits went into main, one after the…  ║                     ┃
-│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 9: the work was read whole, then its commits went into main, one after the…  ║                     ┃
-│                     ║    ✓ 1 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 10: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│                     ║    ✗ 1 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 11: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│                     ║    ✓ 1 h     merge    you   ╔═ tidy feat/checkout-with-a-rather-long-name-2 ═══════════════════════════════════════════════╗nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 1 h     answer   lead  ║                                                                                              ║nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 1 h     tidy     you   ║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                ║nt into main, one after th…  ║                     ┃
-│                     ║    ✗ 1 h     fix      you   ║                                                                                              ║nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 1 h     merge    you   ║  Entry 2: the work was read whole, then its commits went into main, one after the other,     ║nt into main, one after th…  ║                     ┃
+│                     ║    ✓ 42 min  tidy     you   shop-web       feat/checkout-with-a-rath… Entry 6: the work was read whole, then its commits went into main, one after the…  ║━ ▷1 ◉ permission ━┓ ┃
+│                     ║    ✗ 49 min  fix      you   shop-web       feat/checkout-with-a-rath… Entry 7: the work was read whole, then its commits went into main, one after the…  ║sts/orders -q      ┃ ┃
+│                     ║    ✓ 56 min  merge    you   shop-web       feat/checkout-with-a-rath… Entry 8: the work was read whole, then its commits went into main, one after the…  ║                   ┃ ┃
+│                     ║    ✓ 1 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 9: the work was read whole, then its commits went into main, one after the…  ║rs API behind the… ┃ ┃
+│                     ║    ✓ 1 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 10: the work was read whole, then its commits went into main, one after th…  ║                   ┃ ┃
+│                     ║    ✗ 1 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 11: the work was read whole, then its commits went into main, one after th…  ║%                  ┃ ┃
+│                     ║    ✓ 1 h     merge    you   ╔═ tidy feat/checkout-with-a-rather-long-name-2 ═══════════════════════════════════════════════╗nt into main, one after th…  ║                   ┃ ┃
+│                     ║    ✓ 1 h     answer   lead  ║                                                                                              ║nt into main, one after th…  ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║    ✓ 1 h     tidy     you   ║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                ║nt into main, one after th…  ║              2 min  ┃
+│                     ║    ✗ 1 h     fix      you   ║                                                                                              ║nt into main, one after th…  ║ld            4 min  ┃
+│                     ║    ✓ 1 h     merge    you   ║  Entry 2: the work was read whole, then its commits went into main, one after the other,     ║nt into main, one after th…  ║workspace     5 min  ┃
 │                     ║    ✓ 1 h     answer   lead  ║  and the branch stays until the mission is closed.                                           ║nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 2 h     tidy     you   ║  Second line of 2.                                                                           ║nt into main, one after th…  ║                     ┃
-│                     ║    ✗ 2 h     fix      you   ║                                                                                              ║nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 2 h     merge    you   ║  ↑↓ scroll   esc back to the list                                                            ║nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 2 h     answer   lead  ║                                                                                              ║nt into main, one after th…  ║                     ┃
-│                     ║    ✓ 2 h     tidy     you   ╚══════════════════════════════════════════════════════════════════════════════════════════════╝nt into main, one after th…  ║                     ┃
-│                     ║    ✗ 2 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 23: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│                     ║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 24: the work was read whole, then its commits went into main, one after th…  ║                     ┃
+│                     ║    ✓ 2 h     tidy     you   ║  Second line of 2.                                                                           ║nt into main, one after th…  ║finished · 26 min ─╮ ┃
+│                     ║    ✗ 2 h     fix      you   ║                                                                                              ║nt into main, one after th…  ║                   │ ┃
+│                     ║    ✓ 2 h     merge    you   ║  ↑↓ scroll   esc back to the list                                                            ║nt into main, one after th…  ║rders endpoints    │ ┃
+│                     ║    ✓ 2 h     answer   lead  ║                                                                                              ║nt into main, one after th…  ║                   │ ┃
+│                     ║    ✓ 2 h     tidy     you   ╚══════════════════════════════════════════════════════════════════════════════════════════════╝nt into main, one after th…  ║%                  │ ┃
+│                     ║    ✗ 2 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 23: the work was read whole, then its commits went into main, one after th…  ║                   │ ┃
+│                     ║    ✓ 2 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 24: the work was read whole, then its commits went into main, one after th…  ║───────────────────╯ ┃
 │                     ║    ✓ 2 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 25: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 │                     ║    ✓ 3 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 26: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 ╰─ ? keys ────────────║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 27: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 ╭─ api-orders ────────║    ✓ 3 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 28: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 │ ◉ permission · 12 mi║    ✓ 3 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 29: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│ Bash  pytest tests/o║    ✓ 3 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 30: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│ Run the order tests ║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 31: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│ repo     shop-api   ║    ✓ 3 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 32: the work was read whole, then its commits went into main, one after th…  ║                     ┃
-│ branch   feat/orders║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
-│ changes  +212 −18 ↑3║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                                                                            ║                     ┃
-│ mission  checkout   ║  Entry 2: the work was read whole, then its commits went into main, one after the other, and the branch stays until the mission is closed.               ║                     ┃
-│ role     worker     ║  Second line of 2.                                                                                                                                       ║                     ┃
-│ model    Opus 5.5   ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                     ┃
+│ Bash  pytest tests/o║    ✓ 3 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 30: the work was read whole, then its commits went into main, one after th…  ║─────── ● working ─╮ ┃
+│ Run the order tests ║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 31: the work was read whole, then its commits went into main, one after th…  ║CartPage.tsx       │ ┃
+│ repo     shop-api   ║    ✓ 3 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 32: the work was read whole, then its commits went into main, one after th…  ║                   │ ┃
+│ branch   feat/orders║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║eckout page        │ ┃
+│ changes  +212 −18 ↑3║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                                                                            ║                   │ ┃
+│ mission  checkout   ║  Entry 2: the work was read whole, then its commits went into main, one after the other, and the branch stays until the mission is closed.               ║%                  │ ┃
+│ role     worker     ║  Second line of 2.                                                                                                                                       ║                   │ ┃
+│ model    Opus 5.5   ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝───────────────────╯ ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃
 │ ◇ cart totals                  │┃                                                                                                                                                                    ┃
 │ ▷ cargo test --workspace       │┃                                                                                                                                                                    ┃
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
-╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  READ   esc back

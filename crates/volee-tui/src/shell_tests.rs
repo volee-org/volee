@@ -946,29 +946,40 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
     }
 }
 
-/// The tree drawn as lines has the mark too, on the left of the state, and a name
-/// too long for its room does not touch what comes after it.
+/// The overview has the mark too, at the end of the line, where nothing else goes:
+/// no sign of any line moves for it.
 #[test]
-fn the_lines_of_the_tree_mark_an_opinion_and_keep_the_name_apart() {
+fn the_overview_marks_an_opinion_and_moves_nothing() {
     let long = "a-name-longer-than-its-room-".repeat(4);
-    for size in [(120, 40), (80, 24)] {
+    for size in SIZES {
         for name in ["nightly-deps", long.as_str()] {
             let mut app = one_opinion(name);
             app.selected = Some("nightly-deps".to_owned());
             screen(&mut app, size.0, size.1);
+            letter(&mut app, '-');
+            screen(&mut app, size.0, size.1);
             // The tree is drawn after the rail.
             let line = app.hits.iter().rfind(|hit| hit.1 == "nightly-deps");
-            let columns = line.unwrap().0.x..size.0;
-            let asks = row(&mut app, size, columns.clone(), &name[..8]);
+            let line = line.unwrap().0;
+            let of = |app: &mut App| {
+                let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+                crate::draw::draw(app, &mut buffer);
+                let cells = (line.x..line.right()).map(|x| &buffer[(x, line.y)]);
+                let line = cells.map(|cell| (cell.symbol().to_owned(), cell.fg));
+                let line = line.collect::<Vec<_>>();
+                let inside = app.zoom.area.inner(ratatui::layout::Margin::new(1, 1));
+                let all = inside.positions().map(|at| buffer[at].symbol().to_owned());
+                (line, all.collect::<String>())
+            };
+            let (asks, all) = of(&mut app);
             let text = words(&asks);
-            let mark = sign(&asks, "◐", crate::theme::YELLOW);
-            let mark = mark.unwrap_or_else(|| panic!("{size:?}: {text}"));
-            assert_ne!(asks[mark + 1].0, " ", "{size:?}: {text}");
-            assert!(text.contains(" on its own"), "{size:?}: {text}");
-            assert_eq!(text.contains("… "), name == long, "{size:?}: {text}");
+            assert!(sign(&asks, "◐", crate::theme::YELLOW).is_some(), "{text}");
+            assert!(text.trim_end().ends_with(" ◐"), "{size:?}: {text}");
+            assert_eq!(text.contains('…'), name == long, "{size:?}: {text}");
             app.opinions.clear();
-            let quiet = words(&row(&mut app, size, columns, &name[..8]));
-            assert_eq!(text.replace('◐', " "), quiet, "{size:?}");
+            let (quiet, still) = of(&mut app);
+            assert_eq!(words(&quiet), text.replace('◐', " "), "{size:?}");
+            assert_eq!(all.replace('◐', " "), still, "{size:?}");
         }
     }
 }

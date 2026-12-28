@@ -32,6 +32,8 @@ use crate::live::is;
 
 pub use film::Reel;
 pub(crate) use flock::Slots;
+#[cfg(test)]
+pub(crate) use flock::of as flock_of;
 pub use terminal::{Pixels, Terminal};
 
 /// How old a message may be when it is first seen and still fly: an older one
@@ -618,6 +620,7 @@ impl App {
     ) -> Option<Box<Stage>> {
         let beat = self.now * i64::from(TICKS) / 1_000;
         let renamed = player.call(|mission| flock::shown(self, mission));
+        player.sides.clone_from(&self.zoom.sides);
         // The person may switch the animations off while it plays.
         let stops = player.playing && !self.act.settings.animations;
         let mut stage = match self.aviary.stage.take() {
@@ -668,8 +671,13 @@ impl App {
             return stage;
         }
         let mut slots = std::mem::take(&mut self.aviary.slots);
-        let flock = flock::of(self, &mut slots);
+        let mut flock = flock::of(self, &mut slots);
         self.aviary.slots = slots;
+        let new = self.without_a_side(flock.missions.iter().map(|m| m.id.as_str()));
+        if !new.is_empty() {
+            self.settle_sides(new);
+            flock::on_their_sides(&mut flock, &self.zoom.sides);
+        }
         let beat = self.now * i64::from(TICKS) / 1_000;
         let left = self.just_closed();
         let news = self.news();

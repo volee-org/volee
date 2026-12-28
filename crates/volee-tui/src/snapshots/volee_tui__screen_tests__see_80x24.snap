@@ -5,11 +5,11 @@ expression: "screen(&mut app, 80, 24)"
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
-┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
-┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
+┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
+┃       │ missions 2  workers 3                                    38% │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
 ┃╔═ see api-orders ═══════════════════════════════════════════════════════════╗┃
 ┃║                                                                            ║┃
 ┃║  ✓ api-orders is on screen                                                 ║┃
@@ -17,12 +17,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃║  esc close                                                                 ║┃
 ┃║                                                                            ║┃
 ┃╚════════════════════════════════════════════════════════════════════════════╝┃
+┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
+┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃                                           •┈│ Edit: src/cart/CartPage.tsx  │ ┃
+┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  SEE   esc close

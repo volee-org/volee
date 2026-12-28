@@ -265,6 +265,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.aviary.begin(crate::aviary::shape(&options.view_file));
+    crate::trunk::sides::begin(&mut app, &options.view_file);
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     let drafts_file = options.view_file.with_file_name(crate::write::FILE);
@@ -829,6 +830,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
             .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         if !alone {
             crate::aviary::keep_tree(&mut app, &options.view_file, false);
+            crate::trunk::sides::keep(&mut app, &options.view_file, false);
         }
         pending = match receiver.recv_timeout(wait) {
             Ok(message) => Some(message),
@@ -844,6 +846,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     }
     if !alone {
         crate::aviary::keep_tree(&mut app, &options.view_file, true);
+        crate::trunk::sides::keep(&mut app, &options.view_file, true);
     }
     // Then what the person did, while the screen is still there to say it: the
     // answers of the last seconds leave, and nothing goes before its answer came.

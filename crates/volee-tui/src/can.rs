@@ -92,10 +92,9 @@ pub(crate) enum Do {
     Hidden,
     /// `/`.
     Filter,
-    /// `+`, `-` and `0` in the Tree.
+    /// `+` and `-` in the Tree.
     ZoomIn,
     ZoomOut,
-    ZoomAuto,
     /// `n` in the zoom on a mission: one more action.
     NewAction,
     /// `s` there: the action under the cursor.
@@ -166,7 +165,6 @@ impl App {
                 | Do::Demo
                 | Do::ZoomIn
                 | Do::ZoomOut
-                | Do::ZoomAuto
                 | Do::ReadResult
         );
         if offline && !local {
@@ -430,7 +428,6 @@ impl App {
             | Do::CloseReleased => self.can_on_actions(what),
             Do::ZoomIn => self.can_zoom(true),
             Do::ZoomOut => self.can_zoom(false),
-            Do::ZoomAuto => self.can_zoom_auto(),
             Do::Filter => {
                 if self.snapshot.agents.is_empty() {
                     return no("There is no agent to filter yet.");
@@ -562,7 +559,8 @@ impl App {
             // « For you » has lines of agents that ended and left the list.
             .filter(|agent| {
                 self.reading_work()
-                    || self.shown(agent)
+                    // Kept on screen by the filter for one under it, too.
+                    || self.stands(agent)
                     || self.on_the_inbox() && self.inbox_item().is_some()
             })
             .ok_or_else(|| "No agent is selected.".to_owned())
@@ -823,6 +821,31 @@ mod tests {
         assert!(matches!(app.overlay, Some(Overlay::Told(_))));
     }
 
+    /// A lead that a filter keeps for one of its workers is on screen: what can be
+    /// done with it, and why not, is what it is without the filter.
+    #[test]
+    fn who_is_kept_for_another_is_acted_on_like_the_others() {
+        for session in ["lead-shop", "checkout"] {
+            let whole = app(session);
+            let mut sifted = app(session);
+            sifted.sift("web-checkout".into());
+            sifted.selected = Some(session.to_owned());
+            let agent = sifted.selected_agent().unwrap();
+            assert!(sifted.stands(agent) && !sifted.shown(agent), "{session}");
+            for (_, _, what) in SHOWN {
+                assert_eq!(sifted.can(*what), whole.can(*what), "{session} {what:?}");
+            }
+            press(&mut sifted, "L");
+            let overlay = &sifted.overlay;
+            assert!(matches!(overlay, Some(Overlay::Link(_))), "{overlay:?}");
+        }
+        // One that is not on screen is not acted on.
+        let mut hidden = app("docs-api");
+        hidden.filter = "web-checkout".into();
+        let said = hidden.can(Do::Link);
+        assert_eq!(said, Err("No agent is selected.".to_owned()));
+    }
+
     /// Every key the panels and the windows write, with its action.
     const SHOWN: &[(char, &[&str], Do)] = &[
         ('d', &["d Diff", "d diff"], Do::Diff),
@@ -852,7 +875,6 @@ mod tests {
         ('Z', &["Z ignore"], Do::Ignore),
         ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
         ('-', &["- overview", "- back"], Do::ZoomOut),
-        ('0', &["0 auto"], Do::ZoomAuto),
     ];
 
     /// Every session of the fixture, on every view, with and without the

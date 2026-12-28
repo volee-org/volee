@@ -11,16 +11,20 @@
 //! - `links`: the cells between two cards.
 //! - [`Plan::walk`]: where an arrow goes.
 //! - [`lines`]: what a card says in the rows of its slot.
+//! - [`sides`]: the side of every mission, from one start to the next.
 
 pub(crate) mod lines;
 mod links;
 mod plan;
+pub(crate) mod sides;
 mod walk;
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) use plan::plan;
+use serde::{Deserialize, Serialize};
+
+pub(crate) use plan::{branches, plan};
 pub(crate) use walk::Way;
 
 /// A cell of the canvas: column, then row. The canvas is as wide as the view and
@@ -28,13 +32,26 @@ pub(crate) use walk::Way;
 pub(crate) type Point = (i32, i32);
 
 /// Which side of the trunk.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum Side {
     Left,
     Right,
 }
 
 impl Side {
+    /// As the oak of the birds says it: -1 on the left, 1 on the right.
+    pub(crate) fn sign(self) -> i32 {
+        match self {
+            Self::Left => -1,
+            Self::Right => 1,
+        }
+    }
+
+    fn from_sign(sign: i32) -> Self {
+        if sign < 0 { Self::Left } else { Self::Right }
+    }
+
     pub(crate) fn other(self) -> Self {
         match self {
             Self::Left => Self::Right,
@@ -72,7 +89,8 @@ pub(crate) struct Team<'a> {
 
 /// The side of every team and its order there, from the top, to be given to the
 /// next plan: whoever is in it stays on that side.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct Kept {
     pub(crate) left: Vec<String>,
     pub(crate) right: Vec<String>,
@@ -137,7 +155,6 @@ pub(crate) struct Plan<'a> {
     pub(crate) height: i32,
     /// The height of every slot.
     pub(crate) high: i32,
-    pub(crate) kept: Kept,
 }
 
 impl<'a> Plan<'a> {
@@ -146,5 +163,15 @@ impl<'a> Plan<'a> {
     pub(crate) fn slot(&self, id: &str) -> Option<&Slot<'a>> {
         let own = self.slots.iter().find(|s| s.id == id);
         own.or_else(|| self.slots.iter().find(|s| s.hides.contains(&id)))
+    }
+
+    /// Everybody, in the order of the drawing: the crown, the left side, the
+    /// right one. Those without a slot come after their coordinator.
+    pub(crate) fn everybody(&self) -> impl Iterator<Item = &'a str> + '_ {
+        let of = |slot: &'_ Slot<'a>| {
+            let hides = slot.hides.clone();
+            std::iter::once(slot.id).chain(hides)
+        };
+        self.slots.iter().flat_map(of)
     }
 }

@@ -5,24 +5,24 @@ expression: "screen(&mut app, 80, 24)"
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓                                             ┃
-┃ ▾ LEADS ────────────────────── ┃            lead        ◉ 1 waits       38%  ┃
-┃   ◆ lead-shop                ◉ ┃            mission     ● working       38%  ┃
-┃                                ┃            mission     ◉ 1 waits       38%  ┃
-┃ ▾ MISSIONS ─────────────────── ┃            worker      ◉ permission    38%  ┃
-┃   ◆ auth-refactor            ● ┃s                                  ● 2 min   ┃
-┃   ◆ checkout                 ◉ ┃build                              ● 4 min   ┃
-┃                                ┃workspace                          ● 5 min   ┃
-┃ ▾ ON THEIR OWN ─────────────── ┃                                   ● 30 min  ┃
-┃   ● nightly-deps             ● ┃rders                              ✓ 3 min   ┃
-┃   ○ try-ratatui              ○ ┃            worker      ✓ finished      38%  ┃
-┃                                ┃            worker      ● working       22%  ┃
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓────────────────── ◉ 1 worker waits ─╮       ┃
+┃ ▾ LEADS ────────────────────── ┃                                 38% │       ┃
+┃   ◆ lead-shop                ◉ ┃─────────────────────────────────────╯       ┃
+┃                                ┃      ┃                                      ┃
+┃ ▾ MISSIONS ─────────────────── ┃g ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
+┃   ◆ auth-refactor            ● ┃   │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
+┃   ◆ checkout                 ◉ ┃───╯     ╰─────────────────────────────────╯ ┃
+┃                                ┃          ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
+┃ ▾ ON THEIR OWN ─────────────── ┃e ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
+┃   ● nightly-deps             ● ┃c… │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
+┃   ○ try-ratatui              ○ ┃───╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
+┃                                ┃g ─╮      •┈│ +40 −0 ↑1                38% │ ┃
+┃                                ┃   │      ┊ ╰──────────────────────────────╯ ┃
+┃                                ┃───╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃                                ┃          •┈│ Edit: src/cart/CartPage.tsx  │ ┃
+┃                                ┃            ╰──────────────────────────────╯ ┃
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   esc close

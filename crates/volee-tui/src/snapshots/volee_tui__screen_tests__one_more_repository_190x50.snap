@@ -5,50 +5,50 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
-│   ◆ lead-shop                ◉ │┃                                                      │ ◉ 1 worker waits                         │                                                        ┃
-│                                │┃                                                      │ missions 2  workers 3                    │                                                        ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                      │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                        ┃
-│   ◆ auth-refactor            ● │┃                                                      │ shop                                     │                                                        ┃
-│   ◆ checkout                 ◉ │┃                                                      ╰──────────────────────────────────────────╯                                                        ┃
-│                                │┃                                                                            ┊                                                                             ┃
-│ ▾ ON THEIR OWN ─────────────── │┃                                    •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                            ┃
-│   ● nightly-deps             ● │┃                                    ┊                                                        ┊                                                            ┃
-│   ○ try-ratatui              ○ │┃              ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗──╮                                             ┃
-│                                │┃              ║                                                                                          ║  │                                             ┃
-│                                │┃              ║    what                                                                                  ║… │                                             ┃
-│                                │┃              ║    repositories +4  [ ] sandbox  [x] one  + a path                                       ║  │                                             ┃
-│                                │┃              ║  ▸ path         ▏                                                                        ║──╯                                             ┃
-│                                │┃              ║    name                                                                                  ║                                                ┃
-│                                │┃              ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                 ┃
-│                                │┃              ║    under        ‹ nobody ›                                                               ║              ┊                                 ┃
-│                                │┃              ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║  ╭─ web-checkout ────────╮                     ┃
-│                                │┃              ║    effort       ‹ medium ›                                                               ║  │ ● working · 3 min     │                     ┃
-│                                │┃              ║    its agents   ‹ sonnet ›                                                               ║  │ feat/checkout         │                     ┃
-│                                │┃              ║    their effort ‹ medium ›                                                               ║  │ Opus 5.5              │                     ┃
-│                                │┃              ║    [x] remember the repositories added by their path                                     ║  │ ctx ▰▰▱▱▱▱▱▱ 22%      │                     ┃
-│                                │┃              ║                                                                                          ║  │ +96 −4 ↑1             │                     ┃
-│                                │┃              ║  The coordinator splits it, starts one agent per action and reports.                     ║  │ Edit: src/cart/CartP… │                     ┃
-│                                │┃              ║  Each agent spends your quota.                                                           ║  │                       │                     ┃
-│                                │┃              ║                                                                                          ║  ╰───────────────────────╯                     ┃
-│                                │┃              ║  WILL RUN  opens here, in volee: a Claude background session                             ║                                                ┃
-│                                │┃              ║    '' --bg --name name --model opus --effort medium --append-system-prompt-file          ║                                                ┃
-│                                │┃              ║    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ║                                                ┃
-│                                │┃              ║    -- '…'                                                                                ║                                                ┃
-│                                │┃              ║    ctrl+o the whole command                                                              ║                                                ┃
-╰─ ? keys ───────────────────────╯┃              ║                                                                                          ║                                                ┃
-╭─ api-orders ───────────────────╮┃              ║  path of one more repository   ↵ launch   tab next field   esc cancel                    ║                                                ┃
-│ ◉ permission · 12 min          │┃              ║                                                                                          ║                                                ┃
-│ Bash  pytest tests/orders -q   │┃              ╚══════════════════════════════════════════════════════════════════════════════════════════╝                                                ┃
-│ Run the order tests            │┃                                                                                                                                                          ┃
-│ repo     shop-api              │┃                                                                                                                                                          ┃
-│ branch   feat/orders           │┃                                                                                                                                                          ┃
-│ changes  +212 −18 ↑3           │┃                                                                                                                                                          ┃
-│ mission  checkout              │┃                                                                                                                                                          ┃
-│ role     worker                │┃                                                                                                                                                          ┃
-│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
+│   ○ try-ratatui              ○ │┃              ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗                                                ┃
+│                                │┃              ║                                                                                          ║                                                ┃
+│                                │┃              ║    what                                                                                  ║                                                ┃
+│                                │┃              ║    repositories +4  [ ] sandbox  [x] one  + a path                                       ║r waits ─╮   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
+│                                │┃              ║  ▸ path         ▏                                                                        ║ per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
+│                                │┃              ║    name                                                                                  ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
+│                                │┃              ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃              ║    under        ‹ nobody ›                                                               ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃              ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
+│                                │┃              ║    its agents   ‹ sonnet ›                                                               ║─────────╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃              ║    their effort ‹ medium ›                                                               ║           ┊   ◎ watch the build         4 min  ┃
+│                                │┃              ║    [x] remember the repositories added by their path                                     ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║                                                                                          ║           ┊                                    ┃
+│                                │┃              ║  The coordinator splits it, starts one agent per action and reports.                     ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃    ╭─ nightly║  Each agent spends your quota.                                                           ║           •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    │ deps    ║                                                                                          ║           ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    │ ctx ▰▰▰▱║  WILL RUN  opens here, in volee: a Claude background session                             ║           ┊ │ docs/orders                    │ ┃
+│                                │┃    │ Opus 5.5║    '' --bg --name name --model opus --effort medium --append-system-prompt-file          ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╰─────────║    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ║           ┊ │ Haiku 4.5                      │ ┃
+│                                │┃              ║    -- '…'                                                                                ║           ┊ ╰────────────────────────────────╯ ┃
+│                                │┃              ║    ctrl+o the whole command                                                              ║           ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃              ║                                                                                          ║           ┊                                    ┃
+╭─ api-orders ───────────────────╮┃              ║  path of one more repository   ↵ launch   tab next field   esc cancel                    ║           ┊                                    ┃
+│ ◉ permission · 12 min          │┃              ║                                                                                          ║           ┊                                    ┃
+│ Bash  pytest tests/orders -q   │┃              ╚══════════════════════════════════════════════════════════════════════════════════════════╝           ┊ ╭─ web-checkout ───── ● working ─╮ ┃
+│ Run the order tests            │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ repo     shop-api              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
+│ branch   feat/orders           │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
 │ ctx      38%                   │┃                                                                                                                                                          ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
-╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  NEW   esc close

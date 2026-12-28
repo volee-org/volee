@@ -7,6 +7,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneSource, Place, UiAgent};
 
+use super::cards::coat::coat;
 use super::cards::{Window, border, leads_what, offer, subagent_line, subagent_mark};
 use super::{Frame, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
@@ -21,8 +22,12 @@ pub(crate) fn running(agent: &UiAgent) -> usize {
     agent.drones.iter().filter(|d| d.ended_at.is_none()).count()
 }
 
-/// `◆ mission  ●` or `● worker ▷2`: a mark, a name, and what
-/// runs. The name of one that waits for the person is in red too.
+/// The columns of ` ◐` at the end of a line. They are always there: nothing moves
+/// when an agent asks for an opinion.
+pub(crate) const ASKS: usize = 2;
+
+/// `◆ mission  ●` or `● worker ▷2 ◐`: a mark, a name, what runs, and that it would
+/// like an opinion. The name of one that waits for the person is in red too.
 pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
     let status = app.status(agent);
@@ -43,18 +48,26 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     if let Some(next) = app.next_of(agent) {
         after.push((format!(" {next}"), fg(theme::DIM)));
     }
+    let asks = app.opinion_of(agent).map_or("  ", |_| " ◐");
+    after.push((asks.to_owned(), bold(theme::YELLOW)));
     let width = u16::try_from(node.width).unwrap_or(0);
     let kept: usize = after.iter().map(|(text, _)| text.width()).sum();
     let kept = u16::try_from(kept).unwrap_or(0);
     // The mark of the selection is before it.
     let mut own = Buffer::empty(Rect::new(0, 0, width + 1, 1));
-    let name = if selected {
+    if selected {
         put(&mut own, 0, 0, 1, "▸", bold(theme::LAVENDER));
-        bold(theme::LAVENDER)
-    } else if status.waits_for_you() {
-        bold(color(status))
-    } else {
-        fg(theme::TEXT)
+    }
+    // On the overview a name has the color of its agent, but for one that waits
+    // (ADR 0055).
+    let overview = app.zoom.on.is_empty();
+    let name = match (status.waits_for_you(), selected) {
+        (true, false) => bold(color(status)),
+        (true, true) if overview => bold(color(status)),
+        (_, true) if overview => bold(coat(agent)),
+        (_, true) => bold(theme::LAVENDER),
+        (false, false) if overview => fg(coat(agent)),
+        (false, false) => fg(theme::TEXT),
     };
     put(&mut own, 1, 0, 1, mark.0, mark.1);
     let room = width.saturating_sub(2 + kept);
@@ -175,6 +188,8 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
         let style = fg(color(app.own_status(agent)));
         tell(&mut lines, sentences::waits(app, agent), room, style);
     }
+    let opinion = app.opinion_of(agent).map(|card| format!("◐ {}", card.text));
+    tell(&mut lines, opinion, room, fg(theme::YELLOW));
     if app.is_mission(agent) && !of_lead {
         let out = crate::layout::overflows(app, agent, app.room().0, lines.len() + 3);
         tell(&mut lines, sentences::crew(app, agent, out), room, text);
@@ -247,8 +262,11 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     };
     let name = app.title(agent);
     aside(&mut own, whole, &name, frame);
-    if let Some(call) = app.call_of(agent, status) {
-        border(&mut own, call);
+    match app.call_of(agent, status) {
+        Some(call) if status.waits_for_you() => border(&mut own, call),
+        _ if app.opinion_of(agent).is_some() => border(&mut own, theme::YELLOW.into()),
+        Some(call) => border(&mut own, call),
+        None => {}
     }
     let room = width.saturating_sub(4);
     if selected {

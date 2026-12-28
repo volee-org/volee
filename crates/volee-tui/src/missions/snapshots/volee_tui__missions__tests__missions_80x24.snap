@@ -4,25 +4,25 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read
 ┏ Tree  List  v ━ all 6  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
+┃  ╭─ ◆ volee 0.25.1 ──── ● working ─╮     ╭─ ◆ checkout-slow ─── ● working ─╮ ┃
+┃  │ Fixes after 0.25.0              │     │ Why is the checkout slow?       │ ┃
+┃  │ +84 −12 ↑2                  38% │     ╰─────────────────────────────────╯ ┃
+┃  ╰─────────────────────────────────╯       ◇ product reads            1 min  ┃
 ┃                                                                              ┃
-┃   ◆ checkout-slow  2 next                   mission     ● working       38%  ┃
-┃   ╰─ ◇ Explore: product reads                                      ● 1 min   ┃
-┃   ◆ volee 0.25.1  1 next                    mission     ● working       38%  ┃
-┃ ▸ ◆ login-times  1 done · 3 next            mission     ✓ to read       38%  ┃
+┃  ╭─ ◆ search-cart ───── ● working ─╮     ┏━ ◆ login-times ━━━━━ ✓ to read ━┓ ┃
+┃  │ Search inside the cart          │     ┃ How long does a login last?     ┃ ┃
+┃  │ 2 doing                         │     ┃ 1 done · 3 next             38% ┃ ┃
+┃  ╰─────────────────────────────────╯     ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
+┃  ╭─ box ─────── ○ idle · 3 min ─╮ ┊                                          ┃
+┃  │ shop-web                     │┈•                                          ┃
+┃  │ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┊                                          ┃
+┃  ╰──────────────────────────────╯ ┊                                          ┃
+┃  ╭─ index ─ ● working · 20 min ─╮ ┊                                          ┃
+┃  │ ctx ▰▰▰▱▱▱▱▱ 38%             │┈•                                          ┃
+┃  │ Opus 5.5                     │                                            ┃
+┃  ╰──────────────────────────────╯                                            ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

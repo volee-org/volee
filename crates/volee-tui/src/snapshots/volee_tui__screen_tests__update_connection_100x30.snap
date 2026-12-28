@@ -5,30 +5,30 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
-│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
-│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                worker      ◉ permission    38%  ┃
-│   ◆ checkout           ◉ │┃      │  ├─ ◇ Explore: cart totals                          ● 2 min   ┃
-│          ╔═ Claude Code connection ═══════════════════════════════════════════════════╗● 4 min   ┃
-│ ▾ ON THEI║                                                                            ║● 5 min   ┃
-│   ● night║  Update the Claude Code connection?                                        ║● 30 min  ┃
-│   ○ try-r║                                                                            ║✓ 3 min   ┃
-│          ║  volee changed how it hears a question: Claude Code now shows its dialog   ║     38%  ┃
-│          ║  while volee holds the card, and whichever you answer first wins. That     ║     22%  ┃
-╰─ ? keys ─║  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ║          ┃
-╭─ api-orde║  own entries change.                                                       ║          ┃
-│ ◉ permiss║                                                                            ║          ┃
-│ Bash  pyt║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║          ┃
-│ tests/ord║                                                                            ║          ┃
-│ Run the o╚════════════════════════════════════════════════════════════════════════════╝          ┃
-│ repo     shop-api        │┃                                                                      ┃
-│ branch   feat/orders     │┃                                                                      ┃
-│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
+│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
+│                          │┃   │ shop                                                         │   ┃
+│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│          ╔═ Claude Code connection ═══════════════════════════════════════════════════╗hing p… │ ┃
+│ ▾ ON THEI║                                                                            ║ · …    │ ┃
+│   ● night║  Update the Claude Code connection?                                        ║────────╯ ┃
+│   ○ try-r║                                                                            ║ission ━┓ ┃
+│          ║  volee changed how it hears a question: Claude Code now shows its dialog   ║        ┃ ┃
+│          ║  while volee holds the card, and whichever you answer first wins. That     ║        ┃ ┃
+╰─ ? keys ─║  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ║r ━━━━━━┛ ┃
+╭─ api-orde║  own entries change.                                                       ║nished ─╮ ┃
+│ ◉ permiss║                                                                            ║    38% │ ┃
+│ Bash  pyt║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║ers en… │ ┃
+│ tests/ord║                                                                            ║────────╯ ┃
+│ Run the o╚════════════════════════════════════════════════════════════════════════════╝ 3 min ─╮ ┃
+│ repo     shop-api        │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
+│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  UPDATE   esc close

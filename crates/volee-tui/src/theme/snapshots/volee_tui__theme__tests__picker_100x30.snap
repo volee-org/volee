@@ -5,30 +5,30 @@ expression: "text(&cells(&mut app, 100, 30))"
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop       ╔═ theme ══════════════════════════════════════════════╗◉ 1 waits       38%  ┃
-│                     ║                                                      ║● working       38%  ┃
-│ ▾ MISSIONS ─────────║  ▸ Follow the terminal ✓                             ║◉ 1 waits       38%  ┃
-│   ◆ auth-refactor   ║    Classic                                           ║◉ permission    38%  ┃
-│   ◆ checkout        ║    Catppuccin Latte                                  ║           ● 2 min   ┃
-│                     ║    Catppuccin Frappé                                 ║           ● 4 min   ┃
-│ ▾ ON THEIR OWN ─────║    Catppuccin Macchiato                              ║           ● 5 min   ┃
-│   ● nightly-deps    ║    Catppuccin Mocha                                  ║           ● 30 min  ┃
-│   ○ try-ratatui     ║    Tokyo Night                                       ║           ✓ 3 min   ┃
-│                     ║    Tokyo Night Light                                 ║✓ finished      38%  ┃
-│                     ║    Gruvbox Dark                                      ║● working       22%  ┃
-╰─ ? keys ────────────║    Gruvbox Light                                     ║                     ┃
-╭─ api-orders ────────║    Nord                                              ║                     ┃
-│ ◉ permission · 12 mi║    Dracula                                           ║                     ┃
-│ Bash  pytest        ║                                                      ║                     ┃
-│ tests/orders -q     ║  b  background: the terminal's · b if the text is    ║                     ┃
-│ Run the order tests ║  hard to read                                        ║                     ┃
-│ repo     shop-api   ║                                                      ║                     ┃
-│ branch   feat/orders║  ↑↓ look   ↵ keep   esc back                         ║                     ┃
-│ changes  +212 −18 ↑3║                                                      ║                     ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
+│   ◆ lead-shop       ╔═ theme ══════════════════════════════════════════════╗             38% │   ┃
+│                     ║                                                      ║                 │   ┃
+│ ▾ MISSIONS ─────────║  ▸ Follow the terminal ✓                             ║─────────────────╯   ┃
+│   ◆ auth-refactor   ║    Classic                                           ║                     ┃
+│   ◆ checkout        ║    Catppuccin Latte                                  ║ut ──── ◉ 1 waits ─╮ ┃
+│                     ║    Catppuccin Frappé                                 ║ than one thing p… │ ┃
+│ ▾ ON THEIR OWN ─────║    Catppuccin Macchiato                              ║ 1 finished · …    │ ┃
+│   ● nightly-deps    ║    Catppuccin Mocha                                  ║───────────────────╯ ┃
+│   ○ try-ratatui     ║    Tokyo Night                                       ║r… ━ ◉ permission ━┓ ┃
+│                     ║    Tokyo Night Light                                 ║pytest             ┃ ┃
+│                     ║    Gruvbox Dark                                      ║orders -q          ┃ ┃
+╰─ ? keys ────────────║    Gruvbox Light                                     ║m · M answer ━━━━━━┛ ┃
+╭─ api-orders ────────║    Nord                                              ║api ── ✓ finished ─╮ ┃
+│ ◉ permission · 12 mi║    Dracula                                           ║ ↑1            38% │ ┃
+│ Bash  pytest        ║                                                      ║nts the orders en… │ ┃
+│ tests/orders -q     ║  b  background: the terminal's · b if the text is    ║───────────────────╯ ┃
+│ Run the order tests ║  hard to read                                        ║heckout ─ ● 3 min ─╮ ┃
+│ repo     shop-api   ║                                                      ║src/cart/CartPage… │ ┃
+│ branch   feat/orders║  ↑↓ look   ↵ keep   esc back                         ║ ↑1            22% │ ┃
+│ changes  +212 −18 ↑3║                                                      ║───────────────────╯ ┃
 │ mission  checkout   ╚══════════════════════════════════════════════════════╝                     ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  THEME   ↵ keep   esc back

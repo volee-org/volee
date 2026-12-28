@@ -6,6 +6,8 @@
 
 /// Rows of the frame of a card.
 const FRAME: usize = 2;
+/// The tallest slot in which no row is kept free under what the agent runs.
+const SHORT: usize = 6;
 /// Lines of a question at most.
 const QUESTION: usize = 2;
 /// Lines of what it does at most.
@@ -51,13 +53,13 @@ pub(crate) enum What {
     /// The goal of a mission.
     Goal,
     Doing,
-    /// The diff, with the percentage of the context on its right. Without a diff,
-    /// the percentage alone; it is on the gauge instead when there is one.
+    /// The diff, with the percentage of the context on its right.
     Diff,
+    /// How many agents, with the percentage on its right when there is no diff.
     Counts,
     Purpose,
     Branch,
-    /// The gauge of the context and its percentage.
+    /// The gauge of the context and its percentage, then said nowhere else.
     Gauge,
     Model,
     Curve,
@@ -85,6 +87,13 @@ impl Said {
     pub(crate) fn has(&self, what: What) -> bool {
         self.inside.iter().any(|(w, _)| *w == what)
     }
+
+    /// The line with the percentage of the context on its right. It never takes a
+    /// row from what the agent does: its own line is the one of the gauge.
+    pub(crate) fn beside_percent(&self) -> Option<What> {
+        let mut lines = [What::Diff, What::Counts].into_iter();
+        lines.find(|what| self.has(*what) && !self.has(What::Gauge))
+    }
 }
 
 /// A line of the ranking.
@@ -95,7 +104,7 @@ enum Line {
 }
 
 /// Every line there is to say, the most useful first.
-fn ranking(known: &Known, percent_apart: bool) -> Vec<Line> {
+fn ranking(known: &Known) -> Vec<Line> {
     let asks = known.question > 0;
     let goal = !asks && known.mission && known.purpose > 0;
     // A question says what the agent does; a coordinator still leads its mission.
@@ -120,7 +129,7 @@ fn ranking(known: &Known, percent_apart: bool) -> Vec<Line> {
         .chain(one(What::Goal, goal))
         .chain(one(What::Doing, soon > 0))
         .chain(times(Line::Program, shown.min(1)))
-        .chain(one(What::Diff, known.diff || percent_apart))
+        .chain(one(What::Diff, known.diff))
         .chain(one(What::Doing, later > 0))
         .chain(one(What::Counts, known.counts))
         .chain(one(What::Doing, doing > 1))
@@ -138,21 +147,19 @@ fn ranking(known: &Known, percent_apart: bool) -> Vec<Line> {
 }
 
 /// What a card says in a slot of `rows`: the first lines of the ranking that
-/// have a row, the second line of a text under its first one.
+/// have a row, the second line of a text under its first one. The slot of another
+/// agent may start right under it: what runs is told apart from that card by a free
+/// row, which the least useful line gives up. A program never does: it is worth more.
 pub(crate) fn said(known: &Known, rows: usize) -> Said {
     let room = rows.saturating_sub(FRAME);
-    let keep = |percent_apart| {
-        let mut lines = ranking(known, percent_apart);
-        lines.truncate(room);
-        lines
-    };
-    let mut lines = keep(known.percent);
-    if lines.contains(&Line::Inside(What::Gauge)) {
-        // The gauge says the percentage: it needs no line of its own.
-        lines = keep(false);
-    }
     let mut inside: Vec<(What, usize)> = Vec::new();
     let mut under = 0;
+    let mut lines: Vec<Line> = ranking(known).into_iter().take(room).collect();
+    let runs = lines.contains(&Line::Program);
+    if rows > SHORT && runs && lines.len() == room && lines.last() != Some(&Line::Program) {
+        // A question and an opinion come before every program: never one of them.
+        lines.pop();
+    }
     for line in lines {
         match line {
             Line::Program => under += 1,

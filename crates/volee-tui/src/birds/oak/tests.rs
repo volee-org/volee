@@ -51,6 +51,7 @@ impl Drawn {
                     coordinator: Some(id.clone()),
                     workers: workers.clone(),
                     ribbon: Some(*ribbon),
+                    side: None,
                 })
                 .collect(),
         }
@@ -190,6 +191,7 @@ fn flock(leads: usize, groups: &[(bool, usize)]) -> Who {
                 coordinator: headed.then(|| format!("coord-{i}")),
                 workers: (0..n).map(|j| format!("w-{i}-{j}")).collect(),
                 ribbon: headed.then_some(0x00f5_c2e7),
+                side: None,
             })
             .collect(),
     }
@@ -313,6 +315,7 @@ fn a_mission_keeps_its_place_when_others_come_and_go() {
                     coordinator: Some(format!("coord new {turn}")),
                     workers: (0..turn % 4).map(|j| format!("n-{turn}-{j}")).collect(),
                     ribbon: None,
+                    side: None,
                 }),
                 2 | 5 => {
                     let n = who.groups.len();
@@ -478,6 +481,48 @@ fn crossed(from: &Layout, to: &Layout) -> bool {
 
 /// Seen in the real binary at 190x50: a mission of twelve came, and one that was there went to the
 /// other side of the trunk, while everybody had a place without that.
+/// The side a mission has on the other screens comes before the rule, and nobody folds for it.
+#[test]
+fn a_mission_is_on_the_side_it_is_told_as_long_as_there_is_room() {
+    let on = |l: &Layout, id: &str| l.parts.iter().find(|p| p.id == id).map(|p| p.side);
+    let mut who = flock(1, &[(true, 2), (true, 1), (true, 1)]);
+    for group in &mut who.groups {
+        group.side = Some(-1);
+    }
+    let wide = Layout::grow(190, 49, &who, None).unwrap();
+    assert!(
+        wide.parts.iter().all(|p| p.side == -1),
+        "{:?}",
+        wide.sides()
+    );
+    // The one that comes too, though the other side is empty.
+    let mut more = who.clone();
+    more.groups.push(Group {
+        id: "comes".into(),
+        side: Some(-1),
+        ..who.groups[2].clone()
+    });
+    more.groups[3].coordinator = Some("coord-comes".into());
+    more.groups[3].workers = vec!["w-comes".into()];
+    let steps = wide.follow(&more);
+    let grown = steps.last().expect("it comes").layout();
+    assert_eq!(on(grown, "comes"), Some(-1));
+    // Without room for all of them there, some go to the other side of this tree alone, and they
+    // are back when there is room again.
+    let small = Layout::grow(80, 23, &more, Some(grown)).unwrap();
+    assert!(
+        small.parts.iter().any(|p| p.side == 1),
+        "{:?}",
+        small.sides()
+    );
+    let again = Layout::grow(190, 49, &more, Some(&small)).unwrap();
+    assert!(
+        again.parts.iter().all(|p| p.side == -1),
+        "{:?}",
+        again.sides()
+    );
+}
+
 #[test]
 fn a_mission_of_twelve_makes_nobody_change_side() {
     let mission = |id: &str, n: usize| Group {
@@ -485,6 +530,7 @@ fn a_mission_of_twelve_makes_nobody_change_side() {
         coordinator: Some(format!("{id}-coord")),
         workers: (0..n).map(|i| format!("{id}-{i}")).collect(),
         ribbon: Some(0),
+        side: None,
     };
     let mut who = flock(1, &[(false, 1)]);
     who.groups.splice(
@@ -864,6 +910,7 @@ fn odd_flocks_cost() {
                 coordinator: Some("its head".into()),
                 workers: vec!["its worker".into()],
                 ribbon: Some(0),
+                side: None,
             });
             let t = std::time::Instant::now();
             let steps = l.follow(&who);

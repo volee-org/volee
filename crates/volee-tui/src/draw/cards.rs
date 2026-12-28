@@ -1,23 +1,41 @@
-//! The Tree view: cards joined by dotted links when there is room, the same
-//! tree as an indented outline otherwise.
+//! The Tree view: the cards on their trunk, and the frame around every level.
 
-use std::collections::{BTreeMap, BTreeSet};
+mod branches;
+pub(crate) mod coat;
+pub(super) mod face;
+#[cfg(test)]
+mod tests;
+
+use std::collections::{BTreeMap, HashMap};
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
+use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
-use super::{
-    Frame, age, aside, boxed, color, glyph, nobody, percent, place_of, put, role_in, since,
-};
+use self::branches::Branches;
+use self::face::Face;
+use super::{Frame, age, boxed, nobody, put};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
-use crate::layout::{self, Look, Node, Point};
+use crate::layout::{self, Look, Node};
 use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
 use crate::theme::{self, bold, fg};
-use crate::tree::{self, Row};
+use crate::tree;
+use crate::trunk::Point;
 use crate::zoom::Level;
+
+/// What the frame says is shown: a group that is in no tree is always named.
+fn title(app: &App) -> String {
+    if let Some(group) = tree::group(app) {
+        return format!("TREE · {}", group.what);
+    }
+    match tree::roots(app).as_slice() {
+        [root] => format!("TREE · {}", app.title(root)),
+        _ => "TREE".to_owned(),
+    }
+}
 
 pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let frame = if app.zone == Zone::View {
@@ -25,41 +43,20 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     } else {
         Frame::Plain
     };
-    let roots = tree::roots(app);
-    let title = match roots.as_slice() {
-        [root] => format!("TREE · {}", app.title(root)),
-        [] => "TREE".to_owned(),
-        [root, ..] => match app.left_under(root) {
-            Some(crate::app::Left::Mission(name)) => {
-                format!("TREE · left by {}", app.mission_called(name))
-            }
-            Some(from) => format!("TREE · left by {}", from.title()),
-            None if app.to_close(root) => "TREE · to close".to_owned(),
-            None if app.mission_shown(root).is_some() => "TREE · missions".to_owned(),
-            None if root.outside_missions() => {
-                "TREE · no mission · launched before 0.25.0".to_owned()
-            }
-            None => "TREE · on their own".to_owned(),
-        },
-    };
-    let empty = roots.is_empty() && !app.filter.is_empty() && app.count_of(&app.filter) == 0;
+    let empty =
+        !app.filter.is_empty() && app.count_of(&app.filter) == 0 && tree::roots(app).is_empty();
     app.zoom.area = area;
     let level = app.level();
     let title = match (level, app.zoom.on.last().and_then(|id| app.agent(id))) {
         (Level::Zoom, Some(on)) => format!("TREE · {} · zoom", app.title(on)),
-        (Level::Overview, _) => format!("{title} · overview"),
-        _ => title,
+        (Level::Overview, _) => format!("{} · overview", title(app)),
+        _ => title(app),
     };
     let inside = boxed(buffer, area, &title, frame);
     if inside.width < 10 || inside.height < 2 {
         return;
     }
     let out = match level {
-        Level::Overview => {
-            let under = why(app, buffer, inside);
-            upright(app, buffer, under, level)
-        }
-        Level::Outline => outline(app, buffer, inside),
         Level::Cards => cards(app, buffer, inside),
         Level::Zoom if app.sheet().is_some() => match app.draw_sheet(buffer, inside) {
             Some(under) => upright(app, buffer, under, level),
@@ -69,6 +66,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let under = app.draw_no_action(buffer, inside);
             upright(app, buffer, under, level)
         }
+        Level::Overview => upright(app, buffer, inside, level),
     };
     if empty {
         let under = Rect {
@@ -78,18 +76,28 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         };
         nobody(app, buffer, under);
     }
-    // What is not in this tree, in full then in fewer words: first who the
-    // filter shows elsewhere, else what is hidden. A zoom hides nothing.
-    let missing = match (level, tree::elsewhere(app), app.hidden()) {
+    // Who the filter shows and is not here comes first, else the ended sessions `.`
+    // would show, in full then in fewer words. What an agent launched and is over
+    // has no line in the tree, with `.` or without. A zoom hides nothing.
+    let missing = match (level, tree::elsewhere(app), app.hidden_parts().0) {
         (Level::Zoom, _, _) | (_, 0, 0) => None,
-        (_, 0, hidden) => Some((
-            format!(" {} hidden · . show ", app.hidden_words()),
-            format!(" {hidden} hidden · . show "),
-        )),
-        (_, more, _) => Some((
-            format!(" {more} more in another tree · v lists all "),
-            format!(" {more} more · v lists all "),
-        )),
+        (_, 0, hidden) => {
+            let sessions = if hidden == 1 { "session" } else { "sessions" };
+            Some((
+                format!(" {hidden} ended {sessions} hidden · . show "),
+                format!(" {hidden} hidden · . show "),
+            ))
+        }
+        (_, more, _) => {
+            let here = match tree::group(app) {
+                Some(_) => "this group",
+                None => "the tree",
+            };
+            Some((
+                format!(" {more} more outside {here} · v lists all "),
+                format!(" {more} more · v lists all "),
+            ))
+        }
     };
     let kept = missing.as_ref().map_or(0, |(_, brief)| {
         u16::try_from(brief.width()).unwrap_or(0) + 2
@@ -115,18 +123,20 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-/// The agents not whole on screen on one side, and how many of them wait for
-/// the person.
+/// The agents not whole on screen on one side, how many of them wait for the
+/// person, and how many would like an opinion.
 #[derive(Clone, Copy, Default)]
 struct Gone {
     agents: usize,
     waits: usize,
+    opinions: usize,
 }
 
 impl Gone {
     fn add(&mut self, app: &App, agent: &UiAgent) {
         self.agents += 1;
         self.waits += usize::from(app.status(agent).waits_for_you());
+        self.opinions += usize::from(app.opinion_of(agent).is_some());
     }
 
     /// What the frame says of it, in the first words that fit in `room`.
@@ -135,15 +145,21 @@ impl Gone {
             0 => String::new(),
             n => format!(" · {}", Status::Waits(n).words()),
         };
-        [" more", ""]
+        let opinions = match self.opinions {
+            0 => String::new(),
+            n => format!(" · ◐ {n}"),
+        };
+        [(" more", &*opinions), ("", &*opinions), ("", "")]
             .iter()
-            .map(|more| format!(" {mark} {}{more}{waits} ", self.agents))
+            .map(|(more, opinions)| format!(" {mark} {}{more}{waits}{opinions} ", self.agents))
             .find(|text| self.agents > 0 && text.width() <= usize::from(room))
     }
 
-    fn style(self) -> ratatui::style::Style {
+    fn style(self) -> Style {
         let color = if self.waits > 0 {
             theme::RED
+        } else if self.opinions > 0 {
+            theme::YELLOW
         } else {
             theme::LAVENDER
         };
@@ -151,45 +167,39 @@ impl Gone {
     }
 }
 
-/// What a view leaves out of sight, each agent on one side.
+/// What a view leaves out of sight.
 #[derive(Clone, Copy, Default)]
 struct Out {
     above: Gone,
     below: Gone,
-    left: Gone,
-    right: Gone,
 }
 
 impl Out {
-    /// The agents of `plan` not whole in a view of `width` by `height` whose
-    /// corner is at `left`, `top`.
-    fn of(app: &App, plan: &layout::Plan, corner: (i32, i32), view: (i32, i32)) -> Self {
-        let ((left, top), (width, height)) = (corner, view);
-        let mut out = Self::default();
-        for node in &plan.nodes {
-            let side = if node.x < left {
-                &mut out.left
-            } else if node.x + node.width > left + width {
-                &mut out.right
-            } else if node.y < top {
-                &mut out.above
-            } else if node.end() > top + height {
-                &mut out.below
-            } else {
-                continue;
-            };
-            side.add(app, node.agent);
+    /// Adds the agents of a card that takes the rows from `start` to `end`, when
+    /// it is not whole between `top` and `bottom`.
+    fn add<'a>(
+        &mut self,
+        app: &App,
+        (start, end): (i32, i32),
+        (top, bottom): (i32, i32),
+        agents: impl Iterator<Item = &'a UiAgent>,
+    ) {
+        let side = if start < top {
+            &mut self.above
+        } else if end > bottom {
+            &mut self.below
+        } else {
+            return;
+        };
+        for agent in agents {
+            side.add(app, agent);
         }
-        out
     }
 
     /// The columns its words take on the lower edge.
     fn low(self) -> u16 {
-        [self.below, self.left, self.right]
-            .iter()
-            .filter_map(|gone| gone.words("▾", u16::MAX))
-            .map(|text| u16::try_from(text.width()).unwrap_or(0) + 1)
-            .sum()
+        let text = self.below.words("▾", u16::MAX);
+        text.map_or(0, |text| u16::try_from(text.width()).unwrap_or(0) + 1)
     }
 }
 
@@ -203,41 +213,15 @@ fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16
         let x = area.right() - width - 2;
         put(buffer, x, area.y, width, &text, out.above.style());
     }
-    let mut taken = 0;
-    for (mark, gone) in [("▾", out.below), ("◂", out.left), ("▸", out.right)] {
-        let from = left + taken + 2;
-        let room = area.width.saturating_sub(from + 1);
-        let words = gone.words(mark, room.saturating_sub(kept));
-        let Some(text) = words.or_else(|| gone.words(mark, room)) else {
-            continue;
-        };
-        let (x, y, width) = (area.x + from, area.bottom() - 1, long(&text));
-        put(buffer, x, y, width, &text, gone.style());
-        taken += width + 1;
-    }
-    taken
-}
-
-/// Says on the first line why the cards are not shown, when volee chose so;
-/// returns what is left under it.
-fn why(app: &App, buffer: &mut Buffer, inside: Rect) -> Rect {
-    let words = app.why_overview().filter(|_| app.demo.is_none());
-    let Some(words) = words.filter(|_| inside.height > 4) else {
-        return inside;
+    let from = left + 2;
+    let room = area.width.saturating_sub(from + 1);
+    let words = out.below.words("▾", room.saturating_sub(kept));
+    let Some(text) = words.or_else(|| out.below.words("▾", room)) else {
+        return 0;
     };
-    put(
-        buffer,
-        inside.x + 1,
-        inside.y,
-        inside.width.saturating_sub(2),
-        &words,
-        fg(theme::YELLOW),
-    );
-    Rect {
-        y: inside.y + 1,
-        height: inside.height - 1,
-        ..inside
-    }
+    let (x, y, width) = (area.x + from, area.bottom() - 1, long(&text));
+    put(buffer, x, y, width, &text, out.below.style());
+    width + 1
 }
 
 /// The keys that show more or less, on the lower edge; returns their width.
@@ -259,16 +243,15 @@ fn levels(
         // The first `esc` ends the filter.
         Level::Zoom if app.filter.is_empty() => "esc back",
         Level::Zoom => "- back",
-        Level::Cards | Level::Outline => "- overview",
+        Level::Cards => "- overview",
     };
     // The selected card says its own; on lines there is no card to say them.
     let mut keys = match level {
         Level::Overview => gestures(app, "+ cards"),
-        Level::Outline => gestures(app, "+ zoom"),
         Level::Zoom if app.on_a_line() => gestures(app, "+ zoom"),
         Level::Cards | Level::Zoom => Vec::new(),
     };
-    keys.extend([(less, Do::ZoomOut), ("0 auto", Do::ZoomAuto)]);
+    keys.push((less, Do::ZoomOut));
     let room = area.width.saturating_sub(6 + low);
     // Beside `M`, what `o` opens is said where nothing is lost for it.
     let all = app.offered(&keys).join(" · ").width();
@@ -386,161 +369,6 @@ pub(super) fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static s
     if odd { idle } else { lit }
 }
 
-fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
-    let rows = tree::rows(app);
-    let visible = usize::from(inside.height.saturating_sub(1));
-    let at = rows.iter().position(|r| r.id == app.selected).unwrap_or(0);
-    let skip = (at + 1).saturating_sub(visible);
-    // The fixed columns on the right, narrower ones dropped on a small view.
-    let roomy = inside.width >= 66;
-    let right = if roomy { 33 } else { 21 };
-    // The mark of an opinion is on the left of the state: without the role between
-    // them, the name leaves its column too.
-    let name_width = inside.width.saturating_sub(right + 4 + u16::from(!roomy));
-    let out = Out {
-        above: gone(app, &rows[..skip]),
-        below: gone(app, rows.get(skip + visible..).unwrap_or_default()),
-        ..Out::default()
-    };
-    let mut hits = Vec::new();
-    for (line, row) in rows.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + 1 + u16::try_from(line).unwrap_or(0);
-        let x = put(
-            buffer,
-            inside.x + 3,
-            y,
-            name_width,
-            &row.links,
-            fg(theme::FAINT),
-        );
-        let room = (inside.x + 3 + name_width).saturating_sub(x);
-        let column = inside.right().saturating_sub(right);
-        if let Some(agent) = row.id.as_deref().and_then(|id| app.agent(id)) {
-            let selected = row.id == app.selected;
-            let status = app.status(agent);
-            if selected {
-                put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
-            }
-            let lead = app.leads(agent);
-            let working = status == Status::Working;
-            let (mark, mark_color) = if lead {
-                ("◆", theme::MAUVE.into())
-            } else {
-                let mark = if working { app.spinner("●") } else { "●" };
-                let call = app.call_of(agent, status);
-                (mark, call.unwrap_or_else(|| color(status)))
-            };
-            put(buffer, x, y, 1, mark, fg(mark_color));
-            let style = if selected {
-                bold(theme::LAVENDER)
-            } else {
-                fg(theme::TEXT)
-            };
-            put(
-                buffer,
-                x + 2,
-                y,
-                room.saturating_sub(2),
-                &app.title(agent),
-                style,
-            );
-            counted(app, buffer, (x, y), room, agent);
-            let mut at = column;
-            if roomy {
-                put(buffer, at, y, 11, role_in(app, agent), fg(theme::DIM));
-                at += 12;
-            }
-            // The same short words as the All view for a preparation.
-            let words = app.preparing_least(agent);
-            let words = words.unwrap_or_else(|| app.words(agent, status));
-            let text = format!("{} {words}", glyph(app, status));
-            if app.opinion_of(agent).is_some() {
-                put(buffer, at - 1, y, 1, "◐", fg(theme::YELLOW));
-            }
-            put(buffer, at, y, 15, &text, fg(color(status)));
-            put(
-                buffer,
-                inside.right().saturating_sub(5),
-                y,
-                4,
-                &agent
-                    .context_percent
-                    .map_or_else(String::new, |_| percent(agent)),
-                fg(theme::DIM),
-            );
-            hits.push((
-                Rect::new(inside.x, y, inside.width, 1),
-                agent.session_id.clone(),
-            ));
-        } else if let Some(subagent) = subagent_of(app, row) {
-            let (what, state, state_color) = subagent_line(app, subagent);
-            let mark = subagent_mark(app, subagent, line);
-            put(buffer, x, y, 1, mark, fg(state_color));
-            let width = inside.right().saturating_sub(x + 2 + 11);
-            put(buffer, x + 2, y, width, &what, fg(theme::DIM));
-            put(
-                buffer,
-                inside.right().saturating_sub(10),
-                y,
-                9,
-                &state,
-                fg(state_color),
-            );
-        }
-    }
-    app.hits.extend(hits);
-    out
-}
-
-/// Where a mission is in its actions, after its name and whole or not at all.
-fn counted(app: &App, buffer: &mut Buffer, (x, y): (u16, u16), room: u16, agent: &UiAgent) {
-    let said = app.title(agent).width() + 4;
-    let free = usize::from(room).saturating_sub(said + 2);
-    let counts = app.counts_of(agent, free);
-    if counts.width() <= free {
-        let x = x + u16::try_from(said).unwrap_or(0);
-        put(buffer, x, y, room, &counts, fg(theme::DIM));
-    }
-}
-
-/// The agents with a row, or a row of a subagent, among `rows`.
-fn gone(app: &App, rows: &[Row]) -> Gone {
-    let id = |row: &Row| {
-        let under = row.subagent.as_ref().map(|(id, _)| id.clone());
-        row.id.clone().or(under)
-    };
-    let ids: BTreeSet<String> = rows.iter().filter_map(id).collect();
-    let mut gone = Gone::default();
-    for agent in ids.iter().filter_map(|id| app.agent(id)) {
-        gone.add(app, agent);
-    }
-    gone
-}
-
-fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Drone> {
-    let (id, index) = row.subagent.as_ref()?;
-    app.agent(id)?.drones.get(*index)
-}
-
-// ---- cards -----------------------------------------------------------------
-
-/// Drones listed under a card before "+N more".
-const SUBAGENTS: usize = 5;
-
-pub(crate) fn size(app: &App, agent: &UiAgent) -> (i32, i32) {
-    match agent.place {
-        Place::Worker if app.mission_shown(agent).is_some() => (30, 10),
-        Place::Lead => (44, 6),
-        Place::Mission => (32, 5),
-        Place::Worker | Place::Own => (25, 9),
-    }
-}
-
-pub(crate) fn below(app: &App, agent: &UiAgent) -> i32 {
-    let n = tree::drones(app, agent).len() + usize::from(tree::folded(app, agent) > 0);
-    i32::try_from(n.min(SUBAGENTS + 1)).unwrap_or(0)
-}
-
 /// The part of the virtual canvas on screen.
 pub(super) struct Window {
     area: Rect,
@@ -549,14 +377,7 @@ pub(super) struct Window {
 }
 
 impl Window {
-    pub(super) fn put(
-        &self,
-        buffer: &mut Buffer,
-        x: i32,
-        y: i32,
-        symbol: &str,
-        style: ratatui::style::Style,
-    ) {
+    pub(super) fn put(&self, buffer: &mut Buffer, x: i32, y: i32, symbol: &str, style: Style) {
         let sx = x - self.left + i32::from(self.area.x);
         let sy = y - self.top + i32::from(self.area.y);
         if let (Ok(sx), Ok(sy)) = (u16::try_from(sx), u16::try_from(sy))
@@ -587,17 +408,18 @@ impl Window {
     }
 
     /// A cell of a link between two cards: a drawing, never copied.
-    fn link(
-        &self,
-        buffer: &mut Buffer,
-        x: i32,
-        y: i32,
-        symbol: &str,
-        style: ratatui::style::Style,
-    ) {
+    fn link(&self, buffer: &mut Buffer, x: i32, y: i32, symbol: &str, style: Style) {
         self.put(buffer, x, y, symbol, style);
         if let Some(cell) = self.on_screen(x, y, 1, 1) {
             crate::select::map::mark(cell);
+        }
+    }
+
+    /// Notes where a card went, for the selection of its text.
+    pub(super) fn noted(&self, (x, y): Point, (width, height): (i32, i32)) {
+        if let Some(outer) = self.on_screen(x, y, width, height) {
+            let inner = self.on_screen(x + 1, y + 1, width - 2, height - 2);
+            crate::select::map::framed(outer, inner.unwrap_or_default());
         }
     }
 
@@ -621,14 +443,12 @@ fn growth(app: &App, node: &Node) -> Option<i64> {
         .filter(|age| *age < EDGE_MS)
 }
 
-/// The links above every agent: dotted between cards, plain lines at the
-/// levels where they turn.
-fn links(app: &App, window: &Window, buffer: &mut Buffer, nodes: &[Node], dotted: bool) {
+/// The links above every agent, plain lines.
+fn links(app: &App, window: &Window, buffer: &mut Buffer, nodes: &[Node]) {
     let style = fg(theme::FAINT);
     let whole = |node: &&Node| growth(app, node).is_none();
-    // Which sides of each cell the links leave by, and where they turn.
+    // Which sides of each cell the links leave by.
     let mut cells: BTreeMap<Point, u8> = BTreeMap::new();
-    let mut turns: BTreeSet<Point> = BTreeSet::new();
     for node in nodes.iter().filter(whole) {
         let Some((&start, &end)) = node.via.first().zip(node.via.last()) else {
             continue;
@@ -639,16 +459,9 @@ fn links(app: &App, window: &Window, buffer: &mut Buffer, nodes: &[Node], dotted
         for at in points.windows(3) {
             *cells.entry(at[1]).or_default() |= side(at[1], at[0]) | side(at[1], at[2]);
         }
-        turns.extend(&node.via[1..node.via.len() - 1]);
     }
     for (&(x, y), &sides) in &cells {
-        let symbol = match (dotted, sides) {
-            (true, _) if turns.contains(&(x, y)) => "•",
-            (true, sides) if sides & (LEFT | RIGHT) == 0 => "┊",
-            (true, _) => "┈",
-            (false, sides) => joint(sides),
-        };
-        window.link(buffer, x, y, symbol, style);
+        window.link(buffer, x, y, joint(sides), style);
     }
     for node in nodes {
         if let Some(age) = growth(app, node) {
@@ -712,50 +525,45 @@ fn grow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], age: 
     }
 }
 
-/// Every sixth cell of the link carries a dot, one cell further each step.
+/// Every sixth cell of the link carries a dot, one cell further each step. A link
+/// that is not on screen asks for no other drawing.
 fn flow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point]) {
-    app.moving(STEADY_FPS);
     let step = app.beat();
+    let mut seen = false;
     for (index, &(x, y)) in points.iter().enumerate() {
+        seen |= window.on_screen(x, y, 1, 1).is_some();
         if (i64::try_from(index).unwrap_or(0) - step).rem_euclid(6) == 0 {
             window.put(buffer, x, y, "•", fg(theme::BLUE));
         }
     }
+    if seen {
+        app.moving(STEADY_FPS);
+    }
 }
 
 /// The cells a message crosses: up to the ancestor both ends share, then down.
-fn route(all: &[Node], from: &str, to: &str) -> Option<Vec<Point>> {
-    let find = |id: &str| all.iter().find(|n| n.agent.session_id == id);
-    let chain = |id: &str| {
-        let mut chain: Vec<&Node> = find(id).into_iter().collect();
+/// `above` says who is over an agent, and `way` the cells between the two.
+fn route<'a>(
+    from: &'a str,
+    to: &'a str,
+    above: impl Fn(&'a str) -> Option<&'a str>,
+    way: impl Fn(&'a str) -> Vec<Point>,
+) -> Option<Vec<Point>> {
+    let chain = |id: &'a str| {
         // A loop in the records cannot hang the interface.
-        while chain.len() < 8 {
-            let Some(parent) = chain
-                .last()
-                .and_then(|n| n.agent.parent.as_deref())
-                .and_then(find)
-            else {
-                break;
-            };
-            chain.push(parent);
-        }
-        chain
+        std::iter::successors(Some(id), |id| above(id))
+            .take(8)
+            .collect::<Vec<_>>()
     };
-    let (mut up, mut down) = (chain(from), chain(to));
-    let shared = up.iter().position(|a| {
-        down.iter()
-            .any(|b| b.agent.session_id == a.agent.session_id)
-    })?;
-    let meet = up[shared].agent.session_id.clone();
-    up.truncate(shared + 1);
-    let end = down.iter().position(|b| b.agent.session_id == meet)?;
-    down.truncate(end + 1);
+    let (up, down) = (chain(from), chain(to));
+    let shared = up.iter().position(|id| down.contains(id))?;
+    let end = down.iter().position(|id| *id == up[shared])?;
     let mut points = Vec::new();
-    for pair in up.windows(2) {
-        points.extend(pair[0].path().into_iter().rev());
+    for id in &up[..shared] {
+        points.extend(way(id).into_iter().rev());
     }
-    for pair in down.windows(2).rev() {
-        points.extend(pair[0].path());
+    for id in down[..end].iter().rev() {
+        points.extend(way(id));
     }
     (!points.is_empty()).then_some(points)
 }
@@ -779,46 +587,94 @@ fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], pac
     }
 }
 
+/// The cards on their trunk. The plan says where each one goes, and the arrows
+/// and the scrolling read the same one.
 fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
-    let view_width = i32::from(inside.width) - 2;
-    let plan = layout::cards(app, view_width);
-    let canvas = plan.width;
-    // Centred when it fits; else scrolled so the selection is in view.
-    let selected = app.selected.as_deref().and_then(|id| plan.find(id));
-    let left = if canvas <= view_width {
-        -(view_width - canvas) / 2
-    } else {
-        selected.map_or(0, |n| {
-            (n.x + n.width / 2 - view_width / 2).clamp(0, canvas - view_width)
-        })
-    };
-    let height = i32::from(inside.height);
-    let top = selected.map_or(0, |n| (n.end() - height).max(0).min(n.y));
-    let hits = drawn(app, buffer, &window(inside, left, top), &plan, true);
-    let out = Out::of(app, &plan, (left, top), (view_width, height));
-    app.hits.extend(hits);
-    // What is out of the window is said at its edge.
-    let middle = inside.y + inside.height / 2;
-    if left > 0 {
-        put(buffer, inside.x, middle, 1, "◂", bold(theme::LAVENDER));
+    let (width, height) = (i32::from(inside.width) - 2, i32::from(inside.height));
+    let mut cards = app.trunk(width, height);
+    let new = std::mem::take(&mut cards.new);
+    if !new.is_empty() {
+        drop(cards);
+        app.settle_sides(new);
+        cards = app.trunk(width, height);
     }
-    if left + view_width < canvas {
-        put(
-            buffer,
-            inside.right() - 1,
-            middle,
-            1,
-            "▸",
-            bold(theme::LAVENDER),
+    let here: &App = app;
+    let top = here.settled(&cards, height);
+    let plan = &cards.plan;
+    let window = window(inside, top);
+    // A card is measured before the links are drawn, on screen or not: they start
+    // under it.
+    let faces: HashMap<&str, Face> = plan
+        .slots
+        .iter()
+        .filter_map(|slot| Some((slot.id, Face::of(here, slot)?)))
+        .collect();
+    let branches = Branches::of(plan, &faces);
+    branches.draw(here, &window, buffer, plan);
+    if here.animates() {
+        for message in &here.motion.packets {
+            let ends = plan.slot(&message.from).zip(plan.slot(&message.to));
+            let points = ends.and_then(|(from, to)| {
+                let above = |id: &str| plan.slot(id)?.above;
+                route(from.id, to.id, above, |id| branches.way(id).to_vec())
+            });
+            if let Some(points) = points {
+                packet(here, &window, buffer, &points, message);
+            }
+        }
+    }
+    let mut out = Out::default();
+    let mut hits = Vec::new();
+    for slot in &plan.slots {
+        let Some(face) = faces.get(slot.id) else {
+            continue;
+        };
+        let hidden = slot.hides.iter().filter_map(|id| here.agent(id));
+        out.add(
+            here,
+            (slot.y, slot.y + face.taken()),
+            (top, top + height),
+            std::iter::once(face.agent).chain(hidden),
         );
+        let Some(rect) = window.on_screen(slot.x, slot.y, slot.width, face.taken()) else {
+            continue;
+        };
+        // A new card waits for its link, then draws its border.
+        let wait = if branches.way(slot.id).is_empty() {
+            0
+        } else {
+            EDGE_MS
+        };
+        match here.age_of(slot.id).map(|age| age - wait) {
+            Some(age) if slot.side.is_some() && age < 0 => continue,
+            Some(age) if slot.side.is_some() && age < REVEAL_MS => {
+                let size = (slot.width, face.height());
+                reveal(
+                    here,
+                    &window,
+                    buffer,
+                    face.agent,
+                    (slot.x, slot.y),
+                    size,
+                    age,
+                );
+                continue;
+            }
+            _ => face.draw(here, &window, buffer, slot, branches.drop(slot.id)),
+        }
+        hits.push((rect, slot.id.to_owned()));
     }
+    let open = cards.open;
+    app.zoom.top = top;
+    app.zoom.open = open;
+    app.hits.extend(hits);
     out
 }
 
-fn window(inside: Rect, left: i32, top: i32) -> Window {
+fn window(inside: Rect, top: i32) -> Window {
     Window {
         area: Rect::new(inside.x + 1, inside.y, inside.width - 2, inside.height),
-        left,
+        left: 0,
         top,
     }
 }
@@ -830,8 +686,12 @@ fn upright(app: &mut App, buffer: &mut Buffer, inside: Rect, level: Level) -> Ou
     let top = app.settle_top(level, width, height);
     app.zoom.top = top;
     let plan = layout::plan(app, level, width);
-    let hits = drawn(app, buffer, &window(inside, 0, top), &plan, false);
-    let out = Out::of(app, &plan, (0, top), (width, height));
+    let hits = drawn(app, buffer, &window(inside, top), &plan);
+    let mut out = Out::default();
+    for node in &plan.nodes {
+        let rows = (node.y, node.end());
+        out.add(app, rows, (top, top + height), std::iter::once(node.agent));
+    }
     app.hits.extend(hits);
     out
 }
@@ -842,14 +702,22 @@ fn drawn(
     buffer: &mut Buffer,
     window: &Window,
     plan: &layout::Plan,
-    dotted: bool,
 ) -> Vec<(Rect, String)> {
     let nodes = &plan.nodes;
     let linked = nodes.len() == 1 || nodes.iter().any(|n| !n.via.is_empty());
-    links(app, window, buffer, nodes, dotted);
+    links(app, window, buffer, nodes);
     if linked && app.animates() {
         for message in &app.motion.packets {
-            if let Some(points) = route(nodes, &message.from, &message.to) {
+            let ends = plan.find(&message.from).zip(plan.find(&message.to));
+            let points = ends.and_then(|(from, to)| {
+                let above = |id: &str| {
+                    let parent = plan.find(id)?.agent.parent.as_deref()?;
+                    plan.find(parent).map(|n| n.agent.session_id.as_str())
+                };
+                let way = |id: &str| plan.find(id).map(Node::path).unwrap_or_default();
+                route(&from.agent.session_id, &to.agent.session_id, above, way)
+            });
+            if let Some(points) = points {
                 packet(app, window, buffer, &points, message);
             }
         }
@@ -862,11 +730,11 @@ fn drawn(
         match app.age_of(&node.agent.session_id).map(|age| age - wait) {
             Some(age) if !root && age < 0 => continue,
             Some(age) if !root && age < REVEAL_MS && node.look != Look::Line => {
-                reveal(app, window, buffer, node, age);
+                let size = (node.width, node.height);
+                reveal(app, window, buffer, node.agent, (node.x, node.y), size, age);
                 continue;
             }
             _ => match node.look {
-                Look::Card => card(app, window, buffer, node),
                 Look::Line => super::zoom::line(app, window, buffer, node),
                 Look::Large | Look::Whole => super::zoom::card(app, window, buffer, node),
             },
@@ -879,9 +747,17 @@ fn drawn(
 }
 
 /// The border of a new card drawing itself clockwise, bright at its head.
-fn reveal(app: &App, window: &Window, buffer: &mut Buffer, node: &Node, age: i64) {
+fn reveal(
+    app: &App,
+    window: &Window,
+    buffer: &mut Buffer,
+    agent: &UiAgent,
+    (left, top): Point,
+    (width, height): (i32, i32),
+    age: i64,
+) {
     app.moving(FAST_FPS);
-    let (right, bottom) = (node.width - 1, node.height - 1);
+    let (right, bottom) = (width - 1, height - 1);
     let mut border: Vec<(Point, &str)> = vec![((0, 0), "╭")];
     border.extend((1..right).map(|x| ((x, 0), "─")));
     border.push(((right, 0), "╮"));
@@ -892,15 +768,14 @@ fn reveal(app: &App, window: &Window, buffer: &mut Buffer, node: &Node, age: i64
     border.extend((1..bottom).rev().map(|y| ((0, y), "│")));
     let count =
         usize::try_from(age).unwrap_or(0) * border.len() / usize::try_from(REVEAL_MS).unwrap_or(1);
-    let lead = app.leads(node.agent);
-    let color = if lead { theme::MAUVE } else { theme::BLUE };
+    let own = coat::pale(agent);
     for (index, &((x, y), symbol)) in border.iter().take(count).enumerate() {
         let (symbol, color) = if index + 3 >= count {
-            ("●", theme::TEXT)
+            ("●", theme::TEXT.into())
         } else {
-            (symbol, color)
+            (symbol, own)
         };
-        window.put(buffer, node.x + x, node.y + y, symbol, fg(color));
+        window.put(buffer, left + x, top + y, symbol, fg(color));
     }
 }
 
@@ -918,157 +793,6 @@ pub(super) fn leads_what(app: &App, lead: &UiAgent) -> String {
     format!("missions {missions}  workers {workers}")
 }
 
-#[allow(clippy::too_many_lines)] // One card, read from top to bottom.
-fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
-    let agent = node.agent;
-    let status = app.status(agent);
-    let width = u16::try_from(node.width).unwrap_or(0);
-    let height = u16::try_from(node.height).unwrap_or(0);
-    let mut own = Buffer::empty(Rect::new(0, 0, width, height));
-    let selected = Some(&agent.session_id) == app.selected.as_ref();
-    let frame = if selected {
-        Frame::Focused
-    } else if status.waits_for_you() {
-        Frame::Waiting
-    } else {
-        Frame::Plain
-    };
-    let big = matches!(agent.place, Place::Lead | Place::Mission);
-    let title = match (&agent.model, big) {
-        (Some(model), true) => format!("{} · {model}", app.title(agent)),
-        _ => app.title(agent),
-    };
-    let whole = own.area;
-    let inside = aside(&mut own, whole, &title, frame);
-    if let Some(call) = app.call_of(agent, status) {
-        border(&mut own, call);
-    }
-    let text = width.saturating_sub(4);
-    let mut y = inside.y;
-    let mut line = |own: &mut Buffer, content: &str, style| {
-        if y < inside.bottom() {
-            put(own, 2, y, text, content, style);
-            y += 1;
-        }
-    };
-    let node_above = crate::missions::facts::is_node(agent);
-    let state = match status {
-        _ if node_above && !app.to_close(agent) => {
-            format!("{} {}", glyph(app, status), app.summary(agent))
-        }
-        Status::Waits(1) => "◉ 1 worker waits".to_owned(),
-        Status::Waits(n) => format!("◉ {n} workers wait"),
-        _ => {
-            let age = match agent.preparation {
-                Some(_) => String::new(), // It counts by the second.
-                None => since(app, agent),
-            };
-            let next = app.next_of(agent).filter(|_| status == Status::Result);
-            if let Some(next) = next {
-                format!("{} {} · {next}", glyph(app, status), status.said())
-            } else if status == Status::AsksAbove && !app.to_close(agent) {
-                let words = app.words(agent, status);
-                format!("{} {words} · {age}", glyph(app, status))
-            } else if age.is_empty() || app.to_close(agent) {
-                format!("{} {}", glyph(app, status), app.words(agent, status))
-            } else {
-                format!("{} {} · {age}", glyph(app, status), status.said())
-            }
-        }
-    };
-    line(&mut own, &state, fg(color(status)));
-    if let Some(card) = app.opinion_of(agent) {
-        let about = card.about.as_deref().unwrap_or("your opinion");
-        line(&mut own, &format!("◐ {about}"), fg(theme::YELLOW));
-    }
-    let context = format!(
-        "ctx {} {}",
-        gauge(agent.context_percent, if big { 12 } else { 8 }),
-        percent(agent)
-    );
-    let card = app.mission_shown(agent);
-    let counts = app.counts_of(agent, usize::from(text));
-    let goal = card.and_then(|card| card.objective.as_deref()?.lines().next());
-    if node_above {
-        line(&mut own, goal.unwrap_or_default(), fg(theme::TEXT));
-        line(&mut own, &counts, fg(theme::DIM));
-    } else if big {
-        let what = if agent.place == Place::Lead {
-            leads_what(app, agent)
-        } else {
-            let under = app.under(&agent.session_id);
-            let mut repos: Vec<&str> = under.iter().filter_map(|a| a.repo.as_deref()).collect();
-            repos.sort_unstable();
-            repos.dedup();
-            if repos.is_empty() {
-                place_of(agent)
-            } else {
-                repos.join(", ")
-            }
-        };
-        line(&mut own, &what, fg(theme::TEXT));
-        line(&mut own, &context, fg(theme::DIM));
-        if agent.place == Place::Lead {
-            line(&mut own, &place_of(agent), fg(theme::DIM));
-        }
-    } else {
-        if card.is_some() {
-            line(&mut own, goal.unwrap_or_default(), fg(theme::TEXT));
-            if !counts.is_empty() {
-                line(&mut own, &counts, fg(theme::DIM));
-            }
-        }
-        let place = app
-            .branch_of(agent)
-            .map_or_else(|| place_of(agent), str::to_owned);
-        line(&mut own, &place, fg(theme::TEXT));
-        // No model is known before the agent starts: what it waits for is.
-        let step = agent.preparation.as_ref().map(crate::prepare::step);
-        let model = step.as_deref().or(agent.model.as_deref());
-        line(&mut own, model.unwrap_or("model ?"), fg(theme::DIM));
-        if app.animates() {
-            // Live while the agent works, faded as soon as it stops.
-            let curve = if status == Status::Working {
-                theme::BLUE
-            } else {
-                theme::FAINT
-            };
-            line(&mut own, &app.activity(&agent.session_id), fg(curve));
-        }
-        line(&mut own, &context, fg(theme::DIM));
-        line(&mut own, &app.changes_of(agent, text), fg(theme::TEXT));
-        let doing = app
-            .decision(&agent.session_id)
-            .map(|d| d.summary.clone())
-            .or_else(|| agent.waits_for_person.as_ref().map(|w| w.why.clone()))
-            .or_else(|| agent.asks_above.as_ref().map(|a| a.why.clone()))
-            .or_else(|| agent.doing.clone())
-            .or_else(|| agent.waiting_for.clone())
-            // Nothing in progress: what the agent is for.
-            .or_else(|| agent.description.as_ref().map(|d| d.text.clone()))
-            .unwrap_or_default();
-        line(&mut own, &doing, fg(theme::DIM));
-    }
-    if selected {
-        // The title of the selection in the selection's color.
-        put(
-            &mut own,
-            2,
-            0,
-            text,
-            &format!(" {title} "),
-            bold(theme::LAVENDER),
-        );
-        offer(app, &mut own);
-    }
-    window.blit(buffer, &own, node.x, node.y);
-    if let Some(outer) = window.on_screen(node.x, node.y, node.width, node.height) {
-        let inner = window.on_screen(node.x + 1, node.y + 1, node.width - 2, node.height - 2);
-        crate::select::map::framed(outer, inner.unwrap_or_default());
-    }
-    subagents_below(app, window, buffer, node);
-}
-
 /// Repaints the border of a card drawn aside, its title left as it is.
 pub(super) fn border(own: &mut Buffer, color: ratatui::style::Color) {
     let area = own.area;
@@ -1081,57 +805,5 @@ pub(super) fn border(own: &mut Buffer, color: ratatui::style::Color) {
                 cell.set_fg(color);
             }
         }
-    }
-}
-
-fn subagents_below(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
-    let listed = tree::drones(app, node.agent);
-    let folded = tree::folded(app, node.agent);
-    let width = u16::try_from(node.width).unwrap_or(0);
-    // The fold is a line of its own after the last drone listed.
-    let lines = listed.len() + usize::from(folded > 0);
-    for line in 0..lines.min(SUBAGENTS + 1) {
-        let mut own = Buffer::empty(Rect::new(0, 0, width, 1));
-        let index = listed.get(line).unwrap_or(&0);
-        if line == listed.len() {
-            let text = format!("╰─ {folded} finished");
-            put(
-                &mut own,
-                2,
-                0,
-                width.saturating_sub(2),
-                &text,
-                fg(theme::DIM),
-            );
-        } else if line == SUBAGENTS && listed.len() > SUBAGENTS + 1 {
-            let more = format!("╰─ +{} more", listed.len() - SUBAGENTS);
-            put(
-                &mut own,
-                2,
-                0,
-                width.saturating_sub(2),
-                &more,
-                fg(theme::DIM),
-            );
-        } else if let Some(subagent) = node.agent.drones.get(*index) {
-            let (_, state, state_color) = subagent_line(app, subagent);
-            // A card is narrow: the task says more than the kind.
-            let what = subagent.task.as_deref().unwrap_or(&subagent.kind);
-            put(&mut own, 2, 0, 3, "╰─", fg(theme::FAINT));
-            let mark = subagent_mark(app, subagent, line);
-            put(&mut own, 4, 0, 1, mark, fg(state_color));
-            let room = width.saturating_sub(6 + 9);
-            put(&mut own, 6, 0, room, what, fg(theme::DIM));
-            put(
-                &mut own,
-                width.saturating_sub(8),
-                0,
-                8,
-                &state,
-                fg(state_color),
-            );
-        }
-        let y = node.y + node.height + i32::try_from(line).unwrap_or(0);
-        window.blit(buffer, &own, node.x, y);
     }
 }

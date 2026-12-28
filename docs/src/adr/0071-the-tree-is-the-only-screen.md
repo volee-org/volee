@@ -78,7 +78,10 @@ when there is no room, and to see what is running in the tree, but not what has 
 9. **A mission has the same side as in the oak**: the largest team first, each on the side with
    fewer agents, the right one first. The side is kept, in one place that both screens read. A
    new mission goes to the bottom of its side, so nobody moves. Only the side is shared:
-   birds and cards do not have the same height.
+   birds and cards do not have the same height. The sides, and the order on each one, are kept
+   from one start to the next. When the oak has no room for a mission on its side, it puts it on
+   the other one in its own drawing, for that moment: nothing is written, and the cards do not
+   move.
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.

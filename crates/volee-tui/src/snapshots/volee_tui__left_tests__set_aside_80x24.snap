@@ -5,8 +5,8 @@ expression: shown
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃ ▸ ● web-checkout                            worker      ◌ ended         22%  ┃
+┃  ┏━ web-checkout ━━━━━━━━ ◌ ended ━┓                                         ┃
+┃  ┃ Edit: src/cart/CartPage.tsx     ┃                                         ┃
 ┃  ╔═ set this work aside? ═════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                ║  ┃
@@ -24,5 +24,5 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + zoom · o detail · - overview ━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  CONFIRM   y yes   esc no

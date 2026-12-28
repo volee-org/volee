@@ -8,6 +8,8 @@ use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 use crate::app::{App, Status};
 use crate::birds::{Fate, Flock, Little, Member, Mission, State, Worker};
 use crate::missions::facts::is_node;
+use crate::trunk::sides::OWN;
+use crate::trunk::{Kept, Side};
 
 /// How many agents outside a mission share a branch.
 const TOGETHER: usize = 3;
@@ -236,7 +238,17 @@ pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
     // records say it by name.
     let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));
     let birds = agents.map(|a| app.perched(a)).collect();
-    seated(birds, slots, |mission| shown(app, mission))
+    let mut flock = seated(birds, slots, |mission| shown(app, mission));
+    on_their_sides(&mut flock, &app.zoom.sides);
+    flock
+}
+
+/// Gives each branch the side it has in the Tree too. Of the sessions outside a mission, which are
+/// on one branch there, only the first ones have it.
+pub(super) fn on_their_sides(flock: &mut Flock, sides: &Kept) {
+    for mission in &mut flock.missions {
+        mission.side = sides.side_of(&mission.id).map(Side::sign);
+    }
 }
 
 /// The same birds, each on its branch. `called` gives the name of a mission to read.
@@ -264,7 +276,7 @@ pub(super) fn seated(
     for (branch, mut birds) in branches {
         let key = match &branch {
             Branch::Led(id) | Branch::Of(id) => id.clone(),
-            Branch::Own => "\u{1}own".to_owned(),
+            Branch::Own => OWN.to_owned(),
         };
         // Where the branch is born, and its name is there once.
         let chief = match branch {
@@ -307,6 +319,7 @@ pub(super) fn seated(
                 Some(chief) if chief.place == Place::Mission => chief.parent.clone(),
                 _ => chief.iter().chain(&birds).find_map(led_by),
             },
+            side: None,
         };
         if branch != Branch::Own {
             seated.push(mission(key, workers));

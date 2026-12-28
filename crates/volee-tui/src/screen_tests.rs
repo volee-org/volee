@@ -276,14 +276,16 @@ fn it_opens_on_what_is_most_urgent_and_the_selection_never_moves_by_itself() {
 fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     let mut app = app();
     screen(&mut app, 190, 50);
-    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    // The mission is on the right of the trunk: left goes back along its branch.
+    press(&mut app, &[KeyCode::Left]);
     assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Up]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"));
-    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    press(&mut app, &[KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("checkout"));
-    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
-    assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    press(&mut app, &[KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
@@ -329,8 +331,15 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
     let mut app = app();
     app.take(snapshot);
     let drawn = screen(&mut app, 190, 50);
+    // Right of the rail: what ended has no line there, nor is it counted.
+    let tree = |line: &str| line.chars().skip(34).collect::<String>();
+    let launched: Vec<String> = drawn
+        .lines()
+        .map(tree)
+        .filter(|l| l.contains('◇'))
+        .collect();
     assert!(
-        drawn.contains("◇ newest") && !drawn.contains("more"),
+        launched.len() == 1 && launched[0].contains("◇ newest"),
         "{drawn}"
     );
 }
@@ -798,7 +807,7 @@ fn x_outside_a_mission_of_volee_says_why() {
 fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
-    assert_eq!(app.hidden_words(), "1 ended session");
+    assert_eq!(app.hidden_parts(), (1, 0));
     let folded = screen(&mut app, 190, 50);
     assert!(folded.contains("web-checkout") && folded.contains("ended"));
     assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
@@ -1011,7 +1020,7 @@ fn a_worker_with_nobody_above_it_is_in_the_rail_and_its_tree_is_reachable() {
         .collect();
     assert!(rail.contains(&"loose-worker".to_owned()), "{rail:?}");
     assert!(wide.contains("loose-worker"), "{wide}");
-    // Selected, it is the root of the Tree, side by side with the others.
+    // Selected, it is in the Tree, beside the others.
     app.selected = Some("loose-worker".to_owned());
     let rows = crate::tree::rows(&app);
     assert!(
@@ -1085,7 +1094,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
     let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     assert!(header(&mut app).contains("2 to read"));
-    assert_eq!(app.hidden_words(), "1 ended session, 3 old launches");
+    assert_eq!(app.hidden_parts(), (1, 3));
     for agent in &mut app.snapshot.agents {
         if agent.session_id == "pay-worker" {
             agent.finished = false;
@@ -1099,7 +1108,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     }
     assert!(header(&mut app).contains("1 to read"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
-    assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
+    assert_eq!(app.hidden_parts(), (2, 3));
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("1 to read"), "{messages}");

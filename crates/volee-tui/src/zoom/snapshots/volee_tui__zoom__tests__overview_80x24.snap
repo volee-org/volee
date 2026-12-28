@@ -5,7 +5,6 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
-┃ 13 agents, too tall with details here: + shows them                          ┃
 ┃                               ▸◆ lead-shop  ●                                ┃
 ┃             ┌─────────────────────┬───┴────────────────────┐                 ┃
 ┃   ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○        ┃
@@ -13,6 +12,7 @@ expression: "screen(&mut app, size)"
 ┃     ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2     ┃
 ┃     └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3   ┃
 ┃                                                                              ┃
+┃  ○ nightly-deps   ○ try-ratatui                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

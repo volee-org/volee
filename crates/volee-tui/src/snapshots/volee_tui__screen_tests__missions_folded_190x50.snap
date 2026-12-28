@@ -5,48 +5,48 @@ expression: folded
  VOLEE   ✓ 1 to read                                                                                                                                                  2 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
-│   ◆ lead-shop                ○ │┃                                                      │ ○ idle · 41 min                          │                                                        ┃
-│                                │┃                                                      │ missions 2  workers 3                    │                                                        ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                      │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                        ┃
-│   ◆ auth-refactor            ● │┃                                                      │ shop                                     │                                                        ┃
-│▸  ◆ checkout                 ○ │┃                                                      ╰──────────────────────────────────────────╯                                                        ┃
-│   ▸ closed (2)                 │┃                                                                            ┊                                                                             ┃
-│                                │┃                                    •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                            ┃
-│ ▾ ON THEIR OWN ─────────────── │┃                                    ┊                                                        ┊                                                            ┃
-│   ● nightly-deps             ● │┃                    ╭─ auth-refactor · Opus 5.5 ───╮                         ┏━ checkout · Opus 5.5 ━━━━━━━━┓                                             ┃
-│   ○ try-ratatui              ○ │┃                    │ ● working · 7 min            │                         ┃ ○ idle · 12 min              ┃                                             ┃
-│                                │┃                    │ shop-api                     │                         ┃ shop-api, shop-docs, shop-w… ┃                                             ┃
-│                                │┃                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         ┃ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         ┃                                             ┃
-│                                │┃                    ╰──────────────────────────────╯                         ┗━ + zoom · o detail · ↵ open ━┛                                             ┃
-│                                │┃                                                                                             ┊                                                            ┃
-│                                │┃                                                                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                 ┃
-│                                │┃                                                                  ┊                          ┊                          ┊                                 ┃
-│                                │┃                                                      ╭─ api-orders ──────────╮  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮                     ┃
-│                                │┃                                                      │ ○ idle · 12 min       │  │ ✓ finished · 26 min   │  │ ◌ ended · 3 min       │                     ┃
-│                                │┃                                                      │ feat/orders           │  │ docs/orders           │  │ feat/checkout         │                     ┃
-│                                │┃                                                      │ Opus 5.5              │  │ Haiku 4.5             │  │ Opus 5.5              │                     ┃
-│                                │┃                                                      │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │                     ┃
-│                                │┃                                                      │ +212 −18 ↑3           │  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │                     ┃
-│                                │┃                                                      │ Builds the orders AP… │  │ Documents the orders… │  │ Edit: src/cart/CartP… │                     ┃
-│                                │┃                                                      │                       │  │                       │  │                       │                     ┃
-│                                │┃                                                      ╰───────────────────────╯  ╰───────────────────────╯  ╰───────────────────────╯                     ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
-╭─ checkout ─────────────────────╮┃                                                                                                                                                          ┃
-│ ○ idle · 12 min                │┃                                                                                                                                                          ┃
-│ repo     shop                  │┃                                                                                                                                                          ┃
-│ branch   main                  │┃                                                                                                                                                          ┃
-│ mission  checkout              │┃                                                                                                                                                          ┃
-│ role     mission               │┃                                                                                                                                                          ┃
-│ model    Opus 5.5              │┃                                                                                                                                                          ┃
-│ ctx      38%                   │┃                                                                                                                                                          ┃
-│ where    a terminal            │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮                                             ┃
+│   ◆ lead-shop                ○ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│▸  ◆ checkout                 ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│   ▸ closed (2)                 │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
+│   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                       ╭─ ◆ auth-refactor ──── ● working ─╮  ┃  ┏━ ◆ checkout ━━━ ○ idle · 12 min ━┓   ╭─ api-orders ─ ○ idle · 12 min ─╮ ┃
+│                                │┃                                       │ shop-api                         │┈┈┃┈┈┃ Sell more than one thing per     ┃┈•┈│ +212 −18 ↑3                    │ ┃
+│                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     ┃ cart                             ┃ ┊ │ Builds the orders API behind   │ ┃
+│                                │┃                                       │ Opus 5.5                         │     ┃ 1 finished · 1 idle · 1 ended    ┃ ┊ │ the cart                       │ ┃
+│                                │┃                                       ╰──────────────────────────────────╯     ┃ shop-api, shop-docs, shop-web    ┃ ┊ │ feat/orders                    │ ┃
+│                                │┃                                                                                ┃ ctx ▰▰▰▱▱▱▱▱ 38%                 ┃ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃                                                                                ┃ Opus 5.5                         ┃ ┊ │ Opus 5.5                       │ ┃
+│                                │┃                                                                                ┗━ + zoom · o detail · ↵ open ━━━━━┛ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃    ╭─ nightly-deps ───── ● working ─╮   ╭─ try-ratatui ───────── ○ idle ─╮                                          •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    │ deps                           │   │ Try ratatui widgets on a       │                                          ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    │ ctx ▰▰▰▱▱▱▱▱ 38%               │   │ scratch project                │                                          ┊ │ docs/orders                    │ ┃
+│                                │┃    │ Opus 5.5                       │   │ main                           │                                          ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╰────────────────────────────────╯   ╰────────────────────────────────╯                                          ┊ │ Haiku 4.5                      │ ┃
+│                                │┃                                                                                                                     ┊ ╰────────────────────────────────╯ ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
+╭─ checkout ─────────────────────╮┃                                                                                                                     ┊                                    ┃
+│ ○ idle · 12 min                │┃                                                                                                                     ┊                                    ┃
+│ repo     shop                  │┃                                                                                                                     ┊ ╭─ web-checkout ─────── ◌ ended ─╮ ┃
+│ branch   main                  │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ mission  checkout              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
+│ role     mission               │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ ctx      38%                   │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ where    a terminal            │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
