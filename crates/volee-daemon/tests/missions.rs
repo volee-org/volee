@@ -25,7 +25,7 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+    Acted, Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
@@ -35,6 +35,7 @@ use volee_proto::prepare::{
     ChooseParams, LaunchRef, LookParams, Phase, PrepareAbandon, PrepareChoose, PrepareLook,
     PrepareStart, PrepareUnstarted, StartParams, UnstartedParams,
 };
+use volee_proto::questions::{AskFeedback, FeedbackParams};
 use volee_proto::records::{
     CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
     RecordsCloseMission, RecordsEnding, RecordsPut,
@@ -256,6 +257,22 @@ impl World {
             by: None,
         };
         self.client.call::<MissionDone>(params).await.unwrap()
+    }
+
+    /// The agent that calls asks what the person thinks.
+    async fn thinks(&self, text: &str, about: Option<&str>) -> Acted {
+        let params = FeedbackParams {
+            asker: volee_proto::questions::Asker {
+                name: "cart".to_owned(),
+                harness: "claude".to_owned(),
+                cwd: self.repo.clone(),
+            },
+            text: text.to_owned(),
+            look: None,
+            answers: Vec::new(),
+            about: about.map(str::to_owned),
+        };
+        self.client.call::<AskFeedback>(params).await.unwrap()
     }
 
     async fn fix(&self, words: &str) -> Answer {
@@ -830,6 +847,40 @@ async fn the_yes_to_a_proposed_step_reaches_an_agent_that_seems_to_wait_for_it()
         .mission("cart", |m| step(m, 2) == Some(Step::Doing))
         .await;
     assert_eq!(step(&card, 4), Some(Step::Next), "one at a time");
+}
+
+/// An agent that asks what the person thinks is not one that waits (ADR 0072): the
+/// interfaces have it apart, and it gets its next action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_opinion_asked_for_is_shown_apart_and_the_next_action_goes_on() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    let asked = {
+        let _by = common::run_by(agent);
+        world.thinks("Do you like the page?", Some("page")).await
+    };
+    assert!(asked.ok, "{}", asked.message);
+    let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
+    let card = &shown.opinions[0];
+    assert_eq!(card.session_id.as_deref(), Some("cart"));
+    assert_eq!(card.about.as_deref(), Some("page"));
+    assert_eq!((shown.decisions.len(), shown.lapsed.len()), (0, 0));
+    let mut agents = shown.agents.iter();
+    let cart = agents.find(|a| a.session_id == "cart").unwrap();
+    assert_eq!(cart.waits_for_person, None);
+    assert_eq!(cart.state, Some(AgentState::Idle));
+    {
+        let _by = common::run_by(agent);
+        assert!(world.done("The page is there", &[], None).await.ok);
+    }
+    let next = world.act("cart", ask("Write the docs")).await;
+    assert!(next.message.contains("cart gets it now"), "{next:?}");
+    world
+        .mission("cart", |m| step(m, 2) == Some(Step::Doing))
+        .await;
+    let still = world.snapshot(|_| true).await;
+    assert_eq!(still.opinions.len(), 1, "an action is no answer");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

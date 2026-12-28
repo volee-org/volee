@@ -140,6 +140,7 @@ fn opinion(id: i64, session: Option<&str>) -> FeedbackCard {
         answers: vec!["The oak".to_owned(), "The birch".to_owned()],
         look: Some("https://example.com/covers".to_owned()),
         since: NOW - 600_000,
+        lost: None,
     }
 }
 

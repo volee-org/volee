@@ -29,6 +29,7 @@ fn busy() -> App {
         answers: Vec::new(),
         about: Some("The wording".to_owned()),
         since: minutes(3),
+        lost: None,
     }];
     app
 }

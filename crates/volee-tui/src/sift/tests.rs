@@ -55,7 +55,25 @@ fn opinion(session: &str) -> FeedbackCard {
         answers: Vec::new(),
         about: Some("The wording".to_owned()),
         since: minutes(3),
+        lost: None,
     }
+}
+
+/// The daemon says who would like an opinion, and who no longer does.
+#[test]
+fn a_snapshot_says_whose_opinion_is_wanted() {
+    let mut app = app();
+    let mut snapshot = app.snapshot.clone();
+    snapshot.opinions = vec![opinion("try-ratatui")];
+    app.take(snapshot.clone());
+    let of = |app: &App| {
+        let agent = app.agent("try-ratatui").unwrap();
+        app.opinion_of(agent).map(|card| card.id)
+    };
+    assert_eq!(of(&app), Some(1));
+    snapshot.opinions.clear();
+    app.take(snapshot);
+    assert_eq!(of(&app), None);
 }
 
 #[test]

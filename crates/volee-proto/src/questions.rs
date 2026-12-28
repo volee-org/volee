@@ -219,6 +219,10 @@ pub struct FeedbackCard {
     pub about: Option<String>,
     /// Since when, in milliseconds since the Unix epoch.
     pub since: i64,
+    /// How the last words of the person about it were lost, when they were: it
+    /// waits for others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost: Option<crate::waits::Lost>,
 }
 
 /// The opinions asked for and still open, oldest first.

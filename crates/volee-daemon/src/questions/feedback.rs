@@ -20,7 +20,7 @@ use volee_proto::rpc::{self, RpcError};
 use volee_store::{Asking, Ended, Feedback, NewFeedback};
 
 use super::{MAX_OPTION, Questions, stored};
-use crate::acts::caller_of;
+use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, person_only};
 use crate::error::DaemonError;
 use crate::handlers::{parse, respond};
@@ -277,6 +277,14 @@ impl Questions {
         Ok(open.into_iter().map(card).collect())
     }
 
+    /// The same for the interfaces, which show none rather than nothing at all.
+    pub(crate) fn opinions(&self) -> Vec<FeedbackCard> {
+        self.feedback().unwrap_or_else(|error| {
+            tracing::warn!(%error, "cannot read the opinions agents would like");
+            Vec::new()
+        })
+    }
+
     /// Does `act` on the demand `id`, which works once: says `done`, or why it is
     /// too late.
     fn end(
@@ -306,6 +314,7 @@ fn card(one: Feedback) -> FeedbackCard {
         answers: one.asked.options,
         about: one.asked.about,
         since: one.asked.at,
+        lost: None,
     }
 }
 
@@ -319,7 +328,7 @@ async fn ask(
     let read = move || read(params, session_of(caller));
     match blocking(read).await? {
         Ok(new) => shared.questions.ask_feedback(&NewFeedback {
-            at: shared.now(),
+            at: now_ms(),
             ..new
         }),
         Err(why) => Ok(refused(&why)),
@@ -370,7 +379,7 @@ async fn withdraw(
         Ok(id) => id,
         Err(why) => return Ok(said(false, why)),
     };
-    let at = shared.now();
+    let at = now_ms();
     questions.end(
         id,
         "Taken back: the person no longer sees it.",
@@ -388,7 +397,7 @@ async fn set_aside(
     if let Err(why) = person_only(&caller, "sets aside what they were asked") {
         return Ok(said(false, why));
     }
-    let at = shared.now();
+    let at = now_ms();
     shared
         .questions
         .end(params.id, "Set aside: nothing was sent.", move |store| {
@@ -416,7 +425,7 @@ async fn answer(
             ),
         ));
     }
-    let at = shared.now();
+    let at = now_ms();
     shared.questions.end(params.id, "Answered.", move |store| {
         store.answer_feedback(params.id, &words, at)
     })

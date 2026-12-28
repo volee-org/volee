@@ -797,6 +797,26 @@ mod tests {
         assert_eq!(of(&volee), Who::Free(&crew[0]), "not an answer");
     }
 
+    /// It shows something and hopes for a word, while it goes on (ADR 0072): that holds
+    /// neither the next action nor the reminder, and calls nobody as what waits does.
+    #[test]
+    fn an_opinion_asked_for_holds_nothing_back() {
+        let opinion = serde_json::json!({
+            "id": 7, "session_id": "api", "asked_by": "api", "text": "Do you like it?", "since": 2
+        });
+        let snapshot = Snapshot {
+            agents: vec![agent("api", AgentState::Idle, "Opus 5.6")],
+            opinions: vec![serde_json::from_value(opinion).unwrap()],
+            ..Snapshot::default()
+        };
+        let (m, crew) = (mission(Vec::new()), [launch("api", false)]);
+        assert_eq!(unanswered(&snapshot, &snapshot.agents[0]), None);
+        assert!(rests(&snapshot, &snapshot.agents[0]), "it is reminded");
+        let found = who(&snapshot, &m, &named(None, None), &crew, false);
+        assert_eq!(found, Who::Free(&crew[0]));
+        assert_eq!(crate::calls::of(&snapshot), []);
+    }
+
     /// The words of an agent that end with the step it proposed, "it waits for your
     /// yes", have their answer when that step is started. Nothing else has.
     #[test]
@@ -931,12 +951,12 @@ mod tests {
             ..Snapshot::default()
         };
         let m = mission(vec![action.clone()]);
-        let of = |snapshot: &Snapshot, action: &Action| match who(snapshot, &m, action, &crew, false)
-        {
-            Who::Free(launch) => format!("{} now", launch.name),
-            Who::Busy(launch) => format!("{} later", launch.name),
-            Who::New(why) => why,
-        };
+        let of =
+            |snapshot: &Snapshot, action: &Action| match who(snapshot, &m, action, &crew, false) {
+                Who::Free(launch) => format!("{} now", launch.name),
+                Who::Busy(launch) => format!("{} later", launch.name),
+                Who::New(why) => why,
+            };
         let both = seen(AgentState::Idle, AgentState::Idle);
         assert_eq!(of(&both, &action), "web now");
         // Said, then written: it is the one that is announced.
