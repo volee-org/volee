@@ -38,15 +38,23 @@ A small daemon observes Claude Code through its hooks,
 that daemon. A decision goes back to Claude Code through the response of the
 hook that asked for it.
 
-The daemon never starts an agent, never holds a terminal and never types into
-one, but to start again one it stopped to [change its
-settings](guide/interface.md#the-settings-of-an-agent), or to hand it a message or a
-report. An agent starts only when you ask, and the only keys volee ever relays are
-the ones you type in the [live view](guide/interface.md#the-live-view), while
-it is open. The only messages it sends are those you write, a fix request included, and a
-short report to the agent above a worker that ends, fails or asks, which wakes
-it ([ADR 0030](adr/0030-reports-to-the-parent.md)). Nothing leaves your machine but what Claude Code, git and `gh`
-send themselves.
+The daemon never starts a new agent, never holds a terminal and never types into
+one. It starts again an agent it stopped to [change its
+settings](guide/interface.md#the-settings-of-an-agent), or a stopped one to hand it a
+message or a report. An agent starts when you, or one of your agents, ask. The only
+keys volee ever relays are the ones you type in a
+[conversation](guide/interface.md#the-live-view), once you have chosen to write.
+
+It does write to agents, and that may wake a resting one: what you write, a fix
+request included; what an agent writes to one under it; a short report to the agent
+above one that ends, fails or asks ([ADR 0030](adr/0030-reports-to-the-parent.md));
+the next action of a mission, with one reminder; and short notices, such as the role
+you gave it or a file that two workers change.
+
+volee has no server and sends nothing itself. But it runs `claude`, git and `gh`,
+which do, with your accounts, and sometimes without being asked each time: to
+describe an agent in one line, to review finished work, to look up pull requests.
+[Configuration](guide/configuration.md) says how to turn the first two off.
 
 volee works in a plain terminal. Rex, tmux, tuios and herdr are optional adapters, at
 the same rank, that add a way to reach an agent's pane. It is built around
