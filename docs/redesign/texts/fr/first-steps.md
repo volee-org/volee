@@ -4,7 +4,7 @@
 # Premiers pas
 
 À la fin de cette page, volee est installé, vous l'avez vu tourner avec des agents
-inventés, et il connaît vos sessions Claude Code. Chaque étape peut être défaite.
+inventés, et il connaît vos sessions Claude Code. Chaque étape s'annule.
 
 ## 1. Ce qu'il vous faut
 
@@ -14,7 +14,9 @@ inventés, et il connaît vos sessions Claude Code. Chaque étape peut être dé
 - Pour fusionner sur GitHub : sa commande `gh`, connectée à votre compte. Sans
   elle, volee fusionne sur votre machine.
 
-Pas de compte à ouvrir, pas de clé, et pas besoin d'un outil comme tmux.
+Pas de compte à ouvrir, pas de clé, et pas besoin d'un outil comme tmux. volee est
+gratuit et ouvert : [son code](https://github.com/volee-org/volee), sous licence MIT ou
+Apache 2.0.
 
 ## 2. Installer
 
@@ -41,7 +43,7 @@ Il ne demande pas de mot de passe administrateur, ne démarre rien et ne touche 
 à Claude Code. L'empreinte repère un téléchargement abîmé. Elle ne repérerait pas
 une version falsifiée : le script et le programme viennent du même endroit.
 
-**Vous devez voir** `Type volee to start`. Ensuite, dans un nouveau terminal :
+**Vous verrez** `Type volee to start`. Ensuite, dans un nouveau terminal :
 
 ```sh
 volee --version
@@ -56,7 +58,7 @@ votre `PATH`.
 volee demo
 ```
 
-**Vous devez voir** une équipe d'agents inventés : certains travaillent, d'autres
+**Vous verrez** une équipe d'agents inventés : certains travaillent, d'autres
 vous attendent. Répondez-leur, ouvrez-les, fusionnez leur travail : rien de tout
 cela n'existe. La démo ne lance aucun agent, ne contacte personne et ne coûte
 rien. `q` pour sortir.
@@ -80,21 +82,34 @@ volee agents setup
 ```
 
 volee ajoute ses propres lignes dans `~/.claude/settings.json` et laisse les autres
-telles quelles. Les sessions déjà ouvertes sont reliées à leur prochain tour : rien
-à relancer.
+telles quelles. Il ne fait pas de copie de secours ; pour en avoir une, copiez d'abord
+le fichier : `cp ~/.claude/settings.json ~/.claude/settings.json.bak`. Les sessions déjà
+ouvertes sont reliées à leur prochain tour : rien à relancer.
+
+**Pas prêt à relier tout votre compte ?** Reliez un seul projet, depuis son dossier. Les
+lignes vont alors dans le fichier `.claude/settings.local.json` de ce projet :
+
+```sh
+volee agents setup --project .
+```
+
+**Et si volee ne tourne pas, ou tombe en panne ?** Claude Code fonctionne comme si volee
+n'existait pas : il pose ses questions dans son propre terminal.
 
 ```sh
 volee agents status
 ```
 
-**Vous devez voir** une ligne qui commence par `claude: found, current`.
+**Vous verrez** une ligne qui commence par `claude: found, current`.
 
-Pour revenir en arrière, à tout moment : `volee agents remove`.
+Pour revenir en arrière, à tout moment : `volee agents remove` (avec `--project .` pour
+un seul projet).
 
 ## 5. Claude Code va-t-il vous demander quelque chose ?
 
-Cela dépend de son mode de permission. En mode `auto`, Claude Code règle lui-même
-les autorisations, et volee n'en a aucune à vous montrer. Pour en voir arriver une,
+Cela dépend de son mode de permission. En mode `auto`, que beaucoup utilisent, Claude
+Code répond lui-même à ses demandes d'autorisation, et volee n'en a aucune à vous
+montrer. Pour en voir arriver une,
 ouvrez une session dans un mode qui demande :
 
 ```sh

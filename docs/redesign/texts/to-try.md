@@ -14,7 +14,10 @@ Linux.
 | First steps, 3 | `volee demo` with no network and no Claude Code | It works, `q` leaves, no file is written |
 | First steps, 4 | `setup --dry-run`, `setup`, `status` | Nothing written, then only volee's lines, then `claude: found, current` |
 | First steps, 5 | A session with `--permission-mode default` | A request appears in volee |
+| First steps, 4 | `setup --project .`, then `remove --project .`, in a project | Only that project's `.claude/settings.local.json` changes |
 | Safe, what it writes | `ls -la` on the state folder | Only the user can open it |
+| Safe, secrets | A project with a `.worktreeinclude`, a `.env.local`, a key; launch an agent | The first is copied without a question, the key is refused |
+| Safe, never types | Open an agent, press keys without choosing to write | Nothing reaches the agent |
 | Safe, what leaves | `lsof -nP -iTCP -sTCP:LISTEN \| grep volee`, both systems | `127.0.0.1` only (on Linux, `lsof` may have to be installed) |
 | Safe, cost | Both lines in `config.lua`, then an agent that finishes | No call to a model by volee itself |
 | Safe, who can say yes; How it works | `volee daemon stop` while an agent waits, then while one works | The request stays in the terminal; the agent goes on |

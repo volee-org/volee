@@ -23,7 +23,8 @@ it was in. The agents are fast. What runs out is your attention.
   answer: you see it, read what each answer does, and reply without looking for
   its terminal.
 - **It prepares the reading.** When an agent has finished: what it says it did,
-  what git says it changed, how risky that looks, and what it left open.
+  what git says it changed, how risky that looks by simple rules (its size, the
+  files it touches), and what it left open.
 - **It takes the work when you say so.** You merge the exact commit you read. If
   the branch moved since, volee refuses.
 - **It hands out work, if you want.** One agent on its own branch, or a small
@@ -35,10 +36,13 @@ it was in. The agents are fast. What runs out is your attention.
   settings.
 - **It is not a sandbox.** What an agent may do is decided by Claude Code's
   permissions. volee shows you the requests; it does not build a wall.
-- **It does not decide for you.** With no answer from you, nothing is allowed.
+- **It does not decide for you**, unless you write a rule that says so. With no
+  answer from you, volee allows nothing.
 - **It is not a terminal multiplexer.** It works in a plain terminal, and beside
-  tmux, Rex, tuios or herdr if you use one.
-- **It is not a service.** There is no account to open and no server of ours.
+  tmux and a few others if you use one.
+- **It is not a service.** There is no account to open and no server of ours. It does
+  use your Claude account, a little, by itself: [what leaves your
+  machine](security.md#what-leaves-your-machine).
 
 ## Is it for you?
 
@@ -50,8 +54,8 @@ it was in. The agents are fast. What runs out is your attention.
 | You want to read before you merge | You want agents that merge without you: volee can, for changes your rules call low risk, but it is not made for that |
 | You accept a young program, before 1.0 | You need a version that promises not to change |
 
-If Claude Code runs in its `auto` mode, it settles permissions by itself and none
-reaches volee. Questions and finished work still do.
+Do you use Claude Code's `auto` mode, where it answers its own permission requests?
+Then none reaches volee. Questions and finished work still do.
 
 ## Next
 

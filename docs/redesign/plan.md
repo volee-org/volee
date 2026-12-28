@@ -59,7 +59,7 @@ English only.
 | 15 | **Settings** | The ten most changed first, then all of them | configuration.md, environment.md | 0.28.0 |
 | 16 | **Commands** | Those a person types; those agents run | cli.md | 0.28.0 |
 | 17 | **Rules** | Three recipes, then the full list | rules.md | Now |
-| 18 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.27.0 |
+| 18 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.30.0: the screens change again |
 | 19 | **Other AIs** | What works with them (they can ask you a question) and what does not | mcp.md; facts 8 | Now |
 | 20 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
 

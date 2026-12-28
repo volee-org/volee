@@ -31,8 +31,8 @@ by the same way. For everything about the code, volee asks git.
 volee started.
 
 **Daemon.** The small program that listens, in the background, on your machine
-only. You never look at it. What you look at is `volee`, in your terminal: you can
-close it and open it again, nothing stops.
+only. You never look at it. What you look at is volee's screen, in your terminal.
+Close that screen when you like: your agents and the daemon go on.
 
 **Decision.** Something that waits for you: a permission ("may I run this
 command?"), a question ("which of these two?") or finished work to read. Claude
@@ -45,9 +45,7 @@ in its own copy of the project. A mission can have a single agent.
 **Lead.** A session you talk to, which hands out the work instead of doing it. You
 need none to start.
 
-That is all. Two more words will come when you need them: a **worker** is an agent
-that writes code in a mission, a **coordinator** runs one mission with several
-workers.
+That is all you need. The other words come with the pages that use them.
 
 ## A story
 
@@ -56,11 +54,11 @@ workers.
    the request and shows it to you. The agent waits.
 3. You allow it, once. The agent goes on.
 4. It stops, with three commits. volee reads git and shows you the work: what
-   changed, how risky it looks, what is not done.
+   changed, how risky it looks by simple rules, what is not done.
 5. You ask for a correction. It comes. You merge the commit you read.
 
-At step 2, had you been at lunch, nothing would have happened: no yes, no no. The
-request would have waited, in volee and in Claude Code's own terminal.
+At step 2, had you been at lunch, nothing would have been decided. The request would
+have waited, in Claude Code's own terminal and, for an hour, in volee too.
 
 ## Two ideas behind it
 

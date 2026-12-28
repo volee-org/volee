@@ -1,7 +1,7 @@
 # Audit of the current documentation
 
 Read in full on `main` at `9f2923fa7` (0.26.0), and compared with the branches
-of 0.27.0 to 0.30.0. The errors of fact, with their proof, are in
+of 0.27.0 to 0.30.0. 0.27.0 is out since (`d27c5f8ed`): its line below is true today. The errors of fact, with their proof, are in
 [facts.md](facts.md), section 1; here they are cited as "F" and their line.
 
 This is a reading by one person who knows the code, not a test with beginners.

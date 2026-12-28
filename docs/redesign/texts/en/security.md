@@ -1,178 +1,170 @@
-<!-- Page 6 of plan.md. Facts: sections 1 to 8. True of 0.26.0; section 9 of facts.md
+<!-- Page 6 of plan.md. Facts: sections 1 to 8 of facts.md. True of 0.27.0; section 9
      says what to change for the later versions. Checks to run before publishing:
-     ../to-try.md -->
+     ../to-try.md. Goal: 900 to 1,100 words outside the <details>. An exception to a
+     promise is never only inside one. -->
 
 # Is it safe?
 
-volee watches programs that change your code. You should know what it does to
-your machine before you install it. This page says it, with its limits. After
-each part, a way to check it yourself.
+What volee does on your machine, its limits, and how to check each point yourself.
+In a hurry: the table below. And you can always [remove
+everything](#remove-everything).
 
 ## In short
 
-| Your question | What answers it | As installed |
-| --- | --- | --- |
-| Can it allow a command without me? | volee refuses an agent that tries to answer a permission, and silence is never a yes | Always |
-| Can it merge without me? | By rules you write, for low risk changes, in the projects you name | Off |
-| Can an agent merge? | Only a lead, a session you made the head of others, and only the work done under it | [If you have a lead](#who-can-say-yes) |
-| Can a project loosen my rules? | A project's own rules can only make volee stricter, unless you say that you trust it | Not trusted |
-| Can someone on the network reach it? | It listens on your machine only | Always |
-| Does it send my code somewhere? | Not by itself. It runs `claude`, `git` and `gh`, which do | [See the list](#what-leaves-your-machine) |
-| Does it contain an agent that goes wrong? | **No.** volee is not a sandbox | [See the limits](#what-volee-cannot-prevent) |
+| Your question | The answer |
+| --- | --- |
+| Can it allow a command without me? | **No.** Silence is never a yes, and volee refuses an agent that tries |
+| Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, if the automatic review is on. Never to us: volee has no server |
+| Can it merge without me? | **Not unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high |
+| Can an agent merge? | **Only a lead**, a session you put in charge of others, and only their work |
+| Can someone on the network reach it? | **No.** It listens on your machine only |
+| Does it stop an agent that goes wrong? | **No.** volee is not a sandbox. See [what it cannot prevent](#what-volee-cannot-prevent) |
 
-## What it reads
+**If you do not answer, nothing is decided.** Claude Code asks in its own terminal
+too, and goes on asking there if volee stops or breaks down.
 
-- **What Claude Code tells it**: your prompts, the commands and files your agents
-  use, when they start, ask and stop. This covers every session of your account
-  once you have connected Claude Code.
-- **Claude Code's record of a session**, to sum up finished work.
-- **Your projects**, through your own `git`: branches, commits, changes.
-- **Pull requests**, through your own `gh`. volee never sees your GitHub token.
-- **The list of running programs**, to know which terminal an agent is in and who
-  is calling volee.
-- **An agent's screen**, only while you have it open in volee.
-
-The first time, volee also looks for your projects: it goes through your home
-folder, four levels deep, for the names of folders and the marks of a project.
-
-*How to check: `volee setup --detect` prints what this first look finds, and
-writes nothing.*
-
-## What it writes
-
-| Where | What | When |
-| --- | --- | --- |
-| `~/.claude/settings.json` | Its own lines, which let Claude Code tell volee what happens. The rest of the file is kept. No backup copy is made | When you run `volee agents setup`, or say yes the first time |
-| `~/.config/volee` | Your settings | When you choose them |
-| `~/.local/state/volee/daemon` | Its memory: events, decisions, messages | While it runs |
-| Your projects | Copies of a project for agents to work in (git worktrees, in `.claude/worktrees`) and their branches | When you, or one of your agents, start one through volee |
-
-**Its memory holds your prompts and your agents' commands, not encrypted.** Only
-your user can open that folder. The events are erased after 14 days; a summary of
-each session and the record of decisions stay.
-
-volee starts with your computer only if you ask: `volee daemon install`.
-
-*How to check: `volee agents setup --dry-run` says what would be written.
-`ls -la ~/.local/state/volee/daemon` shows the folder and who can open it.*
+*How to check: with an agent waiting for a permission, run `volee daemon stop`. The
+request is still in Claude Code's terminal.*
 
 ## What leaves your machine
 
-volee has no server, no account, no usage statistics, and does not look for
-updates. But it runs three programs that do talk to the network, with your
-sign-ins: `claude`, `gh` and `git`. Here is when it runs them by itself.
+volee has no account, no usage statistics and no update check. But it runs three
+programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 
-| What goes | To whom | When | To stop it |
-| --- | --- | --- | --- |
-| The beginning of an agent's task (1,500 characters at most), to write the line that says what the agent is for | Anthropic, through `claude` | **On.** Once per agent, and again if its task changes | `descriptions = { model = false }` |
-| The changes of a finished work, for a review by an AI | Anthropic, through `claude` | When you ask. By itself too, unless you left that choice unticked the first time or turned it off | `review = { auto = false }` |
-| Names and places of your projects, and files such as their README | Anthropic, through `claude` | Only if you accept help the first time | Say no: you do the same by hand |
-| A report, a message or the next task, to an agent at rest | Anthropic, through that agent | When an agent under it ends or asks, or when you write to it | `reports = { wake = false }` keeps reports for its next turn |
-| Questions about your pull requests | GitHub, through `gh` | While agents work on branches | Without `gh`, there are none |
-| A fetch from `origin`, and the list of its tags | Where your project is hosted, through `git` | Before volee starts an agent; and while a mission prepares a version | No setting |
+| What goes | When | To stop it |
+| --- | --- | --- |
+| **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
+| **To Anthropic:** the changes of a finished work, for a review by an AI | When you ask. By itself only if you ticked it the first time, or if your `config.lua` says nothing about it | `review` below |
+| **To Anthropic:** a report, a message or the next task, to an agent at rest | When an agent under it ends or asks, or when somebody writes to it | `reports` below, for the reports only |
+| **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept help the first time | Say no: you do the same by hand |
+| **To GitHub:** questions about your pull requests | While agents work on branches | Without `gh`, there are none |
+| **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission prepares a version | No setting |
 
-The settings go in `~/.config/volee/config.lua`; run `volee daemon stop`
-afterwards.
-
-volee never runs `git push`. An agent can, like in any Claude Code session.
-Merging a pull request changes it on GitHub, of course.
-
-volee listens on `127.0.0.1`, which other machines cannot reach, and asks for a
-secret kept in a file only you can read.
-
-*How to check: with volee running, `lsof -nP -iTCP -sTCP:LISTEN | grep volee`
-shows the address it listens on.*
-
-## What it never does, and the exceptions
-
-- **It never starts a new agent on its own.** You do, or one of your
-  agents does, with volee's command. Exception: it can wake an existing agent, to give it a message, a
-  report or its next task.
-- **It never types into an agent.** Exception: your own keys, in an agent's
-  screen you opened.
-- **It never runs a command it suggests.** It writes it in a terminal; you press
-  Enter.
-- **It never runs a project's preparation commands without your yes.** A new copy
-  of a project often needs one, to install its packages for example. volee shows
-  you the exact commands; until you agree, they do not run and the agent starts
-  without them. Your yes is for those commands, and for the files volee knows can
-  change what they do, such as the list of packages. If one of them changes, it
-  asks again. That list of files cannot be complete, so agree only for a project
-  you trust.
-- **It never removes an agent's copy of a project by force.** A change that is not
-  committed, a file git does not know, a program still in it: it stays. You alone
-  can accept to lose files that git ignores.
-- **It never deletes a branch on GitHub.** On your machine, it deletes one in two
-  cases: when you close a mission, a branch it made and whose work it has proven
-  is in the base; or a branch it had just made and nobody used. For the first,
-  its record gives the command that brings it back.
-- **It never kills an agent.** It asks it to stop: when you confirm it, when a mission
-  is closed, or when the agent above it says that its work is delivered.
-- **It never merges a high risk change by itself**, whatever your rules say.
-
-## Who can say yes
-
-volee looks at which program is asking. An agent that uses volee's commands is
-recognised as an agent, and in doubt it is not taken for you.
-
-| | You | A lead, the session you let hand out work | Any other agent |
-| --- | --- | --- | --- |
-| Allow a command | Yes | No | No |
-| Answer another agent's question | Yes | Only if you turn it on, and only for agents under it | No |
-| Merge | Yes | Work under it, if its last tests and checks did not fail | No |
-| End an agent whose work is delivered, and put its copy away | Yes | One under it | Only the coordinator of its mission |
-| Close a mission | Yes | One under it, or that no other lead has | No |
-| Start an agent | Yes | Yes | **Yes** |
-
-A lead is told to merge, or to close, only when you ask it to. volee cannot check
-that you did: it writes down who merged. If you do not want this, have no lead:
-volee works without one.
-
-You are not held to the lead's rules: volee shows you a failing check, and lets
-you merge.
-
-**If you do not answer**, nothing is decided. volee keeps a permission for one
-hour and a question for a day. Claude Code shows its own window all that time, and
-keeps it afterwards. If volee stops or breaks down, it is the same: Claude Code
-asks in its terminal, as if volee were not there.
-
-*How to check: with an agent waiting for a permission, run `volee daemon stop`.
-The request is still in Claude Code's terminal.*
-
-## What volee cannot prevent
-
-- **An agent doing harm with what it is allowed.** Claude Code's permissions
-  decide that. In its `auto` mode, volee sees no permission at all.
-- **A program built to deceive.** volee refuses an agent what is not its role. A program
-  that runs as you can open a terminal that looks like yours, or change volee's
-  files.
-- **An agent working around a refusal.** A no stops that request. The agent may
-  try something else.
-- **A review that misses something.** The AI review is an opinion. So is the risk
-  level: it follows rules, it does not understand your code.
-- **A forged release.** The installer checks that the file arrived whole, against
-  a sum from the same place. Releases are not signed.
-
-volee is young, before 1.0, and only its latest version gets security fixes.
-Found a problem? [Report it privately](https://github.com/volee-org/volee/security/advisories/new).
-
-## What it costs
-
-volee is free and open source. It uses **your Claude account** for the
-descriptions, the reviews and the help of the first start, listed above. A
-description is one short call to a small model. A review costs more: it reads the
-whole change. To have none of them run by itself:
+All that goes to Anthropic uses your Claude quota. A description is one short call to
+a small model; a review reads the whole change. To turn them off, put this in
+`~/.config/volee/config.lua`, then run `volee daemon stop`:
 
 ```lua
--- ~/.config/volee/config.lua
 return {
   descriptions = { model = false },
   review = { auto = false },
+  reports = { wake = false },
 }
 ```
 
-If the file already exists, add these two lines to it. Waking an agent also makes
-it work, on your account.
+volee never runs `git push`. Your agents can, like in any Claude Code session.
+
+## What it reads and writes
+
+**It reads** what Claude Code tells it (your prompts, the commands and files of
+your agents), Claude Code's record of a finished session, your projects through
+`git`, and the list of running programs. It reads an agent's screen only while you
+have it open.
+
+**It writes:**
+
+| Where | What |
+| --- | --- |
+| `~/.claude/settings.json` | Its own lines, when you say so. The rest is kept. It makes no backup; to have one: `cp ~/.claude/settings.json ~/.claude/settings.json.bak` |
+| `~/.config/volee` | Your settings |
+| `~/.local/state/volee/daemon` | Its memory. **It holds your prompts and your agents' commands, not encrypted**. Only your user can open it |
+| `.claude/worktrees`, in your projects | The copies agents work in, each with its branch |
+
+**Your local secrets can end up in an agent's copy.** It receives files that git
+ignores: those your project lists in `.worktreeinclude`, without a question, and
+those you tick, such as `.env.local`. The agent can read them. volee refuses the ones
+whose **name** says production, key or certificate; it does not look inside.
+
+<details><summary>How long its memory lasts, and what the first start reads</summary>
+
+Events are erased after 14 days. A summary of each session stays longer, with the
+first request you made in it (8,000 characters at most). It goes once the session
+is gone, unless volee started that session. The record of decisions stays.
+
+The first time, volee looks for your projects: it goes through your home folder,
+four levels deep, for the names of folders and the marks of a project.
+`volee setup --detect` prints what it finds and writes nothing.
+
+volee starts with your computer only if you run `volee daemon install`.
+
+</details>
+
+*How to check: `volee agents setup --dry-run` says what would be written.*
+
+## What volee cannot prevent
+
+- **An agent doing harm with what it is allowed.** Claude Code's permissions decide
+  that. In its `auto` mode, it answers by itself and volee sees no request.
+- **An agent starting others.** Any agent can start one through volee, and that
+  spends your quota. No setting prevents it today.
+- **An agent working around a refusal.** A no stops that request. It may try
+  something else.
+- **A program built to deceive.** If it runs as you, it can pass for you.
+- **A review that misses something.** It is an opinion. So is the risk level, which
+  follows simple rules: the size of a change, the files it touches.
+- **A forged release.** The installer checks that the file arrived whole. Releases are
+  not signed.
+
+volee is young, before 1.0, and only its latest version gets security fixes. Found
+a problem? [Report it privately](https://github.com/volee-org/volee/security/advisories/new).
+
+## What it never does, and the exceptions
+
+- **It starts no new agent on its own.** It can wake one that exists, and runs `claude`
+  for a moment, without its editing tools, to write a description or a review.
+- **It never types into an agent.** Except your own keys, once you have chosen to
+  write in its conversation. Opening it only reads.
+- **It never runs a command it suggests.** It writes it; you press Enter.
+- **It never prepares a project without your yes**, to install its packages for
+  example. You agree to exact commands, not to all they may do.
+- **It never forces the removal of a copy.** What is not committed keeps it there.
+  Files that git ignores do too, except what a build makes again, and unless you
+  accept to lose them.
+- **It never deletes a branch on GitHub.** On your machine it deletes its own: once the
+  work is proven to be in the base, the branch you merge into, or when nobody used it.
+- **It never kills an agent.** It asks it to stop. Closing a mission also asks the
+  programs its agents left running to stop.
+
+<details><summary>The details of these promises</summary>
+
+**Preparing a project.** volee shows you the exact commands. Until you agree, they
+do not run, and the agent starts without them. If one of the files it knows to
+change what they do is modified, such as the list of packages, it asks again. That
+list cannot be complete: agree only for a project you trust.
+
+**Removing a copy.** A program still in it keeps it too. Work that is not merged can
+be set aside: the copy goes, the branch stays.
+
+**Deleting a branch.** When you close a mission, volee deletes a branch it made if its
+work is in the base, and writes down the command that brings it back. It also takes
+back a branch it had just made, if the agent never started.
+
+**Stopping an agent.** When you confirm it, when its mission is closed, or when the
+agent above it says that its work is delivered. The programs left by a mission are
+asked one by one, only those proven to come from its agents.
+
+**A project's own rules.** They can only make volee stricter, unless you say that you
+trust that project.
+
+**A program built to deceive.** It can open a terminal that looks like yours, or change
+volee's files. volee stops an agent that oversteps, not one made to cheat.
+
+**The network.** volee listens on `127.0.0.1`, and asks for a secret kept in a file
+only you can read. With volee running, `lsof -nP -iTCP -sTCP:LISTEN | grep volee`
+shows it.
+
+</details>
+
+## Who can say yes
+
+volee looks at which program is asking. In doubt, it does not take it for you.
+
+- **Allow a command:** you alone.
+- **Merge:** you, or a lead for the work under it. It is told to do so only when you ask;
+  volee cannot check that you did.
+- **Start an agent:** you, and any agent.
+
+You need no lead. The whole table: [Work with a lead](work-with-a-lead.md).
 
 ## Remove everything
 
@@ -186,21 +178,23 @@ rm ~/.local/bin/volee
 rm -r ~/.config/volee ~/.local/state/volee/daemon
 ```
 
-If you connected a single project with `--project`, run
-`volee agents remove --project <its folder>` as well, first.
+If you connected a single project, run first
+`volee agents remove --project <its folder>`. The installer also leaves a line in
+your shell files, and a few small files:
 
-The installer leaves a little more. In your shell files (`.profile`, `.bashrc`,
-`.bash_profile`, `.bash_login`, `.zshrc` or `.zshenv`), delete the line that
-mentions `volee-cli`. Then:
+<details><summary>Remove what the installer left</summary>
+
+In `.profile`, `.bashrc`, `.bash_profile`, `.bash_login`, `.zshrc` or `.zshenv`,
+delete the line that mentions `volee-cli`. Then:
 
 ```sh
 rm -r ~/.config/volee-cli
 rm -f ~/.config/fish/conf.d/volee-cli.env.fish
 ```
 
-**What stays, because it is yours:** your projects, the copies agents worked in
-(`.claude/worktrees`) and their branches, Claude Code's sessions, and agents still
-running.
+</details>
 
-*How to check: before removing the program, `volee agents status` should say
-`claude: found, missing`.*
+**What stays, because it is yours:** your projects, the copies agents worked in and
+their branches, Claude Code's sessions, and agents still running.
+
+*How to check, before `rm`: `volee agents status` says `claude: found, missing`.*
