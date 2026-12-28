@@ -176,7 +176,7 @@ coordinateur, pour `volee release`.
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee demo` | Ouvre le vrai écran, avec des agents inventés. N'écrit rien, ne coûte rien |
-| `volee setup` | Trouve vos projets, avec l'aide d'une IA ou sans. N'écrit que ce que vous acceptez |
+| `volee setup` | [Trouve vos projets](../start/first-start.md), avec l'aide d'une IA ou sans. N'écrit que ce que vous acceptez |
 | `volee doctor` | Dit ce qui manque et comment le réparer. N'écrit rien, sauf avec `--remove` |
 | `volee agents setup` | Ajoute les lignes de volee aux [réglages de votre agent](agents.md#ce-que-volee-écrit-dans-ses-réglages) |
 | `volee agents status` | Dit si les lignes de volee sont là |

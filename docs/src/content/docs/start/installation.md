@@ -110,7 +110,7 @@ Only a line that says `MISSING` stops volee from working.
 
 ## Connect your agent
 
-**There is nothing to do here**: the first time you type `volee`, it does this with you. If you skipped
+**There is nothing to do here**: [the first time you type `volee`](first-start.md), it does this with you. If you skipped
 it, or for a script, by hand:
 
 ```sh
@@ -173,4 +173,5 @@ volee runs beside the first one, without sharing anything with it.
 
 ## Next
 
-[First steps](first-steps.md): from a first look to a first merge.
+- [First steps](first-steps.md): from a first look to a first merge.
+- [The first start](first-start.md): how volee finds your projects, and what it reads.

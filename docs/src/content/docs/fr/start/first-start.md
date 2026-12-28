@@ -1,0 +1,148 @@
+---
+title: Le premier démarrage
+description: Comment volee trouve vos projets la première fois, ce que l'IA qui l'aide peut lire, et ce qui est écrit.
+---
+
+La première fois que vous tapez `volee`, il cherche vos projets, puis vous demande lesquels suivre.
+Une IA peut dresser cette liste pour vous. **Elle propose, vous décidez** : un projet n'est ajouté que
+lorsque vous validez la liste.
+
+Vous voulez seulement commencer ? Les [Premiers pas](first-steps.md#ouvrir-volee-pour-la-première-fois) suffisent.
+Cette page dit ce qui se passe derrière chaque écran.
+
+## 1. volee regarde, sans IA
+
+Le premier écran, *what it found* (ce qu'il a trouvé), vient de volee seul. Il ne fait que regarder et
+n'interroge aucune IA.
+
+| Il cherche | Comment |
+| --- | --- |
+| Vos outils : Claude Code, git, `gh`, vos éditeurs, tmux et ses semblables | Si le programme est là, et sa version pour certains |
+| Les projets où une IA a travaillé | Un projet git qui contient un fichier comme `CLAUDE.md` ou `AGENTS.md`, ou un dossier comme `.claude` ou `.codex` |
+| Les endroits où Claude Code a travaillé | Les **noms** des dossiers de `~/.claude/projects`. Jamais ce qu'ils contiennent |
+| Le dossier où vous avez tapé `volee` | Il est proposé aussi, si c'est un projet git |
+| Vos sessions ouvertes | La liste que donne Claude Code : leur nom, leur dossier, leur état |
+| Votre mode d'autorisation, et si volee est relié | `~/.claude/settings.json`, qu'il lit |
+
+**Il ne parcourt pas tout votre disque.** Pour trouver les projets, il part de votre dossier personnel, descend de
+quatre dossiers au plus et s'arrête à chaque projet rencontré. Il laisse de côté les dossiers cachés, `Downloads`,
+`Library`, vos images, votre musique, et ce que des outils installent ou fabriquent, comme `node_modules`.
+
+Il n'ouvre pas votre code pour dresser cette liste. Et votre dossier personnel lui-même n'est jamais proposé.
+
+## 2. Vous choisissez les couleurs, puis la connexion
+
+Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
+choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
+
+## 3. Une IA complète la liste, si vous le voulez
+
+L'écran *choose your AI* (choisissez votre IA) montre celles de votre machine. **Seul Claude Code peut le faire
+aujourd'hui.** volee nomme aussi Codex, Gemini CLI, Cursor, OpenCode et Aider quand il les voit, mais ne peut pas
+leur demander ce travail.
+
+`↵` ouvre une session de Claude Code, avec le modèle Sonnet, et vous la montre. Elle reçoit ce que volee a trouvé,
+cherche les projets qu'il a manqués et met à part ce qui ressemble à un essai ou à une copie. Quand elle hésite, elle
+vous pose une question, trois au plus. À la fin, elle remet une seule liste : `ctrl+q` deux fois vous ramène dans
+volee, où vous la lisez.
+
+### Ce qu'elle peut lire
+
+- **Elle peut voir les noms de vos fichiers et de vos dossiers** dans votre dossier personnel, sans demander.
+- **Elle a pour consigne de n'ouvrir que ce qui décrit un projet** : `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, et le nom de la branche en cours.
+- **Elle ne peut pas ouvrir** les fichiers `.env`, les clés SSH, les autres fichiers de clés (`.pem`, `.key`), `~/.ssh`,
+  `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et `~/.claude`. Son outil de lecture les refuse, quelle que
+  soit votre réponse. N'acceptez donc jamais une commande qui en lirait un autrement.
+
+Le deuxième point est une consigne, pas un mur. Dans le dossier où vous avez tapé `volee`, Claude Code laisse une
+session lire les autres fichiers sans vous demander. Ailleurs, il vous demande d'abord.
+
+Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
+
+### Ce qu'elle peut modifier
+
+**Elle n'a aucun outil pour modifier un fichier.** Elle lance deux commandes de volee sans demander : l'une regarde
+encore votre machine, l'autre remet sa liste. Pour une commande qui pourrait changer quelque chose, elle vous demande
+d'abord.
+
+Une exception, qui vient de vous : une commande que vos propres réglages de Claude Code autorisent déjà se lance ici
+aussi sans question.
+
+### Ce qu'elle coûte
+
+Elle utilise votre quota Claude tant qu'elle cherche : plus il y a de dossiers, plus elle en utilise. volee ne donne
+aucun chiffre. `esc` ferme l'écran de volee, mais la session continue. Ce que volee cherche lui-même ne coûte rien.
+
+## 4. Vous validez chaque projet
+
+L'écran *your projects* (vos projets) a une ligne par projet, avec la raison de sa présence. Ce que l'IA propose est
+déjà coché : **lisez la liste avant de taper `↵`**.
+
+| Touche | Ce qu'elle fait |
+| --- | --- |
+| `espace` | Prend le projet, ou le laisse |
+| `Z` | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions et ne retiendra aucune de leurs demandes |
+| `↵` | Valide toute la liste |
+| `esc` | Quitte sans ajouter de projet |
+
+Une IA peut proposer d'ignorer un projet : regardez aussi les `✗`.
+
+## 5. Il propose une place à vos sessions, et un lead
+
+Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your sessions* (vos sessions) suit.
+
+- **Pour chaque session ouverte**, l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
+  worker, ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
+  seule sa place dans volee change.
+- ***Create your lead*** (créer votre lead) est coché. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous
+  parlez et qui distribue le travail à d'autres. Il démarre aussitôt, regarde vos projets et propose de ranger. Il a
+  pour consigne de ne rien supprimer sans votre accord. Il utilise votre quota : `espace` décoche la ligne si vous n'en
+  voulez pas aujourd'hui.
+
+`↵` applique ce qui est coché. `esc` continue sans rien en faire.
+
+## Ce qui est écrit, et quand
+
+| Quand | Quoi | Où |
+| --- | --- | --- |
+| Dès que volee démarre | Sa mémoire et ses journaux | `~/.local/state/volee/daemon` |
+| Vous ouvrez la session de l'IA | Les consignes que volee lui donne, puis la liste qu'elle propose | Le même dossier |
+| `↵` puis `y` sur vos choix | La connexion, si elle est cochée | `~/.claude/settings.json` : seules [les lignes de volee](../reference/agents.md#ce-que-volee-écrit-dans-ses-réglages) s'ajoutent |
+| Au même moment | Votre thème, la relecture automatique, et un `config.lua` à remplir s'il n'y en a pas | `~/.config/volee` |
+| `↵` sur vos projets | Le nom et l'emplacement de chacun de ceux que vous avez pris | `~/.config/volee/repos.json` |
+| Au même moment, et `↵` sur vos sessions | Les projets que vous ignorez, et les rôles | La mémoire de volee |
+
+**Rien n'est écrit dans vos projets** : votre code et vos branches restent tels quels.
+
+:::caution
+Si vous quittez avec `esc` avant d'avoir enregistré vos choix, la relecture automatique est activée : les changements
+de chaque travail fini partent chez Anthropic et utilisent votre quota. `,` puis *automatic review* la désactive.
+:::
+
+## Le faire sans IA
+
+Sur l'écran *choose your AI*, tapez `m`. Vous obtenez la même liste, faite seulement de ce que volee a vu lui-même, et
+c'est vous qui cochez les projets. Ceux où Claude Code a travaillé le sont déjà.
+
+Depuis un terminal, un projet à la fois, avec son dossier :
+
+```sh
+volee repos add ~/practice
+```
+
+## Recommencer, ou annuler
+
+- **Recommencer** : `espace`, `u`, `s`. L'écran montre vos projets, puis ceux qu'il voit et que vous n'avez pas
+  ajoutés. `espace` en ajoute un, `x` en retire un, `s` interroge de nouveau l'IA.
+- **Depuis un terminal** : `volee setup` fait la même recherche, et `--model` choisit le modèle de l'IA.
+  `volee setup --detect` affiche seulement ce que volee voit.
+- **Retirer un projet** : `volee repos rm <name>`. Le projet lui-même n'est pas touché.
+- **Ne plus en ignorer un** : `P`, puis `z` sur sa ligne.
+- **Changer le rôle d'une session** : `L`.
+- **Débrancher Claude Code** : `volee agents remove`.
+- **Tout enlever** : [chaque fichier et chaque commande](security.md#tout-enlever).
+
+## Ensuite
+
+[Premiers pas](first-steps.md) : répondre à un agent, lui confier un travail et fusionner ce qu'il a fait.

@@ -112,7 +112,7 @@ peut pas marcher si une ligne dit `MISSING` (absent). Les autres manques ne l'en
 
 ## Relier votre agent
 
-**Vous n'avez rien à faire ici** : la première fois que vous tapez `volee`, il le fait avec vous. Si
+**Vous n'avez rien à faire ici** : [la première fois que vous tapez `volee`](first-start.md), il le fait avec vous. Si
 vous avez sauté cette étape, ou dans un script, lancez :
 
 ```sh
@@ -176,4 +176,5 @@ ce qui permet de faire tourner un deuxième volee à côté du premier, sans qu'
 
 ## Ensuite
 
-[Premiers pas](first-steps.md) : de votre premier regard sur l'écran à votre première fusion.
+- [Premiers pas](first-steps.md) : de votre premier regard sur l'écran à votre première fusion.
+- [Le premier démarrage](first-start.md) : comment volee trouve vos projets, et ce qu'il lit.

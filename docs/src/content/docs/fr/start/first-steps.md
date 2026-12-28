@@ -54,7 +54,8 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 volee
 ```
 
-La première fois, quatre petits écrans se suivent. Rien n'est écrit sans votre accord.
+La première fois, quatre petits écrans se suivent. Rien ne change dans vos réglages ni dans vos projets sans votre
+accord.
 
 1. **Ce qu'il a trouvé.** Votre agent, git, et le nombre de projets où une IA a travaillé.
 2. **Les couleurs.** Choisissez un thème : l'écran change à mesure que vous parcourez la liste.
@@ -64,7 +65,8 @@ La première fois, quatre petits écrans se suivent. Rien n'est écrit sans votr
    deuxième IA lirait chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
    `o` montre les fichiers, `↵` puis `y` enregistre.
 4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
-   fichier et utilise votre quota Claude. Sinon, tapez `m` et cochez-les vous-même.
+   fichier et utilise votre quota Claude. C'est vous qui validez la liste. Sinon, tapez `m` et
+   cochez-les vous-même.
 
 **L'écran affiche *No project seen* (aucun projet vu) ?** Il ne liste que les projets où une IA a déjà
 travaillé. Continuez avec `↵`. Vous ajouterez le vôtre plus tard, depuis un terminal, en donnant son
@@ -83,7 +85,9 @@ comment en lancer un.
 **Claude Code est-il bien relié ?** Dans un autre terminal, lancez `volee doctor` : la ligne `hooks`
 dit `the account's hooks cover every session`.
 
-Vous pouvez sortir à chaque étape avec `esc`. Pour retrouver ces écrans, tapez `espace`, `u`, `s`. **Si vous
+Que regarde volee, et que peut lire cette IA ? [Le premier démarrage](first-start.md) le dit en détail.
+
+Vous pouvez sortir à chaque étape avec `esc`. Pour changer la liste plus tard, tapez `espace`, `u`, `s`. **Si vous
 sortez avant d'avoir enregistré vos choix, la relecture automatique est activée** : les changements de
 chaque travail fini partent chez Anthropic, avec votre compte Claude, et comptent dans votre quota. Pour
 la désactiver, tapez `,` et allez sur *automatic review* (relecture automatique).

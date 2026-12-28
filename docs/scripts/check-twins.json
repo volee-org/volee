@@ -16,7 +16,7 @@
   "project/whats-new": "f7d89bb059f0",
   "reference/agents": "cdfc0b060c19",
   "reference/code-hosts": "66ed9b84a1c6",
-  "reference/commands": "b32c87d77b1f",
+  "reference/commands": "4f3fc3651cb1",
   "reference/environment": "cfdd0bc9057b",
   "reference/keys": "262737ccee8d",
   "reference/mcp": "b16bf8278358",
@@ -27,10 +27,11 @@
   "reference/signs": "285457e59607",
   "reference/themes": "1dba1324a23e",
   "reference/update": "f9821eab82fe",
-  "start/first-steps": "1dfde4737ec4",
+  "start/first-start": "a9909dc78e3e",
+  "start/first-steps": "009f3c491d58",
   "start/how-it-works": "072822cbb9ee",
-  "start/installation": "ff668da864b5",
+  "start/installation": "aa7dfed9e3f6",
   "start/questions": "c9da707d01e0",
-  "start/security": "496746896882",
+  "start/security": "74587c00e1e2",
   "start/what-volee-is": "357d047ec175"
 }

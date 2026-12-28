@@ -176,7 +176,7 @@ for `volee release`.
 | Command | What it does |
 | --- | --- |
 | `volee demo` | The real screen, on invented agents. Writes nothing, costs nothing |
-| `volee setup` | Finds your projects with the help of an AI, or without. Writes only what you agree to |
+| `volee setup` | [Finds your projects](../start/first-start.md) with the help of an AI, or without. Writes only what you agree to |
 | `volee doctor` | Says what is missing, and what puts it right. Writes nothing, except with `--remove` |
 | `volee agents setup` | Adds volee's lines to [your agent's settings](agents.md#what-volee-writes-in-its-settings) |
 | `volee agents status` | Says if they are there |

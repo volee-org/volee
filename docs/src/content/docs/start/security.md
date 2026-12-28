@@ -35,7 +35,7 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
 | **To Anthropic:** the changes of a finished work, for a review by a second AI | When you ask. By itself if you ticked it, **or if you left the first start before choosing** | *automatic review*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent it is in charge of ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
-| **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept help the first time | Say no: you do the same by hand |
+| **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept [help the first time](first-start.md#3-an-ai-completes-the-list-if-you-want) | Say no: you do the same by hand |
 | **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](../reference/code-hosts.md), it never merges |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission, a goal and its agents, prepares a version | No setting |
 

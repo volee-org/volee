@@ -52,7 +52,7 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 volee
 ```
 
-The first time, four short screens open. Nothing is written until you agree.
+The first time, four short screens open. Nothing changes in your settings or your projects until you agree.
 
 1. **What it found.** Your agent, git, and how many projects an AI has worked in.
 2. **The colors.** Pick a theme; the screen changes as you move.
@@ -61,7 +61,7 @@ The first time, four short screens open. Nothing is written until you agree.
    *automatic review* is not ticked: a second AI that reads each finished work, on your Claude
    quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes.
 4. **Your projects.** An AI can list them for you: it reads, it cannot edit files, and it uses
-   your Claude quota. Or press `m` and tick them yourself.
+   your Claude quota. You validate the list. Or press `m` and tick them yourself.
 
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
@@ -78,7 +78,9 @@ start one.
 **Is Claude Code connected?** In another terminal, run `volee doctor`: the line `hooks` says `the
 account's hooks cover every session`.
 
-`esc` leaves at any step, and `space`, `u`, `s` brings these screens back. **If you leave before Your
+What does volee look at, and what can this AI read? [The first start](first-start.md), in detail.
+
+`esc` leaves at any step, and `space`, `u`, `s` lets you change the list later. **If you leave before Your
 choices are written, the automatic review is on**: the changes of each finished work go to Anthropic,
 through your Claude account, and use your quota. To turn it off, press `,` and go to *automatic
 review*.
