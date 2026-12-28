@@ -26,7 +26,8 @@ Real leads, coordinators and workers, launched by volee in the background (haiku
 - rights: an agent is refused, the lead above it may change the effort and not the mode.
 - window: the person renames the session in Claude Code, then changes the effort in the window that
   `,` then tab opens, at three sizes: the window says the name of the session, the agent is reached
-  by both names, and a change made there is the one the hooks say.
+  by both names, and a change made there is the one the hooks say. Then `,` in its conversation,
+  which opens again by itself on the session the agent goes on in.
 - ctrlx: ctrl+x on the old session, the copy stopped but listed: is the folder still there? A
   measure, never a failure.
 - typed: words typed in `claude attach` and not sent, when the change is made: are they still in the
@@ -618,9 +619,49 @@ def window(j, repo, n):
     agent.ran_with(what, effort="medium")
     ui.keys("Escape")
     ui.show("the tree after it")
+    from_its_conversation(j, what, agent, ui)
     for name in (agent.name, other):
         done = j.volee("tune", name)
         j.check("{}: it answers to {}".format(what, name), done.returncode == 0, done.stderr)
+
+
+def from_its_conversation(j, what, agent, ui):
+    """`,` in the conversation, at 80x24, and the conversation that opens again by itself."""
+    first = agent.progress().get("session_id")
+    ui.keys("Enter")
+    j.require(what + ": its conversation opens in NORMAL", ui.sees("NORMAL", "i writes to", timeout=30),
+              ui.screen())
+    time.sleep(3)
+    ui.keys(",")
+    j.check(what + ": `,` there opens its settings", ui.sees("settings of", "permissions"), ui.screen())
+    ui.keys("Down", "Down", "Right")
+    j.check(what + ": a mode that asks the person is said before the yes",
+            ui.sees("it may ask you before a command, `volee done` included."), ui.screen())
+    ui.show("a mode that asks, 80x24")
+    ui.keys("r", "Up", "Right")
+    chosen = [line for line in ui.screen().splitlines() if "▸ effort" in line]
+    j.check(what + ": another effort is chosen there", any("‹ high ›" in line for line in chosen), chosen)
+    ui.keys("Enter")
+    j.check(what + ": it is back in another session", j.wait(
+        lambda: agent.progress().get("state") == "back"
+        and agent.progress().get("session_id") != first, 120, 0.5), agent.progress())
+    ui.show("it is back, its settings over its conversation")
+    ui.keys("q")
+    j.check(what + ": the conversation is open again, in NORMAL",
+            ui.sees("NORMAL", "i writes to", timeout=30), ui.screen())
+    time.sleep(3)
+    ui.show("the conversation that opened again")
+    # The words typed there reach the session it goes on in: it is that one on screen.
+    turns = agent.turns()
+    ui.keys("i", pause=1.5)
+    ui.type(RECALL)
+    ui.keys("Enter")
+    j.check(what + ": what is written there reaches the new session", j.wait(
+        lambda: agent.turns() > turns, 120, 1), ui.screen())
+    agent.ran_with(what + ", from its conversation", effort="high")
+    ui.keys("ctrl+q", pause=1.5)
+    ui.keys("ctrl+q", pause=1.5)
+    j.check(what + ": ctrl+q twice goes back to the tree", ui.sees("1 Tree"), ui.screen())
 
 
 def pushed(j, repo, n):
