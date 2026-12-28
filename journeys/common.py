@@ -335,11 +335,24 @@ def waiting(ui):
 
 def request(ui, *needles, timeout=90):
     """Waits until somebody waits for the person, then opens Messages on what they ask. Whether
-    every needle is there: it was, then, for the time a person takes to read."""
+    every needle is there: it was, then, for the time a person takes to read. An answer just
+    given stays on the screen until Enter goes on, and a line to read until `n` does."""
     if not ui.journey.wait(lambda: waiting(ui), timeout):
         return False
     show(ui, "Messages")
-    return ui.card(*needles, timeout=15)
+    until = time.monotonic() + 15
+    while time.monotonic() < until:
+        if ui.sees(*needles, timeout=2):
+            time.sleep(1.0)
+            return True
+        ui.keys("Enter" if " ↵ Next " in ui.screen() else "n")
+    return False
+
+
+def nobody_waits(ui, timeout=15):
+    """Whether the top line says that nobody waits for the person. An answer that waits to leave
+    counts as given."""
+    return bool(ui.journey.wait(lambda: "✓ nothing waits for you" in ui.screen(), timeout))
 
 
 def pick(ui, *digits):
@@ -362,7 +375,22 @@ def answer(ui, *digits, timeout=15):
     if not pick(ui, *digits):
         return False
     ui.keys("Enter")
+    return left(ui, timeout)
+
+
+def left(ui, timeout=15):
+    """Whether the answer Enter just sent is on the screen, then has left: 5 s later."""
     return ui.sees("Your answer:", timeout=5) and ui.lacks("leaves in", timeout=timeout)
+
+
+def in_words(ui, text, timeout=15):
+    """Answers the request on the screen in the person's own words, beside what is ticked. On a
+    permission they deny it, and are the reason."""
+    ui.lacks("This just came", timeout=10)
+    ui.keys("i")
+    ui.type(text)
+    ui.keys("Enter")
+    return left(ui, timeout)
 
 
 def to_field(ui, label):
