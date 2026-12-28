@@ -15,12 +15,11 @@ tool call), and a stopped lead runs again. At the end nothing loops: 90 s later 
 new report. When the lead asks the person whether to close a mission that is over, they answer
 no, leave it. Proved by transcripts and `volee ls --json`, never by what an agent says.
 
-volee wakes an agent once a minute at most, so most of this is waiting for that minute.
-VOLEE_JOURNEY_LEADS (1 when it is not set) shares the parts out among that many leads, side by
-side under one daemon: each part does and checks the same, with a real lead of its own.
+volee wakes an agent once a minute at most, so most of this is waiting for that minute. Two
+real leads share the parts, side by side under one daemon: each part does and checks the same as
+with one.
 
     python3 journeys/lead_report.py
-    VOLEE_JOURNEY_LEADS=2 python3 journeys/lead_report.py
 """
 import json
 import os
@@ -33,11 +32,13 @@ import ours
 from child_report import REPORT, doubled
 from common import listed, state
 
+LEADS = 2
 RESTART = "a lead that restarts"
 # The parts in the order one lead plays them, and what each takes, in seconds: measured between
-# the reports of a gate of 0.28.0, only to share them out.
-PARTS = {("worker", False): 220, ("worker", True): 290, ("mission", False): 250,
-         ("mission", True): 370, RESTART: 90}
+# the reports of a gate of 0.28.0, only to share them out. Those that stop the lead come after those
+# where it rests: volee lists an ended lead only once it has somebody under it.
+PARTS = {("worker", False): 220, ("mission", False): 250,
+         ("worker", True): 290, ("mission", True): 370, RESTART: 90}
 
 
 def received(agent, needle):
@@ -95,7 +96,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
-    groups = beside.shared_out(PARTS, int(os.environ.get("VOLEE_JOURNEY_LEADS") or 1))
+    groups = beside.shared_out(PARTS, LEADS)
 
     def commit_task(name):
         return ("Create the file trials/{0}.txt containing ok, run git add trials/{0}.txt and "
@@ -298,12 +299,10 @@ def run(j):
         return boss, said
 
     names = [j.prefix + "-boss" + (str(n) if n > 1 else "") for n in range(1, len(groups) + 1)]
-    # A line says which lead it is about, once there are several.
-    several = len(names) > 1
     played = beside.run(j, {
-        name if several else "": lambda part, name=name, group=group: under_a_lead(part, name, group)
+        name: lambda part, name=name, group=group: under_a_lead(part, name, group)
         for name, group in zip(names, groups)})
-    leads = [played[name if several else ""] for name in names]
+    leads = [played[name] for name in names]
 
     for boss, _ in leads:
         j.check("no turn volee woke brings its report twice", not doubled(boss), doubled(boss))
