@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError};
 
 use volee_git::{Git as _, GitCli};
 use volee_mux::programs::ReadMachine;
-use volee_proto::records::{CloseParams, FailedParams, LaunchRecord};
+use volee_proto::records::{CloseParams, FailedParams, LaunchRecord, LaunchedFor};
 use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, frozen};
@@ -423,6 +423,16 @@ pub(crate) fn started(
     });
     begin(mission, id, &worker.id, by, at);
     id
+}
+
+/// The action `id` of `mission`, as the launch of its agent keeps it.
+pub(crate) fn launched_for(mission: &LaunchRecord, id: u32) -> Option<LaunchedFor> {
+    let action = mission.actions.iter().find(|a| a.id == id)?;
+    Some(LaunchedFor {
+        mission: mission.id.clone(),
+        action: id,
+        at: action.at,
+    })
 }
 
 /// What a role puts in the hands of whoever links it: a lead moves its own

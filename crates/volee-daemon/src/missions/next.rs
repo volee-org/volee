@@ -585,9 +585,15 @@ pub(crate) fn nobody(
     who: &Who<'_>,
     program: &str,
 ) -> String {
+    // As long as its program runs, nobody else is launched for it.
+    let first = if why == super::NEVER_CAME {
+        "Look at its tab first. If no tab of it is open, "
+    } else {
+        ""
+    };
     format!(
         "From volee: {} of the mission \"{}\" did not start: {why}. It waits, and volee gives it \
-         to nobody by itself. {}",
+         to nobody by itself. {first}{}",
         cited(action),
         name_of(mission),
         ways_on(mission, action, who, program)

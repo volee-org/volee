@@ -214,7 +214,8 @@ unless `repos.<name>.versions = false`.
 
   The agent is taken for not coming two minutes after it was to start. volee only knows that
   it was not heard, and says no more: its tab may be open on a question, such as whether its
-  folder is trusted. One whose preparation failed or was stopped waits for the person, who
+  folder is trusted. The letter says to look at that tab first: as long as its program is seen
+  to run, volee refuses to launch another agent. One whose preparation failed or was stopped waits for the person, who
   gives it up before the mission is closed.
 
   A client that could not start an agent says so, and says whether its program was started
@@ -231,11 +232,16 @@ unless `repos.<name>.versions = false`.
   - its action is still its own, free, only said to go to somebody, or given to another new
     agent that read nothing yet: it does it, and its launch is open again if it was closed. The
     first that speaks has it;
-  - another agent got it, by a letter or by its first words, or it is done, or its mission is
-    closed: it reads whose it is, or by whom it was done, and to change nothing and end its
-    turn. Who is above reads once that it came too late;
-  - its mission was closed and one of that name is open, or another one asks for the same:
-    volee does not guess. The agent works, and who is above is told.
+  - another agent got it, by a letter or by its first words, or it is done, or was dropped, or
+    its mission is closed: it reads why, and to change nothing and end its turn. Who is above
+    reads once that it came too late;
+  - its mission was closed and one of that name is open, or another one asks for the same, or
+    another session of that launch read the same task and nothing says that it ended: volee
+    does not guess. The agent works, and who is above is told. A session that was cleared and is
+    asked the same again is the same agent, and nothing is said.
+
+  Its launch keeps which action it was for by its mission, its number and when it was written:
+  the number of a dropped action is given again. One launched by an earlier volee is not judged.
 
   An agent that read anything else first, or that was resumed, cleared or moved, is never
   judged, nor is one its hook does not prove. Of the first prompt, only the session and the
