@@ -494,14 +494,11 @@ fn over_a_window_the_birds_have_their_keys_and_give_it_back() {
     }
 }
 
-/// An opinion waits for nobody, and `n` opens it all the same, by the birds as in Messages.
-#[test]
-fn n_opens_an_opinion_when_nothing_else_waits() {
-    let mut facts = nobody_asks();
-    let (id, _) = worker(&facts);
-    facts.opinions = vec![volee_proto::questions::FeedbackCard {
+/// An opinion that the agent `id` would like.
+fn opinion_for(id: &str) -> volee_proto::questions::FeedbackCard {
+    volee_proto::questions::FeedbackCard {
         id: 1,
-        session_id: Some(id),
+        session_id: Some(id.to_owned()),
         asked_by: "a worker".to_owned(),
         text: "Is this wording clear?".to_owned(),
         look: None,
@@ -510,7 +507,15 @@ fn n_opens_an_opinion_when_nothing_else_waits() {
         since: NOW - 60_000,
         lost: None,
         typed: None,
-    }];
+    }
+}
+
+/// An opinion waits for nobody, and `n` opens it all the same, by the birds as in Messages.
+#[test]
+fn n_opens_an_opinion_when_nothing_else_waits() {
+    let mut facts = nobody_asks();
+    let (id, _) = worker(&facts);
+    facts.opinions = vec![opinion_for(&id)];
     for size in SIZES {
         for key in ['n', 'N'] {
             let mut app = app(facts.clone());
@@ -521,6 +526,43 @@ fn n_opens_an_opinion_when_nothing_else_waits() {
             let screen = seen(&mut app, size);
             assert!(screen.contains("Is this wording clear?"), "{screen}");
             assert!(!screen.contains(NOTHING), "{screen}");
+        }
+    }
+}
+
+/// The bottom line says who would like an opinion, drawn or in words, once nobody is blocked: the
+/// red goes before the yellow.
+#[test]
+fn an_opinion_is_said_on_the_bottom_line_once_nobody_is_blocked() {
+    let mut quiet = nobody_asks();
+    let (id, _) = worker(&quiet);
+    quiet.opinions = vec![opinion_for(&id)];
+    let mut blocked = quiet.clone();
+    agent(&mut blocked, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    for size in SIZES {
+        for words in [false, true] {
+            let mut app = app(quiet.clone());
+            if words {
+                app.aviary.taste.pixels = Pixels::Text;
+            }
+            let last = |app: &mut App| {
+                let screen = seen(app, size);
+                screen.lines().last().unwrap_or_default().to_owned()
+            };
+            let line = last(&mut app);
+            let said = if size.0 >= 100 {
+                "◐ a worker: your opinion · n"
+            } else {
+                "◐ 1 opinion · n"
+            };
+            assert!(line.contains(said), "{size:?} {words}: {line}");
+            app.now += 1_000;
+            app.take(blocked.clone());
+            let line = last(&mut app);
+            assert!(line.contains("1 FOR YOU · n"), "{size:?} {words}: {line}");
+            assert!(!line.contains('◐'), "{size:?} {words}: {line}");
         }
     }
 }

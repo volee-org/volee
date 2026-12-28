@@ -152,6 +152,10 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         app.watch.at = Some(Rect::new(x, y, end - x, 1));
         x = end + 1;
     }
+    let wide = area.width >= 100;
+    if let Some(said) = app.birds_opinion(wide) {
+        x = put(buffer, x, y, left(x), &said, bold(theme::YELLOW)) + 2;
+    }
     let missing = app.grounded();
     if missing > 0 {
         x = put(
@@ -163,7 +167,7 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
             fg(theme::PEACH),
         ) + 2;
     }
-    let news = app.birds_news(area.width >= 100, None);
+    let news = app.birds_news(wide, None);
     let said = news.unwrap_or_else(|| app.birds_said());
     put(buffer, x, y, left(x), &said, fg(theme::TEXT));
 }

@@ -377,22 +377,50 @@ impl App {
         Some(Effect::Call(crate::act::Call::Message(id)))
     }
 
-    /// What waits and what is to read, as every view counts it.
-    fn birds_counts(&self) -> Vec<(String, Ink)> {
-        let (waiting, to_read) = self.counts();
-        // Whoever has an answer given here waits no more, unless it is taken back.
+    /// How many wait for the person, on the birds' screen: whoever has an answer
+    /// given here waits no more, unless it is taken back.
+    fn birds_waiting(&self) -> usize {
         let settled = self
             .snapshot
             .agents
             .iter()
             .filter(|a| self.status(a).waits_for_you() && self.just_settled(&a.session_id));
-        let waiting = waiting.saturating_sub(settled.count());
+        self.counts().0.saturating_sub(settled.count())
+    }
+
+    /// Who would like an opinion and the key that opens it, once nobody is blocked: by name on a
+    /// `wide` screen, where the names have room.
+    fn birds_opinion(&self, wide: bool) -> Option<String> {
+        // Columns of the bottom line, whose left says more.
+        const NAMES: usize = 40;
+        if self.asks.is_some() || self.birds_waiting() > 0 || !self.asks_waiting().is_empty() {
+            return None;
+        }
+        let open = |id: i64| !self.answered_here(&crate::messages::opinion_numbered(id));
+        let opinions = self.opinions.iter().filter(|card| open(card.id));
+        let names: Vec<&str> = opinions.map(|card| card.asked_by.as_str()).collect();
+        let who = names.join(", ");
+        let said = match names.len() {
+            0 => return None,
+            _ if wide && who.width() <= NAMES => format!("{who}: your opinion"),
+            1 => "1 opinion".to_owned(),
+            many => format!("{many} opinions"),
+        };
+        Some(format!("◐ {said} · {}", self.asks_opener()))
+    }
+
+    /// What waits and what is to read, as every view counts it.
+    fn birds_counts(&self, wide: bool) -> Vec<(String, Ink)> {
+        let (waiting, to_read) = (self.birds_waiting(), self.counts().1);
         let badge = self.asks_waiting().len();
         let mut counts = Vec::new();
         // The badge beside it already says it.
         if waiting > 0 && waiting != badge {
             let verb = if waiting == 1 { "waits" } else { "wait" };
             counts.push((format!("{waiting} {verb}"), hue::RED));
+        }
+        if let Some(said) = self.birds_opinion(wide) {
+            counts.push((said, hue::YELLOW));
         }
         if to_read > 0 {
             counts.push((format!("{to_read} to read"), hue::YELLOW));
@@ -962,7 +990,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     let mut counts = match &app.aviary.film {
         Some(player) if wide => vec![(player.bar(), hue::SOFT)],
         Some(_) => Vec::new(),
-        None => app.birds_counts(),
+        None => app.birds_counts(wide),
     };
     // Nobody is lost: who has no bird, or no place for it, is counted.
     let missing = match app.aviary.film {
