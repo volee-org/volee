@@ -23,7 +23,7 @@ use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
 };
 use volee_harness::Harness;
-use volee_proto::act::{Decide, DecideParams, Decision};
+use volee_proto::act::{Decide, DecideParams, Decision, JournalList, JournalParams};
 use volee_proto::letters::{LettersList, ListLetters};
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
@@ -39,6 +39,15 @@ struct Running {
 }
 
 async fn start(permission_ms: u64, question_ms: u64) -> Running {
+    start_for(permission_ms, question_ms, common::typed).await
+}
+
+/// The same, where `callers` says who asks.
+async fn start_for(
+    permission_ms: u64,
+    question_ms: u64,
+    callers: volee_mux::process::ReadLine,
+) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -67,7 +76,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
         harnesses: vec![],
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
-            callers: common::typed,
+            callers,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -254,6 +263,60 @@ async fn a_permission_is_held_until_the_person_allows_it() {
         "npm test"
     );
     decisions(&daemon.socket, 0).await;
+}
+
+/// What the Journal says of a request whose client left, once it says something.
+async fn left(socket: &Path) -> (bool, String) {
+    for _ in 0..TRIES {
+        let params = JournalParams {
+            before: None,
+            limit: 50,
+        };
+        let journal = client(socket).await.call::<JournalList>(params).await;
+        let mut entries = journal.unwrap().entries.into_iter();
+        if let Some(entry) = entries.find(|entry| entry.kind == "left") {
+            return (entry.ok, entry.message);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the Journal says nothing of it");
+}
+
+/// The person accepts, and closes volee in the same second.
+#[tokio::test]
+async fn an_answer_arrives_when_the_one_who_gave_it_leaves() {
+    let daemon = start_for(600_000, 600_000, common::slowly_typed).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "npm test"),
+    );
+    let id = first_id(&daemon.socket).await;
+    let decision = allow(None);
+    common::ask_and_leave::<Decide>(&daemon.socket, DecideParams { id, decision }).await;
+    let (_, body) = held.await.unwrap();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["hookSpecificOutput"]["decision"]["behavior"], "allow");
+    let (ok, said) = left(&daemon.socket).await;
+    assert!(ok && said.contains("the answer to an agent"), "{said}");
+}
+
+/// Its process was gone before volee read who it was: nobody is guessed.
+#[tokio::test]
+async fn an_answer_of_nobody_is_refused_and_said() {
+    let daemon = start_for(600_000, 600_000, |_| None).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "npm test"),
+    );
+    let id = first_id(&daemon.socket).await;
+    let decision = allow(None);
+    common::ask_and_leave::<Decide>(&daemon.socket, DecideParams { id, decision }).await;
+    let (ok, said) = left(&daemon.socket).await;
+    assert!(!ok && said.contains("cannot tell who asks"), "{said}");
+    assert!(!held.is_finished(), "the agent still waits");
+    decisions(&daemon.socket, 1).await;
 }
 
 #[tokio::test]

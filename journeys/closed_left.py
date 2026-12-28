@@ -16,15 +16,16 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 import worktree_fixture as W
 from common import REST, listed, rest_for_good, state
 
 
 def section(ui, title, until):
-    """The lines of the screen from the heading `title` to the next one of `until`."""
+    """The lines of the list from the heading `title` to the next one of `until`."""
     lines, found = [], False
-    for line in ui.screen().split("\n"):
+    for line in C.view(ui):
         if found and any(other in line for other in until):
             break
         found = found or title in line
@@ -66,7 +67,7 @@ def _run(j, gh):
     tree = os.path.join(sandbox, ".claude", "worktrees", mission)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     made = j.volee("launch", "lead", lead, "Reply ok, and do nothing else. When volee "
                    "tells you something, reply ok: ask nothing, run nothing.", "--repo", sandbox,
                    "--model", "haiku", "--effort", "low")
@@ -114,27 +115,24 @@ def _run(j, gh):
     j.require("its worktree stays: nothing proves the work", os.path.isdir(tree), done.stdout[:900])
 
     # ---- where the person finds it --------------------------------------------------------
-    ui.keys("Escape", "2")
-    j.require("All has it under the closed missions", ui.sees("CLOSED MISSIONS", timeout=60), ui.screen())
-    ui.show("All, after the close")
+    ui.keys("Escape")
+    C.to_list(ui)
+    j.require("the list has it under the closed missions", ui.sees("CLOSED MISSIONS", timeout=60), ui.screen())
+    ui.show("the list, after the close")
     alone = section(ui, "ON THEIR OWN", ["CLOSED MISSIONS"])
     j.check("nothing of the mission is on its own", mission not in alone and worker not in alone, alone)
     j.check("the rail counts its mission", ui.sees("closed (1)"), ui.screen())
     j.check("the lead still lives", state(listed(j).get(lead)) in REST, listed(j).get(lead))
-    ui.keys("1")
+    C.to_tree(ui)
     for _ in range(6):
-        if ui.sees("TREE · " + lead, timeout=1):
+        if j.wait(lambda: C.about(ui) == lead, 1):
             break
         ui.keys("Up")
-    j.require("the arrow chooses the lead", ui.sees("TREE · " + lead), ui.screen())
-    card = section(ui, "TREE · ", ["▸ lead"])
-    j.check("the Tree of the lead has no card of the worker", worker not in card, ui.screen())
-    ui.show("the Tree, after the close")
-    ui.keys("2")
-    ui.keys("/")
-    ui.type(worker)
-    ui.keys("Enter")
-    j.require("the filter finds it", ui.sees("─ worker · " + worker), ui.screen())
+    j.require("the arrow chooses the lead", C.about(ui) == lead, ui.screen())
+    j.check("the tree of the lead has no card of the worker",
+            not any(worker in line for line in C.view(ui)), ui.screen())
+    ui.show("the tree, after the close")
+    j.require("the filter finds it", C.find(ui, worker), ui.screen())
     ui.keys("o")
     j.require("its card says what left it",
               ui.sees("left by the mission " + mission), ui.screen())
@@ -142,15 +140,16 @@ def _run(j, gh):
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)
-        shown = section(ui, "CLOSED MISSIONS", ["▸ worker"])
+        shown = section(ui, "CLOSED MISSIONS", [])
         j.check("it is under Closed missions at {}x{}".format(cols, rows), worker in shown, ui.screen())
-        ui.show("All, found, {}x{}".format(cols, rows))
+        ui.show("the list, found, {}x{}".format(cols, rows))
     ui.keys("Space", "a", "c")
     j.check("`space a c` on it is about that mission",
             ui.sees("tidy what " + mission + " left?", timeout=60), ui.screen())
     ui.keys("Escape")
-    ui.keys("Escape", "1")
-    j.check("the Tree shows it by itself", ui.sees("TREE · ") and worker in section(ui, "TREE · ", ["▸ worker"]), ui.screen())
+    C.to_tree(ui)
+    j.check("the tree shows it by itself", C.about(ui) == worker
+            and any(worker in line for line in C.view(ui)), ui.screen())
 
     # ---- a release takes its work ------------------------------------------------------------
     release(j, gh, branch, worker)
@@ -160,8 +159,7 @@ def _run(j, gh):
             j.wait(lambda: worker not in listed(j), 90, 2), listed(j).get(worker))
     j.check("its worktree and its branch are still there",
             os.path.isdir(tree) and branch in j.sandbox.read_branches(), sorted(j.sandbox.read_branches()))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 def asleep(j, ui, found, names):

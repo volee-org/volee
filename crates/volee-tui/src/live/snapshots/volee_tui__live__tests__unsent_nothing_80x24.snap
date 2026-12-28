@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, columns, rows)"
 ---
-━━ ◌ left  api-orders  ·  worker  ·  repo shop-api ━━━━━━━━━━━━━━ last screen ━━
+━━ ◌ left  api-orders  ·  worker ━━━━━ nothing you type is sent · last screen ━━
 line 2 ─────────────────────────────────────────────────────────────────────────
 line 3 ─────────────────────────────────────────────────────────────────────────
 line 4 ─────────────────────────────────────────────────────────────────────────
@@ -25,4 +25,4 @@ line 20 ────────────────────────
 line 21 ────────────────────────────────────────────────────────────────────────
 line 22 ────────────────────────────────────────────────────────────────────────
 line 23 ────────────────────────────────────────────────────────────────────────
-  LEFT   nothing you type is sent            esc closes, then ↵ opens it again
+  LEFT   esc closes, then ↵ opens it again

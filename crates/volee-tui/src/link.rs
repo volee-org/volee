@@ -6,9 +6,11 @@
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
+use unicode_width::UnicodeWidthStr;
 use volee_proto::roles::{Role, circles};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 
+use crate::act::lists;
 use crate::draw::{put, windows};
 use crate::theme::{self, bold, fg};
 
@@ -339,13 +341,17 @@ pub(crate) fn draw(form: &LinkForm, buffer: &mut Buffer, area: Rect) {
     line(buffer, "", fg(theme::TEXT));
     line(buffer, "WHERE DOES IT GO?", bold(theme::MAUVE));
     line(buffer, "", fg(theme::TEXT));
+    // As wide as the longest place, but the words after it keep some room.
+    let longest = form.choices.iter().map(|c| c.label.width() + 2).max();
+    let most = usize::from(width).saturating_sub(5 + 30);
+    let column = longest.unwrap_or(0).max(38).min(most);
     for (index, choice) in form.choices.iter().enumerate() {
         let selected = index == form.at;
         let pointer = if selected { "▸" } else { " " };
         let text = format!(
-            "{pointer} {}  {:<38}{}",
+            "{pointer} {}  {}  {}",
             index + 1,
-            choice.label,
+            lists::column(&choice.label, column.saturating_sub(2)),
             choice.detail
         );
         line(
@@ -443,6 +449,29 @@ mod tests {
             ]
         );
         assert!(form.header.contains("not linked"));
+    }
+
+    #[test]
+    fn a_long_mission_does_not_touch_what_its_line_means() {
+        let mut snapshot = snapshot();
+        for (name, cut) in [("exports-to-the-new-billing", false), ("m", false)]
+            .into_iter()
+            .chain([("a-mission-with-the-longest-name-there-is", true)])
+        {
+            snapshot.missions[0].name = name.to_owned();
+            let form = LinkForm::new(&snapshot.agents[2], &snapshot, "a terminal tab");
+            let detail = &form.choices[1].detail;
+            let mut buffer = Buffer::empty(Rect::new(0, 0, 120, 40));
+            draw(&form, &mut buffer, Rect::new(0, 0, 120, 40));
+            let line = |y| -> String { (0..120).map(|x| buffer[(x, y)].symbol()).collect() };
+            let mut lines = (0..40).map(line);
+            let shown = lines.find(|line| line.contains("worker of mission"));
+            let shown = shown.unwrap();
+            let start: String = detail.chars().take(12).collect();
+            let before = shown.split_once(&start).unwrap().0;
+            assert!(before.ends_with("  "), "{shown}");
+            assert_eq!(before.contains('…'), cut, "{shown}");
+        }
     }
 
     #[test]

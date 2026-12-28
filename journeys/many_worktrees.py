@@ -2,7 +2,7 @@
 on what it only remembers.
 
 A repository made by a script holds 60 worktrees: merged, squash-merged, not merged, dirty and
-empty. `gh` is a fake one that takes eight seconds to answer. `5` lists the worktrees within a
+empty. `gh` is a fake one that takes eight seconds to answer. `W` lists the worktrees within a
 second; each row completes itself while the title counts those that are left. `c` on a row whose
 proof is not read yet is refused. A worktree that can go gets an uncommitted file after the list
 was read: `c`, `y` keeps it. A shell in another one keeps it too. The last one goes, its branch
@@ -16,6 +16,7 @@ import signal
 import subprocess
 import time
 
+import common as C
 import journey as J
 import ours
 import worktree_fixture as W
@@ -25,12 +26,12 @@ SLOW = 8
 
 def line_of(ui, branch):
     """The line of `branch` in the list, or ''."""
-    return next((line for line in ui.screen().splitlines() if branch in line), "")
+    return next((line for line in C.inside(ui) if branch in line), "")
 
 
 def left(ui):
-    """How many rows the title says are still being read, 0 when it says nothing."""
-    found = re.search(r"WORKTREES · (\d+) of (\d+) still being read", ui.screen())
+    """How many rows the first line of the window says are still being read, 0 when it says nothing."""
+    found = re.search(r"(\d+) of (\d+) still being read", ui.screen())
     return int(found.group(1)) if found else 0
 
 
@@ -38,7 +39,7 @@ def select(ui, branch):
     """Moves the cursor down to the row of `branch`."""
     ui.keys("g")
     for _ in range(70):
-        if "▸ " + branch in ui.screen():
+        if any("▸ " + branch in line for line in C.inside(ui)):
             return True
         ui.keys("j", pause=0.08)
     return False
@@ -69,12 +70,12 @@ def run(j):
     j.require("the repository is listed", j.volee("repos", "add", shop).returncode == 0)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface(cols=190, rows=50)
-    j.require("the interface is up", ui.sees("5 Worktrees", timeout=30))
+    j.require("the interface is up", C.up(ui, timeout=30))
     ui.keys("Escape")
 
     # ---- at once -------------------------------------------------------------------
     started = time.time()
-    ui.keys("5", pause=0)
+    ui.keys("W", pause=0)
     shown = ui.sees("w00-merged", timeout=60, every=0.05)
     took = time.time() - started
     j.check("the first rows are there within a second", shown and took < 1,
@@ -100,12 +101,12 @@ def run(j):
             1 <= len(asked) <= 4, len(asked))
 
     # ---- kept rows, looked at again -----------------------------------------------------
-    ui.keys("4", "5", pause=0.1)
+    C.again(ui, "Worktrees")
     j.check("coming back shows the last list at once", ui.sees("can go: merged", timeout=1))
     j.require("and reads it again", j.wait(lambda: left(ui) == 0, 60))
     for title, cols, rows in (("80x24", 80, 24), ("100x30", 100, 30), ("190x50", 190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
-        ui.keys("4", "5", pause=0.2)
+        C.again(ui, "Worktrees")
         j.check("a worktree and why it stays or goes are readable at " + title,
                 ui.sees("w00-merged", "can go", timeout=10), ui.screen())
         ui.show(title + ", read again")
@@ -140,7 +141,8 @@ def run(j):
 
     # ---- all that can go, in one yes ------------------------------------------------------------
     W.fake_gh(gh, log, 0)
-    ui.keys("Escape", "4", "5")
+    ui.keys("Escape")
+    C.again(ui, "Worktrees")
     j.require("everything is read again", j.wait(lambda: left(ui) == 0, 60))
     j.check("work a merged pull request holds says so, where volee has no record",
             select(ui, "w02-open") and "can go if you say so: held by pull request #9" in
@@ -182,9 +184,7 @@ def run(j):
     j.check("both drafts are still there", all(os.path.exists(os.path.join(
         trees[name], "draft.txt")) for name in ("w00-merged", "w20-merged")))
     j.check("no branch left", W.git(shop, "branch", "--format=%(refname:short)") == branches)
-    ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

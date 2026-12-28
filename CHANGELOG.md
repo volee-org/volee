@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.30.0] - 2026-12-28
+
+One screen. The tree of your agents is always there, and Messages, the Journal and the Worktrees open over it: `esc` brings you back exactly where you were. In Messages you choose, then you send, and nothing leaves by mistake. And an agent that ends its turn with a question no longer waits for you in silence.
+
+Upgrading:
+
+- **The database is upgraded the first time 0.30.0 opens it** (schema 15 to 17), and an older volee then refuses to start on it. To be able to go back, stop the daemon and copy `~/.local/state/volee/daemon` before you install (see "Going back to an older version" in the guide).
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **Your hands have a few things to learn**:
+  - `1` to `5` no longer change the screen. `v` turns the tree into the list and back, `M` opens Messages, `J` the Journal, `W` the Worktrees. The bottom line shows them, and a digit pressed on the tree says so.
+  - A digit only chooses an answer. `enter` sends it, and `u` takes it back for five seconds, from any screen. `enter` with nothing chosen sends nothing.
+  - No key answers a permission from the tree any more: `M`, `1`, `enter`. You read the request whole first.
+  - `q` closes the window that is open. On the tree, it quits.
+- **The column For you is gone**: the top line says who waits for you, on every screen, and a click opens it.
+
+### Added
+
+- **tui**: Filter the tree and the list with `/`: who waits for you, who is at work, what is to read, the opinions asked for, one repository, one mission, or a word. The choices are on the frame too, to click, with how many agents each one holds. What you selected and the rail stay the same
+- **tui**: Read on the top line who waits for you, by name and since when, even when a window is open. `n` goes to the next one from any screen
+- **tui**: Give your opinion to an agent that goes on without you. It shows you a page, an image or a file (`e` opens it), you answer when you want with a choice or in your own words, and it gets your answer as a message. It is never counted among what waits for you. Its sound is off until you choose one
+- **cli**: Let an agent ask for that opinion with `volee feedback "<text>"`, and an agent of another AI with the tool `ask_feedback`. Leads, coordinators and workers launched from now on are told when to use it
+- **tui**: See that an agent asked the one above it: its card says `asked <who>`, and Messages shows the question apart, without a sound. It becomes yours, with the sound, when nobody answers in five minutes or when the one above has stopped
+- **tui**: Find the settings in the menu of `space`, and on the bottom line with `,`
+
+### Changed
+
+- **tui**: Show one screen in place of five views: the tree, or the same agents as a list. Messages, the Journal and the Worktrees are windows over it, one at a time, and the Journal and the Worktrees open again where you left them
+- **tui**: Choose an answer, then send it, everywhere: in Messages, over a conversation and among the birds. Close the window, and a choice you did not send is forgotten. What you wrote is kept
+- **tui**: Show the request of the selected agent under the rail, always at the same place: to select an agent no longer changes the size of the tree
+- **tui**: Draw the diff in the colors of your theme, readable on a dark ground as on a light one. Your own settings of `delta` or git still win
+- **tui**: Say what lazygit shows, only what is not committed. When everything is committed, volee opens its own diff, the whole change against the base, and says why
+- **tui**: Give the keys of an open conversation on its border, and say on the bottom line whose keys they are
+
+### Fixed
+
+- **daemon**: Call you when an agent ends its turn with a question while a command still runs behind it, or after you chose an answer in one of its questions and another agent wrote to it. volee listed it as finished, and it waited for you in silence
+- **daemon**: Tell the agent above what one under it waits for, in the first words of the report, and no more only that it ended its turn
+- **daemon**: Show a new state at once, without waiting for git. A slow disk or a large repository could hold it back
+- **daemon**: Do not merge, close or tidy on what git did not answer. volee says that git is silent, and changes nothing
+- **daemon**: Do not show an agent that ended as alive again for a moment, and do not start it again on a fix while a copy of it may run
+- **daemon**: Give a launched agent its role when Claude Code is slow to list it. volee sometimes said that the session was there before, and the agent stayed without a mission until you linked it
+- **daemon**: Give an action to the agent it was named for, also when it is still starting
+- **daemon**: Finish what you asked, a merge or a close, when the window that asked is closed on the way
+- **daemon**: Let a session that you linked as the coordinator of a mission lead it: launch agents there, get their reports and give the result of its action
+- **git**: Name the files in conflict first when a merge is refused
+- **tui**: Find the worktrees of a repository opened through a symbolic link when you close a mission
+
+### Known limits
+
+- You cut the turn of an agent with `esc`, another agent writes to it, and its answer ends with a question: volee calls you, sometimes for nothing. `x` sets it aside.
+- Nothing says yet that an agent whose turn you cut did not go on after your answer.
+- volee guesses the questions that agents write in their text, in English and in French. It may miss one, or take a polite offer for a question.
+- volee may say that an open question was answered, or that it is too late. Answer it in the terminal of the agent (`o`).
+- When a launch seems lost, look at the card of the agent before you give its action to another one: if the first one starts late, both do the work.
+- When you ask for a new agent and its launch fails, the action goes after two minutes to an agent of the mission that is free.
+- When git stays silent for more than about two minutes, even in one repository only, finished work may leave what is to read, and other agents wait for their news. It all comes back within seconds once git answers. 0.29.0 does it too.
+- When you merge a finished work that you opened in Messages, the bottom line may say "That request is gone" and "Nothing was sent" although the merge is done. Trust the window: it says `Merged`, or why it did not merge.
+- A small screen shows Messages, the Journal and the Worktrees instead of the tree, no longer beside it.
+- In herdr, `esc` twice in quick succession then `/` may not open the filter, and what you type next acts as keys. Wait for the filter line before you type. 0.29.0 does it too.
+
 ## [0.29.0] - 2026-12-28
 
 The birds live in a great oak, and find their place again. The trunk is in the middle, each mission is one branch on one side, and it stays there whoever comes or leaves, tomorrow too. What an agent launched is in its nest, and a mission you close leaves a cut on the trunk. The tree moves when something changes, but never makes you wait: the names, the states and the counts are right at once, and any key does its work.
@@ -1308,6 +1368,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.30.0]: https://github.com/volee-org/volee/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/volee-org/volee/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/volee-org/volee/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/volee-org/volee/compare/v0.26.0...v0.27.0

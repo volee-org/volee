@@ -15,12 +15,13 @@ use volee_proto::act::{
     JournalParams, MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied,
     TidyWorktree, WorkView, WorktreeRow, short_id,
 };
-use volee_proto::methods::AgentCard;
+use volee_proto::methods::{AgentCard, AgentsView};
 use volee_proto::mission::display_name;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
 use crate::actions::{Actions, By, Made, MissionWorker};
+use crate::agents_view::Agents;
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -45,11 +46,51 @@ pub(crate) fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError>
 }
 
 async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let view = services(shared)?.agents.latest().await;
-    view.agents
-        .into_iter()
+    one_of(services(shared)?.agents.latest().await, session)
+}
+
+/// The same with the state listed last, git read for it or not: for words of the
+/// person, which merge and remove nothing and wait for no git.
+async fn agent_shown(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    one_shown(&services(shared)?.agents, session).await
+}
+
+/// The agent as the screen shows it.
+pub(crate) async fn one_shown(
+    agents: &Arc<Agents>,
+    session: &str,
+) -> Result<AgentCard, DaemonError> {
+    one_of(shown(agents).await, session)
+}
+
+/// The agents as the screen shows them.
+async fn shown(agents: &Arc<Agents>) -> AgentsView {
+    match agents.now().await {
+        Some(now) => now.view,
+        None => agents.latest().await,
+    }
+}
+
+fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
+    let mut agents = view.agents.into_iter();
+    agents
         .find(|agent| agent.session_id == session)
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
+}
+
+/// The same, once git was read for every state listed before the call: the person
+/// acts on the state they see, and nothing is done to an agent that went back to
+/// work. Refused when git does not answer in time.
+async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    let agent = one_of(services(shared)?.agents.settled().await?, session)?;
+    // Read, and git gave up on it: what its work is now is not known.
+    match &agent.git_error {
+        Some(why) => Err(DaemonError::Unavailable(format!(
+            "git could not read {}: {why}. Try again",
+            agent.cwd.display()
+        ))),
+        None => Ok(agent),
+    }
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -130,6 +171,23 @@ fn settled(
         .map(|s| s.how)
 }
 
+/// The same, for an act that the state of an agent allows or refuses: first waits
+/// until the snapshot knows every state listed before the call.
+///
+/// # Errors
+///
+/// git did not answer in time: the act is refused, and nothing is done.
+pub(crate) async fn caller_now(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    says: Option<String>,
+) -> Result<(Caller, Arc<Snapshot>), DaemonError> {
+    if let Some(ui) = shared.ui.get() {
+        ui.caught_up().await?;
+    }
+    Ok(caller_of(shared, peer, says).await)
+}
+
 /// Who calls, and what volee sees now. The process table is only read when
 /// the process at the other end is known.
 pub(crate) async fn caller_of(
@@ -144,7 +202,11 @@ pub(crate) async fn caller_of(
         .unwrap_or_default();
     let read = shared.callers;
     let line = match peer {
-        Some(pid) => blocking(move || read(pid)).await.unwrap_or_default(),
+        // As it was when it asked: it may have left since.
+        Some(pid) => match crate::asked::who().await {
+            Some(seen) => seen.0,
+            None => blocking(move || read(pid)).await.unwrap_or_default(),
+        },
         None => None,
     };
     let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());
@@ -710,7 +772,13 @@ pub(crate) async fn merge(
             format!("refused: this agent is not under the lead {name}. {MERGE_KEY}"),
         ));
     }
-    let agent = agent(shared, &params.session_id).await?;
+    let agent = match agent_now(shared, &params.session_id).await {
+        Ok(agent) => agent,
+        Err(DaemonError::Unavailable(why)) => {
+            return Ok(acted(false, format!("Not merged, nothing changed: {why}")));
+        }
+        Err(error) => return Err(error),
+    };
     let actions = actions(shared)?;
     blocking(move || {
         if Target::of(&agent)
@@ -742,6 +810,94 @@ pub(crate) async fn merge(
     .await
 }
 
+/// What is known of an agent before something that may start it again is sent to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Known {
+    /// It runs, or it ended and nothing says that it goes on elsewhere.
+    Enough,
+    /// The screen is behind the listing: the next one says it.
+    NotYet(String),
+    /// It may go on elsewhere, or there is nobody to send to.
+    Refused(String),
+}
+
+/// Whether volee knows that there would be only one of it (ADR 0063). `seen` is the
+/// agent on the screen, which has the doubts; `runs` is what was listed last of its
+/// session, `None` when it has no card.
+fn known(seen: Option<&volee_proto::ui::UiAgent>, runs: Option<bool>) -> Known {
+    let Some(seen) = seen else {
+        return if runs.is_some() {
+            Known::NotYet(
+                "volee does not have this agent on its screen: it just came, or its work goes on \
+                 in another session. Look at the screen, and try again"
+                    .to_owned(),
+            )
+        } else {
+            Known::Refused("volee has no agent with this session any more".to_owned())
+        };
+    };
+    if let Some(doubt) = volee_proto::mission::doubt_of(seen) {
+        return Known::Refused(doubt);
+    }
+    let name = display_name(seen);
+    match runs {
+        // The doubt is looked for with the next screen.
+        Some(false) | None if seen.alive => Known::NotYet(format!(
+            "{name} ended a moment ago, and volee still looks whether it goes on in another \
+             session. Try again in a moment"
+        )),
+        None => Known::Refused(format!(
+            "the session of {name} ended, and Claude Code lists it no more: `{} resume {name}` \
+             starts it again",
+            volee_proto::command_name()
+        )),
+        Some(_) => Known::Enough,
+    }
+}
+
+/// How long a screen may be behind the listing. It waits for no git: a tenth of a
+/// second, and what a loaded machine adds.
+const SCREEN_CATCHES_UP: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The agent and the screen that knows it, or why nothing is sent to it. A screen that
+/// is only behind is waited for: a request is not refused for a tenth of a second.
+async fn known_agent(
+    shared: &Arc<Shared>,
+    session: &str,
+) -> Result<Result<(AgentCard, Arc<Snapshot>), String>, DaemonError> {
+    let ui = shared.ui.get().ok_or_else(|| {
+        DaemonError::Unavailable("volee just started: try again in a moment".to_owned())
+    })?;
+    let mut screens = ui.snapshots();
+    let until = tokio::time::Instant::now() + SCREEN_CATCHES_UP;
+    loop {
+        // A screen published from here on wakes this up.
+        screens.borrow_and_update();
+        // The screen may be of an older listing than the agent: `known` compares them.
+        let agent = agent_shown(shared, session).await.ok();
+        let screen = ui.with_roles();
+        let mut agents = screen.iter().flat_map(|now| &now.agents);
+        let seen = agents.find(|agent| agent.session_id == session);
+        let why = match (
+            known(seen, agent.as_ref().map(|agent| agent.alive)),
+            agent,
+            &screen,
+        ) {
+            (Known::Enough, Some(agent), Some(screen)) => {
+                return Ok(Ok((agent, Arc::clone(screen))));
+            }
+            (Known::Refused(why), ..) => return Ok(Err(why)),
+            (Known::NotYet(why), ..) => why,
+            // `known` says enough only of an agent on both.
+            (Known::Enough, ..) => "volee does not know this agent".to_owned(),
+        };
+        let next = tokio::time::timeout_at(until, screens.changed()).await;
+        if !matches!(next, Ok(Ok(()))) {
+            return Ok(Err(why));
+        }
+    }
+}
+
 /// `work.fix`.
 pub(crate) async fn fix(
     shared: &Arc<Shared>,
@@ -754,29 +910,23 @@ pub(crate) async fn fix(
     if let Err(why) = delegation::person_only(&caller, what) {
         return Ok(acted(false, why));
     }
-    let mut agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
+    let (mut agent, snapshot) = match known_agent(shared, &params.session_id).await? {
+        Ok(known) => known,
+        Err(why) => return Ok(acted(false, format!("Fix request NOT delivered: {why}"))),
+    };
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
-    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
     blocking(move || {
         if actions.claimed(&agent.session_id) {
             let why = "Fix request NOT delivered: it is being started or released right now";
             return acted(false, why.to_owned());
         }
-        // Started again, there would be two of it (ADR 0063).
-        let seen = snapshot.as_ref().and_then(|now| {
-            let mut agents = now.agents.iter();
-            agents.find(|a| a.session_id == agent.session_id)
-        });
-        if let Some(why) = seen.and_then(volee_proto::mission::doubt_of) {
-            return acted(false, format!("Fix request NOT delivered: {why}"));
-        }
         let mut taken = crate::places::Taken::default();
-        if let (Some(launches), Some(snapshot)) = (&launches, &snapshot) {
+        if let Some(launches) = &launches {
             let subject = crate::actions::subject_of(&agent);
             let runs = || actions.runs(&subject);
-            match crate::places::take_back(launches, snapshot, &subject, runs) {
+            match crate::places::take_back(launches, &snapshot, &subject, runs) {
                 Ok(place) => taken = place,
                 Err(why) => return acted(false, format!("Fix request NOT delivered: {why}")),
             }
@@ -1054,13 +1204,17 @@ pub(crate) struct Facts {
 
 pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
     let services = services(shared)?;
-    let view = services.agents.latest().await;
-    let unseen = services.agents.unseen().await;
+    // Somebody may have come since git was read, and a worktree is not free then.
+    let view = shown(&services.agents).await;
+    let unseen = services.agents.unseen();
     let mut repos = BTreeMap::new();
     let mut live = Vec::new();
+    let mut unread = Vec::new();
     for agent in &view.agents {
         if let Some(repo) = &agent.repo {
             repos.entry(repo.root.clone()).or_insert(None);
+        } else {
+            unread.push(agent.cwd.clone());
         }
     }
     for agent in view.agents.iter().chain(&unseen) {
@@ -1102,6 +1256,9 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         )
     })
     .await?;
+    // A card has no repository while git is silent, nor has an agent that is gone.
+    unread.extend(missions.iter().map(|worker| worker.cwd.clone()));
+    let repos = blocking(move || with_unread(repos, &unread)).await?;
     Ok(Facts {
         repos,
         live,
@@ -1110,6 +1267,19 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         missions,
         bases,
     })
+}
+
+/// `repos`, and those of `folders` git did not name.
+fn with_unread(
+    mut repos: BTreeMap<PathBuf, Option<String>>,
+    folders: &[PathBuf],
+) -> BTreeMap<PathBuf, Option<String>> {
+    for root in folders.iter().filter_map(|at| volee_git::main_checkout(at)) {
+        if !repos.keys().any(|known| same(known, &root)) {
+            repos.insert(root, None);
+        }
+    }
+    repos
 }
 
 pub(crate) fn same(a: &Path, b: &Path) -> bool {
@@ -1619,7 +1789,7 @@ async fn may_tidy_after(
                 .to_owned(),
         ));
     }
-    let (caller, snapshot) = caller_of(shared, peer, asked.by.clone()).await;
+    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone()).await?;
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
@@ -1631,7 +1801,10 @@ async fn may_tidy_after(
     });
     let closes = delegation::may_close(&snapshot, &caller, mission);
     let allowed = match released {
-        Some(record) => closes.or_else(|_| crate::release::may(&snapshot, &caller, record, false)),
+        Some(record) => closes.or_else(|_| {
+            let of = crate::missions::record_of(&launches, mission);
+            crate::release::may(&snapshot, &caller, record, of, false)
+        }),
         None => closes,
     };
     if let Err(why) = allowed {
@@ -1674,7 +1847,7 @@ pub(crate) async fn tidy(
         }
         None
     } else {
-        let (caller, snapshot) = caller_of(shared, peer, params.by.clone()).await;
+        let (caller, snapshot) = caller_now(shared, peer, params.by.clone()).await?;
         let lead = match delegation::acting_lead(&snapshot, &caller, TIDIES) {
             Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
             Err(why) => return Ok(acted(false, &why)),
@@ -1715,6 +1888,10 @@ pub(crate) async fn tidy(
         .into_iter()
         .find(|row| same(&row.path, &params.path) && same(&row.repo, &params.repo))
     else {
+        if !list.silent.is_empty() {
+            let repo = params.repo.display();
+            return Ok(kept(&format!("{repo} does not answer (git), try again")));
+        }
         return Ok(acted(false, "this worktree is gone"));
     };
     let agreed =
@@ -1864,6 +2041,19 @@ pub(crate) fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachi
     }
 }
 
+/// A branch git did not delete, whether it refused or did not answer.
+fn stays(fate: BranchFate, error: volee_git::GitError) -> BranchFate {
+    let why = match error {
+        volee_git::GitError::BranchKept { reason, .. } => reason,
+        error => error.to_string(),
+    };
+    BranchFate {
+        goes: false,
+        why,
+        ..fate
+    }
+}
+
 /// Deletes a branch whose fate says so, at the commit it was judged at, and
 /// writes in the journal how to bring it back. What git refuses stays.
 fn delete_branch(
@@ -1876,15 +2066,7 @@ fn delete_branch(
         return fate;
     }
     if let Err(error) = git.delete_branch(repo, &fate.name, &fate.tip) {
-        let why = match error {
-            volee_git::GitError::BranchKept { reason, .. } => reason,
-            error => error.to_string(),
-        };
-        return BranchFate {
-            goes: false,
-            why,
-            ..fate
-        };
+        return stays(fate, error);
     }
     actions.note(&NewJournalEntry {
         at: now(),
@@ -1914,6 +2096,24 @@ fn now() -> i64 {
 mod delivery_tests {
     use super::*;
     use crate::worktrees::worktree_rows;
+
+    /// git went silent once the agents of a mission were stopped.
+    #[test]
+    fn a_branch_git_did_not_answer_for_stays_and_says_why() {
+        let fate = BranchFate {
+            name: "worktree-api".to_owned(),
+            goes: true,
+            ..BranchFate::default()
+        };
+        let silent = volee_git::GitError::TimedOut {
+            command: "git worktree list".to_owned(),
+            timeout: std::time::Duration::from_secs(30),
+        };
+        let left = stays(fate, silent);
+        assert!(!left.goes);
+        assert_eq!(left.name, "worktree-api");
+        assert!(left.why.contains("did not finish"), "{}", left.why);
+    }
 
     fn git(dir: &Path, args: &[&str]) -> String {
         let out = std::process::Command::new("git")
@@ -2578,5 +2778,61 @@ mod delivery_tests {
         assert!(delivery_proof(dir.path(), Some("main"), &tip, None).is_none());
         // A guessed base proves nothing.
         assert!(delivery_proof(dir.path(), None, &tip, None).is_none());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::ui::{Doubt, UiAgent};
+
+    use super::{Known, known};
+
+    /// Every order in which an end, and the doubt about it, can come to a fix request.
+    #[test]
+    fn nothing_is_sent_to_an_agent_that_may_go_on_elsewhere() {
+        let ended = UiAgent {
+            session_id: "cart".to_owned(),
+            name: Some("cart".to_owned()),
+            ..UiAgent::default()
+        };
+        let runs = UiAgent {
+            alive: true,
+            ..ended.clone()
+        };
+        let doubted = UiAgent {
+            doubt: Some(Doubt {
+                session: Some("copy".to_owned()),
+                pid: None,
+            }),
+            ..ended.clone()
+        };
+        let later = |seen, listed| match known(seen, listed) {
+            Known::NotYet(why) => why,
+            other => panic!("{other:?}"),
+        };
+        let never = |seen, listed| match known(seen, listed) {
+            Known::Refused(why) => why,
+            other => panic!("{other:?}"),
+        };
+        // The screen does not have it, yet or any more.
+        for listed in [true, false] {
+            assert!(later(None, Some(listed)).contains("on its screen"));
+        }
+        assert!(never(None, None).contains("no agent with this session"));
+        // It ended, and nobody looked for a doubt yet.
+        for listed in [Some(false), None] {
+            assert!(later(Some(&runs), listed).contains("ended a moment ago"));
+        }
+        // The doubt, whether its session still has a card or not.
+        for listed in [Some(false), None] {
+            let why = never(Some(&doubted), listed);
+            assert!(why.contains("may go on in the session copy"), "{why}");
+        }
+        // No doubt, and no session to send it to.
+        assert!(never(Some(&ended), None).contains("resume cart"));
+        // It runs, or it ended and nothing says that it goes on elsewhere.
+        assert_eq!(known(Some(&runs), Some(true)), Known::Enough);
+        assert_eq!(known(Some(&ended), Some(false)), Known::Enough);
+        assert_eq!(known(Some(&ended), Some(true)), Known::Enough);
     }
 }

@@ -207,9 +207,9 @@ def run(j):
     j.check("nothing is connected before the answer", not os.path.exists(account))
     ui.keys("n", "Enter")
     j.check("`n` writes nothing in the run's account file",
-            ui.sees("1 Tree", timeout=60) and not os.path.exists(account), J.read_text(account))
+            ui.sees("your sessions", timeout=60) and not os.path.exists(account), J.read_text(account))
     j.check("and volee opens by itself, in this terminal, on the screen of its sessions",
-            ui.sees("your sessions", timeout=60))
+            ui.sees(" VOLEE ", "your sessions", timeout=60))
     time.sleep(3)
     ui.keys("Escape")
     j.check("Esc skips it and says what is set", ui.sees("you're set", timeout=30))

@@ -11,12 +11,14 @@ pub fn default_name(kind: Kind) -> &'static str {
         match kind {
             Kind::Question => "Glass",
             Kind::Permission => "Ping",
+            Kind::Opinion => "Purr",
             Kind::Finished => "Hero",
         }
     } else {
         match kind {
             Kind::Question => "message",
             Kind::Permission => "dialog-warning",
+            Kind::Opinion => "dialog-information",
             Kind::Finished => "complete",
         }
     }

@@ -2,43 +2,43 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                       daemon ok · rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LE╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
-│   ◆ ║                                                             │                                            ║38%  ┃
-│     ║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║38%  ┃
-│ ▾ MI║  ▸ the lead answers for me    ‹ off ›               default │                                            ║38%  ┃
-│   ◆ ║    automatic review             on                  default │ Let the lead answer in your place, even    ║38%  ┃
-│   ◆ ║    reports                      wake                default │ to publish or to install?                  ║in   ┃
-│     ║                                                             │                                            ║in   ┃
-│ ▾ ON║  TELLING YOU ────────────────────────────────────────────── │ It can never accept the permission of a    ║in   ┃
-│   ⠋ ║    sounds                       on                  default │ tool, change this setting, or answer for   ║min  ┃
-│   ○ ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ the agent of another lead.                 ║in   ┃
-│     ║      a question                 Glass               default │                                            ║38%  ┃
-│     ║      a permission               none                default │ No agent that volee knows can turn it on.  ║22%  ┃
-│     ║      finished work              none                default │ Written by a program, it counts in         ║     ┃
-│     ║    system notification          when unseen         default │ config.lua only, and the Journal says so.  ║     ┃
-│     ║    remind me after              30 min              default │                                            ║     ┃
-│     ║    quiet hours                  none                default │ y yes, I let it   esc no                   ║     ┃
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                                          ┃
+│   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗38%  ┃
+│     ║                                                             │                                            ║38%  ┃
+│ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║38%  ┃
+│   ◆ ║  ▸ the lead answers for me    ‹ off ›               default │                                            ║38%  ┃
+│   ◆ ║    automatic review             on                  default │ Let the lead answer in your place, even    ║in   ┃
+│     ║    reports                      wake                default │ to publish or to install?                  ║in   ┃
+│ ▾ ON║                                                             │                                            ║in   ┃
+│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │ It can never accept the permission of a    ║min  ┃
+│   ○ ║    sounds                       on                  default │ tool, change this setting, or answer for   ║in   ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ the agent of another lead.                 ║38%  ┃
+│     ║      a question                 Glass               default │                                            ║22%  ┃
+│     ║      a permission               none                default │ No agent that volee knows can turn it on.  ║     ┃
+│     ║      an opinion                 none                default │ Written by a program, it counts in         ║     ┃
+│     ║      finished work              none                default │ config.lua only, and the Journal says so.  ║     ┃
+│     ║    system notification          when unseen         default │                                            ║     ┃
+│     ║    remind me after              30 min              default │ y yes, I let it   esc no                   ║     ┃
+│     ║    quiet hours                  none                default │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
 │     ║    theme                        auto                default │                                            ║     ┃
-│     ║    animations                   on                  default │                                            ║     ┃
-│     ║    birds at rest                after 5 min         default │                                            ║     ┃
-│     ║    plumage                      swallow             default │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-╰─ ? k║                                                             │                                            ║how ━┛
-╭─ ▸ w║                                                             │                                            ║min ─╮
-│ Bash║                                                                                                          ║     │
-│     ║                                                                                                          ║     │
-│ y al╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     │
-│ repo shop-api · branch feat/orders · worker of checkout                                                              │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                 │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  SETTINGS   volee                                                                                           esc close
+╰─ ? k║    animations                   on                  default │                                            ║     ┃
+╭─ api║    birds at rest                after 5 min         default │                                            ║     ┃
+│ ◉ pe║    plumage                      swallow             default │                                            ║     ┃
+│ Bash║                                                             │                                            ║     ┃
+│ test║                                                             │                                            ║     ┃
+│ Run ║                                                             │                                            ║     ┃
+│ repo║                                                             │                                            ║     ┃
+│ bran║                                                             │                                            ║     ┃
+│ chan║                                                             │                                            ║     ┃
+│ miss║                                                                                                          ║     ┃
+│ role║                                                                                                          ║     ┃
+│ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ SETTINGS   esc close

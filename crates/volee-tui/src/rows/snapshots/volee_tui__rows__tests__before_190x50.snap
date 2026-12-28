@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
- ◉ 1 waits for you · 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 5  ·  launched 4  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ ALL · 10 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
-│   ◆ lead-shop              ◉ │ ┃                                                                                                                                                           ┃
-│                              │ ┃  ▾ ◆ lead-shop                   lead       1 waits      41 min  shop            main                Opus 5.5   38%                                       ┃
-│ ▾ MISSIONS ───────────────── │ ┃    ▾ ◆ checkout                  mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout             ┃
-│   ◆ auth-refactor          ● │ ┃        ◉ api-orders              worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3    checkout             ┃
-│   ◆ checkout               ◉ │ ┃        ✓ docs-api                worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1      checkout             ┃
-│                              │ ┃        ● web-checkout            worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      checkout             ┃
-│ ▾ NO MISSION ─────────────── │ ┃      ◆ auth-refactor             mission    working      7 min   shop-api        main                Opus 5.5   38%                                       ┃
-│   ✓ old-alone              ○ │ ┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                  ┃
-│▸  ✓ old-under              ○ │ ┃▸       ✓ old-under               worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                           ┃
-│                              │ ┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                    ┃
-│ ▾ ON THEIR OWN ───────────── │ ┃      ✓ old-alone                 worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                           ┃
-│   ● nightly-deps           ● │ ┃  ▾ ON THEIR OWN                                                                                                                                           ┃
-│   ○ try-ratatui            ○ │ ┃      ● nightly-deps              on its own working      1 h     shop            deps                Opus 5.5   38%                  background           ┃
-│                              │ ┃      ○ try-ratatui               on its own idle         52 min  sandbox         main                           ?                                         ┃
-│                              │ ┃                                                                                                                                                           ┃
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
-╭─ worker · old-under ─────────╮ ┃                                                                                                                                                           ┃
-│ repo     shop-docs           │ ┃                                                                                                                                                           ┃
-│ branch   docs/orders         │ ┃                                                                                                                                                           ┃
-│ model    Haiku 4.5           │ ┃                                                                                                                                                           ┃
-│ ctx      38%                 │ ┃                                                                                                                                                           ┃
-│ state    ✓ finished 26 min   │ ┃                                                                                                                                                           ┃
-│ role     worker · no mission…│ ┃                                                                                                                                                           ┃
-│ changes  +40 −0 ↑1           │ ┃                                                                                                                                                           ┃
-│ where    a terminal          │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · old-under · finished ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 26 min ─╮
-│ +40 −0 ↑1 in 2 files · 1 commits                                                                                                                                                           │
-│ repo shop-docs · branch docs/orders · worker · no mission                                                                                                                                  │
-│ d diff   o read the work   f ask for a fix   w write   ↵ view                                                                                                                              │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  ALL   old-under                                                                                                         . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 3 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                            ┃
+│   ◆ lead-shop                ◉ │┃                                                                                                                                                          ┃
+│                                │┃  ▾ ◆ lead-shop                   lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
+│ ▾ MISSIONS ─────────────────── │┃    ▾ ◆ checkout                  mission    1 waits      12 min  shop            main                Opus 5.5   38%                                      ┃
+│   ◆ auth-refactor            ● │┃        ◉ api-orders              worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                        ┃
+│   ◆ checkout                 ◉ │┃        ✓ docs-api                worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                          ┃
+│                                │┃        ● web-checkout            worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                          ┃
+│ ▾ NO MISSION ───────────────── │┃      ◆ auth-refactor             mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
+│   ✓ old-alone                ○ │┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                 ┃
+│▸  ✓ old-under                ○ │┃▸       ✓ old-under               worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                          ┃
+│                                │┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                   ┃
+│ ▾ ON THEIR OWN ─────────────── │┃      ✓ old-alone                 worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                          ┃
+│   ● nightly-deps             ● │┃  ▾ ON THEIR OWN                                                                                                                                          ┃
+│   ○ try-ratatui              ○ │┃      ● nightly-deps              on its own working      1 h     shop            deps                Opus 5.5   38%                                      ┃
+│                                │┃      ○ try-ratatui               on its own idle         52 min  sandbox         main                           ?                                        ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ old-under ────────────────────╮┃                                                                                                                                                          ┃
+│ ✓ finished · 26 min            │┃                                                                                                                                                          ┃
+│ 2 files · 1 commit             │┃                                                                                                                                                          ┃
+│ repo     shop-docs             │┃                                                                                                                                                          ┃
+│ branch   docs/orders           │┃                                                                                                                                                          ┃
+│ changes  +40 −0 ↑1             │┃                                                                                                                                                          ┃
+│ role     worker · no mission:… │┃                                                                                                                                                          ┃
+│ model    Haiku 4.5             │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ M read  ↵ open  d diff  o read ╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  v tree  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

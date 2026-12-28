@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ ╔═ close mission checkout? ══════════════════════════════════════════════╗
-───║                                                                        ║───
-┏━ ║    ↑ 1 more                                                            ║━━┓
-┃  ║    worker-1: set aside: remove its worktree                            ║  ┃
-┃ ▸║    worker-2: set aside: remove its worktree                            ║  ┃
+ VOLEE   ✓ nothing waits for you
+ ◇ ╔═ close mission checkout? ══════════════════════════════════════════════╗
+┏ T║                                                                        ║━━┓
+┃  ║    ↑ 1 more                                                            ║  ┃
+┃ ▸║    worker-1: set aside: remove its worktree                            ║  ┃
+┃  ║    worker-2: set aside: remove its worktree                            ║  ┃
 ┃  ║    worker-3: set aside: remove its worktree                            ║  ┃
 ┃  ║    worker-4: set aside: remove its worktree                            ║  ┃
 ┃  ║    worker-5: set aside: remove its worktree                            ║  ┃
@@ -25,4 +25,4 @@ expression: "screen(&mut app, 80, 24)"
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
 ┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
-  CONFIRM   try-ratatui                                   ↵ close   esc cancel
+ CONFIRM   ↵ close   esc cancel

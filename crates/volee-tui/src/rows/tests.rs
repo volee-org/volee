@@ -5,7 +5,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::UiAgent;
 
 use super::*;
-use crate::app::View;
+use crate::drawer::Shape;
 use crate::fixture::{NOW, big, snapshot};
 
 fn on(selected: &str, snapshot: volee_proto::ui::Snapshot) -> App {
@@ -13,7 +13,7 @@ fn on(selected: &str, snapshot: volee_proto::ui::Snapshot) -> App {
     app.now = NOW;
     app.take(snapshot);
     screen(&mut app, 190, 50);
-    press(&mut app, "2");
+    press(&mut app, "v");
     app.selected = Some(selected.to_owned());
     app
 }
@@ -126,7 +126,7 @@ fn the_sessions_on_their_own_fold_under_their_heading() {
     assert_eq!(app.selected.as_deref(), Some("auth-refactor"));
     key(&mut app, KeyCode::Down);
     // The other views have no such heading.
-    press(&mut app, "1");
+    press(&mut app, "v");
     assert_eq!(app.selected.as_deref(), Some("nightly-deps"));
 }
 
@@ -309,7 +309,7 @@ fn the_filter_changes_no_fold() {
 #[test]
 fn a_name_is_the_last_thing_a_narrow_screen_drops() {
     for width in [120, 100, 80, 60, 50, 40] {
-        for view in ["2", "1-"] {
+        for view in ["v", "-"] {
             let mut app = on("lead-shop", big());
             press(&mut app, view);
             app.selected = Some("lead-shop".to_owned());
@@ -329,7 +329,7 @@ fn a_name_is_the_last_thing_a_narrow_screen_drops() {
 fn all_with_three_missions_and_twelve_agents_at_the_three_sizes() {
     for (width, height) in [(190, 50), (100, 30), (80, 24)] {
         let mut app = on("lead-shop", big());
-        assert_eq!(app.view, View::All);
+        assert!(app.uncovered(Shape::List));
         insta::assert_snapshot!(
             format!("all_big_{width}x{height}"),
             screen(&mut app, width, height)
@@ -348,7 +348,7 @@ fn all_with_three_missions_and_twelve_agents_at_the_three_sizes() {
 #[test]
 fn all_and_the_overview_in_a_very_small_terminal() {
     for (width, height) in [(60, 24), (40, 20)] {
-        for (view, name) in [("2", "all"), ("1-", "overview")] {
+        for (view, name) in [("v", "all"), ("-", "overview")] {
             let mut app = on("lead-shop", big());
             press(&mut app, view);
             insta::assert_snapshot!(
@@ -494,7 +494,7 @@ fn a_worker_of_before_the_missions_has_a_heading_of_its_own() {
     key(&mut app, KeyCode::Enter);
     let folded = "  \u{1}before:lead-shop +1".to_owned();
     assert!(read(&app).contains(&folded), "{:?}", read(&app));
-    key(&mut app, KeyCode::Char('1'));
+    key(&mut app, KeyCode::Char('v'));
     assert_eq!(app.selected.as_deref(), Some("old-alone"));
     let roots = crate::tree::roots(&app);
     assert_eq!(roots.len(), 1, "the sessions on their own are apart");

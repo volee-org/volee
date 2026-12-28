@@ -27,8 +27,8 @@ pub struct WentOn {
 
 impl Store {
     /// Notes that `into` has the work of `from`, and gives it what this
-    /// database keeps for that session: the messages, the colours and the line
-    /// that says what it is for. A message already handed to `from` and not
+    /// database keeps for that session: the messages, the colours, the opinions it
+    /// asked for and the line that says what it is for. A message already handed to `from` and not
     /// proven yet stays with it: that is where its proof is. Said twice, it
     /// changes nothing more.
     pub fn go_on(&self, from: &str, into: &str, via: &str, at: i64) -> Result<(), StoreError> {
@@ -60,13 +60,14 @@ impl Store {
     }
 
     /// Whether this database keeps something for `session`: a message, its
-    /// colours, or the line that says what it is for.
+    /// colours, an opinion it asked for, or the line that says what it is for.
     pub fn keeps_for(&self, session: &str) -> Result<bool, StoreError> {
         let mut statement = self.connection.prepare_cached(
             "SELECT EXISTS (SELECT 1 FROM plumages WHERE session_id = ?1) \
              OR EXISTS (SELECT 1 FROM agent_descriptions WHERE session_id = ?1) \
              OR EXISTS (SELECT 1 FROM letters WHERE session_id = ?1) \
-             OR EXISTS (SELECT 1 FROM letters WHERE sender = ?1)",
+             OR EXISTS (SELECT 1 FROM letters WHERE sender = ?1) \
+             OR EXISTS (SELECT 1 FROM questions WHERE session_id = ?1 AND ended IS NULL)",
         )?;
         Ok(statement.query_row([session], |row| row.get(0))?)
     }
@@ -148,6 +149,7 @@ fn carry(transaction: &rusqlite::Transaction<'_>) -> Result<bool, StoreError> {
         to("letters", "sender", "", ""),
         to("plumages", "session_id", "OR REPLACE", ""),
         to("agent_descriptions", "session_id", "OR IGNORE", ""),
+        to("questions", "session_id", "", ""),
     ] {
         moved += transaction.execute(&statement, [])?;
     }

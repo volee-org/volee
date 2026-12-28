@@ -7,6 +7,7 @@
 //! - [`theme`]: the colors, chosen with `space u t`.
 //! - [`see`]: finding an agent's terminal and saying where it is.
 //! - `live`: the live view of an agent inside volee.
+//! - `markdown`: what agents write, laid out as it is meant to be read.
 //! - `teach` and `demo`: what a new user is shown, and an invented machine.
 //! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
 //! - [`setup`]: the first run and the list of repositories.
@@ -29,6 +30,7 @@ mod chime;
 pub mod close;
 mod demo;
 pub mod draw;
+pub mod drawer;
 mod end;
 mod focus;
 mod gestures;
@@ -44,6 +46,9 @@ pub mod launch;
 mod leaving;
 pub mod list;
 mod live;
+// The screens are moved to it one by one.
+#[cfg_attr(not(test), expect(dead_code, reason = "no screen uses it yet"))]
+mod markdown;
 mod messages;
 mod missions;
 mod motion;
@@ -59,12 +64,20 @@ pub mod see;
 mod select;
 mod settings;
 pub mod setup;
+mod sift;
 pub mod stale;
 mod talk;
 mod teach;
 pub mod terminal;
 pub mod theme;
 mod tree;
+// The cards of the new Tree, its arrows, its dots and its scrolling will read it.
+#[allow(dead_code, unused_imports)]
+mod trunk;
+// VISUAL will use it: in the conversation, a message, a report, a diff and the
+// journal (ADR 0073).
+#[allow(dead_code, unused_imports)]
+mod visual;
 mod write;
 mod zoom;
 
@@ -76,6 +89,8 @@ mod guard;
 mod left_tests;
 #[cfg(test)]
 mod screen_tests;
+#[cfg(test)]
+mod shell_tests;
 
 pub use chime::Setup as SoundSetup;
 pub use leaving::{Closed, Unconfirmed};

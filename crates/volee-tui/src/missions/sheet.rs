@@ -12,9 +12,10 @@ use volee_proto::work::{Action, Asker, Change, Origin, Step, VersionCard};
 use super::facts::{is_node, title_of};
 use crate::act::Mode;
 use crate::act::draw::{honest, wrapped};
-use crate::app::{App, Effect, View};
+use crate::app::{App, Effect};
 use crate::can::Do;
 use crate::draw::{age, fit, put, sentences};
+use crate::drawer::Shape;
 use crate::theme::{self, bold, fg};
 use crate::zoom::Level;
 
@@ -77,8 +78,17 @@ pub(crate) fn untested(version: &VersionCard) -> Option<String> {
     Some(format!("tests not known: {why}"))
 }
 
+/// Why nothing joins a version any more, once its release started.
+pub(super) fn closed_list(card: &MissionCard) -> Option<String> {
+    let version = card.version.as_ref().filter(|v| v.frozen)?;
+    Some(format!(
+        "The release of {} started: its list is closed. volee fix opens the next version.",
+        version.version.number
+    ))
+}
+
 /// The release that was started and that no agent got: it can start again.
-fn missed_release(card: &MissionCard) -> Option<&Action> {
+pub(super) fn missed_release(card: &MissionCard) -> Option<&Action> {
     release_of(card).filter(|a| a.state == Step::Next && a.missed.is_some())
 }
 
@@ -110,7 +120,7 @@ impl App {
 
     /// The mission whose actions are on screen.
     pub(crate) fn sheet(&self) -> Option<&MissionCard> {
-        if self.view != View::Tree || self.level() != Level::Zoom {
+        if !self.uncovered(Shape::Tree) || self.level() != Level::Zoom {
             return None;
         }
         self.sheet_card(self.agent(self.zoom.on.last()?)?)
@@ -122,6 +132,18 @@ impl App {
         let own = self.selected == self.zoom.on.last().cloned();
         self.sheet()
             .filter(|_| own && matches!(self.act.mode, Mode::None))
+    }
+
+    /// The mission in the zoom while nothing was asked of it: `a` asks for its
+    /// first action. A request of its agent goes first, with its own keys.
+    fn bare(&self) -> Option<&MissionCard> {
+        if !self.uncovered(Shape::Tree) || self.level() != Level::Zoom {
+            return None;
+        }
+        let on = self.zoom.on.last()?;
+        let card = self.card_of(self.agent(on)?)?;
+        let own = self.selected.as_ref() == Some(on) && matches!(self.act.mode, Mode::None);
+        (own && card.actions.is_empty() && self.request().is_none()).then_some(card)
     }
 
     /// The action under the cursor: the one the person went to, else what is
@@ -167,11 +189,7 @@ impl App {
 
     /// Whether the keys of the actions can be used now, and on which mission.
     fn on_actions(&self) -> Result<&MissionCard, String> {
-        if let Some(card) = self.sheet_keys() {
-            // `y` and `n` answer what waits, here as elsewhere.
-            if self.request().is_some() {
-                return Err("It waits for your answer first: o opens it.".to_owned());
-            }
+        if let Some(card) = self.sheet_keys().or_else(|| self.bare()) {
             return Ok(card);
         }
         Err("The actions are in the zoom on a mission: + opens it.".to_owned())
@@ -186,13 +204,10 @@ impl App {
             _ => self.on_actions()?,
         };
         let version = card.version.as_ref();
-        let closed = version.filter(|v| v.frozen).map(|v| {
-            format!(
-                "The release of {} started: its list is closed. volee fix opens the next version.",
-                v.version.number
-            )
-        });
+        let closed = closed_list(card);
         match what {
+            // Its window is the only way to start again a release no agent got.
+            Do::Number if missed_release(card).is_some() => Ok(()),
             // Of a number, the daemon says whether its repository has versions.
             Do::NewAction | Do::Number => closed.map_or(Ok(()), Err),
             Do::StartAction => {
@@ -222,25 +237,9 @@ impl App {
                     (None, _) => Err(format!("{} has no result yet.", action.id)),
                 }
             }
-            Do::Release => {
-                let version = version.ok_or("This mission prepares no version.")?;
-                if version.released() {
-                    return Err(format!("{} is out already.", version.version.number));
-                }
-                if release_of(card).is_none() {
-                    return Err("This version has no release to start.".to_owned());
-                }
-                match closed.filter(|_| missed_release(card).is_none()) {
-                    Some(why) => Err(why),
-                    // Tests nobody saw run are said before the person confirms.
-                    None if !version.waits_for.is_empty() => Err(format!(
-                        "Not released, not ready: {}.",
-                        version.waits_for.join(", ")
-                    )),
-                    None => Ok(()),
-                }
-            }
+            Do::Release => self.why_no_release(card).map_or(Ok(()), Err),
             Do::CloseReleased => {
+                self.answer_first()?;
                 if version.is_some_and(VersionCard::released) {
                     return Ok(());
                 }
@@ -250,20 +249,48 @@ impl App {
         }
     }
 
+    /// What nothing undoes comes after what its agent asks: a `y` meant for that
+    /// request closes no mission.
+    fn answer_first(&self) -> Result<(), String> {
+        if self.request().is_some() {
+            return Err("It waits for your answer first: M opens it.".to_owned());
+        }
+        Ok(())
+    }
+
+    /// Why the version of `card` cannot leave now, whatever window is open.
+    pub(super) fn why_no_release(&self, card: &MissionCard) -> Option<String> {
+        if let Err(why) = self.answer_first() {
+            return Some(why);
+        }
+        let Some(version) = &card.version else {
+            return Some("This mission prepares no version.".to_owned());
+        };
+        if version.released() {
+            return Some(format!("{} is out already.", version.version.number));
+        }
+        if release_of(card).is_none() {
+            return Some("This version has no release to start.".to_owned());
+        }
+        let closed = closed_list(card).filter(|_| missed_release(card).is_none());
+        // Tests nobody saw run are said before the person confirms.
+        let waits = || {
+            let waits = version.waits_for.join(", ");
+            (!waits.is_empty()).then(|| format!("Not released, not ready: {waits}."))
+        };
+        closed.or_else(waits)
+    }
+
     /// A letter of the zoom on a mission; `None` when it is not one there.
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn sheet_key(&mut self, c: char) -> Option<Option<Effect>> {
         let card = self.on_actions().ok()?;
         let name = card.name.clone();
-        let (versioned, out) = card
-            .version
-            .as_ref()
-            .map_or((false, false), |v| (true, v.released()));
+        let out = card.version.as_ref().is_some_and(VersionCard::released);
         let what = match c {
-            'n' => Do::NewAction,
-            's' => Do::StartAction,
-            'v' => Do::Number,
-            '1' if versioned => Do::Release,
+            'a' => Do::NewAction,
+            's' if !card.actions.is_empty() => Do::StartAction,
+            'V' => Do::Number,
             'y' if out => Do::CloseReleased,
             _ => return None,
         };
@@ -278,10 +305,6 @@ impl App {
             }
             Do::Number => {
                 self.ask_number(&name);
-                None
-            }
-            Do::Release => {
-                self.confirm_release(&name);
                 None
             }
             Do::CloseReleased => self.close_named(&name, false),
@@ -523,6 +546,7 @@ impl App {
             );
             rows.push(line(fit(text.trim(), under), style));
         };
+        let waits_for = self.waits_for(action);
         // Somebody else than the person chose what an agent proposed.
         if let Some(by) = &action.started_by
             && action.origin == Origin::Proposed
@@ -530,7 +554,8 @@ impl App {
             let by = by.spoken();
             // Another one is in progress: said only while it is what it waits for.
             let busy = listed(card).any(|a| a.state == Step::Doing);
-            let waits = if action.state == Step::Next && action.missed.is_none() && busy {
+            let next = action.state == Step::Next && action.missed.is_none();
+            let waits = if next && busy && waits_for.is_none() {
                 ", once its agent is free"
             } else {
                 ""
@@ -540,7 +565,7 @@ impl App {
                 fg(theme::PEACH),
             );
         }
-        let held = self.holds(card).filter(|_| is_chosen(action));
+        let held = self.holds(card, action).filter(|_| is_chosen(action));
         match action.state {
             Step::Done => {
                 // Its beginning, on two lines at most: `o` has the rest.
@@ -557,7 +582,11 @@ impl App {
                 for (at, (text, style)) in words.into_iter().enumerate() {
                     // A row of its own: the mark of a wrapped line would be written out.
                     let text = text.trim_end_matches(crate::select::map::SPACE);
-                    if at == end && more {
+                    if at == 0 && end == 0 && more && text.width() + sign.width() > under {
+                        // A line that is whole stays whole: the second one is free.
+                        say(text, style);
+                        say(sign.trim_start(), style);
+                    } else if at == end && more {
                         let text = fit(text, under.saturating_sub(sign.width()));
                         say(&format!("{}{sign}", text.trim_end()), style);
                     } else {
@@ -585,6 +614,10 @@ impl App {
                 say("on its way to its agent", fg(theme::DIM));
             }
             Step::Next if held.is_some() => say(held.unwrap_or_default(), fg(theme::YELLOW)),
+            Step::Next if waits_for.is_some() => {
+                let name = waits_for.as_deref().unwrap_or_default();
+                say(&format!("waits for {name}"), fg(theme::DIM));
+            }
             Step::Next if here && action.started_by.is_none() => {
                 say(&self.doer_of(card, action, None).words(), fg(theme::DIM));
             }
@@ -594,9 +627,14 @@ impl App {
         rows
     }
 
-    /// Why the agent of a mission gets nothing more yet, and how that ends.
-    fn holds(&self, card: &MissionCard) -> Option<&'static str> {
-        Some(match unanswered(&self.snapshot, self.hand_of(card)?)? {
+    /// Why the agent an action goes to gets nothing more yet, and how that ends.
+    fn holds(&self, card: &MissionCard, action: &Action) -> Option<&'static str> {
+        let named = action.waits_for().and_then(|launch| {
+            let mut agents = self.snapshot.agents.iter();
+            agents.find(|a| a.launch.as_deref() == Some(launch))
+        });
+        let agent = named.or_else(|| self.hand_of(card))?;
+        Some(match unanswered(&self.snapshot, agent)? {
             Unanswered::Asked(_) => "held until its agent has an answer: o opens it",
             Unanswered::InWords(wait) if wait.declared => {
                 "held: its agent waits for you · w write · x it does not"
@@ -670,7 +708,12 @@ impl App {
             wrapped(&mut lines, &said, room, fg(theme::YELLOW));
             let lines = lines.into_iter().map(|(text, style)| row(text, style));
             let mut rows: Vec<Row> = lines.collect();
-            choice(&mut rows, "1", "Start it again", "");
+            choice(
+                &mut rows,
+                "V",
+                "Release it again...",
+                "then ↓: it asks you first",
+            );
             return rows;
         }
         if version.frozen {
@@ -698,8 +741,8 @@ impl App {
                 rows.push(row(ready, bold(theme::GREEN)));
             }
             let then = "freezes this list; it asks you before it pushes";
-            choice(&mut rows, "1", &format!("Release {number}"), then);
-            choice(&mut rows, "n", "One more fix first...", "");
+            choice(&mut rows, "V", &format!("Release {number}..."), then);
+            choice(&mut rows, "a", "One more fix first...", "");
             choice(&mut rows, "esc", "Wait", "the next fix joins this version");
             return rows;
         }
@@ -718,7 +761,7 @@ impl App {
     /// few lines, the room is for the actions, which say who does them. With no
     /// action left to start, whoever coordinates says what comes next.
     fn where_it_is(&self, on: &UiAgent, card: &MissionCard, width: u16, above: usize) -> Vec<Row> {
-        let out = self.zoom.lines() >= crate::layout::SHORT
+        let out = self.zoom.area.height >= crate::layout::SHORT
             && crate::layout::overflows(self, on, i32::from(width) - 2, above);
         let mut said = Vec::from_iter(sentences::crew(self, on, out));
         let to_start = card.actions.iter().any(|action| action.state == Step::Next);
@@ -838,18 +881,50 @@ impl App {
         ))
     }
 
+    /// The line over a mission nothing was asked of, and what is left under it.
+    pub(crate) fn draw_no_action(&mut self, buffer: &mut Buffer, inside: Rect) -> Rect {
+        self.zoom.sheet.rows = 0;
+        if inside.height < 3 || self.bare().is_none() || self.can(Do::NewAction).is_err() {
+            return inside;
+        }
+        let (x, room) = (inside.x + 2, inside.width.saturating_sub(4));
+        let next = put(
+            buffer,
+            x,
+            inside.y,
+            room,
+            "No action yet · ",
+            fg(theme::DIM),
+        );
+        let left = (x + room).saturating_sub(next);
+        put(
+            buffer,
+            next,
+            inside.y,
+            left,
+            "a asks for one",
+            fg(theme::LAVENDER),
+        );
+        self.zoom.sheet.rows = 1;
+        Rect {
+            y: inside.y + 1,
+            height: inside.height - 1,
+            ..inside
+        }
+    }
+
     /// The keys of the actions, each only when it does something now.
     fn sheet_line(&self, width: u16) -> String {
         let versioned = self.sheet().is_some_and(|card| card.version.is_some());
         let number = if versioned {
-            "v change the number"
+            "V change the number"
         } else {
-            "v prepare a version"
+            "V prepare a version"
         };
         let mut keys = [
             ("↵ view the agent", Do::View),
             ("o whole result", Do::ReadResult),
-            ("n new action", Do::NewAction),
+            ("a add an action", Do::NewAction),
             ("s start", Do::StartAction),
             (number, Do::Number),
             ("w write to it", Do::Write),
@@ -858,15 +933,16 @@ impl App {
             // Rare: the first to go when there is no room.
             keys.swap(4, 5);
         }
-        // Said just above, once the version can be released.
+        // Said just above, once the version can be released, or released again.
         let ready = |card: &MissionCard| {
             let version = card.version.as_ref();
             version.is_some_and(|v| v.can_release() && !v.released())
+                || missed_release(card).is_some()
         };
         let said = self.sheet().is_some_and(ready);
         let keys: Vec<(&str, Do)> = keys
             .into_iter()
-            .filter(|(_, what)| !said || *what != Do::NewAction)
+            .filter(|(_, what)| !said || !matches!(what, Do::NewAction | Do::Number))
             .collect();
         let line = self.key_line(&keys, "   ", width.saturating_sub(11));
         [line.as_str(), "esc back"]

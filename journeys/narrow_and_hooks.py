@@ -1,10 +1,10 @@
 """Narrow terminal and silent hooks: the rail is a panel under 100 columns, and a session whose
 hooks go to a port no daemon listens on is told why.
 
-volee runs in 90 columns. The rail is not on screen: `tab` opens it as a panel and `tab`
-closes it (`esc` opens it too). A real haiku session whose project settings send their hooks
+volee runs in 90 columns. The rail is not on screen: `tab` opens it as a panel, `tab` and
+`esc` close it. A real haiku session whose project settings send their hooks
 to a port nobody listens on asks for a permission in its own terminal: volee cannot hold it,
-and says why, with the port the hooks use, the port of the daemon and the command to run
+and says why on its card (`o`), with the port the hooks use, the port of the daemon and the command to run
 (`volee agents setup`). Proved by the process table, the transcript and the
 settings file, never by what the agent says.
 
@@ -12,7 +12,9 @@ settings file, never by what the agent says.
 """
 import json
 import os
+import re
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -40,7 +42,7 @@ def run(j):
             and ":{}/".format(j.port) not in J.read_text(j.sandbox.hooks_file))
 
     ui = j.interface(cols=90, rows=30)
-    j.require("volee is up", ui.sees("no agent", "? help"))
+    j.require("volee is up", C.up(ui) and C.joined(ui) and ui.sees("no agent yet"))
     ui.show("90 columns, nobody yet")
     j.check("under 100 columns the rail is not drawn: no RAIL frame", ui.lacks("RAIL", timeout=2))
 
@@ -54,31 +56,34 @@ def run(j):
             and not os.path.exists(os.path.join(j.sandbox.trials, name)))
     j.check("the daemon stored no hook event for it", j.events(agent.session_id) == [])
 
-    # The rail panel: `esc` and `tab` open it, and the status line names `esc` to close it.
-    j.require("the agent is on the list", ui.sees(agent.name))
-    ui.keys("Escape")
-    j.check("esc opens the rail as a panel", ui.sees("RAIL", timeout=5))
-    j.check("the status line names the key that closes it", ui.sees("esc close"))
-    ui.keys("Escape")
-    j.check("the key it names, esc, closes the panel", ui.lacks("RAIL", timeout=5))
+    # The rail panel: `tab` opens it, and the status line names `esc` to close it.
+    j.require("the agent is on the list", C.find(ui, agent.name), ui.screen())
+    ui.keys("Escape", "Escape")
+    j.check("esc opens nothing", ui.lacks("RAIL", timeout=2))
     ui.keys("Tab")
     j.check("tab opens the rail panel (under 100 columns)", ui.sees("RAIL", timeout=5))
     j.check("the status line names esc to close it, tab opened it", ui.sees("esc close"))
     ui.show("the rail panel opened by tab")
+    ui.keys("Escape")
+    j.check("the key it names, esc, closes the panel", ui.lacks("RAIL", timeout=5))
+    ui.keys("Tab")
+    j.check("tab opens it again", ui.sees("RAIL", timeout=5))
     ui.keys("Tab")
     j.check("tab closes it", ui.lacks("RAIL", timeout=5))
     ui.keys("Tab")
-    j.check("and opens it again", ui.sees("RAIL", timeout=5))
+    j.check("and opens it once more", ui.sees("RAIL", timeout=5))
     ui.keys("Enter")
     j.check("↵ closes it with the agent chosen", ui.lacks("RAIL", timeout=5))
     j.check("and does not open the live view", N.mode(ui) is None)
 
-    # The lead.
-    j.check("the panel says the session waits in its terminal",
+    # The lead. Under 100 columns there is no panel: its card says it.
+    ui.keys("o")
+    j.check("its card says the session waits in its terminal",
             ui.sees("Waits for", "in its terminal", timeout=60))
     j.check("it says its hooks do not reach volee, with both ports",
-            ui.sees("hooks do not reach volee", "port {}".format(dead),
-                    "listens on {}".format(j.port), timeout=30))
+            j.wait(lambda: "hooks do not reach volee: they post to port {}, the daemon listens on {}."
+                   .format(dead, j.port) in " ".join(re.sub("[║┃]", " ", ui.screen()).split()), 30),
+            ui.screen())
     shown = ui.screen()
     j.check("and the command to run",
             "volee agents setup" in shown)
@@ -89,8 +94,7 @@ def run(j):
     j.check("the token in the settings file is not shown",
             "Bearer" not in ui.screen() and "token" not in ui.screen().lower().replace(
                 "token-", ""))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

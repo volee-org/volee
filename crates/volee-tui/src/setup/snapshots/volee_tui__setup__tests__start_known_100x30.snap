@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
   ┏━ setup · projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
   ┃    NAME        PATH                              FROM          SESSIONS                      ┃
@@ -28,7 +27,8 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃  space list a seen project   x forget   g connect the AIs   s choose an AI                   ┃
   ┃  c check again                          esc close                                            ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   api                                                    space list   x forget   esc close
+ SETUP   api                                                     space list   x forget   esc close

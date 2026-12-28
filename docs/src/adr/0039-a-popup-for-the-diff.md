@@ -31,8 +31,13 @@ had found the `diff` setting.
   the last lines it wrote.
 - **With lazygit installed, `d` asks which one**, every time. The choice opened
   last comes first, kept in `tui.json`, so `d` then `↵` is enough. Each line
-  says what it shows: volee, the whole change against the base; lazygit, what
-  is not committed and the commits one by one.
+  says what it shows: volee, the whole change against the base; lazygit, only
+  what is not committed.
+- **lazygit with nothing to show is not opened.** Finished work is committed, and
+  its screen would say nothing of it: volee opens its own diff instead, and says
+  why for as long as it is open. The same holds with `diff = "lazygit"`; a
+  command line of the person's runs as it is written. When git does not answer
+  within half a second, lazygit opens.
 - **lazygit is not opened on the comparison with the base**, because it cannot
   be. It has a mode for it (`W`), but none of its arguments, variables or
   settings starts it there (read in its sources and tried with 0.66). volee
@@ -52,5 +57,14 @@ window.
   everywhere.
 - What a tool shows goes through volee's emulator: images and mouse clicks do
   not, the wheel does.
-- A tool asked for its colors is told that the terminal is dark, as in every
-  terminal of volee's own.
+- A program that asks for the colors of its terminal is told the text and the
+  ground it is really drawn with, in every terminal of volee's own: those the
+  terminal gave volee at the start, or colors close to them when it gave none.
+- volee's own diff has the colors of the theme, with delta (added and removed
+  lines, the words that changed, file names, frames, `--dark` or `--light`) and
+  with git alone. When the theme paints its ground, it paints it there too.
+- **Colors the person chose stay theirs.** volee asks git for the names of the
+  `delta.*` and `color.diff.*` settings of the repository, and looks at
+  `DELTA_FEATURES`: when one of them chooses a color, volee adds none, because
+  half of each may not be readable. A setting that is not about colors
+  (`delta.side-by-side`) changes nothing to this. volee writes no setting.

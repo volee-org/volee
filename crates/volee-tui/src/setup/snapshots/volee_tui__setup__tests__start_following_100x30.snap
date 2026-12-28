@@ -2,9 +2,8 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
   ┏━ your AI is working ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
   ┃  ✓ started in a new Rex tab, "volee setup"                                                   ┃
@@ -29,6 +28,7 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃  ↵ show the result now   esc close, the session goes on                                      ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   your AI is working                                                  ↵ result   esc close
+ SETUP   your AI is working                                                   ↵ result   esc close

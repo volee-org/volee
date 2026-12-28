@@ -32,6 +32,10 @@ pub struct LaunchRecord {
     /// session: written at once, before Claude Code lists it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub short_id: Option<String>,
+    /// What an agent that launched it, or a program volee cannot tell, said of its
+    /// session: a role waits for a proof (ADR 0059). Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<SaidSession>,
     /// The mission it leads or works for.
     pub mission: Option<String>,
     /// What its mission is for.
@@ -125,6 +129,17 @@ pub struct LaunchRecord {
     pub plumage: Option<Plumage>,
 }
 
+/// A session somebody named, which nothing proved to be the one of a launch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaidSession {
+    /// Its whole id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    /// The start of it, as in [`LaunchRecord::short_id`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_id: Option<String>,
+}
+
 /// How long the short id of a session is. A shorter one would name several.
 const SHORT: usize = 8;
 
@@ -140,9 +155,31 @@ impl LaunchRecord {
         }
     }
 
+    /// The same launch with the session its client said, proven or not: to know what
+    /// was said already, never to give anything to that session. What the person said of
+    /// it, the start of an id included, goes before the word of anybody else.
+    #[must_use]
+    pub fn as_said(&self) -> Self {
+        let mut launch = self.clone();
+        if let Some(said) = launch.said.take()
+            && self.is_unproven()
+        {
+            (launch.session_id, launch.short_id) = (said.session_id, said.short_id);
+        }
+        launch
+    }
+
+    /// Whether it has only the id volee chose for the session of a tab, and somebody who
+    /// is not the person says that another session came. Both are kept: the word of the
+    /// person stays until something proves the other.
+    pub fn another_was_said(&self) -> bool {
+        self.said.is_some() && self.session_id.as_ref() == Some(&self.id)
+    }
+
     /// Whether nothing says yet which session it started.
     pub fn is_unproven(&self) -> bool {
-        self.session_id.is_none() && !self.short_id.as_deref().is_some_and(is_short)
+        self.another_was_said()
+            || self.session_id.is_none() && !self.short_id.as_deref().is_some_and(is_short)
     }
 }
 
@@ -230,6 +267,28 @@ impl Method for LaunchStarts {
     const NAME: &'static str = "launch.starts";
     type Params = CloseParams;
     type Output = Empty;
+}
+
+/// Said by a hook of the agent a launch started, from under its program: what proves
+/// which session came (ADR 0059). It never fails: a hook has nobody to tell.
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchCame;
+
+impl Method for LaunchCame {
+    const NAME: &'static str = "launch.came";
+    type Params = CameParams;
+    type Output = Empty;
+}
+
+/// Parameters of [`LaunchCame`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CameParams {
+    /// The id of the launch.
+    pub id: String,
+    /// The process above the hook, as it says itself: what lets the daemon tell a
+    /// program it read already. It proves nothing.
+    #[serde(default)]
+    pub parent: Option<u32>,
 }
 
 /// Parameters of [`RecordsClose`] and of [`LaunchStarts`].

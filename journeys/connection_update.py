@@ -17,6 +17,7 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 
 QUESTION = "Update the Claude Code connection?"
@@ -73,8 +74,7 @@ def run(j):
     ui.keys("Escape")
     j.check("esc closes it", ui.lacks(QUESTION))
     j.check("and the account file is as it was", digest(account) == old)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
     # Start 2, at 100x30: esc asked "later", so it comes back; n is remembered.
     ui = j.interface(cols=100, rows=30)
@@ -84,13 +84,11 @@ def run(j):
     ui.keys("n")
     j.check("n closes it", ui.lacks(QUESTION))
     j.check("and the account file is as it was", digest(account) == old)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
     ui = j.interface(cols=100, rows=30)
     j.require("volee starts", ui.sees("VOLEE", timeout=30))
     j.check("after n it does not ask again", ui.lacks(QUESTION, timeout=6))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
     j.check("`volee agents status` still says it is outdated", "outdated" in status(), status())
     j.check("and the account file is still as it was", digest(account) == old)
 
@@ -107,13 +105,11 @@ def run(j):
     j.check("the entry that held a question is gone", "decide AskUserQuestion" not in after)
     j.check("what is not volee's is still there", "not-volee-keep" in after)
     j.check("`volee agents status` says current", "current" in status(), status())
-    ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
     ui = j.interface(cols=100, rows=30)
     j.require("volee starts", ui.sees("VOLEE", timeout=30))
     j.check("a current connection is never asked about", ui.lacks(QUESTION, timeout=6))
-    ui.keys("q")
+    C.quits(ui)
 
 
 if __name__ == "__main__":

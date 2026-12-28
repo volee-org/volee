@@ -15,6 +15,7 @@ Proved by `volee mission show --json`, `volee ls`, git and the disk, never by an
 import json
 import os
 
+import common as C
 import journey as J
 from common import REST, card, listed, state, steps
 
@@ -51,9 +52,8 @@ def run(j):
     was = card(j, first)
 
     # ---- in the interface -------------------------------------------------------------------
-    one.keys("/")
-    one.type(first)
-    one.keys("Enter")
+    j.require("its agent is found", C.find(one, first), one.screen())
+    C.to_tree(one)
     one.keys("Space", "a", "n")
     j.require("space a n asks for the name", one.sees("another name for", first), one.screen())
     one.show("the window")
@@ -110,9 +110,9 @@ def run(j):
     done = j.volee("launch", "worker", sandbox, second, "Nothing.", "--model", "haiku")
     j.check("and is not free for a new mission", done.returncode != 0
             and "mission/" + second not in git("branch").stdout, done.stdout + done.stderr)
-    one.keys("4")
+    one.keys("J")
     j.check("the Journal has both changes", one.sees("renamed from", timeout=10), one.screen())
-    one.keys("1")
+    one.keys("Escape")
 
     # ---- the end ---------------------------------------------------------------------------------
     j.require("the person merges its branch", git("merge", "-q", "--no-edit",

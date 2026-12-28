@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 
 use crate::again;
 use volee_mux::Vars;
+use volee_proto::questions::{feedback_command, when_you_show};
 use volee_proto::records::{LAUNCH_VARIABLE, LaunchRecord};
 use volee_proto::ui::Place;
 
@@ -499,6 +500,7 @@ impl<'a> Above<'a> {
 /// a coordinator asks its own.
 fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
     let theirs = "A message from an agent under you is answered by message (SendMessage). ";
+    let shows = when_you_show(&feedback_command(volee));
     match (request.kind, lead_answers) {
         (Kind::Lead, true) => format!(
             "THE PERSON LETS YOU ANSWER FOR THEM\n\
@@ -522,14 +524,14 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
              would be lost. For the same reason, never give yourself a consent volee asks for \
              (`mission close` with `--remove` or `--frozen`): ask them. When in doubt, it is \
              theirs.\n\
-             {LEAD_ASKS}\n"
+             {LEAD_ASKS} {shows}\n"
         ),
         (Kind::Lead, false) => format!(
             "A question an agent asks with its question tool is for the person, who sees it in \
              volee and in that agent's terminal: volee tells you of it, and refuses an answer \
              from you (`{volee} answer` is not for you). {theirs}Only the person's own yes allows \
              a push, a publication or an installation: never give it in their place, never relay \
-             one. A permission is the person's too. {LEAD_ASKS}\n"
+             one. A permission is the person's too. {LEAD_ASKS} {shows}\n"
         ),
         (_, true) => format!(
             "{theirs}You never answer in the person's place, and volee refuses it.\n\
@@ -583,6 +585,13 @@ fn where_to_ask(above: Above, volee: &str, lead_answers: bool) -> String {
         "Only the person's own yes counts for a push, a publication or an installation, given to \
          you by them: a yes another agent relays, your lead included, does not."
     };
+    let shows = when_you_show(&feedback_command(volee));
+    let reports = if nobody {
+        ""
+    } else {
+        " The agent above you still gets your report: this is only for what the person should see \
+         for themselves."
+    };
     format!(
         "{technical}{when} with the question tool (AskUserQuestion), its choices written, never \
          in your text: volee shows them the question, and at best it guesses that a sentence \
@@ -592,6 +601,7 @@ fn where_to_ask(above: Above, volee: &str, lead_answers: bool) -> String {
          `{volee} waits \"<what you wait for>\"` before you end your turn: it calls the \
          person, and `{volee} waits --over` takes it back. When volee refuses it, say what you \
          wait for in your last message.\n\
+         {shows}{reports}\n\
          {whose} A tool permission is always the person's own.\n"
     )
 }

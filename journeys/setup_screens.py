@@ -21,6 +21,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -237,12 +238,12 @@ def run(j):
     j.check("config.lua is still without a project", "path =" not in (J.read_text(j.config_file) or ""))
     j.check("the person's own account settings still did not change", J.account_left_alone(real))
 
+    time.sleep(1)  # The screen came by itself: a key of the first half second is not taken.
     ui.keys("Enter")
     j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
-    ui.keys("q")
-    j.require("q quits", ui.sees("volee-ended 0"))
+    j.require("q quits", C.quits(ui))
     again = j.interface(cwd=j.workdir, cols=200, rows=40)
-    j.require("volee opens again", again.sees("no agent yet", "daemon ok", timeout=30))
+    j.require("volee opens again", C.joined(again) and again.sees("no agent yet"))
     j.check("with a config.lua the setup does not open by itself",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 

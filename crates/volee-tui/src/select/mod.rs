@@ -12,7 +12,7 @@
 mod address;
 pub(crate) mod desk;
 pub(crate) mod map;
-mod text;
+pub(crate) mod text;
 
 #[cfg(test)]
 mod tests;
@@ -463,7 +463,7 @@ impl Select {
 
 /// Opens the address found, if it is a safe one.
 fn opened(found: Result<String, address::Why>) -> Act {
-    match found.and_then(|address| text::checked(&address).map_err(Cow::Borrowed)) {
+    match found.and_then(|address| text::checked(&address).map_err(Cow::Owned)) {
         Ok(address) => Act::Open(address),
         Err(why) => Act::Say(why),
     }

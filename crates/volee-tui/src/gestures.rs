@@ -12,8 +12,6 @@ use ratatui::crossterm::event::KeyCode;
 pub(crate) enum Key {
     Enter,
     Char(char),
-    /// Two keys that answer: `y` allows, `n` denies. Matches neither here.
-    Answer,
 }
 
 impl Key {
@@ -21,7 +19,6 @@ impl Key {
     pub(crate) fn label(self) -> String {
         match self {
             Self::Enter => "↵".to_owned(),
-            Self::Answer => "y n".to_owned(),
             Self::Char(' ') => "␣".to_owned(),
             Self::Char(c) => c.to_string(),
         }
@@ -31,7 +28,6 @@ impl Key {
     pub(crate) fn is(self, code: KeyCode) -> bool {
         match self {
             Self::Enter => code == KeyCode::Enter,
-            Self::Answer => matches!(code, KeyCode::Char('y' | 'n')),
             Self::Char(c) => code == KeyCode::Char(c),
         }
     }
@@ -39,6 +35,8 @@ impl Key {
 
 /// Opens the selected agent.
 pub(crate) const OPEN: Key = Key::Enter;
+/// Opens Messages, where what an agent asks is read and answered.
+const MESSAGES: Key = Key::Char('M');
 /// Links the selected session: puts it under a lead or a mission.
 pub(crate) const LINK: Key = Key::Char('L');
 /// Opens the settings of volee.
@@ -62,8 +60,8 @@ pub(crate) const GESTURES: [Gesture; 4] = [
         what: "opens an agent, to read it; there, i writes to it",
     },
     Gesture {
-        key: Some(Key::Answer),
-        what: "answers what waits for you, shown at the top",
+        key: Some(MESSAGES),
+        what: "answers who waits for you, named at the top",
     },
     Gesture {
         key: Some(LINK),
@@ -98,7 +96,7 @@ mod tests {
             lines(),
             [
                 "↵    opens an agent, to read it; there, i writes to it",
-                "y n  answers what waits for you, shown at the top",
+                "M    answers who waits for you, named at the top",
                 "L    links a session you started yourself to a lead or a mission",
                 "␣    opens the menu: new agent, theme, setup, all keys",
             ]

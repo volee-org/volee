@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│▸ ║  Needs your confirmation: checkout is listed as working, but it ended its turn and every   ║  ┃
+ VOLEE   ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃                                                                      ┃
+│   ◆ lead-shop          ○ │┃   ◆ lead-shop                       lead        ○ idle          38%  ┃
+│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
+│ ▾ MISSIONS ───────────── │┃ ▸ ╰─ ◆ checkout                     mission     ● working       38%  ┃
+│  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
+│▸ ║                                                                                            ║  ┃
+│  ║  Needs your confirmation: checkout is listed as working, but it ended its turn and every   ║  ┃
 │  ║  worker has finished: it seems frozen. It is closed past only with `--frozen`, or Enter    ║  ┃
-│  ║  in the window.                                                                            ║  ┃
-│ ▾║  Not touched: checkout: not here                                                           ║  ┃
+│ ▾║  in the window.                                                                            ║  ┃
+│  ║  Not touched: checkout: not here                                                           ║  ┃
 │  ║  Not touched: api-orders: not here                                                         ║  ┃
 │  ║  Not touched: docs-api: not here                                                           ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  The mission is marked closed, with today's date and this line:                            ║  ┃
-│  ║  │ Sell more than one thing per cart▏                                                      ║  ┃
-│  ║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  ↵ close   ^u clear   esc cancel                                                           ║  ┃
-│  ║                                                                                            ║  ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 1 hidden · . show ━┛
-  CONFIRM   checkout                                                          ↵ close   esc cancel
+╰─ ║                                                                                            ║  ┃
+╭─ ║  The mission is marked closed, with today's date and this line:                            ║  ┃
+│ ●║  │ Sell more than one thing per cart▏                                                      ║  ┃
+│ r║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
+│ b║                                                                                            ║  ┃
+│ m║  ↵ close   ^u clear   esc cancel                                                           ║  ┃
+│ r║                                                                                            ║  ┃
+│ m╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 1 hidden · . show ━┛
+ CONFIRM   ↵ close   esc cancel

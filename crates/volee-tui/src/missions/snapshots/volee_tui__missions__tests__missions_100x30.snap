@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ 1 to read     missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · missions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
-│   ◆ checkout-slow    ● │ ┃   ◆ checkout-slow  2 next            mission     ● working       38%  ┃
-│   ◆ volee 0.25.1     ● │ ┃   ╰─ ◇ Explore: product reads                               ● 1 min   ┃
-│▸  ◆ login-times      ○ │ ┃   ◆ volee 0.25.1  1 next             mission     ● working       38%  ┃
-│   ◆ search-cart      ● │ ┃ ▸ ◆ login-times  1 done · 3 next     mission     ✓ to read       38%  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · login-times · result to read ─────────────────────────────────────────────── 6 min ─╮
-│ ✓ How long does a login last?                                                                    │
-│ Thirty days, renewed at each visit.                                                              │
-│ The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the pa… │
-│ … (o opens the whole of it)                                                                      │
-│ repo shop-web · one agent                                                                        │
-│ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   login-times                         ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 1 to read
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 6  waits for you 0  at work 3  to read 1  / ━━━━━┓
+│ ▾ MISSIONS ───────────── │┃                                                                      ┃
+│   ◆ checkout-slow      ● │┃   ◆ checkout-slow  2 next           mission     ● working       38%  ┃
+│   ◆ volee 0.25.1       ● │┃   ╰─ ◇ Explore: product reads                              ● 1 min   ┃
+│▸  ◆ login-times 3 next ○ │┃   ◆ volee 0.25.1  1 next            mission     ● working       38%  ┃
+│   ◆ search-cart        ● │┃ ▸ ◆ login-times  1 done · 3 next    mission     ✓ to read       38%  ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ login-times ────────────╮┃                                                                      ┃
+│ ✓ result to read · 6 min │┃                                                                      ┃
+│ ✓ How long does a login  │┃                                                                      ┃
+│ last?                    │┃                                                                      ┃
+│ Thirty days, renewed at  │┃                                                                      ┃
+│ each visit.              │┃                                                                      ┃
+│ The cookie is set in     │┃                                                                      ┃
+│ `session.ts` with        │┃                                                                      ┃
+│ `maxAge` of thirty days. │┃                                                                      ┃
+│ Nothing shortens it when │┃                                                                      ┃
+│ the password changes: a  │┃                                                                      ┃
+│ stolen cookie lives      │┃                                                                      ┃
+│ … M shows the whole of … │┃                                                                      ┃
+╰ M read  ↵ open  o result ╯┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

@@ -84,8 +84,9 @@ pub(crate) fn last_said(agent: &UiAgent) -> Option<String> {
     let said = agent.last_said.as_deref()?;
     // Its wait is said in the same words, with whom it waits for.
     let bare = |text: &str| text.trim_end_matches(['.', '…', ' ']).to_owned();
-    let wait = agent.waits_for_person.as_ref();
-    let again = wait.is_some_and(|wait| bare(&wait.why) == bare(said));
+    let wait = agent.waits_for_person.as_ref().map(|wait| &wait.why);
+    let wait = wait.or(agent.asks_above.as_ref().map(|asked| &asked.why));
+    let again = wait.is_some_and(|why| bare(why) == bare(said));
     (!again).then(|| format!("Last said: {said}"))
 }
 
@@ -116,6 +117,14 @@ fn stuck(app: &App, agent: &UiAgent) -> Option<Stuck> {
 /// What it waits for and from whom, after its name: `waits for you: Which
 /// port?`.
 fn waiting(app: &App, agent: &UiAgent) -> Option<String> {
+    if app.own_status(agent) == Status::AsksAbove {
+        let asked = agent.asks_above.as_ref()?;
+        return Some(ended(format!(
+            "asked {}: {}",
+            app.above_it(agent),
+            asked.why
+        )));
+    }
     let stuck = stuck(app, agent)?;
     let status = app.own_status(agent);
     if let Some(card) = app.decision(&agent.session_id) {

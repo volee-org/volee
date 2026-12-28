@@ -20,6 +20,7 @@ import signal
 import sqlite3
 import subprocess
 
+import common as C
 import journey as J
 import ours
 from common import card, listed, state
@@ -62,7 +63,7 @@ def run(j):
     j.config("agents = { poll_interval = 2 },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the interface is up", ui.sees("1 Tree"))
+    j.require("the interface is up", C.up(ui))
     j.check("nothing is to resume at first", "to resume" not in ui.screen())
     mission = j.prefix + "-tab"  # Opened by its first worker, whose name it has.
 
@@ -211,7 +212,8 @@ def run(j):
     ui.keys("x")
     j.check("x leaves it ended: volee does not propose it again",
             j.wait(lambda: not to_resume(j), 30, 1), to_resume(j))
-    ui.keys("Escape", "4")
+    ui.keys("Escape")
+    C.show(ui, "Journal")
     j.check("the Journal has the resumes", ui.sees("resume " + tab.name, timeout=30))
     ui.show("the Journal")
     cut(j, [back.session_id])
@@ -224,12 +226,11 @@ def run(j):
             or [{}])[0]
     j.check("an agent that hides who it is cannot resume one",
             "only the person" in str(call.get("result")) and not running(j, back.session_id), call)
-    ui.keys("q")
+    j.check("q quits", C.quits(ui))
     named = j.volee("resume", idle.name)
     j.check("the one with nothing left to do starts when it is named", named.returncode == 0
             and j.wait(lambda: len(running(j, idle.session_id)) == 1, 40, 1),
             (named.stdout, named.stderr[-300:]))
-    j.check("q quits", ui.sees("volee-ended 0"))
 
 
 if __name__ == "__main__":

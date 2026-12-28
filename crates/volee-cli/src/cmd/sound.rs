@@ -43,8 +43,9 @@ pub(crate) fn test(kind: Option<&str>) -> Result<()> {
     let home = home();
     let settings = Settings::load(&paths.config_file(), &home);
     let kind = match kind {
-        Some(word) => Kind::parse(word)
-            .with_context(|| format!("no kind \"{word}\": question, permission or finished"))?,
+        Some(word) => Kind::parse(word).with_context(|| {
+            format!("no kind \"{word}\": question, permission, opinion or finished")
+        })?,
         None => Kind::Question,
     };
     let sound = settings.kind(kind);
@@ -90,7 +91,7 @@ fn read(key: &str, value: &str) -> Result<serde_json::Value> {
     let spec = volee_config::settings::find(&format!("sound.{key}")).with_context(|| {
         format!(
             "no key \"{key}\": the keys are enabled, volume, name, and \
-             <question|permission|finished>.<enabled|name>"
+             <question|permission|opinion|finished>.<enabled|name>"
         )
     })?;
     spec.read(value).map_err(anyhow::Error::msg)
@@ -111,6 +112,7 @@ fn config_sets(config: &Sound, key: &str) -> bool {
             let one = match kind {
                 Kind::Question => &config.question,
                 Kind::Permission => &config.permission,
+                Kind::Opinion => &config.opinion,
                 Kind::Finished => &config.finished,
             };
             match field {

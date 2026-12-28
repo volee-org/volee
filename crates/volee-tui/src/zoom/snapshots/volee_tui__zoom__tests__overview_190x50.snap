@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
- ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃ 13 agents, too wide as cards here: + shows the cards                                                                ┃│ ◉ WAITING FOR YOU · 0              │
-│▸  ◆ lead-shop              ● │ ┃                                                   ▸◆ lead-shop  ●                                                   ┃│                                    │
-│                              │ ┃                                 ┌─────────────────────┬───┴────────────────────┐                                    ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃                       ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○                           ┃│ push-notices  finished      6 min  │
-│   ◆ mission-billing        ○ │ ┃                         ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1                               ┃│   +172 −18 ↑2                      │
-│   ◆ mission-mobile         ○ │ ┃                         ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2                        ┃│ results-page  finished      6 min  │
-│   ◆ mission-search         ○ │ ┃                         └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3                      ┃│   +172 −18 ↑2                      │
-│                              │ ┃                                                                                                                     ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃                                                                                                                     ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃                                                                                                                     ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
-╭─ lead · lead-shop ───────────╮ ┃                                                                                                                     ┃│                                    │
-│ repo     shop                │ ┃                                                                                                                     ┃│                                    │
-│ branch   main                │ ┃                                                                                                                     ┃│                                    │
-│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
-│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
-│ state    ● working 12 min    │ ┃                                                                                                                     ┃│                                    │
-│ role     lead                │ ┃                                                                                                                     ┃│                                    │
-│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
-  TREE   lead-shop                                                                                                                     ↵ view   o open   / filter   ␣ menu   ? help   q quit
+ VOLEE   ✓ 3 to read                                                                                                                                                  7 at work · 3 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃ 13 agents, too wide as cards here: + shows the cards                                                                                                     ┃
+│▸  ◆ lead-shop                ● │┃                                                                     ▸◆ lead-shop  ●                                                                      ┃
+│                                │┃                                                   ┌─────────────────────┬───┴────────────────────┐                                                       ┃
+│ ▾ MISSIONS ─────────────────── │┃                                         ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○                                              ┃
+│   ◆ mission-billing          ○ │┃                                           ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1                                                  ┃
+│   ◆ mission-mobile           ○ │┃                                           ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2                                           ┃
+│   ◆ mission-search           ○ │┃                                           └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3                                         ┃
+│                                │┃                                                                                                                                                          ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
+│   ○ nightly-deps             ○ │┃                                                                                                                                                          ┃
+│   ○ try-ratatui              ○ │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ lead-shop ────────────────────╮┃                                                                                                                                                          ┃
+│ ● working · 12 min             │┃                                                                                                                                                          ┃
+│ repo     shop                  │┃                                                                                                                                                          ┃
+│ branch   main                  │┃                                                                                                                                                          ┃
+│ role     lead                  │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  o detail ──────────────╯┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

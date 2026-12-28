@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
-│  ╔═ api-orders wants to run a command · terminal asks in 9 min ═══════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│  ║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
-│ ▾║                                                                                            ║  ┃
-│  ║  BASH                                                                                      ║  ┃
-│  ║  pytest tests/orders -q                                                                    ║  ┃
-│  ║  Run the order tests                                                                       ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  The terminal shows its own dialog too: the first answer wins.                             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  y allow once   n deny   r deny with a reason                                              ║  ┃
-│  ║  t answer in its terminal   ↵ view the agent   esc later                                   ║  ┃
-│  ║                                                                                            ║  ┃
-╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
-│       Run the order tests                                                                        │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
-│ repo shop-api · branch feat/orders · worker of checkout                                          │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  DECIDE   api-orders                                                           esc later   ? help
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════ esc close ═╗
+║  ▌ For you  1 to answer · 1 to read     Between agents                       tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
+║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a permission · 12 min                 ║
+║  ▌  AO   Bash: pytest…              │           its terminal asks too: the first answer wins     ║
+║                                     │                                                            ║
+║   TO READ · 1                       │ It wants to run this command:                              ║
+║     ^>   ✓ docs-api         26 min  │                                                            ║
+║     DA   +40 −0 · 2 files · 1…      │  $ pytest tests/orders -q                                  ║
+║                                     │                                                            ║
+║                                     │ Run the order tests                                        ║
+║                                     │                                                            ║
+║                                     │    1 Allow, this time only                                 ║
+║                                     │                                                            ║
+║                                     │    2 Deny                                                  ║
+║                                     │                                                            ║
+║                                     │    3 Answer it in its own terminal                         ║
+║                                     │      Its terminal asks it already. volee sends nothing,    ║
+║                                     │      and holds it no more.                                 ║
+║                                     │                                                            ║
+║                                     │    i deny it, and say why in your own words                ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │ This just came: read it first.                             ║
+╚═ ↑↓ 1-3 choose   i write   n next, it comes back   o its conversation   tab between agents ══════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

@@ -3,9 +3,9 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::process::{self, Row};
 
@@ -187,6 +187,72 @@ fn joined(rows: Option<Vec<Row>>, open: Result<Open, String>) -> Result<Vec<Prog
 
 /// How the machine is read: [`read_machine`], but in tests.
 pub type ReadMachine = fn() -> Result<Vec<Program>, String>;
+
+/// How [`agent_at`] is asked, but in tests.
+pub type ReadAgent = fn(u32) -> Result<Option<Program>, String>;
+
+/// The AIs that run, and the parent of every process.
+struct Agents {
+    parents: HashMap<u32, u32>,
+    /// With their command lines. Those of the other programs are not kept.
+    programs: HashMap<u32, Program>,
+}
+
+/// The last answer of something slow to read, and when that began.
+type Last<T> = Mutex<Option<(Instant, T)>>;
+
+/// Gives `take` what `read` says. One reading at a time, which serves all who came
+/// before it began, one that failed included: several agents that start together would
+/// starve each other's `ps`.
+fn at_one_reading<T, R>(last: &Last<T>, read: impl FnOnce() -> T, take: impl FnOnce(&T) -> R) -> R {
+    let came = Instant::now();
+    let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
+    let known = last.take().filter(|(since, _)| *since >= came);
+    let (_, answer) = last.insert(known.unwrap_or_else(|| (Instant::now(), read())));
+    take(answer)
+}
+
+/// The AI that runs the process `pid`: itself, or the nearest one above it, with its
+/// command line. `None` when there is none.
+///
+/// # Errors
+///
+/// Why the programs could not be read, which is not the same as no AI there.
+pub fn agent_at(pid: u32) -> Result<Option<Program>, String> {
+    static LAST: Last<Option<Agents>> = Mutex::new(None);
+    let read = || {
+        let rows = process::list(true).filter(|rows| !rows.is_empty())?;
+        Some(agents_of(rows, process::commands()?))
+    };
+    at_one_reading(&LAST, read, |agents| {
+        let agents = agents.as_ref().ok_or("ps did not say which programs run")?;
+        Ok(nearest_agent(agents, pid))
+    })
+}
+
+fn agents_of(rows: Vec<Row>, mut commands: HashMap<u32, String>) -> Agents {
+    let parents = rows.iter().map(|row| (row.pid, row.ppid)).collect();
+    let programs = rows.into_iter().filter_map(|row| {
+        let command = commands.remove(&row.pid).unwrap_or_default();
+        let is_agent = process::is_agent(&row.path, &command);
+        let program = Program {
+            command,
+            ..named(row).filter(|_| is_agent)?
+        };
+        Some((program.pid, program))
+    });
+    Agents {
+        parents,
+        programs: programs.collect(),
+    }
+}
+
+fn nearest_agent(agents: &Agents, pid: u32) -> Option<Program> {
+    let line = process::lineage(&agents.parents, &[pid]);
+    line.iter()
+        .find_map(|pid| agents.programs.get(pid))
+        .cloned()
+}
 
 /// Those of `before` that still run: same pid, same start time.
 #[must_use]

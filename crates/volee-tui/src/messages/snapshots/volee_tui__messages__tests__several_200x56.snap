@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/messages/tests.rs
+expression: "screen(&mut app, size)"
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                        ✓ 2 to read   1 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                            ╭─ lead · Opus 5.5 ────────────────────────╮                                                            ┃
+│   ◆ lead                     ◉ │┃                                                            │ ◉ 3 workers wait                         │                                                            ┃
+│                                │┃                                                            │ missions 3  workers 4                    │                                                            ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                            │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                            ┃
+│   ◆ birds-nests              ◉ │┃                                                            │ work                                     │                                                            ┃
+│   ◆ shop-design              ○ │┃                                                            ╰──────────────────────────────────────────╯                                                            ┃
+│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║  ▌ For you  3 to answer · 2 to read     Between agents                                                                               tab the other part  ║                     ┃
+│                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
+│                     ║   TO ANSWER · 3                               │    O>     birds-nests · mission · volee                                                                  ║                     ┃
+│                     ║     O>   ◉ actions-daemon              4 min  │    BN     ◉ asks you a question · 21 min                                                                 ║                     ┃
+│                     ║     AD   git push origin…                     │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║  ▌  O>   ◉ birds-nests                21 min  │ Question 1 of 2   ● Which tree?   ○ Which nest?                                                    h l   ║                     ┃
+│                     ║  ▌  BN   Which tree for the birds?            │                                                                                                          ║                     ┃
+│                     ║                                               │ Which tree?                                                                                              ║                     ┃
+│                     ║     O>   ◉ volee-0-25-0               12 min  │                                                                                                          ║                     ┃
+│                     ║     V0   Do I publish 0.25.0?                 │  ▸ 1 [x] One                                                                                             ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║   TO READ · 2                                 │    2 [ ] Two                                                                                             ║                     ┃
+│                     ║     ^>   ✓ absent-birds                  6 h  │                                                                                                          ║                     ┃
+│                     ║     AB   +32 −5 · 2 files · 1 commit          │    i [ ] answer in your own words                                                                        ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║     ^>   ✓ take-over                     9 d  │                                                                                                          ║                     ┃
+│                     ║     TO   +128 −0 · 1 file · 1 commit          │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+╰─ ? keys ────────────║                                               │                                                                                                          ║                     ┃
+╭─ actions-daemon ────║                                               │                                                                                                          ║                     ┃
+│ ◉ permission · 4 min║                                               │                                                                                                          ║                     ┃
+│ Bash  git push origi║                                               │                                                                                                          ║                     ┃
+│ mission/volee-0-25-0║                                               │                                                                                                          ║                     ┃
+│ The tests on Linux o║                                               │                                                                                                          ║                     ┃
+│ there.              ║                                               │                                                                                                          ║                     ┃
+│ repo     volee      ║                                               │                                                                                                          ║                     ┃
+│ branch   actions-dae║                                               │                                                                                                          ║                     ┃
+│ mission  volee-0-25-║                                               │  ↵ Keep, and go on   “One”                                                                               ║                     ┃
+│ role     worker     ╚═ ↑↓ 1-2 choose   space tick   ↵ keep   h l questions   i write   n next, it comes back   o its conversation   tab between agents ════════════════════════╝                     ┃
+│ model    Opus 5.5              │┃                                                                                                                                                                    ┃
+│ ctx      38%                   │┃                                                                                                                                                                    ┃
+│ where    a terminal            │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰ M answer  ↵ open ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

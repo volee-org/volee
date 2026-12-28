@@ -1,4 +1,4 @@
-//! `y` then `q` in one go, with the real program on a real terminal: volee
+//! `↵` then `q` in one go, with the real program on a real terminal: volee
 //! closes once the answer arrived, or says that nobody confirmed it. The daemon
 //! is a stand-in, and every directory a temporary one.
 
@@ -151,10 +151,16 @@ impl Terminal {
         panic!("{words:?} never came:\n{}", self.screen.lock().unwrap());
     }
 
+    /// Types `keys`, where a new line is `↵`.
     fn types(&self, keys: &str) {
         for c in keys.chars() {
+            let code = if c == '\n' {
+                Code::Enter
+            } else {
+                Code::Char(c)
+            };
             self.keys.send(Input::Key(Key {
-                code: Code::Char(c),
+                code,
                 shift: false,
                 ctrl: false,
                 alt: false,
@@ -201,15 +207,24 @@ fn answers_and_quits(root: &Path, takes: Takes) -> (String, Duration, bool) {
             .map(str::to_owned)
             .to_vec(),
         at_once: true,
+        colours: volee_live::Colours::default(),
     });
     terminal.shows("ls trees");
+    terminal.types("M");
+    terminal.shows("this time only");
     // A request takes no key right after it appears.
+    thread::sleep(Duration::from_secs(1));
+    terminal.types("1");
     thread::sleep(Duration::from_secs(1));
     if takes == Takes::Gone {
         std::fs::remove_file(&socket).unwrap();
     }
     let since = Instant::now();
-    terminal.types("yq");
+    // It is sent and Messages closes. The `q` that closed it, pressed twice, leaves
+    // nothing: the next one quits, long before the answer leaves by itself.
+    terminal.types("\nq");
+    thread::sleep(Duration::from_secs(1));
+    terminal.types("q");
     let left = terminal.shows("closed with 0");
     (left, since.elapsed(), took.load(Ordering::SeqCst))
 }

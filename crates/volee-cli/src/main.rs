@@ -135,6 +135,31 @@ enum Command {
         #[arg(long)]
         over: bool,
     },
+    /// Show the person something and ask what they think, while you go on. Typed
+    /// by an agent, from its own session: it returns at once, stops nothing, and
+    /// the answer comes as a message. An opinion is never a permission: a push,
+    /// a release, a deletion, a cost, or what you cannot go on without, you ask
+    /// with your question tool.
+    Feedback {
+        /// What you show and what you would like to know, in 400 characters at
+        /// most: the person may read it hours later.
+        #[arg(required_unless_present = "over", conflicts_with = "over")]
+        text: Option<String>,
+        /// What to look at: an `http` or `https` address, or the path of a file.
+        #[arg(long, value_name = "ADDRESS|FILE", conflicts_with = "over")]
+        look: Option<String>,
+        /// An answer to choose from, repeatable: none, or two to six. The person
+        /// can always write their own.
+        #[arg(long = "answer", value_name = "ANSWER", conflicts_with = "over")]
+        answers: Vec<String>,
+        /// A short name for the subject. Asked again on the same one, it
+        /// replaces what you had asked; you have three open at most.
+        #[arg(long, value_name = "SUBJECT")]
+        about: Option<String>,
+        /// Take back what you asked, with `--about` when you have several.
+        #[arg(long)]
+        over: bool,
+    },
     /// Say that the action you do is done, and what came of it. Typed by the
     /// agent that does it, from its own session. The next one asked reaches it
     /// by itself; what it proposes waits for the person or the lead above. For
@@ -415,12 +440,12 @@ enum SoundCommand {
     Ls,
     /// Play the sound of a kind once, whatever it is switched on or off.
     Test {
-        /// `question` (default), `permission` or `finished`.
+        /// `question` (default), `permission`, `opinion` or `finished`.
         kind: Option<String>,
     },
     /// Choose a setting (`config.lua` wins over it): `enabled on|off`,
     /// `volume 0..100`, `name <sound or file>`, and
-    /// `<question|permission|finished>.<enabled|name> <value>`.
+    /// `<question|permission|opinion|finished>.<enabled|name> <value>`.
     Set {
         /// The setting.
         key: String,
@@ -1063,15 +1088,21 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
     }
 }
 
+async fn daemon(what: DaemonCommand) -> anyhow::Result<()> {
+    match what {
+        DaemonCommand::Run => cmd::daemon::run().await,
+        DaemonCommand::Start => cmd::daemon::start().await,
+        DaemonCommand::Stop => cmd::daemon::stop().await,
+        DaemonCommand::Status => cmd::daemon::status().await,
+        DaemonCommand::Install { print } => cmd::login::install(print),
+        DaemonCommand::Uninstall => cmd::login::uninstall(),
+    }
+}
+
 fn async_main(command: Command) -> ExitCode {
     block_on(async {
         match command {
-            Command::Daemon(DaemonCommand::Run) => cmd::daemon::run().await,
-            Command::Daemon(DaemonCommand::Start) => cmd::daemon::start().await,
-            Command::Daemon(DaemonCommand::Stop) => cmd::daemon::stop().await,
-            Command::Daemon(DaemonCommand::Status) => cmd::daemon::status().await,
-            Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
-            Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
+            Command::Daemon(what) => daemon(what).await,
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
@@ -1089,6 +1120,13 @@ fn async_main(command: Command) -> ExitCode {
                 effort,
             } => cmd::work::fix(repo, words, model, effort).await,
             Command::Waits { why, over: _ } => cmd::lead_acts::waits(why).await,
+            Command::Feedback {
+                text,
+                look,
+                answers,
+                about,
+                over: _,
+            } => cmd::feedback::run(text, look, answers, about).await,
             Command::Done {
                 result,
                 next,
@@ -1352,6 +1390,26 @@ mod tests {
     #[test]
     fn no_subcommand_opens_the_interface() {
         assert!(Cli::try_parse_from(["volee"]).unwrap().command.is_none());
+    }
+
+    #[test]
+    fn an_opinion_is_asked_for_or_taken_back() {
+        let args = |more: &[&str]| {
+            let mut args = vec!["volee", "feedback"];
+            args.extend(more);
+            Cli::try_parse_from(args)
+        };
+        let all = "Good? --look a.html --answer yes --answer no --about page";
+        let all: Vec<&str> = all.split(' ').collect();
+        let Some(Command::Feedback { answers, over, .. }) = args(&all).unwrap().command else {
+            panic!("not an opinion");
+        };
+        assert_eq!((answers.len(), over), (2, false));
+        assert!(args(&["--over"]).is_ok());
+        assert!(args(&["--over", "--about", "page"]).is_ok());
+        assert!(args(&[]).is_err());
+        assert!(args(&["Good?", "--over"]).is_err());
+        assert!(args(&["--over", "--look", "a.html"]).is_err());
     }
 
     #[test]

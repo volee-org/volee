@@ -2,14 +2,14 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api ════════════════ 98x26 · cut ↑1 →5 ══╗
-──║line 1 ─────────────────────────────────────────────────────────────────────────────────────›║───
-╭─║line 2 ─────╔═ conversation ═════════════════════════════════════════════════════╗──────────›║━━┓
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api ═══════════════ part of its screen ══╗
+╭─║line 1 ─────────────────────────────────────────────────────────────────────────────────────›║━━┓
+│ ║line 2 ─────╔═ conversation ═════════════════════════════════════════════════════╗──────────›║  ┃
 │ ║line 3 ─────║                                                                    ║──────────›║  ┃
 │ ║line 4 ─────║  NORMAL: THE KEYS ARE VOLEE'S                                      ║──────────›║  ┃
 │ ║line 5 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
-│ ║line 6 ─────║    j k  ↓ ↑     move in what it wrote before, line by line         ║──────────›║  ┃
+│ ║line 6 ─────║    j k  ↓ ↑     scroll back in what it wrote, line by line         ║──────────›║  ┃
 │ ║line 7 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
 │ ║line 8 ─────║    n            what waits for you elsewhere                       ║──────────›║  ┃
 │ ║line 9 ─────║    d            the diff of its work                               ║──────────›║  ┃
@@ -17,18 +17,18 @@ expression: "screen(&mut app, width, height)"
 │ ║line 11 ────║    ] [          the next agent, the one before                     ║──────────›║  ┃
 │ ║line 12 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║  ┃
 │ ║line 13 ────║    q  esc       close: the agent goes on                           ║──────────›║  ┃
-│ ║line 14 ────║  INSERT: EVERY KEY GOES TO THE AGENT                               ║──────────›║  ┃
-│ ║line 15 ────║    ctrl+q       back to NORMAL; once more: close                   ║──────────›║  ┃
-│ ║line 16 ────║    esc ctrl+c   the agent's, as in its own terminal                ║──────────›║  ┃
-│ ║line 17 ────║  IN BOTH                                                           ║──────────›║  ┃
-│ ║line 18 ────║    wheel        move in what it wrote before                       ║──────────›║  ┃
-│ ║line 19 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║  ┃
-╰─║line 20 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║ ━┛
-╭─║line 21 ────║                                                                    ║──────────›║ ─╮
-│ ║line 22 ────║  esc close                                                         ║──────────›║  │
-│ ║line 23 ────║                                                                    ║──────────›║  │
-│ ║line 24 ────╚════════════════════════════════════════════════════════════════════╝──────────›║  │
-│ ║line 25 ────────────────────────────────────────────────────────────────────────────────────›║  │
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  NORMAL   i writes to api-orders · j k scroll · d diff · ] [ agents    ? keys   esc back to volee
+╰─║line 14 ────║  INSERT: EVERY KEY GOES TO THE AGENT                               ║──────────›║  ┃
+╭─║line 15 ────║    ctrl+q       stop writing (NORMAL); again: close                ║──────────›║  ┃
+│ ║line 16 ────║    esc          no way out: the agent's, it interrupts its turn    ║──────────›║  ┃
+│ ║line 17 ────║    ctrl+c       the agent's too, as in its own terminal            ║──────────›║  ┃
+│ ║line 18 ────║  IN BOTH                                                           ║──────────›║  ┃
+│ ║line 19 ────║    wheel        move in what it wrote before                       ║──────────›║  ┃
+│ ║line 20 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║  ┃
+│ ║line 21 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║  ┃
+│ ║line 22 ────║                                                                    ║──────────›║  ┃
+│ ║line 23 ────║  esc close                                                         ║──────────›║  ┃
+│ ║line 24 ────║                                                                    ║──────────›║  ┃
+│ ║line 25 ────╚════════════════════════════════════════════════════════════════════╝──────────›║  ┃
+│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+  NORMAL   a window over api-orders: it has your keys

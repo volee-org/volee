@@ -13,9 +13,11 @@ that asks for the same is refused by the daemon. Proved by the screen, git and t
 """
 import json
 import os
+import re
 import socket
 import time
 
+import common as C
 import journey as J
 from common import card, listed, state
 
@@ -43,7 +45,7 @@ def run(j):
     name, told = j.prefix + "-solo", j.prefix + "-told"
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     boss = j.agent("boss", "Reply with the single word ready.")
     j.require("the lead rests", j.wait(boss.resting, 90, 1))
     j.require("it is linked as a lead", j.wait(
@@ -66,18 +68,21 @@ def run(j):
     branch = "mission/" + name
 
     def select(who=name):
-        ui.keys("Escape", "2", "/")
-        ui.type(who)
-        ui.keys("Enter")
-        return ui.sees("▸ mission · " + who, timeout=30)
+        ui.keys("Escape")
+        return C.find(ui, who, timeout=30)
+
+    def there_to_read(who):
+        """Its line in the list says finished, and the top line counts what is to read."""
+        return j.wait(lambda: any(who[:12] in line and "finished" in line for line in C.view(ui))
+                      and re.search(r"✓ \d+ to read", ui.screen()), 30)
 
     def said(who):
         return card(j, who)["actions"][0]["state"]
 
     def is_to_read(who, *words):
-        """volee shows that work: its card, the count of the header and what the daemon says."""
+        """volee shows that work: its line, the count of the top line and what the daemon says."""
         return (j.wait(lambda: listed(j)[who].get("finished"), 30, 1) and select(who)
-                and ui.sees(who + " · finished", " to read", *words, timeout=30))
+                and there_to_read(who) and ui.sees(*words, timeout=30))
 
     for who in (name, told):
         j.require("the worker committed on its branch", j.wait(
@@ -123,16 +128,23 @@ def run(j):
     j.check("and it is not started again to read it", j.still(ended, 40, 60) and ended()
             and "resumed" not in (listed(j)[boss.name]["report"]["via"] or ""),
             listed(j).get(boss.name))
-    ui.keys("Escape", "2")
-    j.require("the mission it was all of stays, and its work can be set aside", select()
-              and ui.sees("MISSIONS", "space a z", timeout=60), ui.screen())
+    j.require("the mission it was all of stays", select() and ui.sees("MISSIONS", timeout=60),
+              ui.screen())
+    C.to_tree(ui)
+    # Once git has read the work: until then the menu does not offer it.
+    def offered():
+        ui.keys("Escape", "Space", "a")
+        return re.search(r"\bz +set aside", ui.screen())
+    j.require("and the menu offers to set its work aside", j.wait(offered, 60, 2), ui.screen())
+    ui.show("the menu, on what the lead left")
+    ui.keys("Escape")
     for who in (told, name):
         j.require("the person selects it", select(who), ui.screen())
         for cols, rows in SIZES:
             j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
             time.sleep(0.8)
             j.check("{} is there at {}x{}".format(who, cols, rows),
-                    ui.sees(who + " · finished", "to read", "space a z"), ui.screen())
+                    there_to_read(who), ui.screen())
             ui.show("what the lead left, {}x{}".format(cols, rows))
 
     # ---- what keeps it ------------------------------------------------------------------------
@@ -160,8 +172,12 @@ def run(j):
         j.check("whole at {}x{}".format(cols, rows),
                 "git worktree add" in shown and "y set aside" in shown, shown)
         ui.show("set aside? {}x{}".format(cols, rows))
+    time.sleep(1.2)
     ui.keys("n")
-    j.check("n changes nothing", ui.lacks("set this work aside?") and os.path.isdir(tree))
+    j.check("n answers nothing, and the window says what does",
+            ui.sees("set this work aside?", "y confirms", timeout=5) and os.path.isdir(tree), ui.screen())
+    ui.keys("Escape")
+    j.check("esc changes nothing", ui.lacks("set this work aside?") and os.path.isdir(tree))
     ui.keys("Space", "a", "z")
     j.require("asked again", ui.sees("set this work aside?", timeout=60), ui.screen())
     time.sleep(1.2)
@@ -173,7 +189,7 @@ def run(j):
     ui.keys("Escape")
     j.check("its line leaves the list", j.wait(lambda: name not in listed(j), 60, 1),
             listed(j).get(name))
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal keeps it", ui.sees("aside", branch[:18], timeout=30), ui.screen())
     ui.show("the Journal")
     said = call(j, "journal.list", {"limit": 20})
@@ -183,8 +199,7 @@ def run(j):
     done = j.run(["sh", "-c", back], cwd=path)
     j.check("which works", done.returncode == 0 and os.path.isfile(
         os.path.join(tree, "trials", name + ".txt")), done.stdout + done.stderr)
-    ui.keys("Escape", "1", "q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

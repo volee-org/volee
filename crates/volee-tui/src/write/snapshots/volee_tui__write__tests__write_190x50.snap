@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/write/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok  
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2                                               
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
-│   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    <1 m   │
-│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
-│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
-│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
-│   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api      finished      <1 m   │
-│                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
-│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
-│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
-│                              │ ┃  │ ● working · <1 m             │                         │ ◉ 1 worker waits             │                          ┃│                                    │
-│                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
-╭─ worker · web-checkout ──────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
-│ repo     shop-web            │ ┃             ╔═ write to web-checkout ══════════════════════════════════════════════════════════════════════╗        ┃│                                    │
-│ branch   feat/checkout       │ ┃             ║                                                                                              ║        ┃│                                    │
-│ model    Opus 5.5            │ ┃             ║  It works: it reads your message at its next step, without being interrupted.                ║        ┃│                                    │
-│ ctx      22%                 │ ┃             ║                                                                                              ║━━━━━┓  ┃│                                    │
-│ state    ● working <1 m      │ ┃             ║  Your last message: NOT arrived: its session ended                                           ║     ┃  ┃│                                    │
-│ mission  checkout            │ ┃             ║    Use the new client.                                                                       ║     ┃  ┃│                                    │
-│ role     worker              │ ┃             ║                                                                                              ║     ┃  ┃│                                    │
-│ message  NOT arrived: its se…│ ┃             ║  │ Use the new client.Use the client of the new library, not the old one.                    ║     ┃  ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃             ║  │ Then run the tests.▏                                                                      ║     ┃  ┃│                                    │
-│ where    a terminal          │ ┃             ║                                                                                              ║rtP… ┃  ┃│                                    │
-│                              │ ┃             ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                                ║     ┃  ┃│                                    │
-│                              │ ┃             ║                                                                                              ║l ━━━┛  ┃│                                    │
-│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝        ┃│                                    │
-│                              │ ┃                                      ╰─◎ watch the… ● <1 m                                                          ┃│                                    │
-│                              │ ┃                                      ╰─▷ cargo tes… ● <1 m                                                          ┃│                                    │
-│                              │ ┃                                      ╰─▫ gate.sh    ● <1 m                                                          ┃│                                    │
-│                              │ ┃                                      ╰─◇ pytest or… ✓ <1 m                                                          ┃│                                    │
-│                              │ ┃                                      ╰─ +2 more                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old launch hidden · . show ━┛╰────────────────────────────────────╯
-  INSERT   web-checkout                                                                                                                                                 ↵ send   esc keep it
+ VOLEE   ◉ 1 waits for you  api-orders <1 m                                                                                                             ✓ 1 to read   3 at work · 2 missions  
+ ◇ 2 without a role · L links them                                                                                                                                                            
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
+│   ◆ lead-shop                ◉ │┃                                                      │ ◉ 1 worker waits                         │                                                        ┃
+│                                │┃                                                      │ missions 2  workers 3                    │                                                        ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                      │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                        ┃
+│   ◆ auth-refactor            ● │┃                                                      │ shop                                     │                                                        ┃
+│   ◆ checkout                 ◉ │┃                                                      ╰──────────────────────────────────────────╯                                                        ┃
+│                                │┃                                                                            ┊                                                                             ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                    •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                            ┃
+│   ● nightly-deps             ● │┃                                    ┊                                                        ┊                                                            ┃
+│   ○ try-ratatui              ○ │┃                    ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                                             ┃
+│                                │┃                    │ ● working · <1 m             │                         │ ◉ 1 worker waits             │                                             ┃
+│                                │┃                    │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                                             ┃
+│                                │┃                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                                             ┃
+│                                │┃                    ╰──────────────────────────────╯                         ╰──────────────────────────────╯                                             ┃
+│                                │┃                                                                                             ┊                                                            ┃
+│                                │┃            ╔═ write to web-checkout ══════════════════════════════════════════════════════════════════════╗┈┈┈┈┈┈┈┈┈┈┈┈•                                 ┃
+│                                │┃            ║                                                                                              ║            ┊                                 ┃
+│                                │┃            ║  It works: it reads your message at its next step, without being interrupted.                ║┏━ web-checkout ━━━━━━━━┓                     ┃
+│                                │┃            ║                                                                                              ║┃ ● working · <1 m      ┃                     ┃
+│                                │┃            ║  Your last message: NOT arrived: its session ended                                           ║┃ feat/checkout         ┃                     ┃
+│                                │┃            ║    Use the new client.                                                                       ║┃ Opus 5.5              ┃                     ┃
+│                                │┃            ║                                                                                              ║┃ ctx ▰▰▱▱▱▱▱▱ 22%      ┃                     ┃
+│                                │┃            ║  │ Use the new client.Use the client of the new library, not the old one.                    ║┃ +96 −4 ↑1             ┃                     ┃
+│                                │┃            ║  │ Then run the tests.▏                                                                      ║┃ Edit: src/cart/CartP… ┃                     ┃
+│                                │┃            ║                                                                                              ║┃                       ┃                     ┃
+│                                │┃            ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                                ║┗━ + zoom · o detail ━━━┛                     ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                              ┃
+│                                │┃                                                        ╰─▷ cargo tes… ● <1 m                                                                             ┃
+│                                │┃                                                        ╰─▫ gate.sh    ● <1 m                                                                             ┃
+│                                │┃                                                        ╰─◇ pytest or… ✓ <1 m                                                                             ┃
+╰─ ? keys ───────────────────────╯┃                                                        ╰─ +2 more                                                                                        ┃
+╭─ web-checkout ─────────────────╮┃                                                                                                                                                          ┃
+│ ● working · <1 m               │┃                                                                                                                                                          ┃
+│ ✉ NOT arrived: its session en… │┃                                                                                                                                                          ┃
+│ repo     shop-web              │┃                                                                                                                                                          ┃
+│ branch   feat/checkout         │┃                                                                                                                                                          ┃
+│ changes  +96 −4 ↑1             │┃                                                                                                                                                          ┃
+│ mission  checkout              │┃                                                                                                                                                          ┃
+│ role     worker                │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      22%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ message  NOT arrived: its ses… │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old launch hidden · . show ━┛
+ INSERT   web-checkout  ↵ send   esc keep it

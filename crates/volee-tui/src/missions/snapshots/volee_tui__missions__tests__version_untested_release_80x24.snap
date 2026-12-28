@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ 2 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 2 to read
+┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  repo…  / ━━━━━━┓
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
 ┃  mission/volee-0.25.1  Not published yet.                      volee → main  ┃
+┃                                                                              ┃
+┃    ✓ 1  A triple click copies the word                 asked by lead, 03:00  ┃
 ┃  ╔═ release 0.25.1? ══════════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  Tests not known: no run seen.                                         ║  ┃
@@ -16,13 +16,13 @@ expression: shown
 ┃  ║  prepares the release, and asks you before it pushes.                  ║  ┃
 ┃  ║  same agent · opus medium                                              ║  ┃
 ┃  ║                                                                        ║  ┃
-┗━ ║  y release   esc wait                                                  ║━━┛
-╭─ ║                                                                        ║ ─╮
-│ ✓╚════════════════════════════════════════════════════════════════════════╝  │
-│ Fixed, with a test.                                                          │
-│ Mission: Fixes after 0.25.0                                                  │
-│ 3 done                                                                       │
-│ repo volee · branch mission/volee-0.25.1 · one worker                        │
-│ ↵ View    w Write    d Diff    L Link    o Whole result                      │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  CONFIRM   volee 0.25.1                                        y yes   esc no
+┃  ║  y release   esc wait                                                  ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃  V    Release 0.25.1...                                                      ┃
+┃       freezes this list; it asks you before it pushes                        ┃
+┃  a    One more fix first...                                                  ┃
+┃  esc  Wait                    the next fix joins this version                ┃
+┃  ↵ view the agent   w write to it   esc back                                 ┃
+┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ CONFIRM   y yes   esc no

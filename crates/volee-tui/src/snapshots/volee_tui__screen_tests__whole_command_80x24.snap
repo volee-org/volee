@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut long, 80, 24)"
 ---
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ╔═ new mission ══════════════════════════════════════════════════════════════╗1
-─║  WILL RUN  opens here, in volee: a Claude background session               ║─
-┏║                                                                            ║┓
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║  WILL RUN  opens here, in volee: a Claude background session               ║┓
+┃║                                                                            ║┃
 ┃║  claude --bg -w a-rather-long-worker-name-x --name                         ║┃
 ┃║  a-rather-long-worker-name-x --model opus --effort medium                  ║┃
 ┃║  --append-system-prompt-file 'a-rather-long-worker-name-x-….md' -- '…'     ║┃
@@ -17,12 +17,12 @@ expression: "screen(&mut long, 80, 24)"
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
-┗║                                                                            ║┛
-╭║                                                                            ║╮
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║  ↵ launch   esc back to the fields                                         ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  NEW   api-orders                                                   esc close
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↵ launch   esc back to the fields                                         ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

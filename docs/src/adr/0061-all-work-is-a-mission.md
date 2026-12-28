@@ -34,24 +34,37 @@ worker for it, and their branches met at the merge.
    known by its process, as for `volee deliver`. Without the number, the action is the
    only one it ever had there: with two, the command is refused, since the result may
    be about the one before. One that rests without a word, with no question pending and
-   nothing running behind it, is reminded once per action. Then the action stays
-   `doing`, said to have no result yet, and the person or the lead above may say
-   that it is done. One whose turn was cut says the same after a minute, and is not
-   reminded: the person may have cut it.
+   nothing running behind it, is reminded once per action. A question that ends its
+   turn counts, the one the agent above has first included
+   ([0065](0065-an-agent-never-waits-in-silence.md), point 11): a reminder would start
+   a turn and end it. Then the action stays `doing`, said to have no result yet, and
+   the person or the lead above may say that it is done. One whose turn was cut says
+   the same after a minute, and is not reminded: the person may have cut it.
 4. **What was asked starts when the agent is free; what an agent proposed starts
    only when the person or the lead above chooses it.** The record keeps who did. It
    is `doing` once its agent has it: the letter is proven, or the agent it was launched
    with is seen. When that does not come, it is still `next`, says why, and the lead is
    told: volee hands nothing over twice by itself, since the agent may have it.
    Somebody starts it again.
+   Once volee said which agent gets an action, that one gets it and no other, even when
+   another is free before. When the agent that was named cannot get it any more (released,
+   stopped, failed, gone, or no longer of the model named), volee chooses again, and says so
+   in the Journal and, when an agent started it, to that agent.
 5. **The same agent goes on**, unless the action names a model or an effort that volee
    does not know to be its own, or cannot wait. A choice volee made from the words of a request never
    replaces an agent. The model never changes inside a session. A new agent gets the
    previous result in its task, and the previous one, when it rests with everything
    delivered, is released first, so that the new one works in the worktree of the
-   mission.
+   mission. With several agents that can do it, it goes to the one with the least to do
+   (what it does, and what already waits for it). When they have as much, what one of them
+   proposed goes to that one, else to the one in the worktree of the mission.
 6. **Whoever asked for the mission coordinates it**: the lead, or the person. A
-   coordinator is an agent started for that, with `volee launch mission`.
+   coordinator is an agent started for that, with `volee launch mission`, or one that the
+   person, or the lead above the mission, links to it later. That one has the same rights
+   and reads the same reports while it runs, and no agent gives itself this role. A mission
+   has one coordinator at a time. When it leaves, the mission is again what it was. A worker
+   that becomes the coordinator still says that its own action is done; it delivers no more
+   from a worktree of its own (ADR 0050), and is told how what it left there gets out.
 7. **The agent works in the worktree of the mission from the start**, since a session
    cannot be moved. The branch is shown once it has a commit or a change.
 8. **An agent is called a worker once it wrote code.**
