@@ -654,6 +654,7 @@ impl Plan {
             resumed: self.resumed,
             undone: self.undone.clone(),
             unanswered: self.unanswered,
+            unheard: None,
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),

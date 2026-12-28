@@ -17,7 +17,10 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use volee_core::harness::SessionKey;
 use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
-use volee_daemon::{AgentsViewConfig, Chime, Config, Daemon, EvidenceSources, ManualClock};
+use volee_daemon::{
+    AgentsViewConfig, Chime, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig,
+    ManualClock,
+};
 use volee_harness::Harness;
 use volee_proto::act::{
     Fix, FixParams, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
@@ -124,7 +127,16 @@ fn start_with(git_patience: Duration) -> World {
             callers: common::typed,
             ..EvidenceSources::default()
         },
-        hook_server: None,
+        // The acts are there only with it.
+        hook_server: Some(HookServerConfig {
+            addr: "127.0.0.1:0".parse().unwrap(),
+            token: "test".into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
+            },
+        }),
         agents_view: Some(AgentsViewConfig {
             poll_interval: Duration::from_millis(50),
             database,

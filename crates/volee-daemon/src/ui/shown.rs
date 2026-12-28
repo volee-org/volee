@@ -70,13 +70,13 @@ impl Screens {
         whole: Option<(Snapshot, u64)>,
         ahead: Option<Snapshot>,
     ) -> Option<Arc<Snapshot>> {
-        let whole =
-            whole.map(|(whole, reading)| (self.newer(&self.whole.borrow(), whole), reading));
+        let whole = whole
+            .map(|(whole, reading)| (self.newer(self.whole.borrow().as_ref(), whole), reading));
         if let Some((whole, _)) = &whole {
             self.revision = self.revision.max(whole.revision);
         }
         let shown = match (ahead, &whole) {
-            (Some(ahead), _) => Some(self.newer(&self.shown.borrow(), ahead)),
+            (Some(ahead), _) => Some(self.newer(self.shown.borrow().as_ref(), ahead)),
             (None, Some((whole, _))) => Some(Arc::clone(whole)),
             (None, None) => None,
         };
@@ -94,7 +94,7 @@ impl Screens {
     }
 
     /// `next` with its number, or `last` when they say the same.
-    fn newer(&self, last: &Option<Arc<Snapshot>>, next: Snapshot) -> Arc<Snapshot> {
+    fn newer(&self, last: Option<&Arc<Snapshot>>, next: Snapshot) -> Arc<Snapshot> {
         match last {
             Some(last) if same(last, &next) => Arc::clone(last),
             _ => Arc::new(Snapshot {

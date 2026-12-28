@@ -374,6 +374,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         dry_run: true,
         resumed: false,
         decided: Vec::new(),
+        unheard: None,
         stopped: vec!["api".to_owned()],
         untouched: vec![Note {
             name: "web".to_owned(),

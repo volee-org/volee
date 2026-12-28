@@ -211,7 +211,7 @@ pub(crate) struct GitRead {
     pub(crate) failed: HashSet<String>,
     /// The snapshot git was read for, when the one heard has newer states: work is
     /// finished there, and what waits for the person waits here.
-    pub(crate) of: Option<std::sync::Arc<Snapshot>>,
+    pub(crate) of: Option<Arc<Snapshot>>,
 }
 
 /// What was already heard. The first reading only tells where things stand: a
@@ -749,7 +749,7 @@ mod tests {
             &GitRead::default()
         ));
         let answered = GitRead {
-            of: Some(std::sync::Arc::new(Snapshot {
+            of: Some(Arc::new(Snapshot {
                 agents: vec![agent("a", true)],
                 ..Snapshot::default()
             })),

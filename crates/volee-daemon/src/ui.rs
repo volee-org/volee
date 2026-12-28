@@ -256,9 +256,13 @@ impl Ui {
         LaunchStore(Arc::clone(&self.sources))
     }
 
-    /// The newest whole snapshot.
+    /// What the screen shows now: what a person or an agent asks for is about the
+    /// agents they see. Its states are of the newest listing and its numbers of the
+    /// last reading of git, so an act that needs those waits for
+    /// [`Self::caught_up`] first.
     pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
-        self.views.whole.borrow().clone()
+        let shown = self.views.shown.borrow().clone();
+        shown.or_else(|| self.views.whole.borrow().clone())
     }
 
     /// Waits until the whole snapshot knows every state listed before the call:
