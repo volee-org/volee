@@ -104,7 +104,8 @@ screen you are on.
 volee **observes** Claude Code through its hooks, `claude agents --json`, git
 and `gh`. The daemon never starts a new agent and never holds a terminal. It does
 run Claude Code, with your account: to hand a stopped agent a message, a report or
-its next action, to describe an agent in one line, and to review finished work.
+its next action, to start again one it stopped to change its settings, to describe an
+agent in one line, and to review finished work.
 [Configuration](https://volee-org.github.io/volee/guide/configuration.html) says
 how to turn off the reports that wake an agent, the descriptions and the automatic
 reviews. Rules (what is risky, what may merge by itself) are Lua.

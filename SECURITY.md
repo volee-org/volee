@@ -52,13 +52,18 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
 ### What it deletes and stops
 
 - **A worktree goes only with evidence that nothing in it would be lost, and never
-  by force.** A change that is not committed, or a file git does not know, keeps it.
+  by force.** A change that is not committed, a file git does not know, or a folder volee
+  cannot read keeps it.
   - It goes when you or a lead ask, when its mission is closed, when its worker is
     released, or when what it was made for did not start. A lead cannot ask it for
     the work of another lead.
-  - A file git ignores keeps it too, unless you agree to lose it or its name is one
-    that builds use (`target`, `node_modules`, `build`, `out`, `dist`, `coverage`...).
-    volee goes by the name: do not keep files of your own under one of these.
+  - A file git ignores keeps it too, unless you agree to lose it or it is in a folder
+    that a tool makes again. The name of the folder is not enough: volee looks for the
+    file beside it that makes it (`target` with `Cargo.toml`, `node_modules` with
+    `package.json`...) or for one that its tool leaves inside. A few names that only one
+    tool uses, such as `.next` and `__pycache__`, are trusted as they are.
+  - **A file of your own in such a folder goes with it, and nothing says so.** A git
+    repository in one keeps the worktree.
   - Work not proven to be merged can only be set aside: the worktree goes, the
     branch stays.
 - **volee never deletes a branch on a remote.** It deletes a local one in two cases:
@@ -70,9 +75,14 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   agent can.
 - **volee never kills an agent: it asks it to end**, when you confirm it, when its
   mission is closed or when it is released.
+  - It also ends one to change its settings, when you ask, or when the lead above it asks
+    for another model or effort. It waits until the agent rests, then starts it again on the
+    same conversation. What the agent left running ends with it: volee names it first to
+    whoever asks, you or the lead, and needs your yes if something new runs since. Words
+    typed at its prompt and not sent are lost.
   - Closing a mission also asks the programs its agents left running to end.
-  - When Claude Code starts a copy of a session instead of resuming it, volee stops
-    that copy at once, without asking.
+  - When Claude Code starts a copy of a session that volee resumes to hand it something,
+    volee stops that copy at once, without asking.
 
 ### Who decides
 
@@ -80,7 +90,18 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   Those that Claude Code decides itself (its `auto` mode, your own rules) do not reach
   volee.
 - **A question is answered by you**, or by the lead above the agent that asks if you
-  set `lead = { answers = true }`: its answer then counts as yours.
+  turned that on (`lead.answers`), for all agents or for that one: its answer then counts
+  as yours. While it is on for all, the top line of the interface says so.
+- **Only you change the permission mode of an agent through volee, and whether its lead
+  answers for it.** A lead can change the model and the effort of the agents under it, which
+  may use more of your quota. No agent changes its own.
+- **No agent changes the settings of volee through volee**, which looks at who asks.
+  - Turning on `lead.answers` for all takes the interface or `config.lua`: written in
+    `settings.json` by anything else, it does not count.
+  - An agent that can run any command can still edit `config.lua`, whose word is yours.
+    What prevents that is its permission mode or its sandbox, not volee.
+  - A program volee cannot identify, such as a script with no terminal, may change how
+    volee looks and sounds, and no other setting.
 - **With no answer, volee decides nothing.** Claude Code asks in its own terminal.
 - **volee merges into a base branch only when you confirm it, by an automatic merge
   you turned on for that repository, or when a lead asks.**
@@ -99,15 +120,15 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
 ### What it runs and sends
 
 - **The daemon starts no new agent.** The client starts one when you, or one of your
-  agents, ask.
+  agents, ask. The daemon does start again an agent it stopped to change its settings.
 - **The daemon does run Claude Code on its own, with your account, so what it hands
   over goes to Anthropic:**
 
-  | What | Unless `config.lua` says otherwise | To turn it off |
+  | What | Unless you say otherwise | To turn it off |
   | --- | --- | --- |
-  | Resuming a stopped session, to give it a message, a report or the next action of its mission | On | `reports = { wake = false }`, for the reports only |
-  | Describing an agent in one line, from the beginning of its task, with no tool | On | `descriptions = { model = false }` |
-  | Reviewing finished work, in plan mode and without Claude Code's editing tools | On, but the guided start turns it off unless you tick it | `review = { auto = false }`: only when you ask |
+  | Resuming a stopped session, to give it a message, a report or the next action of its mission | On | *reports* in the settings (`,`), or `reports = { wake = false }`: for the reports only |
+  | Describing an agent in one line, from the beginning of its task, with no tool | On | `descriptions = { model = false }` in `config.lua` |
+  | Reviewing finished work, in plan mode and without Claude Code's editing tools | On, but the guided start turns it off unless you tick it | *automatic review* in the settings, or `review = { auto = false }`: then only when you ask |
 
 - **volee types into no agent.** In the conversation of an agent, your keys reach it in
   INSERT only, until you leave that mode. In NORMAL none does: moving in the history
@@ -146,7 +167,9 @@ These follow from the design and are not vulnerabilities:
   close a mission. Guard the socket as you guard your shell.
 - **The files a resume reads**: volee's database, the instructions and settings it
   wrote for a launch, `roles.json`, `config.lua`. The daemon lets no agent change
-  what was launched, but a process of yours can write these files.
+  what was launched, but a process of yours can write these files. The same is true of
+  the settings files beside `config.lua`: `sound.json` can name the program that plays
+  the sounds.
 - **The hook token** is in the file `hook-token` of volee's state directory,
   readable by you only. Claude Code's settings hold a command, neither the token
   nor the port. Whoever reads the token can post events and show false requests.
