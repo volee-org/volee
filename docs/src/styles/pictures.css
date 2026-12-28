@@ -11,3 +11,10 @@
 .screen-picture { container-type: inline-size; margin: 1.5rem 0; } .screen-picture .narrow { display: none; }
 @container (max-width: 639px) { .screen-picture .broad { display: none; } .screen-picture .narrow { display: block; max-width: 28rem; } }
 .oak-picture { margin: 1.5rem 0; } .oak-picture img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+
+/* ---- a film (site/films.mjs): its picture, then the film over it, at the same place ---- */
+.film { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: start; margin: 1.5rem 0; padding: 0 0 .75rem; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.film-frame { grid-column: 1 / -1; position: relative; display: block; background: #1e1e2e; } .film-frame :is(img, video) { display: block; width: 100%; height: auto; } .film-frame video { position: absolute; inset: 0; height: 100%; }
+.sl-markdown-content .film > figcaption { margin: .25rem 0 0; } .sl-markdown-content .film > .film-button { margin: 0 1rem 0 0; } .film figcaption { grid-area: 2 / 1; padding-left: 1rem; font-size: .9375rem; line-height: 1.5; font-style: normal; }
+.film-button { grid-area: 2 / 2; padding: 0 .75rem; min-width: 4.5rem; min-height: 2rem; font: 600 .875rem/1.2 var(--body); color: var(--ink); background: none; border: 1px solid var(--edge); cursor: pointer; } .film-button[hidden] { display: none; } .film-button:hover { background: var(--main); border-color: var(--main); color: var(--on-main); }
+@media (max-width: 760px) { .sl-markdown-content > .film { margin-inline: calc(-1 * var(--sl-content-pad-x)); } .film-button { min-height: 2.75rem; } }

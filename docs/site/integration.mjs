@@ -2,6 +2,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { unseen } from './films.mjs';
 import { frameTables, siteMarkdown } from './links.mjs';
 import { answers, check } from './check.mjs';
 import { BASE, COMPLETE, PAGES, KEPT, englishOnly, moved } from './pages.mjs';
@@ -55,6 +56,7 @@ export function voleeSite() {
         const out = fileURLToPath(dir), all = moved();
         for (const { from, to, anchors } of all) { const file = `${out}${from}.html`; await mkdir(dirname(file), { recursive: true }); await writeFile(file, page(to, anchors)); }
         await mapped(dir);
+        for (const name of unseen()) logger.warn(`the film "${name}" is in no page`);
         logger.info(`${all.length} addresses of the first site kept`);
         const found = [...answers(), ...await check(out)];
         /* The architecture speaks of decisions that come with the next version of volee. */

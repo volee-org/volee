@@ -98,6 +98,13 @@ export function serve(port) {
       response.writeHead(file ? 200 : 404, { ...headers, "content-encoding": "gzip" }).end(gzipSync(body));
       return;
     }
+    // A part of a file, as a browser asks for a film.
+    const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "") ?? [];
+    if (file && from !== undefined && Number(from) < body.length) {
+      const part = body.subarray(Number(from), to ? Number(to) + 1 : undefined);
+      response.writeHead(206, { ...headers, "accept-ranges": "bytes", "content-range": `bytes ${from}-${Number(from) + part.length - 1}/${body.length}` }).end(part);
+      return;
+    }
     response.writeHead(file ? 200 : 404, headers).end(body);
   });
   return new Promise((ready) => server.listen(port, "127.0.0.1", () => ready(server)));
