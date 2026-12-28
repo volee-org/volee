@@ -57,12 +57,13 @@ def run(j):
     ui = j.interface(cwd=app)
     j.require("the Tree is up", C.up(ui))
 
-    def sizes(title, *needles):
+    def sizes(title, *needles, short=()):
+        """At each size; under 100 columns, the state is said in the words of `short`."""
         for cols, rows in SIZES:
             j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
             time.sleep(0.8)
             j.check("{}, readable at {}x{}".format(title, cols, rows),
-                    ui.sees(*needles, timeout=4), ui.screen())
+                    ui.sees(*(short if short and cols < 100 else needles), timeout=4), ui.screen())
             ui.show("{}, {}x{}".format(title, cols, rows))
 
     def tree(name):
@@ -197,7 +198,7 @@ def run(j):
             "WHAT CHANGED" in said and "echo no compiler" in said, said)
     j.require("it is selected", C.find(ui, two), ui.screen())
     C.to_tree(ui)
-    sizes("the worker that waits", "needs your yes")
+    sizes("the worker that waits", "needs your yes", short=[two, "◉ your yes?"])
     ui.keys("Enter")
     j.require("Enter says what changed", ui.sees("postinstall in package.json"), ui.screen())
     sizes("what changed", "This changed since you agreed")
@@ -214,7 +215,7 @@ def run(j):
               ui.sees("did not start", timeout=60), ui.screen())
     ui.keys("Escape")
     C.to_tree(ui)
-    sizes("the failure", "did not start")
+    sizes("the failure", "did not start", short=[two, "✗ no start"])
     ui.keys("Enter")
     j.require("its window has the reason", ui.sees("exit code 3"), ui.screen())
     sizes("the reason of the failure", "exit code", "r try again")
@@ -279,7 +280,7 @@ def run(j):
     j.require("the last one is selected", C.find(ui, four, timeout=60), ui.screen())
     C.to_tree(ui)
     j.require("volee is back, and it asks", ui.sees("did not start", timeout=60), ui.screen())
-    sizes("cut by volee", "did not start")
+    sizes("cut by volee", "did not start", short=[four, "✗ no start"])
     ui.keys("Enter")
     j.check("its window says why", ui.sees("volee stopped while it ran", "r try again"), ui.screen())
     ui.show("a preparation volee cut")

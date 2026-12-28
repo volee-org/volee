@@ -69,7 +69,8 @@ sys.path.insert(0, {here!r})
 import fence
 HOME_, RUN, OUTSIDE = {home!r}, {run!r}, {outside}
 def stopped(*_):
-    print("stopped", flush=True); sys.exit(1)
+    # Not sys.exit: python ignores an exception raised while it drops a Popen, and would go on.
+    print("stopped", flush=True); os._exit(1)
 signal.signal(signal.SIGTERM, stopped)
 assert fence.inside() and fence.try_canary()
 print("ready", flush=True)

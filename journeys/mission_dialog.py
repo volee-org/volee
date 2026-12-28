@@ -77,6 +77,7 @@ def run(j):
             and working["mission"] == mission and coordinator["mission"] == mission)
     j.require("the worker is selected", C.find(ui, worker), ui.screen())
     C.to_tree(ui)
+    ui.keys("Escape")  # The filter on its name leaves nobody in the rail.
     j.check("the tree shows the three, one under the other", j.wait(lambda: all(
         any(name in line for line in C.view(ui)) for name in (lead, mission, worker)), 30), ui.screen())
     j.check("the rail has a lead and a mission", ui.sees("LEADS", "MISSIONS"), ui.screen())

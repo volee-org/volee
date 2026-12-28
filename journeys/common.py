@@ -240,9 +240,21 @@ def again(ui, name, timeout=15):
     show(ui, name, timeout)
 
 
+def told(ui):
+    """Whether the word volee says once an act is over is on the screen: `esc close`."""
+    lines = [line.split() for line in ui.screen().splitlines() if line.strip()]
+    return bool(lines) and lines[-1][:1] == ["SEE"]
+
+
 def _turn(ui, wanted, timeout):
     back(ui, timeout)
-    _until(ui, "the tree or the list is on the screen", lambda: shape(ui), timeout)
+
+    def clear():
+        # That word may come after the esc of the journey: a person reads it, and closes it.
+        if told(ui):
+            ui.keys("Escape")
+        return shape(ui)
+    _until(ui, "the tree or the list is on the screen", clear, timeout)
     if shape(ui) != wanted:
         ui.keys("v")
         _until(ui, "v gives the " + wanted, lambda: shape(ui) == wanted, timeout)
@@ -540,8 +552,11 @@ def tab_of(j, ui, name):
     pane = j.wait(lambda: next((p for _, p in j.windows() if p.window not in before), None), 20)
     j.require("p opens a tab on " + name, pane, [n for n, _ in j.windows()])
     j.require("which shows it", pane.sees("❯", timeout=30), pane.screen()[-300:])
+    # Its word comes once the tab holds: an esc pressed before it would close nothing.
+    j.require("volee says where that tab is", ui.sees(name + " is in a new tmux tab", timeout=30),
+              ui.screen())
     ui.keys("Escape")
-    ui.keys("Escape")
+    j.require("esc closes that word", up(ui), ui.screen())
     return pane
 
 
