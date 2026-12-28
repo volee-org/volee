@@ -240,7 +240,7 @@ fn an_agent_stopped_on_an_error_pulses_until_it_goes_on() {
             hex(corner(&buffer, "docs-api"))
         })
         .collect();
-    assert_eq!(shades, ["#8e6c84", "#f38ba8", "#8e6c84", "#f38ba8"]);
+    assert_eq!(shades, ["#cc7f9a", "#f38ba8", "#cc7f9a", "#f38ba8"]);
 
     // Its next turn clears it.
     app.take(failed(AgentState::Idle));

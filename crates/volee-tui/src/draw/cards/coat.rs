@@ -76,6 +76,7 @@ mod tests {
     use volee_proto::plumage::{Hue, Plumage};
 
     use super::*;
+    use crate::motion::{SHADES, shade};
     use crate::theme::{Appearance, Palette, activate, all};
 
     fn wears(coat: Hue) -> UiAgent {
@@ -105,6 +106,31 @@ mod tests {
                 }
                 // Most agents still have a color of their own.
                 assert!(kept >= 6, "{}: only {kept} coats left", theme.id);
+            }
+        }
+        activate(Palette::default());
+    }
+
+    /// Red says that somebody waits: at every step of its pulse, no agent at rest
+    /// has a frame like it, and the pulse is still seen.
+    #[test]
+    fn the_red_that_pulses_is_never_a_faint_frame() {
+        let agents: Vec<UiAgent> = Hue::ALL.map(wears).into_iter().collect();
+        let agents = [agents, vec![UiAgent::default()]].concat();
+        for theme in all(&[]) {
+            for terminal in [Appearance::Dark, Appearance::Light] {
+                activate(theme.palette(terminal));
+                let red = Color::from(Role::Red);
+                for step in 0..=SHADES {
+                    let shade = shade(red, f32::from(step) / f32::from(SHADES));
+                    for agent in &agents {
+                        let far = gap(shade, pale(agent));
+                        let coat = agent.plumage.map(|plumage| plumage.coat);
+                        assert!(far >= 0.08, "{} {step}: {coat:?} is at {far}", theme.id);
+                    }
+                }
+                let breath = gap(shade(red, 0.0), red);
+                assert!(breath >= 0.04, "{}: only {breath}", theme.id);
             }
         }
         activate(Palette::default());

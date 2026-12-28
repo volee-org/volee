@@ -109,6 +109,17 @@ pub(crate) struct Motion {
     wanted: Cell<u8>,
 }
 
+/// How many steps a pulse has from its lowest shade to the full color.
+pub(crate) const SHADES: u8 = 5;
+/// How much of the color is left at the lowest one. Under this, the red of who
+/// waits was taken for the faint frame of a pink or a mauve agent.
+const FLOOR: f32 = 0.75;
+
+/// A shade of a pulse, `at` being 0 for the lowest and 1 for `color` itself.
+pub(crate) fn shade(color: Color, at: f32) -> Color {
+    theme::mix(theme::FAINT, color, FLOOR + (1.0 - FLOOR) * at)
+}
+
 impl App {
     /// Whether anything may move: asked for, and the picture is a live one.
     pub(crate) fn animates(&self) -> bool {
@@ -155,7 +166,7 @@ impl App {
         self.now.max(0) * i64::from(STEADY_FPS) / 1_000
     }
 
-    /// `color` breathing from faint to full over `period` milliseconds, in a
+    /// `color` breathing from its lowest shade to full over `period` milliseconds, in a
     /// few shades so that little is written.
     pub(crate) fn pulse(&self, color: Color, period: i64) -> Color {
         if !self.animates() {
@@ -165,8 +176,7 @@ impl App {
         #[allow(clippy::cast_precision_loss)] // Under `period`.
         let phase = self.now.rem_euclid(period) as f32 / period as f32;
         let wave = 0.5 - 0.5 * (phase * std::f32::consts::TAU).cos();
-        let shade = (wave * 5.0).round() / 5.0;
-        theme::mix(theme::FAINT, color, 0.35 + 0.65 * shade)
+        shade(color, (wave * f32::from(SHADES)).round() / f32::from(SHADES))
     }
 
     /// The color that calls the person to `agent`, when it does: red while it
