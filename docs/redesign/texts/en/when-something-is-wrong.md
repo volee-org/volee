@@ -36,8 +36,9 @@ It writes [volee's lines in your agent's settings](security.md#what-it-reads-and
 
 ## volee says "too late", but the question is still there
 
-Answer in the agent's own terminal. This happens when you write to an agent there while it is
-asking something: volee takes the question for answered. Your message is not lost.
+Answer in the agent's conversation. This happens when a message, and not an answer, reaches the
+agent in its terminal while it is asking something: volee takes the question for answered. Your
+message is not lost.
 
 ## The second line says `STALE`
 
@@ -57,6 +58,9 @@ volee daemon stop && volee daemon start
 
 The agent runs in a plain terminal window, where volee cannot show it. Go to that terminal and
 press `←` on its empty prompt: Claude Code moves it to the background, and `↵` then opens it.
+
+While it asks you something, its prompt is not empty: answer first, in that terminal or in Messages
+(`M`). Without moving it, you can still write to it from volee, with `w`.
 
 ## A merge is refused
 

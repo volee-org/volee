@@ -35,14 +35,17 @@ Talk to it as you would to a person who runs a team:
 For each thing it opens a mission, with one agent, or several under a **coordinator** when the
 goal is large. Things that do not depend on each other are done at the same time.
 
-`w` writes to it without opening its conversation.
+`↵` then `i` brings you back to it at any time. `w` writes to it without opening its conversation.
+
+You can open the agents under it in the same way, and talk to them yourself. If you change what one
+of them does, tell the lead too.
 
 ## Follow without reading everything
 
 The tree shows who works for whom: the lead, its missions, their agents.
 
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
-  agent works for: [answer it](answer-an-agent.md) in Messages.
+  agent works for. Messages gathers them all: [answer there, or in the conversation](answer-an-agent.md).
 - **The lead hears the rest.** When an agent under it ends, fails or asks, volee tells the lead,
   and wakes it if it rests. To keep the reports for its next turn, change *reports* in the
   settings (`,`).

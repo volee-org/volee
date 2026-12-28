@@ -3,7 +3,7 @@
 
 # Give work to an agent
 
-After this page you can start an agent from volee, talk to it while it works, and give it the
+After this page you can start an agent from volee, talk to it when you like, and give it the
 next step.
 
 ## Start one
@@ -48,7 +48,10 @@ has commits yours lacks. It brings none of these:
 - **Files that git ignores**, such as `.env.local`. The same window offers them, one by one.
   [What an agent can then read](security.md#what-it-reads-and-writes).
 
-## Talk to it while it works
+## Talk to it when you like
+
+**You do not have to wait until it asks you something.** `↵` opens its conversation, and nothing you
+type reaches it. `i` lets you write there, `ctrl+q` stops writing, and once more closes it.
 
 `w` writes to the selected agent without opening it. What happens to your message:
 
@@ -56,14 +59,11 @@ has commits yours lacks. It brings none of these:
 | --- | --- |
 | Works | It reads it at its next step. Nothing is interrupted |
 | Rests | It starts working again |
-| Waits for your answer | Your message waits too: answer first |
+| Waits for your answer | Your message waits until it has it: [answer first](answer-an-agent.md) |
 | Has stopped | volee starts it again, on the same conversation |
 
 A `✉` stays beside its name until the message has arrived. If you leave before sending, your
 text is kept.
-
-To see it work, `↵` opens its conversation, and nothing you type reaches it. `i` lets you write
-there, `ctrl+q` stops writing, and once more closes it.
 
 ## Give the next step
 

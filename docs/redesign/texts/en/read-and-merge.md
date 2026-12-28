@@ -28,10 +28,11 @@ In this order:
 1. **Left open.** What the agent says it did not do, and what volee noticed: tests that failed
    or that nobody ran, changes with no commit.
 2. **Risk**, with its reasons.
-3. **Files**, then `d` for the changes themselves.
+3. **Files**, then `d` for the changes themselves. `q` closes them.
 4. **Summary**: the agent's own words. The changes come from git.
 
-`e` opens a file in your editor, `↵` the conversation of the agent.
+`e` opens a file in your editor, `↵` the conversation of the agent: you can talk to it about what
+you read.
 
 **The risk follows simple rules**, not an AI: a database migration or a path you called sensitive
 is high; a dependency, a large change, or fifty lines with no test, is at least medium. *Low* means that no
@@ -88,6 +89,20 @@ It says why, and has changed nothing. The usual reasons:
 
 If a merge started and volee cannot prove that it worked, it says *not confirmed*, never
 *merged*: look at the repository, or at the pull request.
+
+<details><summary>What <code>d</code> shows</summary>
+
+Nothing to install: it is git's own diff, against the base branch, in the colors of your theme. Two
+tools add to it if you have them:
+
+- With [delta](https://github.com/dandavison/delta), the code is colored too, and the words that
+  changed stand out.
+- With [lazygit](https://github.com/jesseduffield/lazygit), volee asks which one to open. lazygit
+  shows only what is not committed; volee's shows the whole change.
+
+If you chose colors for delta or for git's diff in your git settings, yours are kept.
+
+</details>
 
 <details><summary>Let volee merge by itself</summary>
 

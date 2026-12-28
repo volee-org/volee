@@ -25,8 +25,8 @@ You want customers to be refunded. The site needs a button, the API needs a rout
 3. **The coordinator**, also called `refunds`, makes two parts and starts two workers.
 4. **The workers** write the code: `refunds-api` in the API, `refunds-web` in the site, at the same
    time.
-5. `refunds-api` wants to run `make migrate`. **You** get the request. The coordinator hears of it,
-   and cannot answer it.
+5. `refunds-api` wants to run `make migrate`. **You** get the request, in Messages and in its conversation.
+   The coordinator hears of it, and cannot answer it.
 6. Each worker commits and stops. volee tells the coordinator, which checks and gives the next step.
 7. When all of them rest, volee tells the lead, and the lead tells you.
 8. **You** read one change for the API and one for the site, and you merge each.
@@ -52,8 +52,11 @@ You want customers to be refunded. The site needs a button, the API needs a rout
 
 The reports go up by themselves: volee writes them, and wakes the agent above if it rests.
 
-**With a smaller task, take a floor away.** Without a lead, you talk to the coordinator. Without a
-coordinator, you talk to the worker.
+**You can talk to any of them, at any time**: a worker as well as the lead. The roles say who hands
+out the work, not whom you may open.
+
+**With a smaller task, take a floor away.** Without a lead, you give the work to a coordinator.
+Without a coordinator, you give it to a worker.
 
 ## Three kinds of "cannot"
 
@@ -120,7 +123,7 @@ want the same file, and ends those that have delivered everything. It ends with 
 
 ## The lead
 
-**What it is for.** It is the one you talk to when there is a lot going on. It hands out the work,
+**What it is for.** You tell it what you want when there is a lot going on. It hands out the work,
 follows it, and tells you where things are.
 
 **When to take one.** You follow more than two or three agents, or several goals at once.

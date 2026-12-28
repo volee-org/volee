@@ -35,8 +35,8 @@ One coding agent is easy to follow. With four, in three projects, you go from te
 terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do
 not know what it changed.
 
-volee puts them on one screen. It names the one that waits for you, lets you answer from there,
-and keeps finished work until you have read it.
+volee puts them on one screen. Open any of them and talk to it when you like. What they need from
+you, finished work included, is gathered in one place, so that nothing gets lost.
 
 ## Try it
 
@@ -55,7 +55,7 @@ Then look around:
 volee demo
 ```
 
-This is the real interface, on invented agents. It starts none and costs nothing. `M` shows
+This is the real interface, on invented agents. It starts none and costs nothing. `M` gathers
 what waits for you, `?` lists the keys, `q` closes.
 
 When you are ready, type `volee`. It looks at your machine, and asks before it writes anything.
@@ -66,8 +66,10 @@ merge.
 
 - **Shows every agent**, who works for whom, and who waits for you, by name. Those you start
   yourself are there too.
-- **Brings you the decisions.** You read a command whole before you allow it. Your silence is
-  never a yes.
+- **Opens any of them**, for you to talk to it, whether it asked you something or not. One you
+  started in a plain terminal has to be moved to the background first.
+- **Gathers what waits for you.** You can answer from there, or in the conversation of the agent.
+  You read a command whole before you allow it. Your silence is never a yes.
 - **Lets you read before you merge.** What changed, what was left open, how risky it looks. If
   the branch has moved since you read it, volee refuses.
 - **Hands out work.** Say what you want: one agent does it, on a separate copy of your project.

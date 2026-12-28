@@ -7,8 +7,8 @@ After this page you can say what volee does, what it leaves to others, and
 whether it is for you.
 
 **volee is a control tower for your coding agents, in your terminal.** It shows
-what each one is doing, brings what waits for you to one place, and helps you read
-the work before you take it.
+what each one is doing, lets you open any of them to talk to it, gathers what waits for
+you in one place, and helps you read the work before you take it.
 
 The agent it supports today is Claude Code.
 
@@ -22,9 +22,13 @@ it was in. The agents are fast. What runs out is your attention.
 
 - **It shows who is there.** Your agents, what each one is doing and who it works
   for. You do not have to start your agents with volee.
-- **It brings you the questions.** An agent asks for a permission or needs an
-  answer: you see it, read what each answer does, and reply without looking for
-  its terminal. One that only wants your opinion goes on while you think.
+- **It opens them.** You talk to an agent when you like, whether it asked you something
+  or not, without looking for its terminal. One you started yourself in a plain
+  terminal needs [one step](agents.md#the-background) first.
+- **It gathers what waits for you.** A permission, a question, finished work: you see
+  together what your agents want from you, and nothing gets lost. You can answer from
+  there, or in the conversation of the agent. One that only wants your opinion goes on
+  while you think.
 - **It prepares the reading.** When an agent has finished: what it says it did,
   what git says it changed, how risky that looks by simple rules (its size, the
   files it touches), and what it left open.

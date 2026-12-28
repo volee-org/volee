@@ -177,13 +177,17 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 
 | Heading | Claim | Proof |
 | --- | --- | --- |
-| The one that waits | `M`, a digit, `↵`, `u`, `n` | guide/decisions.md, first table; `tui/messages/outbox.rs:23` |
+| Two ways | Its conversation, at any time; its question there; Messages at the same time; the first answer counts | "The home page" above, "An agent that waits can be opened". Read again at `f3e5d5028`. The permission answered in the conversation was never tried |
+| | In the conversation, the answer leaves at once | The keys go to the agent itself: guide/interface.md "The live view". The five seconds are those of volee's own answers (`tui/messages/outbox.rs`) |
+| | The question takes the place of the prompt; `w` waits for its answer | `daemon/letters.rs`, `asks`; `tui/write.rs:139`; guide/interface.md "Writing to an agent" |
+| | Another AI has no conversation there | reference/mcp.md; guide/troubleshooting.md, questions |
+| From Messages | `M`, a digit, `↵`, `u`, `n` | guide/decisions.md, first table; `tui/messages/outbox.rs:23` |
 | A command | The four answers and their words; the rule is the first one Claude Code suggests | `tui/messages/items.rs:722`, `:716` |
 | | What it does, only when that is certain | `tui/messages/effect.rs:214`, `:477`; guide/decisions.md "Only facts are said there" |
 | | `i` denies, with the reason | `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
 | A question | Ticks, several questions, read again before they leave | guide/decisions.md; `tui/messages/snapshots/volee_tui__messages__tests__several_120x40.snap` |
 | | `o`, `c` | guide/decisions.md, first table |
-| An opinion | `e`, `x`, a message, never a permission | guide/decisions.md "An opinion"; ADR 0072 |
+| An opinion | `e`, `x`, a message, never a permission; what is written to the agent counts, for its last one | guide/decisions.md "An opinion"; ADR 0072 |
 | No answer | One hour, one day | `config/lib.rs:622`, `:624` |
 | | Afterwards its terminal only | guide/interface.md "A question volee no longer holds". Once its session ended, an answer goes as a message instead: left out |
 | | An agent that waits in its words, in English or French | guide/interface.md "An agent that waits in its words" |
@@ -203,6 +207,7 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | Read it | What each part holds; git for the changes | guide/decisions.md, table of sections; `daemon/acts.rs:568` (tests) |
 | | The levels of risk | `rules/defaults.rs:31`; `rules/settings.rs:131`. Defaults: 200 lines or 10 files medium, 800 or 30 high, 50 with no test medium |
 | An AI | `r`, its cost, by itself | `daemon/review.rs:112`; "Is it safe?" above |
+| What `d` shows | Nothing to install; the colors of the theme; delta colors the code; the choice with lazygit; the person's own colors kept | Read at `f3e5d5028`: `tui/act/diff.rs:100`, `:154`, `:211`; `tui/act/shades.rs:33`, `:68`; guide/interface.md "The diff". With everything committed, lazygit has nothing to show and volee's own opens |
 | A fix | The same conversation, started again if it had stopped; *not delivered* | `daemon/actions/fix.rs:1`. The text starts empty (`tui/act/mod.rs:1208`); the guide of `ddc9a6935` says that it is prefilled, and is being corrected |
 | Merge | A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
 | | On the machine: base checked out, no change to a tracked file | `git/cli.rs:991` |
@@ -238,7 +243,7 @@ at all. It is said in "Install" (home), "What you need" (First steps), "What lea
 | Where it works | `mission/<name>`, a worktree of its own | `daemon/trees.rs:463` |
 | | From the base branch, or `origin`'s when yours lacks some of it | `git/mission.rs:121` |
 | | No packages, no ignored file but those of `.worktreeinclude`; `p`, the exact commands | guide/interface.md "Preparing a project"; ADR 0053 |
-| Talk to it | The four cases, the `✉`, the draft kept | guide/interface.md "Writing to an agent" |
+| Talk to it when you like | The four cases, the `✉`, the draft kept | guide/interface.md "Writing to an agent" |
 | | `↵`, `i`, `ctrl+q` | guide/interface.md "The live view" |
 | The next step | A digit then `↵`, `a`, `+`; nothing proposed starts alone | guide/interface.md "The end of an action", "The actions of a mission"; ADR 0061 |
 | Its model | Rests, stops, starts again; what is lost | ADR 0067; "Is it safe?" above |
@@ -272,6 +277,7 @@ with a lead".
 | One example | Lead, mission, coordinator, workers | `tui/launch/lead.rs`, `brief`; `tui/launch/mod.rs`, `brief` |
 | | A permission is told to the agent above, wakes nobody, and is answered by the person only | guide/interface.md "Reports to the agent above"; `daemon/delegation.rs`, `may_decide` |
 | | Reports go up by themselves, and wake | ADR 0030; `reports.wake` can turn the waking off |
+| | Any of them can be opened, a worker too | `tui/can.rs:517`, `has_a_screen`: the role is not looked at |
 | Three kinds | volee recognizes who asks | `daemon/delegation.rs`, `Caller`; ADR 0059 |
 | Worker | Refused: merge, close, answer, its own settings | `daemon/delegation.rs`, `acting_lead`, `may_close`, `may_answer`; `daemon/tune.rs`, `may_change` |
 | | Told: no push, no merge towards the base, no branch deleted, small parts | `tui/launch/mod.rs`, `WORKER_MOVES`; `tui/launch/together.rs` |
@@ -302,7 +308,8 @@ proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
 | --- | --- | --- |
 | Start one | `space a l`; with nothing to do it takes stock, read-only, and ends with a question | `tui/launch/lead.rs:38`, `FIRST_MESSAGE`, and its brief. It is an instruction: nothing checks it |
 | | Without its editing tools (said on "Roles") | `tui/launch/mod.rs:51`, `:964`. It keeps its shell |
-| Ask it | One mission for each thing; parts that do not block each other at the same time | `tui/launch/lead.rs`, brief; `tui/launch/together.rs`. Instructions too |
+| Ask it | An agent under it can be talked to as well | `tui/can.rs:517`. "Tell the lead too" is advice: nothing tells it |
+| | One mission for each thing; parts that do not block each other at the same time | `tui/launch/lead.rs`, brief; `tui/launch/together.rs`. Instructions too |
 | Follow | Reports to the lead, woken if it rests; the *reports* setting | ADR 0030; `config/settings.rs`, `ROWS`, `reports.wake` |
 | | `+`, `M` then `tab` | guide/interface.md "The actions of a mission", "Between agents" |
 | Take the result | One branch by repository, read once all rest | ADR 0050; guide/concepts.md "One branch for a mission" |

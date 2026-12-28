@@ -57,8 +57,8 @@ conversation.
 Claude Code can keep a session running with no terminal. What you start from volee runs
 that way, and opens inside volee.
 
-A session you opened yourself in a plain terminal shows its state in volee, and you can
-answer it. To read its screen there too, press `←` at its empty prompt: Claude Code moves
+A session you opened yourself in a plain terminal shows its state in volee. You can write to
+it with `w`, and answer it from Messages. To open its conversation there too, press `←` at its empty prompt: Claude Code moves
 it to the background. Then `↵` opens it in volee. In Rex, tmux, tuios or herdr, you do not
 need this: volee finds its pane.
 
@@ -70,7 +70,7 @@ goes to Anthropic, and how to stop it](security.md#what-leaves-your-machine).
 ## An AI that is not in this list
 
 If it accepts an MCP server, it can ask you a question, or what you think of something.
-You answer in volee, and it reads your answer when it looks for it: nothing wakes it.
+You answer in Messages, and it reads your answer when it looks for it: nothing wakes it.
 volee does not show it among your agents, start it, or see its work.
 
 Add this to its MCP settings, with a name you will recognize:

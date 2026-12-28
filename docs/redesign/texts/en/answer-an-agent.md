@@ -3,24 +3,39 @@
 
 # Answer an agent
 
-After this page you can answer whatever an agent asks, and you know what happens when you
-do not.
+After this page you can answer whatever an agent asks, from where you are, and you know what
+happens when you do not.
 
-## Answer the one that waits
+## Two ways to answer
 
-1. `M` opens Messages. The request is on the right, whole.
+**In its conversation.** You can open any agent and [talk to it when you
+like](give-work.md#talk-to-it-when-you-like). When it waits for you, its question is there, as the
+agent itself shows it: `↵` opens, `i` lets you answer. Your answer leaves at once. Then `ctrl+q`
+stops writing, and `esc` goes back.
+
+**In Messages.** `M` gathers all that the agents want from you, so that nothing gets lost. You see
+in one place who waits and for what, and you can answer there without opening them one by one. It
+is a shortcut: you never have to go through it.
+
+A request is in both places at the same time. **The first answer counts**, and the other side
+closes by itself.
+
+## Answer from Messages
+
+1. `M` opens it. The list is on the left, and the request you select is on the right, whole.
 2. A digit chooses an answer. Nothing has left yet.
 3. `↵` sends it.
 4. For five seconds, `u` takes it back.
 
-`n` goes to the next request. The one you leave comes back later.
+`n` goes to the next request. The one you leave comes back later. `o` opens the conversation of the
+agent, to answer there or to see what led to its question.
 
 <!-- PICTURE: Messages on a permission, with the list on the left, the command and its four
      answers. Recorded screen: messages__tests__night_permission_120x40. -->
 
 ## Allow or refuse a command
 
-You read the command as the agent wants to run it. When volee knows for certain what it does,
+You read the command as the agent wants to run it. In Messages, when volee knows for certain what it does,
 such as deleting a folder, it says so under it. When it says nothing, it does not know: read
 the command.
 
@@ -31,21 +46,24 @@ the command.
 | *Allow, and do not ask again* | Your agent writes a rule and stops asking for what the rule covers. The rule is under the answer: read how wide it is |
 | *Answer it in its own terminal* | volee lets go of it. The agent goes on asking there |
 
-To refuse and say why, press `i` and write. Your words are the reason it gets.
+To refuse and say why from Messages, press `i` and write. Your words are the reason it gets.
 
 Never see a permission? Your agent may be in a
 [mode that grants them by itself](agents.md#permission-modes).
 
 ## Answer a question
 
-The same keys. `i` answers in your own words, whatever the choices are.
+In Messages, the same keys. `i` answers in your own words, whatever the choices are.
 
 - **Several answers allowed:** a digit ticks one, and ticks it off. `↵` sends them.
 - **Several questions at once:** `↵` keeps each answer, `h` and `l` go back and forth. At the
   end you read them all again, and one last `↵` sends them together.
 
-Not sure what it is about? `o` opens the agent's conversation, and `c` shows the last thing it
-said.
+Not sure what it is about? `c` shows the last thing the agent said, and `o` opens its conversation.
+
+**You want to talk about something else first?** An open question takes the place where you write to
+the agent. Answer it, in your own words if you like, then go on. A message sent with `w` waits until
+the question has its answer.
 
 ## Give your opinion
 
@@ -55,6 +73,7 @@ never urgent.
 - `e` opens what it wants to show you: a page, a picture, a file.
 - A digit or `i` answers, `↵` sends. It gets your answer as a message.
 - `x` sets it aside. Nothing is sent, and the agent goes on.
+- Or simply tell it, in its conversation or with `w`: what you write to it counts as your answer.
 
 An opinion is never a permission, and the agent is told so.
 
@@ -63,11 +82,10 @@ An opinion is never a permission, and the agent is told so.
 
 ## If you do not answer
 
-**Nothing is decided for you.** The agent waits. It asks in its own terminal too: answer
-there if you prefer, the first answer wins.
+**Nothing is decided for you.** The agent waits, in its conversation and in Messages.
 
 volee holds a permission for an hour, and a question for a day. After that, or if volee stops,
-only the agent's terminal can take the answer. The request stays in Messages meanwhile, and
+only the agent's own conversation can take the answer. The request stays in Messages meanwhile, and
 says so: `o` takes you to it.
 
 One exception, off until you turn it on: [a lead may answer questions](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
@@ -84,14 +102,24 @@ it, and the last line says so. `esc` gives the conversation back as it was.
 <details><summary>An agent waits, but asked nothing</summary>
 
 Some agents end with "tell me when I can go on" and no real question. volee reads it in their
-last words, in English or in French, and says *seems to wait for you*. It is a guess. `w`
-writes to the agent. `x` says that it was not waiting.
+last words, in English or in French, and says *seems to wait for you*. It is a guess. Open
+the agent, or write to it with `w`: it gets your words at once. `x` says that it was not waiting.
+
+</details>
+
+<details><summary>Its conversation does not open in volee</summary>
+
+You opened that agent yourself in a plain terminal. Answer in that terminal, or in Messages. Once it
+has your answer, you can [bring it into volee](agents.md#the-background).
+
+[Another AI](agents.md#an-ai-that-is-not-in-this-list) that asks you a question has no conversation
+in volee: answer it in Messages.
 
 </details>
 
 <details><summary>What you type while a request arrives</summary>
 
-A request that has just come takes no key for a moment: a letter meant for something else
+In Messages, a request that has just come takes no key for a moment: a letter meant for something else
 answers nothing. You cannot send an answer either before the request was on the screen to its
 end.
 
@@ -102,8 +130,8 @@ so before. If you quit volee, the answers that wait leave at once too.
 
 <details><summary>"Too late", but the question is still in the terminal</summary>
 
-It happens when you wrote in the agent's terminal while its question was there: volee takes it
-for answered. Nothing is lost. Answer in the terminal.
+It happens when a message reached the agent in its terminal while its question was there: volee
+takes it for answered. Nothing is lost. Answer in the conversation.
 
 </details>
 

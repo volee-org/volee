@@ -24,7 +24,8 @@ everything else.
 ```
 
 Your agents tell volee what happens. volee shows it to you. Your answer goes back
-by the same way. For everything about the code, volee asks git.
+by the same way. You can also open any agent from volee and talk to it, whether it
+asked something or not. For everything about the code, volee asks git.
 
 ## Five words
 
@@ -37,15 +38,16 @@ only. You never look at it. What you look at is volee's screen, in your terminal
 Close that screen when you like: your agents and the daemon go on.
 
 **Decision.** Something that waits for you: a permission ("may I run this
-command?"), a question ("which of these two?") or finished work to read. The
-agent asks in its own terminal too: answer where you like, the first answer
-counts. An agent can also ask for your opinion, and go on without waiting.
+command?"), a question ("which of these two?") or finished work to read. volee
+gathers them in one place, so that nothing gets lost. You can answer there, or in the
+agent's own conversation: the first answer counts. An agent can also ask for your
+opinion, and go on without waiting.
 
 **Mission.** Something you want done: a goal, and the agents that work on it, each
 in its own copy of the project. A mission can have a single agent.
 
-**Lead.** An agent you talk to, which hands out the work instead of doing it. You
-need none to start.
+**Lead.** An agent that hands out the work instead of doing it. You tell it what you
+want. You need none to start.
 
 That is all you need. When several agents work together, [the roles](roles.md) say who does what.
 
