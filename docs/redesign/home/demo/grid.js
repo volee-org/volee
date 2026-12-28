@@ -70,7 +70,7 @@ class Grid {
       for (let x = 0; x < this.w; x++) {
         const q = this.cells[y * this.w + x], f = q.c === ' ' && !q.g ? (key ? key.split('|')[0] : 'text') : q.f, b = q.c === ' ' && key ? +key.split('|')[2] : q.b ? 1 : 0, d = q.c === ' ' && !q.g && key ? key.split('|')[3] : q.d ? 'd' : '', k = `${f}|${q.g || 0}|${b}|${d}`;
         if (k !== key) { flush(); key = k; let c = p[f] ?? f, g = q.g ? p[q.g] ?? q.g : 0; if (d) { c = blend(c, p.base, .6); if (g) g = blend(g, p.base, .6); } style = `color:#${c}${g ? `;background:#${g}` : ''}${b ? ';font-weight:700' : ''}`; }
-        run += this.tall && /[│┃║▌┊█]/.test(q.c) ? `<s>${q.c}</s>` : FOREIGN.test(q.c) ? `<i>${q.c}</i>` : esc(q.c);
+        run += this.tall && /[│┃║▌┊█]/.test(q.c) ? `<s>${q.c}</s>` : q.c === '◐' && x + 1 < this.w && this.cells[y * this.w + x + 1].c.trim() ? `<i class="by">${q.c}</i>` : FOREIGN.test(q.c) ? `<i>${q.c}</i>` : esc(q.c);
       }
       flush(); out.push(s);
     }

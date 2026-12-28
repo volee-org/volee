@@ -55,15 +55,15 @@
   </ol>
 </div></section>
 <section class="wrap split" id="missions">
-  <div><h2 data-t="missions.h">One mission, one branch</h2><div class="prose" data-t="missions"><p>A mission is one thing you want done. Press <kbd>space</kbd>, <kbd>a</kbd>, <kbd>w</kbd> and say what: volee shows the command it will run, then starts one agent on a separate copy of your project. For something larger, <kbd>space</kbd>, <kbd>a</kbd>, <kbd>m</kbd> starts a coordinator, which splits the work between several agents, in one project or more.</p>
+  <div><h2 data-t="missions.h">One mission, one branch</h2><div class="prose" data-t="missions"><p>A mission is one thing you want done. Press <span class="nb"><kbd>space</kbd>,</span> <span class="nb"><kbd>a</kbd>,</span> <kbd>w</kbd> and say what: volee shows the command it will run, then starts one agent on a separate copy of your project. For something larger, <span class="nb"><kbd>space</kbd>,</span> <span class="nb"><kbd>a</kbd>,</span> <kbd>m</kbd> starts a coordinator, which splits the work between several agents, in one project or more.</p>
 <p>However many they are, a mission has <b>one branch per repository</b>. The first agent works right on it, and the others deliver to it. When two changes meet, the second agent to deliver settles the conflict, not you. Once everyone is done, you read one change per repository, and you merge it once.</p></div></div>
-  <figure class="tree-fig"><div id="branches" role="img" data-label="branchesalt" aria-label="Drawing of the branches of one mission. In the repository api, the branch of refunds-api is delivered to mission/refunds. In the repository web, the same for refunds-web. You merge each mission/refunds into main, once."></div><figcaption data-t="branchescap">The mission “refunds” in two repositories. Each dot is a commit.</figcaption></figure>
+  <figure class="tree-fig"><div id="branches" role="img" data-label="branchesalt" aria-label="Drawing of the branches of one mission. In the repository api, the first agent, refunds-api, works right on the branch mission/refunds, and a second one, refunds-tests, works on its own branch and delivers to it. In the repository web, refunds-web is alone, right on mission/refunds. You merge each mission/refunds into main, once."></div><figcaption data-t="branchescap">The mission “refunds” in two repositories. Each square is a commit.</figcaption></figure>
 </section>
 <section class="deep" id="ask"><div class="wrap">
   <h2 data-t="ask.h">A question, or just your opinion</h2>
   <div class="two">
-    <div class="is-red"><p data-t="ask.b1"><b>A stopped agent</b> cannot go on without you. It is red, marked <code>◉</code>, and comes before everything else. A question also plays a sound. Your silence is never taken for a yes: if you do not answer, Claude Code goes on asking in its own terminal.</p><div class="piece" data-piece="red" lang="en"></div></div>
-    <div class="is-yellow"><p data-t="ask.b2"><b>An agent that would like your opinion</b> goes on working. It can show you a page, a picture or a file, and asks what you think. It is yellow, marked <code>◐</code>, comes after those that are stopped, and makes no sound unless you want one. Your answer reaches it as a message. An opinion is never a permission to publish or to delete.</p><div class="piece" data-piece="yellow" lang="en"></div></div>
+    <div class="is-red"><p data-t="ask.b1"><b>A stopped agent</b> cannot go on without you. It is red, marked <code class="sign-red">◉</code>, and comes before everything else. A question also plays a sound. Your silence is never taken for a yes: if you do not answer, Claude Code goes on asking in its own terminal.</p><div class="piece" data-piece="red" lang="en"></div></div>
+    <div class="is-yellow"><p data-t="ask.b2"><b>An agent that would like your opinion</b> goes on working. It can show you a page, a picture or a file, and asks what you think. It is yellow, marked <code class="sign-yellow">◐</code>, comes after those that are stopped, and makes no sound unless you want one. Your answer reaches it as a message. An opinion is never a permission to publish or to delete.</p><div class="piece" data-piece="yellow" lang="en"></div></div>
   </div>
 </div></section>
 <section class="wrap split wide-left" id="guard">
@@ -72,7 +72,7 @@
 </section>
 <section class="deep" id="settings"><div class="wrap split">
   <div><h2 data-t="settings.h">Set it your way</h2><p data-t="settings.b1"><kbd>,</kbd> opens the settings. You choose what calls you: which sounds, a notification, a reminder, quiet hours. What decides in your place, or uses your quota: the automatic review, and whether a lead may answer questions for you. How it looks: the theme, the animations. A change holds at once. <kbd>tab</kbd> goes to the selected agent: its model, its effort, its permission mode.</p><p data-t="settings.b2">Prefer a file? <code>config.lua</code> always wins, and volee never edits it once it is there:</p></div>
-  <div class="grow"><div data-t="settings.b3"><div class="code"><pre tabindex="0" id="cx1"><code data-lang="lua"><span class="com">-- ~/.config/volee/config.lua</span>
+  <div class="grow"><div data-t="settings.b3"><div class="code tall"><pre tabindex="0" id="cx1"><code data-lang="lua"><span class="com">-- ~/.config/volee/config.lua</span>
 return {
   repos = {
     api = { path = "~/code/api", base = "develop", merge = "squash" },
@@ -102,7 +102,7 @@ return {
   <div><h2 data-t="doc.h">From the documentation</h2><p data-t="doc.b2">From <a href="first-steps.html">First steps</a>: from the install to your first merge.</p></div>
   <div><div data-t="doc.b1"><blockquote><p><b>Your first answer</b></p>
 <p><kbd>M</kbd> opens Messages on the request. You read the command whole, as it is.</p>
-<p><kbd>1</kbd> chooses <em>Allow, this time only</em>, <kbd>2</kbd> chooses <em>Deny</em>. Nothing leaves until you press <kbd>↵</kbd>. Then you have five seconds: <kbd>u</kbd> takes your answer back.</p></blockquote></div></div>
+<p><kbd>1</kbd> chooses <em>Allow, this time only</em>, <kbd>2</kbd> chooses <em>Deny</em>. Nothing leaves until you press <span class="nb"><kbd>↵</kbd>.</span> Then you have five seconds: <kbd>u</kbd> takes your answer back.</p></blockquote></div></div>
 </section>
 </main>
 <footer class="foot"><div class="wrap"><span class="fine" data-t="foot">volee is free software, under the MIT or Apache 2.0 licence. The agents of the demo are invented.</span><a href="https://github.com/volee-org/volee">GitHub</a><a href="first-steps.html" data-t="nav.docs">First steps</a></div></footer>

@@ -2,7 +2,7 @@
 'use strict';
 GUIDE.fr = {
     first: 'Appuyez sur <kbd>esc</kbd> pour revenir à l’arbre.', title: 'Trois choses à essayer', sub: 'Ou explorez : les touches de cette démo sont dans ?.', focus: 'Cliquez sur l’écran, ou appuyez sur Tab jusqu’à ce qu’il s’allume. Ensuite :', start: 'Commencer', again: 'Recommencer', reset: 'Tout remettre à zéro', done: 'Fait', next: 'Mission suivante', skip: 'Cacher le guide', show: 'Montrer le guide',
-    screen: 'L’écran de volee, avec des agents inventés', live: 'Démo', hint: 'Le clavier agit dans l’écran. Tab en sort.', english: 'volee parle anglais.', pressed: 'Boutons pour les touches',
+    screen: 'L’écran de volee, avec des agents inventés', live: 'Démo', hint: 'Le clavier agit dans l’écran. Tab en sort.', english: 'volee parle anglais.', byHand: 'Les boutons sous l’écran sont ses touches.', pressed: 'Boutons pour les touches',
     missions: [
       { name: 'Répondre à une question', steps: [
         ['Appuyez sur <kbd>M</kbd>.', 'Messages réunit ce qui vous attend : pas besoin de chercher dans chaque terminal.'],

@@ -150,7 +150,7 @@ const TEAM = {
 const GUIDE = {
   en: {
     first: 'Press <kbd>esc</kbd> to go back to the tree.', title: 'Three things to try', sub: 'Or explore: the keys of this demo are in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'Next mission', skip: 'Hide the guide', show: 'Show the guide',
-    screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it.', english: 'volee speaks English.', pressed: 'Buttons for the keys',
+    screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it.', english: 'volee speaks English.', byHand: 'The buttons under the screen are its keys.', pressed: 'Buttons for the keys',
     missions: [
       { name: 'Answer a question', steps: [
         ['Press <kbd>M</kbd>.', 'Messages gathers what waits for you, so you need not look for it in each terminal.'],
