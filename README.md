@@ -70,8 +70,7 @@ what was decided, `5` the worktrees.
 
 `o` opens everything volee knows of an agent. `↵` opens its conversation in a
 window: read, move in the history, go to the next agent. `i` writes to it, `ctrl+q`
-stops writing, `q` closes. The recording is older than this window: an agent now
-reads what you type only after `i`.
+stops writing, `q` closes.
 
 ### 3. Decide without leaving the screen
 

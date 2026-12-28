@@ -973,6 +973,16 @@ mod tests {
         panic!("never seen; the last one: {last:?}");
     }
 
+    /// The screen once `seq 1 30` is whole on it. The last row is the empty one
+    /// the cursor is on: Linux writes a line and its end apart.
+    fn all_thirty(heard: &Rx<Update>) -> crate::Frame {
+        let whole = crate::History::Kept {
+            above: 21,
+            below: 0,
+        };
+        frame_where(heard, |f| f.history == whole)
+    }
+
     fn scroll(up: bool, lines: u16) -> Input {
         Input::Scroll { up, lines }
     }
@@ -997,15 +1007,8 @@ mod tests {
         // 30 lines, then one more for each line typed.
         let script = "stty -echo; seq 1 30; while read l; do echo \"got $l\"; done";
         let (handle, heard, _thread) = start(script, SMALL);
-        // The last row is the empty one the cursor is on.
-        let end = frame_where(&heard, |f| text(f).contains("30"));
-        assert_eq!(
-            end.history,
-            crate::History::Kept {
-                above: 21,
-                below: 0
-            }
-        );
+        let end = all_thirty(&heard);
+        assert!(text(&end).contains("30"), "{}", text(&end));
         handle.send(scroll(true, 5));
         let up = frame_where(&heard, |f| text(f).starts_with("17\n"));
         assert_eq!(
@@ -1029,9 +1032,9 @@ mod tests {
 
     #[test]
     fn new_output_does_not_move_what_is_read() {
-        let script = "seq 1 30; sleep 0.6; seq 31 40; sleep 30";
+        let script = "seq 1 30; sleep 2; seq 31 40; sleep 30";
         let (handle, heard, _thread) = start(script, SMALL);
-        frame_where(&heard, |f| text(f).contains("30"));
+        all_thirty(&heard);
         handle.send(scroll(true, 5));
         frame_where(&heard, |f| text(f).starts_with("17\n"));
         let later = frame_where(&heard, |f| {
@@ -1063,7 +1066,7 @@ mod tests {
 
     #[test]
     fn a_program_that_draws_the_whole_screen_has_no_history_to_show() {
-        let script = "seq 1 30; printf '\\033[?1049h'; echo full; sleep 30";
+        let script = "seq 1 30; printf '\\033[?1049hfull'; sleep 30";
         let (handle, heard, _thread) = start(script, SMALL);
         let frame = frame_where(&heard, |f| text(f).contains("full"));
         assert!(matches!(frame.history, crate::History::None(_)));
@@ -1095,7 +1098,7 @@ mod tests {
     #[test]
     fn a_program_that_printed_nothing_has_no_screen_whatever_its_size() {
         let wider = |columns| Size { columns, rows: 10 };
-        let (handle, heard, _thread) = start("sleep 1; echo hi; sleep 30", SMALL);
+        let (handle, heard, _thread) = start("sleep 2; echo hi; sleep 30", SMALL);
         for columns in [50, 60] {
             handle.resize(wider(columns));
             let said = heard.recv_timeout(Duration::from_millis(250));
@@ -1157,7 +1160,9 @@ mod tests {
         let (handle, heard, _thread) = run(tool("read -r x; echo \"got $x\"; sleep 30"), SMALL);
         typed(&handle, "it\n");
         until(&heard, "got it").unwrap();
+        assert!(started.elapsed() < SILENT, "{:?}", started.elapsed());
         // `ctrl+c` ends one that reads nothing.
+        let started = Instant::now();
         let (handle, heard, _thread) = run(tool("echo busy; sleep 30"), SMALL);
         assert!(!frame_where(&heard, |f| text(f).contains("busy")).waits);
         handle.send(Input::Key(Key {
@@ -1202,11 +1207,18 @@ mod tests {
         let (handle, heard, thread) = start(&script, SMALL);
         frame_where(&heard, |f| f.history == crate::History::Program);
         handle.send(scroll(true, 6));
+        // `cat` may start later than the screen: it has read once before the end.
+        let first = "\u{1b}[<64;21;4M";
+        let read = || std::fs::read_to_string(&marker).unwrap_or_default();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !read().starts_with(first) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         drop(handle);
         thread.join().unwrap();
-        let read = std::fs::read_to_string(&marker).unwrap_or_default();
+        let read = read();
         let _ = std::fs::remove_file(&marker);
-        assert!(read.starts_with("\u{1b}[<64;21;4M"), "{read:?}");
+        assert!(read.starts_with(first), "{read:?}");
         assert!(read.matches("[<65;").count() >= 2, "{read:?}");
     }
 

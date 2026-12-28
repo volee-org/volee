@@ -61,7 +61,7 @@ Worktrees. <kbd>/</kbd> filters. Details in [The interface](interface.md).
 
 <figure class="tour">
   <img src="../images/tour/open.gif" alt="volee demo: the card of an agent, then its conversation">
-  <figcaption><kbd>o</kbd> opens everything volee knows of an agent, <kbd>↵</kbd> opens its conversation. Recorded before 0.27.0: the window is larger now, and what you type goes to the agent only after <kbd>i</kbd>.</figcaption>
+  <figcaption><kbd>o</kbd> opens everything volee knows of an agent, <kbd>↵</kbd> opens its conversation.</figcaption>
 </figure>
 
 <kbd>o</kbd> opens the card of the selected agent: its task, branch, base,
