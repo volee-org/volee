@@ -13,13 +13,16 @@ description: Start an agent from volee, talk to it when you like, and give it th
 volee calls this a **mission**: a goal, and the agent that works on it. `tab` and
 the arrows change the rest: its name, its model, its effort (how long it thinks).
 
-The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation.
+<!-- re-read with 0.30.1: a first agent in a project that Claude Code does not trust. -->
+
+The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation. If it does not
+start, and the reason is *Workspace not trusted*, type `claude` once in that project, say yes, and start again.
 
 **You do not have to start agents this way.** One you open yourself in a terminal shows up in
 volee too. What a mission adds is a separate copy, a branch, and a list of actions.
 
-<!-- PICTURE: the window "new mission", filled, with WILL RUN.
-     Recorded screen: screen_tests__launch_100x30. -->
+![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
 
 ## Write a good request
 

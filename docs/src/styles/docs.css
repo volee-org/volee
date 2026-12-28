@@ -23,7 +23,7 @@ h1#_top { font-family: var(--head); font-variant-ligatures: none; font-weight: 5
 .table-frame { overflow-x: auto; }
 /* ---- the four drawings of the page "Roles" ---- */
 .pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: 1.5rem 0; padding: 1.25rem; background: var(--raise); } .pictures > div { margin: 0; display: grid; justify-items: center; gap: .75rem; } .pictures rect { fill: var(--ground); }
-.pictures.who { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; } .who .under { display: none; }
+.pictures.who { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; } .who .under { display: none; } .pictures .plug { fill: var(--accent); stroke: none; } .pictures figcaption { margin: 0; color: var(--soft); font-size: .9375rem; text-align: center; }
 @media (max-width: 760px) { .pictures.who { padding: 1rem .5rem; } .who .beside { display: none; } .who .under { display: block; } }
 @media (max-width: 599px) { .pictures { grid-template-columns: minmax(0, 1fr); } }
 

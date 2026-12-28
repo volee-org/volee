@@ -159,6 +159,9 @@ sa consigne.
 **Ce que vous voyez.** La mission, et ses workers en dessous. À la fin, un seul changement
 à lire par projet, quel que soit le nombre de workers.
 
+![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
+*Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*
+
 ## À la fin d'une mission
 
 Les trois étapes sont les mêmes, quel que soit l'agent qui a fait le travail :

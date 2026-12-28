@@ -22,8 +22,14 @@ volee refuse de clore une mission tant qu'un de ses agents travaille ou attend v
 jamais clore sa propre mission : c'est vous qui le faites, ou [un lead](work-with-a-lead.md) quand vous le lui
 demandez. volee ne vérifie pas que vous l'avez demandé.
 
-<!-- PICTURE: the window "close mission?".
-     Recorded screen: screen_tests__close_100x30. -->
+Il refuse aussi quand personne ne peut dire ce qui serait perdu. Rien n'est arrêté, et le message dit quoi faire :
+
+- **Un projet ne répond pas**, parce que git ou GitHub est injoignable. Le message le nomme. Rétablissez le disque ou
+  le réseau, puis recommencez.
+- **Le daemon ne répond pas.** Le message donne la commande qui le démarre.
+
+![Une fenêtre demande s'il faut clore la mission docs-fix, dont le travail est fusionné. Son agent serait arrêté, sa copie retirée et sa branche gardée. Après Entrée, volee dit que c'est fait, et la mission n'est plus dans l'arbre.](../../../../../public/films/close.webp)
+*La fenêtre dit ce qui s'arrête, ce qui part et ce qui reste, avant votre accord.*
 
 **Plusieurs d'un coup.** Une mission finie affiche *to close* (à clore). Sélectionnez-en une et tapez `espace`,
 `a`, `z` : volee les passe toutes en revue, et `y` clôt celles qu'on peut clore sans rien perdre.
@@ -40,8 +46,8 @@ lisez *can go* (peut être supprimée), ou ce qui la retient.
 
 volee vérifie chaque copie une dernière fois juste avant de la supprimer.
 
-<!-- PICTURE: Worktrees, with copies that can go and others that stay.
-     Recorded screen: act__lists__tests__worktrees_120x40. -->
+![La liste des copies s'ouvre et dit qu'une peut partir. Une fenêtre nomme old-links, à retirer, puis les autres avec la raison pour laquelle elles restent. Après y, volee dit qu'une copie est retirée.](../../../../../public/films/worktrees.webp)
+*Chaque copie qui reste dit pourquoi.*
 
 ### Quand une copie reste
 

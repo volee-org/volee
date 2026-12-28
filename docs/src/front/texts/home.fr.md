@@ -1,11 +1,11 @@
 <!-- La page d'accueil en français, dans le même ordre que home.en.md. Preuves dans
      proofs.md. Les mots de l'interface restent en anglais, tels qu'à l'écran. -->
 
-# Voyez lequel de vos agents a besoin de vous
+# volee, la tour de contrôle de vos agents de code
 
-volee réunit vos agents de code sur un seul écran, dans votre terminal. Ouvrez n'importe lequel
-et parlez-lui quand vous voulez. Tout ce qu'ils attendent de vous est réuni au même endroit, pour
-que rien ne se perde.
+volee est un orchestrateur d'agents de code pour votre terminal. Il montre quel agent a besoin de
+vous, réunit ce qui attend votre réponse, et vérifie avant de fusionner ou de supprimer une copie.
+Parlez à chacun quand vous voulez.
 
 *Libre et gratuit. macOS et Linux. L'interface est en anglais.*
 
@@ -63,6 +63,14 @@ questions, à tout moment :
 - **Qui m'attend ?** Avec son nom et depuis quand.
 - **Qu'est-ce qui est fini ?** Avec ce qui a changé et ce qui reste à faire.
 - **Qui travaille sur quoi ?** Et pour qui.
+
+## Il trouve vos projets, vous choisissez
+
+1. volee regarde quels outils sont là, et où une IA a déjà travaillé.
+2. Si vous voulez, une IA complète la liste. Elle n'a aucun outil pour modifier un fichier.
+3. Vous validez chaque projet. Rien n'est ajouté avant.
+
+[Le premier démarrage, écran par écran](start/first-start.md)
 
 ## Une mission, une branche
 

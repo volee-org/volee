@@ -18,6 +18,7 @@ export const GROUPS = [
   ['Start here', 'Pour commencer', [
     ['start/what-volee-is', 'What volee is', 'Ce qu’est volee'],
     ['start/installation', 'Installation', 'Installation'],
+    ['start/first-start', 'The first start', 'Le premier démarrage'],
     ['start/first-steps', 'First steps', 'Premiers pas'],
     ['start/how-it-works', 'How it works', 'Comment ça marche'],
     ['start/security', 'Is it safe?', 'Est-ce sans danger ?'],
@@ -45,7 +46,7 @@ export const GROUPS = [
     ['reference/environment', 'Environment variables', 'Les variables d’environnement'],
     ['reference/rules', 'Rules', 'Les règles'],
     ['reference/mcp', 'MCP tools', 'Les outils MCP'],
-    ['reference/multiplexers', 'With tmux, Rex, tuios or herdr', 'Avec tmux, Rex, tuios ou herdr'],
+    ['reference/multiplexers', 'Adapters', 'Adaptateurs'],
     ['reference/agents', 'Agents', 'Les agents'],
     ['reference/code-hosts', 'Code hosts', 'Les hébergeurs de code'],
     ['reference/themes', 'Themes', 'Les thèmes'],

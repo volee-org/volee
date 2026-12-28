@@ -3,10 +3,11 @@
      "Supported agent today" stands beside the install command, always in sight: nobody
      installs volee without knowing it. -->
 
-# See which of your coding agents needs you
+# volee, the control tower for your coding agents
 
-volee puts your coding agents on one screen, in your terminal. Open any of them and talk to
-it when you like. What they need from you is gathered in one place, so that nothing gets lost.
+volee is a coding agent orchestrator for your terminal. It shows which agent needs you, gathers
+what waits for your answer, and checks before it merges or removes a copy. Talk to any agent when
+you like.
 
 *Free and open source. macOS and Linux.*
 
@@ -62,6 +63,14 @@ at any time:
 - **Who is waiting for me?** By name, and since when.
 - **What is finished?** With what changed, and what was left open.
 - **Who is working on what?** And for whom.
+
+## It finds your projects, you choose
+
+1. volee looks at which tools are there, and where an AI has already worked.
+2. If you want, an AI completes the list. It has no tool to edit a file.
+3. You validate each project. Nothing is added before that.
+
+[The first start, screen by screen](start/first-start.md)
 
 ## One mission, one branch
 

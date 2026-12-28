@@ -1,4 +1,5 @@
 {
+  "about": "volee, la tour de contrôle de vos agents de code : un orchestrateur d’agents de code qui montre qui a besoin de vous et vérifie avant de fusionner.",
   "skip": "Aller au contenu",
   "nav": "Site",
   "nav.how": "Voyez-le à l’œuvre",
@@ -13,6 +14,7 @@
   "keyslabel": "Touches de la démo",
   "foot": "volee est un logiciel libre, sous licence MIT ou Apache 2.0. Les agents de la démo sont inventés.",
   "branchescap": "La mission « refunds » dans deux dépôts. Chaque carré est un commit.",
+  "startalt": "La liste que volee montre au premier démarrage : trois projets, chacun avec ce qu’une IA y a laissé. Deux sont cochés, le troisième non.",
   "branchesalt": "Dessin des branches d’une mission. Dans le dépôt api, le premier agent, refunds-api, travaille directement sur la branche mission/refunds, et un deuxième, refunds-tests, travaille sur sa propre branche puis y livre son travail. Dans le dépôt web, refunds-web est seul, directement sur mission/refunds. Vous fusionnez chaque mission/refunds dans main, une seule fois.",
   "oakalt": "Un grand chêne avec neuf petits oiseaux, un pour chaque agent de la démo.",
   "stillalt": "L’écran de volee à cette étape, avec l’équipe inventée.",

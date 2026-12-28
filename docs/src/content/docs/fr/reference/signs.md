@@ -80,6 +80,10 @@ Ce qui a échoué porte un `✗`.
 | *auto* | volee l'a fait de lui-même, comme une fusion que [vos règles](rules.md#fusionner-tout-seul) permettent |
 | Rien | Un réglage a été changé : la ligne dit d'où |
 
-Dans un terminal étroit, c'est écrit sous la liste, pour la ligne choisie.
+Dans un terminal étroit, c'est écrit sous la liste, pour la ligne choisie. Le Journal n'écrit pas que vous avez mis fin à un
+agent.
+
+![Le Journal s'ouvre après une fusion. Sa première ligne est cette fusion, et le bas de la fenêtre dit qui l'a demandée. La sélection va ensuite à la ligne la plus ancienne, une autre fusion.](../../../../../public/films/journal.webp)
+*La ligne la plus récente est en haut. Sous la liste, _you_ (vous) dit qui l'a fait.*
 
 Les signes des actions d'une mission sont dans [Mener une mission](../guides/run-a-mission.md#voir-où-elle-en-est).

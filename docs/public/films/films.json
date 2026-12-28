@@ -1,0 +1,92 @@
+{
+  "answer-a-permission": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "answer-a-question": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "close": {
+    "width": 930,
+    "height": 838,
+    "seconds": 10.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "fix": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "journal": {
+    "width": 930,
+    "height": 706,
+    "seconds": 6.6,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "launch": {
+    "width": 930,
+    "height": 870,
+    "seconds": 11.5,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "look-around": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8.9,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "merge": {
+    "width": 930,
+    "height": 970,
+    "seconds": 6.6,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "mission-actions": {
+    "width": 930,
+    "height": 904,
+    "seconds": 7.1,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "mission-start": {
+    "width": 930,
+    "height": 870,
+    "seconds": 11.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "read": {
+    "width": 930,
+    "height": 970,
+    "seconds": 7.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "settings": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8.9,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "theme": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9.8,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "tree": {
+    "width": 930,
+    "height": 738,
+    "seconds": 8.3,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "worktrees": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8.5,
+    "volee": "volee 0.29.0 (4342519)"
+  }
+}

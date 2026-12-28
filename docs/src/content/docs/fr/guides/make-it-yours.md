@@ -13,8 +13,8 @@ description: Choisir l'apparence de volee, et quand il vous appelle.
 
 La fenêtre dit ce que fait la ligne choisie. `r` revient à sa valeur de départ.
 
-<!-- PICTURE: the window of the settings.
-     Recorded screen: settings__tests__settings_sound_120x40. -->
+![Les réglages s'ouvrent. La sélection descend jusqu'au son d'une question, que la flèche droite fait passer de Glass à Hero. Puis la fenêtre se ferme.](../../../../../public/films/settings.webp)
+*Le changement se fait aussitôt : il n'y a rien à enregistrer.*
 
 ## Choisir quand il vous appelle
 
@@ -39,6 +39,9 @@ Les sons et les messages arrivent même quand l'écran de volee est fermé.
 
 `espace`, `u`, `t` ouvre la liste des thèmes. Chacun s'applique à tout l'écran quand vous passez dessus. `↵` le
 garde, `esc` revient au précédent.
+
+![La liste des thèmes s'ouvre. À chaque ligne, tout l'écran change de couleurs. Entrée garde le dernier.](../../../../../public/films/theme.webp)
+*Tout l'écran montre chaque thème avant que vous en gardiez un.*
 
 Au départ, volee suit les couleurs de votre terminal, clair ou sombre, et en garde le fond. `b` met le fond du
 thème à la place.

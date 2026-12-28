@@ -44,24 +44,43 @@ same screens show more at once: your agents on the left, and a card for each of 
 Three keys are enough for now: `M` gathers what the agents want from you, `?` lists the keys of
 the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift` and `m`.
 
+![volee opens on invented agents, shown as a tree. The selection goes down to docs-fix, which has finished. Messages opens on it and offers what to do next, then closes, and the tree is back.](../../../../public/films/look-around.webp)
+*The keys are on the bottom line, and `esc` always comes back.*
+
 **You will see** your own terminal again after `q`, and nothing has changed on your machine.
 
 ## Open volee for the first time
+
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+An AI can help on one of the screens. Begin in an empty folder, where there is nothing for it to read
+([why](first-start.md#what-it-can-read)):
+
+```sh
+mkdir -p ~/volee-start && cd ~/volee-start
+claude
+```
+
+Claude Code asks whether you trust this folder: say yes, then leave with `/exit`. Without this yes, the AI cannot start.
+Then, in the same folder:
 
 ```sh
 volee
 ```
 
-The first time, four short screens open. Nothing is written until you agree.
+After this first time, type `volee` where you like.
+
+The first time, four short screens open. Nothing changes in your settings or your projects until you agree.
 
 1. **What it found.** Your agent, git, and how many projects an AI has worked in.
 2. **The colors.** Pick a theme; the screen changes as you move.
 3. **Your choices.** *connect volee to Claude Code* is ticked: volee adds its own lines to
    `~/.claude/settings.json`, so that your agents tell it when they wait for you. The
    *automatic review* is not ticked: a second AI that reads each finished work, on your Claude
-   quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes.
+   quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes. **Go as far as this `y`**: if you
+   leave before, the automatic review is on.
 4. **Your projects.** An AI can list them for you: it reads, it cannot edit files, and it uses
-   your Claude quota. Or press `m` and tick them yourself.
+   your Claude quota. You validate the list. Or press `m` and tick them yourself.
 
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
@@ -78,7 +97,9 @@ start one.
 **Is Claude Code connected?** In another terminal, run `volee doctor`: the line `hooks` says `the
 account's hooks cover every session`.
 
-`esc` leaves at any step, and `space`, `u`, `s` brings these screens back. **If you leave before Your
+What does volee look at, and what can this AI read? [The first start](first-start.md), in detail.
+
+`esc` leaves at any step, and `space`, `u`, `s` lets you change the list later. **If you leave before Your
 choices are written, the automatic review is on**: the changes of each finished work go to Anthropic,
 through your Claude account, and use your quota. To turn it off, press `,` and go to *automatic
 review*.
@@ -131,6 +152,9 @@ In a new folder, it first asks whether you trust it: say yes. Then ask it: "crea
 **You will see** *It arrived* in Messages, then the agent go on. In the second terminal, it says that
 the file is there. It was only a trial, so delete it: `rm ~/practice/try.txt`.
 
+![Messages opens on an agent that asks to run make migrate. Allow, this time only is chosen, then sent. A bar counts five seconds, and volee says that the answer arrived.](../../../../public/films/answer-a-permission.webp)
+*`1` only chooses. After `↵`, the answer waits five seconds before it leaves: `u` takes it back. The film cuts that wait, where the picture darkens.*
+
 Messages is a shortcut, not the only way. The agent asks in its conversation at the same time:
 here, in the terminal where you started it. Answer where you like: the first answer wins. With an
 agent started from volee, `o` in Messages, or `↵` on the main screen, opens that conversation, and `i`
@@ -141,6 +165,9 @@ lets you answer there.
 Press `space`, `a`, `w`, one after the other. Say what you want, in your own words. `tab` goes to the line
 `repository`: check the project there, `←` `→` change it. Yours is not there? Press `→` until *a path*, then `tab`,
 and type its folder, such as `~/practice`. volee finds a name, and shows the command under **WILL RUN**. `↵` runs it.
+
+![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
 
 Start small: "add a line about installation to the README, and commit it".
 
@@ -168,6 +195,9 @@ When the agent has committed and finished its turn, the top line says `1 to read
   the files, means that volee saw nobody run the tests.
 - `d` shows the changes, and `q` closes them, not `esc`. If you have lazygit, volee first asks
   what to open them with, and `↵` takes its own view. `f` asks for a fix, in your own words.
+
+![In Messages, the first choice of a finished work is sent. The work opens, with its summary, its risk, what it left open and its files.](../../../../public/films/read.webp)
+*The choice is called _Merge it_, but nothing is merged here: it opens the work.*
 
 **Is it only on your machine, like the practice one?** When you are happy with the work, `m`, then `y`.
 

@@ -75,6 +75,8 @@
 | signed in | connecté (à un compte) | |
 | pane, tab, window | un panneau, un onglet, une fenêtre | un volet |
 | multiplexer | un multiplexeur | |
+| the control tower for your coding agents | la tour de contrôle de vos agents de code | une tour de contrôle pour |
+| coding agent orchestrator | un orchestrateur d'agents de code | |
 | plain terminal | un terminal ordinaire | |
 | shell | le shell | |
 | key; to press | une touche ; taper | presser |

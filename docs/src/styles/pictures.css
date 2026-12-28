@@ -3,7 +3,7 @@
 .picture circle { fill: var(--main); } .picture rect { fill: var(--raise); stroke: var(--edge); stroke-width: 1.5; } .picture .chief { stroke: var(--accent); stroke-width: 2.5; } .picture .frame { fill: none; stroke: var(--accent); stroke-dasharray: 5 4; }
 .picture .line, .picture .link { fill: none; stroke: var(--soft); stroke-width: 2; } .picture .link { stroke-width: 1.5; stroke: var(--edge); } .picture .head { fill: var(--soft); }
 .picture .around { fill: none; stroke: var(--soft); stroke-width: 2; stroke-dasharray: 5 4; } .picture .dim { fill: var(--soft); font-weight: 500; }
-.wide-picture { overflow-x: auto; padding: .5rem 0; } .wide-picture svg { max-width: none; } .wide-picture .parts { width: clamp(44rem, 100%, 47.5rem); }
+.wide-picture { overflow-x: auto; padding: .5rem 0; } .wide-picture svg { width: 100%; min-width: 40rem; max-width: 42.5rem; } .wide-picture .parts { width: clamp(44rem, 100%, 47.5rem); }
 
 /* ---- the screen of volee, as a picture (front/drawn.mjs) ---- */
 .still { container-type: inline-size; overflow: hidden; padding: 6px 8px; background: var(--term); box-shadow: 0 0 0 1px var(--edge); } .cells { position: relative; font: 400 min(1rem, calc(100cqw / var(--c) / .6))/var(--l) var(--mono); font-variant-ligatures: none; white-space: pre; color: #cdd6f4; width: calc(var(--c) * .6em); max-width: none; --sy: 1.25; } [data-theme="light"] .cells { color: #4c4f69; }

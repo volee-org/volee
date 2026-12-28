@@ -165,6 +165,9 @@ one change for each project.
 **What you see.** The mission, and its workers under it. At the end, one change to read
 for each project, however many workers there were.
 
+![In the tree, the selection starts on a worker in red, which waits for a permission. It goes up to the coordinator of its mission, up again to the lead, then back down to the worker.](../../../../public/films/tree.webp)
+*Follow the selection: a worker, its coordinator, then the lead above them.*
+
 ## At the end of a mission
 
 The three steps are the same, whoever did the work:

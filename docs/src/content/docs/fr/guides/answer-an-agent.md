@@ -28,8 +28,8 @@ disparaît alors de l'autre endroit.
 `n` passe à la demande suivante. Celle que vous laissez de côté reviendra. `o` ouvre la conversation de
 l'agent, pour y répondre ou pour voir ce qui a mené à sa question.
 
-<!-- PICTURE: Messages on a permission, with the list on the left, the command and its four
-     answers. Recorded screen: messages__tests__night_permission_120x40. -->
+![Messages s'ouvre sur un agent qui demande à lancer make migrate. L'autorisation pour cette fois est choisie, puis envoyée. Une barre compte cinq secondes, et volee dit que la réponse est arrivée.](../../../../../public/films/answer-a-permission.webp)
+*`1` ne fait que choisir. Après `↵`, la réponse attend cinq secondes avant de partir : `u` la reprend. Le film coupe cette attente, là où l'image s'assombrit.*
 
 ## Autoriser ou refuser une commande
 
@@ -58,6 +58,9 @@ choix proposés.
 - **Plusieurs réponses possibles :** chaque chiffre coche ou décoche une réponse. `↵` les envoie.
 - **Plusieurs questions à la fois :** `↵` garde chaque réponse, `h` et `l` reculent et avancent. À la
   fin, vous les relisez toutes, et un dernier `↵` les envoie ensemble.
+
+![Dans Messages, un agent demande quel index de recherche essayer d'abord, avec deux réponses. La deuxième est choisie et envoyée, et volee dit qu'elle est arrivée.](../../../../../public/films/answer-a-question.webp)
+*Sur la première ligne, un agent de moins vous attend dès que vous envoyez. Le film coupe les cinq secondes, là où l'image s'assombrit.*
 
 Vous ne savez plus de quoi il s'agit ? `c` montre la dernière chose que l'agent a dite, et `o` ouvre sa
 conversation.
@@ -136,6 +139,9 @@ prévient avant. Si vous quittez volee, les réponses en attente partent aussi t
 Quittez avec `q` ou `ctrl+c` : volee attend que votre réponse soit arrivée. Si vous fermez la fenêtre du
 terminal, une réponse des dernières secondes peut se perdre sans que rien ne le dise. L'agent, lui,
 attend toujours.
+
+Si vous fermez Messages (`esc`) avant `↵`, la réponse choisie est oubliée : choisissez-la de nouveau en revenant. Le texte
+que vous avez écrit reste : `i` le reprend.
 
 </details>
 

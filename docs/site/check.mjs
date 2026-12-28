@@ -24,7 +24,9 @@ const plain = (s) => s.replace(/&#x26;|&#38;|&amp;/g, '&').replace(/&#39;|&#x27;
 
 export async function check(out) {
   const files = new Set((await readdir(out, { recursive: true })).map((f) => f.replaceAll('\\', '/'))), pages = new Map(), wrong = new Map(), say = (what, f) => wrong.set(what, [...(wrong.get(what) ?? []), f]);
-  for (const f of files) if (f.endsWith('.html')) pages.set(f, (await readFile(out + f, 'utf8')).replace(/<!--[\s\S]*?-->/g, ''));
+  /* A comment of the pages is for who writes them: none is published. */
+  const noted = (html, f) => { for (const [note] of html.matchAll(/<!--[\s\S]*?(?:-->|$)/g)) say(`the comment "${note.replace(/\s+/g, ' ').slice(0, 60)}" is published`, f); return html; };
+  for (const f of files) if (f.endsWith('.html')) pages.set(f, noted(await readFile(out + f, 'utf8'), f));
   const ids = new Map([...pages].map(([f, html]) => [f, new Set([...html.matchAll(/\s(?:id|name)=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map((m) => plain(m[1] ?? m[2] ?? m[3])))]));
   for (const [f, html] of pages) {
     const here = new URL(BASE + f.replace(/(^|\/)index\.html$/, '$1'), 'http://site');

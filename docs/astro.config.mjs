@@ -12,7 +12,7 @@ export default defineConfig({
     oneEnglishPage(), // before the search is made
     starlight({
       title: 'volee',
-      description: 'See which of your coding agents needs you, from your terminal.',
+      description: 'volee, the control tower for your coding agents: a coding agent orchestrator that shows who needs you, and checks before it merges.',
       defaultLocale: 'root',
       locales: { root: { label: 'English', lang: 'en' }, fr: { label: 'Français', lang: 'fr' } },
       social: [{ icon: 'github', label: 'GitHub', href: REPO }],

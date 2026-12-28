@@ -46,15 +46,34 @@ Trois touches suffisent pour l'instant : `M` réunit ce que les agents attendent
 les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est `maj` et
 `m`.
 
+![volee s'ouvre sur des agents inventés, présentés en arbre. La sélection descend jusqu'à docs-fix, qui a fini. Messages s'ouvre sur lui et propose la suite, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
+*Les touches sont sur la ligne du bas, et `esc` ramène toujours en arrière.*
+
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
 
 ## Ouvrir volee pour la première fois
+
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+Sur l'un des écrans, une IA peut vous aider. Commencez dans un dossier vide, où elle n'a rien à lire
+([pourquoi](first-start.md#ce-quelle-peut-lire)) :
+
+```sh
+mkdir -p ~/volee-start && cd ~/volee-start
+claude
+```
+
+Claude Code demande si vous faites confiance à ce dossier : dites oui, puis quittez avec `/exit`. Sans cet accord, l'IA ne
+peut pas démarrer. Ensuite, dans le même dossier :
 
 ```sh
 volee
 ```
 
-La première fois, quatre petits écrans se suivent. Rien n'est écrit sans votre accord.
+Après cette première fois, tapez `volee` où vous voulez.
+
+La première fois, quatre petits écrans se suivent. Rien ne change dans vos réglages ni dans vos projets sans votre
+accord.
 
 1. **Ce qu'il a trouvé.** Votre agent, git, et le nombre de projets où une IA a travaillé.
 2. **Les couleurs.** Choisissez un thème : l'écran change à mesure que vous parcourez la liste.
@@ -62,9 +81,11 @@ La première fois, quatre petits écrans se suivent. Rien n'est écrit sans votr
    volee ajoute ses propres lignes dans `~/.claude/settings.json`, pour que vos agents le
    préviennent quand ils vous attendent. La relecture automatique, elle, n'est pas cochée : une
    deuxième IA lirait chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
-   `o` montre les fichiers, `↵` puis `y` enregistre.
+   `o` montre les fichiers, `↵` puis `y` enregistre. **Allez jusqu'à ce `y`** : si vous quittez avant,
+   la relecture automatique est activée.
 4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
-   fichier et utilise votre quota Claude. Sinon, tapez `m` et cochez-les vous-même.
+   fichier et utilise votre quota Claude. C'est vous qui validez la liste. Sinon, tapez `m` et
+   cochez-les vous-même.
 
 **L'écran affiche *No project seen* (aucun projet vu) ?** Il ne liste que les projets où une IA a déjà
 travaillé. Continuez avec `↵`. Vous ajouterez le vôtre plus tard, depuis un terminal, en donnant son
@@ -83,7 +104,9 @@ comment en lancer un.
 **Claude Code est-il bien relié ?** Dans un autre terminal, lancez `volee doctor` : la ligne `hooks`
 dit `the account's hooks cover every session`.
 
-Vous pouvez sortir à chaque étape avec `esc`. Pour retrouver ces écrans, tapez `espace`, `u`, `s`. **Si vous
+Que regarde volee, et que peut lire cette IA ? [Le premier démarrage](first-start.md) le dit en détail.
+
+Vous pouvez sortir à chaque étape avec `esc`. Pour changer la liste plus tard, tapez `espace`, `u`, `s`. **Si vous
 sortez avant d'avoir enregistré vos choix, la relecture automatique est activée** : les changements de
 chaque travail fini partent chez Anthropic, avec votre compte Claude, et comptent dans votre quota. Pour
 la désactiver, tapez `,` et allez sur *automatic review* (relecture automatique).
@@ -139,6 +162,9 @@ Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites ou
 **Vous verrez** *It arrived* (elle est arrivée) dans Messages, puis l'agent reprendre. Dans le deuxième terminal, il dit que
 le fichier est là. Ce n'était qu'un essai, supprimez-le : `rm ~/practice/try.txt`.
 
+![Messages s'ouvre sur un agent qui demande à lancer make migrate. L'autorisation pour cette fois est choisie, puis envoyée. Une barre compte cinq secondes, et volee dit que la réponse est arrivée.](../../../../../public/films/answer-a-permission.webp)
+*`1` ne fait que choisir. Après `↵`, la réponse attend cinq secondes avant de partir : `u` la reprend. Le film coupe cette attente, là où l'image s'assombrit.*
+
 Messages est un raccourci, pas un passage obligé. L'agent pose la question en même temps dans sa
 conversation : ici, dans le terminal où vous l'avez lancé. Répondez où vous voulez, la première
 réponse compte. Si l'agent a été lancé depuis volee, `o` dans Messages, ou `↵` sur l'écran principal,
@@ -150,6 +176,9 @@ Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots. `tab` passe �
 projet) : vérifiez-la, `←` `→` en changent. Le vôtre n'y est pas ? Tapez `→` jusqu'à *a path* (un chemin), puis
 `tab`, et tapez son dossier, par exemple `~/practice`. volee trouve un nom et
 montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
+
+![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
@@ -178,6 +207,9 @@ montre son travail sous **TO READ** (à lire), ou par un `✓` dans la rangée d
   côté des fichiers, veut dire que volee n'a vu personne lancer les tests.
 - Avec `d`, les changements. `q` les ferme, pas `esc`. Si vous avez lazygit, volee demande
   d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
+
+![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
+*Le choix s'appelle _Merge it_ (le fusionner), mais rien n'est fusionné ici : il ouvre le travail.*
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
 convient, tapez `m`, puis `y`.

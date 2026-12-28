@@ -17,8 +17,8 @@ There is something to merge once the agent has committed and finished its turn. 
 you merge it or put it away, even once the session of the agent is over. A result with no commit, such as an
 answer to your question, is there to read only.
 
-<!-- PICTURE: a finished work, whole: summary, risk, review, left open, files.
-     Recorded screen: act__tests__work_100x30, or the work of docs-fix in the demo. -->
+![In Messages, the first choice of a finished work is sent. The work opens, with its summary, its risk, what it left open and its files.](../../../../public/films/read.webp)
+*The choice is called _Merge it_, but nothing is merged here: it opens the work.*
 
 ## Read it in one minute
 
@@ -51,6 +51,9 @@ work, until you choose otherwise**: at the first start, or later with [the *auto
 you agree with a point of it, write it there. The agent takes up your text in the same conversation, even if it
 was stopped. Its work comes back under **TO READ** once it has committed again.
 
+![On a finished work, a text field opens. A sentence asks to say which page the link is on. Once it is sent, volee says so.](../../../../public/films/fix.webp)
+*You write on the work itself, without looking for the agent.*
+
 If the screen says *not delivered*, nothing was sent, and your text is there to copy.
 
 ## Merge
@@ -60,6 +63,9 @@ told not to push: press `w` and ask it "push your branch and open a pull request
 refuses to merge, even if the window says *a merge commit on this machine*.
 
 `m` shows where the work goes and the exact commit. `y` merges. `esc` changes nothing.
+
+![On a finished work, a window asks whether to merge it into main. After y, it says that the work is merged into main.](../../../../public/films/merge.webp)
+*`m` asks, and only `y` merges. Here, the project is on this machine only.*
 
 What happens then depends on your project:
 
@@ -78,9 +84,6 @@ step](who-does-what.md#what-happens-when-you-merge)
 
 With 0.30.0, when you opened the work from Messages, the bottom line may say *That request is gone... Nothing was
 sent.* after a merge. **It is merged all the same** if the window says `Merged`, or if the Journal does.
-
-<!-- PICTURE: the merge window, with the pull request, the commit and "y merge esc cancel".
-     Recorded screen: act__tests__merge_100x30. -->
 
 ## When volee refuses to merge
 

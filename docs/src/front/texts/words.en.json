@@ -1,4 +1,5 @@
 {
+  "about": "volee, the control tower for your coding agents: a coding agent orchestrator that shows who needs you, and checks before it merges.",
   "skip": "Skip to the content",
   "nav": "Site",
   "nav.how": "See it work",
@@ -13,6 +14,7 @@
   "keyslabel": "Keys of the demo",
   "foot": "volee is free software, under the MIT or Apache 2.0 licence. The agents of the demo are invented.",
   "branchescap": "The mission “refunds” in two repositories. Each square is a commit.",
+  "startalt": "The list volee shows at the first start: three projects, each with what an AI left in it. Two are ticked, the third is not.",
   "branchesalt": "Drawing of the branches of one mission. In the repository api, the first agent, refunds-api, works right on the branch mission/refunds, and a second one, refunds-tests, works on its own branch and delivers to it. In the repository web, refunds-web is alone, right on mission/refunds. You merge each mission/refunds into main, once.",
   "oakalt": "A great oak with nine small birds, one for each agent of the demo.",
   "stillalt": "The screen of volee at this step, with the invented team.",

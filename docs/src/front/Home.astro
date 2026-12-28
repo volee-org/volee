@@ -23,12 +23,13 @@ import Top from './parts/Top.astro';
 import Problem from './parts/Problem.astro';
 import Questions from './parts/Questions.astro';
 import Roles from './parts/Roles.astro';
+import Start from './parts/Start.astro';
 import Settings from './parts/Settings.astro';
 import Works from './parts/Works.astro';
 
 const { lang } = Astro.props, t = textIn(lang), home = lang === 'fr' ? `${BASE}fr/` : BASE;
 const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&');
-const title = `volee: ${plain(t('h1'))}`, about = plain(t('sub')), at = (path) => new URL(path, Astro.site).href;
+const title = plain(t('h1')), about = plain(t('about')), at = (path) => new URL(path, Astro.site).href;
 ---
 <!doctype html>
 <html lang={lang}>
@@ -61,6 +62,7 @@ const title = `volee: ${plain(t('h1'))}`, about = plain(t('sub')), at = (path) =
       <Demo t={t} />
       <canvas id="post" aria-hidden="true" hidden></canvas>
       <Problem t={t} />
+      <Start t={t} />
       <Missions t={t} />
       <Roles t={t} lang={lang} />
       <Ask t={t} />

@@ -28,8 +28,8 @@ closes by itself.
 `n` goes to the next request. The one you leave comes back later. `o` opens the conversation of the
 agent, to answer there or to see what led to its question.
 
-<!-- PICTURE: Messages on a permission, with the list on the left, the command and its four
-     answers. Recorded screen: messages__tests__night_permission_120x40. -->
+![Messages opens on an agent that asks to run make migrate. Allow, this time only is chosen, then sent. A bar counts five seconds, and volee says that the answer arrived.](../../../../public/films/answer-a-permission.webp)
+*`1` only chooses. After `↵`, the answer waits five seconds before it leaves: `u` takes it back. The film cuts that wait, where the picture darkens.*
 
 ## Allow or refuse a command
 
@@ -56,6 +56,9 @@ In Messages, the same keys. `i` answers in your own words, whatever the choices 
 - **Several answers allowed:** a digit ticks one, and ticks it off. `↵` sends them.
 - **Several questions at once:** `↵` keeps each answer, `h` and `l` go back and forth. At the
   end you read them all again, and one last `↵` sends them together.
+
+![In Messages, an agent asks which search index to try first, with two answers. The second one is chosen and sent, and volee says that it arrived.](../../../../public/films/answer-a-question.webp)
+*On the top line, one agent less waits for you as soon as you send. The film cuts the five seconds, where the picture darkens.*
 
 Not sure what it is about? `c` shows the last thing the agent said, and `o` opens its conversation.
 
@@ -127,6 +130,9 @@ so before. If you quit volee, the answers that wait leave at once too.
 
 Quit with `q` or `ctrl+c`: volee waits until your answer has arrived. If you close the terminal window
 instead, an answer of the last seconds may be lost, and nothing says so. The agent then goes on asking.
+
+Closing Messages (`esc`) before `↵` forgets the answer you had chosen: choose it again when you come back. The words you wrote stay:
+`i` takes them up again.
 
 </details>
 
