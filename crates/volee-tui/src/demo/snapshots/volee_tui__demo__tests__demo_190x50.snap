@@ -51,4 +51,4 @@ expression: "screen(&mut demo, width, height)"
 │ ctx      48%                   │┃  docs-fix is finished: select it and press o to read it.                                                                                                 ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- DEMO   ↵ open  v list  / filter  │ M Messages 5  J Journal  W Worktrees  │ ␣ menu  ? keys  q leave
+ DEMO   ↵ open  v list  / filter  │ M Messages 5  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q leave

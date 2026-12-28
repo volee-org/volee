@@ -230,7 +230,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     };
 
     // Asked before anything reads the terminal.
-    let terminal_is = theme::detect(env.get("COLORFGBG").map(String::as_str));
+    let (terminal_is, its_own) = theme::detect(env.get("COLORFGBG").map(String::as_str));
     let colorless = env.get("NO_COLOR").is_some_and(|set| !set.is_empty());
     app.look = Look::new(
         options.theme.clone(),
@@ -239,6 +239,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
         terminal_is,
     );
     app.look.colorless = colorless;
+    app.look.told = its_own;
     app.note = app.look.refused();
     let last = theme::settings::load_diff(&options.settings);
     app.act.shown = act::diff::Shown::read(last.as_deref());
@@ -430,18 +431,18 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     base,
                     branch,
                     name,
-                })) => app.diff_asked(
-                    act::diff::Compared {
-                        dir,
-                        base,
-                        branch,
-                        name,
-                    },
-                    act::diff::Installed {
-                        lazygit: on_path("lazygit"),
-                        delta: on_path("delta"),
-                    },
-                ),
+                })) => {
+                    let installed = act::shades::installed(&dir);
+                    app.diff_asked(
+                        act::diff::Compared {
+                            dir,
+                            base,
+                            branch,
+                            name,
+                        },
+                        installed,
+                    )
+                }
                 other => other,
             };
             match effect {
@@ -481,13 +482,15 @@ fn interface(options: &Options, alone: bool) -> Closed {
                             name,
                             claude: app.launching.claude.clone(),
                             size,
+                            colours: app.look.colours(false),
                         },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
                     ));
                 }
-                Some(Effect::Terminal(attach, then)) => {
+                Some(Effect::Terminal(mut attach, then)) => {
+                    attach.program.colours = app.look.colours(false);
                     let size = view_size(terminal.size().ok(), app.kept.full);
                     let (number, feed) = (viewed.next(app.live.as_mut(), size), sender.clone());
                     viewed.handle =
@@ -2438,6 +2441,7 @@ mod tests {
             env: Vec::new(),
             unset: Vec::new(),
             at_once: false,
+            colours: volee_live::Colours::default(),
         }
     }
 

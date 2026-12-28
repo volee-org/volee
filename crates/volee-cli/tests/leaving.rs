@@ -207,6 +207,7 @@ fn answers_and_quits(root: &Path, takes: Takes) -> (String, Duration, bool) {
             .map(str::to_owned)
             .to_vec(),
         at_once: true,
+        colours: volee_live::Colours::default(),
     });
     terminal.shows("ls trees");
     terminal.types("M");

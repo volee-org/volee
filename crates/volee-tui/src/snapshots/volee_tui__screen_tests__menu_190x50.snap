@@ -33,13 +33,13 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                                      ┗━ + zoom · M answer ━━━┛  ╰───────────────────────╯  ╰───────────────────────╯                     ┃
 │                                │┃                                                        ╰─◇ cart tota… ● 2 min                                                                            ┃
 │                                │┃                                                        ╰─◎ watch the… ● 4 min                                                                            ┃
-│                                │┃                                                        ╰─▷ cargo tes… ● 5 min                                                                            ┃
-│                                │┃                                                        ╰─▫ gate.sh    ● 30 min           ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│                                │┃                                                        ╰─◇ pytest or… ✓ 3 min            ║                                                              ║┃
-╰─ ? keys ───────────────────────╯┃                                                        ╰─ 3 finished                     ║  a agents…        lead, mission, link, end                   ║┃
-╭─ api-orders ───────────────────╮┃                                                                                          ║  g git…           changes, review, fix, merge                ║┃
-│ ◉ permission · 12 min          │┃                                                                                          ║  o open           everything volee knows of it               ║┃
-│ Bash  pytest tests/orders -q   │┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
+│                                │┃                                                        ╰─▷ cargo tes… ● 5 min            ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│                                │┃                                                        ╰─▫ gate.sh    ● 30 min           ║                                                              ║┃
+│                                │┃                                                        ╰─◇ pytest or… ✓ 3 min            ║  a agents…        lead, mission, link, end                   ║┃
+╰─ ? keys ───────────────────────╯┃                                                        ╰─ 3 finished                     ║  g git…           changes, review, fix, merge                ║┃
+╭─ api-orders ───────────────────╮┃                                                                                          ║  o open           everything volee knows of it               ║┃
+│ ◉ permission · 12 min          │┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
+│ Bash  pytest tests/orders -q   │┃                                                                                          ║  , settings       who decides, sound, theme (also ,)         ║┃
 │ Run the order tests            │┃                                                                                          ║  k keys           every key of this screen (also ?)          ║┃
 │ repo     shop-api              │┃                                                                                          ║  M Messages       who waits for you, and answering           ║┃
 │ branch   feat/orders           │┃                                                                                          ║  J Journal        what happened, the newest first            ║┃

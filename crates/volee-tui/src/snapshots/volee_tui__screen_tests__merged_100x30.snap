@@ -31,4 +31,4 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

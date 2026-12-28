@@ -16,7 +16,7 @@ expression: "screen(&mut app, width, height)"
 │   ● nightly╔═ diff · web-checkout ══════════════════════════════════════════════════╗  ● 30 min  ┃
 │   ○ try-rat║                                                                        ║  ✓ 3 min   ┃
 │            ║  ▸ volee      the whole change against main                            ║d      38%  ┃
-│            ║    lazygit    what is not committed, and the commits one by one        ║       22%  ┃
+│            ║    lazygit    only what is not committed                               ║       22%  ┃
 ╰─ ? keys ───║                                                                        ║            ┃
 ╭─ api-orders║  ↵ open   ↑↓ choose   esc close                                        ║            ┃
 │ ◉ permissio║                                                                        ║            ┃

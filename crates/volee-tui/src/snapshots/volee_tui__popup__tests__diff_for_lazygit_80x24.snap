@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/popup.rs
+expression: "screen(&mut app, width, height)"
+---
+╔═ diff · web-checkout · against main ═════════════════════════════════════════╗
+║src/cart.rs                                                                   ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+╚═ q closes it   nothing uncommitted for lazygit: this is the whole change ════╝

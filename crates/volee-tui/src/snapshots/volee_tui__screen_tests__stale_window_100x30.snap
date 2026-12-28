@@ -31,4 +31,4 @@ expression: shown
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
 ╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   ↵ open  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

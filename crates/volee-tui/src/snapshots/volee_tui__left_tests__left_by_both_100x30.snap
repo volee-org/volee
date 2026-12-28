@@ -31,4 +31,4 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ unfold them ───────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   v tree  / filter  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   v tree  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
