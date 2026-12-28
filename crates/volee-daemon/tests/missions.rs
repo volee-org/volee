@@ -3652,6 +3652,61 @@ async fn an_open_mission_is_given_a_version() {
     assert!(world.act("docs", number("1.4.0")).await.ok);
 }
 
+/// Whether the only agent of `mission` is the worker `session`.
+fn is_alone(snapshot: &Snapshot, mission: &str, session: &str) -> bool {
+    let mut its = (snapshot.agents.iter()).filter(|a| a.mission.as_deref() == Some(mission));
+    let one = its.next().map(|a| (a.session_id.as_str(), a.place));
+    one == Some((session, Place::Worker)) && its.next().is_none()
+}
+
+/// The start of an id is written, and nothing proves which session it is: that one stays
+/// apart, its card stays, and the person says it with `L`. One agent is left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_that_proves_nothing_is_settled_by_the_person() {
+    const CAME: &str = "48ea197e-1111-4222-8333-444455556666";
+    let world = start().await;
+    let project = world.projects.join("any");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join(format!("{CAME}.jsonl")), "{}\n").unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let unknown = LaunchRecord {
+        session_id: None,
+        ..world.worker("cart")
+    };
+    let given = world.seat(unknown).await.unwrap();
+    world.starts("cart").await.unwrap();
+    let put = LaunchRecord {
+        short_id: Some("48ea197e".to_owned()),
+        ..given.clone()
+    };
+    world.client.call::<RecordsPut>(put).await.unwrap();
+    world.harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("cart".to_owned()),
+        pid: Some(world.process.id()),
+        ..ListedSession::new(
+            SessionKey::claude(CAME),
+            given.seat.unwrap().folder,
+            AgentState::Idle,
+        )
+    }]);
+    let unstarted = UnstartedParams {
+        launch: "cart".to_owned(),
+        why: "claude did not say the session it started".to_owned(),
+    };
+    let client = &world.client;
+    client.call::<PrepareUnstarted>(unstarted).await.unwrap();
+    let doubt = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == CAME && a.may_be.is_some() && a.place == Place::Own)
+    };
+    let shown = world.snapshot(doubt).await;
+    assert!(is_alone(&shown, "cart", "launch:cart"));
+    let link = linking(CAME, Some("cart"), None);
+    client.call::<RolesLink>(link).await.unwrap();
+    world.snapshot(|s| is_alone(s, "cart", CAME)).await;
+}
+
 /// Nothing showed the agent, though it runs: a message to it is refused, with the way
 /// out, and that way works. The person says which session it is, and it gets the next.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -3711,8 +3766,8 @@ async fn a_message_to_one_that_nothing_showed_goes_once_the_person_links_it() {
     assert!(why.contains("A session of that name is there"), "{why}");
     let link = linking(CAME, Some("cart"), None);
     client.call::<RolesLink>(link).await.unwrap();
-    let settled = |s: &Snapshot| worker(s, CAME) && s.agents.iter().all(|a| a.session_id != card);
-    world.snapshot(settled).await;
+    // The card is gone: one agent is left.
+    world.snapshot(|s| is_alone(s, "cart", CAME)).await;
     let gone = send(CAME).await.unwrap();
     assert!(gone.letter.is_some(), "{:?}", gone.refused);
 }
@@ -3749,12 +3804,9 @@ async fn a_worker_is_tied_to_its_launch_from_its_card_to_its_conversation() {
         .await
         .unwrap();
     let is = |s: &Snapshot, id: &str| {
-        let its = |a: &&UiAgent| a.mission.as_deref() == Some("cart") && a.name.is_some();
-        let mut its = s.agents.iter().filter(its);
-        let one = its.next().is_some_and(|a| {
-            a.session_id == id && a.place == Place::Worker && a.parent.as_deref() == Some("boss")
-        });
-        one && its.next().is_none()
+        let mut agents = s.agents.iter();
+        let under = agents.any(|a| a.session_id == id && a.parent.as_deref() == Some("boss"));
+        under && is_alone(s, "cart", id)
     };
     let prepare = StartParams {
         launch: "cart".to_owned(),

@@ -187,6 +187,8 @@ struct Sources {
     /// The launched sessions this daemon saw listed: once one is not, it
     /// ended, and keeps the repository and the branch it was last seen on.
     listed: Mutex<HashMap<String, Seen>>,
+    /// The listed sessions that nothing proves to be of their launch.
+    doubts: Mutex<born::Doubts>,
     /// The process table and when it was last read.
     processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
     /// The programs each session's agent launched, running and ended.
@@ -231,6 +233,7 @@ impl Ui {
                 store: Some(Mutex::new(store)),
                 digests: Arc::default(),
                 transcripts: Mutex::default(),
+                doubts: Mutex::default(),
                 listed: Mutex::default(),
                 processes: Mutex::default(),
                 programs: Mutex::default(),
@@ -323,6 +326,7 @@ pub(crate) fn start(
         store,
         digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
+        doubts: Mutex::default(),
         listed: Mutex::default(),
         processes: Mutex::default(),
         programs: Mutex::default(),
@@ -1918,9 +1922,9 @@ impl Sources {
             let card = view.agents.iter().find(|card| card.session_id == session)?;
             Some(card.started_at?.as_millis())
         };
-        let launches = self.launches_of(&agents, &started);
-        // Who stays once its session ended: the links of the person count too.
         let linked = self.roles();
+        let launches = self.launches_of(&agents, &linked, &started);
+        // Who stays once its session ended: the links of the person count too.
         let known = roles::over(&linked, &launches);
         let ended = self.ended(&known, &agents);
         agents.extend(ended);
@@ -2301,45 +2305,33 @@ impl Sources {
     }
 
     /// The open launches, the oldest first, each with the whole id of its session
-    /// as soon as `agents` show it and it is proven to be born of that launch.
-    /// `started` says when Claude Code started a session.
+    /// as soon as `agents` show it and it is proven to be born of that launch
+    /// ([`Self::proven`]). The store is not held while that is looked for.
     fn launches_of(
         &self,
         agents: &[UiAgent],
+        linked: &volee_proto::roles::RolesFile,
         started: &dyn Fn(&str) -> Option<i64>,
     ) -> Vec<LaunchRecord> {
-        let Some(store) = self.store() else {
-            return Vec::new();
-        };
-        let launches = crate::launches::open(&store).unwrap_or_default();
-        // The start of an id, and the listed sessions that have it.
-        let its = |r: &LaunchRecord| -> Vec<&str> {
-            let sessions = agents.iter().map(|a| a.session_id.as_str());
-            let half = r.session_id.is_none() && r.short_id.is_some();
-            sessions.filter(|id| half && r.is_of(id)).collect()
-        };
-        if launches.iter().all(|r| its(r).is_empty()) {
+        let read = || crate::launches::open(&*self.store()?).ok();
+        let mut launches = read().unwrap_or_default();
+        if launches.iter().all(|r| born::listed(r, agents).is_empty()) {
             return launches;
         }
-        let proven: BTreeMap<String, String> = (launches.iter())
-            .filter_map(|record| {
-                let its = its(record);
-                let [session] = its.as_slice() else {
-                    return None;
-                };
-                let born = self.is_born_of(&store, record, session, started(session));
-                born.then(|| (record.id.clone(), (*session).to_owned()))
-            })
-            .collect();
-        if !proven.is_empty()
-            && let Err(error) = crate::launches::came(&store, &proven)
-        {
-            tracing::warn!(%error, "cannot write down which session a launch started");
+        let linked = linked.roles.iter().map(|r| r.session_id.clone()).collect();
+        let proven = self.proven(&launches, agents, &linked, started);
+        if !proven.is_empty() {
+            let came = self
+                .store()
+                .map(|store| crate::launches::came(&store, &proven));
+            if let Some(Err(error)) = came {
+                tracing::warn!(%error, "cannot write down which session a launch started");
+            }
+            launches = read().unwrap_or(launches);
         }
-        let mut launches = crate::launches::open(&store).unwrap_or(launches);
         for record in &mut launches {
             // Nothing proves that it is this one: it gets no role from it.
-            if !its(record).is_empty() {
+            if !born::listed(record, agents).is_empty() {
                 record.short_id = None;
             }
         }

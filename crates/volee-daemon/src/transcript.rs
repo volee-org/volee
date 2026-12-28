@@ -168,6 +168,12 @@ pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathB
     transcripts(projects, session).into_iter().next()
 }
 
+/// Whether Claude Code writes the conversation of `session` where it works in `cwd`.
+pub(crate) fn is_written(projects: &Path, cwd: &Path, session: &str) -> bool {
+    let file = file_of(session).map(|file| projects.join(encode_cwd(cwd)).join(file));
+    file.is_some_and(|file| file.is_file())
+}
+
 /// When the conversation in `file` began, in milliseconds since the Unix epoch:
 /// when the file was made, else when it was last written.
 pub(crate) fn begun_at(file: &Path) -> Option<i64> {
