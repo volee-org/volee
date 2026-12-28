@@ -605,7 +605,7 @@ impl App {
         !self.reading_work()
             && self
                 .selected_agent()
-                .is_some_and(|agent| self.shown(agent) && self.to_close(agent))
+                .is_some_and(|agent| self.stands(agent) && self.to_close(agent))
     }
 
     /// What is to read of a mission: the newest thing that came of it and that

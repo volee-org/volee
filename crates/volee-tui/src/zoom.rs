@@ -336,11 +336,11 @@ impl App {
         let Some((mission, was)) = on.filter(|(_, was)| self.selected.as_ref() == Some(was)) else {
             return;
         };
-        let there = self.agent(&was).is_some_and(|a| self.shown(a));
+        let there = self.agent(&was).is_some_and(|a| self.stands(a));
         if there || self.decision(&was).is_some() {
             return;
         }
-        if let Some(now) = self.line_of(&mission).filter(|a| self.shown(a)) {
+        if let Some(now) = self.line_of(&mission).filter(|a| self.stands(a)) {
             self.selected = Some(now.session_id.clone());
         }
     }
