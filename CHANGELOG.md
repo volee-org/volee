@@ -30,7 +30,7 @@ Upgrading:
 - **tui**: Keep what you write to an agent that goes away in the middle of it: the window stays, says why, and shows what was not sent, for you to copy. Only `esc` and `ctrl+q` close it. volee writes that text nowhere else
 - **tui**: Answer in your own words, with `i`, a request that waits, from its line over a conversation. A refusal leaves only once you read the whole request: when it is too long to be above the field, `↵` opens it, and `r` there has your words
 - **tui**: Open an address that a program broke over several rows with a second `ctrl`+click, once volee has shown you the address it read
-- **cli**: Read in `volee ls --json` the last thing an agent said that teaches something (`last_said`), and how many commits it delivered to its mission (`delivered`)
+- **cli**: Read in `volee ls --json` how many commits an agent delivered to its mission (`delivered`)
 
 ### Changed
 
