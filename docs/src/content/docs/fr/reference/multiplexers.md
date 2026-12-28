@@ -23,7 +23,7 @@ Il n'y a rien à régler.
 
 ## Ce qu'un adaptateur apporte
 
-| | Dans un terminal ordinaire | Avec un adaptateur |
+| Ce que vous faites | Dans un terminal ordinaire | Avec un adaptateur |
 | --- | --- | --- |
 | Voir vos agents, leur répondre, leur écrire, fusionner | oui | oui |
 | Ouvrir la conversation d'un agent lancé depuis volee | oui | oui |
@@ -44,7 +44,7 @@ Vous pouvez fermer un onglet que volee a ouvert avec `p` : l'agent continue.
 Avec les quatre, vous allez dans le panneau d'un agent, vous ouvrez sa conversation dans volee et vous y mettez fin. Une
 seule chose diffère :
 
-| | Rex | tmux | tuios | herdr |
+| Adaptateur | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- |
 | Où s'ouvre une commande qu'un agent propose | un panneau flottant | un panneau flottant | une fenêtre | un panneau à côté |
 | Essayé avec | 0.1.0 (build 2181) | 3.8 | 0.12.1 | 0.8.2 |
