@@ -6,8 +6,10 @@ After this page you can say what volee does, what it leaves to others, and
 whether it is for you.
 
 **volee is a control tower for your coding agents, in your terminal.** It shows
-every Claude Code session on your machine, brings what waits for you to one
-place, and helps you read the work before you take it.
+what each one is doing, brings what waits for you to one place, and helps you read
+the work before you take it.
+
+The agent it supports today is Claude Code.
 
 ## The problem
 
@@ -17,8 +19,8 @@ it was in. The agents are fast. What runs out is your attention.
 
 ## What it does
 
-- **It shows who is there.** Every session of your account, what it is doing and
-  who it works for. You do not have to start your agents with volee.
+- **It shows who is there.** Your agents, what each one is doing and who it works
+  for. You do not have to start your agents with volee.
 - **It brings you the questions.** An agent asks for a permission or needs an
   answer: you see it, read what each answer does, and reply without looking for
   its terminal.
@@ -32,9 +34,9 @@ it was in. The agents are fast. What runs out is your attention.
 
 ## What it does not do
 
-- **It is not an AI.** The agents are Claude Code, with your account and your
+- **It is not an AI.** The agents are yours, with your own account and your own
   settings.
-- **It is not a sandbox.** What an agent may do is decided by Claude Code's
+- **It is not a sandbox.** What an agent may do is decided by its own
   permissions. volee shows you the requests; it does not build a wall.
 - **It does not decide for you**, unless you write a rule that says so. With no
   answer from you, volee allows nothing.
@@ -48,14 +50,15 @@ it was in. The agents are fast. What runs out is your attention.
 
 | Yes, if | Not today, if |
 | --- | --- |
-| You often have more than one Claude Code session open | You use one session at a time, and that is fine |
+| You often have more than one agent at work | You use one at a time, and that is fine |
 | You work on macOS or Linux, in a terminal | You are on Windows |
-| You use Claude Code | You mostly use another AI: it can ask you questions through volee, and nothing more |
+| Your agent is Claude Code | Your agent is another one: see [Agents](agents.md) |
 | You want to read before you merge | You want agents that merge without you: volee can, for changes your rules call low risk, but it is not made for that |
 | You accept a young program, before 1.0 | You need a version that promises not to change |
 
-Do you use Claude Code's `auto` mode, where it answers its own permission requests?
-Then none reaches volee. Questions and finished work still do.
+Does your agent grant permissions by itself, as Claude Code does in its `auto`
+[mode](agents.md#permission-modes)? Then no request reaches volee. Questions and
+finished work still do.
 
 ## Next
 

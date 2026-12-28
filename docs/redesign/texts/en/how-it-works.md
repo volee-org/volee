@@ -12,9 +12,9 @@ everything else.
    your agents                 volee                      you
 
   +-------------+   tells   +-----------+   shows   +--------------+
-  | Claude Code | --------> |           | --------> |              |
-  | Claude Code | --------> |  daemon   |           |  volee, in   |
-  | Claude Code | --------> |           | <-------- | your terminal|
+  |   agent     | --------> |           | --------> |              |
+  |   agent     | --------> |  daemon   |           |  volee, in   |
+  |   agent     | --------> |           | <-------- | your terminal|
   +-------------+ <-------- +-----------+  answers  +--------------+
                    answer        |
                                  | asks
@@ -27,22 +27,23 @@ by the same way. For everything about the code, volee asks git.
 
 ## Five words
 
-**Agent.** A Claude Code session. One you opened yourself counts as much as one
-volee started.
+**Agent.** An AI at work on your code, in a session of its own. One you opened
+yourself counts as much as one volee started. The agent volee supports today is
+[Claude Code](agents.md#claude-code).
 
 **Daemon.** The small program that listens, in the background, on your machine
 only. You never look at it. What you look at is volee's screen, in your terminal.
 Close that screen when you like: your agents and the daemon go on.
 
 **Decision.** Something that waits for you: a permission ("may I run this
-command?"), a question ("which of these two?") or finished work to read. Claude
-Code asks in its own terminal too: answer where you like, the first answer
+command?"), a question ("which of these two?") or finished work to read. The
+agent asks in its own terminal too: answer where you like, the first answer
 counts.
 
 **Mission.** Something you want done: a goal, and the agents that work on it, each
 in its own copy of the project. A mission can have a single agent.
 
-**Lead.** A session you talk to, which hands out the work instead of doing it. You
+**Lead.** An agent you talk to, which hands out the work instead of doing it. You
 need none to start.
 
 That is all you need. The other words come with the pages that use them.
@@ -50,15 +51,15 @@ That is all you need. The other words come with the pages that use them.
 ## A story
 
 1. You ask for a login page. An agent starts, on a branch of its own.
-2. It wants to install a package. Claude Code asks for a permission; volee holds
-   the request and shows it to you. The agent waits.
+2. It wants to install a package, and asks for a permission. volee holds the
+   request and shows it to you. The agent waits.
 3. You allow it, once. The agent goes on.
 4. It stops, with three commits. volee reads git and shows you the work: what
    changed, how risky it looks by simple rules, what is not done.
 5. You ask for a correction. It comes. You merge the commit you read.
 
 At step 2, had you been at lunch, nothing would have been decided. The request would
-have waited, in Claude Code's own terminal and, for an hour, in volee too.
+have waited, in the agent's own terminal and, for an hour, in volee too.
 
 ## Two ideas behind it
 

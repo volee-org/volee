@@ -259,7 +259,8 @@ report a hook error and go on, **unverified**, to try before writing it.
 | A newer version can upgrade the database, and an older one then refuses it. | installation.md; `store/migrations.rs` |
 | MIT or Apache 2.0, at your choice. | `LICENSE-MIT`, `LICENSE-APACHE` |
 
-**Other AIs.** Say it early: volee is for Claude Code today.
+**Which agents.** Claude Code is the one supported today. How the site says it, and
+where: [plan.md](plan.md), section 1. The table below is for the page "Agents".
 
 | | Claude Code | Codex CLI, OpenCode, Gemini CLI and others |
 | --- | --- | --- |

@@ -7,6 +7,7 @@
 # Is it safe?
 
 In a hurry? Read the table. And you can always [remove everything](#remove-everything).
+This page is about volee with Claude Code, the agent it supports today.
 
 ## In short
 
@@ -15,15 +16,15 @@ In a hurry? Read the table. And you can always [remove everything](#remove-every
 | Can it allow a command without me? | **No.** Silence is never a yes, and volee refuses an agent that tries |
 | Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, if the automatic review is on. Never to us: volee has no server |
 | Can it merge without me? | **Not unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high |
-| Can an agent merge? | **Only a lead**, a session you put in charge of others, and only their work |
+| Can an agent merge? | **Only a lead**, an agent you put in charge of others, and only their work |
 | Can someone on the network reach it? | **No.** It listens on your machine only |
 | Does it stop an agent that goes wrong? | **No.** volee is not a sandbox. See [what it cannot prevent](#what-volee-cannot-prevent) |
 
-**If you do not answer, nothing is decided.** Claude Code asks in its own terminal
+**If you do not answer, nothing is decided.** The agent asks in its own terminal
 too, and goes on asking there if volee stops or breaks down.
 
 *How to check: with an agent waiting for a permission, run `volee daemon stop`. The
-request is still in Claude Code's terminal.*
+request is still in the agent's own terminal.*
 
 ## What leaves your machine
 
@@ -51,12 +52,12 @@ return {
 }
 ```
 
-volee never runs `git push`. Your agents can, like in any Claude Code session.
+volee never runs `git push`. Your agents can, as they could without volee.
 
 ## What it reads and writes
 
-**It reads** what Claude Code tells it (your prompts, the commands and files of
-your agents), Claude Code's record of a finished session, your projects through
+**It reads** what your agents tell it (your prompts, their commands and the files
+they touch), Claude Code's record of a finished session, your projects through
 `git`, and the list of running programs. It reads an agent's screen only while you
 have it open.
 
@@ -92,8 +93,9 @@ volee starts with your computer only if you run `volee daemon install`.
 
 ## What volee cannot prevent
 
-- **An agent doing harm with what it is allowed.** Claude Code's permissions decide
-  that. In its `auto` mode, it answers by itself and volee sees no request.
+- **An agent doing harm with what it is allowed.** Its own permissions decide
+  that. In a [mode](agents.md#permission-modes) that grants them without asking, such as
+  Claude Code's `auto`, volee sees no request.
 - **An agent starting others.** Any agent can start one through volee, and that
   spends your quota. No setting prevents it today.
 - **An agent working around a refusal.** A no stops that request. It may try
@@ -177,7 +179,7 @@ You need no lead. The whole table: [Work with a lead](work-with-a-lead.md).
 In this order: the first command needs volee to still be there.
 
 ```sh
-volee agents remove          # its lines in Claude Code's settings
+volee agents remove          # its lines in your agent's settings
 volee daemon uninstall       # only if you had it start with your computer
 volee daemon stop
 rm ~/.local/bin/volee
@@ -201,6 +203,6 @@ rm -f ~/.config/fish/conf.d/volee-cli.env.fish
 </details>
 
 **What stays, because it is yours:** your projects, the copies agents worked in and
-their branches, Claude Code's sessions, and agents still running.
+their branches, your agents' sessions, and agents still running.
 
 *How to check, before `rm`: `volee agents status` says `claude: found, missing`.*

@@ -114,3 +114,20 @@ and 8) for the installer.
 3. A session opened by hand, in a plain terminal: `←` at its empty prompt, then `↵` in volee.
 4. For the page "Agents": a question and an opinion from an AI volee does not list, through
    `volee mcp`.
+
+## The page "Agents"
+
+[Its text](../texts/en/agents.md) is for 0.30.0 too, read at the same commit.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Version | 2.1.330, `claude update` | `harness/claude.rs:38`; guide/installation.md |
+| What volee writes | Its own lines, at the next turn, nothing when volee is stopped | guide/installation.md "Hooks"; `setup/agents/claude.rs:17`; `cli/cmd/hook.rs:10` |
+| The sessions volee shows | Interactive and in the background, not `claude -p` | guide/concepts.md "Agent" |
+| Permission modes | The three that may ask | `proto/tune.rs:63`, `:73` |
+| | No request in `auto` | guide/getting-started.md "See it work" |
+| | `manual` is `default` | `daemon/digest.rs:178` |
+| | `,` then `tab` stops the agent and starts it again | guide/interface.md "The settings of an agent". Only for an agent volee launched |
+| | Not said: `bypassPermissions` and `dontAsk`, which volee does not offer | `proto/tune.rs:61` |
+| The background | What volee starts; `←`, then `↵`; a pane is found | guide/interface.md "The live view"; `tui/see.rs:237` |
+| An AI that is not in this list | A question, an opinion, reading answers, nothing wakes it; not listed, started or followed | `mcp/server.rs:105`, `:133`, `:170`; `setup/ais.rs:297`; reference/mcp.md. **No other AI was tried** |

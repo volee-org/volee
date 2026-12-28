@@ -13,7 +13,9 @@ Linux.
 | First steps, 2 | `... \| less` | The script can be read, nothing runs |
 | First steps, 3 | `volee demo` with no network and no Claude Code | It works, `q` leaves, no file is written |
 | First steps, 4 | `setup --dry-run`, `setup`, `status` | Nothing written, then only volee's lines, then `claude: found, current` |
-| First steps, 5 | A session with `--permission-mode default` | A request appears in volee |
+| First steps, 5; Agents | A session with `--permission-mode default`, then one in `auto` | A request appears in volee; none does |
+| Agents | `←` at the empty prompt of a session in a plain terminal, then `↵` in volee | It opens in volee |
+| Agents | The MCP extract, in an AI volee does not list | Its question appears in volee, and it reads the answer |
 | First steps, 4 | `setup --project .`, then `remove --project .`, in a project | Only that project's `.claude/settings.local.json` changes |
 | Safe, what it writes | `ls -la` on the state folder | Only the user can open it |
 | Safe, secrets | A project with a `.worktreeinclude`, a `.env.local`, a key; launch an agent | The first is copied without a question, the key is refused |

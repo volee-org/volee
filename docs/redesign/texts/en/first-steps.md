@@ -1,4 +1,5 @@
-<!-- Page 5 of plan.md. Facts: sections 3, 5, 7, 8. Written up to the moment volee
+<!-- REPLACED by ../../home-texts/first-steps.en.md: do not publish.
+     Page 5 of plan.md. Facts: sections 3, 5, 7, 8. Written up to the moment volee
      opens. Checks to run before publishing: ../to-try.md -->
 
 # First steps

@@ -7,7 +7,8 @@
 # Est-ce sans danger ?
 
 Vous êtes pressé ? Lisez le tableau. Et vous pouvez toujours [tout
-enlever](#tout-enlever).
+enlever](#tout-enlever). Cette page parle de volee avec Claude Code, l'agent qu'il prend en
+charge aujourd'hui.
 
 ## En bref
 
@@ -16,16 +17,16 @@ enlever](#tout-enlever).
 | Peut-il autoriser une commande sans moi ? | **Non.** Un silence ne vaut jamais un oui, et volee refuse un agent qui essaie |
 | Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans qu'on le lui demande : le début de la tâche de chaque agent. Les changements eux-mêmes, si la relecture automatique est activée. Jamais à nous : volee n'a pas de serveur |
 | Peut-il fusionner sans moi ? | **Pas si vous ne l'activez pas**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque |
-| Un agent peut-il fusionner ? | **Seulement un « lead »**, une session que vous avez mise à la tête des autres, et seulement leur travail |
+| Un agent peut-il fusionner ? | **Seulement un « lead »**, un agent que vous avez mis à la tête des autres, et seulement leur travail |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
 
-**Si vous ne répondez pas, rien n'est décidé.** Claude Code pose aussi la question
+**Si vous ne répondez pas, rien n'est décidé.** L'agent pose aussi la question
 dans son propre terminal, et continue de la poser là si volee s'arrête ou tombe en
 panne.
 
 *Pour vérifier : quand un agent attend une autorisation, lancez `volee daemon stop`.
-La demande est toujours dans le terminal de Claude Code.*
+La demande est toujours dans le terminal de l'agent.*
 
 ## Ce qui sort de votre machine
 
@@ -54,13 +55,13 @@ return {
 }
 ```
 
-volee ne lance jamais `git push`. Vos agents le peuvent, comme dans toute session Claude
-Code.
+volee ne lance jamais `git push`. Vos agents le peuvent, comme ils le pourraient
+sans volee.
 
 ## Ce qu'il lit et ce qu'il écrit
 
-**Il lit** ce que Claude Code lui signale (vos demandes, les commandes et les fichiers
-de vos agents), l'historique que Claude Code garde d'une session finie, vos projets
+**Il lit** ce que vos agents lui signalent (vos demandes, leurs commandes et les fichiers
+qu'ils touchent), l'historique que Claude Code garde d'une session finie, vos projets
 avec `git`, et la liste des programmes ouverts. Il lit l'écran d'un agent seulement tant
 que cet écran est ouvert dans volee.
 
@@ -98,9 +99,10 @@ volee ne démarre avec votre ordinateur que si vous lancez `volee daemon install
 
 ## Ce que volee ne peut pas empêcher
 
-- **Un agent qui fait des dégâts avec ce qu'il a le droit de faire.** Ce sont les
-  permissions de Claude Code qui en décident. Dans son mode `auto`, il répond tout seul
-  et volee ne voit passer aucune demande.
+- **Un agent qui fait des dégâts avec ce qu'il a le droit de faire.** Ce sont
+  ses propres autorisations qui en décident. Dans un
+  [mode](../en/agents.md#permission-modes) (en anglais) qui les accorde sans demander, comme
+  `auto` dans Claude Code, volee ne voit passer aucune demande.
 - **Un agent qui en lance d'autres.** N'importe quel agent peut en lancer un avec volee,
   et cela dépense votre quota. Aucun réglage ne l'empêche aujourd'hui.
 - **Un agent qui contourne un refus.** Votre non arrête cette demande-là. Il peut essayer
@@ -197,7 +199,7 @@ Vous pouvez vous passer de lead. Le tableau complet :
 Dans cet ordre : la première commande a besoin que volee soit encore là.
 
 ```sh
-volee agents remove          # ses lignes dans les réglages de Claude Code
+volee agents remove          # ses lignes dans les réglages de votre agent
 volee daemon uninstall       # seulement si vous le faisiez démarrer avec l'ordinateur
 volee daemon stop
 rm ~/.local/bin/volee
@@ -221,6 +223,6 @@ rm -f ~/.config/fish/conf.d/volee-cli.env.fish
 </details>
 
 **Ce qui reste, parce que c'est à vous :** vos projets, les copies où des agents ont
-travaillé et leurs branches, les sessions de Claude Code, et les agents encore ouverts.
+travaillé et leurs branches, les sessions de vos agents, et les agents encore ouverts.
 
 *Pour vérifier, avant les `rm` : `volee agents status` dit `claude: found, missing`.*

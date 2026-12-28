@@ -18,6 +18,13 @@ do, and ends with the next page. The same invented team everywhere, the demo
 included. A new word is explained where it is first needed. No link to a design
 decision inside a sentence; a line "How to check" at the end of a section.
 
+**Which agent.** volee is a tool for coding agents. Say "your agent" or "your
+agents"; name Claude Code only for a useful fact: a command, a setting, a file, a
+version, an account. A page that needs it says once that Claude Code is the agent
+supported today, and the home page says it beside the install command. No promise
+about another one. What is true of one agent is written on page 19, and the others
+link to it.
+
 **When.** *Now* means that no key and no screen is needed. The rest waits for the
 version named, because its words would be wrong on the day it comes out.
 
@@ -29,7 +36,7 @@ version named, because its words would be wrong on the day it comes out.
 | 2 | **Play** (the demo) | What is it like? | Has answered, refused and merged, without installing | New (section 2) | EN, FR | After 0.30.0 |
 | 3 | **What volee is** | What does it do, and not do? | Knows if they are the right person for it | introduction.md; facts 5, 8 | EN | Now |
 | 4 | **How it works** | What is the idea behind it? | Has five words and one drawing in mind: agent, daemon, decision, mission, lead | concepts.md, overview.md | EN | Now |
-| 5 | **First steps** | How do I start? | Has installed volee, played `volee demo`, connected Claude Code and answered one question | getting-started.md, installation.md, tour.md | EN, FR | Up to the moment volee opens: now. The rest: 0.30.0 |
+| 5 | **First steps** | How do I start? | Has installed volee, played `volee demo`, connected their agent and answered one question | getting-started.md, installation.md, tour.md | EN, FR | Up to the moment volee opens: now. The rest: 0.30.0 |
 | 6 | **Is it safe?** | What does it do to my machine? | Knows what it reads, writes and sends, what needs a yes, what it cannot prevent, what it costs, how to remove it | facts.md; SECURITY.md | EN, FR | Now |
 
 "Is it safe?" is linked from the home page, the install step and the foot of
@@ -60,8 +67,31 @@ English only.
 | 16 | **Commands** | Those a person types; those agents run | cli.md | 0.28.0 |
 | 17 | **Rules** | Three recipes, then the full list | rules.md | Now |
 | 18 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.30.0: the screens change again |
-| 19 | **Other AIs** | What works with them (they can ask you a question) and what does not | mcp.md; facts 8 | Now |
+| 19 | **Agents** | One part for each agent supported, all with the same headings: version, what volee writes in its settings, the sessions shown, permission modes, the background, the account. Claude Code is the first. Then what an AI that is not listed can do (ask you a question) | installation.md "Hooks"; getting-started.md; multiplexers.md; mcp.md | [Written](texts/en/agents.md), for 0.30.0 |
 | 20 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
+
+### What still depends on Claude Code
+
+If volee supports a second agent, page 19 gets one more part, and these places are read
+again. The pages not written yet are judged by what they come from.
+
+| Page | What is true of Claude Code only |
+| --- | --- |
+| 1 Home | The line beside the install command; its row in "What it works with"; the questions on what leaves the machine and on the quota; `auto`, as an example |
+| 2 Play | "The review uses your Claude account" |
+| 3 What volee is, 4 How it works | The sentence "supported today"; in 3, one row of "Is it for you?" and `auto`, as an example |
+| 5 First steps | The version, the first screens and the file they write, the command that starts a session that asks, the quota |
+| 6 Is it safe? | **The most, and on purpose**: what goes to Anthropic, the quota, the settings file, the record of a finished session, the copy started by mistake |
+| 8 Give work to an agent | The command shown before the launch, the models, the question about trusting the folder |
+| 9 Read and merge its work | The review: the program that runs it, its model, its quota |
+| 11 Tidy up | How a session in the background is ended |
+| 12 Make it yours | The model, the effort and the permission mode of one agent, and the restart they need |
+| 13 When something is wrong | The version, the lines missing from the settings, a mode that asks nothing |
+| 15 Settings, 16 Commands | The models by name; `--agent claude` |
+| 18 With tmux, Rex, tuios or herdr | What runs in the background, with no pane: a link to page 19 |
+
+Pages 7, 10, 14, 17 and 20 should need nothing but a link to page 19. How volee reads
+Claude Code stays in the architecture pages.
 
 ### At the foot of the page, not in the menu
 
@@ -91,8 +121,8 @@ is sent." Each mission has at most four actions, in any order one likes, and sta
 | **What you do** | 1. Open the request. 2. Read what each answer does. 3. Answer. | 1. Open the request. 2. Read the whole command and what it does. 3. Refuse, and write why. | 1. Open the work. 2. Read the risk and the one remark of the AI review. 3. Ask for a fix. 4. Merge. |
 | **What you see** | It goes back to weaving, with your answer. | It reads your reason and takes another way: a branch and a pull request. | The fix comes, the egg opens. |
 | **What you learn** | Agents wait for you in one place. | A no is an answer, and a reason helps. Nothing is decided without you. | The review is an opinion; you decide; you merge what you read. |
-| **What volee really does** | It holds the question for a day while Claude Code shows its own dialog too. The first answer wins. With no answer, nothing is decided. | It says in words what a command does when it is certain, and says nothing when it is not. The reason goes back to the model. The agent chooses what it does next: another way is likely, not certain. | It reads git and the transcript, sends your request to the agent, and merges only the commit you read: if the branch moved, it refuses. |
-| **What the page adds** | | In Claude Code's `auto` mode, Claude Code decides permissions itself and volee shows none. Refusing is not a sandbox. | The review uses your Claude account. |
+| **What volee really does** | It holds the question for a day while the agent shows its own dialog too. The first answer wins. With no answer, nothing is decided. | It says in words what a command does when it is certain, and says nothing when it is not. The reason goes back to the model. The agent chooses what it does next: another way is likely, not certain. | It reads git and the transcript, sends your request to the agent, and merges only the commit you read: if the branch moved, it refuses. |
+| **What the page adds** | | In a mode where the agent grants permissions by itself, volee shows none. Refusing is not a sandbox. | The review uses your Claude account. |
 
 Then **free exploration**: the same team, more requests, the film of the birds;
 and one line, "The real one: `volee demo`".
@@ -155,10 +185,10 @@ this order:
 | Logo, one sentence, at most four badges | 30 | A control tower for your coding agents, in your terminal |
 | One still picture, light and dark | 20 | The real screen, on the invented team (0.30.0) |
 | Why | 100 | Several agents, one attention: what waits for you, in one place |
-| Try it | 90 | The link to the demo; the install command; `volee demo`, and what one should see |
+| Try it | 90 | The link to the demo; the install command and, beside it, the agent supported today, Claude Code; `volee demo`, and what one should see |
 | What it does | 150 | See, decide, read and merge, hand out: one line each |
 | What it does to your machine | 180 | What it writes, what it sends, what it never does and the exceptions, the command that removes it |
-| What you need, and status | 90 | Claude Code, git, macOS or Linux; before 1.0; other AIs can only ask you a question |
+| What you need, and status | 90 | Claude Code 2.1.330, git, macOS or Linux; before 1.0 |
 | Links, contributing, licence | 70 | The site, security, contributing |
 
 No table of keys: it is what gets old first. The part about the machine can be

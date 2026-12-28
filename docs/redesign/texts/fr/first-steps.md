@@ -1,4 +1,5 @@
-<!-- Page 5 de plan.md, en français. Mêmes faits que ../en/first-steps.md.
+<!-- REMPLACÉ par ../../home-texts/first-steps.fr.md : ne pas publier.
+     Page 5 de plan.md, en français. Mêmes faits que ../en/first-steps.md.
      À essayer avant de publier : ../to-try.md -->
 
 # Premiers pas
