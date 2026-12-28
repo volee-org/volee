@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::runtime::{Handle, Id};
 use volee_core::harness::HarnessKind;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_harness::{Capabilities, Harness, HarnessError, Version};
@@ -27,14 +28,25 @@ pub(crate) const TRIES: usize = 1200;
 
 /// The agents whose processes run this one now. Of all the tests of this
 /// program: each daemon knows only the numbers its own test listed.
-static RUN_BY: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+static RUN_BY: Mutex<Vec<(Id, u32)>> = Mutex::new(Vec::new());
+
+/// The test that runs this: each has a runtime of its own, and its daemons run there.
+fn this_test() -> Option<Id> {
+    Some(Handle::try_current().ok()?.id())
+}
 
 /// Says that whoever calls the daemon is at a terminal: the person, unless a
-/// test lists this process as an agent's, or [`run_by`] one.
+/// test lists this process as an agent's, or [`run_by`] one: then an AI is above it,
+/// whether volee lists that agent yet or not.
 #[allow(clippy::unnecessary_wraps)] // What the daemon takes.
 pub(crate) fn typed(pid: u32) -> Option<volee_mux::process::Line> {
     let mut line = volee_mux::process::Line::typed(pid);
-    line.pids.extend(RUN_BY.lock().unwrap().iter());
+    let here = this_test();
+    let run_by = RUN_BY.lock().unwrap();
+    let its = run_by.iter().filter(|(test, _)| Some(*test) == here);
+    let own = line.pids.len();
+    line.pids.extend(its.map(|(_, pid)| pid));
+    line.agent = line.pids.len() > own;
     Some(line)
 }
 
@@ -72,7 +84,8 @@ pub(crate) fn a_process() -> u32 {
 
 /// While it is kept, what calls the daemon is run by the process `pid`.
 pub(crate) fn run_by(pid: u32) -> RunBy {
-    RUN_BY.lock().unwrap().push(pid);
+    let test = this_test().expect("a test of tokio");
+    RUN_BY.lock().unwrap().push((test, pid));
     RunBy(pid)
 }
 
@@ -80,7 +93,7 @@ pub(crate) struct RunBy(u32);
 
 impl Drop for RunBy {
     fn drop(&mut self) {
-        RUN_BY.lock().unwrap().retain(|pid| *pid != self.0);
+        RUN_BY.lock().unwrap().retain(|(_, pid)| *pid != self.0);
     }
 }
 
