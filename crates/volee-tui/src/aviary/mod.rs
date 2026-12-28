@@ -20,6 +20,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 
+use unicode_width::UnicodeWidthStr as _;
 use volee_proto::film::What;
 use volee_proto::settings::find;
 use volee_proto::tune::Change;
@@ -94,9 +95,13 @@ pub(crate) struct Aviary {
     closed: Option<BTreeSet<(String, Option<i64>)>>,
     /// What `n` said last, when it opened nothing.
     answer: String,
-    /// What was chosen in the window they came over, to give it back as it was.
-    under: Option<Option<String>>,
+    /// The window they came over, to give it back as it was.
+    under: Option<Under>,
 }
+
+/// What was chosen in the window the birds came over.
+#[derive(Clone, Debug)]
+struct Under(Option<String>);
 
 /// A message nobody saw yet.
 struct News {
@@ -197,7 +202,7 @@ impl App {
     pub(crate) fn open_birds(&mut self) -> Option<Effect> {
         if !self.aviary.on {
             let window = self.drawer().is_some();
-            self.aviary.under = window.then(|| self.selected.clone());
+            self.aviary.under = window.then(|| Under(self.selected.clone()));
         }
         self.aviary.on = true;
         self.aviary.heard = None;
@@ -212,7 +217,7 @@ impl App {
     /// Closes it and forgets what it drew: nothing is left to run.
     pub(crate) fn close_birds(&mut self) {
         self.aviary.on = false;
-        if let Some(chosen) = self.aviary.under.take()
+        if let Some(Under(chosen)) = self.aviary.under.take()
             && self.drawer().is_some()
         {
             self.selected = chosen;

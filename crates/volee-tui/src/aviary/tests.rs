@@ -520,7 +520,7 @@ fn n_opens_an_opinion_when_nothing_else_waits() {
         for key in ['n', 'N'] {
             let mut app = app(facts.clone());
             draw_at(&mut app, size);
-            assert!(app.asks_waiting().is_empty());
+            assert_eq!(app.asks_waiting().len(), 0);
             press(&mut app, KeyCode::Char(key));
             assert!(app.asks.is_some(), "{size:?} {key}");
             let screen = seen(&mut app, size);
@@ -654,24 +654,14 @@ fn nothing_waits_is_not_said_beside_somebody_who_asks() {
     }
 }
 
-/// Who is counted and has no request here is named, with where to go: a dialog in its terminal, an
-/// agent that stopped, a question its lead has first.
+/// Who is counted and has no request here is named, with where to go: an agent that stopped, a
+/// question its lead has first. What waits in a terminal has its line in the window.
 #[test]
 fn n_names_who_waits_when_it_has_nothing_to_open() {
     type Waits = fn(&mut Snapshot, &str);
     let quiet = nobody_asks();
     let (id, _) = worker(&quiet);
-    let changes: [(Waits, &str); 3] = [
-        (
-            |facts, id| {
-                let one = agent(facts, id);
-                one.waiting_for = Some("a dialog to be answered".to_owned());
-                one.state = Some(AgentState::NeedsInput {
-                    request: InputRequest::Dialog,
-                });
-            },
-            ", in its terminal, waits for you: a dialog to be answered.",
-        ),
+    let changes: [(Waits, &str); 2] = [
         (
             |facts, id| agent(facts, id).state = Some(AgentState::Failed),
             " stopped",
@@ -710,6 +700,18 @@ fn n_names_who_waits_when_it_has_nothing_to_open() {
         app.take(facts);
         assert!(!line(&mut app).contains(NOTHING), "{words}");
     }
+    let mut facts = quiet;
+    let one = agent(&mut facts, &id);
+    one.waiting_for = Some("a dialog to be answered".to_owned());
+    one.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Dialog,
+    });
+    let mut app = app(facts);
+    draw_at(&mut app, (190, 50));
+    press(&mut app, KeyCode::Char('n'));
+    assert!(app.asks.is_some());
+    let screen = seen(&mut app, (190, 50));
+    assert!(screen.contains("a dialog to be answered"), "{screen}");
 }
 
 #[test]
