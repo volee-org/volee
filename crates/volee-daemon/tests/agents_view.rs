@@ -1467,6 +1467,11 @@ async fn work_finished_before_the_daemon_started_does_not_ring_once_git_is_read(
         assert_eq!(daemon.rung.load(Ordering::SeqCst), 0, "fails: {fails}");
         // One that finishes now rings.
         let new = "22222222-2222-4333-8444-555555555555";
+        // Listed before git is read for it, it rings for what it did since the daemon
+        // started: its hooks say now, not in 1970.
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let at = i64::try_from(since.unwrap().as_millis()).unwrap();
+        let events = [("UserPromptSubmit", at), ("Stop", at + 1)];
         hooks(&daemon.store, new, &events);
         let new_one = session(new, &daemon.worktree, AgentState::Idle);
         daemon.harness.set(vec![old, new_one]);
