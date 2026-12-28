@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
-use tokio::sync::{Notify, mpsc, watch};
+use tokio::sync::{Notify, watch};
 use volee_core::state::AgentState;
 use volee_proto::act::Acted;
 use volee_proto::again::Start;
@@ -543,7 +543,7 @@ pub(crate) async fn subscribe(
     ui: Option<Arc<Ui>>,
     request: volee_proto::rpc::Request,
     peer: Option<u32>,
-    outgoing: mpsc::UnboundedSender<String>,
+    outgoing: crate::server::Outgoing,
 ) {
     let answer = |snapshot: &Snapshot| {
         serde_json::to_value(snapshot)
@@ -873,6 +873,76 @@ pub(crate) async fn go_on(
     Ok(moved.is_some())
 }
 
+/// Whether `role` can be the one of `session`, asked by `caller`; the reason when not.
+fn fits(
+    snapshot: &Snapshot,
+    caller: &crate::delegation::Caller,
+    session: &str,
+    role: &Role,
+) -> Result<(), String> {
+    let (agents, missions) = (&snapshot.agents, &snapshot.missions);
+    if let Role::Coordinator { mission, .. } = role {
+        if *caller == crate::delegation::Caller::Agent(session.to_owned()) {
+            return Err(
+                "refused: an agent does not make itself the coordinator of a mission: the person, \
+                 or the lead above, links it"
+                    .to_owned(),
+            );
+        }
+        let mut there = crate::missions::coordinators(agents, mission);
+        if let Some(first) = there.find(|a| a.session_id != session) {
+            return Err(format!(
+                "{} coordinates the mission {mission} already. To take that back: {}. Then link \
+                 this one",
+                volee_proto::mission::display_name(first),
+                crate::missions::unlink(first, agents)
+            ));
+        }
+    }
+    match role {
+        Role::Coordinator {
+            lead: Some(lead), ..
+        }
+        | Role::Worker {
+            lead: Some(lead), ..
+        } => {
+            let found =
+                roles::lead_of(lead, agents).ok_or_else(|| format!("{lead} is not a lead"))?;
+            if volee_proto::roles::circles(session, &found, agents) {
+                return Err(format!(
+                    "{lead} works under this session: linked to it, neither would lead"
+                ));
+            }
+        }
+        _ => {}
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = role
+        && !missions.iter().any(|m| &m.name == mission)
+    {
+        return Err(format!("there is no mission named {mission}"));
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = role
+        && agents.iter().any(|a| {
+            a.place == Place::Mission
+                && a.mission.as_ref() == Some(mission)
+                // Linked to lead it, it goes back to work for it: the link is replaced.
+                && !(a.session_id == session && crate::trees::is_linked(a))
+                && volee_proto::roles::circles(session, &a.session_id, agents)
+        })
+    {
+        return Err(format!(
+            "the mission {mission} is led by this session: it cannot work for it"
+        ));
+    }
+    Ok(())
+}
+
 /// `roles.link`: records the role of a session in `roles.json` and tells the
 /// interfaces. Nothing is typed into the session and it is not moved.
 pub(crate) async fn link_role(
@@ -889,68 +959,12 @@ pub(crate) async fn link_role(
         .clone()
         .ok_or_else(unavailable)?;
     let snapshot = ui.with_roles().ok_or_else(unavailable)?;
-    let (agents, missions) = (&snapshot.agents, &snapshot.missions);
+    let agents = &snapshot.agents;
     let bad = |why: String| DaemonError::InvalidParams(why);
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
     let (caller, now) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     crate::delegation::may_link(&now, &caller, &session).map_err(bad)?;
-    if let Role::Coordinator { mission, .. } = &params.role {
-        if caller == crate::delegation::Caller::Agent(session.clone()) {
-            return Err(bad(
-                "refused: an agent does not make itself the coordinator of a mission: the person, \
-                 or the lead above, links it"
-                    .to_owned(),
-            ));
-        }
-        let mut there = crate::missions::coordinators(agents, mission);
-        if let Some(first) = there.find(|a| a.session_id != session) {
-            return Err(bad(format!(
-                "{} coordinates the mission {mission} already. To take that back: {}. Then link \
-                 this one",
-                volee_proto::mission::display_name(first),
-                crate::missions::unlink(first, agents)
-            )));
-        }
-    }
-    match &params.role {
-        Role::Coordinator {
-            lead: Some(lead), ..
-        }
-        | Role::Worker {
-            lead: Some(lead), ..
-        } => {
-            let found =
-                roles::lead_of(lead, agents).ok_or_else(|| bad(format!("{lead} is not a lead")))?;
-            if volee_proto::roles::circles(&session, &found, agents) {
-                return Err(bad(format!(
-                    "{lead} works under this session: linked to it, neither would lead"
-                )));
-            }
-        }
-        _ => {}
-    }
-    if let Role::Worker {
-        mission: Some(mission),
-        ..
-    } = &params.role
-        && !missions.iter().any(|m| &m.name == mission)
-    {
-        return Err(bad(format!("there is no mission named {mission}")));
-    }
-    if let Role::Worker {
-        mission: Some(mission),
-        ..
-    } = &params.role
-        && agents.iter().any(|a| {
-            a.place == Place::Mission
-                && a.mission.as_ref() == Some(mission)
-                && volee_proto::roles::circles(&session, &a.session_id, agents)
-        })
-    {
-        return Err(bad(format!(
-            "the mission {mission} is led by this session: it cannot work for it"
-        )));
-    }
+    fits(&snapshot, &caller, &session, &params.role).map_err(bad)?;
     let name = agents
         .iter()
         .find(|a| a.session_id == session)

@@ -1,7 +1,7 @@
 //! What becomes of a request when the client that sent it leaves: what acts for
 //! somebody goes to its end, what only tells the client something ends with it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use volee_mux::process::{Line, ReadLine};
@@ -146,27 +146,13 @@ impl Drop for Doing<'_> {
 }
 
 /// The requests of one client that are being answered.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct Requests {
     acts: JoinSet<()>,
     others: JoinSet<()>,
-    left: watch::Sender<bool>,
 }
 
 impl Requests {
-    pub(crate) fn new() -> Self {
-        Self {
-            acts: JoinSet::new(),
-            others: JoinSet::new(),
-            left: watch::Sender::new(false),
-        }
-    }
-
-    /// Whether the client left, for one of its requests.
-    pub(crate) fn left(&self) -> watch::Receiver<bool> {
-        self.left.subscribe()
-    }
-
     pub(crate) fn start(&mut self, fate: Fate, work: impl Future<Output = ()> + Send + 'static) {
         match fate {
             Fate::ToItsEnd(_) => self.acts.spawn(work),
@@ -174,19 +160,22 @@ impl Requests {
         };
     }
 
-    /// Ends what ends with the client, and waits for the rest. `gone`: the client left,
-    /// and nobody hears how it ends. Whoever drops this cuts all of it.
-    pub(crate) async fn finish(mut self, gone: bool) {
-        self.left.send_replace(gone);
+    /// Ends what ends with the client, and waits for the rest. Whoever drops this cuts all
+    /// of it.
+    pub(crate) async fn finish(mut self) {
         self.others.abort_all();
         while self.acts.join_next().await.is_some() {}
     }
 }
 
+/// The processes that were read for a client. `None`: nobody can say who it was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Seen(pub(crate) Option<Line>);
+
 /// Who is at the other end, being read: the process may be gone by the time a request
 /// needs it.
 #[derive(Clone, Debug)]
-pub(crate) struct Arrived(watch::Receiver<Option<Option<Line>>>);
+pub(crate) struct Arrived(watch::Receiver<Option<Seen>>);
 
 tokio::task_local! {
     static ARRIVED: Arrived;
@@ -194,7 +183,7 @@ tokio::task_local! {
 
 impl Arrived {
     /// Starts to read the process `peer` now. When it is gone already, it is who it was
-    /// when it opened the connection, if that was read `before`: never a guess.
+    /// `before`, when that is known ([`Openers`]): never a guess.
     pub(crate) fn read(callers: ReadLine, peer: Option<u32>, before: Option<Self>) -> Self {
         let (say, read) = watch::channel(None);
         tokio::spawn(async move {
@@ -207,14 +196,14 @@ impl Arrived {
             {
                 line = before.line().await;
             }
-            let _ = say.send(Some(line));
+            let _ = say.send(Some(Seen(line)));
         });
         Self(read)
     }
 
     async fn line(mut self) -> Option<Line> {
         let read = self.0.wait_for(Option::is_some).await;
-        read.ok().and_then(|line| line.clone()).flatten()
+        read.ok().and_then(|seen| seen.clone()?.0)
     }
 
     /// Does `work` for whoever this is: see [`who`].
@@ -223,11 +212,55 @@ impl Arrived {
     }
 }
 
+/// Who the interfaces open now are, each read when it opened. An interface asks on a
+/// connection of its own, and its terminal may be closed right after a key: its process is
+/// gone before it is read. While its first connection is open, its process id is no other's.
+#[derive(Debug, Default)]
+pub(crate) struct Openers(Mutex<HashMap<u32, (usize, Arrived)>>);
+
+impl Openers {
+    /// Reads `peer`, which opens an interface, and keeps it until the answer is dropped.
+    pub(crate) fn enter(&self, callers: ReadLine, peer: Option<u32>) -> Option<Opener<'_>> {
+        let pid = peer?;
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let one = all
+            .entry(pid)
+            .or_insert_with(|| (0, Arrived::read(callers, peer, None)));
+        one.0 += 1;
+        Some(Opener { all: self, pid })
+    }
+
+    /// Who the interface `peer` is, while it is open.
+    pub(crate) fn of(&self, peer: Option<u32>) -> Option<Arrived> {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.get(&peer?).map(|(_, arrived)| arrived.clone())
+    }
+}
+
+/// One connection of [`Openers`].
+#[derive(Debug)]
+pub(crate) struct Opener<'a> {
+    all: &'a Openers,
+    pid: u32,
+}
+
+impl Drop for Opener<'_> {
+    fn drop(&mut self) {
+        let mut all = self.all.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(one) = all.get_mut(&self.pid) {
+            one.0 -= 1;
+            if one.0 == 0 {
+                all.remove(&self.pid);
+            }
+        }
+    }
+}
+
 /// The processes of whoever asked for what is being done, as they were when they asked.
 /// `None` when nothing was read then.
-pub(crate) async fn who() -> Option<Option<Line>> {
+pub(crate) async fn who() -> Option<Seen> {
     let arrived = ARRIVED.try_with(Clone::clone).ok()?;
-    Some(arrived.line().await)
+    Some(Seen(arrived.line().await))
 }
 
 /// Says in the Journal how a request ended that nobody waited for.
@@ -295,13 +328,13 @@ mod tests {
         for method in [act::Decide::NAME, act::WorkGet::NAME] {
             let fate = fate_of(method).unwrap();
             let ended = Arc::new(AtomicBool::new(false));
-            let mut requests = Requests::new();
-            let (says, left) = (Arc::clone(&ended), requests.left());
+            let mut requests = Requests::default();
+            let says = Arc::clone(&ended);
             requests.start(fate, async move {
                 tokio::time::sleep(Duration::from_millis(100)).await;
-                says.store(*left.borrow(), SeqCst);
+                says.store(true, SeqCst);
             });
-            requests.finish(true).await;
+            requests.finish().await;
             tokio::time::sleep(Duration::from_millis(300)).await;
             let acts = matches!(fate, Fate::ToItsEnd(_));
             assert_eq!(acts, method == act::Decide::NAME);
@@ -310,15 +343,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn one_that_left_is_who_it_was_when_it_connected() {
+    async fn an_interface_that_left_is_who_it_was_when_it_opened() {
         let there: ReadLine = |pid| Some(Line::typed(pid));
         let gone: ReadLine = |_| None;
-        let opened = Arrived::read(there, Some(7), None);
-        let now = Arrived::read(gone, Some(7), Some(opened));
-        assert_eq!(now.doing(who()).await, Some(Some(Line::typed(7))));
+        let openers = Openers::default();
+        let open = (openers.enter(there, Some(7)), openers.enter(there, Some(7)));
+        drop(open.0);
+        let now = Arrived::read(gone, Some(7), openers.of(Some(7)));
+        drop(open.1);
+        assert!(openers.of(Some(7)).is_none(), "another may have its number");
+        assert_eq!(now.doing(who()).await, Some(Seen(Some(Line::typed(7)))));
         // One that nobody read is nobody.
         let unknown = Arrived::read(gone, Some(7), None);
-        assert_eq!(unknown.doing(who()).await, Some(None));
+        assert_eq!(unknown.doing(who()).await, Some(Seen(None)));
         assert_eq!(who().await, None);
     }
 
@@ -331,7 +368,7 @@ mod tests {
         drop(first);
         assert_eq!(all.all(), ["a message"]);
         drop(second);
-        assert!(all.all().is_empty());
+        assert_eq!(all.all(), [] as [&str; 0]);
     }
 
     #[test]

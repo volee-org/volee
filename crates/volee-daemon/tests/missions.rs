@@ -716,8 +716,8 @@ async fn an_action_goes_to_the_agent_that_was_named() {
         world.snapshot(all).await;
     };
     let doing = |m: &MissionCard| [1, 2].iter().all(|id| step(m, *id) == Some(Step::Doing));
-    world.mission("cart", doing).await;
     seen([Working, Working]).await;
+    world.mission("cart", doing).await;
     drop(by);
     // What it proposed itself, while it goes on working.
     {

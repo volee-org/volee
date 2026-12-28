@@ -903,13 +903,8 @@ mod tests {
             id: "by-hand:api".to_owned(),
             ..launch("api", false)
         };
-        let found = who(
-            &snapshot,
-            &mission(vec![]),
-            &named(None, None),
-            &[hand],
-            false,
-        );
+        let (m, action, crew) = (mission(vec![]), named(None, None), [hand]);
+        let found = who(&snapshot, &m, &action, &crew, false);
         assert!(matches!(found, Who::New(_)), "{found:?}");
     }
 
