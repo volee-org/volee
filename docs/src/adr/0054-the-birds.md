@@ -146,11 +146,14 @@ A question that arrives while everything moves ends the movement. So does any ke
 skipped would be a key lost.
 
 **The same tree tomorrow** (since 0.29.0). Its shape is in `tree`, beside the view file, written whole
-when the window closes. A file that is missing, damaged, too long or of another version gives a fresh
-tree; one of another window size gives its cuts, and its sides by the same rule. The film starts from the same tree without the cuts of
+or not at all. It is written once the tree has settled after a change of who has a place in it or of the size of the window,
+and at the end for what is not written yet: a terminal that closes, or a `kill`, leaves volee no time to write. Nothing is
+written while the tree moves, nor while nothing changes, so it costs nothing at rest. A write that fails is in
+the log, and is tried again at the next change. A file that is missing, damaged, too long or of another version gives a fresh
+tree; one of another window size gives its cuts, and its sides by the same rule. The film writes nothing. It starts from the same tree without the cuts of
 what it tells, and a jump in it shows the tree of that moment without playing it. Only a mission that
-was closed by then has a cut, not one that had yet to begin. A window that never showed the birds
-writes no `tree`: another one may have kept a newer one.
+was closed by then has a cut, not one that had yet to begin. Of two windows the last one that
+changed has its tree kept; one that never showed the birds writes no `tree`, as another one may have kept a newer one.
 
 ## What it costs
 

@@ -67,7 +67,8 @@ has a place among the little ones you see in the nest.
 ## A tree that stays the same
 
 A mission keeps its side and its height whoever comes or leaves, so you find a bird where you left
-it: closing the screen or starting volee again brings back the same tree. A worker
+it: closing the screen, the terminal or volee itself, then starting it again, brings back the same
+tree. A worker
 that leaves frees its place for the next one. In a window of another size the heights are others; the
 sides are the same, even when the birds could be larger otherwise, unless the teams would have to be folded.
 

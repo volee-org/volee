@@ -76,7 +76,9 @@ pub(crate) struct Aviary {
     /// Large: apart, so that an [`App`] stays cheap to move.
     stage: Option<Box<Stage>>,
     /// The tree as it was last seen, for the next time it is: this run or another.
-    pub(crate) shape: Option<String>,
+    shape: Option<String>,
+    /// The tree of the file, as this window read it or wrote it last.
+    kept: Option<String>,
     /// Whether this window showed it.
     shown: bool,
     /// When a window of volee was last there, before this one.
@@ -138,9 +140,28 @@ impl Aviary {
 
     /// The tree to keep, if this window showed one: another window may have kept a newer one than
     /// what was read when this one began.
-    pub(crate) fn shape_now(&self) -> Option<String> {
+    fn shape_now(&self) -> Option<String> {
         self.drawn()
             .or_else(|| self.shape.clone().filter(|_| self.shown))
+    }
+
+    /// Begins with the tree of the last window.
+    pub(crate) fn begin(&mut self, tree: Option<String>) {
+        self.kept.clone_from(&tree);
+        self.shape = tree;
+    }
+
+    /// The tree to write now: nothing while it changes, but the last time, and nothing while it
+    /// stays the one of the file.
+    fn shape_to_keep(&mut self, last: bool) -> Option<String> {
+        let live = self.stage.as_ref().filter(|_| self.film.is_none());
+        if !last && live.is_some_and(|stage| stage.scene.is_playing()) {
+            return None;
+        }
+        let tree = self.shape_now();
+        let tree = tree.filter(|tree| self.kept.as_ref() != Some(tree))?;
+        self.kept = Some(tree.clone());
+        Some(tree)
     }
 
     /// Draws the birds in `plumage`, those on screen too: it was chosen elsewhere.
@@ -861,7 +882,7 @@ pub(crate) fn shape(view: &std::path::Path) -> Option<String> {
 }
 
 /// Keeps the tree for the next window, whole or not at all: a cut leaves the one before.
-pub(crate) fn keep_shape(view: &std::path::Path, tree: &str) -> std::io::Result<()> {
+fn keep_shape(view: &std::path::Path, tree: &str) -> std::io::Result<()> {
     if let Some(dir) = view.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -873,6 +894,17 @@ pub(crate) fn keep_shape(view: &std::path::Path, tree: &str) -> std::io::Result<
         let _ = std::fs::remove_file(&half);
     }
     wrote
+}
+
+/// Keeps the tree of `app` once it settled in another shape: a terminal that closes, or a `kill`,
+/// ends volee with no time to write. `last`: volee ends, what is not written yet is. A write that
+/// fails is tried again at the next change.
+pub(crate) fn keep_tree(app: &mut App, view: &std::path::Path, last: bool) {
+    if let Some(tree) = app.aviary.shape_to_keep(last)
+        && let Err(error) = keep_shape(view, &tree)
+    {
+        tracing::warn!("the tree of the birds is not kept: {error}");
+    }
 }
 
 /// Notes that this window was there until now.

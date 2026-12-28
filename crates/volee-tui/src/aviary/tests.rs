@@ -1210,6 +1210,100 @@ fn a_window_that_never_showed_the_birds_keeps_no_tree() {
     assert_eq!(app.aviary.shape_now(), Some(tree), "shown, then closed");
 }
 
+/// A terminal that closes ends volee with no time to write: the file has the tree once it settled
+/// after a change, and nothing is written while it moves nor while it stays the same.
+#[test]
+fn the_tree_is_kept_once_it_changed_and_only_then() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let view = dir.path().join("view.json");
+    let file = dir.path().join(TREE);
+    for size in SIZES {
+        let mut app = app(with_settings());
+        // As the loop does: a drawing, then what is to keep.
+        let turn = |app: &mut App| {
+            app.now += 100;
+            draw_at(app, size);
+            keep_tree(app, &view, false);
+        };
+        turn(&mut app);
+        let first = shape(&view).expect("written");
+        // The birds move, one looks elsewhere, and at a film: the same tree.
+        std::fs::remove_file(&file).expect("removed");
+        for _ in 0..50 {
+            turn(&mut app);
+        }
+        for key in ['b', 'b', 'f'] {
+            press(&mut app, KeyCode::Char(key));
+            turn(&mut app);
+        }
+        let reel = film_of(&mut app);
+        app.filmed(Ok(reel));
+        for _ in 0..50 {
+            turn(&mut app);
+        }
+        assert!(app.aviary.film.is_some());
+        press(&mut app, KeyCode::Esc);
+        turn(&mut app);
+        assert!(app.aviary.film.is_none() && !file.exists(), "{size:?}");
+        // A mission leaves.
+        let (_, chief) = worker(&app.snapshot);
+        let mut facts = app.snapshot.clone();
+        let own = |a: &UiAgent| a.session_id == chief || a.parent.as_ref() == Some(&chief);
+        facts.agents.retain(|a| !own(a));
+        app.take(facts.clone());
+        turn(&mut app);
+        let plays = |app: &App| {
+            app.aviary
+                .stage
+                .as_ref()
+                .expect("a tree")
+                .scene
+                .is_playing()
+        };
+        assert!(plays(&app));
+        let mut ends = app.clone();
+        for _ in 0..400 {
+            if !plays(&app) {
+                break;
+            }
+            assert!(!file.exists(), "{size:?}: not while it moves");
+            turn(&mut app);
+        }
+        let kept = shape(&view).expect("written");
+        assert_ne!(kept, first);
+        // Leaving in the middle of the movement keeps the same one.
+        std::fs::remove_file(&file).expect("removed");
+        keep_tree(&mut ends, &view, true);
+        assert_eq!(shape(&view).as_ref(), Some(&kept));
+        // The next window has everybody where they were, and has nothing to write.
+        std::fs::remove_file(&file).expect("removed");
+        let mut again = self::app(facts);
+        again.aviary.begin(Some(kept.clone()));
+        again.now = app.now;
+        turn(&mut again);
+        assert_eq!(again.aviary.drawn(), Some(kept), "{size:?}");
+        assert!(!file.exists());
+    }
+}
+
+/// A write that fails is not tried again at each drawing, but at the next change.
+#[test]
+fn a_tree_that_could_not_be_written_waits_for_the_next_change() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let view = dir.path().join("view.json");
+    let file = dir.path().join(TREE);
+    std::fs::create_dir(&file).expect("a directory in its place");
+    let mut app = app(four_missions());
+    draw_at(&mut app, (190, 50));
+    keep_tree(&mut app, &view, false);
+    std::fs::remove_dir(&file).expect("removed");
+    keep_tree(&mut app, &view, false);
+    assert!(!file.exists());
+    draw_at(&mut app, (120, 40));
+    keep_tree(&mut app, &view, false);
+    assert!(file.is_file());
+}
+
 /// The fixture, then the same without its first mission: the tree has a bough to take back.
 fn while_it_changes(size: (u16, u16)) -> App {
     let mut app = app(four_missions());
