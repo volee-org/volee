@@ -68,6 +68,13 @@ merge.
 - **Hands out work.** Say what you want: one agent does it, on a separate copy of your project.
   For something larger, a coordinator splits it between several.
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/public/films/answer-a-permission.webp">
+  <img alt="Messages opens on an agent that asks to run make migrate. Allow, this time only is chosen, then sent. A bar counts five seconds, and volee says that the answer arrived." src="docs/public/films/answer-a-permission.gif" width="465">
+</picture>
+
+<sub>An agent asks, you answer: <code>1</code> chooses, <code>↵</code> sends, and for five seconds <code>u</code> takes it back. That wait is cut here.</sub>
+
 It works in any terminal. If you use Rex, tmux, tuios or herdr, it also finds your agents in
 their panes.
 
