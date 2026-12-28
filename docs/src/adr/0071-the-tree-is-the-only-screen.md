@@ -4,7 +4,7 @@
   [0055](0055-the-tree-is-a-tree-at-every-level.md) for the shape of the cards,
   [0046](0046-all-is-a-tree-that-folds.md) for where All lives, and
   [0069](0069-messages-is-a-box-and-a-story.md) for where Messages lives and how it
-  answers. Builds on [0060](0060-one-frame-for-every-window.md) and on the windows of a
+  answers, and [0062](0062-one-colour-per-agent.md), point 4, for the colours on the cards and in the list. Builds on [0060](0060-one-frame-for-every-window.md) and on the windows of a
   conversation (0064).
 - Date: 2026-12-28
 
@@ -82,10 +82,14 @@ when there is no room, and to see what is running in the tree, but not what has 
     the places get shorter together, down to three rows. Then missions at rest for ten minutes
     become one card, the longest at rest first; one that waits, works, asks for an opinion or has
     something to read never does. Then the tree scrolls, up and down only, and the frame says how many agents
-    are hidden on each side and how many of them wait.
+    are hidden on each side and how many of them wait. Selecting an agent of a mission shown as
+    one card opens it again, and it stays open while the selection is in that mission. Passing
+    on its card with the arrows does not.
 12. The arrows follow the drawing, and the points still run along the branches to who works.
     volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
-    gives the overview of ADR 0055.
+    gives the overview of ADR 0055, with every lead, one under the other: less detail never
+    shows fewer agents. An agent that is in no tree, such as what is left of a closed mission,
+    is shown with its group alone when it is selected, and the frame says so.
 
 ### What a card says
 
@@ -108,6 +112,15 @@ when there is no room, and to see what is running in the tree, but not what has 
     so a short card is a tall one cut at its bottom. Today what it does is the last line. A card with less to say than its place is
     shorter than it: no empty line in a frame. This order is one list in the code, tested at
     every height from 3 to 13.
+
+    **An agent has its colour here too**, the coat the daemon chose for it
+    ([0062](0062-one-colour-per-agent.md)): on its name, on the link that goes to it and,
+    fainter, on the frame of its card when no state speaks there. The list has it on the name. This replaces point 4 of ADR
+    0062, as in the mock-up the person accepted: an agent is then the same on its card, in its
+    messages and among the birds. The frame is red when it waits for the person, yellow when it
+    asks for an opinion, green when its work is finished. Red stays for who waits and for what failed: a colour that
+    a theme draws too close to its red is not used on a card, and a test measures it. A state is
+    always written with a word or a sign as well, never told by a colour alone.
 14. **What runs is shown under the card of who launched it**: commands, subagents, monitors,
     programs left on their own. Three lines at most, each with a name a person understands and since
     when. The name is the description the agent gave, else the program and its own argument
