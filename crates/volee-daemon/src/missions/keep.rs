@@ -15,7 +15,7 @@ use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
 use super::next::{self, Who};
-use super::under_way::{STARTS_MS, runs};
+use super::under_way::{STARTS_MS, among};
 use super::{GIVEN_UP, NEVER_CAME, begin, letter_key, received, record_of, who_is_told};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
@@ -47,6 +47,34 @@ enum Need {
     /// Note since when the agent rests without a word after that, or that it
     /// works again.
     Silent(Option<i64>),
+}
+
+/// The programs of this machine, as one round of the keeper knows them. They are read
+/// once, before the launches are held: that takes seconds on a loaded machine, and
+/// everybody waits for the launches.
+#[derive(Debug)]
+enum Programs {
+    /// Nothing asked for them.
+    NotRead,
+    /// They could not be read.
+    Unread,
+    /// The command of each, by its process.
+    Read(HashMap<u32, String>),
+}
+
+impl Programs {
+    /// How the action goes to the agent of `launch`, which was launched for it. `looks`:
+    /// whether what is said of it depends on its program. `None` when that is asked only
+    /// since they were read: the next round reads them.
+    fn way(&self, launch: &LaunchRecord, heard: bool, looks: bool) -> Option<Way> {
+        let runs = match self {
+            _ if !looks => Some(false),
+            Self::NotRead => return None,
+            Self::Unread => None,
+            Self::Read(commands) => Some(among(commands, launch).is_some()),
+        };
+        Some(Way::Launch { heard, runs })
+    }
 }
 
 /// How an action goes to its agent.
@@ -392,12 +420,58 @@ impl Keeper {
         Ok(facts.collect())
     }
 
+    /// Whether the agent of `launch` was heard, and whether what is said of `action`, which
+    /// it was launched for, depends on its program: only once its time is over, and no
+    /// more once it is said that none came.
+    fn looks(
+        &self,
+        snapshot: &Snapshot,
+        action: &Action,
+        launch: &LaunchRecord,
+        now: i64,
+    ) -> (bool, bool) {
+        let session = launch.session_id.as_deref();
+        let heard = session.is_some_and(|id| self.store.was_heard(id));
+        let looks = !heard
+            && action.missed.as_deref() != Some(NEVER_CAME)
+            && is_overdue(action, launch, now)
+            && !may_still_start(snapshot, launch);
+        (heard, looks)
+    }
+
+    /// Reads the programs, when one round needs them. It holds nothing: what it is for is
+    /// judged again on the launches of then.
+    fn programs(&self, snapshot: &Snapshot) -> Result<Programs, String> {
+        let launches = crate::trees::with_links(self.store.open()?, snapshot);
+        let now = crate::acts::now_ms();
+        let looks = |action: &Action| {
+            let is_its = |l: &&LaunchRecord| {
+                Some(&l.id) == action.agent.as_ref() && l.action == Some(action.id)
+            };
+            let launch = launches.iter().find(is_its);
+            action.state == Step::Next
+                && launch.is_some_and(|l| self.looks(snapshot, action, l, now).1)
+        };
+        let missions = launches.iter().filter(|l| l.kind == Place::Mission);
+        if !missions.flat_map(|m| &m.actions).any(looks) {
+            return Ok(Programs::NotRead);
+        }
+        Ok(match volee_mux::process::commands() {
+            Some(commands) => Programs::Read(commands),
+            None => {
+                tracing::warn!("the running programs could not be read: an agent may run unseen");
+                Programs::Unread
+            }
+        })
+    }
+
     /// How each action of `mission` that an agent does not have yet goes to it.
     fn ways(
         &self,
         snapshot: &Snapshot,
         mission: &LaunchRecord,
         launches: &[LaunchRecord],
+        programs: &Programs,
         now: i64,
     ) -> Result<HashMap<u32, Way>, String> {
         let mut ways = HashMap::new();
@@ -405,23 +479,11 @@ impl Keeper {
             let Some(id) = &action.agent else { continue };
             let launch = launches.iter().find(|l| l.id == *id);
             let way = if let Some(launch) = launch.filter(|l| l.action == Some(action.id)) {
-                let session = launch.session_id.as_deref();
-                let heard = session.is_some_and(|id| self.store.was_heard(id));
-                // The programs are read only for what would be said of it, and no more
-                // once it is said that none came.
-                let looks = !heard
-                    && action.missed.as_deref() != Some(NEVER_CAME)
-                    && is_overdue(action, launch, now)
-                    && !may_still_start(snapshot, launch);
-                let runs = if looks {
-                    let pid = runs(launch).inspect_err(|why| {
-                        tracing::warn!(why, launch = launch.id, "an agent may run unseen");
-                    });
-                    pid.ok().map(|pid| pid.is_some())
-                } else {
-                    Some(false)
+                let (heard, looks) = self.looks(snapshot, action, launch, now);
+                let Some(way) = programs.way(launch, heard, looks) else {
+                    continue;
                 };
-                Way::Launch { heard, runs }
+                way
             } else {
                 let letter = self.store.letter_of(&letter_key(&mission.id, action))?;
                 Way::Letter(letter.map(Box::new))
@@ -440,6 +502,7 @@ impl Keeper {
         if snapshot.error.is_some() || snapshot.updated_at.is_none() {
             return Ok(false);
         }
+        let programs = self.programs(&snapshot)?;
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let mut launches = self.store.open()?;
         let now = crate::acts::now_ms();
@@ -480,7 +543,7 @@ impl Keeper {
                 unseen.extend(its.map(|(key, since)| (key.clone(), *since)));
                 continue;
             }
-            let ways = self.ways(&snapshot, mission, &launches, now)?;
+            let ways = self.ways(&snapshot, mission, &launches, &programs, now)?;
             let of = mission.mission.as_deref();
             let closing = of.is_some_and(|name| self.store.is_closing(name));
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
@@ -1449,6 +1512,29 @@ mod tests {
         let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
         assert!(all.len() < 2, "{all:?}");
         all.pop().map(|(_, need)| need)
+    }
+
+    /// One reading serves the round, and what is asked only since waits for the next one:
+    /// it is neither said lost nor said to run.
+    #[test]
+    fn the_programs_are_read_once_and_only_for_what_asked_for_them() {
+        let of = |programs: &Programs, looks: bool| {
+            let way = programs.way(&launch(), false, looks);
+            way.map(|way| match way {
+                Way::Launch { runs, .. } => runs,
+                Way::Letter(_) => panic!("{way:?}"),
+            })
+        };
+        let one = |command: &str| Programs::Read(HashMap::from([(7, command.to_owned())]));
+        let its = one("claude --session-id l -- do it");
+        let another = one("claude --session-id other -- do it");
+        assert_eq!(of(&its, true), Some(Some(true)));
+        assert_eq!(of(&another, true), Some(Some(false)));
+        assert_eq!(of(&Programs::Unread, true), Some(None));
+        assert_eq!(of(&Programs::NotRead, true), None);
+        for programs in [its, another, Programs::Unread, Programs::NotRead] {
+            assert_eq!(of(&programs, false), Some(Some(false)), "{programs:?}");
+        }
     }
 
     /// It came once its action was another agent's: both may do it, and only that is said.
