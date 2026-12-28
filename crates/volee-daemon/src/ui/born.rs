@@ -598,6 +598,7 @@ mod tests {
             state: AgentState::Idle,
             waiting_for: None,
             waits_for_person: None,
+            asks_above: None,
             repo: None,
             git: None,
             git_error: None,

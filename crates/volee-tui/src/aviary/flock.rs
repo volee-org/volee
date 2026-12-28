@@ -150,6 +150,7 @@ impl App {
 
     fn perched(&self, agent: &UiAgent) -> Perched {
         let status = self.own_status(agent);
+        let asked = || (status == Status::AsksAbove).then(|| self.words(agent, status));
         // What did not start says what it needs, as in the other views.
         let start = || {
             let words = self.preparing_short(agent);
@@ -160,7 +161,7 @@ impl App {
                 id: agent.session_id.clone(),
                 name: self.title(agent),
                 state: self.bird_state(agent),
-                words: guess(status).or_else(start),
+                words: guess(status).or_else(start).or_else(asked),
                 commits: agent.changes.map_or(0, |c| c.ahead),
                 dress: Some(self.feathers(agent)),
             },

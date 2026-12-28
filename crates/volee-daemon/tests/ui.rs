@@ -732,8 +732,10 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
 
     // Its session ends: the listing no longer has it.
     harness.set(vec![]);
+    // Over at once, and its work is said finished once git was read again.
     let ended = until(&mut updates, |s| {
-        s.agents.iter().any(|a| a.session_id == "s-pay" && !a.alive)
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == "s-pay" && !a.alive && a.finished)
     })
     .await;
     let pay = ended

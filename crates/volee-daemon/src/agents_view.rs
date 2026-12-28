@@ -197,8 +197,8 @@ pub(crate) struct Agents {
 pub(crate) struct Now {
     /// The last reading, with the states of the newest listing.
     pub(crate) view: AgentsView,
-    /// The sessions the newest listing says are alive. One that ended keeps its card
-    /// until git is read.
+    /// The sessions the newest listing says are alive. One that ended keeps its card,
+    /// over, until git is read.
     pub(crate) living: HashSet<String>,
     /// The sessions that moved since git was read: their numbers are of before.
     pub(crate) unread: HashSet<String>,
@@ -1275,6 +1275,7 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         git_silence: None,
         hooks,
         waits_for_person: None,
+        asks_above: None,
         finished_work: false,
     };
     if worktree_is_gone(session, sources) {

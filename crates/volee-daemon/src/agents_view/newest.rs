@@ -5,6 +5,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use volee_core::state::AgentState;
+
 use super::{
     AgentCard, Arc, HookFacts, ListedSession, Listing, Memory, Now, Published, Sources, Timestamp,
     cards, sort, waiting_for,
@@ -98,9 +100,12 @@ fn by_id(sessions: &[ListedSession]) -> HashMap<&str, &ListedSession> {
 /// - One that moved has its new state and keeps its numbers. Its work is not
 ///   finished: only git says that.
 /// - One that came has a card without numbers.
-/// - One that ended stays as it was: what became of its work is not known yet. But
-///   not beside another session of its own program, the one it went on in after
-///   `/clear`: it is over.
+/// - One that ended is over at once, whatever an older reading still says, and keeps
+///   its numbers: what became of its work is not known yet. A listing that is not
+///   complete does not prove an end by leaving a session out, nor does any for a
+///   session whose question is still open ([`crate::waits::unlisted`]).
+/// - A session is over beside another one of its own program: the one it went on in
+///   after `/clear`.
 pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> Now {
     let mut view = last.view.clone();
     view.error = newest.error.clone().or_else(|| last.broken.clone());
@@ -134,13 +139,35 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
         }
         now.unread.insert(id.clone());
     }
+    let listed = by_id(&listing.sessions);
+    // It may leave out one that this reading had.
+    let left_out = listing.complete && newest.is_ahead_of(last.count);
+    let asks = |id: &str| {
+        let digest = without_git.digest(id);
+        digest.is_some_and(|digest| {
+            digest.left.is_none() && digest.asked.as_ref().is_some_and(|asked| !asked.cut)
+        })
+    };
     for card in agents.iter_mut().filter(|card| card.alive) {
-        if now.living.contains(&card.session_id) {
+        let id = &card.session_id;
+        if now.living.contains(id) {
             continue;
         }
-        now.unread.insert(card.session_id.clone());
-        if card.pid.is_some() && living.iter().any(|one| one.pid == card.pid) {
-            card.alive = false;
+        now.unread.insert(id.clone());
+        let went_on = card.pid.is_some() && living.iter().any(|one| one.pid == card.pid);
+        match listed.get(id.as_str()) {
+            Some(session) => end(card, session.state.clone()),
+            None if went_on || left_out && !asks(id) => end(card, AgentState::Stopped),
+            None => {}
+        }
+    }
+    // One that came and ended before git was read for it.
+    for session in listing.sessions.iter().filter(|one| !one.alive) {
+        let id = &session.key.id;
+        let mut known = agents.iter().chain(&last.unseen);
+        if newest.moved_since(id, last.count) && !known.any(|card| card.session_id == *id) {
+            came.push(session.clone());
+            now.unread.insert(id.clone());
         }
     }
     if !came.is_empty() {
@@ -154,6 +181,16 @@ pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> N
     }
     sort(agents);
     now
+}
+
+/// Says on its card that a session is over. Nothing else: Claude Code lists an ended
+/// one where it was launched, and its work is where it was read.
+fn end(card: &mut AgentCard, state: AgentState) {
+    card.alive = false;
+    card.pid = None;
+    card.waiting_for = waiting_for(&state);
+    card.state = state;
+    card.finished_work = false;
 }
 
 /// Puts what the listing says of a living session on the card git was read for.
@@ -183,7 +220,6 @@ fn put(session: &ListedSession, card: &mut AgentCard, sources: &Sources) {
 #[cfg(test)]
 mod tests {
     use volee_core::harness::{HarnessKind, SessionKey};
-    use volee_core::state::AgentState;
     use volee_proto::methods::{GitFacts, RepoFacts};
 
     use super::super::AgentsView;
@@ -326,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn one_that_came_has_no_number_and_one_that_ended_stays_as_it_was() {
+    fn one_that_came_has_no_number_and_one_that_ended_keeps_its_own() {
         let mut newest = Newest::default();
         let before = [
             session("a", AgentState::Idle),
@@ -355,9 +391,17 @@ mod tests {
         );
         let new = one(&view, "new");
         assert!(new.git.is_none() && new.repo.is_none() && !new.finished_work);
-        for id in ["a", "gone", "over"] {
-            let was = before.view.agents.iter().find(|card| card.session_id == id);
-            assert_eq!(Some(one(&view, id)), was);
+        let was = |id: &str| {
+            let mut agents = before.view.agents.iter();
+            agents.find(|card| card.session_id == id).unwrap()
+        };
+        assert_eq!(one(&view, "a"), was("a"));
+        for id in ["gone", "over"] {
+            let card = one(&view, id);
+            assert!(!card.alive && !card.finished_work, "{id}");
+            assert_eq!(card.state, AgentState::Stopped);
+            assert_eq!((&card.git, &card.repo), (&was(id).git, &was(id).repo));
+            assert_eq!(card.cwd, was(id).cwd);
         }
         let mut unread: Vec<_> = view.unread.iter().map(String::as_str).collect();
         unread.sort_unstable();
@@ -384,7 +428,124 @@ mod tests {
         let view = on_screen(&read, &newest);
         assert!(!one(&view, "a").alive);
         assert!(one(&view, "b").alive);
-        assert!(one(&view, "quit").alive);
+        // That one proves its end whatever else the listing leaves out.
+        let part = Listing {
+            complete: false,
+            ..listing(&[of("b", 10)])
+        };
+        newest.take(part, Timestamp::from_millis(9));
+        let view = on_screen(&read, &newest);
+        assert!(!one(&view, "a").alive);
+        assert!(one(&view, "quit").alive, "only left out");
+    }
+
+    /// A slow git: its reading of an older listing comes after the agent ended.
+    #[test]
+    fn one_that_ended_never_comes_back_with_an_older_reading() {
+        for listed_ended in [false, true] {
+            let mut newest = Newest::default();
+            let lead = session("lead", AgentState::Idle);
+            let runs = ListedSession {
+                pid: Some(10),
+                ..session("a", AgentState::Idle)
+            };
+            take(&mut newest, std::slice::from_ref(&lead));
+            let first = whole(std::slice::from_ref(&lead));
+            take(&mut newest, &[lead.clone(), runs.clone()]);
+            let late = Published {
+                count: 2,
+                since: 2,
+                ..whole(&[lead.clone(), runs.clone()])
+            };
+            let mut after = vec![lead];
+            if listed_ended {
+                after.push(ListedSession {
+                    alive: false,
+                    ..session("a", AgentState::Stopped)
+                });
+            }
+            take(&mut newest, &after);
+            // Git was not read since it came: only a listing can say that it ended.
+            let view = on_screen(&first, &newest);
+            let card = view.view.agents.iter().find(|card| card.session_id == "a");
+            assert_eq!(card.is_some(), listed_ended);
+            assert!(card.is_none_or(|card| !card.alive && card.git.is_none()));
+            assert_eq!(view.unread.contains("a"), listed_ended);
+            // The older reading ends, and has it alive.
+            let view = on_screen(&late, &newest);
+            let card = one(&view, "a");
+            assert!(!card.alive && card.pid.is_none() && !card.finished_work);
+            assert!(card.git.is_some() && view.unread.contains("a"));
+            // The same agent again, in another program.
+            let again = ListedSession {
+                pid: Some(11),
+                ..session("a", AgentState::Idle)
+            };
+            take(&mut newest, &[again]);
+            let view = on_screen(&late, &newest);
+            assert_eq!(
+                (one(&view, "a").alive, one(&view, "a").pid),
+                (true, Some(11))
+            );
+        }
+    }
+
+    /// Claude Code lists an ended session of the background where it was launched.
+    #[test]
+    fn one_that_ended_keeps_the_folder_it_worked_in() {
+        let mut newest = Newest::default();
+        let before = [session("a", AgentState::Working)];
+        take(&mut newest, &before);
+        let read = whole(&before);
+        let ended = ListedSession {
+            alive: false,
+            ..ListedSession::new(SessionKey::claude("a"), "/launched", AgentState::Done)
+        };
+        take(&mut newest, &[ended]);
+        let view = on_screen(&read, &newest);
+        let card = one(&view, "a");
+        assert!(!card.alive);
+        assert_eq!(card.state, AgentState::Done);
+        assert_eq!(card.cwd, read.view.agents[0].cwd);
+        assert!(card.git.is_some() && card.repo.is_some());
+    }
+
+    /// What it asked is still for the person to answer ([`crate::waits::unlisted`]).
+    #[test]
+    fn a_session_that_asks_is_not_over_because_a_listing_leaves_it_out() {
+        let store = volee_store::Store::open_in_memory().unwrap();
+        let payload =
+            r#"{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which?"}]}}"#;
+        let says = |id: &str, name: &str, payload: &str| {
+            let event = volee_store::NewHookEvent {
+                received_at: 1,
+                event: name.to_owned(),
+                session_id: Some(id.to_owned()),
+                cwd: None,
+                payload: payload.to_owned(),
+            };
+            store.append_hook_event(&event).unwrap();
+        };
+        let ids = ["asks", "left", "quit"];
+        for id in ids {
+            says(id, "UserPromptSubmit", "{}");
+        }
+        says("asks", "PermissionRequest", payload);
+        says("left", "PermissionRequest", payload);
+        says("left", "SessionEnd", r#"{"reason":"other"}"#);
+        let sources = Sources {
+            store: Some(Arc::new(std::sync::Mutex::new(store))),
+            ..no_sources(None)
+        };
+        let mut newest = Newest::default();
+        let before = ids.map(|id| session(id, AgentState::Idle));
+        take(&mut newest, &before);
+        let read = whole(&before);
+        take(&mut newest, &[]);
+        let view = now(&read, &newest, &sources);
+        let alive = ids.map(|id| one(&view, id).alive);
+        assert_eq!(alive, [true, false, false], "{ids:?}");
+        assert!(view.unread.contains("asks"));
     }
 
     #[test]

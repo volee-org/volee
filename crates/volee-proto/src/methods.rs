@@ -166,6 +166,9 @@ pub struct AgentCard {
     /// is false when volee only guesses it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits_for_person: Option<crate::ui::WaitsForPerson>,
+    /// The question its turn ended with, while the agent above it has it first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks_above: Option<crate::ui::AsksAbove>,
     /// The repository it works in, when its directory is in one.
     pub repo: Option<RepoFacts>,
     /// What git says of its branch, when it has one.

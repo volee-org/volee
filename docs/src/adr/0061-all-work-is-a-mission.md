@@ -34,10 +34,12 @@ worker for it, and their branches met at the merge.
    known by its process, as for `volee deliver`. Without the number, the action is the
    only one it ever had there: with two, the command is refused, since the result may
    be about the one before. One that rests without a word, with no question pending and
-   nothing running behind it, is reminded once per action. Then the action stays
-   `doing`, said to have no result yet, and the person or the lead above may say
-   that it is done. One whose turn was cut says the same after a minute, and is not
-   reminded: the person may have cut it.
+   nothing running behind it, is reminded once per action. A question that ends its
+   turn counts, the one the agent above has first included
+   ([0065](0065-an-agent-never-waits-in-silence.md), point 11): a reminder would start
+   a turn and end it. Then the action stays `doing`, said to have no result yet, and
+   the person or the lead above may say that it is done. One whose turn was cut says
+   the same after a minute, and is not reminded: the person may have cut it.
 4. **What was asked starts when the agent is free; what an agent proposed starts
    only when the person or the lead above chooses it.** The record keeps who did. It
    is `doing` once its agent has it: the letter is proven, or the agent it was launched

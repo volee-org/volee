@@ -526,6 +526,11 @@ async fn feed(
         .await;
         match built {
             Ok((mut snapshot, settings)) => {
+                let handed = crate::delegation::hand_over(
+                    &mut snapshot,
+                    settings.reports(),
+                    crate::acts::now_ms(),
+                );
                 snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 if revision == 0 || !shown::same(&snapshot, &published) {
                     revision += 1;
@@ -552,7 +557,7 @@ async fn feed(
                         crate::chime::keep_end(&store, heard.ended());
                     }
                 }
-                rings_at = next.into_iter().chain(rung.next).min();
+                rings_at = next.into_iter().chain(handed).chain(rung.next).min();
                 if let Some(notifier) = &notifier {
                     let anywhere = settings.on(crate::settings::UNFOCUSED);
                     let watching = open.any() && (open.looked_at() || !anywhere);
@@ -1485,7 +1490,11 @@ pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<S
     tokio::task::spawn_blocking(move || {
         let asked = crate::waits::asked_by(&snapshot.decisions, &snapshot.lapsed);
         ui.sources
-            .again(&snapshot.agents, &snapshot.missions, &asked)
+            .again(
+                (&snapshot.agents, !snapshot.unread),
+                &snapshot.missions,
+                &asked,
+            )
             .into_iter()
             .map(|(start, _)| start)
             .find(|start| start.agent.session_id == session)
@@ -2190,6 +2199,7 @@ impl Sources {
                 decisions: &decisions,
                 settled: &settled,
                 kept: &kept,
+                missions: &missions,
                 closed: &missions_closed,
                 digest: &|session| crate::waits::digest_of(session, &went_on, &read),
                 started: &|session| {
@@ -2216,7 +2226,7 @@ impl Sources {
         // Before the first listing, nobody knows who runs.
         let ended = if view.updated_at.is_some() && view.error.is_none() {
             self.again(
-                &agents,
+                (&agents, now.whole),
                 &missions,
                 &crate::waits::asked_by(&decisions, &lapsed),
             )
@@ -2247,10 +2257,11 @@ impl Sources {
         }
     }
 
-    /// The agents that ended and can go on where they were (ADR 0052).
+    /// The agents that ended and can go on where they were (ADR 0052). `whole` says that
+    /// git was read once.
     fn again(
         &self,
-        agents: &[UiAgent],
+        (agents, whole): (&[UiAgent], bool),
         missions: &[MissionCard],
         asked: &HashSet<String>,
     ) -> Vec<(Start, bool)> {
@@ -2274,6 +2285,7 @@ impl Sources {
             roles: &self.roles(),
             missions,
             agents,
+            whole,
             digest: &|session| self.digest(session),
             awaited: &|session| {
                 let waits = |a: &UiAgent| a.session_id == session && a.waits_for_person.is_some();
@@ -2914,6 +2926,7 @@ mod tests {
             state: AgentState::Idle,
             waiting_for: None,
             waits_for_person: None,
+            asks_above: None,
             repo: None,
             git: None,
             git_error: None,

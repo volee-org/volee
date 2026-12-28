@@ -681,6 +681,46 @@ fn a_question_without_its_words_leaves_the_line_to_what_the_agent_does() {
     assert!(!with.contains("Write the tests of the cart"), "{with}");
 }
 
+/// The agent above it has the question first (ADR 0065). The sign is that of one
+/// that waits for the person, in another color: the word says that it does not.
+#[test]
+fn a_question_for_the_agent_above_is_on_the_card_with_who_has_it() {
+    let size = (120, 40);
+    let mut machine = drowsy(12, 2);
+    let rests = |machine: &Snapshot| {
+        let mut app = on("lead", machine.clone());
+        draws(&mut app, size);
+        let (width, height) = app.room();
+        let slots = app.trunk(width, height).plan.slots;
+        let reduced = slots.iter().filter(|slot| slot.reduced());
+        reduced.map(|slot| slot.id.to_owned()).collect::<Vec<_>>()
+    };
+    let chief = rests(&machine).swap_remove(0);
+    let id = format!("hand-{}-0", &chief[6..]);
+    let hand = machine.agents.iter_mut().find(|a| a.session_id == id);
+    hand.unwrap().asks_above = Some(volee_proto::ui::AsksAbove {
+        since: minutes(20),
+        why: "Do I keep the old totals?".to_owned(),
+        offer: false,
+    });
+    // Somebody has to answer: its mission is no longer shown as one at rest.
+    assert!(!rests(&machine).contains(&chief));
+    let mut app = on("lead", machine);
+    draws(&mut app, size);
+    let agent = app.agent(&id).unwrap();
+    assert_eq!(app.status(agent), Status::AsksAbove);
+    let who = app.above_it(agent);
+    let wide = card_of(&app, &id, 60, 5).join("\n");
+    assert!(wide.contains(&format!("◉ asked {who} · ")), "{wide}");
+    assert!(wide.contains("Do I keep the old totals?"), "{wide}");
+    for width in 24..60 {
+        let frame = frame_of(&app, &id, width, 3);
+        assert!(frame.contains("◉ asked"), "{width}: {frame}");
+    }
+    // Red is for who waits for the person, yellow for an opinion.
+    assert_eq!(app.call_on_frame(agent, Status::AsksAbove), None);
+}
+
 #[test]
 fn an_agent_lost_in_a_change_of_its_settings_says_so_on_its_card() {
     use volee_proto::tune::{Change, Progress, Wanted};

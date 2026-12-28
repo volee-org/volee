@@ -519,9 +519,11 @@ pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64) -> b
         stop.open.is_none() && (stop.turn.is_some() || looks)
     });
     let tasks = facts.map_or(0, |stop| stop.background_tasks);
+    // What it waits for is told while the task runs.
+    let told = tasks == 0 || agent.asks_above.is_some() || agent.waits_for_person.is_some();
     at_rest(agent.state.as_ref())
         && over
-        && ended.is_some_and(|at| now - at >= if tasks == 0 { SETTLE_MS } else { TASKS_MS })
+        && ended.is_some_and(|at| now - at >= if told { SETTLE_MS } else { TASKS_MS })
 }
 
 /// The open mission of `agent`.
@@ -554,8 +556,38 @@ fn is_reminded_first(
             && a.reminded_at.is_none_or(|at| at >= ended)
             && a.started_at.is_some_and(|at| at < ended)
     };
-    now - ended < settles + DEAD_MS
+    // What it asks is told at once, and volee does not remind it meanwhile.
+    let asks = child.asks_above.is_some() || unanswered(snapshot, child).is_some();
+    !asks
+        && now - ended < settles + DEAD_MS
         && mission_of(snapshot, child).is_some_and(|m| m.actions.iter().any(waits))
+}
+
+/// How the report on `child`, called `who`, starts once its turn ended, and its
+/// one line: what it waits for is said before the rest.
+fn ended_turn(child: &UiAgent, who: &str, name: &str, rest: &str) -> (String, String) {
+    if let Some(wait) = &child.waits_for_person {
+        let how = if wait.declared {
+            "says that it waits for the person"
+        } else {
+            "waits for the person, in words"
+        };
+        let words = quote(&wait.why);
+        let text = format!("The {who} {how}: \"{words}\". It ended its turn{rest}");
+        return (format!("{name} {how}"), text);
+    }
+    // What it offers once its work is done is in its last words.
+    if let Some(asked) = child.asks_above.as_ref().filter(|asked| !asked.offer) {
+        let words = quote(&asked.why);
+        let text = format!(
+            "The {who} asks you, in words: \"{words}\". Answer it with a message: without one, \
+             the person is called in {} minutes. It ended its turn{rest}",
+            delegation::ABOVE_FIRST_MS / 60_000
+        );
+        return (format!("{name} asks you something"), text);
+    }
+    let text = format!("The {who} ended its turn{rest}");
+    (format!("{name} ended its turn"), text)
 }
 
 /// What `child` still waits for from the person, for the agent above it: its turn
@@ -926,7 +958,7 @@ pub(crate) fn events(
             && settled(child)
             && !is_reminded_first(snapshot, child, facts, now)
         {
-            let mut text = format!("The {who} ended its turn and rests");
+            let (line, mut text) = ended_turn(child, &who, &name, " and rests");
             match changes_of(child) {
                 Some(changes) => {
                     let _ = write!(text, ": {changes}.");
@@ -950,7 +982,7 @@ pub(crate) fn events(
             found.push(event(
                 format!("e:{}:{}", child.session_id, turn_of(child)),
                 What::Ended,
-                format!("{name} ended its turn"),
+                line,
                 text,
             ));
         }
@@ -1007,7 +1039,8 @@ pub(crate) fn events(
                     .as_deref()
                     .is_some_and(|name| launched.contains(name))
                 {
-                    let mut text = format!("The {who} ended its turn; no worker is under it.");
+                    let rest = "; no worker is under it.";
+                    let (line, mut text) = ended_turn(child, &who, &name, rest);
                     if let Some(words) = &last_words {
                         let _ = write!(text, " Its last words: \"{words}\"");
                     }
@@ -1015,7 +1048,7 @@ pub(crate) fn events(
                     found.push(event(
                         format!("e:{}:{}", child.session_id, turn_of(child)),
                         What::MissionRests,
-                        format!("{name} ended its turn"),
+                        line,
                         text,
                     ));
                 }
@@ -1040,10 +1073,11 @@ pub(crate) fn events(
                         None => name_of(w),
                     })
                     .collect();
-                let mut text = format!(
-                    "The {who} ended its turn, and all its workers rest: {}.",
-                    said.join("; ")
-                );
+                let rest = format!(", and all its workers rest: {}.", said.join("; "));
+                let (mut line, mut text) = ended_turn(child, &who, &name, &rest);
+                if line.ends_with("its turn") {
+                    line = format!("{name} and its workers rest");
+                }
                 if let Some(words) = &last_words {
                     let _ = write!(text, " Its last words: \"{words}\"");
                 }
@@ -1053,7 +1087,7 @@ pub(crate) fn events(
                     ..event(
                         format!("m:{}:{latest}", child.session_id),
                         What::MissionRests,
-                        format!("{name} and its workers rest"),
+                        line,
                         text,
                     )
                 });

@@ -1215,6 +1215,7 @@ mod tests {
             git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             waits_for_person: None,
+            asks_above: None,
             finished_work: true,
         }
     }

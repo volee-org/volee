@@ -61,7 +61,8 @@ What Claude Code does, measured with 2.1.358 on real sessions:
   it. Cut in a turn, it is proposed, and so is it in any doubt: git says nothing, where
   it works is a guess, it was in another checkout too, or it had a branch of its own in
   a mission, whose delivered commits are no longer counted. A question without a mark is
-  not seen. A lead or a coordinator is always proposed.
+  not seen. A lead or a coordinator is always proposed. One that just ended is proposed
+  once git was read for it, a few seconds later: nobody knows before what it left.
 - **"All" takes only the ends volee is sure of:** the machine stopped (its
   start time, against the last time the daemon wrote that it ran), others ended
   in the same three seconds, or it ended while the daemon ran without a
