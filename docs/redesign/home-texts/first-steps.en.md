@@ -1,0 +1,140 @@
+<!-- "First steps", for 0.30.0. Replaces ../texts/en/first-steps.md. Proofs in proofs.md;
+     to try before publishing: ../texts/to-try.md and the end of proofs.md. -->
+
+# First steps
+
+At the end of this page, volee is installed and shows your Claude Code sessions. You have
+answered one request, given an agent something to do, and merged its work. You can stop
+after any step.
+
+## What you need
+
+- macOS, or Linux with glibc 2.35 or later (Ubuntu 22.04, Debian 12).
+- Claude Code 2.1.330 or later. To see yours: `claude --version`.
+- git 2.40 or later.
+- To merge through GitHub: its command, `gh`, signed in. Without it, volee merges on your
+  machine.
+
+You need no volee account, no key, and no tool such as tmux.
+
+## Install volee
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
+```
+
+Prefer to read it first? Replace `sh` at the end with `less`.
+
+The script downloads volee from its GitHub release and puts one program in `~/.local/bin`.
+If that folder is not on your `PATH`, it adds a line to your shell files. It starts nothing
+and does not touch Claude Code. [Everything it writes](security.md).
+
+**You will see** `Type volee to start`. Open a new terminal, and check:
+
+```sh
+volee --version
+```
+
+## Look around first
+
+```sh
+volee demo
+```
+
+This is the real interface, on invented agents. Answer them, open them, merge their work:
+none of it exists. The demo starts no agent and costs nothing.
+
+Three keys are enough for now: `M` shows what waits for you, `?` lists the keys of the
+screen you are on, `q` closes.
+
+## Open volee for the first time
+
+```sh
+volee
+```
+
+The first time, four short screens open. Nothing is written until you agree.
+
+1. **What it found.** Claude Code, git, and how many projects an AI has worked in.
+2. **The colors.** Pick a theme; the screen changes as you move.
+3. **Your choices.** *connect volee to Claude Code* is ticked: volee adds its own lines to
+   `~/.claude/settings.json`, so that Claude Code tells it when a session waits. The
+   automatic review is not ticked: it uses your Claude quota. `space` ticks or unticks, `o`
+   shows the files, `↵` then `y` writes.
+4. **Your projects.** An AI can list them for you: it reads, it cannot edit files, and it uses
+   your Claude quota. Or press `m` and tick them yourself.
+
+If sessions are running, or if you have no lead yet, one more screen follows: **your
+sessions**. The line *Create your lead* is ticked. A lead is a session that hands out work to
+others, and starting one uses your quota. You do not need it today: `space` unticks it.
+
+`esc` leaves at any step. `space`, `u`, `s` brings these screens back.
+
+**Prefer the command line, or a single project?** `volee agents setup --dry-run` says what
+would be written, `volee agents setup` writes it, and with `--project .` it does so for the
+project you are in only.
+
+## Read the screen
+
+- **The top line** names who waits for you, and since when. When nobody does, there is
+  nothing for you to do.
+- **On the left**, your agents, each with its state.
+- **In the middle**, who works for whom. `v` turns it into a list, and back.
+- **The bottom line** gives the keys: `M` Messages, `J` Journal (what was decided), `W`
+  Worktrees (the copies agents work in).
+
+Three signs to know: a red `◉` waits for you, a yellow `◐` would like your opinion and goes
+on, a green `✓` has finished.
+
+`↵` opens the conversation of the selected agent. You read it, and nothing you type reaches
+the agent. `i` lets you write to it, `ctrl+q` stops writing, and once more closes it.
+
+## Answer your first request
+
+In `auto` mode, which many people use, Claude Code grants permissions by itself and volee
+has none to show. So start a session that asks, in one of your projects:
+
+```sh
+claude --permission-mode default
+```
+
+Then ask it to run a command, such as: "create an empty file with touch".
+
+1. In volee, the top line names that session.
+2. `M` opens Messages on its request, with the command as it is.
+3. `1` chooses *Allow, this time only*, `2` chooses *Deny*. Nothing leaves yet.
+4. `↵` sends. For five seconds, `u` takes your answer back.
+
+Claude Code asks in its own terminal at the same time. Answer where you like: the first
+answer wins.
+
+## Give an agent something to do
+
+Press `space`, `a`, `w`. Say what you want, in your own words, and check the project. volee
+finds a name, and shows the command under **WILL RUN**. `↵` runs it.
+
+The agent works on a separate copy of your project: your own files do not move. It opens
+inside volee. If Claude Code asks whether you trust the folder, answer there.
+
+Start small: "add a line about installation to the README, and commit it".
+
+## Read its work, then merge
+
+When the agent has committed and stops, the top line says `1 to read`. `M` lists it under
+**TO READ**. `1`, *Merge it*, then `↵` opens its work first: nothing is merged yet. You see:
+
+- The summary, how risky the change looks, the files.
+- **What was left open**: a step not done, tests that failed or that nobody ran.
+- `d` shows the changes. `f` asks for a fix, in your own words.
+
+When you are happy with it, `m`, then `y`. volee merges exactly what you read, and deletes no
+branch.
+
+## If you stop here
+
+`q` closes the screen. Your agents go on, and `volee` brings it back.
+
+To take volee's lines out of Claude Code's settings: `volee agents remove`. To remove the
+rest too: [Remove everything](security.md#remove-everything).
+
+**Next:** [Is it safe?](security.md) says what volee reads, writes and sends.

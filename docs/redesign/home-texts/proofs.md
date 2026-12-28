@@ -72,3 +72,36 @@ commit. Wait for the delivery of the new tree, or draw it from ADR 0071.
 | | A lead may answer questions, off | `config/lib.rs:415`; `config/settings.rs`, `ROWS`, `lead.answers` OFF |
 | | "Not a program made to pass for you" | ADR 0066, consequences; ADR 0059 |
 | From the documentation | The two answers and their words | `tui/messages/items.rs:734`; `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
+
+## First steps
+
+What is not listed here is in the table above, or in [facts.md](../facts.md) (sections 3, 7
+and 8) for the installer.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Look around first | `M`, `?`, `q` | `tui/gestures.rs`; guide/interface.md "Keys" |
+| Open volee for the first time | Four screens, nothing written before a yes | `tui/setup/snapshots/volee_tui__setup__tests__start_found_100x30.snap`, `start_theme_80x24`, `start_choices_100x30`, `start_ai_100x30`; guide/getting-started.md "The first run" |
+| | It opens by itself once only, when there is no `config.lua` | `cli/cmd/setup_host.rs:69` |
+| | The AI reads and cannot edit files | `tui/launch/setup.rs:234` |
+| | *Create your lead*, ticked | `tui/setup/snapshots/volee_tui__setup__tests__sessions_100x30.snap`; guide/getting-started.md. The text says that it uses the quota: a lead starts with a first turn of its own |
+| | `space u s` | `tui/leader.rs`, `INTERFACE` |
+| | `--dry-run`, `--project .` | guide/installation.md "Hooks" |
+| Read the screen | The four parts and their keys | guide/interface.md "The screen"; `tui/snapshots/volee_tui__shell_tests__tree_120x40.snap`. Under 100 columns the left part is a panel, opened with `tab`: the page does not say it |
+| | `↵` to read, `i` to write, `ctrl+q` twice | guide/interface.md "The live view" |
+| Answer your first request | No request in `auto` mode | guide/getting-started.md "See it work" |
+| | The first answer wins | `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
+| Give an agent something to do | The name from the words, **WILL RUN**, `↵` | `tui/snapshots/volee_tui__screen_tests__launch_100x30.snap` |
+| | It opens in volee; Claude Code may ask to trust the folder | guide/interface.md "New mission or lead" |
+| Read its work, then merge | `1` *Merge it* opens the work first. **In Messages, `o` opens the conversation, not the work** | `tui/messages/snapshots/volee_tui__messages__tests__night_to_read_120x40.snap` |
+| | What was left open | guide/decisions.md "Finished work" |
+| | No branch deleted by a merge | `tui/act/snapshots/volee_tui__act__tests__merge_100x30.snap` |
+
+## To try on the day, beside [to-try.md](../texts/to-try.md)
+
+1. All of "First steps", in order, on a machine that never had volee: the sentence
+   suggested for the first request must really make Claude Code ask, and the one for the first
+   mission must really end with a commit.
+2. The extract of `config.lua`, with `volee config check`.
+3. A session opened by hand, in a plain terminal: `←` at its empty prompt, then `↵` in volee.
+4. A question and an opinion from Codex CLI and from Gemini CLI, through `volee mcp`.
