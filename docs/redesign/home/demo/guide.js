@@ -38,6 +38,13 @@ const Guide = (() => {
     if (box._said !== `${at}.${step}` && step) { box._said = `${at}.${step}`; }
   }
   box.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; if (b.dataset.go === 'reset') { done.fill(false); seen.clear(); at = 0; wrong = false; E.reset(); Demo.box.focus({ preventScroll: true }); Demo.render(); } else start(+b.dataset.go); });
-  Demo.after.push(look); site.on.lang.push(() => { drawn = ''; Demo.box.setAttribute('aria-label', GUIDE[site.lang].screen); draw(); });
+  /* The person takes the keyboard in the middle of the playback: the mission that can still
+     be done comes first. */
+  function meet() {
+    seen.clear(); wrong = false; done.fill(false); const s = E.agent('search-spike');
+    at = s.ask?.kind === 'question' ? E.agent('docs-fix').status === 'finished' && E.me.id === 'docs-fix' ? 2 : 0 : E.me.id === 'docs-fix' && E.agent('docs-fix').status === 'finished' ? 2 : 1; if (at === 1 && E.given.some(g => g.line === 'search-spike:question' && !g.sent)) { at = 0; seen.add('sent:question'); }
+    drawn = ''; look();
+  }
+  Demo.taken.push(on => { if (on) meet(); }); Demo.after.push(() => { if (Demo.hand) look(); }); site.on.lang.push(() => { drawn = ''; Demo.box.setAttribute('aria-label', GUIDE[site.lang].screen); draw(); });
   return { onjoy: f => { joy = f; }, state: () => ({ at, step, done: [...done], wrong }) };
 })();

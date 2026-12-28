@@ -1,7 +1,7 @@
 {
   "skip": "Aller au contenu",
   "nav": "Site",
-  "nav.how": "Comment ça marche",
+  "nav.how": "Voyez-le à l’œuvre",
   "nav.safe": "Ce qui vous protège",
   "nav.docs": "Premiers pas",
   "lang": "Langue",
@@ -27,5 +27,15 @@
   "cap5": "L’écran entier, avec les agents inventés de la démo.",
   "cap6": "Une demande dans Messages. Un chiffre choisit, et rien ne part avant la dernière touche.",
   "cap8": "Un travail fini, ouvert pour être lu.",
-  "enonly": "en anglais"
+  "enonly": "en anglais",
+  "bird": "Quel index essayer ?",
+  "birdname": "search-spike vous attend",
+  "birdsr": "Un oiseau rouge, l’agent search-spike, s’est arrêté pour vous demander : quel index essayer ?",
+  "try": "Essayer vous-même",
+  "back": "Reprendre la visite",
+  "pastdemo": "Passer la démo",
+  "again": "Revoir",
+  "goon": "Faites défiler pour continuer",
+  "byhand": "Vous avez le clavier. Tab sort de l’écran.",
+  "invented": "Agents inventés : rien ne tourne, rien n’est envoyé."
 }

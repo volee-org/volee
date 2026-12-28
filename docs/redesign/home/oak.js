@@ -1,5 +1,5 @@
-/* The oak and its birds, as in the screen saver of volee: the picture of direction A.
-   The birds do what the agents of the demo do. */
+/* The oak and its birds, as in the screen saver of volee: the opening of the page.
+   The birds do what the agents of the demo do. Nothing is drawn while it is out of sight. */
 'use strict';
 const Oak = (() => {
 const cv = $('#oak'); if (!cv) return { begin() {} };
@@ -7,14 +7,16 @@ const K = 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, q) 
 let S = null, T = 0;
 const SKIES = {
   dark: { sky: [0x15122c, 0x2b2350, 0x7a5583], hill: [0x372b57, 0x282049, 0x17142e], leaf: [0x101c22, 0x1a2d33, 0x26443f, 0x3a6152], bark: [0x1b1420, 0x35252f, 0x553c40, 0x805f52, 0xb08a6b] },
-  light: { sky: [0x86c9ee, 0xc3e6f7, 0xfff1d8], hill: [0xa9d6c4, 0x7dbd9c, 0x4f9c78], leaf: [0x2b6a4c, 0x3f8b50, 0x66ad58, 0xa3cf68], bark: [0x46302c, 0x6a4738, 0x8d6146, 0xb18258, 0xdeb47f] },
+  light: { sky: [0xb5def4, 0xd0eaf6, 0xfff1d8], hill: [0xa9d6c4, 0x7dbd9c, 0x4f9c78], leaf: [0x2b6a4c, 0x3f8b50, 0x66ad58, 0xa3cf68], bark: [0x46302c, 0x6a4738, 0x8d6146, 0xb18258, 0xdeb47f] },
 };
 /* Where each bird sits: a branch, and how far along it. Two birds a branch, so that no bird, nest or
-   bubble touches another bird, whatever it does. */
-const SEATS = [['lead', 'top'], ['refunds', 0, .34], ['refunds-api', 0, .76], ['refunds-web', 1, .27], ['docs-fix', 1, .76], ['search-spike', 2, .36], ['notes', 2, .8], ['slow-cart', 3, .28], ['web-1.4.1', 3, .76]];
+   bubble touches another bird, whatever it does. search-spike is at the end of its branch, under the
+   open sky: its question is written above it. */
+const SEATS = [['lead', 'top'], ['refunds', 0, .3], ['search-spike', 0, .78], ['refunds-web', 1, .27], ['refunds-api', 1, .76], ['slow-cart', 2, .28], ['notes', 2, .82], ['docs-fix', 3, .28], ['web-1.4.1', 3, .76]];
 function plan() {
-  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 560, P = 2, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P), k = hero.width < 340 ? .72 : little ? .86 : 1.15, tx = W * .5, top = little ? 32 : 40, low = top + (little ? 40 : 46);
-  return { P, W, H, f: little ? 1.12 : 1.3, hero, small: false, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, low, W * .44, 3.4], [1, low + 4, W * .44, 3.2], [-1, H - 17, W * .45, 4.2], [1, H - 11, W * .44, 3.8]] };
+  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 560, P = little ? 2 : hero.height > 620 ? 4 : 3, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P);
+  const k = W < 170 ? .72 : W < 215 ? .86 : W < 250 ? 1 : 1.12, tx = W * (little ? .5 : .55), top = Math.max(little ? 34 : 38, H * .24), low = top + (H - top) * .4, r = little ? .44 : .41;
+  return { P, W, H, f: little ? 1.12 : 1.3, k, hero, small: false, side: !little, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, low, W * r, 3.4], [1, low + 4, W * r, 3.2], [-1, H - 20, W * r, 4.2], [1, H - 14, W * r, 3.8]] };
 }
 const topline = (b, s) => b[1] + 7 * Math.max(0, 1 - s / 15) ** 2 - (s / b[2]) * 3 + Math.sin(s * .11 + b[1]) * .6;
 
@@ -65,6 +67,8 @@ function paint(L, theme) {
   }
   for (let I = -13 * K * kt | 0; I <= 13 * K * kt; I++) for (let j = 0; j < 3 * K; j++) F(tx * K + I, L.top * K + j, C.bark[j === 0 ? 4 : j < 3 ? 3 : 1]);
   for (const b of L.br) for (let i = 0; i < 9; i++) { const s = b[2] * (.3 + hash(b[1] + i * 3) * .68), X = Math.floor((tx + b[0] * s) * K), Y = Math.round((topline(b, s) + 3) * K); for (const [a, d, c] of [[0, 0, 3], [1, 0, 3], [1, 1, 2], [0, 1, 2], [2, 1, 2], [1, 2, 1]]) F(X + a, Y + d, C.leaf[c]); }
+  /* The drawing melts into the plain ground of the words, on its left. */
+  if (L.side) { const to = w * .13; for (let Y = 0; Y < h; Y++) for (let X = 0; X < to; X++) if (X / to * 17 < BAY[(Y >> 1 & 3) * 4 + (X >> 1 & 3)] + 1) px[Y * w + X] = C.sky[0]; }
   return { px, w, h, stars };
 }
 
@@ -76,6 +80,12 @@ function layout() {
     return { id, u, role, c: num(PALETTES.dark[a.coat]), scarf: num(PALETTES.dark[a.scarf]), off: i * 7, nest: 0, x: b ? S.tx + b[0] * s : S.tx, y: b ? topline(b, s) : S.top, d: b ? b[0] : -1, nx: b ? S.tx + b[0] * (s + 13 * u) : 0, ny: b ? topline(b, s + 13 * u) : 0 };
   });
 }
+/* The question of search-spike, in words above its head: the one that waits on the screen below. */
+const bubble = $('#ask-bird'), asks = () => Demo.E.agent('search-spike').ask?.kind === 'question';
+function speech() {
+  bubble.hidden = !asks(); if (bubble.hidden) return; const b = S.birds.find(x => x.id === 'search-spike'), w = bubble.offsetWidth, x = b.x * S.P, left = Math.max(8, Math.min(S.hero.width - w - 8, x - w * .55));
+  bubble.style.cssText = `left:${Math.round(left)}px;top:${Math.round((b.y - 27 * S.k) * S.P)}px;--tail:${Math.round(x - left)}px`;
+}
 function draw() {
   if (!S) return; const { w, h } = S.bg, px = new Int32Array(S.bg.px);
   const dot = (x, y, c) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const X = x * K + i, Y = y * K + j; if (X >= 0 && Y >= 0 && X < w && Y < h) px[Y * w + X] = c; } };
@@ -85,7 +95,7 @@ function draw() {
   for (const b of S.birds) {
     const { sprite: g, dy } = look(b, T); blit(g, b.x, b.y + dy); b.top = b.y + g.top;
     if (b.state === 'sleep') { const q = still() ? 14 : (T + b.off) % 30; if (q < 24) ['###', '..#', '.#.', '###'].forEach((l, j) => [...l].forEach((c, i) => c === '#' && dot(b.x + b.d * (6 + q / 8) + i, b.y + g.top - 4 - (q >> 2) + j, site.theme === 'light' ? 0x4a3a86 : M.lavender))); }
-    if (b.state === 'wait') { const X = b.x - 2, Y = b.y + g.top - (S.small ? 8 : 11); const m = ['.rrrrrrr.', 'rrwwwwwrr', 'rrrrrrwwr', 'rrrrwwwrr', 'rrrrrrrrr', 'rrrrwwrrr', '.rrrrrrr.', '....rr...']; m.forEach((l, j) => [...l].forEach((c, i) => c !== '.' && dot(X - 3 + i, Y - 5 + j, c === 'w' ? 0xffffff : 0xc92c4f))); }
+    if (b.state === 'wait' && !(b.id === 'search-spike' && asks())) { const X = b.x - 2, Y = b.y + g.top - (S.small ? 8 : 11); const m = ['.rrrrrrr.', 'rrwwwwwrr', 'rrrrrrwwr', 'rrrrwwwrr', 'rrrrrrrrr', 'rrrrwwrrr', '.rrrrrrr.', '....rr...']; m.forEach((l, j) => [...l].forEach((c, i) => c !== '.' && dot(X - 3 + i, Y - 5 + j, c === 'w' ? 0xffffff : 0xc92c4f))); }
   }
   const d = S.im.data; for (let i = 0, j = 0; i < px.length; i++, j += 4) { const c = px[i]; d[j] = c >> 16; d[j + 1] = c >> 8 & 255; d[j + 2] = c & 255; d[j + 3] = 255; }
   cx.putImageData(S.im, 0, 0);
@@ -93,7 +103,7 @@ function draw() {
 function tick() {
   const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; layout(); if (!S) return; grain(K); if (!still()) T++;
   for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
-  draw();
+  draw(); speech();
 }
 return { get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };
 })();

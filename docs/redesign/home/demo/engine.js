@@ -4,7 +4,10 @@
 'use strict';
 const UNDO_MS = 5000, READ_MS = 700, GUARD_MS = 500;
 class Engine {
-  constructor(changed) { this.changed = changed; this.now = 0; this.reset(); }
+  constructor() { this.now = 0; this.reset(); }
+  /* The whole state is plain data: it can be kept, and put back. */
+  keep() { return structuredClone({ ...this }); }
+  put(kept) { Object.assign(this, structuredClone(kept)); }
 
   reset() {
     const at = min => this.now - min * 60000;
@@ -82,7 +85,7 @@ class Engine {
     else if (g.go === 'allow' || g.go === 'always') { back(what); this.record('allow', a, fill(g.go === 'allow' ? J.allowed : J.always, { what })); }
     else if (g.go === 'deny') { back(J.other); this.record('deny', a, fill(J.denied, { what }) + (g.own ? ` (${g.own})` : '')); }
     else if (g.go === 'terminal') { a.ask = { kind: 'terminal', what, ask: what }; this.record('terminal', a, fill(J.terminal, { what })); }
-    else { back(fill(J.goesOn, { what })); this.record('answer', a, fill(J.answered, { what })); if (a.then) this.later.push({ at: this.now + 3500, run: () => this.asksMore(a) }); }
+    else { back(fill(J.goesOn, { what })); this.record('answer', a, fill(J.answered, { what })); if (a.then) this.later.push({ at: this.now + 3500, what: 'asks', id: a.id }); }
     this.note(ask.command?.startsWith('rm') ? (g.go === 'deny' ? 'refused' : 'risked') : 'arrived', g.line);
   }
   asksMore(a) { if (!a.then) return; a.ask = a.then; a.then = null; a.status = 'permission'; a.at = this.now; a.doing = `Bash: ${a.ask.command}`; this.given = this.given.filter(g => g.id !== a.id || g.sent); this.lit = { id: a.id, at: this.now }; this.note('asks', a.id); }
@@ -102,7 +105,7 @@ class Engine {
     a.status = 'merged'; a.at = this.now; a.ahead = 0; this.record('merge', a, fill(WORDS.merge.done, { name: Tree.name(a) }));
     const t = this.trees.find(t => t[3] === Tree.name(a)); if (t) t[2] = 0; this.stack = ['work', 'merged']; this.lit = { id: a.id, at: this.now }; this.note('merged', a.id);
   }
-  review() { const w = this.work[this.selected]; if (!w?.finding) return this.notWork(this.me); if (w.review) return this.say(WORDS.said.reviewed); w.review = 'running'; this.later.push({ at: this.now + 1800, run: () => { w.review = 'done'; this.say(WORDS.said.reviewed); } }); }
+  review() { const w = this.work[this.selected]; if (!w?.finding) return this.notWork(this.me); if (w.review) return this.say(WORDS.said.reviewed); w.review = 'running'; this.later.push({ at: this.now + 1800, what: 'reviewed', id: this.selected }); }
   write(a, kind) { this.selected = a.id; this.stack.push('write'); this.field = { kind, id: a.id, text: kind === 'write' ? this.drafts[a.id] ?? '' : '' }; }
 
   /* ----------------------------------------------------------------------- keys */
@@ -202,7 +205,7 @@ class Engine {
   tick(now) {
     this.now = now; this.age();
     for (const g of this.given) if (!g.sent && now >= g.leaves) this.arrive(g);
-    const due = this.later.filter(l => l.at <= now); this.later = this.later.filter(l => l.at > now); due.forEach(l => l.run());
+    const due = this.later.filter(l => l.at <= now); this.later = this.later.filter(l => l.at > now); for (const l of due) if (l.what === 'asks') this.asksMore(this.agent(l.id)); else { this.work[l.id].review = 'done'; this.say(WORDS.said.reviewed); }
     if (this.lit && now - this.lit.at > 900) this.lit = null; if (this.said && now - this.said.at > 6000) this.said = null;
   }
 }

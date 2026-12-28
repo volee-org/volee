@@ -1,0 +1,54 @@
+/* The scroll plays the demo. The place in the page gives a number from 0 to 5, one for each
+   step; Score gives the state for that number. The listener only notes that the page moved:
+   one frame reads the place once, and draws when the state changed. */
+'use strict';
+const Play = (() => {
+  const root = document.documentElement, show = $('#demo'), stage = $('#stage'), cap = $('#cap'), mark = $('#mark'), steps = $$('.score > li'), N = Score.STEPS.length, STEP = .75;
+  const wide = matchMedia(show.dataset.wide), playing = () => root.dataset.demo === 'scroll';
+  let top = 0, unit = 1, s = 0, n = -1, step = -1, asked = false, width = innerWidth, height = innerHeight;
+
+  const place = () => { top = show.getBoundingClientRect().top + scrollY; unit = innerHeight * STEP; };
+  const now = () => Math.max(0, Math.min(N, (scrollY - top) / unit));
+  function follow() {
+    asked = false; if (!playing()) return; s = now(); if (Demo.hand && n >= 0) return;
+    const at = Score.at(s), was = n; if (at !== n) { n = at; Demo.show(Score.states()[n]); if (was >= 0 && n > was) press(Score.BEATS[n - 1]); else cap.classList.remove('is-on'); point(); }
+    const k = Math.min(N - 1, Math.floor(s)); if (k !== step) { step = k; steps.forEach((li, i) => li.classList.toggle('is-on', i === k)); }
+    show.classList.toggle('at-end', s > N - .15);
+  }
+  const ask = () => { Demo.moving(); if (!asked) { asked = true; requestAnimationFrame(follow); } };
+  /* The key of the gesture, for a moment. */
+  function press(b) { if (!b.show) return; const [key, word] = b.show; cap.innerHTML = `<kbd>${key}</kbd>${word ? ` ${word}` : ''}`; cap.classList.remove('is-on'); void cap.offsetWidth; cap.classList.add('is-on'); }
+  /* Before the first gesture, the name on the top line is the one of the bird. */
+  function point() { const r = n === 0 && !Demo.hand ? Demo.find('search-spike 4 min') : null; mark.hidden = !r; if (r) mark.style.cssText = `left:${r.x - 5}px;top:${r.y - 1}px;width:${r.w + 10}px;height:${r.h + 3}px`; }
+
+  /* The person has the keyboard: what is left to scroll is taken away under the screen, so
+     that the page goes on at once. What is above does not move. */
+  function hand(on) {
+    show.classList.toggle('is-hand', on); mark.hidden = true; cap.classList.remove('is-on');
+    show.style.height = on && playing() ? `calc(${(now() * STEP * 100).toFixed(3)}svh + 100svh)` : ''; $('#try').hidden = on; $('#back').hidden = !on;
+  }
+  Demo.taken.push(hand);
+  function back() { hand(false); place(); if (playing()) { n = -1; Demo.show(Score.states()[Score.at(now())]); follow(); point(); } else show.classList.remove('is-open'); }
+  function open() {
+    if (playing()) Demo.take(); else { show.classList.add('is-open'); hand(true); Demo.E.reset(); Demo.take(); Demo.render(); }
+    Demo.box.focus({ preventScroll: true }); say($('#byhand').textContent);
+  }
+
+  function mode() {
+    const was = root.dataset.demo, on = wide.matches && !calm.matches ? 'scroll' : 'still'; if (was === on && n >= 0) return;
+    const li = n < 0 ? null : was === 'scroll' ? s > 0 && s < N && steps[Math.min(N - 1, Math.floor(s))] : steps.find(l => { const r = l.getBoundingClientRect(); return r.top < innerHeight * .6 && r.bottom > innerHeight * .4; });
+    root.dataset.demo = on; show.classList.remove('is-open'); hand(false); n = -1; step = -1; place(); if (on === 'scroll') { Demo.show(Score.states()[0]); if (li) scrollTo({ top: top + steps.indexOf(li) * unit + 1, behavior: 'instant' }); follow(); } else if (li) li.scrollIntoView({ behavior: 'instant', block: 'start' });
+  }
+  /* A window that changes size keeps the place in the demo, not the number of pixels. */
+  function resize() {
+    if (innerWidth === width && innerHeight === height) return; width = innerWidth; height = innerHeight; const kept = s; mode(); place();
+    if (playing() && kept > 0 && kept < N) scrollTo({ top: top + kept * unit, behavior: 'instant' }); ask(); requestAnimationFrame(point);
+  }
+  function begin() {
+    place(); mode(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', resize); wide.addEventListener('change', mode); calm.addEventListener('change', mode);
+    new ResizeObserver(() => { place(); ask(); }).observe(document.body); site.on.theme.push(point); document.fonts?.ready.then(() => { place(); point(); });
+    $('#try').addEventListener('click', open); $('#back').addEventListener('click', () => { back(); $('#try').focus({ preventScroll: true }); });
+    $('#play').addEventListener('click', e => { e.preventDefault(); place(); scrollTo({ top, behavior: 'instant' }); if (Demo.hand && playing()) back(); follow(); open(); });
+  }
+  return { begin, get at() { return s; }, get beat() { return n; }, place };
+})();

@@ -1,6 +1,6 @@
 'use strict';
 start();
-if ($('#screen')) { Demo.begin(); Decor.begin(); Pieces.begin(); Branches.begin(); Oak.begin(); $('#play').addEventListener('click', () => { Demo.box.scrollIntoView({ block: 'nearest' }); Demo.box.focus({ preventScroll: true }); }); }
+if ($('#screen')) { Demo.begin(); Play.begin(); Pieces.begin(); Branches.begin(); Oak.begin(); }
 
 /* A link to a page that is not written says so, where the reader is. */
 const soon = $('#soon'), tell = on => { soon.classList.toggle('is-on', on); if (on) say($('[data-t="soon"]').textContent); };
