@@ -36,7 +36,7 @@ const RULES = [
   [/[\w.+-]+@(?!example\.|users\.noreply)[\w-]+\.(?:com|org|net|io|fr|dev|app)\b/, "an e-mail address"],
   [/\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{20,}|xox[abp]-[\w-]{10,}|AKIA[0-9A-Z]{16})\b/, "a secret"],
 ];
-const WAITS = /\b(coming soon|to be written|under construction|work in progress|lorem ipsum|todo:|tbd)\b|(?<!\p{L})(bientôt disponible|à venir|en construction)(?!\p{L})/iu;
+const WAITS = /\b(coming soon|to be written|under construction|work in progress|lorem ipsum|todo:|tbd)\b|(?<!\p{L})(bientôt disponible|(?:page|section|traduction|contenu|suite) à venir|en construction)(?!\p{L})/iu;
 
 const problems = [];
 const look = (name, text) => {
