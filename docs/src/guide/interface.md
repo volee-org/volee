@@ -139,6 +139,8 @@ once, and closes by itself.
 - After a moment the bottom line says what is still on its way. `q` or `ctrl+c`
   leaves without waiting.
 - volee waits five seconds at most, and not at all for a daemon that is not there.
+  A launch, the close of a mission, a merge or the removal of a worktree has a minute:
+  better a slow way out than one of these stopped halfway.
 - What nobody confirmed is written in your terminal once volee is closed, with why
   and the words you had typed. It may have been done all the same: volee says so
   when it does not know. Claude Code goes on showing its own question until an

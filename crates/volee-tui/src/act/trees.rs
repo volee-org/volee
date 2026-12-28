@@ -53,8 +53,8 @@ pub(crate) enum Stop {
 pub(crate) struct Going {
     pub(crate) repo: PathBuf,
     pub(crate) path: PathBuf,
-    name: String,
-    proof: String,
+    pub(crate) name: String,
+    pub(crate) proof: String,
     /// volee did not note that it made it: the person says that it goes.
     pub(crate) not_noted: bool,
 }
@@ -71,6 +71,11 @@ pub(crate) struct Tidying {
 }
 
 impl Tidying {
+    /// Those not asked yet.
+    pub(crate) fn names(&self) -> impl Iterator<Item = String> {
+        self.left.iter().map(|one| one.name.clone())
+    }
+
     /// How many are not asked yet.
     pub(crate) fn left(&self) -> usize {
         self.left.len()

@@ -26,7 +26,19 @@ use crate::run::{Message, RunError};
 use crate::setup::Reply as SetupReply;
 
 /// How long the last actions may take to be answered.
-pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Patience {
+    /// Most of what the daemon is asked.
+    pub(crate) short: Duration,
+    /// What is better slow than cut halfway: what this program does itself, a
+    /// merge, the removal of a worktree or of its builds.
+    pub(crate) long: Duration,
+}
+
+pub(crate) const PATIENCE: Patience = Patience {
+    short: Duration::from_secs(5),
+    long: Duration::from_secs(60),
+};
 /// An answer that comes this fast is not worth a word on screen.
 const UNSAID: Duration = Duration::from_millis(150);
 
@@ -49,6 +61,8 @@ pub(crate) struct Deed {
     /// What the person typed for it, given back when nobody confirms it.
     text: Option<String>,
     doer: Doer,
+    /// It takes its time, and is not to be cut.
+    long: bool,
 }
 
 impl Deed {
@@ -58,6 +72,23 @@ impl Deed {
             what: what.into(),
             text: None,
             doer: Doer::Daemon,
+            long: false,
+        }
+    }
+
+    /// Something long the daemon is asked to do.
+    fn asked_long(what: impl Into<String>) -> Self {
+        Self {
+            long: true,
+            ..Self::asked(what)
+        }
+    }
+
+    fn patience(&self, patience: Patience) -> Duration {
+        if self.long {
+            patience.long
+        } else {
+            patience.short
         }
     }
 
@@ -65,7 +96,7 @@ impl Deed {
     pub(crate) fn here(what: impl Into<String>) -> Self {
         Self {
             doer: Doer::Here,
-            ..Self::asked(what)
+            ..Self::asked_long(what)
         }
     }
 
@@ -159,12 +190,13 @@ impl Way {
         self.entries().list.retain(|entry| !seen(entry));
     }
 
-    /// Whether an answer is still to come, or to be heard: another action may
-    /// wait for it to leave.
-    fn waits(&self) -> bool {
+    /// How long an answer that is still to come, or to be heard, is waited for:
+    /// another action may wait for it to leave. `None` when none is.
+    fn waits(&self, patience: Patience) -> Option<Duration> {
         let entries = self.entries();
-        let mut all = entries.list.iter();
-        all.any(|entry| !matches!(entry.state, State::Answered { heard: true, .. }))
+        let left = (entries.list.iter())
+            .filter(|entry| !matches!(entry.state, State::Answered { heard: true, .. }));
+        left.map(|entry| entry.deed.patience(patience)).max()
     }
 
     /// What the bottom line says during the wait.
@@ -182,7 +214,7 @@ impl Way {
     }
 
     /// What nobody confirmed; `early` when the person did not wait.
-    fn unconfirmed(&self, early: bool, waited: Duration) -> Vec<Unconfirmed> {
+    fn unconfirmed(&self, early: bool, patience: Patience) -> Vec<Unconfirmed> {
         let entries = std::mem::take(&mut self.entries().list);
         entries
             .into_iter()
@@ -190,7 +222,10 @@ impl Way {
                 let (why, known) = match state {
                     State::Going if early => ("you left before the answer came".to_owned(), false),
                     State::Going => (
-                        format!("no answer after {} seconds", waited.as_secs()),
+                        format!(
+                            "no answer after {} seconds",
+                            deed.patience(patience).as_secs()
+                        ),
                         false,
                     ),
                     State::Answered { not_done, .. } => (not_done?, true),
@@ -285,7 +320,7 @@ fn why_not(message: &Message) -> Option<String> {
     }
 }
 
-/// Waits until everything the person did is answered, `patience` at most:
+/// Waits until everything the person did is answered, no longer than `patience`:
 /// `q` and `ctrl+c` leave at once. `go_on` lets the keyboard be read again.
 /// `heard` takes each answer, and does what waited for it; `show` puts a line on
 /// screen when the wait lasts.
@@ -293,23 +328,23 @@ pub(crate) fn last_word(
     way: &Way,
     receiver: &Receiver<Message>,
     go_on: &Sender<()>,
-    patience: Duration,
+    patience: Patience,
     mut heard: impl FnMut(Message),
     mut show: impl FnMut(&str),
 ) -> Vec<Unconfirmed> {
     let since = Instant::now();
     let mut said = false;
     let mut early = false;
-    while way.waits() {
+    while let Some(longest) = way.waits(patience) {
         let spent = since.elapsed();
-        if spent >= patience {
+        if spent >= longest {
             break;
         }
         if !said && spent >= UNSAID {
             said = true;
             show(&way.sending());
         }
-        let until = if said { patience } else { UNSAID };
+        let until = if said { longest } else { UNSAID };
         match receiver.recv_timeout(until.saturating_sub(spent)) {
             Ok(Message::Input(event)) => {
                 if leaves(&event) {
@@ -326,7 +361,7 @@ pub(crate) fn last_word(
                 if let Some(answer) = answer {
                     heard(*answer);
                 }
-                if said && way.waits() {
+                if said && way.waits(patience).is_some() {
                     show(&way.sending());
                 }
             }
@@ -337,16 +372,7 @@ pub(crate) fn last_word(
     way.unconfirmed(early, patience)
 }
 
-/// Something that waited for the answer to another action and never left.
-pub(crate) fn never_left(what: String) -> Unconfirmed {
-    Unconfirmed {
-        deed: Deed::asked(what),
-        why: "it did not leave: what you did before was not answered".to_owned(),
-        known: true,
-    }
-}
-
-/// The keys that do not wait.
+/// The keys that do not wait. `ctrl+q` is not one: it stops writing to an agent.
 fn leaves(event: &Event) -> bool {
     let Event::Key(key) = event else {
         return false;
@@ -354,7 +380,7 @@ fn leaves(event: &Event) -> bool {
     let control = key.modifiers.contains(KeyModifiers::CONTROL);
     key.kind == KeyEventKind::Press
         && match key.code {
-            KeyCode::Char('q') => true,
+            KeyCode::Char('q') => key.modifiers.is_empty(),
             KeyCode::Char('c') => control,
             _ => false,
         }
@@ -426,6 +452,32 @@ impl Closed {
 }
 
 impl App {
+    /// What waits for the answer to another action, and never left: a setting after
+    /// a setting, and the worktrees the person agreed to at once, one by one.
+    pub(crate) fn never_left(&self) -> Vec<Unconfirmed> {
+        let settings = self
+            .settings_to_ask()
+            .map(|key| format!("the setting {key}"));
+        let act = &self.act;
+        let trees = act
+            .tidying
+            .iter()
+            .flat_map(crate::act::trees::Tidying::names);
+        let trees = trees.map(|name| format!("the removal of the worktree {name}"));
+        let builds = act
+            .cleaning
+            .iter()
+            .flat_map(crate::act::builds::Cleaning::names);
+        let builds = builds.map(|name| format!("the removal of the builds of {name}"));
+        let all = settings.chain(trees).chain(builds);
+        all.map(|what| Unconfirmed {
+            deed: Deed::asked(what),
+            why: "it did not leave: what you did before was not answered".to_owned(),
+            known: true,
+        })
+        .collect()
+    }
+
     fn whose(&self, session: &str) -> String {
         self.agent(session)
             .map_or_else(|| "an agent".to_owned(), Self::name)
@@ -490,21 +542,21 @@ impl App {
             | Call::Projects => return None,
             Call::Aside(asked) => {
                 asked.tip.as_ref()?;
-                Deed::asked(format!("{} set aside", folder(&asked.path)))
+                Deed::asked_long(format!("{} set aside", folder(&asked.path)))
             }
             Call::Decide(id, decision) => self.answering(id, decision),
             Call::Review(session) => Deed::asked(format!("a review of {}", self.whose(session))),
             Call::Merge(session, ..) => {
-                Deed::asked(format!("the merge of {}", self.whose(session)))
+                Deed::asked_long(format!("the merge of {}", self.whose(session)))
             }
             Call::Fix(session, text) => {
                 Deed::asked(format!("your fix request to {}", self.whose(session))).with_text(text)
             }
             Call::Risk(session, _) => Deed::asked(format!("the risk of {}", self.whose(session))),
             Call::Tidy(_, path, _) => {
-                Deed::asked(format!("the removal of the worktree {}", folder(path)))
+                Deed::asked_long(format!("the removal of the worktree {}", folder(path)))
             }
-            Call::Clean(one) => Deed::asked(format!(
+            Call::Clean(one) => Deed::asked_long(format!(
                 "the removal of the builds of {}",
                 folder(&one.path)
             )),

@@ -840,10 +840,16 @@ fn interface(options: &Options, alone: bool) -> Closed {
         );
     }
     let _ = go_on.send(());
+    // What an answer lets go: one setting after the other, the next of the worktrees
+    // the person agreed to at once, the agent an action needs. The rest are reads.
     let heard = |answer| match received(&mut app, &mut None, answer, (0, 0)) {
-        // One setting leaves after the other, and an action may need an agent.
         Some(Effect::Setting(params)) => ask_setting(params, &options.socket, &way, &sender),
         Some(Effect::ForAction(agent)) => start_for_action(&app, *agent, &home, &way, &sender),
+        Some(Effect::Call(asked)) => {
+            if let Some(deed) = app.deed(&asked) {
+                call(&asked, &options.socket, way.carry(Some(deed), &sender));
+            }
+        }
         _ => {}
     };
     let show = |words: &str| {
@@ -860,8 +866,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     };
     let patience = leaving::PATIENCE;
     let mut unconfirmed = leaving::last_word(&way, &receiver, &go_on, patience, heard, show);
-    let unasked = app.settings_to_ask();
-    unconfirmed.extend(unasked.map(|key| leaving::never_left(format!("the setting {key}"))));
+    unconfirmed.extend(app.never_left());
     live::io::tell_keys_apart(false, tmux);
     drop(viewed);
     drop(tool);

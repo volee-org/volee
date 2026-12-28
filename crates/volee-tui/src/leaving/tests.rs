@@ -67,7 +67,7 @@ impl Out {
         );
     }
 
-    fn waits(&self, patience: Duration) -> Waited {
+    fn waits(&self, patience: Patience) -> Waited {
         let mut said = Vec::new();
         let since = Instant::now();
         let unconfirmed = last_word(
@@ -96,7 +96,10 @@ fn allow() -> Call {
 }
 
 const DONE: &str = r#"{"ok":true,"message":"allowed"}"#;
-const LONG: Duration = Duration::from_secs(30);
+const LONG: Patience = Patience {
+    short: Duration::from_secs(30),
+    long: Duration::from_secs(30),
+};
 
 #[test]
 fn an_answer_on_its_way_is_waited_for() {
@@ -107,7 +110,7 @@ fn an_answer_on_its_way_is_waited_for() {
     out.does(&allow(), &socket);
     let (closed, said, took) = out.waits(LONG);
     assert_eq!(closed.words("volee"), None);
-    assert!(took >= slow && took < LONG, "{took:?}");
+    assert!(took >= slow && took < LONG.short, "{took:?}");
     assert_eq!(
         said,
         ["closing (q leaves at once) · still on its way: your answer to api-orders (allow)"]
@@ -120,9 +123,9 @@ fn a_daemon_that_never_answers_is_not_waited_for_long_and_it_is_said() {
     let socket = daemon(dir.path(), Duration::ZERO, None);
     let out = Out::new();
     out.does(&allow(), &socket);
-    let patience = Duration::from_secs(1);
-    let (closed, _, took) = out.waits(patience);
-    assert!(took >= patience && took < LONG, "{took:?}");
+    let short = Duration::from_secs(1);
+    let (closed, _, took) = out.waits(Patience { short, ..LONG });
+    assert!(took >= short && took < LONG.short, "{took:?}");
     assert_eq!(
         closed.words("volee").unwrap(),
         "not confirmed when volee closed:\n  \
@@ -182,12 +185,13 @@ fn a_second_q_and_ctrl_c_leave_at_once_and_no_other_key() {
         let words = closed.words("volee").unwrap();
         assert!(words.contains("you left before the answer came"), "{words}");
     }
-    // The first two were let through one after the other: neither left.
+    // Other keys were let through one after the other, `ctrl+q` too, which stops
+    // writing to an agent: none left.
     let dir = tempfile::tempdir().unwrap();
     let socket = daemon(dir.path(), Duration::from_millis(400), Some(DONE));
     let out = Out::new();
     out.does(&allow(), &socket);
-    out.types(KeyCode::Char('c'), KeyModifiers::NONE);
+    out.types(KeyCode::Char('q'), KeyModifiers::CONTROL);
     out.types(KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(out.waits(LONG).0.words("volee"), None);
 }
@@ -280,6 +284,72 @@ fn what_waits_for_an_answer_leaves_during_the_wait() {
     assert!(second && since.elapsed() >= slow);
 }
 
+/// What this program does itself, a merge or a removal is not cut by the wait of an
+/// answer, nor is what was agreed to with it.
+#[test]
+fn what_is_better_slow_than_cut_is_waited_for_longer() {
+    let out = Out::new();
+    let patience = Patience {
+        short: Duration::from_millis(200),
+        ..LONG
+    };
+    let tidy = Call::Tidy("/r".into(), "/r/birch".into(), false);
+    for deed in [
+        Some(Deed::here("the close of the mission m")),
+        out.app.deed(&tidy),
+    ] {
+        let carrier = out.way.carry(deed, &out.sender);
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(700));
+            let acted = Acted {
+                ok: true,
+                message: String::new(),
+            };
+            carrier.send(Message::Reply(Box::new(Reply::Acted {
+                title: "close",
+                acted,
+            })))
+        });
+        assert_eq!(out.waits(patience).0.words("volee"), None);
+    }
+}
+
+/// One yes to several worktrees: each leaves after the one before, and those that
+/// never did are named.
+#[test]
+fn the_worktrees_agreed_to_at_once_follow_each_other_or_are_named() {
+    let mut app = Out::new().app;
+    let going = |name: &str| crate::act::trees::Going {
+        repo: "/r".into(),
+        path: format!("/r/{name}").into(),
+        name: format!("r {name}"),
+        proof: String::new(),
+        not_noted: false,
+    };
+    app.tidy_all(vec![going("birch"), going("elm"), going("oak")]);
+    let ok = Acted {
+        ok: true,
+        message: String::new(),
+    };
+    let next = app.reply(Reply::Acted {
+        title: "tidy",
+        acted: ok,
+    });
+    let Some(crate::app::Effect::Call(next)) = next else {
+        panic!("{next:?}");
+    };
+    assert_eq!(
+        app.deed(&next).unwrap().what,
+        "the removal of the worktree elm"
+    );
+    let left: Vec<String> = app
+        .never_left()
+        .into_iter()
+        .map(|one| one.deed.what)
+        .collect();
+    assert_eq!(left, ["the removal of the worktree r oak"]);
+}
+
 #[test]
 fn what_stops_without_an_answer_is_no_wait_and_is_said() {
     let out = Out::new();
@@ -310,7 +380,10 @@ fn what_is_not_known_is_not_said_to_be_known() {
         out.way
             .carry(Some(Deed::here("the launch of birch")), &out.sender),
     ];
-    let (closed, said, _) = out.waits(Duration::from_millis(400));
+    let (closed, said, _) = out.waits(Patience {
+        short: Duration::from_millis(400),
+        long: Duration::from_millis(400),
+    });
     assert_eq!(
         said,
         ["closing (q leaves at once) · still on its way: your answer to api-orders, and 2 more"]
