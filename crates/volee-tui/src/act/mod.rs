@@ -26,8 +26,9 @@ use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 pub(crate) use again::Named;
 
-use crate::app::{App, Effect, Overlay, Report, Status, View};
+use crate::app::{App, Effect, Overlay, Report, Status};
 use crate::can::Do;
+use crate::drawer::Drawer;
 use crate::end::Target;
 
 /// How often the open work is read again while its agent moves.
@@ -539,7 +540,7 @@ impl App {
     /// When the selected line of Messages leaves the list (merged, answered,
     /// read), the line that took its place is selected.
     pub(crate) fn follow_lines(&mut self) {
-        if self.view != View::Messages || self.talk.on || !matches!(self.act.mode, Mode::None) {
+        if !self.drawn(Drawer::Messages) || self.talk.on || !matches!(self.act.mode, Mode::None) {
             return;
         }
         let ids = self.messages();
@@ -1942,8 +1943,8 @@ impl App {
             return self.other_key(code, offline);
         }
         if self.on_a_list() {
-            let rows = match self.view {
-                View::Journal => self.act.journal.len(),
+            let rows = match self.drawer() {
+                Some(Drawer::Journal) => self.act.journal.len(),
                 _ => self.tree_stops().len(),
             };
             let last = rows.saturating_sub(1);
@@ -1958,7 +1959,7 @@ impl App {
                 self.act.cursor = cursor.min(last);
                 return Some(None);
             }
-            if self.view == View::Worktrees {
+            if self.drawn(Drawer::Worktrees) {
                 match code {
                     KeyCode::Char(c @ ('d' | 'c' | 's' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
                         return Some(self.worktree_key(c));
@@ -2071,7 +2072,7 @@ impl App {
             // It leaves now, not when the list is next read.
             let place = self.tree_place();
             self.act.worktrees.rows.retain(|row| row.path != path);
-            if self.view == View::Worktrees {
+            if self.drawn(Drawer::Worktrees) {
                 self.back_to_place(place);
             }
             if self.act.reading {
@@ -2105,7 +2106,7 @@ impl App {
         if let Mode::Work(session) = &self.act.mode {
             return Some(Effect::Call(Call::Work(session.clone())));
         }
-        if self.view == View::Worktrees {
+        if self.drawn(Drawer::Worktrees) {
             return self.read_worktrees();
         }
         if title == "decision" && self.on_the_inbox() {
@@ -2171,7 +2172,7 @@ impl App {
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
-                if self.view == View::Journal {
+                if self.drawn(Drawer::Journal) {
                     self.act.cursor = self
                         .act
                         .cursor
@@ -2190,13 +2191,13 @@ impl App {
                 let list_reads = list.reading;
                 self.act.worktrees = list;
                 self.act.worktrees_read |= !list_reads;
-                if self.view == View::Worktrees {
+                if self.drawn(Drawer::Worktrees) {
                     self.back_to_place(place);
                 }
                 if list_reads {
                     return None;
                 }
-                if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
+                if std::mem::take(&mut self.act.again) && self.drawn(Drawer::Worktrees) {
                     return self.read_worktrees();
                 }
                 return self.weigh();
@@ -2236,10 +2237,10 @@ impl App {
     /// The view changed: what it shows is read.
     pub fn entered(&mut self) -> Option<Effect> {
         self.act.cursor = 0;
-        match self.view {
-            View::Journal => Some(Effect::Call(Call::Journal)),
-            View::Worktrees => self.read_worktrees(),
-            View::Messages => {
+        match self.drawer()? {
+            Drawer::Journal => Some(Effect::Call(Call::Journal)),
+            Drawer::Worktrees => self.read_worktrees(),
+            Drawer::Messages => {
                 self.talk.on = false;
                 let ids = self.messages();
                 if !ids.iter().any(|id| Some(id) == self.selected.as_ref())
@@ -2251,7 +2252,6 @@ impl App {
                 // What was settled is folded under the requests.
                 Some(Effect::Call(Call::Journal))
             }
-            _ => None,
         }
     }
 
@@ -2298,7 +2298,7 @@ impl App {
     pub fn refresh(&self) -> Option<Effect> {
         match &self.act.mode {
             Mode::Work(session) => Some(Effect::Call(Call::Work(session.clone()))),
-            _ if self.view == View::Journal || self.on_the_inbox() => {
+            _ if self.drawn(Drawer::Journal) || self.on_the_inbox() => {
                 Some(Effect::Call(Call::Journal))
             }
             _ => None,

@@ -12,9 +12,10 @@ use volee_proto::work::{Action, Asker, Change, Origin, Step, VersionCard};
 use super::facts::{is_node, title_of};
 use crate::act::Mode;
 use crate::act::draw::{honest, wrapped};
-use crate::app::{App, Effect, View};
+use crate::app::{App, Effect};
 use crate::can::Do;
 use crate::draw::{age, fit, put, sentences};
+use crate::drawer::Shape;
 use crate::theme::{self, bold, fg};
 use crate::zoom::Level;
 
@@ -110,7 +111,7 @@ impl App {
 
     /// The mission whose actions are on screen.
     pub(crate) fn sheet(&self) -> Option<&MissionCard> {
-        if self.view != View::Tree || self.level() != Level::Zoom {
+        if !self.uncovered(Shape::Tree) || self.level() != Level::Zoom {
             return None;
         }
         self.sheet_card(self.agent(self.zoom.on.last()?)?)

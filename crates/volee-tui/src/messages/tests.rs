@@ -12,6 +12,7 @@ use super::night::{in_words, journal, night, nothing_to_do};
 use super::*;
 use crate::act::{GUARD_MS, Reply};
 use crate::draw::draw;
+use crate::drawer::{Drawer, Shape};
 use crate::fixture::NOW;
 
 /// The four sizes the screen was made for.
@@ -126,7 +127,7 @@ fn the_next_answer_and_another_screen_send_the_one_that_waits() {
     select(&mut app, "birds-nests");
     assert_eq!(digit(&mut app, '1'), decided("d-push", allow()));
     key(&mut app, KeyCode::Esc);
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
     assert!(matches!(
         app.answer_due(),
         Some(Effect::Call(Call::Decide(id, _))) if id == "d-tree"
@@ -640,7 +641,7 @@ fn a_conversation_opened_from_a_line_comes_back_to_it() {
         while app.live.is_some() {
             app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
         }
-        assert_eq!(app.view, View::Messages);
+        assert!(app.drawn(Drawer::Messages));
         assert_eq!(app.selected.as_deref(), Some("review-daemon"));
         // What is there again is read before a digit acts on it.
         assert_eq!(key(&mut app, KeyCode::Char('1')), None);
@@ -663,7 +664,10 @@ fn a_sentence_after_an_i_that_was_refused_does_nothing() {
         assert_eq!(app.act.mode, Mode::None);
         slowly(&mut app, "yes 1, merge it now q");
         assert_eq!((app.messages(), app.selected.clone()), (lines, on));
-        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert_eq!(
+            (app.drawer(), &app.act.mode),
+            (Some(Drawer::Messages), &Mode::None)
+        );
         assert!(!app.can_undo() && app.overlay.is_none());
     }
 }
@@ -688,7 +692,10 @@ fn a_sentence_after_an_i_that_was_dropped_does_nothing() {
             assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
         }
         assert_eq!((app.messages(), app.selected.clone()), (lines, on));
-        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert_eq!(
+            (app.drawer(), &app.act.mode),
+            (Some(Drawer::Messages), &Mode::None)
+        );
         assert!(!app.can_undo() && app.overlay.is_none());
     }
 }
@@ -737,14 +744,14 @@ fn a_sentence_after_a_conversation_that_did_not_open_does_nothing() {
         };
         assert_eq!(asked, None, "{case}");
         assert!(app.live.is_none(), "{case}");
-        let before = (app.view, app.selected.clone(), app.act.mode.clone());
+        let before = (app.whats_on(), app.selected.clone(), app.act.mode.clone());
         slowly(&mut app, "yes, quit any 2, i would");
-        let after = (app.view, app.selected.clone(), app.act.mode.clone());
+        let after = (app.whats_on(), app.selected.clone(), app.act.mode.clone());
         assert_eq!(after, before, "{case}");
         // After a pause its keys work again.
         later(&mut app, GUARD_MS);
         key(&mut app, KeyCode::Char('q'));
-        assert_ne!(app.view, View::Messages, "{case}");
+        assert!(!app.drawn(Drawer::Messages), "{case}");
     }
 }
 
@@ -792,7 +799,10 @@ fn a_sentence_after_a_click_that_was_refused_does_nothing() {
             (lines, on),
             "{case}"
         );
-        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert_eq!(
+            (app.drawer(), &app.act.mode),
+            (Some(Drawer::Messages), &Mode::None)
+        );
         assert!(!app.can_undo() && app.overlay.is_none(), "{case}");
     }
     // One that is taken opens the field, which has the first letter.
@@ -968,7 +978,7 @@ fn a_digit_past_the_answers_does_nothing_and_says_so() {
     let mut app = inbox(night());
     select(&mut app, "actions-daemon");
     assert_eq!(digit(&mut app, '9'), None);
-    assert_eq!(app.view, View::Messages);
+    assert!(app.drawn(Drawer::Messages));
     assert!(!app.can_undo());
     let shown = screen(&mut app, SIZES[1]);
     let last = app.inbox_item().unwrap().choices.len();
@@ -990,11 +1000,11 @@ fn q_goes_to_the_tree_with_a_filter_too() {
         let mut cleared = app.clone();
         key(&mut cleared, KeyCode::Esc);
         assert_eq!(
-            (cleared.view, cleared.filter.as_str()),
-            (View::Messages, "")
+            (cleared.drawer(), cleared.filter.as_str()),
+            (Some(Drawer::Messages), "")
         );
         assert_eq!(key(&mut app, KeyCode::Char('q')), None);
-        assert_eq!(app.view, View::Tree);
+        assert!(app.uncovered(Shape::Tree));
         assert_eq!(app.filter, "api");
     }
 }

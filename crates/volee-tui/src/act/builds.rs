@@ -14,7 +14,8 @@ use volee_proto::disk::{Build, CleanParams, TreeWeight};
 use super::draw::{Line, blank, framed, honest, text_width, wrapped};
 use super::trees::name_of;
 use super::{Call, Effect, Mode};
-use crate::app::{App, View};
+use crate::app::App;
+use crate::drawer::Drawer;
 use crate::theme::{self, bold, fg};
 
 /// A worktree whose builds the person was asked about.
@@ -74,7 +75,7 @@ impl App {
 
     /// Asks what the worktrees weigh, one reading at a time.
     pub(super) fn weigh(&mut self) -> Option<Effect> {
-        if self.act.weighing || self.view != View::Worktrees {
+        if self.act.weighing || !self.drawn(Drawer::Worktrees) {
             return None;
         }
         self.act.weighing = true;

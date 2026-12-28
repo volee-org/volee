@@ -9,8 +9,9 @@ use volee_core::state::AgentState;
 use volee_proto::ui::{MissionCard, Snapshot};
 
 use crate::act::Call;
-use crate::app::{App, Effect, Overlay, Report, View};
+use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
+use crate::drawer::{Drawer, Shape};
 use crate::fixture::{NOW, snapshot};
 
 /// An interface that can open the setup, as `volee` starts it.
@@ -183,7 +184,7 @@ fn a_new_user_opens_on_all_with_three_lines() {
         let mut app = new("volee");
         app.now = NOW;
         app.take(newcomer_snapshot());
-        assert_eq!(app.view, View::All);
+        assert!(app.uncovered(Shape::List));
         insta::assert_snapshot!(
             format!("first_sessions_{width}x{height}"),
             screen(&mut app, width, height)
@@ -197,16 +198,16 @@ fn the_view_opens_once_and_then_stays() {
     let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
     app.take(newcomer_snapshot());
-    assert_eq!(app.view, View::All);
+    assert!(app.uncovered(Shape::List));
     // A lead appears: the lines go, the view does not move by itself.
     app.take(snapshot());
-    assert_eq!(app.view, View::All);
+    assert!(app.uncovered(Shape::List));
     assert!(!screen(&mut app, 100, 30).contains("started as usual"));
 
     // With a lead or a mission, it opens on the Tree.
-    assert_eq!(self::app().view, View::Tree);
+    assert!(self::app().uncovered(Shape::Tree));
     let mut closed = newcomer_snapshot();
     closed.missions = vec![MissionCard {
         name: "old".to_owned(),
@@ -215,7 +216,7 @@ fn the_view_opens_once_and_then_stays() {
     }];
     let mut app = new("volee");
     app.take(closed);
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
 
     // A view the person chose first is kept.
     let mut app = new("volee");
@@ -223,7 +224,7 @@ fn the_view_opens_once_and_then_stays() {
     app.take(nothing());
     press(&mut app, &[KeyCode::Char('1')]);
     app.take(newcomer_snapshot());
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
 }
 
 #[test]
@@ -447,7 +448,7 @@ fn filter_hidden_and_quit() {
             KeyCode::Enter,
         ],
     );
-    assert_eq!(app.view, View::All);
+    assert!(app.uncovered(Shape::List));
     assert_eq!(app.selected.as_deref(), Some("web-checkout"));
     press(&mut app, &[KeyCode::Char('/'), KeyCode::Char('q')]);
     assert_eq!(app.filter, "webq", "q is typed, not obeyed");
@@ -1130,7 +1131,7 @@ fn a_window_that_only_reports_gives_way_to_the_next_key_and_the_key_acts() {
     }));
     press(&mut app, &[KeyCode::Char('4')]);
     assert!(app.overlay.is_none());
-    assert_eq!(app.view, View::Journal);
+    assert!(app.drawn(Drawer::Journal));
     // `esc` closes it and does nothing else.
     app.overlay = Some(Overlay::Told(Report {
         title: "end".to_owned(),
@@ -1138,7 +1139,7 @@ fn a_window_that_only_reports_gives_way_to_the_next_key_and_the_key_acts() {
     }));
     press(&mut app, &[KeyCode::Esc]);
     assert!(app.overlay.is_none());
-    assert_eq!(app.view, View::Journal);
+    assert!(app.drawn(Drawer::Journal));
 }
 
 #[test]
@@ -1169,7 +1170,7 @@ fn when_nothing_waits_the_selection_goes_to_the_neighbour_of_the_agent_that_left
     app.take(resting());
     assert!(!app.urgent().iter().any(|a| app.status(a).waits_for_you()));
     // In the order of the rows on screen, not of what is most urgent.
-    app.view = View::All;
+    app.put_shape(Shape::List);
     app.zone = crate::app::Zone::View;
     app.selected = Some("nobody".to_owned());
     let order: Vec<String> = crate::rows::all(&app).into_iter().map(|i| i.id).collect();

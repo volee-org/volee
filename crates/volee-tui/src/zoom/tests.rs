@@ -3,6 +3,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::ui::Snapshot;
 
 use super::*;
+use crate::drawer::Shape;
 use crate::fixture::{NOW, big, snapshot, team};
 
 fn on(selected: &str, machine: Snapshot, (width, height): (u16, u16)) -> App {
@@ -372,7 +373,7 @@ fn a_level_key_works_at_once_when_volee_opens() {
     let mut app = App::new("volee-dev");
     app.now = NOW;
     app.by_itself(|app| app.take(snapshot()));
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     screen(&mut app, WIDE);
     assert_eq!(app.level(), Level::Cards);
     app.now += 350;
