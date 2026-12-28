@@ -7,10 +7,12 @@ nothing is loaded from elsewhere.
 | --- | --- |
 | `home.src.html`, `first.src.html`, `parts/`, `words.*.json` | the templates and the few words of the frame |
 | `build.mjs` | puts the texts of `../home-texts` into them: `node build.mjs` |
+| `stills.mjs` | the five steps of the demo as pictures of the screen, which `build.mjs` writes in the page: for a phone, for reduced motion, and without JavaScript |
 | `index.html`, `first-steps.html`, `*.fr.js` | written by `build.mjs`, never by hand |
-| `demo/` | the screen of volee: `words.js` (every word), `grid.js` (the cells), `tree.js` (the tree, alone), `engine.js` (what the keys do), `screen.js` (the drawing), `demo.js` (keyboard, mouse, size), `guide.js` (the three missions) |
-| `decor.js` | the sky, the oak and the small birds behind the screen |
-| `pieces.js`, `branches.js`, `oak.js` | the pieces of the screen in the text, the drawing of the branches, the oak of the screen saver |
+| `demo/` | the screen of volee: `words.js` (every word), `grid.js` (the cells), `tree.js` (the tree, alone), `engine.js` (what the keys do), `screen.js` (the drawing), `score.js` (the five steps that the scroll plays, each gesture a computed state), `demo.js` (keyboard, mouse, size), `guide.js` (the three missions) |
+| `play.js` | the scroll: which state for which place of the page, and who has the keyboard |
+| `oak.js`, `oak.png` | the opening: the oak of the screen saver, whose birds do what the agents of the demo do; its picture, for a page without JavaScript |
+| `pieces.js`, `branches.js` | the pieces of the screen in the text, the drawing of the branches |
 | `fidelity.md` | what in the demo is not the real program |
 
 The fonts and the birds come from `../styles`, with their licences in

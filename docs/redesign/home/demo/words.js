@@ -27,7 +27,7 @@ const WORDS = {
     open: '↵ open', toList: 'v list', toTree: 'v tree', messages: 'M Messages', journal: 'J Journal', worktrees: 'W Worktrees', menu: '␣ menu', keys: '? keys', leave: 'tab leave',
     back: 'esc back to the tree', close: 'esc close', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'j k scroll   esc close',
     leaves: '◷ answer to {name} leaves in {s} s', undo: 'u undo',
-    view: 'i writes to {name} · d diff · ] [ agents', viewBack: 'esc back to volee', insert: 'keys go to {name}', insertBack: 'esc back to NORMAL',
+    view: 'reading {name}: your keys are volee’s', insert: 'writing to {name}: every key goes to it',
   },
   box: {
     name: 'Messages', journal: 'J Journal', worktrees: 'W Worktrees', messages: 'M Messages', close: 'esc close',
@@ -67,7 +67,9 @@ const WORDS = {
   diff: { title: 'diff · {name} · against main', close: 'esc closes it' },
   journal: { name: 'Journal', count: '{n} entries', you: 'you', keys: 'j k choose   g G ends' },
   worktrees: { name: 'Worktrees', count: '{n} worktrees · {c} can go', go: 'can go: merged into main', main: 'it is the main checkout', inIt: 'an agent is in it', used: 'in it: {who}', ahead: 'its work is not in main', keys: 'j k choose   g G ends' },
-  view1: { title: '{glyph} {state}  {name}  ·  {role}  ·  repo {repo}', note: 'In volee this is the agent’s own screen, live. Here no agent reads what you write.', prompt: '> ' },
+  view1: { title: '{glyph} {state}  {name}  ·  {role}  ·  repo {repo}', note: 'In volee this is the agent’s own screen, live. Here no agent reads what you write.', prompt: '> ',
+    /* The keys on the bottom edge. In volee ctrl+q stops writing, and esc goes to the agent. */
+    keys: 'i write   d diff   esc back to volee   ? all keys', writing: '↵ send   esc stop writing   esc again closes', small: 'i write   d diff   esc back   ? keys', whose: 'your keys are volee’s', whoseWriting: 'every key goes to it' },
   write: { title: 'write to {name}', fix: 'ask {name} for a fix', fixWhat: 'Sent as your own request, to the session itself, never typed into its terminal.', keys: '↵ send  ^u clear  esc keep it', fixKeys: '↵ send   ^u clear   esc cancel', sent: 'Sent to {name}.' },
   keys: {
     title: 'keys', close: 'esc close', dim: 'Greyed: in volee, not in this demo.',

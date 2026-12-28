@@ -20,7 +20,7 @@ tree.
 | In the program | In the demo | Why |
 | --- | --- | --- |
 | `tab` switches the two parts of Messages | the left and right arrows do it, `tab` leaves the screen | a web page must always let the keyboard out |
-| `ctrl+q` leaves the live conversation | `esc` does it (`ctrl+q` too, where the browser allows it) | browsers keep that key for themselves |
+| `ctrl+q` stops writing in a conversation, and `esc` goes to the agent: the bottom edge says so | `esc` stops writing (`ctrl+q` too, where the browser allows it), and the edge says that | browsers keep that key for themselves |
 | the terminal asks for at least 80 columns to show windows beside each other | on a phone, a layout of ours: rows of two lines, windows as large as the screen, buttons for the keys | a finger, and 320 pixels |
 | the colours of Catppuccin Latte | some are darker in the light theme | contrast of 4.5 on this ground |
 | real model names on the cards and in the rail | `large`, `medium` and `small` | volee is for coding agents, not for the models of one company |
@@ -43,7 +43,9 @@ tree.
 ## Simpler than the program
 
 - The conversation of an agent is a few written lines. In volee it is the agent's own
-  screen, live.
+  screen, live, and `j` `k` scroll back in it.
+- When the scroll plays, the five seconds of an answer pass with the page, not with a
+  clock. What search-spike asks next waits for the person to take the keyboard.
 - An agent that receives an answer goes back to work and stays there. Nothing runs.
 - `r` always gives the same review, after two seconds.
 - The journal says "Answered: " and the answer. `volee demo` writes the question there,
@@ -55,8 +57,6 @@ tree.
   tidied from the worktrees.
 - Messages between agents are one list. volee groups them by mission and by step, and
   opens each one.
-- `volee demo` says "+15 −6" in the report of docs-fix and "+15 −12" on its card. The
-  demo says "+15 −12" in both places.
 - The messages that travel from card to card are not drawn.
 - The rail does not fold, and the size of the cards does not change.
 

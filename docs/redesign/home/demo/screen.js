@@ -191,6 +191,7 @@ const Screen = (() => {
     const L = [], put = (s, c, b) => wrap(s, r.w - 4).forEach(l => L.push([l, c, b])), gap = () => L.push(['', 'text']); put(`${X.prompt}${a.task}`, 'text', 1); gap();
     if (a.about && E.work[a.id]) put(`⏺ ${E.work[a.id].summary}`, 'text'); if (a.doing) put(`⏺ ${a.doing}`, a.ask ? 'red' : 'text'); if (a.ask?.command) put(`  ${a.ask.why}`, 'dim'); if (!a.doing && !a.about) put('⏺ Ready.', 'text'); (E.talks[a.id] ?? []).forEach(s => { gap(); put(`${X.prompt}${s}`, 'text', 1); }); gap(); put(X.note, 'dim');
     L.slice(-(r.h - 4)).forEach(([s, c, b], i) => G.put(r.x + 2, r.y + 1 + i, s, c, { b })); const j = r.y + r.h - 2; rule({ x: r.x + 1, w: r.w - 2, y: j - 1 }); G.put(r.x + 2, j, X.prompt + (E.field ? fit([...E.field.text].slice(-(r.w - 8)).join(''), r.w - 8) + '▏' : ''), E.field ? 'text' : 'dim'); if (!E.field) G.hit(r.x, j - 1, r.w, 2, { key: 'i' });
+    const foot = E.field ? X.writing : G.w < 60 ? X.small : X.keys; if (G.w >= 80) edge(x + 2, y + h - 1, foot, w - 4); else { const s = E.field ? X.whoseWriting : X.whose; edge(x + w - len(s) - 4, y + h - 1, s, len(s) + 2); }
   }
   function overlay(w) {
     if (w === 'diff') return diff(); if (w === 'view') return view(); const a = E.me;
@@ -207,7 +208,7 @@ const Screen = (() => {
     if (E.said) { wrap(E.said.text, room).slice(0, 1).forEach(s => G.put(x, y, len(E.said.text) > room ? fit(E.said.text, room) : s, 'peach', { b: 1 })); return; }
     const sep = () => { G.put(x + 1, y, '│', 'faint'); x += 3; }, group = s => { const n = len(s); if (x + n > G.w - 1) return; x = G.keys(x, y, s, G.w - x - 1, 1, { gap: 2 }) + 1; };
     if (!w || E.drawer === w) { const short = G.w < 100; if (w) group(F.back.slice(0, short ? 8 : 99)); else if (!short) group(`${F.open}  ${E.shape === 'list' ? F.toTree : F.toList}`); if (!(w && short)) { if (x > 14) sep(); for (const [k, s] of [['messages', F.messages], ['journal', F.journal], ['worktrees', F.worktrees]]) if (k !== w) { group(s); if (k === 'messages' && X && x + 3 < G.w) x = G.put(x, y, String(X), 'red', { b: 1 }) + 1; x++; } } if (G.w >= 70) { x--; sep(); group(w ? F.keys : `${F.menu}  ${F.keys}  ${F.leave}`); } return; }
-    if (w === 'view') { group(E.field ? fill(F.insert, { name: name(E.me) }) : fill(F.view, { name: name(E.me) })); const s = E.field ? F.insertBack : F.viewBack; if (x + len(s) + 3 < G.w) G.keys(G.w - len(s) - 1, y, s, 30, 1); return; }
+    if (w === 'view') { if (G.w >= 80) G.put(x, y, fit(fill(E.field ? F.insert : F.view, { name: name(E.me) }), room), 'text'); else G.keys(x, y, E.field ? W.view1.writing : G.w < 60 ? W.view1.small : W.view1.keys, room, 1, { gap: G.w < 60 ? 2 : 3 }); return; }
     group({ work: isResult ? F.result : F.review, write: E.field?.kind === 'fix' ? F.fix : F.write, merge: F.confirm, diff: F.diff }[w] ?? F.close);
   }
 
