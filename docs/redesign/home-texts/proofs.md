@@ -39,6 +39,7 @@ line", never the shape of the tree: they hold in both versions.
 | Install, "You connect your agent once" | Asks before it writes | `tui/setup/snapshots/volee_tui__setup__tests__start_choices_100x30.snap` ("nothing has been written") |
 | | Its own lines, the others untouched | `setup/agents/claude.rs:17` (16 events), `:399` (removal) |
 | See it work | The agents, their questions, the work of `docs-fix` | `tui/demo/scene.rs:255`, `:340` (search-spike, 4 minutes), `:379` (docs-fix). The opinion of `refunds-web` is added by the demo of the site: `volee demo` has none ([fidelity.md](../home/fidelity.md)) |
+| | `o` opens the result, without the risk; `m` opens the work, then `m` again asks; `f` works from both, though the result does not list it | Read at `b06c3ac6f`: `tui/act/mod.rs`, `open_selected`, and `work_key` on `m`; `tui/missions/window.rs`, `next_key` |
 | | Nothing is approved while nothing is said | `daemon/decisions.rs:13`, `:24` |
 | | `M`, then a digit, then `↵` | ADR 0071, points 5 to 7; `tui/messages/request.rs:711` "nothing leaves without ↵"; `tui/gestures.rs:39` |
 | | Five seconds, `u` | `tui/messages/outbox.rs:23`. **Exception**: a request that would end within that time is answered at once, and the screen says so (`:26`; guide/decisions.md) |

@@ -35,14 +35,14 @@ jamais une autorisation.
 
 ### 4. Vous lisez le changement
 
-`docs-fix` a fini : ce qu'il a fait, ce qu'il laisse ouvert, et un risque faible, car il n'a
-touché qu'à la documentation. `d` ouvre le diff. Rien n'est encore dans `main`. Une erreur ?
-`f` demande une correction.
+`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait, et ce qu'il laisse ouvert. `d` ouvre
+le diff. Rien n'est encore dans `main`. Une erreur ? `f` demande une correction.
 
 ### 5. Vous fusionnez
 
-`m` montre le commit exact, et où il va. `y` le fusionne, `esc` ne change rien. Si la branche a
-bougé depuis votre lecture, volee refuse. La branche reste, et le journal garde la trace.
+`m` ouvre le travail entier, avec son risque : faible, car il n'a touché qu'à la documentation.
+Encore `m` montre le commit exact, et où il va. `y` le fusionne, `esc` ne change rien. Si la
+branche a bougé depuis, volee refuse. La branche reste, et le journal garde la trace.
 
 ## Le problème
 

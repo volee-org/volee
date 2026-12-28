@@ -9,9 +9,11 @@ After this page you can read what an agent did, send it back, and merge it.
 
 The top line says `1 to read`. Two ways in:
 
-- On the tree, select the agent marked with a green `✓` and press `o`.
 - In Messages (`M`), it is under **TO READ**. *Merge it* opens the work first: nothing is merged
   yet.
+- On the tree, select the agent marked with a green `✓` and press `o`. If it does a mission alone,
+  its result comes first, with [what could come next](give-work.md#give-the-next-step): `m` then
+  opens the work.
 
 Work counts as finished when the agent has committed and stopped. It stays there until you
 merge it or put it away, even once the agent is gone.

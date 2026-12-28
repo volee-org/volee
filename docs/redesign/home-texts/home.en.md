@@ -36,15 +36,14 @@ permission.
 
 ### 4. You read the change
 
-`docs-fix` has finished: what it did, what it left open, and a low risk, because it only
-touched documentation. `d` opens the diff. Nothing has reached `main` yet. Something wrong?
-`f` asks for a fix.
+`docs-fix` has finished. `o` opens its result: what it did, and what it left open. `d` opens
+the diff. Nothing has reached `main` yet. Something wrong? `f` asks for a fix.
 
 ### 5. You merge
 
-`m` shows the exact commit, and where it goes. `y` merges it, `esc` changes nothing. If the
-branch has moved since you read it, volee refuses. The branch stays, and the journal keeps
-the trace.
+`m` opens the whole work, with its risk: low, because it only touched documentation. `m` again
+shows the exact commit, and where it goes. `y` merges it, `esc` changes nothing. If the branch
+has moved since, volee refuses. The branch stays, and the journal keeps the trace.
 
 ## The problem
 
