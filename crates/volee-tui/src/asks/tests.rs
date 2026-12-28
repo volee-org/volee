@@ -1030,3 +1030,45 @@ fn x_sets_aside_a_question_only_once_its_session_ended() {
         );
     }
 }
+
+/// The daemon refuses anything but its two answers: no text is offered nor taken.
+#[test]
+fn a_request_about_settings_takes_no_words() {
+    let mut card = question("", "web-checkout");
+    card.id = format!("{}web-checkout:1", volee_proto::tune::CARD_PREFIX);
+    let mut app = viewing(vec![card, permission("p1", "api-orders")]);
+    press(&mut app, F2);
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("↵ open   esc back"), "{shown}");
+    }
+    let nothing_goes = |app: &mut App| {
+        for c in "ido it, 3 ".chars() {
+            app.now += 40;
+            assert_eq!(press(app, KeyCode::Char(c)), None, "{c}");
+        }
+        app.now += 5_000;
+    };
+    app.now += GUARD_MS;
+    nothing_goes(&mut app);
+    assert!(screen(&mut app, 100, 30).contains("choose an answer"));
+    press(&mut app, KeyCode::Enter);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("2 red") && !shown.contains("Other answer"),
+        "{shown}"
+    );
+    app.now += 5_000;
+    nothing_goes(&mut app);
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Down);
+    }
+    screen(&mut app, 100, 30);
+    app.now += 5_000;
+    let sent = press(&mut app, KeyCode::Enter);
+    let answers = [("Which color?".to_owned(), "red".to_owned())].into();
+    assert!(
+        matches!(&sent, Some(Effect::Call(Call::Decide(_, Decision::Answer { answers: said }))) if *said == answers),
+        "{sent:?}"
+    );
+}

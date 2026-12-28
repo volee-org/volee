@@ -18,6 +18,15 @@ impl App {
         self.note_until = self.now + HEARD_MS;
     }
 
+    /// The same where a conversation is open: no window covers the agent.
+    pub(crate) fn tell(&mut self, words: String) {
+        if self.live.is_some() {
+            self.mention(words);
+        } else {
+            self.say(words);
+        }
+    }
+
     /// Whether the person is typing, choosing or reading something that a
     /// window, or a view opened by itself, would take from them.
     pub(crate) fn hands_full(&self) -> bool {

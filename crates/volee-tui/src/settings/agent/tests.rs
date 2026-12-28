@@ -98,7 +98,7 @@ fn it_says_what_the_change_waits_for_before_the_yes() {
     let (mut app, session) = open(|_| {});
     key(&mut app, KeyCode::Right);
     let first = |app: &mut App| screen(app, 190, 50);
-    assert!(first(&mut app).contains("First it gets its answer"));
+    assert!(first(&mut app).contains("It gets its answer"));
     let mut next = rests(&session);
     app.take(next.clone());
     assert!(first(&mut app).contains("› It stops, and"));
@@ -151,6 +151,31 @@ fn a_mode_changed_in_the_session_is_said_before_the_yes() {
     assert!(text.contains("is plan today"), "{text}");
     let params = asked(key(&mut app, KeyCode::Enter));
     assert_eq!(params.wanted.permission_mode, None, "none is given");
+}
+
+#[test]
+fn a_mode_that_asks_the_person_is_said_before_the_yes() {
+    let (mut app, _) = open(|read| {
+        read.ends_with_it.push(Ends {
+            id: "bg1".to_owned(),
+            what: "command: npm run dev".to_owned(),
+            uncertain: false,
+        });
+    });
+    // With another model too: the most the window has to say.
+    key(&mut app, KeyCode::Right);
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Down);
+    // From `auto`: plan, manual, acceptEdits.
+    for _ in 0..3 {
+        key(&mut app, KeyCode::Right);
+        let shown = screen(&mut app, 80, 24);
+        assert!(shown.contains(&format!("{MODE_ASKS}.")), "{shown}");
+        assert!(shown.contains("npm run dev"), "{shown}");
+    }
+    key(&mut app, KeyCode::Right);
+    let shown = screen(&mut app, 80, 24);
+    assert!(!shown.contains("it may ask you"), "{shown}");
 }
 
 #[test]

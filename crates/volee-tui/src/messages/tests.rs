@@ -233,6 +233,33 @@ fn an_answer_in_words_is_typed_under_the_request() {
 }
 
 #[test]
+fn a_request_about_settings_takes_no_words() {
+    let mut snapshot = night();
+    let mut decisions = snapshot.decisions.iter_mut();
+    let card = decisions.find(|d| d.session_id == "birds-nests").unwrap();
+    card.id = format!("{}1", volee_proto::tune::CARD_PREFIX);
+    let mut app = inbox(snapshot);
+    select(&mut app, "birds-nests");
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(
+        !shown.contains("own words") && !shown.contains("i write"),
+        "{shown}"
+    );
+    assert_eq!(key(&mut app, KeyCode::Char('i')), None);
+    assert!(
+        app.act
+            .form
+            .as_ref()
+            .is_none_or(|form| form.typing.is_none())
+    );
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|note| note.contains("choose an answer"))
+    );
+}
+
+#[test]
 fn a_wait_volee_only_guessed_is_set_aside() {
     for declared in [true, false] {
         let mut app = inbox(in_words(declared));

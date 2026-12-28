@@ -13,8 +13,8 @@ use ratatui::style::Style;
 use volee_proto::act::Acted;
 use volee_proto::mission::display_name;
 use volee_proto::tune::{
-    Answers, AskParams, Busy, Change, EFFORTS, Ends, Field, MODES, Progress, Setting, Source,
-    Tuning, Wanted, Way,
+    Answers, AskParams, Busy, Change, EFFORTS, Ends, Field, MODE_ASKS, MODES, Progress, Setting,
+    Source, Tuning, Wanted, Way, asks_before_a_command,
 };
 use volee_proto::ui::UiAgent;
 
@@ -22,6 +22,7 @@ use super::draw::{frame, paragraph};
 use crate::act::Call;
 use crate::app::{App, Effect, Overlay};
 use crate::draw::{color, put, windows};
+use crate::live::LiveView;
 use crate::theme::{self, bold, fg};
 
 /// The models proposed. Claude Code calls each the newest of its family; the
@@ -164,10 +165,17 @@ impl Window {
 }
 
 impl App {
-    /// `tab` in the settings of volee: those of the selected agent.
+    /// The settings of the agent in front in its conversation, else of the one
+    /// selected.
     pub(crate) fn open_agent_settings(&mut self) -> Option<Effect> {
-        let Some(agent) = self.selected_agent() else {
-            self.say("select an agent to see its settings".to_owned());
+        let front = self.live.as_ref().map(LiveView::agent_session);
+        let Some(agent) = front.map_or_else(|| self.selected_agent(), |id| self.agent(id)) else {
+            let why = if self.live.is_some() {
+                "The daemon does not know this session yet."
+            } else {
+                "select an agent to see its settings"
+            };
+            self.tell(why.to_owned());
             return None;
         };
         let window = Window {
@@ -251,11 +259,11 @@ impl App {
     /// agent is read again: it may refuse because something moved.
     pub(crate) fn tuned(&mut self, session: &str, said: &Acted) -> Option<Effect> {
         let Some(Overlay::AgentSettings(window)) = &mut self.overlay else {
-            self.say(said.message.clone());
+            self.tell(said.message.clone());
             return None;
         };
         if window.session != session {
-            self.say(said.message.clone());
+            self.tell(said.message.clone());
             return None;
         }
         window.asking = false;
@@ -680,41 +688,38 @@ fn what_happens(
     let busy = agent.and_then(|agent| Busy::of(&app.snapshot, agent));
     let when = match busy {
         None => "It stops, and starts again at once.",
-        Some(Busy::Turn) => "It ends its turn. Then it stops, and starts again at once.",
-        Some(Busy::Subagent) => {
-            "Its subagent ends, then its turn. Then it stops, and starts again at once."
-        }
-        Some(Busy::Answer) => {
-            "First it gets its answer and ends its turn. Then it stops, and starts again at once."
-        }
+        Some(Busy::Turn) => "It ends its turn, then stops, and starts again at once.",
+        Some(Busy::Subagent) => "Its subagent and its turn end, then it stops, and starts again.",
+        Some(Busy::Answer) => "It gets its answer, ends its turn, then stops, and starts again.",
     };
     text.say(("›", bold(theme::LAVENDER)), when, fg(theme::TEXT));
-    let kept = "Kept: its conversation, name, mission, branch and waiting messages.";
-    text.say(("✓", bold(theme::GREEN)), kept, fg(theme::TEXT));
+    // The yes is about this: in a small window the end is what is not read.
+    ends(text, tuning);
+    match &wanted.permission_mode {
+        None => mode_moved(text, tuning),
+        Some(mode) if asks_before_a_command(mode) => {
+            let asks = format!("{MODE_ASKS}.");
+            text.say(("!", bold(theme::PEACH)), &asks, fg(theme::PEACH));
+        }
+        Some(_) => {}
+    }
     // Said whatever is open: volee does not see every terminal that shows it.
     let lost = "Lost: what is typed in its prompt and not sent.";
     text.say(("!", bold(theme::PEACH)), lost, fg(theme::PEACH));
     if wanted.model.is_some() {
-        let tokens = tuning.context_tokens.map_or_else(
+        let long = tuning.context_tokens.map_or_else(
             || "its whole conversation".to_owned(),
-            |tokens| {
-                format!(
-                    "its whole conversation, about {} tokens,",
-                    thousands(tokens)
-                )
-            },
+            |tokens| format!("about {} tokens", thousands(tokens)),
         );
-        let cost = format!("Cost: another model reads {tokens} once without its cache.");
+        let cost = format!("Cost: another model reads {long} once without its cache.");
         text.say(("$", bold(theme::YELLOW)), &cost, fg(theme::TEXT));
     }
     if tuning.way == Way::Copy {
         let copy = "It goes on in a copy of its conversation; the old one stays, stopped.";
         text.say(("·", fg(theme::DIM)), copy, fg(theme::TEXT));
     }
-    if wanted.permission_mode.is_none() {
-        mode_moved(text, tuning);
-    }
-    ends(text, tuning);
+    let kept = "Kept: its conversation, name, mission, branch and waiting messages.";
+    text.say(("✓", bold(theme::GREEN)), kept, fg(theme::TEXT));
 }
 
 /// That its mode is not the one the person had chosen, and which it comes back

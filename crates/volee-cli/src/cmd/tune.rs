@@ -6,8 +6,8 @@ use anyhow::{Result, bail};
 use volee_proto::act::AgentRef;
 use volee_proto::mission::{agents_named, display_name, each_named};
 use volee_proto::tune::{
-    AskParams, CancelParams, Ends, Progress, Source, TuneAsk, TuneCancel, TuneRead, Tuning, Wanted,
-    Way,
+    AskParams, CancelParams, Ends, MODE_ASKS, Progress, Source, TuneAsk, TuneCancel, TuneRead,
+    Tuning, Wanted, Way, asks_before_a_command,
 };
 use volee_proto::ui::{Snapshot, UiAgent};
 
@@ -117,6 +117,10 @@ fn warned(tuning: &Tuning, wanted: &Wanted) -> Vec<String> {
         && wanted.permission_mode.is_none()
     {
         lines.push(printable(&moved.said()).into_owned());
+    }
+    let mode = wanted.permission_mode.as_deref();
+    if mode.is_some_and(asks_before_a_command) {
+        lines.push(MODE_ASKS.to_owned());
     }
     lines
 }
@@ -280,5 +284,13 @@ mod tests {
         };
         let lines = warned(&moved, &wanted);
         assert!(lines[3].contains("is plan today"), "{lines:?}");
+        for (mode, says) in [("manual", true), ("plan", true), ("auto", false)] {
+            let wanted = Wanted {
+                permission_mode: Some(mode.to_owned()),
+                ..Wanted::default()
+            };
+            let lines = warned(&moved, &wanted);
+            assert_eq!(lines.iter().any(|line| line == MODE_ASKS), says, "{mode}");
+        }
     }
 }

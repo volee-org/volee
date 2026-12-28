@@ -62,6 +62,18 @@ pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 /// nothing, nor `dontAsk`, which refuses in silence.
 pub const MODES: [&str; 4] = ["manual", "acceptEdits", "auto", "plan"];
 
+/// What a mode that [asks](asks_before_a_command) means for the person, as they
+/// read it before their yes.
+pub const MODE_ASKS: &str = "In this mode it may ask you before a command, `volee done` included";
+
+/// Whether an agent in the permission mode `mode` may ask the person before a
+/// command that no rule allows. In `plan` it does when Claude Code has no auto
+/// mode there, or is told not to use it for plans.
+#[must_use]
+pub fn asks_before_a_command(mode: &str) -> bool {
+    matches!(mode, "manual" | "acceptEdits" | "plan")
+}
+
 /// Where a value is known from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

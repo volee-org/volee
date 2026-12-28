@@ -476,6 +476,8 @@ pub struct App {
     /// The session that can be gone to in the multiplexer volee runs in, and
     /// that multiplexer.
     pub(crate) there: Option<(String, &'static str)>,
+    /// What is to be done right after the effect just returned.
+    pub(crate) then: Option<Effect>,
     /// The multiplexer of each session whose pane was found for sure.
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
@@ -573,6 +575,13 @@ impl App {
         // What is around the selection on screen, the nearest below first, to
         // hand it to a neighbour.
         let around = self.around();
+        // Before the agents of this snapshot are followed: volee knows where this
+        // one went.
+        let back = self.back_from_a_change(&snapshot);
+        let opens = back.and_then(|(from, to)| match self.move_the_view(&from, &to) {
+            crate::live::Moved::Opens(effect) => Some(effect),
+            crate::live::Moved::NotInFront | crate::live::Moved::Written => None,
+        });
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
         self.take_settings(&mut snapshot.settings);
@@ -647,11 +656,16 @@ impl App {
         self.settle_preparation();
         self.watch_asks();
         let settings = self.follow_agent_settings();
-        settings.or_else(|| {
+        let reads = settings.or_else(|| {
             (moved && self.view == View::Worktrees)
                 .then(|| self.read_worktrees())
                 .flatten()
-        })
+        });
+        if opens.is_none() {
+            return reads;
+        }
+        self.then = reads;
+        opens
     }
 
     /// The daemon went away.

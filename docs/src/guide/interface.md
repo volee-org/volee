@@ -567,6 +567,7 @@ opens in INSERT.
 | `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
+| `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
@@ -922,7 +923,7 @@ volee says why. Selected, they are drawn together in the Tree.
 
 ## The settings of an agent
 
-Select it, press `,` then `tab`: its model, its effort, its permission mode, and whether
+Select it, press `,` then `tab`, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
 its lead answers its questions for you. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
@@ -952,6 +953,10 @@ both sessions share one folder. Once its work is committed and pushed and the ag
 `ctrl+x` on the old one removes that folder: nothing that was pushed is lost, but the agent
 cannot come back there. A lead or a coordinator keeps its session.
 
+If its conversation is open in volee, its terminal closes with the agent and opens again by
+itself, in NORMAL, once the agent is back. In INSERT what you were writing stays in sight:
+`esc`, then `↵`, opens the agent again.
+
 If the agent does not start with the new settings, volee puts the old ones back, once, and
 says why. Claude Code finds out that a model does not exist only at the next turn: until
 then the window says that the model is not certain yet. If that turn fails for this reason,
@@ -960,6 +965,10 @@ the old model comes back and is given the same message again.
 If you changed the permission mode in the session (`shift+tab`), the window says so before
 your yes: volee does not set the older one again. When a lead asks for the change, it waits
 for your yes instead.
+
+In `manual`, `acceptEdits` and `plan`, the agent may ask you before a command, `volee done`
+included: it then waits for you where in `auto` it went on. The window says so before your
+yes.
 
 *The lead answers* holds at once and stops nothing. *As for all* follows
 [`lead.answers`](configuration.md#lead); *yes* and *no* are for this agent alone.

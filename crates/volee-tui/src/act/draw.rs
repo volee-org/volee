@@ -317,6 +317,8 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
             typed_box(&mut lines, text, width);
             cursor_line = lines.len().saturating_sub(1);
         }
+        // volee takes no other answer about the settings of an agent.
+        None if card.is_about_settings() => {}
         None => {
             let here = form.cursor == other;
             if here {

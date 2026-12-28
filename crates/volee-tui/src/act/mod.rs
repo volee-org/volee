@@ -38,6 +38,9 @@ const WORK_PACE_MS: i64 = 5_000;
 pub(crate) const GUARD_MS: i64 = 500;
 /// How often typing an answer asks for more time.
 const EXTEND_EVERY_MS: i64 = 30_000;
+/// What is said to one's own words about the settings of an agent.
+pub(crate) const ONLY_ITS_ANSWERS: &str =
+    "volee asks this one: choose an answer, it takes no text.";
 
 /// A request of the daemon, answered later by a [`Reply`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -790,14 +793,15 @@ impl App {
         let questions = asked(&card);
         let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
         let question = questions.get(form.step)?;
-        // The options, then "Other answer".
+        // The options, then "Other answer", where it takes one.
         let last = question.options.len();
+        let end = last.saturating_sub(usize::from(card.is_about_settings()));
         match code {
             KeyCode::Up | KeyCode::Char('k') => form.cursor = form.cursor.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(last),
+            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(end),
             KeyCode::Char(c @ '1'..='9') => {
                 let at = usize::from(c as u8 - b'1');
-                if at <= last {
+                if at <= end {
                     form.cursor = at;
                     if question.multi && at < last && !form.ticked.remove(&at) {
                         form.ticked.insert(at);
@@ -872,6 +876,11 @@ impl App {
     /// Opens the field of "Other answer", under the question that is open.
     fn answer_in_words(&mut self) -> Option<Effect> {
         let card = self.request()?.clone();
+        if card.is_about_settings() {
+            self.tell(ONLY_ITS_ANSWERS.to_owned());
+            self.hold_the_sentence();
+            return None;
+        }
         let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
         form.cursor = asked(&card).get(form.step)?.options.len();
         form.typing = Some(self.typed_before(&card.id, form.step));
@@ -891,7 +900,11 @@ impl App {
         if matches!(self.connection, crate::app::Connection::Offline(_)) {
             return Err(crate::can::UNREACHABLE.to_owned());
         }
-        if self.request().map(|card| card.kind) == Some(DecisionKind::Question) {
+        let card = self.request();
+        if card.is_some_and(DecisionCard::is_about_settings) {
+            return Err(ONLY_ITS_ANSWERS.to_owned());
+        }
+        if card.map(|card| card.kind) == Some(DecisionKind::Question) {
             return Ok(self.answer_in_words());
         }
         self.can_press(Do::Deny)?;

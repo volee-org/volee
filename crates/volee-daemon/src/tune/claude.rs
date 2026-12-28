@@ -442,7 +442,12 @@ mod tests {
     fn what_takes_too_long_is_left_alone_and_answers_later() {
         let home = tempfile::tempdir().unwrap();
         let file = home.path().join("slow");
-        let slow = sh("sleep 1; echo 'backgrounded · e35d1e2e · cart'");
+        // It answers when it is told to, however slow the machine is.
+        let go = home.path().join("go");
+        let slow = sh(&format!(
+            "while [ ! -e '{}' ]; do sleep 0.05; done; echo 'backgrounded · e35d1e2e · cart'",
+            go.display()
+        ));
         assert!(
             run_apart(slow, &file, Duration::from_millis(50))
                 .unwrap()
@@ -450,7 +455,8 @@ mod tests {
         );
         let said = || started(&std::fs::read_to_string(&file).unwrap());
         assert_eq!(said(), None);
-        for _ in 0..500 {
+        std::fs::write(&go, "").unwrap();
+        for _ in 0..3_000 {
             if said().is_some() {
                 return;
             }
