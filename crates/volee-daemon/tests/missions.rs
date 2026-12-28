@@ -3740,8 +3740,16 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_is_sent_twice_is_done_once() {
     let world = start().await;
-    let given = world.seat(world.worker("cart")).await.unwrap();
-    assert_eq!(world.seat(world.worker("cart")).await.unwrap(), given);
+    // The daemon gives its colours to a new launch by itself, maybe between the two: all
+    // the rest is the same, its id and its place too.
+    let but_colours = |launch: LaunchRecord| LaunchRecord {
+        plumage: None,
+        ..launch
+    };
+    let given = but_colours(world.seat(world.worker("cart")).await.unwrap());
+    let again = but_colours(world.seat(world.worker("cart")).await.unwrap());
+    assert!(given.seat.is_some(), "{given:?}");
+    assert_eq!(again, given);
     let other = LaunchRecord {
         task: Some("Something else".to_owned()),
         ..world.worker("cart")
@@ -3931,14 +3939,12 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
     // Its agent did not get it: nothing starts it again by itself, so what is committed
     // is there to read, and the merge still says what to do with it.
-    for body in world.store.open_launches().unwrap() {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+    let missed = |record: &mut LaunchRecord| {
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == 2) {
             action.missed = Some("its session ended".to_owned());
-            let body = serde_json::to_string(&record).unwrap();
-            world.store.put_launch(&record.id, &body, 1).unwrap();
         }
-    }
+    };
+    world.rewrite(missed).await;
     assert!(finished_work(&world, true).await, "it was not received");
     let refused = merge().await;
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
