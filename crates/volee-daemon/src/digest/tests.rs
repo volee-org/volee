@@ -575,6 +575,26 @@ fn how_a_command_in_front_ended_is_what_was_told_and_nothing_more() {
     assert_eq!((timed.started_at, timed.ended_at), (896_000, Some(900_000)));
 }
 
+/// The answer of a command in front is searched as text, never parsed: whoever stores
+/// or rewrites a payload keeps this form, without a space after a colon.
+#[test]
+fn the_end_of_a_command_in_front_is_found_in_the_text_as_it_is_stored() {
+    let make = call(1, "toolu_1", &json!({"command": "make html"}));
+    let stored = |payload: &str| {
+        let mut end = event(20, "PostToolUse", &json!({}));
+        payload.clone_into(&mut end.payload);
+        only(&[make.clone(), end])
+    };
+    let done = stored(
+        r#"{"tool_name":"Bash","tool_response":{"stdout":"\"interrupted\":true","interrupted":false},"tool_use_id":"toolu_1","duration_ms":4000}"#,
+    );
+    assert_eq!((done.how, done.started_at), (Some(How::Done), 16_000));
+    let cut = stored(
+        r#"{"tool_name":"Bash","tool_response":{"stdout":"","interrupted":true},"tool_use_id":"toolu_1","duration_ms":4000}"#,
+    );
+    assert_eq!(cut.how, Some(How::Stopped));
+}
+
 #[test]
 fn a_failure_stays_until_the_next_launch_or_the_end_of_the_turn() {
     let input = json!({"command": "cargo test"});
