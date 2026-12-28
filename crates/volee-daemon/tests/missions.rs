@@ -529,13 +529,13 @@ async fn an_agent_reached_through_a_link_is_where_git_says() {
     let through = link.join(real.strip_prefix(&world.repo).unwrap());
     let pid = world.process.id();
     world.list("mine", &through, AgentState::Idle, pid);
-    let is = |a: &volee_proto::ui::UiAgent| a.session_id == "mine" && a.folder() == real;
+    let is = |a: &UiAgent| a.session_id == "mine" && a.folder() == real;
     let shown = world.snapshot(|s| s.agents.iter().any(is)).await;
     let mine = shown.agents.iter().find(|a| is(a)).unwrap();
     assert_eq!(mine.cwd, through, "it is started again as it was");
     // Without a link there is nothing more to say.
     world.list("mine", &real, AgentState::Idle, pid);
-    let is = |a: &volee_proto::ui::UiAgent| a.session_id == "mine" && a.cwd == real;
+    let is = |a: &UiAgent| a.session_id == "mine" && a.cwd == real;
     let shown = world.snapshot(|s| s.agents.iter().any(is)).await;
     let mine = shown.agents.iter().find(|a| is(a)).unwrap();
     assert_eq!(mine.real_folder, None);
@@ -4482,6 +4482,8 @@ async fn what_an_agent_delivered_shows_as_soon_as_it_is_linked() {
     world
         .snapshot(|s| is(s, "cart", &|a| a.may_be.is_some()))
         .await;
+    // The readings those hooks asked for are over: only the link asks for one.
+    tokio::time::sleep(Duration::from_secs(1)).await;
     let link = linking("cart", Some("api"), None);
     world.client.call::<RolesLink>(link).await.unwrap();
     world

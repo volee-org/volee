@@ -1055,10 +1055,6 @@ pub(crate) async fn link_role(
     .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
     if let Some(launch) = launch {
         is_it(shared, launch, session.clone()).await?;
-        // Its place is known from now on: git is read there, and not where it was seen.
-        if let Some(agents) = &shared.agents {
-            agents.nudge();
-        }
     }
     ui.launched.send_modify(|count| *count += 1);
     let (told, notice) = notify_role(
@@ -2002,9 +1998,9 @@ impl Sources {
             agent.place_guessed = !sure;
         }
         let folders: Vec<PathBuf> = agents.iter().map(|a| a.folder().to_owned()).collect();
-        let real = self.real.of(&folders);
+        let links = self.real.of(&folders);
         for (agent, folder) in agents.iter_mut().zip(&folders) {
-            agent.real_folder = real.get(folder).cloned();
+            agent.real_folder = links.get(folder).cloned();
         }
         records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
