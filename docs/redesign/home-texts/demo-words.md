@@ -147,7 +147,7 @@ itself, and the last step says so.
 | --- | --- | --- |
 | Name | Talk to an agent | Parler à un agent |
 | 1 | Select **refunds-web**, then press `↵`. | Choisissez **refunds-web**, puis appuyez sur `↵`. |
-| Why | Its conversation opens here: no terminal to look for. | Sa conversation s'ouvre ici : pas de terminal à chercher. |
+| Why | It is at work and does not wait for you: you can open any agent when you like. | Il travaille et ne vous attend pas : vous ouvrez n'importe quel agent quand vous voulez. |
 | 2 | Press `i`. | Appuyez sur `i`. |
 | Why | Before that, nothing you type reaches it. The last line says who receives your keys. | Avant cela, rien de ce que vous tapez ne lui parvient. La dernière ligne dit qui reçoit vos touches. |
 | 3 | Choose a request, or write yours, then press `↵`. | Choisissez une demande, ou écrivez la vôtre, puis appuyez sur `↵`. |
@@ -157,7 +157,27 @@ itself, and the last step says so.
 | End | refunds-web does what you asked, and the others did not stop. | refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés. |
 | End, after words of your own | In volee, refunds-web would now be at work on it. | Dans volee, refunds-web serait en train de s'en occuper. |
 
-Around it, two lines change:
+## The guided mission "Answer a question"
+
+Second of four. Messages is the overview, and answering there is a shortcut: the text says that
+the conversation of the agent does it too. In the demo only Messages answers.
+
+| | English | Français |
+| --- | --- | --- |
+| Name | Answer a question | Répondre à une question |
+| 1 | Press `M`. | Appuyez sur `M`. |
+| Why | Messages gathers all that waits for you, so that nothing gets lost. | Messages réunit tout ce qui vous attend, pour que rien ne se perde. |
+| 2 | Press `n` until **search-spike** is in front of you. | Appuyez sur `n` jusqu'à voir **search-spike**. |
+| Why | `n` goes to the next one that waits. The one you skip comes back. | `n` passe au suivant qui attend. Celui que vous passez revient. |
+| 3 | Choose `1` or `2`. | Choisissez `1` ou `2`. |
+| Why | A digit only chooses. Nothing has left yet. | Un chiffre choisit seulement. Rien n'est encore parti. |
+| 4 | Press `↵` to send it. | Appuyez sur `↵` pour envoyer. |
+| Why | It leaves after five seconds: `u` takes it back until then. | La réponse part après cinq secondes : d'ici là, `u` la reprend. |
+| End | search-spike goes back to work. In volee, you could also have answered in its conversation. | search-spike se remet au travail. Dans volee, vous auriez aussi pu répondre dans sa conversation. |
+
+## Around the missions
+
+Two lines change:
 
 | | English | Français |
 | --- | --- | --- |

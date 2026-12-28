@@ -45,8 +45,8 @@ volee demo
 This is the real interface, on invented agents. Answer them, open them, merge their work:
 none of it exists. The demo starts no agent and costs nothing.
 
-Three keys are enough for now: `M` shows what waits for you, `?` lists the keys of the
-screen you are on, `q` closes.
+Three keys are enough for now: `M` gathers what the agents want from you, `?` lists the keys of
+the screen you are on, `q` closes.
 
 ## Open volee for the first time
 
@@ -79,17 +79,18 @@ project you are in only.
 
 ## Read the screen
 
-- **The top line** names who waits for you, and since when. When nobody does, there is
-  nothing for you to do.
+- **The top line** names who waits for you, and since when. When nobody does, no agent is
+  held up.
 - **On the left**, your agents, each with its state.
 - **In the middle**, who works for whom. `v` turns it into a list, and back.
-- **The bottom line** gives the keys: `M` Messages, `J` Journal (what was decided), `W`
+- **The bottom line** gives the keys: `M` Messages (all that waits for you), `J` Journal (what was decided), `W`
   Worktrees (the copies agents work in).
 
 Three signs to know: a red `◉` waits for you, a yellow `◐` would like your opinion and goes
 on, a green `✓` has finished.
 
-`↵` opens the conversation of the selected agent. You read it, and nothing you type reaches
+**You can talk to an agent whenever you like**, whether it waits for you or not. `↵` opens the
+conversation of the selected one. You read it, and nothing you type reaches
 the agent. `i` lets you write to it, `ctrl+q` stops writing, and once more closes it. The
 bottom edge of the window lists its keys, and the last line of the screen says in words who
 receives what you type: volee, or the agent.
@@ -106,12 +107,14 @@ claude --permission-mode default
 Then ask it to run a command, such as: "create an empty file with touch".
 
 1. In volee, the top line names that agent.
-2. `M` opens Messages on its request, with the command as it is.
+2. `M` opens Messages, where all that waits for you is gathered. Its request is there, with the
+   command as it is.
 3. `1` chooses *Allow, this time only*, `2` chooses *Deny*. Nothing leaves yet.
 4. `↵` sends. For five seconds, `u` takes your answer back.
 
-The agent asks in its own terminal at the same time. Answer where you like: the first
-answer wins.
+Messages is a shortcut, not the only way. The agent asks in its conversation at the same time:
+here, in the terminal where you started it. Answer where you like: the first answer wins. With an
+agent started from volee, `↵` opens that conversation, and `i` lets you answer there.
 
 ## Give an agent something to do
 
@@ -119,7 +122,8 @@ Press `space`, `a`, `w`. Say what you want, in your own words, and check the pro
 finds a name, and shows the command under **WILL RUN**. `↵` runs it.
 
 The agent works on a separate copy of your project: your own files do not move. It opens
-inside volee. If it asks whether you trust the folder, answer there.
+inside volee. If it asks whether you trust the folder, answer there. Come back to talk to it when
+you like, with `↵` then `i`.
 
 Start small: "add a line about installation to the README, and commit it".
 

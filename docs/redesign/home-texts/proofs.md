@@ -44,6 +44,9 @@ line", never the shape of the tree: they hold in both versions.
 | | `o` opens the result, without the risk; `m` opens the work, then `m` again asks; `f` works from both, though the result does not list it | Read at `b06c3ac6f`: `tui/act/mod.rs`, `open_selected`, and `work_key` on `m`; `tui/missions/window.rs`, `next_key` |
 | | Nothing is approved while nothing is said | `daemon/decisions.rs:13`, `:24` |
 | | `M`, then a digit, then `↵` | ADR 0071, points 5 to 7; `tui/messages/request.rs:711` "nothing leaves without ↵"; `tui/gestures.rs:39` |
+| | **An agent that waits can be opened and answered in its conversation**, read at `a2996ef9e` | A question: done with a real agent by `journeys/live_modes.py:171`; Claude Code shows its dialog while volee holds the request, the first answer wins, the other side closes (ADR 0027; `journeys/question.py:101`). A permission: read in the code only (`daemon/decisions.rs:436`, `settles`), in [to-try.md](../texts/to-try.md) |
+| | Any agent, at any time | `↵` and `i` ask only that the agent has a screen (`tui/can.rs:517`, `has_a_screen`). **Exceptions**: a session in a plain terminal or in Zellij, a pane that is not found for sure, an ended session that is not in the background, another AI that asks through MCP. The table "What it works with" says the first, and What is wrong too. While a question is open, it is where the person would write: they answer it first |
+| | `refunds-web` works and does not wait | It has a yellow `◐`: it would like an opinion. So the text does not say that it asked nothing |
 | | Five seconds, `u` | `tui/messages/outbox.rs:23`. **Exception**: a request that would end within that time is answered at once, and the screen says so (`:26`; guide/decisions.md) |
 | | Your own words for an opinion | `cli/main.rs:151`, `Feedback` ("The person can always write their own") |
 | | Finished is "committed and stopped"; summary, files, risk, left open | `daemon/agents_view.rs:1157`; `tui/act/snapshots/volee_tui__act__tests__work_100x30.snap` |
@@ -59,6 +62,7 @@ line", never the shape of the tree: they hold in both versions.
 | | Sound for a question on, for an opinion off, **for a permission off** | `config/settings.rs`, `ROWS`: `sound.question` ON, `sound.permission` OFF, `sound.opinion` OFF |
 | | Silence is never a yes | `daemon/decisions.rs:13`, `:24`. Held one hour (permission) and one day (question): `config/lib.rs:622`, `:624` |
 | | One text, and something to look at if there is any | ADR 0072, point 2; `cli/main.rs`, `Feedback` |
+| | "You can simply tell it": what the person writes to that agent counts as the answer to its last opinion | guide/decisions.md "An opinion" |
 | | The answer goes as a message, and says it is not a permission | `daemon/questions/feedback.rs:480`; `proto/questions.rs:106` |
 | Before anything is merged | Refused if the branch moved | `daemon/acts.rs:791` |
 | | Automatic merge off, by repository, never high | `rules/settings.rs:155`, `:160`; `rules/engine.rs:320` |
@@ -72,7 +76,7 @@ line", never the shape of the tree: they hold in both versions.
 | | The four keys of the extract | guide/configuration.md; `config/lib.rs:1198` (`quiet_hours`); `config/example.lua`. The extract was not run. A change of `repos` needs `volee daemon stop`; the three others hold within two seconds |
 | What it works with | Claude Code 2.1.330 | `harness/claude.rs:38` |
 | | What volee starts opens in volee | `tui/live/io.rs:104`; guide/multiplexers.md "Without a multiplexer" |
-| | A session opened by hand has no screen in volee; `←` at its empty prompt | `tui/see.rs:237` |
+| | A session opened by hand has no screen in volee; `←` at its empty prompt, so not while it asks; `w` writes to it all the same | `tui/see.rs:237`; ADR 0051 |
 | | Rex, tmux, tuios, herdr; Zellij | `mux/lib.rs:217`; `tui/see.rs:264`. Tried by the project with the versions named in guide/multiplexers.md |
 | When you step away | Five minutes, any key, `b`, never | `tui/idle.rs:33`, `:41`; `tui/app.rs:2086`; guide/birds.md. A mouse only pushed aside brings nothing back, and `n` opens a request over the birds |
 | Install | Systems, glibc | `dist-workspace.toml`, `targets`; guide/installation.md |
@@ -104,7 +108,7 @@ and 8) for the installer.
 | Read the screen | The four parts and their keys | guide/interface.md "The screen"; `tui/snapshots/volee_tui__shell_tests__tree_120x40.snap`. Under 100 columns the left part is a panel, opened with `tab`: the page does not say it |
 | | `↵` to read, `i` to write, `ctrl+q` twice | guide/interface.md "The live view" |
 | Answer your first request | No request in a mode that grants permissions by itself (`auto`) | guide/getting-started.md "See it work" |
-| | The first answer wins | `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
+| | Messages is a shortcut; the first answer wins | `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap`; ADR 0027. The agent of this step runs in a plain terminal: its conversation is there, and `↵` would not open it |
 | Give an agent something to do | The name from the words, **WILL RUN**, `↵` | `tui/snapshots/volee_tui__screen_tests__launch_100x30.snap` |
 | | It opens in volee; Claude Code may ask to trust the folder | guide/interface.md "New mission or lead" |
 | Read its work, then merge | `1` *Merge it* opens the work first. **In Messages, `o` opens the conversation, not the work** | `tui/messages/snapshots/volee_tui__messages__tests__night_to_read_120x40.snap` |

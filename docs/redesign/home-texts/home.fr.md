@@ -3,9 +3,9 @@
 
 # Voyez lequel de vos agents a besoin de vous
 
-volee réunit vos agents de code sur un seul écran, dans votre terminal. Il nomme celui qui
-vous attend, vous permet de lui répondre de là, et garde le travail fini jusqu'à ce que vous
-l'ayez lu.
+volee réunit vos agents de code sur un seul écran, dans votre terminal. Ouvrez n'importe lequel
+et parlez-lui quand vous voulez. Tout ce qu'ils attendent de vous est réuni au même endroit, pour
+que rien ne se perde.
 
 *Gratuit et ouvert. macOS et Linux. L'interface est en anglais.*
 
@@ -17,20 +17,21 @@ Boutons : **Jouer la démo** · **Installer**
 
 ### 1. Un agent vous attend
 
-Le rouge vous le dit : `search-spike` a une question depuis 4 minutes. Vous n'avez pas eu à
-le chercher, et les autres continuent. Tant que vous ne dites rien, rien n'est autorisé.
+Le rouge vous le dit : `search-spike` a une question depuis 4 minutes. Vous pouvez l'ouvrir et
+répondre là, comme pour n'importe quel agent. Les autres continuent, et votre silence n'autorise
+rien.
 
 ### 2. Vous parlez à un agent
 
-`↵` ouvre la conversation de `refunds-web`, sans quitter volee. Vous lisez seulement : rien de
-ce que vous tapez ne lui parvient. `i` permet de lui écrire, et il se met au travail. `ctrl+q`
-arrête d'écrire, `esc` revient à l'arbre.
+Vous parlez à n'importe quel agent, quand vous voulez : `refunds-web` travaille, et ne vous attend
+pas. `↵` ouvre sa conversation, pour la lire. `i` permet de lui écrire, et il s'occupe de votre
+demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
-### 3. Vous répondez
+### 3. Vous voyez tout ce qui vous attend
 
-`M` montre en entier la question de `search-spike`, avec ses choix. `1` choisit, `↵` envoie :
-rien ne part avant. Pendant cinq secondes, `u` reprend votre réponse. Puis `search-spike`
-repart avec elle.
+`M` ouvre Messages : ce que plusieurs agents attendent de vous, réuni pour que rien ne se perde.
+Vous pouvez répondre ici, ou dans la conversation. Pour `search-spike`, `1` choisit et `↵` envoie.
+Pendant cinq secondes, `u` reprend votre réponse. Puis il repart avec elle.
 
 ### 4. Vous donnez votre avis
 
@@ -78,12 +79,12 @@ ont fini, vous lisez un seul changement par dépôt, et vous le fusionnez une se
 ## Une question, ou juste votre avis
 
 **Un agent arrêté**, `◉` rouge, ne peut pas continuer sans vous. Il passe avant tout le reste,
-et une question fait aussi entendre un son. Votre silence ne vaut jamais un oui : il continue
-de la poser dans son propre terminal.
+et une question fait aussi entendre un son. Répondez dans sa conversation, ou dans Messages, qui
+les réunit toutes : la première réponse compte. Votre silence ne vaut jamais un oui.
 
 **Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
 une page, une image ou un fichier. Il passe après ceux qui sont arrêtés, et ne sonne que si
-vous le voulez.
+vous le voulez. Là aussi, vous pouvez simplement le lui dire.
 
 ## Avant de fusionner ou d'effacer
 
@@ -132,7 +133,7 @@ return {
 
 | Terminal | Ce qui marche |
 | --- | --- |
-| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état et vous lui répondez ; pour lire aussi son écran, [passez-le d'abord en arrière-plan](agents.md#the-background) (en anglais) |
+| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état, `w` lui écrit, et vous pouvez lui répondre depuis Messages ; pour ouvrir aussi sa conversation, [passez-le d'abord en arrière-plan](agents.md#the-background) (en anglais) |
 | **Rex, tmux, tuios, herdr** | Vous lisez aussi les agents qui tournent dans leurs panneaux, vous leur écrivez, et `p` vous y emmène |
 | **Zellij** | Comme n'importe quel terminal : volee ne sait pas vous emmener à un panneau |
 

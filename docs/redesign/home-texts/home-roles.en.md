@@ -21,7 +21,8 @@ to the site and to the API".
 4. **The news comes up.** volee tells each agent when one below it stops.
 5. **You merge**, once you have read.
 
-A permission comes straight to you. [The roles](roles.md)
+A permission comes straight to you. And you can open any of them, at any time, to talk to it.
+[The roles](roles.md)
 
 ## The captions
 

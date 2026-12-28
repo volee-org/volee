@@ -5,8 +5,8 @@
 
 # See which of your coding agents needs you
 
-volee puts your coding agents on one screen, in your terminal. It names the one that
-waits for you, lets you answer from there, and keeps finished work until you have read it.
+volee puts your coding agents on one screen, in your terminal. Open any of them and talk to
+it when you like. What they need from you is gathered in one place, so that nothing gets lost.
 
 *Free and open source. macOS and Linux.*
 
@@ -18,20 +18,20 @@ Buttons: **Play the demo** · **Install**
 
 ### 1. An agent waits for you
 
-Red tells you: `search-spike` has had a question for 4 minutes. You did not have to look for
-it, and the others go on working. As long as you say nothing, nothing is approved.
+Red tells you: `search-spike` has had a question for 4 minutes. You can open it and answer
+there, as you open any agent. The others go on working, and your silence approves nothing.
 
 ### 2. You talk to an agent
 
-`↵` opens the conversation of `refunds-web`, without leaving volee. You only read: nothing you
-type reaches it. `i` lets you write, and it gets to work. `ctrl+q` stops writing, `esc` goes
-back to the tree.
+You can talk to any agent, at any time: `refunds-web` is at work, and is not waiting for you.
+`↵` opens its conversation, to read. `i` lets you write, and it gets to what you ask. `ctrl+q`
+stops writing, `esc` goes back to the tree.
 
-### 3. You answer
+### 3. You see everything that waits
 
-`M` shows the question of `search-spike` whole, with its choices. `1` chooses, `↵` sends:
-nothing leaves before that. For five seconds, `u` takes it back. Then `search-spike` goes on,
-with your answer.
+`M` opens Messages: what several agents want from you, gathered so that nothing gets lost. You
+can answer here, or in the conversation. For `search-spike`, `1` chooses and `↵` sends. For
+five seconds, `u` takes it back. Then it goes on, with your answer.
 
 ### 4. You give your opinion
 
@@ -78,12 +78,12 @@ repository, and you merge it once.
 ## A question, or just your opinion
 
 **A stopped agent**, red `◉`, cannot go on without you. It comes before everything else, and
-a question also plays a sound. Your silence is never a yes: it goes on asking in its own
-terminal.
+a question also plays a sound. Answer in its conversation, or in Messages, which gathers them
+all: the first answer counts. Your silence is never a yes.
 
 **An agent that would like your opinion**, yellow `◐`, goes on working. It can show you a
 page, a picture or a file. It comes after those that are stopped, with no sound unless you
-want one.
+want one. Here too, you can simply tell it.
 
 ## Before anything is merged or deleted
 
@@ -130,7 +130,7 @@ return {
 
 | Terminal | What works |
 | --- | --- |
-| **Any terminal** | Everything on this page. An agent started from volee opens inside volee. For one you started yourself in another window, you see its state and you answer it; to read its screen too, [move it to the background](agents.md#the-background) first |
+| **Any terminal** | Everything on this page. An agent started from volee opens inside volee. For one you started yourself in another window, you see its state, `w` writes to it, and you can answer it from Messages; to open its conversation too, [move it to the background](agents.md#the-background) first |
 | **Rex, tmux, tuios, herdr** | You also read and write to the agents that run in their panes, and `p` takes you there |
 | **Zellij** | Like any terminal: volee cannot take you to a pane |
 

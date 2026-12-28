@@ -48,8 +48,8 @@ C'est la vraie interface, avec des agents inventés. Répondez-leur, ouvrez-les,
 travail : rien de tout cela n'existe. La démo ne lance aucun agent et ne coûte rien.
 L'interface est en anglais.
 
-Trois touches suffisent pour l'instant : `M` montre ce qui vous attend, `?` donne les touches
-de l'écran où vous êtes, `q` ferme.
+Trois touches suffisent pour l'instant : `M` réunit ce que les agents attendent de vous, `?` donne
+les touches de l'écran où vous êtes, `q` ferme.
 
 ## Ouvrir volee pour la première fois
 
@@ -85,16 +85,17 @@ projet où vous êtes.
 ## Lire l'écran
 
 - **La ligne du haut** nomme ceux qui vous attendent, et depuis quand. S'il n'y a personne,
-  vous n'avez rien à faire.
+  aucun agent n'est bloqué.
 - **À gauche**, vos agents, chacun avec son état.
 - **Au milieu**, qui travaille pour qui. `v` en fait une liste, et inversement.
-- **La ligne du bas** donne les touches : `M` Messages, `J` Journal (ce qui a été décidé), `W`
+- **La ligne du bas** donne les touches : `M` Messages (tout ce qui vous attend), `J` Journal (ce qui a été décidé), `W`
   Worktrees (les copies où travaillent les agents).
 
 Trois signes à connaître : un `◉` rouge vous attend, un `◐` jaune voudrait votre avis et
 continue, un `✓` vert a fini.
 
-`↵` ouvre la conversation de l'agent sélectionné. Vous la lisez, et rien de ce que vous tapez
+**Vous parlez à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
+conversation de celui qui est sélectionné. Vous la lisez, et rien de ce que vous tapez
 ne lui parvient. `i` permet de lui écrire, `ctrl+q` arrête d'écrire, et une seconde fois ferme
 la conversation. Le bord du bas de la fenêtre donne ses touches, et la dernière ligne de l'écran
 dit en toutes lettres qui reçoit ce que vous tapez : volee, ou l'agent.
@@ -112,13 +113,16 @@ claude --permission-mode default
 Puis demandez-lui de lancer une commande, par exemple : « crée un fichier vide avec touch ».
 
 1. Dans volee, la ligne du haut nomme cet agent.
-2. `M` ouvre Messages sur sa demande, avec la commande telle qu'elle est.
+2. `M` ouvre Messages, où tout ce qui vous attend est réuni. Sa demande y est, avec la commande
+   telle qu'elle est.
 3. `1` choisit *Allow, this time only* (autoriser cette fois seulement), `2` choisit *Deny*
    (refuser). Rien ne part encore.
 4. `↵` envoie. Pendant cinq secondes, `u` reprend votre réponse.
 
-L'agent pose la question en même temps dans son propre terminal. Répondez où vous voulez :
-la première réponse compte.
+Messages est un raccourci, pas un passage obligé. L'agent pose la question en même temps dans sa
+conversation : ici, dans le terminal où vous l'avez lancé. Répondez où vous voulez : la première
+réponse compte. Pour un agent lancé depuis volee, `↵` ouvre cette conversation, et `i` permet d'y
+répondre.
 
 ## Confier un travail à un agent
 
@@ -126,7 +130,8 @@ Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots, et vérifiez 
 trouve un nom et montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas.
-Il s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez là.
+Il s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez là. Revenez lui
+parler quand vous voulez, avec `↵` puis `i`.
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
