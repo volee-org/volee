@@ -53,6 +53,7 @@ import signal
 import sqlite3
 import time
 
+import common as C
 import journey as J
 from common import listed, state
 
@@ -593,10 +594,9 @@ def window(j, repo, n):
     j.check(what + ": volee knows the two names", j.wait(
         lambda: agent.row().get("session_name") == other, 30, 1), agent.row())
     ui = j.interface()
-    j.require(what + ": volee opens", ui.sees("Tree"))
-    ui.keys("/")
-    ui.type(agent.name)
-    ui.keys("Enter", ",", "Tab")
+    j.require(what + ": volee opens", C.joined(ui))
+    j.require(what + ": it is found", C.find(ui, agent.name), ui.screen())
+    ui.keys(",", "Tab")
     said = "called {} in Claude Code".format(other)
     for cols, rows_ in ((190, 50), (120, 40), (80, 24)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows_))
@@ -666,7 +666,7 @@ def from_its_conversation(j, what, agent, ui):
     agent.ran_with(what + ", from its conversation", effort="high")
     ui.keys("ctrl+q", pause=1.5)
     ui.keys("ctrl+q", pause=1.5)
-    j.check(what + ": ctrl+q twice goes back to the tree", ui.sees("1 Tree"), ui.screen())
+    j.check(what + ": ctrl+q twice goes back to the tree", C.up(ui), ui.screen())
 
 
 def pushed(j, repo, n):
