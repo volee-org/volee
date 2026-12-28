@@ -62,7 +62,7 @@ h1 { font-size: 2.75rem; } .pitch .sub { margin: .75rem 0 1.25rem; max-width: 34
 [data-demo="scroll"] .bar { grid-area: 1 / 2; } [data-demo="scroll"] .tv { grid-area: 2 / 2; } [data-demo="scroll"] .aside { grid-area: 2 / 1; min-height: 0; display: flex; flex-direction: column; gap: .75rem; } [data-demo="scroll"] #guide { flex: 1; min-height: 0; }
 [data-demo="scroll"] .score { grid-area: 1 / 1; position: relative; z-index: 1; padding-bottom: 86svh; } .score > li { color: var(--soft); }
 /* Each text stays beside the screen during its step, then the next one pushes it. */
-[data-demo="scroll"] .score > li { height: 75svh; } [data-demo="scroll"] .score > li:first-child { height: 89svh; } [data-demo="scroll"] .score > li:nth-child(2) { height: 127.5svh; } [data-demo="scroll"] .tell { position: sticky; top: 14svh; padding-block: .25rem 2.5rem; } [data-demo="scroll"] .score > li:first-child .tell { padding-top: 3.25rem; top: calc(14svh - 3rem); } .score > .is-on { color: var(--ink); }
+[data-demo="scroll"] .score > li { height: 110svh; } [data-demo="scroll"] .score > li:first-child { height: 102svh; } [data-demo="scroll"] .score > li:nth-child(2) { height: 264svh; } [data-demo="scroll"] .tell { position: sticky; top: 14svh; padding-block: .25rem 2.5rem; } [data-demo="scroll"] .score > li:first-child .tell { padding-top: 3.25rem; top: calc(14svh - 3rem); } .score > .is-on { color: var(--ink); }
 [data-demo="scroll"] .still, [data-demo="scroll"] .invented, [data-demo="scroll"] .show:not(.is-hand) .aside { display: none; }
 [data-demo="scroll"] .is-hand { overflow: clip; } [data-demo="scroll"] .is-hand > :is(h2, .score) { display: none; }
 

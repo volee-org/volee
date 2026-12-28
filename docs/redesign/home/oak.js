@@ -100,10 +100,12 @@ function draw() {
   const d = S.im.data; for (let i = 0, j = 0; i < px.length; i++, j += 4) { const c = px[i]; d[j] = c >> 16; d[j + 1] = c >> 8 & 255; d[j + 2] = c & 255; d[j + 3] = 255; }
   cx.putImageData(S.im, 0, 0);
 }
+/* A new posture costs a few milliseconds: none is drawn while the page moves. */
+let moved = -1e9;
 function tick() {
   const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; layout(); if (!S) return; grain(K); if (!still()) T++;
   for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.c = b.state === 'wait' ? M.red : b.coat; /* nobody wears red: it says who waits */ b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
   draw(); speech();
 }
-return { SKIES, get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };
+return { SKIES, get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(f => { if (f === true || performance.now() - moved > 160) tick(); }); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { moved = performance.now(); if (still()) tick(); }, { passive: true }); tick(); } };
 })();

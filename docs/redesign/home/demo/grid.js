@@ -18,7 +18,7 @@ for (const p of Object.values(PALETTES)) {
   const ground = blend(p.base, p.text, .1), ink = lum(p.base) > .5 ? '11111b' : 'ffffff';
   p.frame = p.faint;
   for (const k in p) if (!['base', 'faint', 'frame'].includes(k) && !k.includes('-')) for (let i = 0; i < 40 && contrast(p[k], ground) < 4.6; i++) p[k] = blend(p[k], ink, .05);
-  p.low = blend(p.base, p.text, .06); p.high = ground; p.soft = blend(p.text, p.base, .2);
+  p.low = blend(p.base, p.text, .06); p.high = ground; p.soft = blend(p.text, p.base, .2); p.added = blend(p.base, p.green, .12);
 }
 
 /* Signs that JetBrains Mono does not hold come from another font of the machine:

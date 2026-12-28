@@ -50,7 +50,7 @@ const Score = (() => {
   ];
   /* How long each step is in the page. A conversation takes longer to read. Positions are
      counted in steps, from 0 to 6; `far` and `near` go to the length in the page and back. */
-  const LONG = [1, 1.7, 1, 1, 1, 1], START = LONG.map((_, i) => LONG.slice(0, i).reduce((a, b) => a + b, 0)), ALL = START.at(-1) + LONG.at(-1);
+  const LONG = [.8, 2.4, 1, 1, 1, 1], START = LONG.map((_, i) => LONG.slice(0, i).reduce((a, b) => a + b, 0)), ALL = START.at(-1) + LONG.at(-1);
   const far = s => { const i = Math.min(LONG.length - 1, Math.floor(s)); return START[i] + (s - i) * LONG[i]; }, near = u => { const i = Math.max(0, START.findLastIndex(x => x <= u)); return i + (u - START[i]) / LONG[i]; };
   const BEATS = STEPS.flatMap((s, step) => s.map(b => ({ ...b, step, pos: step + b.at })));
   let kept = null;

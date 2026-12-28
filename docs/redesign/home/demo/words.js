@@ -70,10 +70,10 @@ const WORDS = {
   diff: { title: 'diff · {name} · against main', close: 'q closes it', last: 'q returns to volee' },
   journal: { name: 'Journal', count: '{n} entries', you: 'you', keys: 'j k choose   g G ends' },
   worktrees: { name: 'Worktrees', count: '{n} worktrees · {c} can go', go: 'can go: merged into main', main: 'it is the main checkout', inIt: 'an agent is in it', used: 'in it: {who}', ahead: 'its work is not in main', keys: 'j k choose   g G ends' },
-  view1: { state: '{glyph} {state}', where: '·  {role}  ·  repo {repo}  ·  branch {branch}', note: 'In volee this is the agent’s own screen, live. Here no agent reads what you write.', prompt: '> ',
+  view1: { state: '{glyph} {state}', where: '·  {role}  ·  repo {repo}  ·  branch {branch}', note: 'In volee this is the agent’s own screen, live. Here no agent reads what you write.', under: '{repo}  ·  {branch}  ·  context {ctx}%',
     /* The keys on the bottom edge. In volee ctrl+q stops writing, and esc goes to the agent. */
     keys: 'i write   j k scroll back   d diff   esc back to volee   ? all keys', writing: '↵ send   esc stop writing   esc again closes', small: 'i write   d diff   esc back   ? keys',
-    real: 'ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes', busy: 'working', whose: 'your keys are volee’s', whoseWriting: 'every key goes to it' },
+    real: 'ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes', busy: 'Working…', whose: 'your keys are volee’s', whoseWriting: 'every key goes to it' },
   write: { title: 'write to {name}', fix: 'ask {name} for a fix', fixWhat: 'Sent as your own request, to the session itself, never typed into its terminal.', keys: '↵ send  ^u clear  esc keep it', fixKeys: '↵ send   ^u clear   esc cancel', sent: 'Sent to {name}.' },
   keys: {
     title: 'keys', close: 'esc close', dim: 'Greyed: in volee, not in this demo.',
@@ -159,18 +159,29 @@ const TEAM = {
    this page, which is never said by the agent. */
 const TALK = {
   with: 'refunds-web',
-  open: [['you', 'Add the refund button to the order page.'], ['says', 'The button is on the order page, in one commit. It waits for the refund route. I go on with the order page.']],
+  /* `**` is bold and a backquote the name of a piece of code: signs of the drawing. */
+  open: [
+    ['you', 'Add the refund button to the order page.'],
+    ['tools', 'Read 4 files, edited 3 files, ran 2 shell commands'], ['runs', 'npm test', ['18 tests passed']],
+    ['says', '**The button is on the order page, under the total.**\n- It shows only once the order is paid\n- `RefundButton.test.tsx` covers both cases\n- One commit: `5e0d7b3 feat: add the refund button`\n\nIt waits for the refund route, which `refunds-api` is writing.'],
+    ['end', 'Worked for 2m 41s'],
+  ],
+  /* What it does when the conversation opens, until the words of the person arrive. */
+  now: 'Tidying `RefundButton.tsx`…',
+  /* Each `beat` comes at once, one second after the one before. `busy` is what the moving
+     line says meanwhile. */
   scenes: [
-    { id: 'date', say: 'Once an order is refunded, say when, in place of the button.', fr: 'Une fois la commande remboursée, dis quand, à la place du bouton.', blocks: [
-      ['says', 'I will show the date when there is one, before anything else in the button.'],
-      ['edit', 'src/orders/RefundButton.tsx', '+3 −0', ['  export function RefundButton({ order }: Props) {', '+   if (order.refundedOn) {', '+     return <p>Refunded on {order.refundedOn}</p>;', '+   }', '    if (!order.paid) return null;']],
-      ['runs', 'npm test', ['18 tests passed']],
-      ['says', 'A refunded order now shows its date, and no button. The words on the button still wait for your opinion.']] },
-    { id: 'left', say: 'What is left to do?', fr: 'Que reste-t-il à faire ?', blocks: [['says', 'Two things. The button waits for the refund route, which refunds-api is writing. And its words wait for your opinion.']] },
-    { id: 'cart', say: 'Stay out of the cart page.', fr: 'Ne touche pas à la page du panier.', blocks: [
-      ['says', 'Understood. Let me check what I have changed so far.'],
-      ['runs', 'git diff --stat main', ['src/orders/OrderPage.tsx          +9  −5', 'src/orders/RefundButton.test.tsx  +24 −0', 'src/orders/RefundButton.tsx       +38 −0']],
-      ['says', 'Nothing outside src/orders, and I will keep it that way.']] },
+    { id: 'date', say: 'Once an order is refunded, say when, in place of the button.', fr: 'Une fois la commande remboursée, dis quand, à la place du bouton.', busy: 'Crunching…', beats: [
+      [['says', 'I will show the date first, before anything about the button.']],
+      [['tools', 'Read 1 file, edited 1 file'], ['edit', 'src/orders/RefundButton.tsx', '+3 −0', [[12, ' ', 'export function RefundButton({ order }: Props) {'], [13, '+', '  if (order.refundedOn) {'], [14, '+', '    return <p>Refunded on {order.refundedOn}</p>;'], [15, '+', '  }'], [16, ' ', '  if (!order.paid) return null;']]]],
+      [['tools', 'Read 1 file, edited 1 file, ran 1 shell command', 'again'], ['runs', 'npm test', ['18 tests passed']]],
+      [['says', '**A refunded order now shows its date, and no button.**\n- One file changed, `RefundButton.tsx`, not committed yet\n- No test covers the date yet\n- The words on the button still wait for your opinion'], ['end', 'Crunched for 19s']]] },
+    { id: 'left', say: 'What is left to do?', fr: 'Que reste-t-il à faire ?', busy: 'Brewing…', beats: [
+      [['tools', 'Ran 1 shell command']],
+      [['says', '**Two things, and I can finish neither alone.**\n- The refund route: `refunds-api` is writing it\n- The words on the button: they wait for your opinion'], ['end', 'Brewed for 8s']]] },
+    { id: 'cart', say: 'Stay out of the cart page.', fr: 'Ne touche pas à la page du panier.', busy: 'Working…', beats: [
+      [['tools', 'Ran 1 shell command'], ['runs', 'git diff --stat main', ['src/orders/OrderPage.tsx          +9  −5', 'src/orders/RefundButton.test.tsx  +24 −0', 'src/orders/RefundButton.tsx       +38 −0']]],
+      [['says', '**Understood: I stay in `src/orders`.**\n- I have changed nothing outside it so far'], ['end', 'Worked for 6s']]] },
   ],
   note: { en: 'This reply was written in advance: no agent reads you here, and nothing has left this page. In volee, your words go to {name} itself, which reads them at its next step.', fr: 'Cette réponse était déjà écrite : aucun agent ne vous lit ici, et rien n’a quitté cette page. Dans volee, vos mots vont à {name} lui-même, qui les lit à sa prochaine étape.' },
 };

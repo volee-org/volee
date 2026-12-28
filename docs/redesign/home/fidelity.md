@@ -43,13 +43,16 @@ tree.
 
 ## Simpler than the program
 
-- The conversation of an agent is a few written lines, in a neutral dress: no name and no
-  logo of an AI. In volee it is the agent's own screen, live. Three requests to
+- The conversation of an agent is written in advance. It has the shape of a session of an
+  agent (the words of the person on a band, the tools in a quiet line, the prompt at the
+  bottom), in a neutral dress: no name, no logo and no model of an AI. The times it gives
+  are invented. In volee it is the agent's own screen, live. Three requests to
   refunds-web have their answer; any other words get a note of the page, which says that
   no agent reads here. While the scroll plays, the bottom edge shows the real keys
   (`ctrl+q` stops writing); by hand it shows those of the demo.
 - When the scroll plays, the five seconds of an answer pass with the page, not with a
-  clock. What search-spike asks next waits for the person to take the keyboard.
+  clock. The screen follows the page through every state, and gives the typing and the
+  answer the time to be read. What search-spike asks next waits for the person to take the keyboard.
 - An agent that receives an answer goes back to work and stays there. Nothing runs.
 - `r` always gives the same review, after two seconds.
 - The journal says "Answered: " and the answer. `volee demo` writes the question there,

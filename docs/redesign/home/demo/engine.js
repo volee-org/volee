@@ -15,7 +15,7 @@ class Engine {
     this.work = structuredClone(TEAM.work); this.trees = structuredClone(TEAM.worktrees);
     this.journal = TEAM.journal.map(([m, kind, repo, branch, text, who]) => ({ at: at(m), kind, repo, branch, text, who }));
     this.selected = TEAM.selected; this.shape = 'tree'; this.filter = 'all'; this.stack = []; this.given = []; this.picks = {}; this.words = {};
-    this.line = null; this.shownAt = -1e6; this.between = false; this.field = null; this.scroll = 0; this.at = { journal: 0, worktrees: 0, between: 0 }; this.said = null; this.later = []; this.lit = null; this.log = []; this.talks = { [TALK.with]: structuredClone(TALK.open) }; this.acting = []; this.nextAt = 0; this.drafts = {}; this.cards = true;
+    this.line = null; this.shownAt = -1e6; this.between = false; this.field = null; this.scroll = 0; this.at = { journal: 0, worktrees: 0, between: 0 }; this.said = null; this.later = []; this.lit = null; this.log = []; this.talks = { [TALK.with]: structuredClone(TALK.open) }; this.agent(TALK.with).now = TALK.now; this.acting = []; this.nextAt = 0; this.drafts = {}; this.cards = true;
     this.age(); this.note('reset');
   }
   age() { for (const a of this.agents) { a.min = (this.now - a.at) / 60000; a.drones?.forEach(d => { d[4] = (this.now - d.at) / 60000; }); } }
@@ -53,16 +53,21 @@ class Engine {
   ask(a, text) {
     (this.talks[a.id] ??= []).push(['you', text]); this.scroll = 0; this.note('asked', a.id); const same = s => s.toLowerCase().replace(/[\s.?!’']+/g, ' ').trim(), sc = a.id === TALK.with && TALK.scenes.find(s => same(s.say) === same(text) || same(s.fr) === same(text));
     if (!sc) { this.talks[a.id].push(['note']); this.note('unread', a.id); return; }
-    if (!this.acting.length) this.nextAt = this.now + BLOCK_MS; this.acting.push(...structuredClone(sc.blocks).map(b => ({ id: a.id, b, scene: sc.id })));
+    if (!this.acting.length) this.nextAt = this.now + BLOCK_MS; this.acting.push(...structuredClone(sc.beats).map(beat => ({ id: a.id, beat, scene: sc.id, busy: sc.busy })));
+    a.status = 'working'; a.at = this.now; a.now = null;
   }
   act1() {
-    const { id, b, scene } = this.acting.shift(), a = this.agent(id); this.nextAt += BLOCK_MS; this.scroll = 0;
-    if (b[0] === 'edit') { a.doing = `Edit: ${b[1]}`; if (scene === 'date' && !a.dated) { a.dated = true; a.add += 3; this.lit = { id, at: this.now }; } }
-    if (b[0] === 'runs') { a.doing = `Bash: ${b[1]}`; if (scene === 'cart' && a.dated) b[2][2] = b[2][2].replace('+38', '+41'); }
-    this.talks[id].push(b);
+    const { id, beat, scene } = this.acting.shift(), a = this.agent(id), said = this.talks[id]; this.nextAt += BLOCK_MS; this.scroll = 0;
+    for (const b of beat) {
+      if (b[0] === 'edit') { a.doing = `Edit: ${b[1]}`; if (scene === 'date' && !a.dated) { a.dated = true; a.add += 3; this.lit = { id, at: this.now }; } }
+      if (b[0] === 'runs') { a.doing = `Bash: ${b[1]}`; if (scene === 'cart' && a.dated) b[2][2] = b[2][2].replace('+38', '+41'); }
+      if (b[2] === 'again') { said.findLast(x => x[0] === 'tools')[1] = b[1]; continue; } said.push(b);
+      /* The turn is over: the agent rests, as its card says, until somebody writes to it. */
+      if (b[0] === 'end' && !this.acting.some(q => q.id === id)) { a.status = 'idle'; a.at = this.now; a.doing = ''; }
+    }
   }
   /* The change of an agent, with the lines that came from the conversation. */
-  diffOf(a) { const L = TEAM.diff[a.id]; if (!a.dated) return L; const at = L.findIndex(l => l.includes('function RefundButton')) + 1; return [...L.slice(0, at), ...TALK.scenes[0].blocks[1][3].filter(l => l[0] === '+').map(l => '+' + l.slice(2)), ...L.slice(at)]; }
+  diffOf(a) { const L = TEAM.diff[a.id]; if (!a.dated) return L; const at = L.findIndex(l => l.includes('function RefundButton')) + 1; return [...L.slice(0, at), ...TALK.scenes[0].beats[1][1][3].filter(l => l[1] === '+').map(l => '+' + l[2]), ...L.slice(at)]; }
 
   get waiting() { return this.items().filter(i => i.group === 'ask'); }
   get item() { return this.items().find(i => i.line === this.line) ?? null; }
@@ -98,7 +103,7 @@ class Engine {
   arrive(g) {
     g.sent = true; const a = this.agent(g.id), J = WORDS.did, ask = g.item, what = ask.kind === 'permission' ? `Bash: ${ask.command}` : g.label; this.lit = { id: a.id, at: this.now };
     const back = doing => { a.ask = null; a.status = 'working'; a.at = this.now; if (doing) a.doing = doing; };
-    if (ask.kind === 'opinion') { a.opinion = null; }
+    if (ask.kind === 'opinion') { if (a.status === 'idle') { a.status = 'working'; a.at = this.now; a.doing = `Edit: ${a.opinion.look}`; } a.opinion = null; }
     else if (g.go === 'allow' || g.go === 'always') { back(what); this.record('allow', a, fill(g.go === 'allow' ? J.allowed : J.always, { what })); }
     else if (g.go === 'deny') { back(J.other); this.record('deny', a, fill(J.denied, { what }) + (g.own ? ` (${g.own})` : '')); }
     else if (g.go === 'terminal') { a.ask = { kind: 'terminal', what, ask: what }; this.record('terminal', a, fill(J.terminal, { what })); }

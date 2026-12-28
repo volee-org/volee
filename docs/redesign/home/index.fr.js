@@ -30,7 +30,7 @@ Object.assign(FR, {
  "demo.3.h": "Vous répondez",
  "demo.3": "<p><kbd>M</kbd> montre en entier la question de <code>search-spike</code>, avec ses choix. <kbd>1</kbd> choisit, <kbd>↵</kbd> envoie&nbsp;: rien ne part avant. Pendant cinq secondes, <kbd>u</kbd> reprend votre réponse. Puis <code>search-spike</code> repart avec elle.</p>",
  "demo.4.h": "Vous donnez votre avis",
- "demo.4": "<p><code>refunds-web</code>, celui à qui vous avez parlé, voudrait savoir quels mots vous préférez sur son bouton. Il est en jaune&nbsp;: il ne s’est pas arrêté, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n’est jamais une autorisation.</p>",
+ "demo.4": "<p><code>refunds-web</code>, celui à qui vous avez parlé, voudrait savoir quels mots vous préférez sur son bouton. Il est en jaune&nbsp;: il n’est pas bloqué, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n’est jamais une autorisation.</p>",
  "demo.5.h": "Vous lisez le changement",
  "demo.5": "<p><code>docs-fix</code> a fini. <kbd>o</kbd> ouvre son résultat&nbsp;: ce qu’il a fait, et ce qu’il laisse ouvert. <kbd>d</kbd> ouvre le diff. Rien n’est encore dans <code>main</code>. Une erreur&nbsp;? <kbd>f</kbd> demande une correction.</p>",
  "demo.6.h": "Vous fusionnez",

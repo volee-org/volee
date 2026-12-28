@@ -28,6 +28,6 @@ function picture(state, w, h, line, kind) {
   const heads = g.faces.map(f => { const src = head(f, line), ground = name(`background-color:#${X.blend(X.PALETTES.dark[f.a.coat], X.PALETTES.dark.base, .72)}`, `background-color:#${X.blend(X.PALETTES.dark[f.a.coat], X.PALETTES.light.base, .72)}`); if (!faces.has(src)) faces.set(src, `h${faces.size.toString(36)}`); return `<u class="${ground} ${faces.get(src)}" style="left:${+(f.x * .6).toFixed(2)}em;top:${+(f.y * line).toFixed(2)}em;width:${+(f.w * .6).toFixed(2)}em;height:${+(f.h * line).toFixed(2)}em"></u>`; }).join('');
   return `<div class="still ${kind}" lang="en" aria-hidden="true"><div class="cells" style="--c:${w};--l:${line}em">${rows}${heads}</div></div>`;
 }
-const stills = X.Score.stills().map((s, i) => picture(s, 42, [32, 30][i] ?? 25, 1.4, 'narrow') + picture(s, 92, 30, 1.2, 'broad'));
+const stills = X.Score.stills().map((s, i) => picture(s, 42, [32, 38][i] ?? 25, 1.4, 'narrow') + picture(s, 92, 30, 1.2, 'broad'));
 const css = looks.map(([d, l], i) => `.k${i.toString(36)}{${d}}[data-theme="light"] .k${i.toString(36)}{${l}}`).join('') + [...faces].map(([src, c]) => `.${c}{background-image:url(${src})}`).join('');
 export { stills, css };

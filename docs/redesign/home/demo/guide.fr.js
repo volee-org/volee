@@ -9,7 +9,7 @@ GUIDE.fr = {
         ['Appuyez sur <kbd>i</kbd>.', 'Avant cela, rien de ce que vous tapez ne lui parvient. La dernière ligne dit qui reçoit vos touches.'],
         ['Choisissez une demande, ou écrivez la vôtre, puis appuyez sur <kbd>↵</kbd>.', 'Elle va à cet agent, et à aucun autre.'],
         ['Appuyez sur <kbd>esc</kbd>, puis encore sur <kbd>esc</kbd>.', 'La première arrête d’écrire, la deuxième revient à l’arbre. Dans volee, c’est <kbd>ctrl+q</kbd> qui fait la première.']],
-        end: 'refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés.', unread: 'Dans volee, refunds-web serait maintenant en train de s’en occuper.' },
+        end: 'refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés.', unread: 'Dans volee, refunds-web serait en train de s’en occuper.' },
       { name: 'Répondre à une question', steps: [
         ['Appuyez sur <kbd>M</kbd>.', 'Messages réunit ce qui vous attend : pas besoin de chercher dans chaque terminal.'],
         ['Appuyez sur <kbd>n</kbd> jusqu’à voir <b>search-spike</b>.', 'n passe au suivant qui attend. Celui que vous passez revient.'],

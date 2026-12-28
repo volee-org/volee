@@ -213,23 +213,40 @@ const Screen = (() => {
   function view() {
     const a = E.me, X = W.view1, x = G.w < 84 ? 0 : 3, w = G.w - 2 * x - (x ? 1 : 0), y = 1, h = G.h - 3; G.fade({ x, y, w, h }); const c = tone(a.status), r = G.box(x, y, w, h, 'window', E.field ? 'green' : 'mauve');
     let i = G.put(x + 2, y, ` ${fill(X.state, { glyph: mark(a), state: W.status[a.status] })}  `, c, { b: 1 }); i = G.put(i, y, name(a), 'text', { b: 1 }); const where = `  ${fill(X.where, { role: W.role[a.role], repo: a.repo, branch: a.branch })} `; i = G.put(i, y, i + len(where) < x + w - 1 ? where : ' ', 'dim');
-    const L = talk(a, r.w), room = r.h - 1; if (!E.field) L.push([[0, X.prompt, 'dim']]); else wrap(X.prompt + E.field.text, r.w - 2).forEach((s, i, all) => L.push([[0, i ? '  ' + s : s, 'text', 1], ...(i === all.length - 1 ? [[len(s) + (i ? 2 : 0) + 0, '▏', 'text']] : [])]));
-    E.scroll = Math.min(E.scroll, Math.max(0, L.length - room)); const from = Math.max(0, L.length - room - E.scroll); L.slice(from, from + room).forEach((row, i) => row.forEach(([at, s, c, b]) => G.put(r.x + at, r.y + i, s, c, { b, w: r.w - at }))); if (!E.field && !E.scroll) G.hit(r.x, r.y, r.w, r.h, { key: 'i' });
+    /* Always at the bottom, as in the session itself: the prompt between two thin lines, the
+       name of the session on the first one, and a quiet line under them. */
+    const asks = E.field ? wrap(E.field.text, r.w - 3) : [''], low = r.y + r.h - 3 - asks.length, tag = ` ${name(a)} `; for (const yy of [low, r.y + r.h - 2]) G.put(r.x, yy, '─'.repeat(r.w), 'faint'); G.put(r.x + r.w - len(tag) - 1, low, tag, 'dim');
+    G.put(r.x, low + 1, '❯', E.field ? 'text' : 'dim', { b: E.field ? 1 : 0 }); asks.forEach((s, i, all) => { const end = G.put(r.x + 2, low + 1 + i, s, 'text'); if (E.field && i === all.length - 1) G.put(end + (E.field.text.endsWith(' ') && s ? 1 : 0), low + 1 + i, ' ', 'base', { g: 'text' }); });
+    G.put(r.x + 2, r.y + r.h - 1, fill(X.under, a), 'dim', { w: r.w - 3 });
+    const now = doing(a); if (now) { G.put(r.x, low - 2, SPARK[V.moves ? V.beat % SPARK.length : 0], 'peach'); rich(now, r.w - 3, 'peach')[0].forEach(([at, s, c, b]) => G.put(r.x + 2 + at, low - 2, s, c, { b })); }
+    const L = talk(a, r.w), room = low - r.y - (now ? 3 : 1); E.scroll = Math.min(E.scroll, Math.max(0, L.length - room)); const from = Math.max(0, L.length - room - E.scroll);
+    L.slice(from, from + room).forEach((row, i) => { if (row.band) G.ground(r.x, r.y + i, r.w, 1, row.band); row.forEach(([at, s, c, b, g]) => G.put(r.x + at, r.y + i, s, c, { b, g, w: r.w - at })); }); if (!E.field && !E.scroll) G.hit(r.x, r.y, r.w, r.h, { key: 'i' });
     const foot = E.field ? V.tour ? X.real : X.writing : G.w < 60 ? X.small : X.keys; if (G.w >= 80) edge(x + 2, y + h - 1, foot, w - 4); else { const s = E.field ? X.whoseWriting : X.whose; G.put(x + w - len(s) - 4, y + h - 1, ` ${s} `, 'dim'); }
   }
-  /* What was said, as the program of an agent writes it: a sign, then two cells in. */
+  /* What the agent is at now, for the line that moves above the prompt. */
+  const SPARK = '✶✻✶✢';
+  const doing = a => E.acting.find(q => q.id === a.id)?.busy ?? (a.status !== 'working' ? null : a.now ?? W.view1.busy);
+  /* `**bold**` and `code`, cut in lines of `w` cells: each line is a list of [at, words, colour, bold]. */
+  function rich(s, w, tone = 'text') {
+    const looks = []; let plain = '', bold = 0, code = 0; for (const c of s.replaceAll('**', '\u0001')) { if (c === '\u0001') bold ^= 1; else if (c === '`') code ^= 1; else { plain += c; looks.push(code * 2 + bold); } }
+    let i = 0; return wrap(plain, w).map(l => { const out = []; [...l].forEach((c, x) => { const k = looks[i++]; if (out.length && out.at(-1).k === k) out.at(-1)[1] += c; else out.push(Object.assign([x, c, k & 2 ? 'lavender' : tone, k & 1], { k })); }); if (plain[i] === ' ') i++; return out; });
+  }
+  /* What was said, in the shape of a session of an agent, without the name of one: the words
+     of the person on a band, a dot before the answer, its tools in a quiet line. */
   function talk(a, w) {
-    const X = W.view1, L = [], gap = () => { if (L.length) L.push([]); }, in2 = (s, c, sign, b) => wrap(s, w - 2).forEach((l, i) => L.push([...(sign && !i ? [[0, sign, 'green', 1]] : []), [2, l, c, b]])), of = E.talks[a.id] ?? [];
-    if (a.id !== TALK.with) { L.push([[0, '>', 'dim'], [2, a.task, 'text', 1]]); gap(); if (a.about && E.work[a.id]) in2(E.work[a.id].summary, 'text', '*'); if (a.doing) in2(a.doing, a.ask ? 'red' : 'text', '*'); if (a.ask?.command) in2(a.ask.why, 'dim'); if (!a.doing && !a.about) in2('Ready.', 'text', '*'); }
+    const X = W.view1, L = [], gap = () => { if (L.length) L.push([]); }, shift = (row, by) => row.map(([at, ...x]) => [at + by, ...x]), of = E.talks[a.id] ?? [], slim = w < 60;
+    const you = s => wrap(s, w - 3).forEach((l, i) => L.push(Object.assign([...(i ? [] : [[0, '❯', 'dim', 0, 'high']]), [2, l, 'text', 0, 'high']], { band: 'high' })));
+    const says = (s, tone) => s.split('\n').forEach((p, i) => { if (!p) return L.push([]); const list = p.startsWith('- '); rich(list ? p.slice(2) : p, w - (list ? 5 : 3), tone).forEach((row, k) => L.push([...(i || k ? [] : [[0, '●', 'text']]), ...(list && !k ? [[2, '-', 'text']] : []), ...shift(row, list ? 4 : 2)])); });
+    if (a.id !== TALK.with) { you(a.task); if (a.about && E.work[a.id]) { gap(); says(E.work[a.id].summary); } if (a.doing) { gap(); says(a.doing, a.ask ? 'red' : 'text'); } if (a.ask?.command) wrap(a.ask.why, w - 3).forEach(l => L.push([[2, l, 'dim']])); if (!a.doing && !a.about) { gap(); says('Ready.'); } }
     for (const [kind, s, more, code] of of) {
-      gap(); if (kind === 'you') wrap(s, w - 2).forEach((l, i) => L.push([...(i ? [] : [[0, '>', 'dim']]), [2, l, 'text', 1]]));
-      else if (kind === 'says') in2(s, 'text', '*');
-      else if (kind === 'edit') { const e = 7 + len(s); L.push([[0, '*', 'green', 1], [2, `Edit ${s}`, 'text'], [e + 1, more.split(' ')[0], 'green'], [e + 2 + len(more.split(' ')[0]), more.split(' ')[1], 'red']]); code.forEach(l => { const at = w < 60 ? 2 : 4; wrapCode(l, w - at).forEach(q => L.push([[at, q, l[0] === '+' ? 'green' : 'dim']])); }); }
-      else if (kind === 'runs') { L.push([[0, '*', 'green', 1], [2, `Run ${s}`, 'text']]); more.forEach(l => L.push([[2, w < 44 ? l.replace(/ {2,}/, '  ') : l, 'dim']])); }
-      else wrap(fill(TALK.note[V.lang ?? 'en'], { name: name(a) }), w - 3).forEach(l => L.push([[0, '▌', 'lavender'], [2, l, 'lavender']]));
+      if (kind !== 'runs' && kind !== 'edit') gap();
+      if (kind === 'you') you(s); else if (kind === 'says') says(s); else if (kind === 'end') L.push([[0, '✻', 'dim'], [2, s, 'dim']]);
+      else if (kind === 'tools') rich(s.replace(/\d+/g, '**$&**'), w - 3, 'dim').forEach(row => L.push(shift(row, 2)));
+      else if (kind === 'edit') { const [add, del] = more.split(' '); L.push([[2, s, 'text'], [4 + len(s), add, 'green'], [5 + len(s) + len(add), del, 'red']]); const at = slim ? 0 : 2; code.forEach(([n, sign, line]) => wrapCode(line, w - at - 6).forEach((q, k) => { const g = sign === '+' ? 'added' : 0, row = [[at, k ? '    ' : String(n).padStart(4), 'dim', 0, g], [at + 4, ` ${k ? ' ' : sign} `.slice(0, 2), sign === '+' ? 'green' : 'dim', 1, g], [at + 6, q.padEnd(w - at - 6), sign === '+' ? 'text' : 'dim', 0, g]]; L.push(row); })); }
+      else if (kind === 'runs') { L.push([[2, s, 'text']]); more.forEach(l => L.push([[2, slim ? l.replace(/ {2,}/, '  ') : l, /passed/.test(l) ? 'green' : 'dim']])); }
+      else if (kind === 'note') wrap(fill(TALK.note[V.lang ?? 'en'], { name: name(a) }), w - 3).forEach(l => L.push([[0, '▌', 'lavender'], [2, l, 'lavender']]));
     }
-    if (E.acting.some(q => q.id === a.id)) { gap(); L.push([[0, SPIN[V.moves ? V.beat % 10 : 0], 'blue'], [2, X.busy, 'blue']]); }
-    if (a.id !== TALK.with && !of.length) { gap(); in2(X.note, 'dim'); } gap(); return L;
+    if (a.id !== TALK.with && !of.length) { gap(); wrap(X.note, w - 4).forEach(l => L.push([[0, '▌', 'lavender'], [2, l, 'lavender']])); } return L;
   }
   function overlay(w) {
     if (w === 'diff') return diff(); if (w === 'view') return view(); const a = E.me;
