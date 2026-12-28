@@ -701,6 +701,45 @@ fn an_action_nobody_has_is_a_line_with_what_to_do_of_it() {
     }
 }
 
+/// The coordinator was just told: it can settle the action by itself.
+#[test]
+fn whoever_is_above_an_action_nobody_has_gets_it_first() {
+    use volee_proto::waits::ABOVE_FIRST_MS;
+    let mut snapshot = nobody_came();
+    for action in &mut snapshot.missions[0].actions {
+        action.nobody_at = Some(NOW);
+    }
+    let mut app = inbox(snapshot.clone());
+    assert_eq!(app.unassigned().count(), 0);
+    let shown = screen(&mut app, SIZES[0]);
+    assert!(!shown.contains("nobody does"), "{shown}");
+    app.now = NOW + ABOVE_FIRST_MS - 1;
+    assert_eq!(app.unassigned().count(), 0);
+    app.now += 1;
+    assert_eq!(app.unassigned().count(), 3);
+    // It is not told yet: its time did not begin, however old the launch is.
+    let mut untold = snapshot.clone();
+    for action in &mut untold.missions[0].actions {
+        action.nobody_at = None;
+    }
+    assert_eq!(inbox(untold).unassigned().count(), 0);
+    // It ended: nobody else settles it.
+    let above = snapshot.agents.iter_mut();
+    for agent in above.filter(|agent| agent.session_id == "birds-nests") {
+        agent.alive = false;
+    }
+    assert_eq!(inbox(snapshot.clone()).unassigned().count(), 3);
+    // Nobody coordinates it, and the person asked for it.
+    snapshot
+        .agents
+        .retain(|agent| agent.session_id != "birds-nests");
+    snapshot.missions[0].no_session = true;
+    assert_eq!(inbox(snapshot.clone()).unassigned().count(), 3);
+    // A lead did.
+    snapshot.missions[0].parent = Some("lead".to_owned());
+    assert_eq!(inbox(snapshot).unassigned().count(), 0);
+}
+
 #[test]
 fn what_is_chosen_for_an_action_nobody_has_is_asked_of_the_daemon() {
     let start = |now| Change::Start {

@@ -213,9 +213,12 @@ unless `repos.<name>.versions = false`.
   whose program runs unlisted is said to run, not to be lost. An action whose agent was
   closed on it is said and given again the same way.
   The person sees each of these actions in For you, under `NOBODY DOES IT`, and on the top
-  line, whoever is above: what was asked, why nobody has it, and the answers. They launch a
-  new agent, drop the action, or give it to an agent that is free, when one is; the release of a
-  version opens its own window. It is no wait: no agent is held by it, and it makes no sound.
+  line: at once with nobody above, else when the coordinator or the lead did not settle it
+  within five minutes of that letter, the time a question has
+  ([0065](0065-an-agent-never-waits-in-silence.md), point 11), or is stopped. It says what was
+  asked, why nobody has it, and the answers. They launch a new agent, drop the action, or give it
+  to an agent that is free, when one is; the release of a version opens its own window. It is no
+  wait: no agent is held by it, and it makes no sound.
 
   The agent is taken for not coming two minutes after it was to start, unless a program
   still runs with its id: one that asks something in its terminal may not be listed yet.

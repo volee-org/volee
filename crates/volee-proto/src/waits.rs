@@ -10,6 +10,10 @@ use crate::act::Acted;
 use crate::methods::Method;
 use crate::ui::{DecisionCard, Snapshot, UiAgent, WaitsForPerson};
 
+/// How long what nothing holds is for the agent above before it is the person's: the
+/// question that ends a turn, and an action nobody has. The time of a longer turn.
+pub const ABOVE_FIRST_MS: i64 = 5 * 60_000;
+
 /// The longest reason kept, in characters.
 pub const MAX_WHY: usize = 400;
 

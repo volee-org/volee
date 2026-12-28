@@ -28,9 +28,7 @@ pub(crate) const LINE: &str = "lead = { answers = true }";
 /// shorter: what nobody answers must ring while volee can still answer it.
 const LEAD_FIRST_MS: i64 = 2 * 60_000;
 
-/// How long the question that ends a turn is for the agent above: nothing holds it,
-/// so it has the time of a longer turn.
-pub(crate) const ABOVE_FIRST_MS: i64 = 5 * 60_000;
+pub(crate) use volee_proto::waits::ABOVE_FIRST_MS;
 
 /// Whether a lead may answer for the person, as the settings say now.
 #[derive(Debug)]

@@ -406,13 +406,14 @@ impl App {
         Some(item)
     }
 
-    /// The lines of the actions that nobody has, in the order of the missions.
+    /// The lines of the actions that nobody has and that are for the person, in the
+    /// order of the missions.
     pub(crate) fn unassigned(&self) -> impl Iterator<Item = String> {
         let open = self.snapshot.missions.iter();
         open.filter(|card| card.closed_on.is_none())
             .flat_map(|card| {
-                let lost = card.actions.iter().filter(|a| a.nobody_has_it().is_some());
-                lost.map(|action| action_line(&card.name, action.id))
+                let lost = self.unassigned_in(card).into_iter();
+                lost.map(|id| action_line(&card.name, id))
             })
     }
 
