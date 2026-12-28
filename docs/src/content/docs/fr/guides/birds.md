@@ -15,12 +15,12 @@ Pour les voir sans aucun agent, lancez `volee demo`, puis tapez `b`.
 
 ## État par état
 
-Regardez comment il se tient : la couleur ne fait que confirmer. Chaque état, sauf le dernier, a aussi sa lumière, sur la
-branche, sous l'oiseau. Le mot est celui que donne la ligne du bas pour l'oiseau que vous choisissez.
+Regardez comment il se tient : la couleur ne fait que confirmer. Chaque état a aussi sa lumière, sur la branche,
+sous l'oiseau. Le mot est celui que donne la ligne du bas pour l'oiseau que vous choisissez.
 
 Trois d'entre eux ont besoin de vous : ils viennent en premier.
 
-<!-- PICTURE: birds, the seven states, one small picture for each heading below. -->
+<!-- PICTURE: birds, the six states, one small picture for each heading below. -->
 
 ### Il vous attend
 
@@ -63,21 +63,17 @@ Trois d'entre eux ont besoin de vous : ils viennent en premier.
 ### Il est au repos
 
 - **À quoi le reconnaître :** une boule de plumes, les yeux fermés, avec un `z` qui monte.
-- **Son mot :** *resting* (au repos). Une faible lumière bleue.
+- **Son mot :** *resting* (au repos), là où l'arbre dit *idle*. Une faible lumière bleue.
 - **Votre agent :** a fini son tour. Ou bien sa session est terminée, et il garde sa place parce que sa mission est ouverte.
 - **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a donné un
   résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre le dit, avec *to read* (à
   lire) ou *asked* (a demandé).
 
-### Il est éveillé, sans rien faire
-
-- **À quoi le reconnaître :** droit, les yeux ouverts, immobile : ni brindille, ni `z`, ni lumière sur la branche.
-- **Son mot :** *idle*. L'arbre dit aussi *idle* d'un agent au repos.
-- **Votre agent :** est là, et volee ne sait pas encore ce qu'il fait.
-- **Vous :** rien à faire.
-
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
 nid, la lumière, le `z` et le `!` : ils restent les mêmes.
+
+Dans le film de ce qui s'est passé (`r`), un oiseau qui vient d'arriver se tient droit un instant, les yeux ouverts et le
+bec vide : on ne sait encore rien de son agent. Vous ne le verrez nulle part ailleurs.
 
 Vous connaissez mieux les signes de l'arbre ? [Chaque signe, avec son oiseau](../reference/signs.md#létat-dun-agent).
 

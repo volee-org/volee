@@ -164,7 +164,7 @@ return {
 Après cinq minutes sans une touche, vos agents deviennent de petits oiseaux dans un grand
 chêne : celui qui travaille tisse son nid, celui qui vous attend devient rouge et appelle.
 C'est juste pour le plaisir : n'importe quelle touche ramène votre écran, `b` les fait venir
-quand vous voulez, et cela se désactive.
+quand vous voulez, et cela se désactive. [Les oiseaux, état par état](guides/birds.md)
 
 ## Installer
 

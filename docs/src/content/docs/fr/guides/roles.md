@@ -82,8 +82,8 @@ consigne.
 > Le total de la commande oublie les lignes remboursées. Corrige-le, avec un test qui le montre. Puis
 > fais pareil pour la facture.
 
-**Ce que vous voyez.** Son nom sous *MISSIONS* : dans volee, tout travail que vous confiez est une
-**mission**, même avec un seul agent. Un `✓` vert signale un travail à lire.
+**Ce que vous voyez.** Son nom, sous *MISSIONS* dans la liste de gauche : dans volee, tout travail que vous
+confiez est une **mission**, même avec un seul agent. Un `✓` vert signale un travail à lire.
 
 ## Vous ne voulez plus tout suivre : un lead
 
@@ -156,7 +156,7 @@ sa consigne.
 > Les clients peuvent demander un remboursement depuis la page de commande. Cela touche le site et
 > l'API. Fixe la route d'abord, puis fais avancer les deux côtés en même temps.
 
-**Ce que vous voyez.** La mission, et ses workers côte à côte en dessous. À la fin, un seul changement
+**Ce que vous voyez.** La mission, et ses workers en dessous. À la fin, un seul changement
 à lire par projet, quel que soit le nombre de workers.
 
 ## À la fin d'une mission

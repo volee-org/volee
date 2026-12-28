@@ -1,6 +1,7 @@
 // The pages of the site come from three folders: `content/docs`, and the architecture and the
 // decisions, which stay where the rest of the repository links to them.
 import { glob } from 'astro/loaders';
+import { birdCards } from './birds.mjs';
 import { DOCS, KEPT, SRC, tied, tiedPage, titleOf, words } from './pages.mjs';
 
 const from = (dir, prefix) => ({
@@ -13,7 +14,7 @@ const from = (dir, prefix) => ({
 
 /** The words of its code, and the spaces of French, once the page is made: the anchors of its titles stay as they were. */
 function dressed(page) {
-  if (page.rendered) page = { ...page, rendered: { ...page.rendered, html: words(page.rendered.html) } };
+  if (page.rendered) page = { ...page, rendered: { ...page.rendered, html: birdCards(words(page.rendered.html), page.id) } };
   if (!page.id.startsWith('fr/')) return page;
   const { data, rendered } = page, said = Object.fromEntries(['title', 'description'].filter((k) => data[k]).map((k) => [k, tied(data[k])]));
   if (!rendered) return { ...page, data: { ...data, ...said } };

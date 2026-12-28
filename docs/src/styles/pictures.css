@@ -12,9 +12,24 @@
 @container (max-width: 639px) { .screen-picture .broad { display: none; } .screen-picture .narrow { display: block; max-width: 28rem; } }
 .oak-picture { margin: 1.5rem 0; } .oak-picture img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 
-/* ---- a film (site/films.mjs): its picture, then the film over it, at the same place ---- */
-.film { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: start; margin: 1.5rem 0; padding: 0 0 .75rem; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
-.film-frame { grid-column: 1 / -1; position: relative; display: block; background: #1e1e2e; } .film-frame :is(img, video) { display: block; width: 100%; height: auto; } .film-frame video { position: absolute; inset: 0; height: 100%; }
-.sl-markdown-content .film > figcaption { margin: .25rem 0 0; } .sl-markdown-content .film > .film-button { margin: 0 1rem 0 0; } .film figcaption { grid-area: 2 / 1; padding-left: 1rem; font-size: .9375rem; line-height: 1.5; font-style: normal; }
-.film-button { grid-area: 2 / 2; padding: 0 .75rem; min-width: 4.5rem; min-height: 2rem; font: 600 .875rem/1.2 var(--body); color: var(--ink); background: none; border: 1px solid var(--edge); cursor: pointer; } .film-button[hidden] { display: none; } .film-button:hover { background: var(--main); border-color: var(--main); color: var(--on-main); }
-@media (max-width: 760px) { .sl-markdown-content > .film { margin-inline: calc(-1 * var(--sl-content-pad-x)); } .film-button { min-height: 2.75rem; } }
+/* ---- a film (site/films.mjs): its picture, then the film over it, at the same place ----
+   The caption stands beside it, or under it when there is no room. */
+.film { display: flex; flex-wrap: wrap; justify-content: center; margin: 1.5rem 0; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.film-frame { flex: 0 1 min(var(--film), 32rem); position: relative; display: block; align-self: flex-start; background: #1e1e2e; } .film-frame :is(img, video) { display: block; width: 100%; height: auto; } .film-frame video { position: absolute; inset: 0; height: 100%; }
+.sl-markdown-content .film > figcaption { flex: 1 1 11.5rem; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; margin: 0; padding: 1rem; font-size: .9375rem; line-height: 1.5; }
+.film-button { padding: 0 .75rem; min-width: 4.5rem; min-height: 2rem; font: 600 .875rem/1.2 var(--body); color: var(--ink); background: none; border: 1px solid var(--edge); cursor: pointer; } .film-button[hidden] { display: none; } .film-button:hover { background: var(--main); border-color: var(--main); color: var(--on-main); }
+@media (max-width: 760px) { .sl-markdown-content > .film { margin-inline: calc(-1 * var(--sl-content-pad-x)); } .film-frame { flex-basis: min(100%, 32rem); } .sl-markdown-content .film > figcaption { flex-basis: 100%; flex-direction: row; justify-content: space-between; gap: 1rem; } .film-button { flex: none; min-height: 2.75rem; } }
+
+/* ---- the birds, state by state (site/birds.mjs) ----
+   What needs the reader is said by the size of the card and by a band with its words, not by a color alone. */
+.bird { position: relative; display: block; width: var(--bird); max-width: 100%; background: #15122c; } .bird img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.bird-film { position: absolute; inset: 0; image-rendering: pixelated; background-repeat: no-repeat; animation: bird 1s infinite paused; } .bird[data-moves] .bird-film { animation-play-state: running; } @keyframes bird { from { background-position: 0 0; } to { background-position: 100% 0; } }
+.birds-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; } .sl-markdown-content .birds-gallery > * { grid-column: 1 / -1; margin: 0; } .sl-markdown-content .birds-gallery > .level-h2 { margin-top: 1rem; }
+.birds-bar { position: sticky; z-index: 1; top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height) + .5rem); justify-self: end; background: var(--ground); } .birds-bar:has([hidden]) { display: none; }
+.sl-markdown-content .birds-gallery > .bird-card { display: flex; flex-direction: column; grid-column: auto; background: var(--raise); box-shadow: 0 0 0 1px var(--line); } .sl-markdown-content .birds-gallery > :is(.needs, .wide) { grid-column: 1 / -1; flex-direction: row; } .sl-markdown-content .birds-gallery > .needs { box-shadow: 0 0 0 2px var(--main); }
+.bird-card > p { flex: none; margin: 0; background: #15122c; } .bird-card > p { overflow: hidden; } .bird-card .bird { max-width: none; margin-inline: calc(50% - var(--bird) / 2); } :is(.needs, .wide) > p { display: grid; align-items: center; width: 42%; }
+.bird-says { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: 1rem; } .sl-markdown-content .bird-card > .bird-says { margin: 0; } .sl-markdown-content .bird-says > .sl-heading-wrapper { margin: 0; padding: 0 1rem; } .sl-markdown-content .bird-says h3 { margin: 0; }
+.sl-markdown-content .bird-says ul { flex: 1; display: flex; flex-direction: column; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .9375rem; line-height: 1.5; } .sl-markdown-content .bird-says li { margin: 0; padding: 0 1rem; } .sl-markdown-content .bird-says li:last-child { margin-top: auto; padding: .75rem 1rem; border-top: 1px solid var(--line); }
+.sl-markdown-content .needs li:last-child { border: 0; background: var(--main); color: var(--on-main); font-size: 1rem; font-weight: 600; } .sl-markdown-content .needs li:last-child :is(a, strong) { color: inherit; } .sl-markdown-content .needs li:last-child code { background: var(--on-main); color: var(--main); }
+.sl-markdown-content td .bird { min-width: 4.5rem; } .sl-markdown-content td:has(> .bird) { width: 1%; }
+@media (max-width: 599px) { .birds-gallery { grid-template-columns: minmax(0, 1fr); } .sl-markdown-content .birds-gallery > :is(.needs, .wide) { flex-direction: column; } :is(.needs, .wide) > p { width: auto; } .sl-markdown-content .birds-gallery > .bird-card { margin-inline: 0; } }

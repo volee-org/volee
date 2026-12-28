@@ -7,7 +7,7 @@ description: Read what an agent did, send it back, and merge it.
 
 The top line says `1 to read`. Two ways in:
 
-- In Messages (`M`, that is `shift` and `m`), it is under **TO READ**. *Merge it* opens the work first: nothing is merged
+- In Messages (`M`, that is `shift` and `m`), it is under **TO READ**, or a `✓` in the row at the top of a narrow terminal. *Merge it* opens the work first: nothing is merged
   yet.
 - On the tree, select the agent marked with a green `✓` and press `o`. If it does a mission alone,
   its result comes first, with [what could come next](give-work.md#give-the-next-step): `m` then

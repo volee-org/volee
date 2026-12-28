@@ -11,7 +11,7 @@ description: Choose how volee looks, and when it calls you.
 2. `↑` `↓` choose a line, `←` `→` change it. The change counts immediately.
 3. `esc` closes.
 
-What a line does is written beside it, with its default. `r` goes back to that default.
+The window says what the chosen line does. `r` goes back to its default.
 
 <!-- PICTURE: the window of the settings.
      Recorded screen: settings__tests__settings_sound_120x40. -->

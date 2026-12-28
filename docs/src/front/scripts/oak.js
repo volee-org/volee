@@ -3,7 +3,7 @@
    The birds do what the agents of the demo do. Nothing is drawn while it is out of sight. */
 import { $, look, site, still } from './base.js';
 import { Demo } from '../demo/demo.js';
-import { M, egg, grain, hash, mix, nest } from './birds.js';
+import { M, egg, grain, hash, mix, nest, shell } from './birds.js';
 import { PALETTES } from '../demo/grid.js';
 import { Tree } from '../demo/tree.js';
 /* `bubble` is where a question is written; without one, the bird that asks has its sign.
@@ -99,7 +99,7 @@ function draw() {
   const dot = (x, y, c) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const X = x * K + i, Y = y * K + j; if (X >= 0 && Y >= 0 && X < w && Y < h) px[Y * w + X] = c; } };
   const blit = (g, x, y) => { x = Math.round(x * K) - g.ax; y = Math.round(y * K) - g.ay; for (let j = 0, k = 0; j < g.h; j++) for (let i = 0; i < g.w; i++, k++) { const c = g.px[k], X = x + i, Y = y + j; if (c >= 0 && X >= 0 && Y >= 0 && X < w && Y < h) px[Y * w + X] = c; } };
   if (S.bg.stars.length && !still()) for (let i = 0; i < 3; i++) { const e = S.bg.stars[(Math.floor(T / 14) * 5 + i * 7) % S.bg.stars.length]; if (T % 14 < 6) dot(e[0], e[1], 0xffffff); }
-  for (const b of S.birds) if (b.nest) { if (b.state === 'done') blit(egg(b.u, b.c), b.nx, b.ny - 4); blit(nest(b.u, b.nest, b.off + 3), b.nx, b.ny); }
+  for (const b of S.birds) if (b.nest) { if (b.state === 'done') blit(egg(b.u, b.c), b.nx, b.ny - 4); if (b.state === 'merged') blit(shell(b.u, b.c), b.nx, b.ny - 5); blit(nest(b.u, b.nest, b.off + 3), b.nx, b.ny); }
   for (const b of S.birds) {
     const { sprite: g, dy } = look(b, T); blit(g, b.x, b.y + dy); b.top = b.y + g.top;
     if (b.state === 'sleep') { const q = still() ? 14 : (T + b.off) % 30; if (q < 24) ['###', '..#', '.#.', '###'].forEach((l, j) => [...l].forEach((c, i) => c === '#' && dot(b.x + b.d * (6 + q / 8) + i, b.y + g.top - 4 - (q >> 2) + j, hour() === 'light' ? 0x4a3a86 : M.lavender))); }
@@ -112,7 +112,8 @@ function draw() {
 let moved = -1e9;
 function tick() {
   const r = cv.getBoundingClientRect(); if (!cv.offsetParent || r.bottom < 0 || r.top > innerHeight) return; layout(); if (!S) return; grain(K); if (!still()) T++;
-  for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.c = b.state === 'wait' ? M.red : b.coat; /* nobody wears red: it says who waits */ b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
+  /* An egg is commits to read: a result with none sleeps, as in volee. */
+  for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', merged: 'merged', result: 'sleep', idle: 'sleep' })[a.status] ?? 'watch'; b.c = b.state === 'wait' ? M.red : b.coat; /* nobody wears red: it says who waits */ b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : ['done', 'merged'].includes(b.state) && b.role !== 'lead' ? 14 : 0; }
   draw(); speech();
 }
 return { SKIES, get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(f => { if (f === true || performance.now() - moved > 160) tick(); }); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { moved = performance.now(); if (still()) tick(); }, { passive: true }); tick(); } };
