@@ -42,5 +42,14 @@
   "send": "Send",
   "skyask": "A red bird brings a letter. It opens on a question: which index to try?",
   "skyaway": "A bird weaves its nest, one twig after the other.",
-  "skyhome": "In the morning, the birds of the demo sit side by side on one branch."
+  "skyhome": "In the morning, the birds of the demo sit side by side on one branch.",
+  "who.you": "You",
+  "who.you.does": "You ask, and you decide",
+  "who.lead": "The lead",
+  "who.lead.does": "It hands out the work",
+  "who.coord": "The coordinator",
+  "who.coord.does": "It runs one mission",
+  "who.workers": "The workers",
+  "who.workers.does": "They write the code",
+  "who.cap": "Numbers: the steps. Red: a permission, straight to you. Green: the two results you merge."
 }

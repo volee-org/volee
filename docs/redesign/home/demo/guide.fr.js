@@ -5,19 +5,19 @@ GUIDE.fr = {
     screen: 'L’écran de volee, avec des agents inventés', live: 'Démo', hint: 'Le clavier agit dans l’écran. Tab en sort.', english: 'volee parle anglais.', byHand: 'Les boutons sous l’écran sont ses touches.', pressed: 'Boutons pour les touches',
     missions: [
       { name: 'Parler à un agent', steps: [
-        ['Choisissez <b>refunds-web</b>, puis appuyez sur <kbd>↵</kbd>.', 'Sa conversation s’ouvre ici : pas de terminal à chercher.'],
+        ['Choisissez <b>refunds-web</b>, puis appuyez sur <kbd>↵</kbd>.', 'Il travaille et ne vous attend pas : vous ouvrez n’importe quel agent quand vous voulez.'],
         ['Appuyez sur <kbd>i</kbd>.', 'Avant cela, rien de ce que vous tapez ne lui parvient. La dernière ligne dit qui reçoit vos touches.'],
         ['Choisissez une demande, ou écrivez la vôtre, puis appuyez sur <kbd>↵</kbd>.', 'Elle va à cet agent, et à aucun autre.'],
         ['Appuyez sur <kbd>esc</kbd>, puis encore sur <kbd>esc</kbd>.', 'La première arrête d’écrire, la deuxième revient à l’arbre. Dans volee, c’est <kbd>ctrl+q</kbd> qui fait la première.']],
         end: 'refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés.', unread: 'Dans volee, refunds-web serait en train de s’en occuper.' },
       { name: 'Répondre à une question', steps: [
-        ['Appuyez sur <kbd>M</kbd>.', 'Messages réunit ce qui vous attend : pas besoin de chercher dans chaque terminal.'],
+        ['Appuyez sur <kbd>M</kbd>.', 'Messages réunit tout ce qui vous attend, pour que rien ne se perde.'],
         ['Appuyez sur <kbd>n</kbd> jusqu’à voir <b>search-spike</b>.', 'n passe au suivant qui attend. Celui que vous passez revient.'],
         ['Choisissez <kbd>1</kbd> ou <kbd>2</kbd>.', 'Un chiffre choisit seulement. Rien n’est encore parti.'],
         ['Appuyez sur <kbd>↵</kbd> pour envoyer.', 'La réponse part après cinq secondes : d’ici là, <kbd>u</kbd> la reprend.']],
-        end: 'search-spike se remet au travail avec votre réponse.' },
+        end: 'search-spike se remet au travail. Dans volee, vous auriez aussi pu répondre dans sa conversation.' },
       { name: 'Refuser une commande risquée', steps: [
-        ['Ouvrez <kbd>M</kbd>, puis <b>search-spike</b> : il demande une permission.', 'Il veut effacer tout le dossier <code>data</code> pour vider un seul index.'],
+        ['Ouvrez <kbd>M</kbd>, puis <b>search-spike</b> : il demande une autorisation.', 'Il veut effacer tout le dossier <code>data</code> pour vider un seul index.'],
         ['Lisez la ligne rouge, puis choisissez <kbd>2</kbd>, Deny.', 'volee dit ce que fait la commande quand il la connaît. Sinon, il se tait.'],
         ['Appuyez sur <kbd>↵</kbd> pour envoyer le refus.', 'Un silence n’est jamais un oui : si vous ne faites rien, volee n’approuve rien.']],
         end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est effacé, mais dans un vrai projet le dossier serait perdu.' },

@@ -15,22 +15,24 @@ const Play = (() => {
   function follow() {
     asked = false; if (!playing()) return; s = now(); if (Demo.hand && n >= 0) return;
     const leap = Math.abs(scrollY - y0) > innerHeight * 1.5; y0 = scrollY; if (n < 0 || leap || away() || still()) reach(Score.at(s)); else if (Score.at(s) !== n && !going) { since = Math.max(since, performance.now() - 400); going = requestAnimationFrame(chase); }
-    const k = Math.min(N - 1, Math.floor(s)); if (k !== step) { step = k; steps.forEach((li, i) => li.classList.toggle('is-on', i === k)); }
+    light();
     show.classList.toggle('at-end', s > N - .15);
   }
+  /* The text in evidence is the one of the step the screen shows, not of where the page is. */
+  function light() { const done = Score.BEATS[n - 1]?.step ?? 0, next = Score.BEATS[n]?.step ?? N - 1, k = Math.min(N - 1, n === Score.at(s) ? Math.floor(s) : step === next ? next : done); if (k !== step) { step = k; steps.forEach((li, i) => li.classList.toggle('is-on', i === k)); } }
   const away = () => scrollY > end - 8 || scrollY + innerHeight < top;
   function reach(at) { const was = n; if (at === n) return; n = at; Demo.show(Score.states()[n]); if (was >= 0 && n > was) press(Score.BEATS.slice(was, n).findLast(b => b.show) ?? {}); else quiet(); point(); }
   /* How long the state before beat `b` stays, in milliseconds. What is written and what
      answers keep most of their time when the page is far ahead; the rest goes faster. */
   function hold(b, on, far) {
     if (!on) return b.type ? far ? 5 : 10 : far ? 40 : 90;
-    if (b.type) return far ? 18 : 26; if (b.step === 1 && b.wait) return far ? 340 : 440; if (b.step === 1 && b.show?.[0] === 'ctrl+q') return far ? 450 : 700;
+    if (b.type) return far ? 18 : 26; if (b.step === 1 && b.wait) return far ? 340 : 440; if (b.long) return b.long[far ? 0 : 1];
     return b.wait && !b.show ? far ? 40 : 120 : far ? 90 : 240;
   }
   function chase(t) {
-    going = 0; if (!playing() || Demo.hand || n < 0) return; const want = Score.at(s); Demo.moving(); if (away() || still()) return reach(want);
+    going = 0; if (!playing() || Demo.hand || n < 0) return; const want = Score.at(s); Demo.moving(); if (away() || still()) { reach(want); return light(); }
     let at = n; while (at !== want) { const on = want > at, b = Score.BEATS[on ? at : at - 1], long = hold(b, on, Math.abs((Score.BEATS[want - 1]?.step ?? 0) - b.step) > 0); if (t - since < long) break; since = Math.max(since + long, t - 40); at += on ? 1 : -1; }
-    if (at !== n) reach(at); if (n !== want) going = requestAnimationFrame(chase);
+    if (at !== n) { reach(at); light(); } if (n !== want) going = requestAnimationFrame(chase);
   }
   const ask = () => { Demo.moving(); if (!asked) { asked = true; requestAnimationFrame(follow); } };
   /* The key of the gesture, for a moment, over the screen and never on its words: it takes the

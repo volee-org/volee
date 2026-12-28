@@ -2,7 +2,7 @@
 start();
 /* The theme of the system, as long as the reader chose none. */
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => { if (!store.get('theme')) setTheme(e.matches ? 'light' : 'dark'); });
-if ($('#screen')) { Demo.begin(); Play.begin(); Pieces.begin(); Oak.begin(); Branches.begin(); Guards.begin(); Scenes.begin(); Walk.begin(); Wheel.begin(); }
+if ($('#screen')) { Demo.begin(); Play.begin(); Pieces.begin(); Oak.begin(); Branches.begin(); Guards.begin(); Roles.begin(); Scenes.begin(); Walk.begin(); Wheel.begin(); }
 
 /* A link to a page that is not written says so, where the reader is. */
 const soon = $('#soon'), tell = on => { soon.classList.toggle('is-on', on); if (on) say($('[data-t="soon"]').textContent); };

@@ -192,17 +192,17 @@ const GUIDE = {
     screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it.', english: 'volee speaks English.', byHand: 'The buttons under the screen are its keys.', pressed: 'Buttons for the keys',
     missions: [
       { name: 'Talk to an agent', steps: [
-        ['Select <b>refunds-web</b>, then press <kbd>↵</kbd>.', 'Its conversation opens here: no terminal to look for.'],
+        ['Select <b>refunds-web</b>, then press <kbd>↵</kbd>.', 'It is at work and does not wait for you: you can open any agent when you like.'],
         ['Press <kbd>i</kbd>.', 'Before that, nothing you type reaches it. The last line says who receives your keys.'],
         ['Choose a request, or write yours, then press <kbd>↵</kbd>.', 'It goes to this agent, and to no other.'],
         ['Press <kbd>esc</kbd>, then <kbd>esc</kbd> again.', 'The first stops writing, the second goes back to the tree. In volee, <kbd>ctrl+q</kbd> does the first.']],
         end: 'refunds-web does what you asked, and the others did not stop.', unread: 'In volee, refunds-web would now be at work on it.' },
       { name: 'Answer a question', steps: [
-        ['Press <kbd>M</kbd>.', 'Messages gathers what waits for you, so you need not look for it in each terminal.'],
+        ['Press <kbd>M</kbd>.', 'Messages gathers all that waits for you, so that nothing gets lost.'],
         ['Press <kbd>n</kbd> until <b>search-spike</b> is in front of you.', 'n goes to the next one that waits. The one you skip comes back.'],
         ['Choose <kbd>1</kbd> or <kbd>2</kbd>.', 'A digit only chooses. Nothing has left yet.'],
         ['Press <kbd>↵</kbd> to send it.', 'It leaves after five seconds: <kbd>u</kbd> takes it back until then.']],
-        end: 'search-spike goes back to work with your answer.' },
+        end: 'search-spike goes back to work. In volee, you could also have answered in its conversation.' },
       { name: 'Refuse a risky command', steps: [
         ['Open <kbd>M</kbd>, then <b>search-spike</b>: it asks for a permission.', 'It wants to delete the whole <code>data</code> folder to empty one index.'],
         ['Read the red line, then choose <kbd>2</kbd>, Deny.', 'volee says what the command does when it knows it. It stays silent when it does not.'],

@@ -62,7 +62,7 @@ h1 { font-size: 2.75rem; } .pitch .sub { margin: .75rem 0 1.25rem; max-width: 34
 [data-demo="scroll"] .bar { grid-area: 1 / 2; } [data-demo="scroll"] .tv { grid-area: 2 / 2; } [data-demo="scroll"] .aside { grid-area: 2 / 1; min-height: 0; display: flex; flex-direction: column; gap: .75rem; } [data-demo="scroll"] #guide { flex: 1; min-height: 0; }
 [data-demo="scroll"] .score { grid-area: 1 / 1; position: relative; z-index: 1; padding-bottom: 86svh; } .score > li { color: var(--soft); }
 /* Each text stays beside the screen during its step, then the next one pushes it. */
-[data-demo="scroll"] .score > li { height: 110svh; } [data-demo="scroll"] .score > li:first-child { height: 102svh; } [data-demo="scroll"] .score > li:nth-child(2) { height: 264svh; } [data-demo="scroll"] .tell { position: sticky; top: 14svh; padding-block: .25rem 2.5rem; } [data-demo="scroll"] .score > li:first-child .tell { padding-top: 3.25rem; top: calc(14svh - 3rem); } .score > .is-on { color: var(--ink); }
+[data-demo="scroll"] .score > li { height: 110svh; } [data-demo="scroll"] .score > li:first-child { height: 102svh; } [data-demo="scroll"] .score > li:nth-child(2) { height: 264svh; } [data-demo="scroll"] .score > li:nth-child(3) { height: 154svh; } [data-demo="scroll"] .tell { position: sticky; top: 14svh; padding-block: .25rem 2.5rem; } [data-demo="scroll"] .score > li:first-child .tell { padding-top: 3.25rem; top: calc(14svh - 3rem); } .score > .is-on { color: var(--ink); }
 [data-demo="scroll"] .still, [data-demo="scroll"] .invented, [data-demo="scroll"] .show:not(.is-hand) .aside { display: none; }
 [data-demo="scroll"] .is-hand { overflow: clip; } [data-demo="scroll"] .is-hand > :is(h2, .score) { display: none; }
 
@@ -122,6 +122,14 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 @media (max-width: 1099px) { .problem, .split, #settings .split, .tables, .wide-left { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 359px) { #ask-bird { padding: .375rem .5rem; } }
 @media (max-width: 699px) { .wrap { padding-inline: .75rem; } main section.wrap { padding: 2.25rem .75rem; } main section { padding-block: 2.25rem; } .two, .faq { grid-template-columns: minmax(0, 1fr); } h2 { font-size: 1.4375rem; } .foot a { padding: .75rem 0; } .foot .wrap { gap: 0 1.5rem; } }
+
+#roles ol { margin: .75rem 0; padding-left: 1.25rem; list-style: decimal; display: grid; gap: .375rem; }
+/* ---- who does what: the names are the page's own words, the birds and the lines are drawn around them ---- */
+.who { --cx: 42%; margin: 0; } .who ul { position: relative; margin: 0; padding: 1.75rem 0 0; list-style: none; } .who li { position: relative; box-sizing: border-box; min-height: 5.5rem; margin-bottom: 2.25rem; padding-left: calc(var(--cx) + 3.5rem); display: flex; flex-wrap: wrap; align-content: center; gap: 0 .625rem; }
+.who li > span { flex-basis: 100%; color: var(--soft); font-size: .9375rem; } .who code { font-size: .8125rem; } .who li > code { align-self: center; } .who .pair { margin: 0; padding: 0; justify-content: center; } .who .pair > div { order: -1; flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; padding-top: 5.75rem; margin-bottom: .5rem; } .who .pair > div code { position: relative; } .who .pair > span { text-align: center; }
+.who canvas { position: absolute; bottom: 0; left: var(--cx); transform: translateX(-50%); image-rendering: pixelated; } .who .pair canvas { left: 50%; bottom: calc(100% + 6px); } .who canvas[hidden] { display: none; }
+.who svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; } .who svg text { font: 650 15px var(--body); } .who svg .m { font: 600 13px var(--mono); }
+@media (max-width: 699px) { .who { --cx: 3.75rem; } .who li { padding-left: calc(var(--cx) + 3rem); column-gap: .375rem; } .who .pair { padding: 0; } .who .pair > div { grid-template-columns: calc(2 * var(--cx)) 1fr; } }
 
 /* ---- the skies, from the night to the morning ---- */
 .sky { position: relative; height: 16.25rem; overflow: hidden; } .sky canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; } .band { grid-column: 1 / -1; height: 11rem; } html:not(.js) .sky { display: none; }

@@ -5,7 +5,8 @@
 const Score = (() => {
   /* `at`: where in its step, from 0 to 1. `do`: a key, or what a click picks. `show`: what
      the person sees of the gesture. `wait`: milliseconds that pass first. `still`: the
-     picture of the step, for who has no movement. */
+     picture of the step, for who has no movement. `long`: the least time the state before
+     it stays, in milliseconds, when the page is far ahead and when it is not. */
   const STEPS = [
     [ // an agent waits
       { at: .4, do: { pick: 'search-spike' }, show: ['click', 'search-spike'] },
@@ -17,14 +18,15 @@ const Score = (() => {
       ...[...TALK.scenes[0].say].map((c, i, all) => ({ at: .27 + .2 * i / all.length, type: c })),
       { at: .5, do: 'enter', show: ['↵', 'send'] },
       { at: .55, wait: 1000 }, { at: .6, wait: 1000 }, { at: .65, wait: 1000 }, { at: .7, wait: 1000, still: true },
-      { at: .88, do: 'esc', show: ['ctrl+q', 'stop writing'] }, { at: .93, do: 'esc', show: ['esc', 'back'] },
+      { at: .88, do: 'esc', show: ['ctrl+q', 'stop writing'], long: [450, 700] }, { at: .93, do: 'esc', show: ['esc', 'back'] },
     ],
-    [ // you answer
-      { at: .03, do: { pick: 'search-spike' }, show: ['click', 'search-spike'] },
-      { at: .11, do: 'M', show: ['M', 'Messages'] },
-      { at: .29, do: '1', show: ['1', 'choose'], wait: 800, still: true },
-      { at: .42, do: 'enter', show: ['↵', 'send'] },
-      { at: .5, wait: 1000 }, { at: .57, wait: 1000 }, { at: .64, wait: 1000 }, { at: .71, wait: 1000 }, { at: .78, wait: 1000 },
+    [ // Messages: the whole list first, then one question
+      { at: .02, do: { pick: 'refunds-api' }, show: ['click', 'refunds-api'] },
+      { at: .08, do: 'M', show: ['M', 'Messages'] },
+      { at: .34, do: { line: 'search-spike:question' }, show: ['click', 'search-spike'], long: [450, 800] },
+      { at: .49, do: '1', show: ['1', 'choose'], wait: 800, still: true },
+      { at: .59, do: 'enter', show: ['↵', 'send'] },
+      { at: .65, wait: 1000 }, { at: .7, wait: 1000 }, { at: .75, wait: 1000 }, { at: .8, wait: 1000 }, { at: .85, wait: 1000 },
     ],
     [ // your opinion
       { at: .04, do: 'n', show: ['n', 'next'] },
@@ -48,9 +50,9 @@ const Score = (() => {
       { at: .84, do: 'J', show: ['J', 'Journal'] },
     ],
   ];
-  /* How long each step is in the page. A conversation takes longer to read. Positions are
+  /* How long each step is in the page. A conversation and a list take longer to read. Positions are
      counted in steps, from 0 to 6; `far` and `near` go to the length in the page and back. */
-  const LONG = [.8, 2.4, 1, 1, 1, 1], START = LONG.map((_, i) => LONG.slice(0, i).reduce((a, b) => a + b, 0)), ALL = START.at(-1) + LONG.at(-1);
+  const LONG = [.8, 2.4, 1.4, 1, 1, 1], START = LONG.map((_, i) => LONG.slice(0, i).reduce((a, b) => a + b, 0)), ALL = START.at(-1) + LONG.at(-1);
   const far = s => { const i = Math.min(LONG.length - 1, Math.floor(s)); return START[i] + (s - i) * LONG[i]; }, near = u => { const i = Math.max(0, START.findLastIndex(x => x <= u)); return i + (u - START[i]) / LONG[i]; };
   const BEATS = STEPS.flatMap((s, step) => s.map(b => ({ ...b, step, pos: step + b.at })));
   let kept = null;

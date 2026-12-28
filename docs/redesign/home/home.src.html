@@ -54,6 +54,18 @@
   <div><h2 data-t="missions.h">{{}}</h2><div class="prose" data-t="missions">{{}}</div></div>
   <figure class="tree-fig"><div id="branches" role="img" data-label="branchesalt"></div><figcaption data-t="branchescap">{{}}</figcaption></figure>
 </section>
+<section class="wrap split" id="roles">
+  <div><h2 data-t="roles.h">{{}}</h2><p data-t="roles.b1">{{}}</p><div class="prose" data-t="roles.b2">{{}}</div><p data-t="roles.b3">{{}}</p></div>
+  <figure class="who" id="who">
+    <ul>
+      <li data-who="you"><b data-t="who.you">{{}}</b><span data-t="who.you.does">{{}}</span></li>
+      <li data-who="lead"><b data-t="who.lead">{{}}</b><code>lead</code><span data-t="who.lead.does">{{}}</span></li>
+      <li data-who="refunds"><b data-t="who.coord">{{}}</b><code>refunds</code><span data-t="who.coord.does">{{}}</span></li>
+      <li class="pair"><b data-t="who.workers">{{}}</b><span data-t="who.workers.does">{{}}</span><div><code data-who="refunds-api">refunds-api</code><code data-who="refunds-web">refunds-web</code></div></li>
+    </ul>
+    <figcaption data-t="who.cap">{{}}</figcaption>
+  </figure>
+</section>
 <section class="deep" id="ask"><div class="wrap split">
   <div><h2 data-t="ask.h">{{}}</h2><p class="is-red" data-t="ask.b1">{{}}</p><p class="is-yellow" data-t="ask.b2">{{}}</p></div>
   <figure class="sky" role="img" data-label="skyask"><canvas id="sky-ask"></canvas><div id="letter" aria-hidden="true"><b data-t="bird">{{}}</b><i data-t="birdname">{{}}</i></div></figure>
@@ -106,6 +118,7 @@
 <script src="play.js"></script>
 <script src="oak.js"></script>
 <script src="scenes.js"></script>
+<script src="roles.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

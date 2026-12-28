@@ -68,13 +68,28 @@ questions, à tout moment :
 
 Une mission, c'est une chose que vous voulez voir faite. Tapez `espace`, `a`, `w` et dites
 laquelle : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
-séparée de votre projet. Pour un travail plus grand, `espace`, `a`, `m` démarre un
-coordinateur, qui le partage entre plusieurs agents, dans un ou plusieurs projets.
+séparée de votre projet.
 
-Quel que soit leur nombre, une mission a **une seule branche par dépôt**. Le premier agent y
-travaille directement, les autres y livrent leur travail. Quand deux changements se
+Pour un travail plus grand, `espace`, `a`, `m` le partage entre plusieurs agents. Quel que
+soit leur nombre, une mission a **une seule branche par dépôt**. Le premier agent y travaille
+directement, les autres y livrent leur travail. Quand deux changements se
 croisent, c'est le deuxième agent à livrer qui règle le conflit, pas vous. Une fois que tous
 ont fini, vous lisez un seul changement par dépôt, et vous le fusionnez une seule fois.
+
+## Qui fait quoi
+
+**Les rôles sont facultatifs.** Un seul agent marche très bien. Ils aident pour un plus grand
+travail : « ajoute les remboursements au site et à l'API ».
+
+1. **Vous demandez**, en une phrase, au lead.
+2. **Le travail se partage.** Le lead ouvre une mission. Son coordinateur, `refunds`, en fait deux
+   parts.
+3. **Il se fait.** `refunds-api` et `refunds-web` écrivent le code, côte à côte.
+4. **Les nouvelles remontent.** volee prévient chaque agent quand un autre, sous lui, s'arrête.
+5. **Vous fusionnez**, après avoir lu.
+
+Une demande d'autorisation vient droit à vous. Et vous pouvez ouvrir n'importe lequel d'entre eux,
+quand vous voulez, pour lui parler. [Les rôles](roles.md) (en anglais)
 
 ## Une question, ou juste votre avis
 

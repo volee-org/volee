@@ -66,14 +66,27 @@ at any time:
 ## One mission, one branch
 
 A mission is one thing you want done. Press `space`, `a`, `w` and say what: volee shows
-the command it will run, then starts one agent on a separate copy of your project. For
-something larger, `space`, `a`, `m` starts a coordinator, which splits the work between
-several agents, in one project or more.
+the command it will run, then starts one agent on a separate copy of your project.
 
-However many they are, a mission has **one branch per repository**. The first agent works
-right on it, and the others deliver to it. When two changes meet, the second agent to
+For something larger, `space`, `a`, `m` shares it between several agents. However many they
+are, a mission has **one branch per repository**. The first agent works right on it, and the
+others deliver to it. When two changes meet, the second agent to
 deliver settles the conflict, not you. Once everyone is done, you read one change per
 repository, and you merge it once.
+
+## Who does what
+
+**Roles are optional.** One agent alone works very well. They help with a bigger task: "add refunds
+to the site and to the API".
+
+1. **You ask**, in one sentence, to the lead.
+2. **It is shared out.** The lead opens a mission. Its coordinator, `refunds`, makes two parts.
+3. **It gets done.** `refunds-api` and `refunds-web` write the code, side by side.
+4. **The news comes up.** volee tells each agent when one below it stops.
+5. **You merge**, once you have read.
+
+A permission comes straight to you. And you can open any of them, at any time, to talk to it.
+[The roles](roles.md)
 
 ## A question, or just your opinion
 

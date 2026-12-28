@@ -48,7 +48,7 @@ function page(src, out, file, keys, more = () => ({})) {
   const bad = html.match(/<(?:p|h\d)\b[^>]*data-t="([\w.]+)"[^>]*><(?:p|ul|ol|div|table)\b/); if (bad) throw new Error(`${bad[1]} is a block in a paragraph`);
   fs.writeFileSync(here + out, html); fs.writeFileSync(here + out.replace('.html', '.fr.js'), `/* Written by build.mjs from ../home-texts. */\nObject.assign(FR, ${JSON.stringify(Object.fromEntries([...used].map(k => [k, fr[k]])), null, 1)});\n`);
 }
-page('home.src.html', 'index.html', 'home', ['demo', 'problem', 'missions', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq'], T => ({ sub: T.introLines[0], free: T.introLines[1].replace(/<\/?em>/g, ''), today: T.introLines[2] }));
+page('home.src.html', 'index.html', 'home', ['demo', 'problem', 'missions', 'roles', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq'], T => ({ sub: T.introLines[0], free: T.introLines[1].replace(/<\/?em>/g, ''), today: T.introLines[2] }));
 /* The menu of ../home-texts/menu.md: three groups of pages. */
 const PAGES = { 1: 'index.html', 2: 'index.html#demo', 5: 'first-steps.html' };
 function menu(T, lang) {

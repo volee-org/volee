@@ -15,6 +15,7 @@ nothing is loaded from elsewhere.
 | `oak.js`, `oak.png` | the opening: the oak of the screen saver, whose birds do what the agents of the demo do; its picture, for a page without JavaScript |
 | `pieces.js`, `branches.js` | the pieces of the screen in the text, the drawing of the branches and the locks beside the guards |
 | `walk.js`, `scenes.js` | what moves in the rest of the page: one movement for a section, worked out from the place of the page; the three skies and their birds |
+| `roles.js` | who does what: the birds and the lines around the names, which are words of the page |
 | `fidelity.md` | what in the demo is not the real program |
 
 The fonts and the birds come from `../styles`, with their licences in

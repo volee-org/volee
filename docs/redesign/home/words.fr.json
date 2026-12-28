@@ -42,5 +42,14 @@
   "send": "Envoyer",
   "skyask": "Un oiseau rouge apporte une lettre. Elle s’ouvre sur une question : quel index essayer ?",
   "skyaway": "Un oiseau tisse son nid, brindille après brindille.",
-  "skyhome": "Les oiseaux de la démo se posent côte à côte sur une branche."
+  "skyhome": "Les oiseaux de la démo se posent côte à côte sur une branche.",
+  "who.you": "Vous",
+  "who.you.does": "Vous demandez, et vous décidez",
+  "who.lead": "Le lead",
+  "who.lead.does": "Il confie le travail",
+  "who.coord": "Le coordinateur",
+  "who.coord.does": "Il mène une mission",
+  "who.workers": "Les workers",
+  "who.workers.does": "Ils écrivent le code",
+  "who.cap": "Les chiffres sont les étapes. En rouge, une autorisation, droit à vous. En vert, les deux résultats que vous fusionnez."
 }
