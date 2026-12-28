@@ -48,6 +48,10 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 
 ## Open volee for the first time
 
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+Go to the folder of a project, or to an empty one, rather than your home folder. [Why](first-start.md#what-it-can-read)
+
 ```sh
 volee
 ```

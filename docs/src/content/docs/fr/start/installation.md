@@ -112,8 +112,13 @@ peut pas marcher si une ligne dit `MISSING` (absent). Les autres manques ne l'en
 
 ## Relier votre agent
 
-**Vous n'avez rien à faire ici** : [la première fois que vous tapez `volee`](first-start.md), il le fait avec vous. Si
-vous avez sauté cette étape, ou dans un script, lancez :
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+**Vous n'avez rien à faire ici** : [la première fois que vous tapez `volee`](first-start.md), il le fait avec vous.
+Tapez-le dans le dossier d'un projet, ou dans un dossier vide, [plutôt que dans votre dossier
+personnel](first-start.md#ce-quelle-peut-lire).
+
+Si vous avez sauté cette étape, ou dans un script, lancez :
 
 ```sh
 # Dit ce qui serait écrit :

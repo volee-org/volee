@@ -58,6 +58,12 @@ volee, où vous la lisez.
 Le deuxième point est une consigne, pas un mur. Dans le dossier où vous avez tapé `volee`, Claude Code laisse une
 session lire les autres fichiers sans vous demander. Ailleurs, il vous demande d'abord.
 
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+**La première fois, tapez donc `volee` dans le dossier d'un projet, ou dans un dossier vide**, plutôt que dans votre
+dossier personnel : tous vos fichiers seraient dans la partie lue sans demander. Vous n'y perdez rien, car la
+recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.
+
 Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
 
 ### Ce qu'elle peut modifier

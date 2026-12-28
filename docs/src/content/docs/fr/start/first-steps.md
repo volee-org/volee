@@ -50,6 +50,11 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 
 ## Ouvrir volee pour la première fois
 
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+Placez-vous dans le dossier d'un projet, ou dans un dossier vide, plutôt que dans votre dossier personnel.
+[Pourquoi](first-start.md#ce-quelle-peut-lire)
+
 ```sh
 volee
 ```

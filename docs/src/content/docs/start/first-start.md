@@ -56,6 +56,12 @@ you read it.
 The second line is an instruction, not a wall. In the folder where you typed `volee`, Claude Code
 lets a session read the other files without asking you. Elsewhere, it asks you first.
 
+<!-- re-read with 0.30.1: where to type volee the first time. -->
+
+**So the first time, type `volee` in the folder of a project, or in an empty one**, not in your home folder:
+all your files would be in the part it reads without asking. You lose nothing, since the search for your projects starts
+from your home folder wherever you type it.
+
 What it reads goes to Anthropic, through your Claude account, as with any session.
 
 ### What it can change
