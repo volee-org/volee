@@ -96,10 +96,15 @@ enum Stuck {
     You,
     Stopped,
     Lead,
+    /// The agent above has its question.
+    Above,
 }
 
 fn stuck(app: &App, agent: &UiAgent) -> Option<Stuck> {
     let status = app.own_status(agent);
+    if status == Status::AsksAbove {
+        return Some(Stuck::Above);
+    }
     if !status.waits_for_you() {
         return None;
     }
@@ -204,7 +209,7 @@ pub(crate) fn commits(app: &App, agent: &UiAgent) -> Option<String> {
 }
 
 /// Who works in a mission, when that teaches something its cards do not: who
-/// waits for the person, the first, and with `out`, because some of the cards
+/// waits for an answer, for that of the person first, and with `out`, because some of the cards
 /// are out of the screen, what the others do.
 pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
     let mut team = tree::subtree(app, on).split_off(1);
@@ -227,6 +232,11 @@ pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
         (Stuck::You, "waits for you", "wait for you"),
         (Stuck::Stopped, "stopped", "stopped"),
         (Stuck::Lead, "waits for its lead", "wait for their lead"),
+        (
+            Stuck::Above,
+            "asked the one above it",
+            "asked the one above them",
+        ),
     ] {
         match more.iter().filter(|(of, _)| *of == by).count() {
             0 => {}
@@ -277,11 +287,12 @@ fn what_they_do(app: &App, agents: &[&UiAgent], after_others: bool) -> String {
 }
 
 /// Who says what comes next, when nothing else does: nobody works, nobody
-/// waits, and the one that coordinates said nothing.
+/// waits for an answer, and the one that coordinates said nothing.
 pub(crate) fn next(app: &App, on: &UiAgent) -> Option<String> {
     let rests = |agent: &&UiAgent| {
         let status = app.own_status(agent);
-        status != Status::Working && !status.waits_for_you()
+        let waits = status.waits_for_you() || status == Status::AsksAbove;
+        status != Status::Working && !waits
     };
     let team = tree::subtree(app, on);
     if on.last_said.is_some() || !team.iter().filter(|a| !is_node(a)).all(rests) {
