@@ -149,16 +149,15 @@ impl Store {
         Ok(())
     }
 
-    /// The session volee heard whose id starts with `start`, letters and digits.
-    /// None when there are several: that names nobody.
-    pub fn session_starting(&self, start: &str) -> Result<Option<String>, StoreError> {
+    /// The sessions volee heard whose id starts with `start`, letters and digits.
+    /// Two at most: from two on, that names nobody.
+    pub fn sessions_starting(&self, start: &str) -> Result<Vec<String>, StoreError> {
         let mut statement = self.connection.prepare_cached(
             "SELECT DISTINCT session_id FROM hook_events \
              WHERE session_id >= ?1 AND session_id < ?1 || '~' LIMIT 2",
         )?;
         let rows = statement.query_map([start], |row| row.get(0))?;
-        let mut found: Vec<String> = rows.collect::<Result<_, _>>()?;
-        Ok(found.pop().filter(|_| found.is_empty()))
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Gives `take` the events of `session_id`, the oldest first, until it
@@ -249,17 +248,17 @@ mod tests {
     }
 
     #[test]
-    fn a_session_is_found_by_the_start_of_its_id_when_it_is_the_only_one() {
+    fn sessions_are_found_by_the_start_of_their_id() {
         let store = Store::open_in_memory().unwrap();
         for session in ["28ea197e-1", "28ea197e-1", "28ea197f-2", "38ea197e-3"] {
             store
                 .append_hook_event(&event("Stop", Some(session), 1))
                 .unwrap();
         }
-        let of = |start: &str| store.session_starting(start).unwrap();
-        assert_eq!(of("28ea197e").as_deref(), Some("28ea197e-1"));
-        assert_eq!(of("28ea197"), None);
-        assert_eq!(of("48ea197e"), None);
+        let of = |start: &str| store.sessions_starting(start).unwrap();
+        assert_eq!(of("28ea197e"), ["28ea197e-1"]);
+        assert_eq!(of("28ea197").len(), 2);
+        assert_eq!(of("48ea197e").len(), 0);
     }
 
     #[test]

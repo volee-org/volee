@@ -31,7 +31,10 @@ use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
-use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, UnstartedParams};
+use volee_proto::prepare::{
+    ChooseParams, LaunchRef, LookParams, Phase, PrepareAbandon, PrepareChoose, PrepareLook,
+    PrepareStart, PrepareUnstarted, StartParams, UnstartedParams,
+};
 use volee_proto::records::{
     CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
     RecordsCloseMission, RecordsEnding, RecordsPut,
@@ -3654,6 +3657,7 @@ async fn an_open_mission_is_given_a_version() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_message_to_one_that_nothing_showed_goes_once_the_person_links_it() {
     use volee_proto::letters::{LettersSend, SendLetter};
+    const CAME: &str = "28ea197e-1111-4222-8333-444455556666";
     let world = start().await;
     let unknown = LaunchRecord {
         session_id: None,
@@ -3691,21 +3695,115 @@ async fn a_message_to_one_that_nothing_showed_goes_once_the_person_links_it() {
     );
     // It runs: a session of its name, in its folder, and that is no proof.
     let folder = given.seat.unwrap().folder;
-    world.list("cart", &folder, AgentState::Idle, world.process.id());
+    world.harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("cart".to_owned()),
+        pid: Some(world.process.id()),
+        ..ListedSession::new(SessionKey::claude(CAME), &folder, AgentState::Idle)
+    }]);
     let doubt = |s: &Snapshot| {
         let mut agents = s.agents.iter();
-        agents.any(|a| a.session_id == "cart" && a.may_be.is_some() && a.place == Place::Own)
+        agents.any(|a| a.session_id == CAME && a.may_be.is_some() && a.place == Place::Own)
     };
     let shown = world.snapshot(doubt).await;
     assert!(worker(&shown, card), "its card is still the agent");
     let why = send(card).await.unwrap().refused.unwrap();
     assert!(why.contains("A session of that name is there"), "{why}");
-    let link = linking("cart", Some("cart"), None);
+    let link = linking(CAME, Some("cart"), None);
     client.call::<RolesLink>(link).await.unwrap();
-    let settled = |s: &Snapshot| worker(s, "cart") && s.agents.iter().all(|a| a.session_id != card);
+    let settled = |s: &Snapshot| worker(s, CAME) && s.agents.iter().all(|a| a.session_id != card);
     world.snapshot(settled).await;
-    let sent = send("cart").await.unwrap();
-    assert!(sent.letter.is_some(), "{:?}", sent.refused);
+    let gone = send(CAME).await.unwrap();
+    assert!(gone.letter.is_some(), "{:?}", gone.refused);
+}
+
+/// A worker its lead launches, all the way: its project is prepared, it starts, Claude
+/// Code gives the start of its id, lists it, and its conversation is written. It is one agent of the
+/// mission from the first moment to the last.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_is_tied_to_its_launch_from_its_card_to_its_conversation() {
+    const CAME: &str = "38ea197e-1111-4222-8333-444455556666";
+    let world = start().await;
+    let look = LookParams {
+        repo: world.repo.clone(),
+        launch: None,
+    };
+    let agreed = ChooseParams {
+        repo: world.repo.clone(),
+        launch: None,
+        token: (world.client.call::<PrepareLook>(look).await.unwrap()).token,
+        never: false,
+        commands: vec!["echo ready".to_owned()],
+        copies: Vec::new(),
+    };
+    let said = world.client.call::<PrepareChoose>(agreed).await.unwrap();
+    assert!(said.ok, "{}", said.message);
+    let boss = world.lead("boss").await;
+    let _by = common::run_by(boss);
+    let given = world
+        .seat(LaunchRecord {
+            session_id: None,
+            parent: Some("boss".to_owned()),
+            ..world.worker("cart")
+        })
+        .await
+        .unwrap();
+    let is = |s: &Snapshot, id: &str| {
+        let its = |a: &&UiAgent| a.mission.as_deref() == Some("cart") && a.name.is_some();
+        let mut its = s.agents.iter().filter(its);
+        let one = its.next().is_some_and(|a| {
+            a.session_id == id && a.place == Place::Worker && a.parent.as_deref() == Some("boss")
+        });
+        one && its.next().is_none()
+    };
+    let prepare = StartParams {
+        launch: "cart".to_owned(),
+        without: false,
+    };
+    let runs = world.client.call::<PrepareStart>(prepare).await.unwrap();
+    assert!(runs.is_some());
+    let ready = |a: &UiAgent| {
+        a.preparation
+            .as_ref()
+            .is_some_and(|p| p.phase == Phase::Ready)
+    };
+    world
+        .snapshot(|s| is(s, "launch:cart") && s.agents.iter().any(ready))
+        .await;
+    world.starts("cart").await.unwrap();
+    let put = |session: Option<&str>| {
+        let record = LaunchRecord {
+            short_id: Some("38ea197e".to_owned()),
+            session_id: session.map(str::to_owned),
+            ..given.clone()
+        };
+        world.client.call::<RecordsPut>(record)
+    };
+    put(None).await.unwrap();
+    world.snapshot(|s| is(s, "launch:cart")).await;
+    let folder = given.seat.clone().unwrap().folder;
+    let began = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let began = i64::try_from(began.unwrap().as_millis()).unwrap();
+    let mut listed = world.harness.list().unwrap().sessions;
+    listed.push(ListedSession {
+        alive: true,
+        background: true,
+        name: Some("cart".to_owned()),
+        pid: Some(world.process.id()),
+        started_at: Some(volee_core::time::Timestamp::from_millis(began)),
+        ..ListedSession::new(SessionKey::claude(CAME), &folder, AgentState::Idle)
+    });
+    world.harness.set(listed);
+    world.snapshot(|s| is(s, CAME)).await;
+    // Its client says the whole id after that, and its conversation comes.
+    put(Some(CAME)).await.unwrap();
+    let project = world.projects.join("cart");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join(format!("{CAME}.jsonl")), "{}\n").unwrap();
+    put(Some(CAME)).await.unwrap();
+    let now = world.snapshot(|s| is(s, CAME)).await;
+    let agent = now.agents.iter().find(|a| a.session_id == CAME).unwrap();
+    assert_eq!(agent.launch.as_deref(), Some("cart"));
 }
 
 /// Nothing was written of the session a launch started (ADR 0015): one with its

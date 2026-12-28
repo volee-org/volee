@@ -46,6 +46,10 @@ front of the person, ready.
   mission and no lead: it is shown as one that may be the agent, and the person says so by
   linking it. A record an older volee left without an id is in that case: its agent leaves
   the tree at the update, until it is linked.
+  The start of an id is written at once, and gives a role only when the session is proven
+  to be born of that launch: one session alone has it, and its conversation, what volee
+  heard of it or Claude Code's own list says that it began since. Until then, and in
+  doubt, the session stays apart, and the person can say what it is with `L`.
   Once its session is known, an agent keeps the name of its launch in volee, even when Claude
   Code gives another one to the session, or the person renames it there. Its card and the window
   of its settings then say what it is called there. `volee tell`, `volee tune` and

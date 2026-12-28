@@ -295,6 +295,36 @@ fn transcripts(projects: &Path, session: &str) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The sessions with a transcript whose id starts with `start`, in any project
+/// directory, each once. What cannot be read is an error: a transcript may be there.
+pub(crate) fn sessions_starting(projects: &Path, start: &str) -> std::io::Result<Vec<String>> {
+    let gone = |error: &std::io::Error| {
+        // Removed meanwhile, or a file beside the directories.
+        matches!(
+            error.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+        )
+    };
+    let listed = |dir: &Path| match std::fs::read_dir(dir) {
+        Ok(entries) => entries
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect(),
+        Err(error) if gone(&error) => Ok(Vec::new()),
+        Err(error) => Err(error),
+    };
+    let mut found = std::collections::BTreeSet::new();
+    for project in listed(projects)? {
+        for file in listed(&project)? {
+            let is_one = file.extension().is_some_and(|kind| kind == "jsonl");
+            let session = file.file_stem().and_then(|stem| stem.to_str());
+            if let Some(session) = session.filter(|id| is_one && id.starts_with(start)) {
+                found.insert(session.to_owned());
+            }
+        }
+    }
+    Ok(found.into_iter().collect())
+}
+
 /// How much of the end of a transcript is searched for a message.
 const TOOK_TAIL: u64 = 16 * 1024 * 1024;
 

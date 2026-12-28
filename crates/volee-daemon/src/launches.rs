@@ -2,6 +2,8 @@
 //! earlier is never written back whole: the mission may be closed since, or
 //! somebody else may have noted something on it.
 
+use std::collections::BTreeMap;
+
 use volee_proto::records::LaunchRecord;
 use volee_store::{Store, StoreError};
 
@@ -165,18 +167,17 @@ pub(crate) fn told(
     Ok(true)
 }
 
-/// Writes down the whole id of the sessions Claude Code gave the start of, once
-/// they are listed. What follows a session reads that one.
-pub(crate) fn came(store: &Store, sessions: &[&str]) -> Result<bool, StoreError> {
+/// Writes down the whole id of the sessions Claude Code gave the start of, by
+/// launch, once they are `proven`. What follows a session reads that one.
+pub(crate) fn came(store: &Store, proven: &BTreeMap<String, String>) -> Result<bool, StoreError> {
     change_all(store, |record| {
-        if record.session_id.is_some() {
-            return false;
-        }
-        let mut its = sessions.iter().filter(|session| record.is_of(session));
-        let (Some(one), None) = (its.next(), its.next()) else {
+        let its = proven
+            .get(&record.id)
+            .filter(|session| record.session_id.is_none() && record.is_of(session));
+        let Some(session) = its else {
             return false;
         };
-        record.session_id = Some((*one).to_owned());
+        record.session_id = Some(session.clone());
         true
     })
 }
@@ -185,7 +186,9 @@ pub(crate) fn came(store: &Store, sessions: &[&str]) -> Result<bool, StoreError>
 /// `false` when something else says which it is by now.
 pub(crate) fn is_it(store: &Store, id: &str, session: &str) -> Result<bool, StoreError> {
     change_all(store, |record| {
-        let its = record.id == id && record.is_unproven();
+        // Of the start of an id alone, nothing proved which one it is.
+        let open = record.session_id.is_none() && record.is_of(session);
+        let its = record.id == id && (record.is_unproven() || open);
         if its {
             record.session_id = Some(session.to_owned());
         }
@@ -272,13 +275,16 @@ mod tests {
         assert_eq!(kept.session_id, None);
         assert!(kept.is_of(SESSION) && !kept.is_of("28ea1970") && !kept.is_unproven());
         // Not listed yet, then listed among others.
-        assert!(!came(&store, &["other"]).unwrap());
-        assert!(came(&store, &["other", SESSION]).unwrap());
+        let proven = |session: &str| BTreeMap::from([("w".to_owned(), session.to_owned())]);
+        assert!(!came(&store, &proven("other")).unwrap());
+        // Nothing proved it yet: the person says it of that one, and of no other.
+        assert!(!is_it(&store, "w", "other").unwrap());
+        assert!(came(&store, &proven(SESSION)).unwrap());
         assert_eq!(
             open(&store).unwrap()[0].session_id.as_deref(),
             Some(SESSION)
         );
-        assert!(!came(&store, &["other", SESSION]).unwrap());
+        assert!(!came(&store, &proven(SESSION)).unwrap());
         // The person cannot make it another one any more.
         assert!(!is_it(&store, "w", "other").unwrap());
     }
@@ -294,7 +300,8 @@ mod tests {
         assert!(launch("w").is_unproven() && !launch("w").is_of(""));
         let (_dir, store) = store();
         told(&store, launch("w"), None, 1).unwrap();
-        assert!(!came(&store, &["28ea197e"]).unwrap());
+        let proven = BTreeMap::from([("w".to_owned(), "28ea197e".to_owned())]);
+        assert!(!came(&store, &proven).unwrap());
         assert!(is_it(&store, "w", "s").unwrap());
         assert_eq!(open(&store).unwrap()[0].session_id.as_deref(), Some("s"));
     }
