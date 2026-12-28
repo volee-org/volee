@@ -724,7 +724,7 @@ fn a_card_and_the_panel_say_one_key_to_answer() {
         .filter(|agent| quiet(&app, agent) && app.status(agent) != Status::Finished)
         .map(|agent| agent.session_id.clone())
         .collect();
-    assert!(!quiet.is_empty());
+    assert_ne!(quiet, Vec::<String>::new());
     for session in quiet {
         app.selected = Some(session.clone());
         let text = screen(&mut app, 200, 56);
