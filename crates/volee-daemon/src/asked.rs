@@ -1,0 +1,281 @@
+//! What becomes of a request when the client that sent it leaves: what acts for
+//! somebody goes to its end, what only tells the client something ends with it.
+
+use volee_mux::process::{Line, ReadLine};
+use volee_proto::again::{AgainClaim, AgainDone};
+use volee_proto::methods::{Method, Shutdown, Status, ViewAgents};
+use volee_proto::records::{
+    LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
+};
+use volee_proto::rpc::RpcError;
+use volee_proto::{
+    act, anomaly, between, disk, film, letters, notice, prepare, questions, roles, trees, ui,
+    waits, work,
+};
+use volee_store::NewJournalEntry;
+
+use serde_json::Value;
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+
+use crate::server::Shared;
+use crate::support::blocking;
+
+/// What becomes of a request once its client left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fate {
+    /// It goes to its end, and the Journal says how it ended. What was asked, in
+    /// words.
+    ToItsEnd(&'static str),
+    /// It ends with its client: a reading, or what is held for that client alone.
+    WithItsClient,
+}
+
+/// What becomes of `method`. The one place that says it: a method that is not here is
+/// refused as unknown ([`crate::server`]), so that a new one is never forgotten.
+#[allow(clippy::match_same_arms)] // Apart, with why.
+pub(crate) fn fate_of(method: &str) -> Option<Fate> {
+    use Fate::{ToItsEnd, WithItsClient};
+    Some(match method {
+        // What the person decides, and what they or an agent say.
+        act::Decide::NAME | act::AnswerAgent::NAME => ToItsEnd("the answer to an agent"),
+        act::Extend::NAME => ToItsEnd("more time for a request"),
+        act::Merge::NAME => ToItsEnd("a merge"),
+        act::Fix::NAME => ToItsEnd("a fix request"),
+        act::SetRisk::NAME => ToItsEnd("the risk of a work"),
+        act::ReviewRequest::NAME => ToItsEnd("a review"),
+        letters::LettersSend::NAME => ToItsEnd("a message"),
+        letters::LettersTakeBack::NAME => ToItsEnd("taking a message back"),
+        questions::Ask::NAME => ToItsEnd("a question of an agent"),
+        questions::AskFeedback::NAME => ToItsEnd("what an agent asks the person to look at"),
+        questions::WithdrawFeedback::NAME | questions::SetFeedbackAside::NAME => {
+            ToItsEnd("the end of what an agent asked")
+        }
+        questions::AnswerFeedback::NAME => ToItsEnd("what the person thinks"),
+        waits::WaitsDeclare::NAME => ToItsEnd("a wait for the person"),
+        waits::WaitsSetAside::NAME => ToItsEnd("setting a wait aside"),
+        // Missions, roles and launches.
+        work::MissionDone::NAME => ToItsEnd("the end of an action"),
+        work::MissionFix::NAME => ToItsEnd("a fix"),
+        work::MissionAct::NAME => ToItsEnd("a change of a mission"),
+        trees::MissionDeliver::NAME => ToItsEnd("a delivery"),
+        trees::MissionRelease::NAME => ToItsEnd("the release of a worker"),
+        roles::RolesLink::NAME => ToItsEnd("a role"),
+        notice::RolesTell::NAME => ToItsEnd("telling an agent its role"),
+        RecordsPut::NAME | RecordsClose::NAME | LaunchStarts::NAME => ToItsEnd("a launch"),
+        RecordsCloseMission::NAME => ToItsEnd("closing a mission"),
+        RecordsEnding::NAME => ToItsEnd("ending an agent"),
+        AgainDone::NAME => ToItsEnd("an agent started again"),
+        // The disk and the settings.
+        act::WorktreesTidy::NAME => ToItsEnd("tidying a worktree"),
+        act::WorktreesSetAside::NAME => ToItsEnd("setting a work aside"),
+        disk::DiskClean::NAME => ToItsEnd("making room on the disk"),
+        act::ProjectsIgnore::NAME | act::ProjectsRestore::NAME => ToItsEnd("a project"),
+        prepare::PrepareChoose::NAME => ToItsEnd("what prepares a project"),
+        prepare::PrepareStart::NAME
+        | prepare::PrepareCancel::NAME
+        | prepare::PrepareAbandon::NAME
+        | prepare::PrepareUnstarted::NAME => ToItsEnd("the preparation of a worktree"),
+        Shutdown::NAME => ToItsEnd("the stop of volee"),
+        // Held for the client that is about to start an agent. Nobody would start it.
+        trees::MissionSeat::NAME | AgainClaim::NAME => WithItsClient,
+        // What an interface shows or looks at now.
+        ui::UiSubscribe::NAME | waits::UiFocus::NAME | trees::LiveLooking::NAME => WithItsClient,
+        // Readings.
+        Status::NAME
+        | ViewAgents::NAME
+        | ui::AgentPanes::NAME
+        | questions::Answers::NAME
+        | questions::OpenFeedback::NAME
+        | letters::LettersList::NAME
+        | act::WorkGet::NAME
+        | act::ReviewGet::NAME
+        | act::EditorCommand::NAME
+        | act::UiSettings::NAME
+        | act::JournalList::NAME
+        | act::WorktreesList::NAME
+        | act::ProjectsList::NAME
+        | anomaly::Anomalies::NAME
+        | between::Between::NAME
+        | film::FilmRead::NAME
+        | prepare::PrepareLook::NAME
+        | prepare::PrepareState::NAME
+        | disk::DiskRead::NAME => WithItsClient,
+        _ => return None,
+    })
+}
+
+/// The requests of one client that are being answered.
+#[derive(Debug)]
+pub(crate) struct Requests {
+    acts: JoinSet<()>,
+    others: JoinSet<()>,
+    left: watch::Sender<bool>,
+}
+
+impl Requests {
+    pub(crate) fn new() -> Self {
+        Self {
+            acts: JoinSet::new(),
+            others: JoinSet::new(),
+            left: watch::Sender::new(false),
+        }
+    }
+
+    /// Whether the client left, for one of its requests.
+    pub(crate) fn left(&self) -> watch::Receiver<bool> {
+        self.left.subscribe()
+    }
+
+    pub(crate) fn start(&mut self, fate: Fate, work: impl Future<Output = ()> + Send + 'static) {
+        match fate {
+            Fate::ToItsEnd(_) => self.acts.spawn(work),
+            Fate::WithItsClient => self.others.spawn(work),
+        };
+    }
+
+    /// Ends what ends with the client, and waits for the rest. `gone`: the client left,
+    /// and nobody hears how it ends. Whoever drops this cuts all of it.
+    pub(crate) async fn finish(mut self, gone: bool) {
+        self.left.send_replace(gone);
+        self.others.abort_all();
+        while self.acts.join_next().await.is_some() {}
+    }
+}
+
+/// Who is at the other end, being read: the process may be gone by the time a request
+/// needs it.
+#[derive(Clone, Debug)]
+pub(crate) struct Arrived(watch::Receiver<Option<Option<Line>>>);
+
+tokio::task_local! {
+    static ARRIVED: Arrived;
+}
+
+impl Arrived {
+    /// Starts to read the process `peer` now. When it is gone already, it is who it was
+    /// when it opened the connection, if that was read `before`: never a guess.
+    pub(crate) fn read(callers: ReadLine, peer: Option<u32>, before: Option<Self>) -> Self {
+        let (say, read) = watch::channel(None);
+        tokio::spawn(async move {
+            let mut line = match peer {
+                Some(pid) => blocking(move || callers(pid)).await.unwrap_or_default(),
+                None => None,
+            };
+            if line.is_none()
+                && let Some(before) = before
+            {
+                line = before.line().await;
+            }
+            let _ = say.send(Some(line));
+        });
+        Self(read)
+    }
+
+    async fn line(mut self) -> Option<Line> {
+        let read = self.0.wait_for(Option::is_some).await;
+        read.ok().and_then(|line| line.clone()).flatten()
+    }
+
+    /// Does `work` for whoever this is: see [`who`].
+    pub(crate) async fn doing<T>(self, work: impl Future<Output = T>) -> T {
+        ARRIVED.scope(self, work).await
+    }
+}
+
+/// The processes of whoever asked for what is being done, as they were when they asked.
+/// `None` when nothing was read then.
+pub(crate) async fn who() -> Option<Option<Line>> {
+    let arrived = ARRIVED.try_with(Clone::clone).ok()?;
+    Some(arrived.line().await)
+}
+
+/// Says in the Journal how a request ended that nobody waited for.
+pub(crate) fn note(shared: &Shared, what: &str, result: &Result<Value, RpcError>) {
+    let actions = shared.services.get().and_then(|s| s.actions.clone());
+    let Some(actions) = actions else {
+        return;
+    };
+    let (ok, message) = ended(what, result);
+    actions.note(&NewJournalEntry {
+        at: crate::acts::now_ms(),
+        repo: "",
+        branch: "",
+        tip: "",
+        kind: "left",
+        ok,
+        automatic: true,
+        message: &message,
+    });
+}
+
+/// Whether what was asked was done, and the words that say it.
+fn ended(what: &str, result: &Result<Value, RpcError>) -> (bool, String) {
+    let (ok, said) = match result {
+        Ok(value) => (
+            value.get("ok").and_then(Value::as_bool).unwrap_or(true),
+            value.get("message").and_then(Value::as_str),
+        ),
+        Err(error) => (false, Some(error.message.as_str())),
+    };
+    let done = if ok { "It is done" } else { "It is NOT done" };
+    let said = said.filter(|said| !said.is_empty());
+    let said = said.map_or_else(String::new, |said| format!(": {said}"));
+    (
+        ok,
+        format!("{what}: who asked for it left before the end. {done}{said}"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    use std::time::Duration;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn what_acts_goes_to_its_end_and_a_reading_ends_with_its_client() {
+        for method in [act::Decide::NAME, act::WorkGet::NAME] {
+            let fate = fate_of(method).unwrap();
+            let ended = Arc::new(AtomicBool::new(false));
+            let mut requests = Requests::new();
+            let (says, left) = (Arc::clone(&ended), requests.left());
+            requests.start(fate, async move {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                says.store(*left.borrow(), SeqCst);
+            });
+            requests.finish(true).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let acts = matches!(fate, Fate::ToItsEnd(_));
+            assert_eq!(acts, method == act::Decide::NAME);
+            assert_eq!(ended.load(SeqCst), acts, "{method}");
+        }
+    }
+
+    #[tokio::test]
+    async fn one_that_left_is_who_it_was_when_it_connected() {
+        let there: ReadLine = |pid| Some(Line::typed(pid));
+        let gone: ReadLine = |_| None;
+        let opened = Arrived::read(there, Some(7), None);
+        let now = Arrived::read(gone, Some(7), Some(opened));
+        assert_eq!(now.doing(who()).await, Some(Some(Line::typed(7))));
+        // One that nobody read is nobody.
+        let unknown = Arrived::read(gone, Some(7), None);
+        assert_eq!(unknown.doing(who()).await, Some(None));
+        assert_eq!(who().await, None);
+    }
+
+    #[test]
+    fn the_journal_says_whether_it_was_done() {
+        let merged = serde_json::json!({"ok": true, "message": "merged"});
+        let (ok, said) = ended("a merge", &Ok(merged));
+        assert!(ok && said.ends_with("It is done: merged"), "{said}");
+        let refused = serde_json::json!({"ok": false, "message": "refused"});
+        let (ok, said) = ended("a merge", &Ok(refused));
+        assert!(!ok && said.ends_with("NOT done: refused"), "{said}");
+        assert!(ended("a role", &Ok(Value::Null)).0);
+        assert_eq!(fate_of("no.such"), None);
+    }
+}

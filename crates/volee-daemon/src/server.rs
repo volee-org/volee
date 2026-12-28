@@ -20,10 +20,11 @@ use volee_proto::paths::Paths;
 use volee_proto::rpc::{self, Id, Outcome, Request, Response, RpcError, Version2};
 use volee_proto::ui::UiSubscribe;
 
+use crate::asked::{Arrived, Fate, Requests};
 use crate::clock::Clock;
 use crate::error::DaemonError;
 use crate::evidence::EvidenceSources;
-use crate::handlers::dispatch;
+use crate::handlers::{dispatch, unknown};
 
 /// What the daemon needs to run.
 pub struct Config {
@@ -837,11 +838,13 @@ fn warn_if_others_can_enter(dir: &Path) {
     }
 }
 
-/// How long a daemon that stops waits for its clients to read what it answered.
+/// How long a daemon that stops waits for what was asked to be done, and for its clients
+/// to read what it answered. What still runs then is cut.
 const LAST_WORDS: Duration = Duration::from_secs(2);
 
 /// Answers one client until it leaves, or until the daemon stops (`cut`): then
-/// what is answered already is still written.
+/// what is answered already is still written. What acts for somebody goes to its end
+/// all the same ([`crate::asked`]).
 async fn serve_connection(stream: UnixStream, shared: Arc<Shared>, mut cut: watch::Receiver<bool>) {
     // Which process is at the other end: an agent's command is known by it.
     let peer = stream
@@ -857,16 +860,18 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>, mut cut: watc
             }
         }
     });
-    // Requests of a connection die with it.
-    let mut tasks = JoinSet::new();
+    let mut requests = Requests::new();
+    // Who opened it, read once an interface does: its terminal may be closed right after
+    // a key.
+    let mut opened: Option<Arrived> = None;
     let mut lines = BufReader::new(read).lines();
-    loop {
+    let gone = loop {
         let line = tokio::select! {
             line = lines.next_line() => line,
-            _ = cut.wait_for(|cut| *cut) => break,
+            _ = cut.wait_for(|cut| *cut) => break false,
         };
         let Ok(Some(line)) = line else {
-            break;
+            break true;
         };
         if line.trim().is_empty() {
             continue;
@@ -884,32 +889,66 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>, mut cut: watc
                 continue;
             }
         };
+        let Some(fate) = crate::asked::fate_of(&request.method) else {
+            if let Some(id) = request.id {
+                let error = unknown(&request.method);
+                send(&outgoing, &response(Some(id), Err(error)));
+            }
+            continue;
+        };
         if request.method == UiSubscribe::NAME {
-            tasks.spawn(crate::ui::subscribe(
-                shared.ui.get().cloned(),
-                request,
-                peer,
-                outgoing.clone(),
-            ));
+            opened.get_or_insert_with(|| Arrived::read(shared.callers, peer, None));
+            let ui = shared.ui.get().cloned();
+            requests.start(
+                fate,
+                crate::ui::subscribe(ui, request, peer, outgoing.clone()),
+            );
             continue;
         }
-        let shared = Arc::clone(&shared);
-        let outgoing = outgoing.clone();
-        tasks.spawn(async move {
-            let result = dispatch(&shared, peer, &request.method, request.params).await;
-            let stops = request.method == Shutdown::NAME && result.is_ok();
-            if let Some(id) = request.id {
-                send(&outgoing, &response(Some(id), result));
-            }
-            // After the answer: the stop ends this connection.
-            if stops {
-                shared.request_shutdown();
-            }
-        });
-    }
-    tasks.abort_all();
+        let work = answer(
+            Arc::clone(&shared),
+            peer,
+            request,
+            (fate, opened.clone(), requests.left()),
+            outgoing.clone(),
+        );
+        requests.start(fate, work);
+    };
+    requests.finish(gone).await;
     drop(outgoing);
     let _ = writer.await;
+}
+
+/// Answers one request: what becomes of it, who opened its connection when that was read,
+/// and whether the client left.
+async fn answer(
+    shared: Arc<Shared>,
+    peer: Option<u32>,
+    request: Request,
+    (fate, opened, left): (Fate, Option<Arrived>, watch::Receiver<bool>),
+    outgoing: mpsc::UnboundedSender<String>,
+) {
+    let work = dispatch(&shared, peer, &request.method, request.params);
+    let result = match fate {
+        Fate::ToItsEnd(_) => {
+            let who = Arrived::read(shared.callers, peer, opened);
+            who.doing(work).await
+        }
+        Fate::WithItsClient => work.await,
+    };
+    let stops = request.method == Shutdown::NAME && result.is_ok();
+    if let Fate::ToItsEnd(what) = fate
+        && *left.borrow()
+    {
+        crate::asked::note(&shared, what, &result);
+    }
+    if let Some(id) = request.id {
+        send(&outgoing, &response(Some(id), result));
+    }
+    // After the answer: the stop ends this connection.
+    if stops {
+        shared.request_shutdown();
+    }
 }
 
 pub(crate) fn response(id: Option<Id>, result: Result<Value, RpcError>) -> Response {

@@ -9,11 +9,12 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use tokio::io::AsyncWriteExt;
 use volee_core::harness::HarnessKind;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_harness::{Capabilities, Harness, HarnessError, Version};
 use volee_proto::client::Client;
-use volee_proto::methods::Empty;
+use volee_proto::methods::{Empty, Method};
 use volee_proto::ui::{Snapshot, UiSubscribe};
 
 /// How many times a test looks, with a pause in between, for what must
@@ -168,6 +169,22 @@ pub(crate) async fn client(socket: &Path) -> Client {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("no daemon on {}", socket.display());
+}
+
+/// Sends a request and leaves at once, as a window that is closed does.
+pub(crate) async fn ask_and_leave<M: Method>(socket: &Path, params: M::Params) {
+    let mut stream = tokio::net::UnixStream::connect(socket).await.unwrap();
+    let request = serde_json::json!({
+        "jsonrpc": "2.0", "id": 1, "method": M::NAME, "params": params,
+    });
+    let line = format!("{request}\n");
+    stream.write_all(line.as_bytes()).await.unwrap();
+}
+
+/// [`typed`], read as slowly as on a loaded machine: the client that left is gone by then.
+pub(crate) fn slowly_typed(pid: u32) -> Option<volee_mux::process::Line> {
+    std::thread::sleep(Duration::from_millis(300));
+    typed(pid)
 }
 
 /// What an interface opening now would show.

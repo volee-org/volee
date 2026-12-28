@@ -141,7 +141,11 @@ pub(crate) async fn caller_of(
         .unwrap_or_default();
     let read = shared.callers;
     let line = match peer {
-        Some(pid) => blocking(move || read(pid)).await.unwrap_or_default(),
+        // As it was when it asked: it may have left since.
+        Some(pid) => match crate::asked::who().await {
+            Some(line) => line,
+            None => blocking(move || read(pid)).await.unwrap_or_default(),
+        },
         None => None,
     };
     let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());

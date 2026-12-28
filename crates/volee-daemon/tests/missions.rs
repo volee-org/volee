@@ -1643,6 +1643,23 @@ async fn a_worker_linked_as_coordinator_is_told_how_its_commits_get_out() {
     assert!(!said.ok && !said.message.contains("volee link"), "{said:?}");
 }
 
+/// Whoever asks for something in a mission may leave at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_is_asked_in_a_mission_is_there_when_its_client_left() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    let socket = Paths::rooted(world.repo.parent().unwrap().join("volee")).socket;
+    let asked = ActParams {
+        mission: "cart".to_owned(),
+        what: ask("Fix the tax"),
+        by: None,
+        key: String::new(),
+    };
+    common::ask_and_leave::<MissionAct>(&socket, asked).await;
+    let there = |m: &MissionCard| m.actions.iter().any(|a| a.goal == "Fix the tax");
+    world.mission("cart", there).await;
+}
+
 /// Two links to one mission, left in the file: nobody can tell which came first, and the
 /// person ends it with the command they are told.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
