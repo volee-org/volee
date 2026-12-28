@@ -36,13 +36,28 @@ repository `web`, 1 commit, three files (`src/orders/RefundButton.tsx`,
 which is already waiting. **None of them changes the words on the button**: the opinion is about
 them. `npm test` needs no permission: the Journal says that it was allowed.
 
-**Already there, when the conversation opens:**
+How to read the scenes: `**bold**` and `` `code` `` are marks of the screen, not to be typed out.
+A line that starts with `·` is discreet. The time at the end of a turn is invented.
+
+**Already there, when the conversation opens.** A whole exchange, then what it does now:
 
 ```text
 > Add the refund button to the order page.
 
-  The button is on the order page, in one commit. It waits for the refund
-  route. I go on with the order page.
+· Read 4 files, edited 3 files, ran 2 shell commands
+  npm test
+  18 tests passed
+
+  **The button is on the order page, under the total.**
+  - It shows only once the order is paid
+  - `RefundButton.test.tsx` covers both cases
+  - One commit: `5e0d7b3 feat: add the refund button`
+
+  It waits for the refund route, which `refunds-api` is writing.
+
+· ✻ Worked for 2m 41s
+
+· ✶ Tidying `RefundButton.tsx`…
 ```
 
 **The one that plays by itself:**
@@ -50,24 +65,29 @@ them. `npm test` needs no permission: the Journal says that it was allowed.
 ```text
 > Once an order is refunded, say when, in place of the button.
 
-  I will show the date when there is one, before anything else in the button.
+  I will show the date first, before anything about the button.
 
-  Edit  src/orders/RefundButton.tsx  +3 −0
-      export function RefundButton({ order }: Props) {
-    +   if (order.refundedOn) {
-    +     return <p>Refunded on {order.refundedOn}</p>;
-    +   }
-        if (!order.paid) return null;
+· Read 1 file, edited 1 file, ran 1 shell command
+  src/orders/RefundButton.tsx  +3 −0
+    12     export function RefundButton({ order }: Props) {
+    13 +     if (order.refundedOn) {
+    14 +       return <p>Refunded on {order.refundedOn}</p>;
+    15 +     }
+    16       if (!order.paid) return null;
+  npm test
+  18 tests passed
 
-  Run   npm test
-        18 tests passed
+  **A refunded order now shows its date, and no button.**
+  - One file changed, `RefundButton.tsx`, not committed yet
+  - No test covers the date yet
+  - The words on the button still wait for your opinion
 
-  A refunded order now shows its date, and no button. The words on the
-  button still wait for your opinion.
+· ✻ Crunched for 19s
 ```
 
 From then on, its card says `+74 −5`, still 3 files and 1 commit: this change has no commit yet.
-Its diff, opened with `d`, has the three new lines.
+Its diff, opened with `d`, has the three new lines. Its turn is over: in volee its card would say
+`idle`.
 
 **Two more, that the person can choose:**
 
@@ -79,24 +99,37 @@ Its diff, opened with `d`, has the three new lines.
 ```text
 > What is left to do?
 
-  Two things. The button waits for the refund route, which refunds-api is
-  writing. And its words wait for your opinion.
+· Ran 1 shell command
+
+  **Two things, and I can finish neither alone.**
+  - The refund route: `refunds-api` is writing it
+  - The words on the button: they wait for your opinion
+
+· ✻ Brewed for 8s
 ```
 
 ```text
 > Stay out of the cart page.
 
-  Understood. Let me check what I have changed so far.
+· Ran 1 shell command
+  git diff --stat main
+  src/orders/OrderPage.tsx          +9  −5
+  src/orders/RefundButton.test.tsx  +24 −0
+  src/orders/RefundButton.tsx       +38 −0
 
-  Run   git diff --stat main
-        src/orders/OrderPage.tsx          +9  −5
-        src/orders/RefundButton.test.tsx  +24 −0
-        src/orders/RefundButton.tsx       +38 −0
+  **Understood: I stay in `src/orders`.**
+  - I have changed nothing outside it so far
 
-  Nothing outside src/orders, and I will keep it that way.
+· ✻ Worked for 6s
 ```
 
-After the scene that plays by itself, the last line of this list says `+41 −0`.
+After the scene that plays by itself, the last file of this list says `+41 −0`.
+
+**The line under the prompt**, discreet, the same all along:
+
+```text
+web  ·  refunds-web  ·  context 27%
+```
 
 **When the person writes something else.** Shown as a note of the page, never as words of the
 agent:
@@ -122,6 +155,7 @@ itself, and the last step says so.
 | 4 | Press `esc`, then `esc` again. | Appuyez sur `esc`, puis encore sur `esc`. |
 | Why | The first stops writing, the second goes back to the tree. In volee, `ctrl+q` does the first. | La première arrête d'écrire, la deuxième revient à l'arbre. Dans volee, c'est `ctrl+q` qui fait la première. |
 | End | refunds-web does what you asked, and the others did not stop. | refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés. |
+| End, after words of your own | In volee, refunds-web would now be at work on it. | Dans volee, refunds-web serait en train de s'en occuper. |
 
 Around it, two lines change:
 

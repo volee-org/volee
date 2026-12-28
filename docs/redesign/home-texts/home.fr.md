@@ -35,7 +35,7 @@ repart avec elle.
 ### 4. Vous donnez votre avis
 
 `refunds-web`, celui à qui vous avez parlé, voudrait savoir quels mots vous préférez sur son
-bouton. Il est en jaune : il ne s'est pas arrêté, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
+bouton. Il est en jaune : il n'est pas bloqué, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
 jamais une autorisation.
 
 ### 5. Vous lisez le changement

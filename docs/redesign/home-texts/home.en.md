@@ -36,7 +36,7 @@ with your answer.
 ### 4. You give your opinion
 
 `refunds-web`, the one you talked to, would like to know which words you prefer on its button.
-It is yellow: it has not stopped, so nothing is late. Choose, or write your own words. An
+It is yellow: it is not blocked, so nothing is late. Choose, or write your own words. An
 opinion is never a permission.
 
 ### 5. You read the change
