@@ -3627,6 +3627,93 @@ async fn an_action_whose_launch_died_is_launched_again_while_the_first_agent_wor
     comes_too_late(&world, late, &next.unwrap().id).await;
 }
 
+/// The agent of the launch `id` has the action 2 of "cart", which works. Nothing showed
+/// it for three minutes, and it is said lost. Written beside the daemon, which keeps when
+/// a launch was asked for. Each test has its own `id`, as for [`World::late`].
+async fn seated_and_lost(world: &World, id: &str) {
+    let given = world.launched("cart", None, world.process.id()).await;
+    assert!(world.act("cart", ask("More")).await.ok);
+    world.late(&given, id);
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let at = i64::try_from(since.unwrap().as_millis()).unwrap() - 3 * 60_000;
+    let seated = |record: &mut LaunchRecord| {
+        if record.id == id {
+            record.action = Some(2);
+        }
+        for action in record.actions.iter_mut().filter(|a| a.id == 2) {
+            action.agent = Some(id.to_owned());
+            action.named = None;
+            (action.started_by, action.started_at) = (Some(Asker::person()), Some(at));
+        }
+    };
+    world.rewrite(seated).await;
+    world.mission("cart", |m| of(m, 2).missed.is_some()).await;
+}
+
+/// Its action was given to the agent that is free, and it asks to start at last.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn one_that_comes_once_its_action_is_given_again_is_not_started() {
+    let world = start().await;
+    seated_and_lost(&world, "given-away").await;
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    let again = world.act("cart", begin(2)).await;
+    assert!(again.ok && again.launch.is_none(), "{again:?}");
+    let has = |m: &MissionCard| of(m, 2).agent.as_deref() == Some("cart");
+    world.mission("cart", has).await;
+    let why = world.starts("given-away").await.unwrap_err();
+    assert!(
+        why.contains("action 2 of the mission cart is cart's now"),
+        "{why}"
+    );
+    let params = CloseParams {
+        id: "given-away".to_owned(),
+    };
+    world.client.call::<RecordsClose>(params).await.unwrap();
+    // What it leaves takes nothing from the one that has the action.
+    let card = world.mission("cart", |_| true).await;
+    assert!(has(&card), "{card:?}");
+}
+
+/// It was given again to a new agent that has no place yet: the first that is back does
+/// it, and the other one is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn one_that_comes_back_first_keeps_its_action() {
+    let world = start().await;
+    seated_and_lost(&world, "back-first").await;
+    let next = world.act("cart", at_once(2)).await.launch.unwrap();
+    world.starts("back-first").await.unwrap();
+    comes_too_late(&world, *next, "back-first").await;
+}
+
+/// Both at the same moment, in whichever order: one alone has the action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_that_come_at_once_do_not_both_get_the_action() {
+    let world = start().await;
+    seated_and_lost(&world, "at-once").await;
+    let next = world.act("cart", at_once(2)).await.launch.unwrap();
+    let next = LaunchRecord {
+        id: "b".to_owned(),
+        name: "b".to_owned(),
+        session_id: Some("b".to_owned()),
+        ..next.record
+    };
+    let (first, second) = tokio::join!(world.starts("at-once"), world.seat(next));
+    let has = match (first, second) {
+        (Ok(()), Err(why)) => {
+            assert!(why.contains("the action 2 started already"), "{why}");
+            "at-once"
+        }
+        (Err(why), Ok(_)) => {
+            assert!(why.contains("is b's now"), "{why}");
+            world.starts("b").await.unwrap();
+            "b"
+        }
+        both => panic!("not one of them: {both:?}"),
+    };
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some(has), "{card:?}");
+}
+
 /// The client died before it launched the agent: the next one that asks launches
 /// it, once the first had its time, whoever it is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
