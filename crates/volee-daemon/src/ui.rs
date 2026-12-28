@@ -2410,9 +2410,8 @@ impl Sources {
             if let Some(waited) = in_front.get(&agent.session_id).filter(|w| !w.is_empty()) {
                 // Its hooks may have said since that it ended.
                 let digest = self.digest(&agent.session_id);
-                let ours = |one: &&Drone| {
-                    digest.lately.nobody_said(&one.id) && programs::shows(one, now)
-                };
+                let ours =
+                    |one: &&Drone| digest.lately.nobody_said(&one.id) && programs::shows(one, now);
                 agent.drones.extend(waited.iter().filter(ours).cloned());
                 agent.drones.sort_by_key(|drone| drone.started_at);
             }

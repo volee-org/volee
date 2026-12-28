@@ -413,13 +413,7 @@ impl Digest {
             }
             "UserPromptSubmit" => self.prompt(&payload, main, at),
             "PreToolUse" => self.tool(&payload, main, event.seq, at),
-            "PostToolUse" => {
-                if let Some(stopped) = stopped(&payload) {
-                    self.note(&stopped, at);
-                } else if main {
-                    self.background(&payload, at);
-                }
-            }
+            "PostToolUse" => self.answered(&payload, main, at),
             "SubagentStart" => self.subagent(&payload, at),
             "SubagentStop" => {
                 // A stop without a start is one of Claude Code's own agents.
@@ -739,6 +733,15 @@ impl Digest {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// A tool answered: it may have started what runs in the background, or stopped it.
+    fn answered(&mut self, payload: &Value, main: bool, at: i64) {
+        if let Some(stopped) = stopped(payload) {
+            self.note(&stopped, at);
+        } else if main {
+            self.background(payload, at);
         }
     }
 
