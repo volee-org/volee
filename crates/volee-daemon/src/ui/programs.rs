@@ -38,6 +38,41 @@ const NOISE: &[&str] = &[
     "lsof",
 ];
 
+/// How long after a command in front stopped its hook may still come, in milliseconds.
+const HOOK_LATE_MS: i64 = 3_000;
+
+/// Puts in `seen` what the agent waits for now, and what it waited for that stopped with
+/// `nobody` to say how: the person pressed `esc`. When it stopped is only known when
+/// the table was read a moment before, which `lately` says.
+pub(crate) fn wait(
+    seen: &mut Vec<Drone>,
+    mut waited: Vec<Drone>,
+    nobody: impl Fn(&str) -> bool,
+    lately: bool,
+    now_ms: i64,
+) {
+    for mut before in std::mem::take(seen) {
+        if let Some(front) = waited.iter_mut().find(|front| front.id == before.id) {
+            // Ages are whole seconds: it would begin at another moment each time.
+            front.started_at = before.started_at;
+        } else if nobody(&before.id) && (lately || before.ended_at.is_some()) {
+            before.ended_at.get_or_insert(now_ms);
+            before.how = Some(How::Unknown);
+            (before.command, before.shell) = (None, None);
+            waited.push(before);
+        }
+    }
+    *seen = waited;
+}
+
+/// Whether a command in front is shown: it runs, or it stopped long enough ago for its
+/// hook to have come.
+pub(crate) fn shows(front: &Drone, now_ms: i64) -> bool {
+    front
+        .ended_at
+        .is_none_or(|end| now_ms - end >= HOOK_LATE_MS)
+}
+
 /// One running program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Proc {

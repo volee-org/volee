@@ -1,6 +1,8 @@
 //! The way the daemon read a session before it kept a summary: every event
 //! of it, at each question. It is what the summary must equal.
 
+use std::collections::BTreeMap;
+
 use serde_json::json;
 use volee_proto::ui::Did;
 
@@ -44,6 +46,10 @@ pub(super) fn read(events: &[HookEvent]) -> Seen {
         "",
         WINDOW,
     );
+    let ended = named(&["PostToolUse"], "\"TaskStop\"", WINDOW);
+    let mut life = life;
+    life.extend(ended.iter().cloned());
+    life.sort_by_key(|event| event.seq);
     // A subagent's task is in the tool call that started it.
     let tasks = if life.iter().any(|event| event.event == "SubagentStart") {
         let mut tasks = named(&["PreToolUse"], "\"tool_name\":\"Agent\"", WINDOW);
@@ -77,10 +83,11 @@ pub(super) fn read(events: &[HookEvent]) -> Seen {
     starts.extend(named(&["PostToolUse"], "\"taskId\"", WINDOW));
     starts.sort_by_key(|event| event.seq);
     if !starts.is_empty() {
-        let notes = named(&["UserPromptSubmit"], "<task-notification>", WINDOW);
-        let stops = named(&["Stop"], "\"background_tasks\"", 1);
-        seen.drones
-            .extend(background(&starts, &notes, stops.last()));
+        let mut notes = named(&["UserPromptSubmit"], "<task-notification>", WINDOW);
+        notes.extend(ended);
+        notes.sort_by_key(|event| event.seq);
+        let stops = named(&["Stop"], "\"background_tasks\"", WINDOW);
+        seen.drones.extend(background(&starts, &notes, &stops));
     }
     seen.did = did(events);
     seen.drones.extend(in_front(events));
@@ -207,7 +214,8 @@ fn in_front(events: &[HookEvent]) -> Vec<Drone> {
                         (How::Failed, Some(7))
                     }
                 }
-                _ if of_main(end) && settles(end) => (How::Unknown, None),
+                // Nobody told its end: only the process table knows of it.
+                _ if of_main(end) && settles(end) => break,
                 _ => continue,
             };
             let lasted = said.get("duration_ms").and_then(Value::as_i64);
@@ -245,7 +253,16 @@ fn in_front(events: &[HookEvent]) -> Vec<Drone> {
 /// and where each stands. `notes` are the task notifications, `stop` the
 /// newest `Stop`, which lists what still ran when the turn ended; all oldest
 /// first.
-fn background(starts: &[HookEvent], notes: &[HookEvent], stop: Option<&HookEvent>) -> Vec<Drone> {
+/// What an event says of a task: a notification, or the agent that stops it.
+fn said_of(event: &HookEvent) -> Option<Notice> {
+    let payload = payload(event);
+    text(&payload, "prompt")
+        .and_then(notice)
+        .or_else(|| stopped(&payload))
+}
+
+fn background(starts: &[HookEvent], notes: &[HookEvent], stops: &[HookEvent]) -> Vec<Drone> {
+    let mut began: BTreeMap<String, i64> = BTreeMap::new();
     let mut drones: Vec<Drone> = Vec::new();
     for event in starts {
         let payload = payload(event);
@@ -270,6 +287,7 @@ fn background(starts: &[HookEvent], notes: &[HookEvent], stop: Option<&HookEvent
         let Some(id) = id else { continue };
         let what = text(input, "description").or_else(|| text(input, "command"));
         drones.retain(|drone| drone.id != id);
+        began.insert(id.to_owned(), event.seq);
         drones.push(Drone {
             id: id.to_owned(),
             kind: kind.to_owned(),
@@ -282,7 +300,7 @@ fn background(starts: &[HookEvent], notes: &[HookEvent], stop: Option<&HookEvent
         });
     }
     for event in notes {
-        let Some(note) = text(&payload(event), "prompt").and_then(notice) else {
+        let Some(note) = said_of(event) else {
             continue;
         };
         let Some(drone) = drones.iter_mut().find(|drone| drone.id == note.id) else {
@@ -310,26 +328,22 @@ fn background(starts: &[HookEvent], notes: &[HookEvent], stop: Option<&HookEvent
             }
         }
     }
-    // A turn that ended lists what still runs: a task it does not list and
-    // that began before is over, whatever the notification says.
-    if let Some(stop) = stop {
-        let listed: Vec<String> = payload(stop)
-            .get("background_tasks")
-            .and_then(Value::as_array)
-            .map(|tasks| {
-                tasks
-                    .iter()
-                    .filter_map(|task| text(task, "id").map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
-        for drone in &mut drones {
-            if drone.ended_at.is_none()
-                && drone.started_at < stop.received_at
-                && !listed.contains(&drone.id)
+    // A turn that ended lists what still runs: a task it does not list and that began
+    // before is over, since the first of the last turns that all leave it out.
+    for drone in drones.iter_mut().filter(|drone| drone.ended_at.is_none()) {
+        for stop in stops.iter().rev() {
+            let payload = payload(stop);
+            let listed = payload.get("background_tasks").and_then(Value::as_array);
+            let mut listed = listed.into_iter().flatten();
+            if drone.started_at >= stop.received_at
+                || listed.any(|task| text(task, "id") == Some(&drone.id))
             {
-                drone.ended_at = Some(stop.received_at);
-                drone.how = Some(How::Unknown);
+                break;
+            }
+            (drone.ended_at, drone.how) = (Some(stop.received_at), Some(How::Unknown));
+            // Those before the last one heard of when it began do not count.
+            if stop.seq < began[&drone.id] {
+                break;
             }
         }
     }
@@ -337,11 +351,15 @@ fn background(starts: &[HookEvent], notes: &[HookEvent], stop: Option<&HookEvent
 }
 
 fn code_of(note: &Notice) -> Option<i32> {
-    note.summary.as_deref().and_then(exit_code)
+    let code = note.summary.as_deref().and_then(exit_code);
+    code.filter(|code| *code >= 0 || note.status.as_deref() != Some("completed"))
 }
 
 fn told(note: &Notice) -> How {
     match note.status.as_deref() {
+        Some("completed") if note.summary.as_deref().and_then(exit_code) == Some(-1) => {
+            How::Unknown
+        }
         Some("completed") if matches!(code_of(note), None | Some(0)) => How::Done,
         Some("completed") => How::Failed,
         _ => How::Stopped,
@@ -405,9 +423,11 @@ fn reduce(life: &[HookEvent], tasks: &[HookEvent], tools: &[HookEvent]) -> Seen 
                     seen.model = Some(model.to_owned());
                 }
             }
-            "UserPromptSubmit" => {
-                seen.prompted_at = Some(event.received_at);
-                let note = text(&payload, "prompt").and_then(notice);
+            "UserPromptSubmit" | "PostToolUse" => {
+                if event.event == "UserPromptSubmit" {
+                    seen.prompted_at = Some(event.received_at);
+                }
+                let note = said_of(event);
                 let note = note.filter(|note| note.status.is_some());
                 if let Some(note) = note
                     && let Some(one) = seen.drones.iter_mut().find(|s| s.id == note.id)

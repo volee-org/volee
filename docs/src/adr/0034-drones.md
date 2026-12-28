@@ -92,7 +92,9 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
   before. One that ended within three seconds is only among the last tool calls.
 - **How it ended is only what something said** (since 0.31.0): `done`, `failed` with its
   code, `stopped`, or `unknown`: a task a `Stop` no longer lists, a program that went, a
-  session that was cut. A failure stays among what runs until the agent launches something
+  session that was cut, a command that ended after the left arrow (its code is lost: Claude
+  Code says `-1`), or one the person cut with `esc`, which no hook tells. For that one, the
+  process table says when, a few seconds late, and only while an interface is open. A failure stays among what runs until the agent launches something
   again or its turn ends.
 - **A clear name** (since 0.31.0, [ADR 0071](0071-the-tree-is-the-only-screen.md)): what the agent
   said the command is for, else its program and its own argument. A command can hold a

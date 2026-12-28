@@ -85,7 +85,7 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
                 <event>line {seq}</event></task-notification>")}),
             3 => json!({"prompt": format!("<task-notification><task-id>{id}</task-id>\
                 <status>completed</status><summary>x (exit code {})</summary>\
-                </task-notification>", dice.roll(2))}),
+                </task-notification>", dice.pick(&["0", "1", "-1"]))}),
             _ => json!({"prompt": format!("<task-notification><task-id>{id}</task-id>\
                 <status>killed</status></task-notification>")}),
         },
@@ -116,11 +116,13 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
         "PermissionRequest" if dice.roll(2) == 0 => {
             json!({"tool_name": "Bash", "tool_input": {"command": "cargo test"}})
         }
-        "PostToolUse" => match dice.roll(5) {
+        "PostToolUse" => match dice.roll(8) {
+            5 => json!({"tool_name": "TaskStop", "tool_input": {"task_id": id},
+                "tool_response": {"task_id": id}}),
             0 => json!({"tool_name": "Bash", "tool_input": {"command": format!("run {seq}")},
                 "tool_use_id": format!("toolu_{}", seq - 1),
                 "tool_response": {"backgroundTaskId": id}}),
-            2 | 3 => {
+            2 | 3 | 6 | 7 => {
                 let call = seq - 1 - i64::try_from(dice.roll(4)).unwrap();
                 json!({"tool_name": "Bash", "tool_use_id": format!("toolu_{call}"),
                     "tool_response": {"interrupted": dice.roll(4) == 0}})
@@ -219,7 +221,7 @@ fn a_summary_made_event_by_event_equals_a_full_reading_in_any_order() {
             .get(&format!("{:?}", Some(how)))
             .is_some_and(|n| *n >= 10)
     };
-    let ends = [How::Done, How::Failed, How::Stopped, How::Unknown];
+    let ends = [How::Done, How::Failed, How::Stopped];
     assert!(ends.into_iter().all(often), "{fronts:?}");
 }
 
@@ -560,8 +562,15 @@ fn how_a_command_in_front_ended_is_what_was_told_and_nothing_more() {
         (cut.how, cut.code, cut.stays),
         (Some(How::Stopped), None, false)
     );
-    let lost = after(event(9, "Stop", &json!({})));
-    assert_eq!((lost.how, lost.stays), (Some(How::Unknown), false));
+    // The person pressed `esc`, which no hook tells: the end of the next turn is not its end.
+    let lost = of(&[make.clone(), event(9, "Stop", &json!({}))]);
+    assert_eq!(lost.drones(), []);
+    assert!(lost.lately.nobody_said("t1"));
+    assert!(
+        !of(&[make.clone(), answered(9, "t1")])
+            .lately
+            .nobody_said("t1")
+    );
     // One that failed at once was never shown: it is only among the last calls.
     let digest = of(&[make.clone(), broke(2, "t1", 1)]);
     assert_eq!(digest.drones(), []);
@@ -671,6 +680,23 @@ fn an_end_nobody_told_is_unknown_never_done() {
         (missing.ended_at, missing.how),
         (Some(5000), Some(How::Unknown))
     );
+    // The turns that follow do not make it last longer, unless one lists it again.
+    let turn = |seq: i64, tasks: &Value| event(seq, "Stop", &json!({"background_tasks": tasks}));
+    let (none, there) = (json!([]), json!([{"id": "b1"}]));
+    let turns = |more: &[HookEvent]| {
+        let first = [web.clone(), turn(5, &none), turn(9, &none)];
+        only(&[&first, more].concat()).ended_at
+    };
+    assert_eq!(turns(&[]), Some(5000));
+    assert_eq!(turns(&[turn(11, &there)]), None);
+    assert_eq!(turns(&[turn(11, &there), turn(12, &none)]), Some(12_000));
+    // The agent stopped it: no notification comes.
+    let stop = json!({"tool_name": "TaskStop", "tool_response": {"task_id": "b1"}});
+    let stopped = only(&[web.clone(), event(3, "PostToolUse", &stop), turn(5, &none)]);
+    assert_eq!(
+        (stopped.ended_at, stopped.how),
+        (Some(3000), Some(How::Stopped))
+    );
     for (status, how) in [
         ("completed", How::Done),
         ("failed", How::Failed),
@@ -683,6 +709,11 @@ fn an_end_nobody_told_is_unknown_never_done() {
         );
         assert_eq!(after(end).how, Some(how), "{status}");
     }
+    // After the left arrow, nobody knows its code.
+    let moved = "<task-id>b1</task-id><status>completed</status>\
+        <summary>x (exit code -1)</summary>";
+    let moved = after(told(5, moved));
+    assert_eq!((moved.how, moved.code), (Some(How::Unknown), None));
     let start = event(1, "SubagentStart", &json!({"agent_id": "b1"}));
     let ended = |events: &[HookEvent]| {
         let all: Vec<HookEvent> = std::iter::once(&start).chain(events).cloned().collect();

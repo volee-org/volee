@@ -127,6 +127,9 @@ struct Task {
     name: Option<String>,
     command: Option<String>,
     started_at: i64,
+    /// The end of the first turn that did not list it, when none has listed it since.
+    #[serde(default)]
+    gone_at: Option<i64>,
 }
 
 /// What the notifications said of a background task so far.
@@ -410,7 +413,13 @@ impl Digest {
             }
             "UserPromptSubmit" => self.prompt(&payload, main, at),
             "PreToolUse" => self.tool(&payload, main, event.seq, at),
-            "PostToolUse" if main => self.background(&payload, at),
+            "PostToolUse" => {
+                if let Some(stopped) = stopped(&payload) {
+                    self.note(&stopped, at);
+                } else if main {
+                    self.background(&payload, at);
+                }
+            }
             "SubagentStart" => self.subagent(&payload, at),
             "SubagentStop" => {
                 // A stop without a start is one of Claude Code's own agents.
@@ -766,6 +775,7 @@ impl Digest {
             name: Some(words::name_of(input)),
             command: text(input, "command").map(str::to_owned),
             started_at: at,
+            gone_at: self.unlisted(id, at),
         });
     }
 
@@ -810,6 +820,12 @@ impl Digest {
                     .filter_map(|task| text(task, "id").map(str::to_owned))
                     .collect(),
             });
+            // The first turn that does not list a task is the nearest to its end.
+            for index in 0..self.tasks.len() {
+                let task = &self.tasks[index];
+                let gone = self.unlisted(&task.id, task.started_at);
+                self.tasks[index].gone_at = gone.map(|at| task.gone_at.unwrap_or(at));
+            }
         }
         if !main {
             return;
@@ -843,6 +859,12 @@ impl Digest {
     fn end_of(&self, task: &Task) -> Option<i64> {
         let note = self.notes.iter().find(|note| note.id == task.id);
         note.and_then(|note| note.ended_at)
+            .or_else(|| self.gone(task))
+    }
+
+    /// The same, when nothing told it. A summary an older volee kept has no moment.
+    fn gone(&self, task: &Task) -> Option<i64> {
+        task.gone_at
             .or_else(|| self.unlisted(&task.id, task.started_at))
     }
 
@@ -912,7 +934,7 @@ impl Digest {
             self.settle(&mut drone);
             // An end that nothing told is not called a good one.
             if drone.ended_at.is_none()
-                && let Some(at) = self.unlisted(&task.id, task.started_at)
+                && let Some(at) = self.gone(task)
             {
                 (drone.ended_at, drone.how) = (Some(at), Some(How::Unknown));
             }
@@ -949,6 +971,7 @@ fn worth_reading(event: &HookEvent) -> bool {
             "\"taskId\"",
             "\"agent_id\"",
             "\"AskUserQuestion\"",
+            "\"TaskStop\"",
         ]
         .iter()
         .any(|key| event.payload.contains(key))
@@ -971,6 +994,9 @@ impl Notice {
     fn how(&self) -> (How, Option<i32>) {
         let code = self.summary.as_deref().and_then(exit_code);
         let how = match self.status.as_deref() {
+            // The left arrow gives a command to another program, which is not told its
+            // code: `completed (exit code -1)` (measured with Claude Code 2.1.358).
+            Some("completed") if code.is_some_and(|code| code < 0) => return (How::Unknown, None),
             Some("completed") if code.is_none_or(|code| code == 0) => How::Done,
             Some("completed" | "failed") => How::Failed,
             Some("killed" | "stopped" | "cancelled") => How::Stopped,
@@ -994,6 +1020,18 @@ fn notice(prompt: &str) -> Option<Notice> {
         status: between(body, "status"),
         summary: between(body, "summary"),
         event: between(body, "event"),
+    })
+}
+
+/// What the agent stopped itself: for a command, no notification tells it (measured
+/// with Claude Code 2.1.358).
+fn stopped(payload: &Value) -> Option<Notice> {
+    text(payload, "tool_name").filter(|tool| *tool == "TaskStop")?;
+    let id = text(payload.get("tool_response")?, "task_id")?;
+    Some(Notice {
+        id: id.to_owned(),
+        status: Some("stopped".to_owned()),
+        ..Notice::default()
     })
 }
 
