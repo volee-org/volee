@@ -13,7 +13,11 @@ extend-exclude = [
     # French sentences, read by the daemon.
     "crates/volee-daemon/src/waits/words.rs",
     "crates/volee-daemon/src/waits/words/",
+    "docs/package-lock.json",
     # French pages of the site.
+    "docs/src/content/docs/fr/",
+    "docs/src/pages/fr/",
+    "docs/site/pages.mjs",
     "docs/redesign/texts/fr/",
     "docs/redesign/home-texts/*.fr.md",
     # English and French side by side.

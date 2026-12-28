@@ -21,3 +21,8 @@
 
 # Python: what running a journey leaves
 __pycache__/
+
+# The site
+/docs/node_modules/
+/docs/dist/
+/docs/.astro/
