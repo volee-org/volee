@@ -414,6 +414,7 @@ impl App {
                 None
             }
             Go::NotWaiting(_) => self.set_aside(item),
+            Go::GoOn => self.tell_to_go_on(&item.session),
             _ => self.answers(item),
         }
     }
@@ -613,7 +614,9 @@ impl App {
         let here = item.card.is_some() || item.kind == Kind::Opinion;
         if !here {
             return match item.kind {
-                Kind::InWords { .. } | Kind::AsksAbove | Kind::ToRead if self.asks.is_none() => {
+                Kind::InWords { .. } | Kind::AsksAbove | Kind::Interrupted | Kind::ToRead
+                    if self.asks.is_none() =>
+                {
                     self.open_write();
                     None
                 }

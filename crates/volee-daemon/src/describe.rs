@@ -1176,6 +1176,7 @@ mod tests {
             },
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
             finished_work: false,
         }
     }

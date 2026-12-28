@@ -247,6 +247,16 @@ pub(crate) fn asked_above() -> Snapshot {
     snapshot
 }
 
+/// The same agent, cut after the person told it something.
+pub(crate) fn interrupted() -> Snapshot {
+    let mut snapshot = in_words(false);
+    if let Some(agent) = snapshot.agents.get_mut(3) {
+        agent.waits_for_person = None;
+        agent.interrupted = Some(minutes(7));
+    }
+    snapshot
+}
+
 /// What the person settled that day.
 pub(crate) fn journal() -> Vec<JournalLine> {
     let line = |id, ago, kind: &str, message: &str| JournalLine {

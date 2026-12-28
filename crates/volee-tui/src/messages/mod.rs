@@ -429,6 +429,7 @@ impl App {
                 Go::Later => return "keep for later",
                 Go::Seen => return "put away",
                 Go::NotWaiting(_) => return "set aside",
+                Go::GoOn => return "tell it",
                 _ => {}
             },
             Chosen::All => return "send",
