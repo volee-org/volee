@@ -3684,6 +3684,32 @@ async fn an_action_is_not_given_again_while_its_agent_may_come() {
     );
 }
 
+/// A client that was stuck for minutes asks for the place of an action that another agent
+/// has, though that one missed it, and of one that was said to go to another. Whoever
+/// gives it again opens the place.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_place_is_refused_for_an_action_that_has_an_agent() {
+    let world = start().await;
+    seated_and_lost(&world, "has-it").await;
+    let asks = |id: &str| LaunchRecord {
+        mission: Some("cart".to_owned()),
+        action: Some(2),
+        ..world.worker(id)
+    };
+    let why = world.seat(asks("stuck")).await.unwrap_err();
+    assert!(why.contains("the action 2 is has-it's"), "{why}");
+    assert!(why.contains("volee mission start cart 2"), "{why}");
+    // It goes to the agent at work, once that one is free.
+    assert!(world.act("cart", begin(2)).await.ok);
+    let card = world.mission("cart", |m| of(m, 2).named.is_some()).await;
+    assert_eq!(of(&card, 2).agent, None, "{card:?}");
+    let why = world.seat(asks("stuck")).await.unwrap_err();
+    assert!(why.contains("the action 2 is cart's"), "{why}");
+    // A new one is asked for.
+    assert!(world.act("cart", at_once(2)).await.launch.is_some());
+    world.seat(asks("stuck")).await.unwrap();
+}
+
 /// Its action was given to the agent that is free, and it asks to start at last.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn one_that_comes_once_its_action_is_given_again_is_not_started() {
