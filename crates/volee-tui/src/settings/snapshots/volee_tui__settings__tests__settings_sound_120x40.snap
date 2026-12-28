@@ -40,5 +40,5 @@ expression: "screen(app, width, height)"
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  SETTINGS   esc close

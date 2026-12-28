@@ -25,4 +25,4 @@ expression: shown
 ┃  not ready: 1 in progress, 1 asked and not started                           ┃
 ┃  ↵ view the agent   w write to it   esc back                                 ┃
 ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- INSERT   ↵ send   esc back
+ VERSION   ↑ number   esc back

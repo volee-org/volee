@@ -24,5 +24,5 @@ expression: "text(&cells(&mut app, 80, 24))"
 ┃           ║  ↑↓ look   ↵ keep   esc back                         ║           ┃
 ┃           ║                                                      ║           ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃
-┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  THEME   ↵ keep   esc back

@@ -984,6 +984,23 @@ fn number_lines(
     }
 }
 
+/// The mode and the keys of the last line while `ask` is open: in the window of a
+/// version, nothing is typed on its release, nor on a number that is closed.
+pub(crate) fn ask_status(app: &App, ask: &Ask) -> (&'static str, &'static str) {
+    let typing = ("INSERT", "↵ send   esc back");
+    let Some(card) = app.card(&ask.mission) else {
+        return typing;
+    };
+    let keys = match ask.on {
+        _ if ask.typed != Typed::Number => return typing,
+        0 if closed_list(card).is_none() => return typing,
+        0 => "↓ release   esc back",
+        _ if app.why_not_from(card, ask).is_some() => "↑ number   esc back",
+        _ => "↵ release...   esc back",
+    };
+    ("VERSION", keys)
+}
+
 pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
     let width = text_width(area);
     let mut lines = Vec::new();

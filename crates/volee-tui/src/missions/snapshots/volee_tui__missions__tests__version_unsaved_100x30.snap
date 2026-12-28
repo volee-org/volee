@@ -31,4 +31,4 @@ expression: shown
 │ mission  volee-0.25.1    │┃  esc  Wait                    the next fix joins this version        ┃
 │ role     mission         │┃  ↵ view the agent   w write to it   esc back                         ┃
 ╰ M read  ↵ open  d diff ──╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- INSERT   ↵ send   esc back
+ VERSION   ↑ number   esc back

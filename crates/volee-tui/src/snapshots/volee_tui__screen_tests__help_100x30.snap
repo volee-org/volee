@@ -8,7 +8,7 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ LEADS ─────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║              ┃
 │   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║ts       38%  ┃
 │              ║    i            write to it here (? there: its own keys)           ║ng       38%  ┃
-│ ▾ MISSIONS ──║    o  b         open: all volee knows of the agent; b: the birds   ║ts       38%  ┃
+│ ▾ MISSIONS ──║    o  b         open: its request, work or card; b: the birds      ║ts       38%  ┃
 │   ◆ auth-refa║    M  J  W      Messages, Journal, Worktrees: open, close          ║ssion    38%  ┃
 │   ◆ checkout ║    n  N         who waits for you: the next, the one before        ║    ● 2 min   ┃
 │              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║    ● 4 min   ┃

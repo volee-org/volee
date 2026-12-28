@@ -30,5 +30,5 @@ expression: shown
 │ the password changes: a  │┃                                                                      ┃
 │ stolen cookie lives      │┃                                                                      ┃
 │ … M shows the whole of … │┃                                                                      ┃
-╰ M read  ↵ open  o detail ╯┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  o result ╯┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

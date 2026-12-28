@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/live/tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+ VOLEE   ◉ 2 wait for you  api-orders   web-checkout                                   ✓ 1 to read
+ ◇╔═ ╔═ diff · api-orders · against main ═════════════════════════════════════════════════════╗═╗
+╭─║li║ opening the diff…                                                                      ║›║━━┓
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+╰─║li║                                                                                        ║›║  ┃
+╭─║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ╚══╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝═╝  ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+  DIFF   q closes it · keys go to the diff

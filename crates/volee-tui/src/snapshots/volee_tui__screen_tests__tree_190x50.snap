@@ -30,7 +30,7 @@ expression: "screen(&mut app(), width, height)"
 │                                │┃                                                      ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │                     ┃
 │                                │┃                                                      ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │                     ┃
 │                                │┃                                                      ┃                       ┃  │                       │  │                       │                     ┃
-│                                │┃                                                      ┗━ + zoom · o answer ━━━┛  ╰───────────────────────╯  ╰───────────────────────╯                     ┃
+│                                │┃                                                      ┗━ + zoom · M answer ━━━┛  ╰───────────────────────╯  ╰───────────────────────╯                     ┃
 │                                │┃                                                        ╰─◇ cart tota… ● 2 min                                                                            ┃
 │                                │┃                                                        ╰─◎ watch the… ● 4 min                                                                            ┃
 │                                │┃                                                        ╰─▷ cargo tes… ● 5 min                                                                            ┃

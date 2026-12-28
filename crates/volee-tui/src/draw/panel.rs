@@ -426,13 +426,14 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     } else {
         ""
     };
+    let mut keys = vec![
+        ("x not waiting", Do::NotWaiting),
+        ("↵ open", Do::View),
+        ("d diff", Do::Diff),
+    ];
+    keys.extend(super::cards::opens(app, agent));
     let keys = app.key_line(
-        &[
-            ("x not waiting", Do::NotWaiting),
-            ("↵ open", Do::View),
-            ("d diff", Do::Diff),
-            ("o detail", Do::Open),
-        ],
+        &keys,
         "  ",
         area.width.saturating_sub(6 + size(verb.width())),
     );

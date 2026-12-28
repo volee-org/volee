@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║     06:58 ●  birds-nests          80x24: nothing to fix                                      3 messages ▸    ║   ┃
 │ ct║   ▌ 07:05 ●  shop-design          Menu: nothing to fix                                       3 messages ▸    ║   ┃
 │ wh╚═ ↑↓ choose   ↵ unfold   i write to review-daemon   / filter   tab for you ═══════════════════════════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
