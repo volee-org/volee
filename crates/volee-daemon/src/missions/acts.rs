@@ -268,6 +268,26 @@ fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a 
     ))
 }
 
+/// Why an agent does not say that `action` is done, when another one has it, and
+/// what to do for one that did the work.
+fn not_its_own(here: &Here, mission: &LaunchRecord, action: &Action) -> Option<String> {
+    if !matches!(here.caller, Caller::Agent(_)) || action.agent.is_none() {
+        return None;
+    }
+    let (id, name) = (action.id, name_of_agent(here, action));
+    let above = if !mission.no_session {
+        " and the coordinator of the mission"
+    } else if mission.parent.is_some() {
+        " and the lead above the mission"
+    } else {
+        ""
+    };
+    Some(format!(
+        "refused: action {id} is {name}'s: only {name}, the person or the lead above the mission \
+         says that it is done. If you did the work, tell {name}{above}"
+    ))
+}
+
 fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     let (mission, action, mine) = match &params.action {
         None => {
@@ -292,7 +312,8 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
                     mission,
                     true,
                     "says that the action of another is done",
-                )?;
+                )
+                .map_err(|why| not_its_own(here, mission, action).unwrap_or(why))?;
             }
             (mission, action, mine)
         }

@@ -722,6 +722,14 @@ async fn an_action_goes_to_the_agent_that_was_named() {
         let _by = common::run_by(pids[0]);
         assert!(world.done("Right", &["Fix the tax"], None).await.ok);
     }
+    {
+        // The action of the other one is not its own to end: it is told whose it is.
+        let _by = common::run_by(pids[0]);
+        let said = world.done("Right too", &[], Some(("cart", 2))).await;
+        let why = "action 2 is web's: only web, the person or the lead above the mission says that \
+                   it is done. If you did the work, tell web and the lead above the mission";
+        assert!(!said.ok && said.message.contains(why), "{said:?}");
+    }
     let _by = common::run_by(boss);
     let started = world.act("cart", begin(3)).await;
     assert!(started.message.contains("cart gets it when"), "{started:?}");
