@@ -9,9 +9,7 @@ connues de chaque version, est dans le [journal des versions](../../../../../../
 [La mise à jour](../reference/update.md) se fait toujours de la même façon. Sous une version, **À savoir** dit ce
 qu'elle a de particulier.
 
-<!-- The date of 0.30.0 goes in its title, here and on the English page, the day it is published. -->
-
-## 0.30.0
+## 0.30.0, 28 décembre 2026
 
 **Un seul écran.** L'arbre de vos agents est toujours là. Messages, le Journal et les Worktrees s'ouvrent
 par-dessus, et `esc` vous ramène là où vous étiez.
