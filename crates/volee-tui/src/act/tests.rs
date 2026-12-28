@@ -967,6 +967,49 @@ fn r_moves_the_risk_up_from_what_is_shown() {
     );
 }
 
+/// Each of its keys does one thing there, `R` too, whatever `R` is elsewhere.
+#[test]
+fn finished_work_keeps_its_keys_and_n_leaves_it_for_the_next_one() {
+    let opened = || {
+        let mut app = reading();
+        app.now += 2 * GUARD_MS;
+        app
+    };
+    let id = || "docs-api".to_owned();
+    let calls = |typed: &str| keys(&mut opened(), typed);
+    assert!(matches!(calls("d"), Some(Effect::Open(Open::Diff { .. }))));
+    assert_eq!(calls("r"), Some(Effect::Call(Call::Review(id()))));
+    assert_eq!(calls("m"), Some(Effect::Call(Call::MergeRead(id()))));
+    let risk = Call::Risk(id(), Some("medium".to_owned()));
+    assert_eq!(calls("R"), Some(Effect::Call(risk)));
+    let mut app = opened();
+    assert_eq!(keys(&mut app, "f"), None);
+    assert!(matches!(app.act.mode, Mode::Fix { .. }));
+    for typed in ["y", "a", "t"] {
+        let mut app = opened();
+        assert_eq!(keys(&mut app, typed), None, "{typed}");
+        assert!(matches!(app.act.mode, Mode::Work(_)), "{typed}");
+    }
+    let mut app = opened();
+    keys(&mut app, "n");
+    assert_eq!(app.act.mode, Mode::None);
+    assert!(app.drawn(crate::drawer::Drawer::Messages));
+}
+
+#[test]
+fn n_neither_merges_nor_leaves_the_merge() {
+    let mut app = reading();
+    app.reply(Reply::MergeWork(Box::new(work())));
+    screen(&mut app);
+    let asks = app.act.mode.clone();
+    assert!(matches!(asks, Mode::Merge { .. }));
+    app.now += 2 * GUARD_MS;
+    assert_eq!(keys(&mut app, "n"), None);
+    assert_eq!(app.act.mode, asks);
+    key(&mut app, KeyCode::Esc);
+    assert!(matches!(app.act.mode, Mode::Work(_)));
+}
+
 #[test]
 fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() {
     use volee_proto::act::{ProjectList, ProjectRow};
@@ -981,8 +1024,10 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
         "{window}"
     );
     insta::assert_snapshot!("ignore_100x30", window);
-    // Another key than y sends nothing.
+    // Another key than y sends nothing, and `n` is no answer.
     assert_eq!(keys(&mut app, "n"), None);
+    assert!(screen(&mut app).contains("ignore the project"));
+    assert_eq!(key(&mut app, KeyCode::Esc), None);
     assert!(!screen(&mut app).contains("ignore the project"));
     keys(&mut app, "Z");
     let sent = yes(&mut app);

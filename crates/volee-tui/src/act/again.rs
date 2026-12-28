@@ -88,7 +88,7 @@ impl App {
         if !ask.is_empty() {
             match code {
                 KeyCode::Char('y') if !offline => return self.resume(ask, true),
-                KeyCode::Esc | KeyCode::Char('n' | 'q') => {
+                KeyCode::Esc | KeyCode::Char('q') => {
                     self.act.mode = Mode::Again {
                         on,
                         ask: Vec::new(),
