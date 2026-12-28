@@ -859,8 +859,8 @@ fn what_an_agent_runs_comes_after_those_under_it() {
 /// `s` has a meaning of its own in each window: it never sorts what is behind.
 #[test]
 fn a_window_keeps_its_own_s_over_the_list() {
-    use crate::act::{GUARD_MS, Mode};
-    use crate::app::{Call, Effect};
+    use crate::act::{Call, GUARD_MS, Mode};
+    use crate::app::Effect;
     use volee_proto::prepare::{Phase, Preparation};
     let s = |app: &mut App| app.key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE));
 
