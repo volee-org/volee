@@ -884,14 +884,14 @@ async fn a_released_worker_is_started_again_only_in_a_place_nobody_has() {
     };
     assert_eq!(done(&store), Some(1));
     // The other is released too.
-    put(&store, "s-next", "next", Some(2));
+    common::rewrite(&store, "l-next", |r| r.done_at = Some(2)).await;
     let sent = running.send("k2", None).await;
     assert!(sent.refused.is_none(), "{sent:?}");
     running.letter(|l| l.via.is_some()).await;
     assert_eq!(running.resumed().len(), 1);
     assert_eq!(done(&store), None, "it has its place again");
     // Dead, but still shown running: it needs its place all the same.
-    put(&store, "s-api", "api", Some(3));
+    common::rewrite(&store, "l-api", |r| r.done_at = Some(3)).await;
     running.set(AgentState::Idle);
     running.shown(true).await;
     std::fs::write(running.root.join("listing"), r#"[{"sessionId": "s-api"}]"#).unwrap();
@@ -936,10 +936,6 @@ async fn a_message_and_a_launch_never_share_a_place() {
     .await;
     let path = Paths::rooted(running.root.join("volee")).database();
     let store = Store::open(&path).unwrap();
-    let put = |record: &LaunchRecord| {
-        let body = serde_json::to_string(record).unwrap();
-        store.put_launch(&record.id, &body, 1).unwrap();
-    };
     let worker = |name: &str, session: Option<&str>| LaunchRecord {
         id: format!("l-{name}"),
         kind: Place::Worker,
@@ -956,10 +952,7 @@ async fn a_message_and_a_launch_never_share_a_place() {
     let other = Client::connect(&socket).await.unwrap();
     let (mut back, mut given) = (0, 0);
     for round in 0..8 {
-        put(&LaunchRecord {
-            done_at: Some(1),
-            ..api.clone()
-        });
+        common::rewrite(&store, &api.id, |r| r.done_at = Some(1)).await;
         let (before, key) = (running.resumed().len(), format!("k{round}"));
         let next = worker(&format!("w{round}"), None);
         // Each is first in turn, by less and less.
@@ -992,10 +985,7 @@ async fn a_message_and_a_launch_never_share_a_place() {
         } else {
             given += 1;
         }
-        put(&LaunchRecord {
-            done_at: Some(1),
-            ..next
-        });
+        common::rewrite(&store, &next.id, |r| r.done_at = Some(1)).await;
     }
     assert!(back > 0 && given > 0, "{back} {given}");
 }

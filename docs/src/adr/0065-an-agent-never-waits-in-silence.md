@@ -154,7 +154,9 @@ even behind other windows.
       for a lead ([0031](0031-the-lead-answers-for-the-person.md)). One that said in the same turn
       what came of its action, and has no other to do, only offers more ("Do you want me to do X
       too?"): its line stays, until `x`, and never rings. Meanwhile the agent is not reminded of its
-      action: a reminder would start a turn, and end the question;
+      action: a reminder would start a turn, and end the question. Nor does it get its next action,
+      for the same reason, unless the person or an agent above asked for that action, or chose it,
+      after the question;
     - **the person's from the start**, whoever is above: a question that names them, or asks for
       "your approval" in a turn no agent started;
     - **and what follows a turn they cut**. The person spoke, typed or chose an answer, no turn

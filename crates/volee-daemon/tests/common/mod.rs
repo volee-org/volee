@@ -18,8 +18,32 @@ use volee_harness::{Capabilities, Harness, HarnessError, Version};
 use volee_mux::programs::Program;
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, Method};
-use volee_proto::records::{CameParams, LaunchCame};
+use volee_proto::records::{CameParams, LaunchCame, LaunchRecord};
 use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_store::Store;
+
+/// Changes the open launch `id` beside the daemon, which gives its colours to a new one
+/// by itself: what is written at that moment may be lost, and is written again. `change`
+/// does the same however often it is done.
+pub(crate) async fn rewrite(store: &Store, id: &str, change: impl Fn(&mut LaunchRecord)) {
+    for _ in 0..TRIES {
+        let all = store.open_launches().unwrap();
+        let mut all = all
+            .iter()
+            .map(|body| (body, serde_json::from_str::<LaunchRecord>(body).unwrap()));
+        let (known, mut record) = all.find(|(_, record)| record.id == id).unwrap();
+        // It gives them once.
+        let settled = record.plumage.is_some();
+        change(&mut record);
+        let body = serde_json::to_string(&record).unwrap();
+        let held = *known == body;
+        if held || store.swap_launch(id, known, &body).unwrap() && settled {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    panic!("{id} is changed all the time");
+}
 
 /// How many times a test looks, with a pause in between, for what must
 /// happen: at least a minute, because a loaded machine is slow and a test

@@ -222,6 +222,10 @@ unless `repos.<name>.versions = false`.
   One whose preparation failed or was stopped waits for the person, who gives it up before
   the mission is closed.
 
+  No letter says that something failed when somebody stopped the agent of an action, gave up
+  its launch or is closing the mission: they know it, and the list of actions still says that
+  nobody received it, or that nobody has it.
+
 ### Where it is kept
 
 The mission stays the launch record of kind mission, now with its actions in its

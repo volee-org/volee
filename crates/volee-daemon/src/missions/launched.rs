@@ -10,14 +10,14 @@ use volee_mux::programs::ReadMachine;
 use volee_proto::records::{CloseParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
-use volee_proto::work::{Origin, Step, frozen};
+use volee_proto::work::{Action, Origin, Step, frozen};
 
 use super::rights::open_one;
 use super::under_way::{Launches, STARTS_MS};
+use super::{GIVEN_UP, letter_key, put_back, record_of};
 use super::{
     add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
 };
-use super::{letter_key, put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -550,16 +550,18 @@ pub(crate) async fn not_started(
     let known = crate::ui::known_launch(shared, &params.id).await;
     let done = crate::ui::close_record(shared, peer, params).await?;
     if let Some(worker) = known {
-        given_up(shared, worker).await?;
+        given_up(shared, worker, false).await?;
     }
     Ok(done)
 }
 
 /// The launch of `worker`, which never came, was closed. A mission that was only
-/// that is taken back with it; else what it was started for waits again.
+/// that is taken back with it; else what it was started for waits again. `on_purpose`:
+/// nothing failed, somebody gave it up.
 pub(crate) async fn given_up(
     shared: &Arc<Shared>,
     worker: LaunchRecord,
+    on_purpose: bool,
 ) -> Result<(), DaemonError> {
     let (Place::Worker, Some(name)) = (worker.kind, worker.mission) else {
         return Ok(());
@@ -571,7 +573,7 @@ pub(crate) async fn given_up(
         let Some(mission) = record_of(&launches, &name) else {
             return Ok(());
         };
-        let its = |a: &volee_proto::work::Action| a.agent.as_ref() == Some(&worker.id);
+        let its = |a: &Action| a.agent.as_ref() == Some(&worker.id);
         if mission.actions.iter().any(its)
             && is_only(mission, &worker.id, &launches)
             && crate::trees::take_back(mission, machine)
@@ -581,6 +583,14 @@ pub(crate) async fn given_up(
         store
             .rewrite(&mission.id, |record| {
                 put_back(record, &worker.id, |a| worker.action == Some(a.id));
+                let its = |a: &&mut Action| {
+                    let nobody = a.agent.is_none() && a.missed.is_some();
+                    on_purpose && nobody && worker.action == Some(a.id)
+                };
+                for action in record.actions.iter_mut().filter(its) {
+                    action.missed = Some(GIVEN_UP.to_owned());
+                    action.lost_at = action.started_at;
+                }
             })
             .map(|_| ())
     })

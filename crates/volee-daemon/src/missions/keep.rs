@@ -450,7 +450,13 @@ impl Keeper {
                 continue;
             }
             let ways = self.ways(&snapshot, mission, &launches, now)?;
+            let of = mission.mission.as_deref();
+            let closing = of.is_some_and(|name| self.store.is_closing(name));
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
+                if closing && matches!(&need, Need::Nobody(_) | Need::Missed(_)) {
+                    // Its agents are stopped for the close: nothing failed.
+                    continue;
+                }
                 if matches!(&need, Need::Again(left) if left.unseen) {
                     // It may only not be listed yet, by a daemon that just started.
                     let key = (mission.id.clone(), id);
@@ -590,6 +596,10 @@ impl Keeper {
             _ => return Ok(false),
         };
         let of_a_launch = agent.is_none_or(|l| l.action == Some(id));
+        // Whoever stopped its agent knows it: nothing failed.
+        let on_purpose = agent
+            .and_then(|l| next::agent_of(snapshot, l))
+            .is_some_and(|a| a.ended.is_some());
         let text = if agent.is_none() || why == NEVER_CAME {
             // As it will be, for who could do it now.
             let mut mission = mission.clone();
@@ -601,7 +611,9 @@ impl Keeper {
         } else {
             next::missed(mission, action, name, why, &self.program)
         };
-        say(key, &text)?;
+        if !on_purpose {
+            say(key, &text)?;
+        }
         let written = change(&|action| {
             action.missed = Some(why.clone());
             if of_a_launch {
