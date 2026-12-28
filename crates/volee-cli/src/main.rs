@@ -440,12 +440,12 @@ enum SoundCommand {
     Ls,
     /// Play the sound of a kind once, whatever it is switched on or off.
     Test {
-        /// `question` (default), `permission` or `finished`.
+        /// `question` (default), `permission`, `opinion` or `finished`.
         kind: Option<String>,
     },
     /// Choose a setting (`config.lua` wins over it): `enabled on|off`,
     /// `volume 0..100`, `name <sound or file>`, and
-    /// `<question|permission|finished>.<enabled|name> <value>`.
+    /// `<question|permission|opinion|finished>.<enabled|name> <value>`.
     Set {
         /// The setting.
         key: String,

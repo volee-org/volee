@@ -232,6 +232,10 @@ pub(crate) struct Heard {
     /// The agents seen, and those among them git never answered for.
     seen: HashSet<String>,
     unread: HashSet<String>,
+    /// The opinions asked for that were open, by who asked and the subject.
+    asked: HashSet<(String, Option<String>)>,
+    /// Every one seen, by number.
+    opinions_seen: HashSet<i64>,
     last: Option<i64>,
 }
 
@@ -299,6 +303,22 @@ impl Heard {
         news
     }
 
+    /// Whether `snapshot` has an opinion asked for that is new (ADR 0072). One asked
+    /// again on the same subject, or that comes back with an answer that did not
+    /// arrive, called before; and it is no [`Call`], so that nothing reminds of it.
+    fn opinions(&mut self, snapshot: &Snapshot) -> bool {
+        let before = std::mem::take(&mut self.asked);
+        let mut news = false;
+        for one in &snapshot.opinions {
+            let who = one.session_id.as_ref().unwrap_or(&one.asked_by);
+            let subject = (who.clone(), one.about.clone());
+            let first = self.opinions_seen.insert(one.id);
+            news |= first && one.since >= self.started && !before.contains(&subject);
+            self.asked.insert(subject);
+        }
+        news
+    }
+
     /// The calls and the kinds that are new in `snapshot`, whose calls are
     /// `calls`. All of them and the finished agents are remembered.
     fn fresh(
@@ -313,6 +333,9 @@ impl Heard {
             .filter(|call| new.contains(&call.id))
             .map(|call| call.kind)
             .collect();
+        if self.opinions(snapshot) {
+            kinds.push(Kind::Opinion);
+        }
         if self.finishes(snapshot, git) {
             kinds.push(Kind::Finished);
         }
@@ -590,6 +613,85 @@ mod tests {
         heard.hear(&chime, &next, &read(), at(10));
         // Both are new; the permission is the more urgent, and one sound.
         assert_eq!(*played.lock().expect("lock"), [Kind::Permission]);
+    }
+
+    /// One of `api`, asked `seconds` after the start of the clock of these tests.
+    fn opinion(id: i64, about: Option<&str>, seconds: i64) -> Snapshot {
+        let card = serde_json::json!({
+            "id": id, "session_id": "api", "asked_by": "api", "text": "Good?",
+            "about": about, "since": at(seconds).at
+        });
+        Snapshot {
+            opinions: vec![serde_json::from_value(card).expect("an opinion")],
+            ..Snapshot::default()
+        }
+    }
+
+    #[test]
+    fn an_opinion_is_heard_once_and_only_when_turned_on() {
+        let heard_of = |sound: &Sound| {
+            let (chime, played) = recording(sound);
+            let mut heard = Heard::new(at(0).at);
+            let mut minutes = 1;
+            let mut next = |snapshot: &Snapshot| {
+                heard.hear(&chime, snapshot, &read(), at(minutes * 60));
+                minutes += 1;
+                std::mem::take(&mut *played.lock().expect("lock"))
+            };
+            [
+                // Asked before the daemon started.
+                next(&opinion(1, Some("old"), -5)),
+                next(&opinion(2, Some("page"), 5)),
+                next(&opinion(2, Some("page"), 5)),
+                // Asked again on the same subject.
+                next(&opinion(3, Some("page"), 8)),
+                // Its answer leaves, and does not arrive.
+                next(&Snapshot::default()),
+                next(&opinion(3, Some("page"), 8)),
+                // Another one, on another subject.
+                next(&opinion(4, None, 9)),
+            ]
+        };
+        let one = || vec![Kind::Opinion];
+        let sound = Sound {
+            opinion: SoundKind {
+                enabled: Some(true),
+                name: None,
+            },
+            ..Sound::default()
+        };
+        let expected = [vec![], one(), vec![], vec![], vec![], vec![], one()];
+        assert_eq!(heard_of(&sound), expected);
+        assert!(heard_of(&Sound::default()).iter().all(Vec::is_empty));
+    }
+
+    #[test]
+    fn nothing_reminds_of_an_opinion_nor_calls_at_the_end_of_the_quiet_hours() {
+        let on = |quiet_hours: Option<&str>| Sound {
+            opinion: SoundKind {
+                enabled: Some(true),
+                name: None,
+            },
+            remind_after: Some(1),
+            quiet_hours: quiet_hours.map(|hours| hours.parse().expect("hours")),
+            ..Sound::default()
+        };
+        let (chime, played) = recording(&on(None));
+        let mut heard = Heard::default();
+        let asked = opinion(1, None, 0);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(0)).next, None);
+        heard.hear(&chime, &asked, &read(), at(120));
+        assert_eq!(*played.lock().expect("lock"), [Kind::Opinion]);
+
+        let (chime, played) = recording(&on(Some("11:00-12:30")));
+        let mut heard = Heard::default();
+        heard.hear(&chime, &asked, &read(), at(0));
+        let after = Moment {
+            minute: 12 * 60 + 31,
+            ..at(31 * 60)
+        };
+        assert_eq!(heard.hear(&chime, &asked, &read(), after).quiet, Quiet::No);
+        assert!(played.lock().expect("lock").is_empty());
     }
 
     #[test]

@@ -77,7 +77,8 @@ blocked.
    carries the sentence. Only the person answers: a lead that answers questions in their place
    ([0031](0031-the-lead-answers-for-the-person.md)) does not have their taste.
 9. **It is called once at most, and by default not at all.** It is one more kind among the sounds, off
-   like finished work, with no reminder.
+   like finished work, with no reminder, nothing at the end of the quiet hours and no system
+   notification. Asked again on the same subject, it does not call again.
 10. **The launch briefs say when**: what you cannot go on without, ask with the question tool; what
     you show, hoping for a word while you go on, with `volee feedback`. An agent under another one
     still reports to it, and uses this only for what the person should see for themselves.

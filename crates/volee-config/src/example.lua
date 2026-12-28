@@ -70,6 +70,7 @@ return {
     --                        -- the default of each kind when left out
     -- question   = { enabled = true },
     -- permission = { enabled = false, name = "Ping" },
+    -- opinion    = { enabled = false, name = "Purr" },
     -- finished   = { enabled = false, name = "Hero" },
     -- player = "afplay",     -- instead of the system's; it gets the file and
     --                        -- the volume (0 to 100) as its last arguments.

@@ -14,7 +14,7 @@ use crate::catalog::default_name;
 pub const FILE: &str = Kept::Sound.file();
 
 /// What volee reads in it. The other keys are a later volee's: they stay.
-const KEYS: [&str; 12] = [
+const KEYS: [&str; 14] = [
     "enabled",
     "volume",
     "name",
@@ -23,6 +23,8 @@ const KEYS: [&str; 12] = [
     "question.name",
     "permission.enabled",
     "permission.name",
+    "opinion.enabled",
+    "opinion.name",
     "finished.enabled",
     "finished.name",
     "remind_after",
@@ -43,6 +45,8 @@ pub enum Kind {
     Question,
     /// A tool waits for a permission.
     Permission,
+    /// An agent would like an opinion, and goes on (ADR 0072).
+    Opinion,
     /// An agent finished its work.
     Finished,
 }
@@ -50,13 +54,19 @@ pub enum Kind {
 impl Kind {
     /// Every kind, the most urgent first: when several come at once, the
     /// first of them is the one heard.
-    pub const ALL: [Kind; 3] = [Kind::Question, Kind::Permission, Kind::Finished];
+    pub const ALL: [Kind; 4] = [
+        Kind::Question,
+        Kind::Permission,
+        Kind::Opinion,
+        Kind::Finished,
+    ];
 
     /// The word `config.lua` and the command line use.
     pub fn word(self) -> &'static str {
         match self {
             Self::Question => "question",
             Self::Permission => "permission",
+            Self::Opinion => "opinion",
             Self::Finished => "finished",
         }
     }
@@ -97,6 +107,7 @@ pub struct Settings {
     pub quiet_hours: Option<QuietHours>,
     question: Resolved,
     permission: Resolved,
+    opinion: Resolved,
     finished: Resolved,
     /// What could not be read, and what that cuts, a line each: the file, the
     /// key, the effect. Said on screen until it is fixed (ADR 0065).
@@ -147,6 +158,7 @@ impl Settings {
             quiet_hours: config.quiet_hours.or(chosen.quiet_hours),
             question: kind(Kind::Question, &config.question, &chosen.question),
             permission: kind(Kind::Permission, &config.permission, &chosen.permission),
+            opinion: kind(Kind::Opinion, &config.opinion, &chosen.opinion),
             finished: kind(Kind::Finished, &config.finished, &chosen.finished),
             unreadable: Vec::new(),
         }
@@ -188,6 +200,7 @@ impl Settings {
                 Some(Kind::Permission) => {
                     Some((&said.permission, &mut settings.permission, "permissions"))
                 }
+                Some(Kind::Opinion) => Some((&said.opinion, &mut settings.opinion, "opinions")),
                 Some(Kind::Finished) => {
                     Some((&said.finished, &mut settings.finished, "finished work"))
                 }
@@ -244,6 +257,7 @@ impl Settings {
         match kind {
             Kind::Question => &self.question,
             Kind::Permission => &self.permission,
+            Kind::Opinion => &self.opinion,
             Kind::Finished => &self.finished,
         }
     }
@@ -326,6 +340,7 @@ fn each_key(mut table: Map<String, Value>) -> Chosen {
         quiet_hours: take(table, "quiet_hours", "quiet_hours", list),
         question: kind(table, "question", list),
         permission: kind(table, "permission", list),
+        opinion: kind(table, "opinion", list),
         finished: kind(table, "finished", list),
         volume: take(table, "volume", "volume", list),
         name: take(table, "name", "name", list),
@@ -362,6 +377,7 @@ mod tests {
         let settings = Settings::default();
         assert!(settings.plays(Kind::Question));
         assert!(!settings.plays(Kind::Permission));
+        assert!(!settings.plays(Kind::Opinion));
         assert!(!settings.plays(Kind::Finished));
         assert_eq!(settings.volume, DEFAULT_VOLUME);
         assert_eq!(

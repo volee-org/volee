@@ -458,6 +458,9 @@ pub struct Sound {
     /// A permission request.
     #[serde(skip_serializing_if = "SoundKind::is_empty")]
     pub permission: SoundKind,
+    /// An opinion an agent would like, while it goes on.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub opinion: SoundKind,
     /// Work that finished.
     #[serde(skip_serializing_if = "SoundKind::is_empty")]
     pub finished: SoundKind,

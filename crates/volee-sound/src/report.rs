@@ -48,7 +48,8 @@ pub fn report(settings: &Settings, home: &Path) -> Vec<String> {
         } else {
             "ok      "
         };
-        lines.push(format!("  {word} sound for a {}: {state}", kind.word()));
+        let a = if kind == Kind::Opinion { "an" } else { "a" };
+        lines.push(format!("  {word} sound for {a} {}: {state}", kind.word()));
     }
     lines
 }

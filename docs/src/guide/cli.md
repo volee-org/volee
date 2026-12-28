@@ -445,7 +445,7 @@ What runs in a new worktree before its agent
 ```sh
 volee sound status               # what plays, with which player (also in `volee doctor`)
 volee sound ls                   # the system sounds you can name
-volee sound test [kind]          # play one once: question (default), permission, finished
+volee sound test [kind]          # play one once: question (default), permission, opinion, finished
 volee sound set volume 40        # kept in sound.json; config.lua wins
 volee sound set name Hero
 volee sound set permission.enabled on
