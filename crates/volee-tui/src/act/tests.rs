@@ -41,6 +41,13 @@ fn app() -> App {
     app_with(snapshot())
 }
 
+/// The request of the selected agent, opened and read.
+fn opened(mut app: App) -> App {
+    keys(&mut app, "o");
+    app.now += GUARD_MS;
+    app
+}
+
 fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
     let effect = app.key(KeyEvent::new(code, KeyModifiers::NONE));
     screen(app);
@@ -73,12 +80,24 @@ fn no_key_decides_in_the_first_half_second() {
     app.now = NOW;
     app.take(snapshot());
     screen(&mut app);
+    app.now += GUARD_MS;
+    let mut next = snapshot();
+    next.decisions[0].id = "d1-again".to_owned();
+    app.take(next);
+    screen(&mut app);
+    keys(&mut app, "o");
     app.now += GUARD_MS - 1;
     for typed in ["y", "a", "n", "t"] {
         assert_eq!(keys(&mut app, typed), None, "{typed}");
     }
     app.now += 1;
-    assert_eq!(keys(&mut app, "y"), allow());
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Decide(
+            "d1-again".to_owned(),
+            Decision::Allow { suggestion: None }
+        )))
+    );
 }
 
 #[test]
@@ -88,6 +107,7 @@ fn the_half_second_starts_again_for_another_request() {
     next.decisions[0].id = "d2".to_owned();
     app.take(next);
     screen(&mut app);
+    keys(&mut app, "o");
     assert_eq!(keys(&mut app, "y"), None);
     app.now += GUARD_MS;
     assert_eq!(
@@ -102,15 +122,15 @@ fn the_half_second_starts_again_for_another_request() {
 #[test]
 fn deny_and_leave_to_the_terminal() {
     assert_eq!(
-        keys(&mut app(), "n"),
+        keys(&mut opened(app()), "n"),
         decided(Decision::Deny { message: None })
     );
-    assert_eq!(keys(&mut app(), "t"), decided(Decision::Terminal));
+    assert_eq!(keys(&mut opened(app()), "t"), decided(Decision::Terminal));
 }
 
 #[test]
 fn a_reason_is_typed_then_sent_with_the_denial() {
-    let mut app = app();
+    let mut app = opened(app());
     assert_eq!(keys(&mut app, "rrun it with -x, yaq"), None);
     assert_eq!(
         key(&mut app, KeyCode::Enter),
@@ -121,7 +141,7 @@ fn a_reason_is_typed_then_sent_with_the_denial() {
 }
 
 #[test]
-fn a_command_that_is_not_whole_on_screen_opens_first() {
+fn a_command_that_is_not_whole_on_screen_is_not_allowed() {
     let mut long = snapshot();
     let command = (1..80)
         .map(|n| format!("echo line {n}"))
@@ -129,8 +149,8 @@ fn a_command_that_is_not_whole_on_screen_opens_first() {
         .join("\n");
     long.decisions[0].tool_input = json!({ "command": command });
     let mut app = app_with(long);
-    // The panel cuts it: the first `y` only opens the window.
-    assert_eq!(keys(&mut app, "y"), None);
+    keys(&mut app, "o");
+    app.now += GUARD_MS;
     assert_eq!(app.act.mode, Mode::Request("d1".to_owned()));
     // Its end is not in sight yet.
     assert_eq!(keys(&mut app, "y"), None);
@@ -151,23 +171,23 @@ fn no_letter_answers_a_permission_from_the_tree_or_from_the_list() {
         app.selected = Some(session);
         screen(&mut app);
         app.now += 2 * GUARD_MS;
-        for typed in ["y", "a", "t"] {
+        for typed in ["y", "a", "t", "r"] {
             assert_eq!(keys(&mut app, typed), None, "{typed}");
             assert_eq!(app.act.mode, Mode::None, "{typed}");
             let note = app.note.clone().unwrap_or_default();
             assert!(note.contains("M opens the request"), "{typed}: {note}");
+            app.now += 5_000;
         }
         assert_eq!(app.snapshot.decisions.len(), snapshot().decisions.len());
     }
 }
 
 #[test]
-fn a_line_wider_than_the_panel_is_not_read_yet() {
+fn a_line_wider_than_the_window_is_read_whole() {
     let mut wide = snapshot();
     let command = format!("echo {} && rm -r build", "x".repeat(150));
     wide.decisions[0].tool_input = json!({ "command": command });
-    let mut app = app_with(wide);
-    assert_eq!(keys(&mut app, "y"), None);
+    let mut app = opened(app_with(wide));
     assert!(screen(&mut app).contains("rm -r build"));
     assert_eq!(keys(&mut app, "y"), allow());
 }
@@ -184,7 +204,7 @@ fn hidden_characters_are_written_out() {
 
 #[test]
 fn a_paste_is_text_never_a_key() {
-    let mut app = app();
+    let mut app = opened(app());
     assert_eq!(app.paste("y"), None);
     keys(&mut app, "r");
     assert_eq!(app.paste("because\r\nof this"), None);

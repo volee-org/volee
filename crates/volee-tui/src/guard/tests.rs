@@ -565,7 +565,7 @@ fn a_sentence_after_a_key_that_opened_no_text_does_nothing() {
             // A pause gives the keys back.
             app.now += GUARD_MS;
             assert!(!app.guarded(), "{case}");
-            if matches!(case, "fix" | "reason" | "over") {
+            if case == "over" {
                 let allowed = press(&mut app, KeyCode::Char('y')).is_some();
                 let read_first = app.act.mode == Mode::Request("p1".to_owned());
                 assert!(allowed || read_first, "{case}");

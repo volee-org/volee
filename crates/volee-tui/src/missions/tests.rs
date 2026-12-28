@@ -792,7 +792,7 @@ fn the_band_counts_the_missions_listed() {
 #[test]
 fn who_does_it_never_changes_under_the_enter_of_an_ask() {
     let mut app = zoomed("checkout-slow");
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     app.now += 2_000;
     app.by_itself(|app| {
@@ -816,7 +816,7 @@ fn nothing_goes_while_a_request_is_on_its_way() {
     let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('s')) else {
         panic!("asked");
     };
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     assert_eq!(key(&mut app, KeyCode::Enter), None, "one at a time");
     assert!(matches!(&app.act.mode, Mode::Ask(ask) if ask.text == "Fix the names"));
@@ -855,7 +855,7 @@ fn an_action_never_reads_default() {
         let agent = agent.expect("there");
         (agent.model, agent.effort) = (None, None);
     });
-    press(&mut app, "n");
+    press(&mut app, "a");
     press(&mut app, "Fix the names");
     let shown = screen(&mut app, 100, 30);
     assert!(
