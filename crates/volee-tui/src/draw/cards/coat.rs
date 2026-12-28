@@ -14,6 +14,11 @@ use crate::theme::{self, Role};
 /// hard to tell at a glance (`volee_proto::plumage::gap`): red calls the person,
 /// so nothing may be taken for it, not even from the corner of an eye.
 const APART: f32 = 0.11;
+/// How far from the green and the yellow of the states a coat has to be to go on a
+/// frame. There, green says that there is work to read and yellow that an opinion
+/// is asked for. In the palettes volee has, no coat is
+/// between 0.097 and 0.110.
+const TOLD: f32 = 0.10;
 /// How far a faint coat goes toward the ground.
 const PALE: f32 = 0.5;
 
@@ -22,9 +27,16 @@ pub(crate) fn coat(agent: &UiAgent) -> Color {
     own(agent).unwrap_or_else(|| theme::DIM.into())
 }
 
-/// The color of its frame, when no state speaks there.
+/// The color of its frame, when no state speaks there: gray also when it would be
+/// the faint green or yellow of a state. Both are compared before they fade: a
+/// faint color is far from every full one, gray included.
 pub(crate) fn pale(agent: &UiAgent) -> Color {
-    own(agent).map_or_else(|| theme::FAINT.into(), faint)
+    let told = |coat: &Color| {
+        let mut states = [Role::Green, Role::Yellow].into_iter();
+        states.any(|state| gap(*coat, state.into()) < TOLD)
+    };
+    let coat = own(agent).filter(|coat| !told(coat));
+    coat.map_or_else(|| theme::FAINT.into(), faint)
 }
 
 fn faint(coat: Color) -> Color {
@@ -106,6 +118,35 @@ mod tests {
                 }
                 // Most agents still have a color of their own.
                 assert!(kept >= 6, "{}: only {kept} coats left", theme.id);
+            }
+        }
+        activate(Palette::default());
+    }
+
+    /// The frame of an agent that says nothing is not that of finished work, nor of
+    /// an opinion asked for. Its name keeps its color.
+    #[test]
+    fn no_faint_frame_is_the_green_or_the_yellow_of_a_state() {
+        for theme in all(&[]) {
+            for terminal in [Appearance::Dark, Appearance::Light] {
+                activate(theme.palette(terminal));
+                let mut kept = 0;
+                for hue in Hue::ALL {
+                    let agent = wears(hue);
+                    if pale(&agent) == theme::FAINT.into() {
+                        continue;
+                    }
+                    kept += 1;
+                    assert_eq!(pale(&agent), faint(coat(&agent)));
+                    for state in [Role::Green, Role::Yellow] {
+                        let far = gap(coat(&agent), state.into());
+                        assert!(far >= TOLD, "{}: {hue:?} is at {far}", theme.id);
+                    }
+                }
+                for hue in [Hue::Green, Hue::Yellow] {
+                    assert_eq!(pale(&wears(hue)), theme::FAINT.into(), "{}", theme.id);
+                }
+                assert!(kept >= 4, "{}: only {kept} frames left", theme.id);
             }
         }
         activate(Palette::default());
