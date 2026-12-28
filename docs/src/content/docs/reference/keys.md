@@ -3,14 +3,15 @@ title: Keys
 description: Every key of volee, screen by screen.
 ---
 
-You need five keys to start. The others are here when you look for them, and `?` shows those of the
+You need four keys to start. The others are here when you look for them, and `?` shows those of the
 screen you are on.
+
+**To merge:** select the agent, open its finished work with `o`, then press `m` and `y`.
 
 | Key | What it does |
 | --- | --- |
 | `↵` | Opens an agent, to read it. There, `i` writes to it |
 | `M` | Opens Messages, where you answer the agents that wait for you |
-| `m`, then `y` | Merges the work of the selected agent. `m` first shows what would be merged |
 | `L` | Puts a session you started yourself under a lead or in a mission |
 | `space` | Opens the menu: everything that creates, closes or ends |
 

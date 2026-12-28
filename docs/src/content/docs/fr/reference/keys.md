@@ -3,14 +3,15 @@ title: Les touches
 description: Toutes les touches de volee, écran par écran.
 ---
 
-Cinq touches suffisent pour commencer. Les autres sont ici quand vous les cherchez, et `?` montre celles de l'écran où
+Quatre touches suffisent pour commencer. Les autres sont ici quand vous les cherchez, et `?` montre celles de l'écran où
 vous êtes.
+
+**Pour fusionner :** sélectionnez l'agent, ouvrez son travail fini avec `o`, puis tapez `m` et `y`.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
 | `↵` | Ouvre un agent, pour le lire. Là, `i` lui écrit |
 | `M` | Ouvre Messages, où vous répondez aux agents qui vous attendent |
-| `m`, puis `y` | Fusionne le travail de l'agent sélectionné. `m` montre d'abord ce qui sera fusionné |
 | `L` | Met une session que vous avez lancée vous-même sous un lead ou dans une mission |
 | `espace` | Ouvre le menu : tout ce qui sert à créer, à clore ou à arrêter |
 
