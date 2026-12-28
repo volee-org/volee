@@ -9,7 +9,7 @@ use volee_proto::film::{Actor, Film, Moment, What};
 use volee_proto::ui::Place;
 
 use super::flock::{self, Perched, Slots};
-use crate::birds::{Flock, Member, Scene, State, reading};
+use crate::birds::{Dress, Fate, Flock, Little, Member, Scene, State, Story, reading};
 
 /// How long the film is, in ticks.
 pub(super) const LENGTH: i32 = 300;
@@ -82,7 +82,8 @@ struct Part {
     actor: Actor,
     state: Option<State>,
     commits: u32,
-    launched: Vec<(String, String)>,
+    /// The subagents that run, and since when.
+    launched: Vec<Little>,
 }
 
 /// A film being played.
@@ -99,6 +100,10 @@ pub(crate) struct Player {
     /// The moments with a bubble: there is time to read each one.
     loud: BTreeSet<usize>,
     slots: Slots,
+    /// What the agents wear, by session.
+    worn: BTreeMap<String, Dress>,
+    /// What the missions that were renamed are called now, by key.
+    called: BTreeMap<String, String>,
     pub(super) tick: i32,
     credits: i32,
     /// The first moment that is not played yet.
@@ -201,6 +206,8 @@ impl Player {
             parts: BTreeMap::new(),
             eggs,
             slots: Slots::default(),
+            worn: BTreeMap::new(),
+            called: BTreeMap::new(),
             tick: 0,
             credits: 0,
             next: 0,
@@ -210,6 +217,27 @@ impl Player {
         };
         player.rewind();
         Some(player)
+    }
+
+    /// The feathers of who is still there; the others have those of their place.
+    pub(super) fn wear(&mut self, worn: BTreeMap<String, Dress>) {
+        self.worn = worn;
+    }
+
+    /// The names of the missions now, as the other views write them; whether one changed.
+    pub(super) fn call(&mut self, shown: impl Fn(&str) -> String) -> bool {
+        let film = &self.reel.film;
+        let of = film.actors.iter().filter_map(|a| a.mission.as_ref());
+        let closed = film.moments.iter().filter_map(|m| match &m.what {
+            What::Closed { mission, .. } => Some(mission),
+            _ => None,
+        });
+        let keys: BTreeSet<&String> = of.chain(closed).collect();
+        let called = keys.into_iter().map(|key| (key.clone(), shown(key)));
+        let called: BTreeMap<_, _> = called.filter(|(key, name)| key != name).collect();
+        let changed = self.called != called;
+        self.called = called;
+        changed
     }
 
     /// Back to the start.
@@ -232,22 +260,39 @@ impl Player {
             Some(Perched {
                 member: Member {
                     id: id.clone(),
-                    name: part.actor.name.clone(),
+                    name: self.name(id).to_owned(),
                     state: part.state?,
+                    words: None,
                     commits: part.commits,
+                    dress: self.worn.get(id).copied(),
                 },
                 place: part.actor.place,
                 parent: part.actor.parent.clone(),
                 mission: part.actor.mission.clone(),
                 whole: false,
-                launched: part
-                    .launched
-                    .iter()
-                    .map(|(drone, kind)| flock::chick(id, drone, kind, true))
-                    .collect(),
+                launched: part.launched.clone(),
             })
         });
-        flock::seated(there.collect(), &mut self.slots)
+        let there = there.collect();
+        flock::seated(there, &mut self.slots, |mission| {
+            mission_name(&self.called, mission).to_owned()
+        })
+    }
+
+    /// The missions the film closed, and those it is still to close.
+    pub(super) fn story(&self) -> Story {
+        let mut story = Story::default();
+        for (n, moment) in self.reel.film.moments.iter().enumerate() {
+            if let What::Closed { mission, .. } = &moment.what {
+                let part = if n < self.next {
+                    &mut story.closed
+                } else {
+                    &mut story.later
+                };
+                part.push(mission.clone());
+            }
+        }
+        story
     }
 
     /// One tick: what happened meanwhile, then the birds move.
@@ -262,6 +307,7 @@ impl Player {
             }
         }
         scene.dawn(self.dawn());
+        scene.at(self.at());
         scene.tick();
     }
 
@@ -283,7 +329,9 @@ impl Player {
     /// One moment, in the parts and, when it is shown, in the scene.
     fn play(&mut self, n: usize, scene: Option<&mut Scene>) {
         let Moment {
-            session_id, what, ..
+            at,
+            session_id,
+            what,
         } = self.reel.film.moments[n].clone();
         let egg = self.eggs.contains(&n);
         // Where the person stopped, everything is said.
@@ -315,8 +363,13 @@ impl Player {
         };
         match what {
             What::Commit { .. } => part.commits += 1,
-            What::Launched { id, kind } => part.launched.push((id, kind)),
-            What::Landed { id } => part.launched.retain(|(l, _)| *l != id),
+            What::Launched { id, kind } => part.launched.push(Little {
+                id,
+                name: kind,
+                fate: Fate::Running,
+                since: Some(at),
+            }),
+            What::Landed { id } => part.launched.retain(|l| l.id != id),
             What::Message { id, to, words } => {
                 // Too many at once and they would still fly long after.
                 if let Some(scene) = scene
@@ -370,11 +423,11 @@ impl Player {
     }
 
     /// Goes to the next moment or back to the one before, and holds there.
-    /// `scene` makes the picture of a flock.
+    /// `scene` makes the picture of a flock at that moment.
     pub(super) fn seek(
         &mut self,
         forward: bool,
-        scene: impl FnOnce(Flock) -> Option<Scene>,
+        scene: impl FnOnce(Flock, &Story) -> Option<Scene>,
     ) -> Option<Scene> {
         self.playing = false;
         let to = self.stop(forward)?;
@@ -383,20 +436,22 @@ impl Player {
         for n in 0..to {
             self.play(n, None);
         }
-        let mut scene = scene(self.flock())?;
+        self.next = to;
+        let story = self.story();
+        let mut scene = scene(self.flock(), &story)?;
         scene.dawn(self.dawn());
+        scene.at(self.at());
         self.told = None;
         self.play(to, Some(&mut scene));
         self.told = Some((to, self.tick));
         self.next = to + 1;
         self.settle(&mut scene);
-        // Long enough to see what it is.
-        let ticks = match self.reel.film.moments[to].what {
-            What::Message { .. } => 16,
-            What::Closed { .. } | What::Merged { .. } => 40,
-            _ => 4,
-        };
-        for _ in 0..ticks {
+        // The letter is on its way; anything else is already done: the tree is the one of then.
+        let letter = matches!(self.reel.film.moments[to].what, What::Message { .. });
+        if !letter {
+            scene.finish();
+        }
+        for _ in 0..if letter { 16 } else { 4 } {
             scene.tick();
         }
         Some(scene)
@@ -408,7 +463,13 @@ impl Player {
     }
 
     fn name(&self, session: &str) -> &str {
-        self.parts.get(session).map_or("", |p| &p.actor.name)
+        let Some(Part { actor, .. }) = self.parts.get(session) else {
+            return "";
+        };
+        // The line of a coordinator has the new name of its mission, in every view.
+        let mission = actor.mission.as_ref();
+        let led = mission.filter(|_| actor.place == Place::Mission);
+        led.and_then(|m| self.called.get(m)).unwrap_or(&actor.name)
     }
 
     /// That moment, in words.
@@ -424,8 +485,13 @@ impl Player {
             What::Waiting { words } => format!("{name} waited for you: {words}"),
             What::Failed => format!("{name} failed"),
             What::Merged { .. } => format!("{name}: its work was merged"),
-            What::Closed { mission, words } if words.is_empty() => format!("{mission} was closed"),
-            What::Closed { mission, words } => format!("{mission} was closed: {words}"),
+            What::Closed { mission, words } => {
+                let closed = format!("{} was closed", mission_name(&self.called, mission));
+                match words.as_str() {
+                    "" => closed,
+                    words => format!("{closed}: {words}"),
+                }
+            }
             What::Working => format!("{name} went back to work"),
             What::Resting if !self.eggs.contains(&n) => format!("{name} rests"),
             What::Left => format!("{name} left"),
@@ -493,6 +559,11 @@ impl Player {
     pub(super) fn is_over(&self) -> bool {
         self.tick >= LENGTH && !self.playing
     }
+}
+
+/// What people call the mission `key` now.
+fn mission_name<'a>(called: &'a BTreeMap<String, String>, key: &'a str) -> &'a str {
+    called.get(key).map_or(key, String::as_str)
 }
 
 /// What a bird shows from this moment on: `Some(None)` when it leaves.
@@ -669,7 +740,8 @@ mod tests {
             }
         }
         assert!(clock.is_sorted());
-        assert!((300..=360).contains(&clock.len()));
+        // Then the last birds land: here a mission closed at the very end, once its eggs opened.
+        assert!((300..=400).contains(&clock.len()), "{}", clock.len());
         assert_eq!(player.at(), START + 9 * HOUR);
         assert_eq!(
             told,
@@ -731,6 +803,12 @@ mod tests {
         }
         busy.shifts = vec![0; busy.film.moments.len() + 1];
         for reel in [busy, reel(), crate::demo::night(START)] {
+            // The last words of a mission go when its birds take off, once they are read.
+            let farewell = |m: &Moment| match &m.what {
+                What::Closed { words, .. } => Some(words.clone()),
+                _ => None,
+            };
+            let farewells: Vec<String> = reel.film.moments.iter().filter_map(farewell).collect();
             let mut player = Player::new(reel, &BTreeSet::new()).expect("a film");
             let mut scene = scene(player.flock()).expect("a scene");
             let mut said: Vec<(String, i32)> = Vec::new();
@@ -745,7 +823,12 @@ mod tests {
             }
             assert_ne!(said, []);
             for (text, ticks) in said {
-                assert!(ticks >= 60, "{ticks} ticks for {text}");
+                let least = if farewells.contains(&text) {
+                    (reading(&text) - 40).max(20)
+                } else {
+                    60
+                };
+                assert!(ticks >= least, "{ticks} ticks for {text}");
                 assert!(!text.starts_with("api hears"), "{text}");
             }
         }
@@ -792,6 +875,7 @@ mod tests {
     #[test]
     fn it_goes_from_moment_to_moment_both_ways_and_holds() {
         let mut player = player();
+        let scene = |flock, _: &Story| scene(flock);
         assert!(player.seek(true, scene).is_some());
         assert_eq!(player.caption().as_deref(), Some("api committed: feat: a"));
         player.seek(true, scene);
@@ -807,6 +891,101 @@ mod tests {
         assert_eq!(player.caption().as_deref(), Some("m was closed: Shipped."));
         assert_eq!(ids(&mut player).len(), 1);
         assert!(player.seek(true, scene).is_none(), "nothing after");
+    }
+
+    /// Who seeks wants to see that moment: the tree is already the one of then, both ways.
+    #[test]
+    fn a_jump_leads_to_the_tree_of_then_without_playing_it() {
+        let mut player = player();
+        let mut now = scene(player.flock()).expect("a scene");
+        for forward in [true, false] {
+            loop {
+                let from = now.clone();
+                let Some(there) = player.seek(forward, |flock, story| from.jump(flock, story))
+                else {
+                    break;
+                };
+                assert!(!there.is_playing(), "{:?}", player.caption());
+                now = there;
+            }
+            let cut = now.shape().lines().any(|l| l.starts_with("cut "));
+            assert_eq!(cut, forward, "the mission leaves its cut when it closes");
+        }
+    }
+
+    /// A mission renamed while the film plays has its new name at once, whoever says it.
+    #[test]
+    fn a_mission_has_its_new_name_in_the_film() {
+        let mut player = Player::new(reel(), &BTreeSet::new()).expect("a film");
+        let before = player.flock();
+        assert!(
+            !player.call(str::to_owned),
+            "it has the one it was opened with"
+        );
+        assert!(player.call(|key| key.replace('m', "harbor")));
+        assert!(!player.call(|key| key.replace('m', "harbor")));
+        let after = player.flock();
+        let of = |flock: &Flock| -> Vec<(String, String)> {
+            let all = flock.missions.iter();
+            all.map(|m| (m.id.clone(), m.name.clone())).collect()
+        };
+        assert!(of(&before).contains(&("m".to_owned(), "m".to_owned())));
+        assert!(of(&after).contains(&("m".to_owned(), "harbor".to_owned())));
+        let last = player.reel.film.moments.len() - 1;
+        player.told = Some((last, 0));
+        let said = player.caption();
+        assert_eq!(said.as_deref(), Some("harbor was closed: Shipped."));
+        assert_eq!(player.name("chief"), "harbor");
+        assert_eq!(player.name("api"), "api");
+        // A second coordinator has that name too, on its bird as in words.
+        let mut reel = reel();
+        reel.film.actors.push(actor(
+            "chief-2",
+            Place::Mission,
+            Some("m"),
+            Some(What::Resting),
+        ));
+        let mut player = Player::new(reel, &BTreeSet::new()).expect("a film");
+        player.call(|key| key.replace('m', "harbor"));
+        let flock = player.flock();
+        let mut birds = flock.missions.iter().flat_map(|m| {
+            let workers = m.workers.iter().map(|w| &w.member);
+            m.coordinator.iter().chain(workers)
+        });
+        let second = birds.find(|b| b.id == "chief-2").expect("a bird");
+        assert_eq!(
+            (&*second.name, player.name("chief-2")),
+            ("harbor", "harbor")
+        );
+    }
+
+    /// One goes back to before a mission began: it is not there, and it left no cut.
+    #[test]
+    fn a_mission_that_has_yet_to_begin_left_no_cut() {
+        let mut reel = reel();
+        reel.film.actors[0].at_first = None;
+        // It is not closed in this film.
+        reel.film.moments.pop();
+        reel.film.moments.insert(0, moment(5, "chief", What::Here));
+        let asks = What::Waiting {
+            words: words("Now?"),
+        };
+        reel.film.moments.insert(0, moment(2, "own", asks));
+        reel.shifts = vec![0; reel.film.moments.len() + 1];
+        let mut player = Player::new(reel, &BTreeSet::new()).expect("a film");
+        let mut now = scene(player.flock()).expect("a scene");
+        let mut fewest = usize::MAX;
+        for forward in [true, false] {
+            loop {
+                let from = now.clone();
+                let there = player.seek(forward, |flock, story| from.jump(flock, story));
+                let Some(there) = there else { break };
+                now = there;
+                fewest = fewest.min(ids(&mut player).len());
+                assert!(!now.shape().contains("\ncut "), "{:?}", player.caption());
+            }
+        }
+        assert_eq!(fewest, 1, "it went back to before the mission");
     }
 
     #[test]

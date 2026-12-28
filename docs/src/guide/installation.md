@@ -76,7 +76,7 @@ Give that installation its own `hooks.port` in `config.lua`.
 | What | Default | Override |
 | --- | --- | --- |
 | Configuration: `config.lua`, `rules.lua`, `repos.json`, `tui.json`, `sound.json` | `~/.config/volee` | `VOLEE_CONFIG_DIR`, `XDG_CONFIG_HOME` |
-| State: database, hook token, logs, `view.json` (the level of the Tree, what is folded) | `~/.local/state/volee/daemon` | `VOLEE_STATE_DIR`, `XDG_STATE_HOME` |
+| State: database, hook token, logs, `view.json` (the level of the Tree, what is folded), `tree` (the shape of the [oak](birds.md#a-tree-that-stays-the-same) of the birds) | `~/.local/state/volee/daemon` | `VOLEE_STATE_DIR`, `XDG_STATE_HOME` |
 | Daemon socket | `<state>/volee.sock` | `VOLEE_SOCKET` |
 
 With its own directories, and its own `hooks.port` in `config.lua`, a second
@@ -138,7 +138,7 @@ agents keep running.
 A newer volee may upgrade the database the first time it opens it (0.22.0, 0.23.0,
 0.24.0 and 0.26.0 do), and an older one then refuses to start: `the database schema is version
 15, newer than the version 13 this volee supports`. 0.24.1 to 0.25.0 do not: 0.24.0 opens
-their database, and 0.26.0 opens that of 0.27.0 and 0.28.0. Avoid going back to a version before 0.25.0 while missions are open: they may lose their actions,
+their database, and 0.26.0 opens that of 0.27.0, 0.28.0 and 0.29.0. Avoid going back to a version before 0.25.0 while missions are open: they may lose their actions,
 and an agent it launches in one has none there. To be able to go back, copy the state **before** you install, with
 the daemon stopped and the windows of volee closed:
 

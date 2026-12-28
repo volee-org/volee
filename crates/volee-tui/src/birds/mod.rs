@@ -1,9 +1,10 @@
 //! The birds screen: every agent is a small, slightly robotic bird in a tree at night.
 //!
-//! - `flock`: who is there, as the screen is told; `layout`: where everybody sits.
-//! - `scene`: what happens, tick by tick, without a pixel.
+//! - `flock`: who is there, as the screen is told; `oak`: the tree, and where it seats everybody.
+//! - `scene`: what happens, tick by tick, without a pixel; `show`: what is still to be seen of it.
 //! - `talk`: whose words are on screen, and for how long.
-//! - `paint`, `look`, one module per plumage, `nest` and `sky`: the drawings.
+//! - `paint`, `look`, one module per plumage and `brood`, the nests: the drawings.
+//! - `names` and `frames`: the words, and where they go; `backdrop`: the tree, kept painted.
 //! - `painter` and `canvas`: from the scene to characters.
 //! - [`demo`]: invented agents, for the trials and the guide.
 #![allow(
@@ -19,33 +20,35 @@
     clippy::float_cmp
 )]
 
+mod backdrop;
+mod brood;
 mod canvas;
 mod chick;
 pub mod demo;
 mod flock;
-mod hatch;
-mod layout;
+mod frames;
 mod look;
 mod mini;
-mod nest;
+mod names;
 mod nightingale;
+mod oak;
 mod paint;
 mod painter;
 mod pompon;
 mod portrait;
 mod scene;
-mod sky;
+mod show;
 mod swallow;
 mod talk;
 
 pub(crate) use canvas::Canvas;
 pub use canvas::Cell;
-pub use flock::{Flock, Member, Mission, State, Worker};
+pub use flock::{Dress, Fate, Flock, Little, Member, Mission, State, Worker};
 pub use look::Plumage;
 pub(crate) use look::{Rank, Size};
 pub use paint::{Fineness, Ink};
 pub(crate) use paint::{hue, mix as blend, ramp};
 pub use painter::{Line, Painter};
-pub(crate) use portrait::{Dress, portrait};
-pub use scene::{Scene, TICKS, Way};
+pub(crate) use portrait::portrait;
+pub use scene::{Scene, Story, TICKS, Way};
 pub(crate) use talk::{KEPT, reading};
