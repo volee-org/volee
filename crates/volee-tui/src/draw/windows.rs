@@ -469,6 +469,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
+            "  ← →          fold, unfold: in the tree and in the list",
+            text,
+        ),
+        (
             "  + - 0  . /   tree: closer, whole, auto; show ended; filter",
             text,
         ),

@@ -785,7 +785,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         };
     };
     // What was answered in the last seconds leaves before the interface does.
-    while let Some(Effect::Call(call)) = app.answer_left() {
+    for call in app.last_answers() {
         let socket = &options.socket;
         let left = match call {
             Call::Decide(id, decision) => {
@@ -795,7 +795,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             Call::Opinion(answer) => {
                 blocking::call::<AnswerFeedback>(socket, answer, LAST_ANSWER).map(drop)
             }
-            _ => Ok(()),
+            other => {
+                tracing::warn!("nothing sends this answer when volee closes: {other:?}");
+                Ok(())
+            }
         };
         if let Err(error) = left {
             tracing::warn!("an answer did not leave: {error}");

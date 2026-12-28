@@ -1474,3 +1474,54 @@ fn an_agent_that_may_go_on_elsewhere_says_which_commands_settle_it() {
     }
     assert_eq!(whole, 6);
 }
+
+#[test]
+fn what_an_opinion_shows_is_checked_before_it_opens() {
+    let opens = |look: &str| {
+        let mut app = inbox(night());
+        let card = FeedbackCard {
+            look: Some(look.to_owned()),
+            ..opinion(7, Some("web-checkout"))
+        };
+        app.by_itself(|app| app.opinions = vec![card]);
+        select(&mut app, &opinion_numbered(7));
+        let effect = key(&mut app, KeyCode::Char('e'));
+        let said = app.overlay.is_some() || app.note.is_some();
+        (effect, said)
+    };
+    let shown = |what: &str| Some(Effect::Look(what.to_owned()));
+    assert_eq!(
+        opens("HTTPS://example.com/covers").0,
+        shown("https://example.com/covers")
+    );
+    assert_eq!(
+        opens("/work/shop/cover.png").0,
+        shown("/work/shop/cover.png")
+    );
+    for refused in [
+        "https://example.com@elsewhere.test/",
+        "file:///work/shop/cover.png",
+        "--args.png",
+        "cover.png",
+    ] {
+        assert_eq!(opens(refused), (None, true), "{refused}");
+    }
+}
+
+#[test]
+fn quitting_the_demo_sends_nothing_to_the_daemon() {
+    let mut app = crate::demo::app("volee", NOW);
+    app.by_itself(|app| app.opinions = vec![opinion(1, None)]);
+    key(&mut app, KeyCode::Char('M'));
+    select(&mut app, &opinion_numbered(1));
+    assert_eq!(answer(&mut app, '1'), None);
+    assert!(app.can_undo());
+    assert_eq!(app.last_answers(), []);
+    assert!(!app.can_undo());
+    // The real one sends it.
+    let mut app = inbox(night());
+    app.by_itself(|app| app.opinions = vec![opinion(7, None)]);
+    select(&mut app, &opinion_numbered(7));
+    answer(&mut app, '1');
+    assert!(matches!(app.last_answers()[..], [Call::Opinion(_)]));
+}

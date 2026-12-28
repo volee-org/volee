@@ -16,6 +16,7 @@ use crate::act::{Call, Mode, asked};
 use crate::app::{App, Connection, Effect};
 use crate::can::{Do, UNREACHABLE};
 use crate::live::ViewMode;
+use crate::select::text::checked;
 
 /// How long a request is on screen before a key chooses or sends anything: the
 /// one that follows an answer comes under the same fingers.
@@ -474,11 +475,26 @@ impl App {
     /// `e`: what the agent shows with its request.
     fn look_at(&mut self, item: &Item) -> Option<Effect> {
         let look = self.opinion_on(&item.line)?.look.clone()?;
-        let web = look.starts_with("http://") || look.starts_with("https://");
+        // It comes from an agent: checked again here, where it opens (ADR 0048).
+        if look.contains("://") {
+            return match checked(&look) {
+                Ok(address) => Some(Effect::Look(address)),
+                Err(why) => {
+                    self.say(format!("Not opened: {why}."));
+                    None
+                }
+            };
+        }
         let path = std::path::Path::new(&look);
+        if !path.is_absolute() {
+            self.say(
+                "Not opened: this is neither a web address nor the whole path of a file.".into(),
+            );
+            return None;
+        }
         let kind = path.extension().and_then(|kind| kind.to_str());
         let kind = kind.map(str::to_ascii_lowercase);
-        if web || kind.is_some_and(|kind| SHOWN.contains(&kind.as_str())) {
+        if kind.is_some_and(|kind| SHOWN.contains(&kind.as_str())) {
             return Some(Effect::Look(look));
         }
         if let Err(why) = self.an_editor() {

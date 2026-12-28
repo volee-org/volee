@@ -205,6 +205,10 @@ impl App {
                     );
                     None
                 }
+                Effect::Look(_) => {
+                    self.says("open", &["Here volee opens the page or the file it shows."]);
+                    None
+                }
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)

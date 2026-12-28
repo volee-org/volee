@@ -230,12 +230,23 @@ impl App {
         mut send: impl FnMut(&Call),
         run: impl FnOnce() -> T,
     ) -> T {
-        while let Some(left) = self.answer_left() {
-            if let Some(Effect::Call(call)) = self.played(Some(left)) {
-                send(&call);
-            }
+        for call in self.last_answers() {
+            send(&call);
         }
         run()
+    }
+
+    /// Every answer that waits, to send now: the interface leaves, or gives the
+    /// terminal away. The demo answers its own: nothing invented reaches the
+    /// daemon, where an opinion of the same number may be a real one.
+    pub(crate) fn last_answers(&mut self) -> Vec<Call> {
+        let mut calls = Vec::new();
+        while let Some(left) = self.answer_left() {
+            if let Some(Effect::Call(call)) = self.played(Some(left)) {
+                calls.push(call);
+            }
+        }
+        calls
     }
 
     /// What the daemon said of the answer to `id`: a refused one is asked again,
