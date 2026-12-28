@@ -234,6 +234,11 @@ impl App {
         match c {
             'n' => Some(self.next_waiting(true)),
             'N' => Some(self.next_waiting(false)),
+            // The last answer, while it did not leave: from any screen.
+            'u' if self.can_undo() => {
+                self.undo();
+                Some(None)
+            }
             _ => None,
         }
     }

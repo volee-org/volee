@@ -600,6 +600,7 @@ impl App {
                     self.open_asks();
                 }
             }
+            KeyCode::Char('u') if plain && self.can_undo() => self.undo(),
             KeyCode::Char('d') if plain => return self.diff_of_the_view(),
             KeyCode::Char(']') if plain => return self.view_beside(1),
             KeyCode::Char('[') if plain => return self.view_beside(-1),
