@@ -166,6 +166,47 @@ fn no_state_and_no_count_is_ever_cut() {
     }
 }
 
+/// Its question is for the agent above it first: the row says for whom, and nothing
+/// in it is red, which is for who waits for the person.
+#[test]
+fn a_question_for_the_agent_above_says_who_has_it() {
+    let mut machine = snapshot();
+    let long = "the-checkout-of-the-shop-and-its-payments";
+    for agent in &mut machine.agents {
+        match agent.session_id.as_str() {
+            "web-checkout" => {
+                agent.state = Some(AgentState::Idle);
+                agent.asks_above = Some(volee_proto::ui::AsksAbove {
+                    since: minutes(20),
+                    why: "Keep the old totals?".to_owned(),
+                    offer: false,
+                });
+            }
+            "checkout" => agent.name = Some(long.to_owned()),
+            _ => {}
+        }
+    }
+    let mut app = on("lead-shop", machine);
+    let who = app.above_it(app.agent("web-checkout").unwrap());
+    let said = format!("◉ asked {}", middle(&who, ASKED));
+    for width in 40..=300 {
+        let buffer = drawn(&mut app, width, 40);
+        let y = row_of(&app, "web-checkout");
+        let text = line(&buffer, y);
+        let whole = text.contains(&format!("{said} "));
+        assert!(whole || text.contains("◉ asked "), "{width}: {text}");
+        assert!(whole || width < 100, "{width}: {text}");
+        assert_eq!(
+            text.contains("Keep the old totals?"),
+            title(&buffer, "WHAT IT DOES").is_some(),
+            "{width}: {text}"
+        );
+        let state = title(&buffer, "STATE").unwrap();
+        let hue = buffer[(state, y)].style().fg;
+        assert_eq!(hue, fg(theme::YELLOW).fg, "{width}");
+    }
+}
+
 #[test]
 fn a_long_name_loses_its_middle_and_no_character_is_cut() {
     assert_eq!(middle("api-orders", 10), "api-orders");

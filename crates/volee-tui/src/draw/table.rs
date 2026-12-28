@@ -51,6 +51,9 @@ const CURVE: u16 = 21;
 const NAME: usize = 6;
 /// The same where even that is too much.
 const LEAST: usize = 4;
+/// The most letters of the name of who has the question of an agent, in its state:
+/// a long one would take the room of the other columns.
+const ASKED: usize = 16;
 /// Under these columns the state is said in fewer words and the gaps are smaller.
 const NARROW: u16 = 60;
 
@@ -156,10 +159,17 @@ fn does(app: &App, item: &Item, agent: &UiAgent, width: usize) -> (String, Style
 fn state(app: &App, agent: &UiAgent, brief: bool) -> String {
     let status = app.status(agent);
     let sign = glyph(app, status);
-    let words = app.words(agent, status);
     let over = app.to_close(agent);
+    // With who has the question, as on its card.
+    let words = if status == Status::AsksAbove && !over {
+        format!("asked {}", middle(&app.above_it(agent), ASKED))
+    } else {
+        app.words(agent, status)
+    };
     let short = match status {
         _ if over => None,
+        // The sign is that of one that waits for the person: only the word tells.
+        Status::AsksAbove => Some("asked".to_owned()),
         _ if agent.preparation.is_some() => app.preparing_least(agent),
         Status::Waiting | Status::InWords { declared: true } => Some("waits".to_owned()),
         // Still said to be a guess.

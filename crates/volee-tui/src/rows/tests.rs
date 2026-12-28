@@ -712,6 +712,37 @@ fn an_opinion_is_between_what_is_blocked_and_what_is_to_read() {
     assert_eq!(read(&app)[1], "  auth-refactor");
 }
 
+/// A question that the agent above has first is not one for the person: it comes after
+/// what is blocked and an opinion, before what is to read.
+#[test]
+fn a_question_for_the_agent_above_does_not_wait_for_the_person() {
+    let mut machine = snapshot();
+    for agent in &mut machine.agents {
+        if agent.session_id == "web-checkout" {
+            agent.state = Some(AgentState::Idle);
+            agent.asks_above = Some(volee_proto::ui::AsksAbove::default());
+        }
+    }
+    let mut app = on("nobody", machine);
+    let agent = app.agent("web-checkout").unwrap();
+    assert_eq!(app.status(agent), crate::app::Status::AsksAbove);
+    assert_eq!(app.wanted(agent), 2);
+    assert_eq!(
+        read(&app)[2..5],
+        ["    api-orders", "    web-checkout", "    docs-api"]
+    );
+    app.opinions = vec![opinion("docs-api")];
+    assert_eq!(
+        read(&app)[2..5],
+        ["    api-orders", "    docs-api", "    web-checkout"]
+    );
+    // Its fold counts the permission of the other one only.
+    app.kept.folded.insert("checkout".to_owned());
+    let rows = all(&app);
+    let mission = rows.iter().find(|row| row.id == "checkout").unwrap();
+    assert_eq!((mission.hidden, mission.waiting, mission.opinions), (3, 1, 1));
+}
+
 /// The list and the panel on the left say the same of who wants the person first.
 #[test]
 fn brothers_are_in_the_order_the_person_is_wanted() {
