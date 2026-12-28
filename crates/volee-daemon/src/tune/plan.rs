@@ -63,11 +63,15 @@ pub(crate) fn current(record: &LaunchRecord, turn: &RunsWith, given: Option<&Giv
 /// for its permission mode. A hook shows a mode and gives none, since any program
 /// of the agent can send one. So it is the one volee wrote down when the person
 /// chose it; none, when the hooks say another: the conversation keeps the one the
-/// person set in it, and volee, not knowing, does not set it back.
+/// person set in it, and volee, not knowing, does not set it back. The one it is left
+/// in is only written down, to be shown until its next turn says it.
 pub(crate) fn granted(record: &LaunchRecord, runs: &Given, given: Option<&Given>) -> Given {
     let (mode, left_in) = match moved(record, runs, given) {
         Some(moved) => (None, Some(moved.now)),
-        None => (chosen(record, given).cloned(), None),
+        None => match chosen(record, given) {
+            Some(mode) => (Some(mode.clone()), None),
+            None => (None, runs.permission_mode.clone()),
+        },
     };
     Given {
         permission_mode: mode,
@@ -492,6 +496,37 @@ mod tests {
         write_down(&mut record, &gets);
         let runs = current(&record, &RunsWith::default(), Some(&gets));
         assert_eq!(moved(&record, &runs, Some(&gets)), None);
+    }
+
+    /// Nobody chose one at its launch: what its hooks said is not lost with the
+    /// session it left, and is never given.
+    #[test]
+    fn a_mode_nobody_chose_is_known_after_a_change_and_not_given() {
+        let (_, record) = worker();
+        assert_eq!(record.permission_mode, None);
+        for mode in ["auto", "bypassPermissions"] {
+            let said = RunsWith {
+                mode: Some(Said {
+                    value: mode.to_owned(),
+                    at: 10,
+                }),
+                ..RunsWith::default()
+            };
+            let gets = granted(&record, &current(&record, &said, None), None);
+            assert_eq!((&gets.permission_mode, &gets.left_in), (&None, &some(mode)));
+            // The copy said nothing yet, and a second change is asked.
+            let given = Given { at: 20, ..gets };
+            let runs = current(&record, &RunsWith::default(), Some(&given));
+            assert_eq!(runs.permission_mode, some(mode));
+            assert_eq!(moved(&record, &runs, Some(&given)), None);
+            assert_eq!(granted(&record, &runs, Some(&given)).permission_mode, None);
+        }
+        let silent = current(&record, &RunsWith::default(), None);
+        assert_eq!(
+            granted(&record, &silent, None).left_in,
+            None,
+            "nothing said it"
+        );
     }
 
     #[test]
