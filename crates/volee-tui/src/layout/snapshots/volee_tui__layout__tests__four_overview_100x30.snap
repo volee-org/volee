@@ -31,4 +31,4 @@ expression: "screen(&mut app, size)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  o detail ────────╯┗━ + cards · o detail · ↵ open · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

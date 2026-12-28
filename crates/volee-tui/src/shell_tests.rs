@@ -290,6 +290,44 @@ fn the_bottom_line_always_names_the_windows_the_menu_the_keys_and_q() {
 }
 
 #[test]
+fn the_settings_are_named_at_the_bottom_and_in_the_menu() {
+    let settings = Press::Key(KeyCode::Char(','));
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = three_wait();
+            let mut machine = app.snapshot.clone();
+            machine.settings = crate::settings::invented();
+            app.take(machine);
+            app.put_shape(shape);
+            let shown = screen(&mut app, width, height);
+            let last = shown.lines().last().unwrap();
+            let at = |word: &str| last.find(word);
+            // The first thing that goes in a narrow terminal: the menu has it.
+            assert_eq!(at(", settings").is_some(), width >= 100, "{width}: {last}");
+            if width >= 100 {
+                assert!(at("↵ open") < at("M Messages"), "{last}");
+                assert!(at("W Worktrees") < at(", settings"), "{last}");
+                assert!(at(", settings") < at("menu"), "{last}");
+                app.do_press(settings.clone());
+                assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+                app.overlay = None;
+            }
+            // In the menu at every size, with its key alone too.
+            letter(&mut app, ' ');
+            let menu = screen(&mut app, width, height);
+            let line = menu.lines().find(|line| line.contains(" settings "));
+            let line = line.unwrap_or_else(|| panic!("{width}x{height}\n{menu}"));
+            assert!(line.contains(", settings"), "{line}");
+            for end in ["␣ leader", "agents…", "quit", "esc close"] {
+                assert!(menu.contains(end), "{width}x{height} {end}\n{menu}");
+            }
+            letter(&mut app, ',');
+            assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+        }
+    }
+}
+
+#[test]
 fn as_many_are_at_work_on_the_top_line_as_on_the_filter() {
     let mut app = three_wait();
     app.take(snapshot());

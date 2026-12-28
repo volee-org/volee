@@ -1582,6 +1582,7 @@ impl App {
             Act::Work(c) => return self.work_key(c),
             Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
+            Act::Settings => self.open_settings(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Birds => self.choose_wait(),

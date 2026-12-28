@@ -13,13 +13,13 @@ expression: "screen(&mut app, width, height)"
 │   ◆ checkout           ◉ │┃      │  ├─ ◇ Explore: cart totals                          ● 2 min   ┃
 │                          │┃      │  ├─ ◎ monitor: watch the build                      ● 4 min   ┃
 │ ▾ ON THEIR OWN ───────── │┃      │  ├─ ▷ bash: cargo test --workspace                  ● 5 min   ┃
-│   ● nightly-deps       ● │┃      │  ├─ ▫ gate.sh                                       ● 30 min  ┃
-│   ○ try-ratatui        ○ │┃      ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│                          │┃      ║                                                              ║┃
+│   ● nightly-deps       ● │┃      ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│   ○ try-ratatui        ○ │┃      ║                                                              ║┃
 │                          │┃      ║  a agents…        lead, mission, link, end                   ║┃
-╰─ ? keys ─────────────────╯┃      ║  g git…           changes, review, fix, merge                ║┃
-╭─ api-orders ─────────────╮┃      ║  o open           everything volee knows of it               ║┃
-│ ◉ permission · 12 min    │┃      ║  u interface…     theme, sound, setup, demo                  ║┃
+│                          │┃      ║  g git…           changes, review, fix, merge                ║┃
+╰─ ? keys ─────────────────╯┃      ║  o open           everything volee knows of it               ║┃
+╭─ api-orders ─────────────╮┃      ║  u interface…     theme, sound, setup, demo                  ║┃
+│ ◉ permission · 12 min    │┃      ║  , settings       who decides, sound, theme (also ,)         ║┃
 │ Bash  pytest             │┃      ║  k keys           every key of this screen (also ?)          ║┃
 │ tests/orders -q          │┃      ║  M Messages       who waits for you, and answering           ║┃
 │ Run the order tests      │┃      ║  J Journal        what happened, the newest first            ║┃

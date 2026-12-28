@@ -31,4 +31,4 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰──────────────────────────╯┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   v list  / filter  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   v list  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

@@ -31,7 +31,8 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
 - **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
-  Messages has for you, then the menu, the help and `q`.
+  Messages has for you, then the settings (`,`) when there is room, the menu, the help
+  and `q`.
 
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
@@ -102,6 +103,7 @@ Everywhere:
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
+| `,` | [The settings](#settings) |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
 | `?` | Help |
@@ -335,7 +337,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
-| `,` | [The settings](#settings) |
+| `space ,` | [The settings](#settings) (also `,`) |
 | `space M`, `space J`, `space W` | Messages, Journal, Worktrees |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
@@ -1266,7 +1268,8 @@ to what you would have typed. The whole list of what the yes covers is in
 
 ## Settings
 
-`,` opens the settings of volee from any screen, when no text is being typed. One
+`,` opens the settings of volee from any screen, when no text is being typed, and so do
+`space ,` and a click on `, settings` in the bottom line. One
 line each: its value, and where it comes from (`default`, `chosen here` or
 `config.lua`). What the line does is on its right, or under the list on a narrow
 screen.
