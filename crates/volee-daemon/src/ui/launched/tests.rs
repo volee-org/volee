@@ -84,13 +84,10 @@ fn after_a_clear_or_the_left_arrow_what_runs_is_still_its_own() {
         (Some(How::Failed), Some(3))
     );
     assert!(drones[0].stays);
-    // Or it is only missing from what still runs.
+    // The new session does not speak of it: it still runs.
     let stop = event(9, "Stop", &json!({"background_tasks": []}));
     let drones = after(Some(7), &before, &of(&[started, stop]));
-    assert_eq!(
-        (drones[0].ended_at, drones[0].how),
-        (Some(9000), Some(How::Unknown))
-    );
+    assert_eq!((drones[0].ended_at, drones[0].how), (None, None));
 }
 
 #[test]

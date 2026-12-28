@@ -20,8 +20,8 @@ pub(super) fn cut(drones: &mut [Drone]) {
 
 /// Gives each agent what the sessions it had before still run (ADR 0063): commands and
 /// monitors outlive a `/clear` and the left arrow while the program they were started
-/// in runs. How they end is heard in the session it has now. What had ended does not
-/// follow.
+/// in runs. Only a notification to the session it has now ends one: that its turns do
+/// not list it proves nothing, it did not start it. What had ended does not follow.
 pub(super) fn follow(agents: &mut [UiAgent], digest: &dyn Fn(&str) -> Arc<Digest>) {
     for agent in agents.iter_mut().filter(|agent| agent.alive) {
         let running = agent.earlier.iter().filter(|one| one.pid.is_some());

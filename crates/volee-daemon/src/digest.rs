@@ -829,7 +829,7 @@ impl Digest {
     }
 
     /// Says of a background task, started here or in the session before (ADR 0063),
-    /// what this one heard of it. An end that nothing told is not called a good one.
+    /// what the notifications of this one told.
     pub(crate) fn settle(&self, task: &mut Drone) {
         let note = self.notes.iter().find(|note| note.id == task.id);
         if let Some(said) = note.and_then(|note| note.last.as_deref()) {
@@ -845,8 +845,6 @@ impl Digest {
                 DroneEnd::Done
             };
             task.stays = self.lately.stays(&task.id);
-        } else if let Some(at) = self.unlisted(&task.id, task.started_at) {
-            (task.ended_at, task.how) = (Some(at), Some(How::Unknown));
         }
     }
 
@@ -888,6 +886,12 @@ impl Digest {
                 ..Drone::default()
             };
             self.settle(&mut drone);
+            // An end that nothing told is not called a good one.
+            if drone.ended_at.is_none()
+                && let Some(at) = self.unlisted(&task.id, task.started_at)
+            {
+                (drone.ended_at, drone.how) = (Some(at), Some(How::Unknown));
+            }
             drone
         });
         let mut drones: Vec<Drone> = subagents.chain(tasks).chain(self.lately.ended()).collect();
