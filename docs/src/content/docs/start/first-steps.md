@@ -115,6 +115,7 @@ project you are in only.
 - **On the left**, your agents, each with its state. In a terminal under 100 columns, this list is hidden: `tab` opens it.
 - **In the middle**, your agents again: as a tree, which shows who works for whom, or as a list. volee starts
   with the list when you opened them all yourself. `v` goes from one to the other.
+  The tree shows only the group of the agent you selected, the list shows them all.
 - **The bottom line** gives the keys: `M` Messages (all that waits for you), `J` Journal (what was decided), `W`
   Worktrees (the copies agents work in).
 
@@ -167,7 +168,7 @@ Press `space`, `a`, `w`, one after the other. Say what you want, in your own wor
 and type its folder, such as `~/practice`. volee finds a name, and shows the command under **WILL RUN**. `↵` runs it.
 
 ![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
-*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens. The tree shows only its group, and `tab` lists everybody.*
 
 Start small: "add a line about installation to the README, and commit it".
 

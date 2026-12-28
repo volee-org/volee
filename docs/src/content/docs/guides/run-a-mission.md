@@ -26,7 +26,7 @@ The coordinator is told not to write code, and volee does not check it: it keeps
 also told not to go over three workers at once without your yes. Each one uses your quota.
 
 ![In the window of a new mission, a goal is typed: Let people ask for a refund. The name comes by itself. A second project is ticked beside the first, and the command that will run is below. After Enter, the mission is in the tree, at work.](../../../../public/films/mission-start.webp)
-*Two projects are ticked, and **WILL RUN** shows the command. `↵` starts the mission. The demo starts nothing for real, and says so.*
+*Two projects are ticked, and **WILL RUN** shows the command. `↵` starts the mission. The demo starts nothing for real, and says so. The tree shows the new mission alone, and `tab` lists the others.*
 
 ## See where it is
 

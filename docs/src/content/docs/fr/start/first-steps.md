@@ -123,6 +123,7 @@ où vous êtes.
   `tab` l'ouvre.
 - **Au milieu**, vos agents encore : en arbre, qui montre qui travaille pour qui, ou en liste. volee commence par
   la liste quand vous avez ouvert tous vos agents vous-même. `v` passe de l'un à l'autre.
+  L'arbre ne montre que le groupe de l'agent sélectionné, la liste les montre tous.
 - **La ligne du bas** donne les touches : `M` Messages (tout ce qui vous attend), `J` Journal (ce qui a été décidé), `W`
   Worktrees (les copies où travaillent les agents).
 
@@ -178,7 +179,7 @@ projet) : vérifiez-la, `←` `→` en changent. Le vôtre n'y est pas ? Tapez `
 montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 ![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
-*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre. L'arbre ne montre que son groupe, et `tab` donne la liste complète.*
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 

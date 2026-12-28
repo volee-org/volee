@@ -26,7 +26,7 @@ Deux consignes du coordinateur ne sont pas vérifiées par volee : ne pas écrir
 trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
 
 ![Dans la fenêtre d'une nouvelle mission, un objectif est tapé : Let people ask for a refund. Le nom vient tout seul. Un deuxième projet est coché à côté du premier, et la commande qui sera lancée est écrite en dessous. Après Entrée, la mission est dans l'arbre, au travail.](../../../../../public/films/mission-start.webp)
-*Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit.*
+*Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit. L'arbre montre la nouvelle mission seule, et `tab` donne la liste des autres.*
 
 ## Voir où elle en est
 

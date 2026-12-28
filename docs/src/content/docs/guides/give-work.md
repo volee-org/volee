@@ -22,7 +22,7 @@ start, and the reason is *Workspace not trusted*, type `claude` once in that pro
 volee too. What a mission adds is a separate copy, a branch, and a list of actions.
 
 ![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
-*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens. The tree shows only its group, and `tab` lists everybody.*
 
 ## Write a good request
 
