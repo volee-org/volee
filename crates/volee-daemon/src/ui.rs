@@ -1055,6 +1055,10 @@ pub(crate) async fn link_role(
     .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
     if let Some(launch) = launch {
         is_it(shared, launch, session.clone()).await?;
+        // Its place is known from now on: git is read there, and not where it was seen.
+        if let Some(agents) = &shared.agents {
+            agents.nudge();
+        }
     }
     ui.launched.send_modify(|count| *count += 1);
     let (told, notice) = notify_role(
