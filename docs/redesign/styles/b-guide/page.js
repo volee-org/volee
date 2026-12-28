@@ -45,7 +45,8 @@ function put(cv, w, h, cell, list) { // list of [sprite, x, y] in pixels of the 
 const stamp = (rows, map) => { const g = { w: rows[0].length * 2, h: rows.length * 2, ax: rows[0].length, ay: rows.length * 2, px: null }; g.px = new Int32Array(g.w * g.h).fill(-1); rows.forEach((r, j) => [...r].forEach((c, i) => { if (map[c] !== undefined) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) g.px[(j * 2 + b) * g.w + i * 2 + a] = map[c]; })); return g; };
 const MARK = stamp(['.rrrrrrr.', 'rrwwwwwrr', 'rrrrrrwwr', 'rrrrwwwrr', 'rrrrrrrrr', 'rrrrwwrrr', '.rrrrrrr.', '....rr...'], { r: 0xc92c4f, w: 0xffffff });
 const ZED = { dark: stamp(['####', '..#.', '.#..', '####'], { '#': 0xbfe3f5 }), light: stamp(['####', '..#.', '.#..', '####'], { '#': 0x2f6d94 }) };
-function place() { const r = $('#specimen').getBoundingClientRect(), small = r.width < 380, n = !!entry(kind).b.nest && kind !== 'wait' || !!answer && kind === 'wait', cell = small ? (n ? 6 : 7) : n ? 9 : kind === 'lead' || kind === 'wait' ? 10 : 11; return { r, cell, nested: n, x: r.width / cell * (n ? .37 : kind === 'wait' ? .47 : .49), y: r.height / cell * (small ? .66 : .74) }; }
+// `cell`: css pixels for one pixel of the drawing, chosen for each size of the page
+function place() { const r = $('#specimen').getBoundingClientRect(), small = r.width < 380, n = !!entry(kind).b.nest && kind !== 'wait' || !!answer && kind === 'wait', U = zoom(), big = kind !== 'lead' && kind !== 'wait', cell = small ? (n ? 6 : 7) : U >= 1.5 ? (n ? 13 : big ? 16 : 15) : U > 1 ? (n ? 11 : big ? 14 : 12) : n ? 9 : big ? 11 : 10; return { r, cell, nested: n, x: r.width / cell * (n ? .37 : kind === 'wait' ? .47 : .49), y: r.height / cell * (small ? .66 : .74) }; }
 function drawBig() {
   const e = entry(kind), { r, cell, x, y, nested } = place(); if (!r.width) return;
   const b = { role: 'worker', d: 1, u: e.b.role === 'lead' ? 1.5 : 1.3, ...e.b }, { sprite: g, dy } = look(b, T), L = [];
@@ -64,7 +65,7 @@ function drawNotes() {
     if (li.offsetTop + li.offsetHeight > H - 6) li.style.top = H - 6 - li.offsetHeight + 'px';
     const n = list[i], px = Math.round((x + n.p[0]) * cell), py = Math.round((y + n.p[1]) * cell), l = li.offsetLeft, u = li.offsetTop, w = li.offsetWidth, h = li.offsetHeight;
     // an elbow: from the nearest side of the note to the point it speaks of
-    if (px < l || px > l + w) { const sx = px < l ? l - 2 : l + w + 2, sy = u + 13; d += `<path d="M${sx} ${sy}H${px}V${py}"/>`; } else { const sy = py < u ? u - 2 : u + h + 2; d += `<path d="M${px} ${sy}V${py}"/>`; }
+    if (px < l || px > l + w) { const sx = px < l ? l - 2 : l + w + 2, sy = u + 13 * zoom(); d += `<path d="M${sx} ${sy}H${px}V${py}"/>`; } else { const sy = py < u ? u - 2 : u + h + 2; d += `<path d="M${px} ${sy}V${py}"/>`; }
     d += `<rect x="${px - 4}" y="${py - 4}" width="8" height="8"/>`;
   });
   $('#leads').innerHTML = d;
@@ -81,23 +82,23 @@ function drawPlate() {
 
 // ------------------------------------------------------------------ the wire
 const SKY = { dark: { pole: [0x0b222c, 0x2c5a6b, 0x42788c], line: 0x7fb0c4, far: [0x173b4b, 0x1c4657], sky: 0x12313f }, light: { pole: [0x4a3328, 0x7a5640, 0xa57a58], line: 0x2c4c62, far: [0xb5dbc3, 0x8fc6a3], sky: 0xd5ebf7 } };
-function spots() { const r = $('.wire').getBoundingClientRect(), two = r.width <= 760; return Object.keys(GUIDE).map((k, i) => { const col = two ? i % 3 : i, n = two ? 3 : 6, row = two ? i / 3 | 0 : 0, pad = two ? 0 : Math.max(0, (r.width - 1312) / 2 + 40), w = (r.width - 2 * pad) / n; return { k, x: pad + w * (col + .5), y: (two ? 102 : 113) + row * 192, two }; }); }
+function spots() { const r = $('.wire').getBoundingClientRect(), two = r.width <= 760; return Object.keys(GUIDE).map((k, i) => { const col = two ? i % 3 : i, n = two ? 3 : 6, row = two ? i / 3 | 0 : 0, pad = two ? 0 : Math.max(0, (r.width - 1312 * zoom()) / 2 + 40), w = (r.width - 2 * pad) / n; return { k, x: pad + w * (col + .5), y: (two ? 102 : 113 * zoom()) + row * 192, two }; }); }
 function drawWire() {
   const r = $('.wire').getBoundingClientRect(); if (!r.width) return;
-  const cell = 3, K = 2, W = Math.ceil(r.width / cell) * K, H = Math.ceil(r.height / cell) * K, C = SKY[site.theme], im = new ImageData(W, H), S = spots();
+  const Z = zoom(), cell = Z > 1 ? 4 : 3, big = Math.max(1, Z * 3 / cell), K = 2, W = Math.ceil(r.width / cell) * K, H = Math.ceil(r.height / cell) * K, C = SKY[site.theme], im = new ImageData(W, H), S = spots();
   const F = (X, Y, c) => { X |= 0; Y |= 0; if (X < 0 || Y < 0 || X >= W || Y >= H) return; const q = (Y * W + X) * 4; im.data[q] = c >> 16; im.data[q + 1] = c >> 8 & 255; im.data[q + 2] = c & 255; im.data[q + 3] = 255; };
   // two rows of hedges, then the poles and their wires
   [[.80, 3, .05, 0], [.90, 2.4, .08, 1]].forEach(([b, a, f, i]) => { for (let X = 0; X < W; X++) { const y = H * b + Math.sin(X / K * f + i * 3) * a * K + Math.sin(X / K * f * 2.9) * a * .5 * K - hash((X / 3 | 0) + i * 99) * 3 * K; for (let Y = Math.max(0, y); Y < H; Y++) F(X, Y, C.far[i]); } });
-  const on = S.find(s => s.k === kind), hw = (on.two ? r.width / 3 : 168) / 2, top = on.y - (on.two ? 98 : 109), bh = on.two ? 174 : 196; // the plate behind the chosen bird
+  const on = S.find(s => s.k === kind), hw = (on.two ? r.width / 3 : 168 * Z) / 2, top = on.y - (on.two ? 98 : 109 * Z), bh = on.two ? 174 : 196 * Z; // the plate behind the chosen bird
   for (let Y = top / cell * K; Y < (top + bh) / cell * K; Y++) for (let X = (on.x - hw) / cell * K; X < (on.x + hw) / cell * K; X++) F(X, Y, site.theme === 'light' ? 0xffffff : 0x1a4355);
   const ys = [...new Set(S.map(s => s.y))], sag = X => Math.abs(Math.sin(X / W * Math.PI * 2)) * 4;
   const poles = on.two ? [.008, .992] : [.004, .5, .996]; for (const px of poles) for (let Y = 6; Y < H; Y++) for (let i = -3; i <= 3; i++) F(px * W + i, Y, C.pole[i < -1 ? 2 : i < 2 ? 1 : 0]);
   for (const y of ys) { for (const px of poles) for (let i = -16; i <= 16; i++) for (let j = 0; j < 4; j++) F(px * W + i, y / cell * K - 1 + j, C.pole[j ? 1 : 2]); for (let X = 0; X < W; X++) for (const [o, h] of [[0, 2], [-34, 1]]) for (let j = 0; j < h; j++) F(X, y / cell * K + o + sag(X) * (o ? 1.4 : 1) + j, C.line); }
   const blit = (g, x, y) => { const X0 = Math.round(x * K) - g.ax, Y0 = Math.round(y * K) - g.ay; for (let j = 0, k = 0; j < g.h; j++) for (let i = 0; i < g.w; i++, k++) if (g.px[k] >= 0) F(X0 + i, Y0 + j, g.px[k]); };
-  for (const s of S) { const e = entry(s.k), b = { role: 'worker', d: 1, u: e.b.role === 'lead' ? 1.35 : e.b.role === 'coord' ? 1.1 : 1, ...e.b }, { sprite: g, dy } = look(b, T), x = s.x / cell, y = s.y / cell + sag(s.x / cell * K) / K; blit(g, x, y + dy); if (b.state === 'wait') blit(MARK, x + 14, y - 22); }
+  for (const s of S) { const e = entry(s.k), b = { role: 'worker', d: 1, u: big * (e.b.role === 'lead' ? 1.35 : e.b.role === 'coord' ? 1.1 : 1), ...e.b }, { sprite: g, dy } = look(b, T), x = s.x / cell, y = s.y / cell + sag(s.x / cell * K) / K; blit(g, x, y + dy); if (b.state === 'wait') blit(MARK, x + 14, y - 22); }
   const cv = $('#wire'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = W * cell / K + 'px'; cv.style.height = H * cell / K + 'px'; } cv.getContext('2d').putImageData(im, 0, 0);
 }
-function setTabs() { for (const s of spots()) { const b = $('#k-' + s.k); b.style.left = s.x + 'px'; b.style.top = s.y - (s.two ? 98 : 109) + 'px'; b.style.height = (s.two ? 174 : 196) + 'px'; } }
+function setTabs() { for (const s of spots()) { const b = $('#k-' + s.k); b.style.left = s.x + 'px'; b.style.top = s.y - (s.two ? 98 : 109 * zoom()) + 'px'; b.style.height = (s.two ? 174 : 196 * zoom()) + 'px'; } }
 
 // ------------------------------------------------------------------ what the person does
 function choose(k, focus) { kind = k; drawPlate(); drawWire(); if (focus) $('#k-' + k).focus(); }

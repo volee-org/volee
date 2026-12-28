@@ -22,7 +22,7 @@ class Screen {
 // answer: 0 while the question waits, 1 or 2 once it is answered
 const fit = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 // The words of volee stay in English, as in volee; what an agent writes follows the page.
-function drawTerminal(el, answer, narrow = el.closest('figure').clientWidth < 700) {
+function drawTerminal(el, answer, narrow = el.closest('.screen').clientWidth < 800 * zoom()) {
   const W = narrow ? 42 : 104, H = narrow ? 25 : 25, s = new Screen(W, H), red = answer ? 'blue' : 'red';
   const wait = answer ? '● ' + 'works' : '◉ ' + '4 min';
   s.put(0, 0, ' '.repeat(W), 'bar'); s.put(0, 0, ' VOLEE ', 'key');

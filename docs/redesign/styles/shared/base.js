@@ -85,3 +85,5 @@ function look(b, T) {
   if (still()) { dy = 0; if (b.state === 'work') { pose = 'sit'; tw = 1; } if (eye === 'closed' && b.state !== 'sleep') eye = 'open'; }
   return { sprite: bird({ u: b.u, c, pose, eye, f, twig: tw, led: LED[b.state] || LED.watch, role: b.role, scarf: b.scarf, d: b.d }), dy };
 }
+// How much larger the page is drawn: 1, 1.25 or 1.5 (see base.css).
+const zoom = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;

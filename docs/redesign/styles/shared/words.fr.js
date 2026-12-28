@@ -2,7 +2,7 @@
 // French of what the three directions share. The rest is in the page of each.
 Object.assign(FR, {
   skip: 'Aller au contenu', copy: 'Copier', theme: 'Changer clair ou sombre', lang: 'Langue', pause: 'Mettre les oiseaux en pause',
-  demo: 'Essayer la démo', safe: 'Est-ce sûr ?', remove: 'Comment l’enlever ?',
+  demo: 'Essayer la démo', safe: 'Est-ce sans danger ?', remove: 'Comment l’enlever ?',
   needs: 'macOS ou Linux, avec Claude Code 2.1.330 ou plus récent. L’installeur ne lance rien.',
   sub: 'volee montre vos agents Claude Code sur un seul écran, dans votre terminal. L’un d’eux pose une question, demande une permission ou a fini : vous le voyez, et c’est vous qui décidez.',
   safe1: '<b>Une permission, c’est vous qui la donnez.</b> Si vous ne faites rien, rien n’est accepté. Dans le mode <code>auto</code> de Claude Code, c’est Claude Code qui décide, et volee n’en voit aucune.',

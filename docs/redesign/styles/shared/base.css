@@ -11,12 +11,18 @@
 @font-face { font-family: "JetBrains Box"; src: url(../fonts/jetbrains-mono-box.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* sizes are in rem: a wide and tall window makes everything larger, in two steps */
+@media (min-width: 1800px) and (min-height: 960px) { html { font-size: 125%; } .icon svg { width: 36px; height: 36px; } }
+@media (min-width: 2240px) and (min-height: 1160px) { html { font-size: 150%; } }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; overflow-wrap: break-word; }
 h1, h2, h3, p, ul, pre, figure { margin: 0; }
 ul { padding: 0; list-style: none; }
 h1, h2, h3 { text-wrap: balance; }
 button { font: inherit; color: inherit; cursor: pointer; }
+/* commands scroll by hand and by keyboard; their bar would cover the frame */
+pre, .window { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.install pre, .cmds pre { scrollbar-width: none; } .install pre::-webkit-scrollbar, .cmds pre::-webkit-scrollbar { display: none; }
 code, pre, kbd { font-variant-ligatures: none; }
 canvas { display: block; image-rendering: pixelated; }
 [hidden] { display: none !important; }

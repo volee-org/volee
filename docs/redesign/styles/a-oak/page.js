@@ -16,14 +16,14 @@ let S = null, T = 0, answer = 0, fly = null;
 // ------------------------------------------------------------------ the picture that does not move
 // Positions in pixels of the drawing. The trunk and the birds are placed from the box "stage".
 function plan() {
-  const hero = $('.hero').getBoundingClientRect(), st = $('#stage').getBoundingClientRect(), small = hero.width <= 860, P = small ? 3 : 4;
+  const hero = $('.hero').getBoundingClientRect(), st = $('#stage').getBoundingClientRect(), small = hero.width <= 860, U = zoom(), P = small ? 3 : U >= 1.5 ? 6 : 4, f = small ? 1 : 4 * U / P;
   const W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P), x0 = (st.left - hero.left) / P, y0 = (st.top - hero.top) / P, w = st.width / P, h = st.height / P;
   const L = small
     ? { tx: x0 + w * .60, top: y0 + 27, u: [1.05, .9, .92], br: [[-1, y0 + 64, w * .56, 2.6], [1, y0 + 58, w * .5, 2.4]],
       who: [['captain', 'top'], ['timetable', 0, w * .37], ['tickets', 1, w * .23]] }
-    : { tx: x0 + w * .60, top: y0 + 38, u: [1.5, 1.2, 1.12], br: [[-1, y0 + 74, w * .52, 3.6], [1, y0 + 78, w * .42, 3.4], [-1, y0 + h - 13, w * .58, 4.6], [1, y0 + h - 5, w * .42, 4.2]],
+    : { tx: x0 + w * .60, top: y0 + 38 * f, u: [1.5 * f, 1.2 * f, 1.12 * f], br: [[-1, y0 + 74 * f, w * .52, 3.6 * f], [1, y0 + 78 * f, w * .42, 3.4 * f], [-1, y0 + h - 13 * f, w * .58, 4.6 * f], [1, y0 + h - 5 * f, w * .42, 4.2 * f]],
       who: [['captain', 'top'], ['crossings', 0, w * .16], ['search', 0, w * .40], ['map', 1, w * .24], ['timetable', 2, w * .30], ['tickets', 3, w * .21]] };
-  return { P, W, H, hero, small, ...L };
+  return { P, W, H, f, hero, small, ...L };
 }
 const topline = (b, s) => b[1] + 7 * Math.max(0, 1 - s / 15) ** 2 - (s / b[2]) * 3 + Math.sin(s * .11 + b[1]) * .6;
 
@@ -47,7 +47,7 @@ function paint(L, theme) {
     }
   }
   // moon behind the lead, or the sun low on the left of the tree
-  const mr = L.small ? 9 : 15, mx = tx + (L.small ? 26 : 34) * (day && !L.small ? -1.5 : 1), my = L.top - (day ? -6 : 8);
+  const mr = L.small ? 9 : 15 * L.f, mx = tx + (L.small ? 26 : 34 * L.f) * (day && !L.small ? -1.5 : 1), my = L.top - (day ? -6 : 8);
   for (let Y = (my - mr * 2.4) * K | 0; Y < (my + mr * 2.4) * K; Y++) for (let X = (mx - mr * 2.4) * K | 0; X < (mx + mr * 2.4) * K; X++) {
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const dx = (X + .5) / K - mx, dy = (Y + .5) / K - my, d = Math.hypot(dx, dy), o = px[Y * w + X];
     if (d < mr) {
@@ -65,16 +65,16 @@ function paint(L, theme) {
     const e = ((X + .5) / K - x) / rx, f = ((Y + .5) / K - y) / ry, a = Math.atan2(f, e), d = Math.hypot(e, f); if (d > .86 + .13 * Math.sin(a * 5 + sd) + .1 * Math.sin(a * 11 + sd * 3) + .05 * Math.sin(a * 27 + sd)) continue;
     const g = hash(((X + (Y >> 1)) >> 1) * 91 + (Y >> 1) * 517 + sd), v = -e * .45 - f * .8 + (g - .5) * .8; F(X, Y, C.leaf[clamp((v > .72 ? 3 : v > .18 ? 2 : v > -.42 ? 1 : 0) - dim, 0, 3)]);
   } };
-  const k = L.small ? .62 : 1;
-  for (const b of L.br) for (const [q, i] of [[.93, 0], [.72, 1], [.5, 2], [.28, 3]]) clump(tx + b[0] * b[2] * q, topline(b, b[2] * q) - (i % 2 ? 11 : 7) * k, (i ? 19 : 13) * k, (i % 2 ? 11 : 9) * k, b[1] + i * 9, 1);
+  const k = L.small ? .62 : L.f, kt = L.small ? .7 : L.f;
+  for (const b of L.br) for (const [q, i] of [[.93, 0], [.72, 1], [.5, 2], [.28, 3]]) clump(tx + b[0] * b[2] * q, topline(b, b[2] * q) - (i % 2 ? 11 : 7) * k, (i ? 19 : 13) * k, (i % 2 ? 11 : 9) * k, b[1] + i * 9 + (L.f > 1 ? 4 : 0), 1);
   const r = L.u[0] * 11; clump(tx - r * 1.2, L.top - r * .2, r * 1.3, r * .9, 3, 0); clump(tx + r * 1.25, L.top - r * .1, r * 1.25, r * .85, 8, 0); clump(tx, L.top - r * 1.05, r * 1.4, r * .85, 5, 1); clump(tx, L.top + r * .35, r * 1.8, r * .55, 6, 1);
-  for (let Y = Math.floor(L.top) * K; Y < h; Y++) { const y = Y / K, q = (y - L.top) / (H - L.top), hw = lerp(3, 8.5, q) * (L.small ? .7 : 1) + (q > .86 ? (q - .86) * 34 * k : 0), sw = Math.sin(y * .05) * 1.4;
+  for (let Y = Math.floor(L.top) * K; Y < h; Y++) { const y = Y / K, q = (y - L.top) / (H - L.top), hw = lerp(3, 8.5, q) * kt + (q > .86 ? (q - .86) * 34 * k : 0), sw = Math.sin(y * .05) * 1.4;
     for (let X = Math.floor((tx + sw - hw) * K); X < (tx + sw + hw) * K; X++) { const e = ((X + .5) / K - tx - sw) / hw + ((X + Y) & 1 ? .07 : -.07), g = hash(X * 31 + ((Y + X * 3) >> 3) * 77); F(X, Y, C.bark[e < -.78 ? 3 : e < -.1 ? (g > .72 ? 3 : 2) : e < .5 ? (g > .75 ? 2 : 1) : g > .8 ? 1 : 0]); } }
   for (const b of L.br) for (let s = 0; s <= b[2]; s += 1 / K) {
     const X = Math.round((tx + b[0] * s) * K), Y = Math.round(topline(b, s) * K), th = Math.max(2 * K, Math.round(K * (lerp(b[3], 1.6, s / b[2]) + Math.max(0, 1 - s / 11) * 4 * k)));
     for (let j = 0; j < th; j++) { const g = hash((X >> 1) * 17 + j * 5), z = j / th; F(X, Y + j, C.bark[j === 0 ? (g > .3 ? 4 : 3) : j === th - 1 ? 0 : j === 1 ? 3 : z < .45 ? (g > .5 ? 2 : 1) : g > .6 ? 1 : 0]); }
   }
-  for (let I = -13 * K * (L.small ? .7 : 1); I <= 13 * K * (L.small ? .7 : 1); I++) for (let j = 0; j < 3 * K; j++) F(tx * K + I, L.top * K + j, C.bark[j === 0 ? 4 : j < 3 ? 3 : 1]);
+  for (let I = -13 * K * kt | 0; I <= 13 * K * kt; I++) for (let j = 0; j < 3 * K; j++) F(tx * K + I, L.top * K + j, C.bark[j === 0 ? 4 : j < 3 ? 3 : 1]);
   for (const b of L.br) for (let i = 0; i < 9; i++) { const s = b[2] * (.3 + hash(b[1] + i * 3) * .68), X = Math.floor((tx + b[0] * s) * K), Y = Math.round((topline(b, s) + 3) * K); for (const [a, d, c] of [[0, 0, 3], [1, 0, 3], [1, 1, 2], [0, 1, 2], [2, 1, 2], [1, 2, 1]]) F(X + a, Y + d, C.leaf[c]); }
   return { px, w, h, stars };
 }
