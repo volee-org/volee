@@ -507,6 +507,20 @@ impl Store {
         Ok(Some((one, others)))
     }
 
+    /// The mission of the agents of `sessions` is closed: what they asked for ends.
+    /// How many were open.
+    pub fn close_feedback_of(&self, sessions: &[String], at: i64) -> Result<usize, StoreError> {
+        let mut closed = 0;
+        for session in sessions {
+            closed += self.connection.execute(
+                "UPDATE questions SET ended = ?2, ended_at = ?3, answer = NULL \
+                 WHERE session_id = ?1 AND blocks = 0 AND ended IS NULL",
+                params![session, Ended::MissionClosed.word(), at],
+            )?;
+        }
+        Ok(closed)
+    }
+
     /// How many open demands the agent of `one` has beside it.
     fn others(&self, one: &Feedback) -> Result<usize, StoreError> {
         let session = one.asked.session_id.as_deref();
@@ -775,6 +789,38 @@ mod tests {
         assert!(store.take_letter_back(back).unwrap());
         assert_eq!(shown(&store), [first]);
         assert_eq!(store.opinion_lost(first).unwrap(), None);
+    }
+
+    #[test]
+    fn what_was_asked_goes_with_the_agent_into_its_next_session() {
+        let store = Store::open_in_memory().unwrap();
+        let old = asked(&store, &opinion("lead", Some("s1"), Some("a"), 1));
+        assert!(store.keeps_for("s1").unwrap());
+        let letter = store.put_letter_of_the_person(&by_letter("n1", 2)).unwrap();
+        store.go_on("s1", "s2", "clear", 3).unwrap();
+        assert!(!store.keeps_for("s1").unwrap());
+        // Its message went with it, and still ends it once it arrives.
+        assert_eq!(store.taken_for(letter.id).unwrap().unwrap().0.id, old);
+        assert!(store.take_letter_back(letter.id).unwrap());
+        // There it replaces it, or takes it back.
+        let new = asked(&store, &opinion("other name", Some("s2"), Some("a"), 4));
+        let ended = store.feedback(old).unwrap().unwrap().ended;
+        assert_eq!(ended, Some((Ended::Replaced, 4)));
+        let open = store.open_feedback_of(&asker("lead"), Some("s2")).unwrap();
+        assert_eq!(open.iter().map(|one| one.id).collect::<Vec<_>>(), [new]);
+    }
+
+    #[test]
+    fn what_was_asked_ends_with_the_mission_of_its_agents_only() {
+        let store = Store::open_in_memory().unwrap();
+        let of = |session: &str| asked(&store, &opinion(session, Some(session), None, 1));
+        let (first, other) = (of("s1"), of("s2"));
+        let sessions = ["s1".to_owned(), "s3".to_owned()];
+        assert_eq!(store.close_feedback_of(&sessions, 2).unwrap(), 1);
+        assert_eq!(store.close_feedback_of(&sessions, 3).unwrap(), 0);
+        let ended = |id: i64| store.feedback(id).unwrap().unwrap().ended;
+        assert_eq!(ended(first), Some((Ended::MissionClosed, 2)));
+        assert_eq!(ended(other), None);
     }
 
     #[test]

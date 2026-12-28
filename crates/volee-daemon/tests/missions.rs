@@ -35,7 +35,7 @@ use volee_proto::prepare::{
     ChooseParams, LaunchRef, LookParams, Phase, PrepareAbandon, PrepareChoose, PrepareLook,
     PrepareStart, PrepareUnstarted, StartParams, UnstartedParams,
 };
-use volee_proto::questions::{AskFeedback, FeedbackParams};
+use volee_proto::questions::{AskFeedback, FeedbackParams, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::{
     CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
     RecordsCloseMission, RecordsEnding, RecordsPut,
@@ -881,6 +881,41 @@ async fn an_opinion_asked_for_is_shown_apart_and_the_next_action_goes_on() {
         .await;
     let still = world.snapshot(|_| true).await;
     assert_eq!(still.opinions.len(), 1, "an action is no answer");
+}
+
+/// It holds back who would end the agent, and nothing holds back who closes the
+/// mission: what was asked ends with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_opinion_asked_for_keeps_its_agent_and_ends_with_its_mission() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    let ask = async |about: &str| {
+        let _by = common::run_by(agent);
+        let asked = world.thinks("Do you like the page?", Some(about)).await;
+        assert!(asked.ok, "{}", asked.message);
+    };
+    ask("page").await;
+    let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
+    let (ok, why) = world.release("cart", ReleaseStep::Check).await;
+    assert!(!ok && why.contains("an opinion about `page`"), "{why}");
+    let id = shown.opinions[0].id;
+    let aside = world.client.call::<SetFeedbackAside>(FeedbackRef { id });
+    assert!(aside.await.unwrap().ok);
+    world.snapshot(|s| s.opinions.is_empty()).await;
+    let (_, why) = world.release("cart", ReleaseStep::Check).await;
+    assert!(!why.contains("opinion"), "{why}");
+    ask("logo").await;
+    let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
+    world.close("cart").await.unwrap();
+    world.snapshot(|s| s.opinions.is_empty()).await;
+    let ended = world.store.feedback(shown.opinions[0].id).unwrap().unwrap();
+    assert_eq!(
+        ended.ended.unwrap().0,
+        volee_store::Ended::MissionClosed,
+        "{:?}",
+        ended.asked
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

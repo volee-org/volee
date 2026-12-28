@@ -1303,6 +1303,13 @@ pub(crate) async fn close_mission(
     let linked = shared.ui.get().map_or_else(Vec::new, |ui| {
         roles::as_launches(&ui.sources.roles(), &params.name, &snapshot.agents)
     });
+    // Those of its agents that do not stay: what they would like an opinion on ends
+    // with it (ADR 0072).
+    let mut gone: Vec<String> = (snapshot.agents.iter())
+        .filter(|a| a.mission.as_deref() == Some(&params.name) && a.place != Place::Lead)
+        .filter(|a| !keep.contains(&a.session_id))
+        .map(|a| a.session_id.clone())
+        .collect();
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
@@ -1356,6 +1363,9 @@ pub(crate) async fn close_mission(
             store.put_launch(id, body, now)?;
         }
         store.close_mission(&mission, &taken, &moved)?;
+        let closed = launches.iter().filter(|record| taken.contains(&record.id));
+        gone.extend(closed.filter_map(|record| record.session_id.clone()));
+        store.close_feedback_of(&gone, now)?;
         if let Some(path) = &roles_file
             && let Err(error) = roles::forget(path, &mission.name)
         {
