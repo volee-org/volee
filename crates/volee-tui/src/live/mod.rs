@@ -846,15 +846,20 @@ impl App {
             a.change.is_some()
                 && (a.session_id == from || a.launch.is_some() && a.launch == agent.launch)
         };
-        let now = next.agents.iter().find(same)?;
-        let to = match &now.change.as_ref()?.progress {
-            Progress::Back { session_id, .. } => session_id,
-            // One that was not stopped is still on this screen.
-            Progress::Failed { restored: true, .. } if *was == Progress::Stopped || !view.on() => {
-                &now.session_id
+        // The session it left can be listed too, before or after its copy: it says
+        // nothing of where the agent is.
+        let to = next.agents.iter().filter(same).find_map(|now| {
+            match &now.change.as_ref()?.progress {
+                Progress::Back { session_id, .. } => Some(session_id),
+                // One that was not stopped is still on this screen.
+                Progress::Failed { restored: true, .. }
+                    if *was == Progress::Stopped || !view.on() =>
+                {
+                    Some(&now.session_id)
+                }
+                _ => None,
             }
-            _ => return None,
-        };
+        })?;
         Some((from.to_owned(), to.clone()))
     }
 
