@@ -13,6 +13,8 @@ extend-exclude = [
     # French sentences, read by the daemon.
     "crates/volee-daemon/src/waits/words.rs",
     "crates/volee-daemon/src/waits/words/",
+    # French pages of the site.
+    "docs/redesign/texts/fr/",
     # Terminal captures: color codes split the words.
     "*.ansi",
 ]
