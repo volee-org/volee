@@ -1443,6 +1443,12 @@ fn an_opinion_nobody_gave_is_said_where_a_renamed_mission_closes() {
     change(&mut app, renamed);
     key(&mut app, KeyCode::Char('o'));
     key(&mut app, KeyCode::Char('c'));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Looking at what closing"), "{shown}");
+    assert!(
+        !shown.contains("↵ close"),
+        "nothing to agree to yet: {shown}"
+    );
     assert_eq!(app.can_close("login-times", Ok(plan.clone())), None);
     for (width, height) in SIZES {
         let shown = screen(&mut app, width, height);
@@ -1581,7 +1587,9 @@ fn the_window_says_which_agent_runs_and_takes_only_its_own_look() {
     };
     let (old, new) = (found(false), found(true));
     app.by_itself(|app| app.can_close_over(1, old));
-    assert!(screen(&mut app, 80, 24).contains("Looking at what closing"));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Looking at what closing"));
+    assert!(!shown.contains("y yes"), "nothing to agree to yet: {shown}");
     app.by_itself(|app| app.can_close_over(2, new));
     let shown = screen(&mut app, 80, 24);
     assert!(
