@@ -22,6 +22,12 @@ volee refuse de clore une mission tant qu'un de ses agents travaille ou attend v
 jamais clore sa propre mission : c'est vous qui le faites, ou [un lead](work-with-a-lead.md) quand vous le lui
 demandez. volee ne vérifie pas que vous l'avez demandé.
 
+Il refuse aussi quand personne ne peut dire ce qui serait perdu. Rien n'est arrêté, et le message dit quoi faire :
+
+- **Un projet ne répond pas**, parce que git ou GitHub est injoignable. Le message le nomme. Rétablissez le disque ou
+  le réseau, puis recommencez.
+- **Le daemon ne répond pas.** Le message donne la commande qui le démarre.
+
 <!-- PICTURE: the window "close mission?".
      Recorded screen: screen_tests__close_100x30. -->
 

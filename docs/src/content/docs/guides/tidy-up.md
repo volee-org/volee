@@ -21,6 +21,12 @@ It is refused while one of its agents works, or waits for your answer. An agent 
 own mission: you do it, or [a lead](work-with-a-lead.md) when you ask it to. volee does not check that
 you asked.
 
+It is refused too when nobody can say what would be lost. Nothing is stopped, and the message says what to do:
+
+- **A project does not answer**, because git or GitHub cannot be reached. The message names it. Bring back the
+  disk or the network, then close again.
+- **The daemon does not answer.** The message gives the command that starts it.
+
 <!-- PICTURE: the window "close mission?".
      Recorded screen: screen_tests__close_100x30. -->
 

@@ -79,6 +79,7 @@ One that failed has a `✗`.
 | *auto* | volee did it by itself, such as a merge that [your rules](rules.md#merge-by-itself) allow |
 | Nothing | A setting was changed: the line says from where |
 
-In a narrow terminal, it is written under the list, for the line you choose.
+In a narrow terminal, it is written under the list, for the line you choose. The Journal does not write that you ended an
+agent.
 
 The signs of the actions of a mission are in [Run a mission](../guides/run-a-mission.md#see-where-it-is).

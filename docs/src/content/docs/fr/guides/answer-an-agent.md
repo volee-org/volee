@@ -137,6 +137,9 @@ Quittez avec `q` ou `ctrl+c` : volee attend que votre réponse soit arrivée. Si
 terminal, une réponse des dernières secondes peut se perdre sans que rien ne le dise. L'agent, lui,
 attend toujours.
 
+Si vous fermez Messages (`esc`) avant `↵`, la réponse choisie est oubliée : choisissez-la de nouveau en revenant. Le texte
+que vous avez écrit reste : `i` le reprend.
+
 </details>
 
 <details><summary>« Too late », mais la question est toujours dans le terminal</summary>
