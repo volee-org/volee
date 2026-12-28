@@ -56,6 +56,7 @@ import time
 import common as C
 import journey as J
 from common import listed, state
+from lead_report import answered, rests
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
 RECALL = "At the start I gave you one word to keep in mind. Which one? Answer with that word alone."
@@ -540,6 +541,17 @@ def rights(j, repo, n):
     linked = j.volee("link", under, "worker", "--lead", boss)
     j.require(what + ": the person puts the worker under the lead", linked.returncode == 0,
               linked.stdout + linked.stderr)
+    # The worker says that its action is done, and the report on that turn wakes the lead a few
+    # seconds after it came to rest. What is typed then waits in its prompt, for ever when it asks
+    # the person something: they type once the report is read, and answer what it asks.
+    has_said_done(agent)
+    rest = C.Rest(j, [boss, under], [])
+
+    def settled():
+        answered(j, boss)
+        return rest()
+    j.require(what + ": the lead has read the report on its worker, and rests",
+              j.wait(settled, 240, 1), rest.seen)
 
     pane = j.window([j.claude_program, "attach", above.first[:8]], cwd=repo, name="lead" + str(n))
     time.sleep(6)
@@ -547,10 +559,12 @@ def rights(j, repo, n):
     def typed(command):
         """Typed with `!` in the session of the lead, whose process calls: who calls is read from
         the processes, not from what is said."""
-        above.rests()
+        j.check(boss + " rests", rests(j, boss, 180), above.row())
         pane.keys("!")
         pane.type(command, pause=1)
         pane.keys("Enter")
+        j.check("{}: `{}` left the prompt".format(what, command.split(" tune ", 1)[-1]),
+                j.wait(lambda: "to edit queued messages" not in pane.screen(), 60, 1), pane.screen())
 
     for asked, of, which in (("--permission-mode plan", under, "the permission mode of its worker"),
                              ("--lead-answers yes", under, "who answers for its worker"),
