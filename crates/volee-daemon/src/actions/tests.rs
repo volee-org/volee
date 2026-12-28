@@ -62,6 +62,7 @@ pub(crate) fn agent(cwd: &Path) -> AgentCard {
         repo: None,
         git: None,
         git_error: None,
+        git_silence: None,
         hooks: HookFacts::default(),
         waits_for_person: None,
         finished_work: false,

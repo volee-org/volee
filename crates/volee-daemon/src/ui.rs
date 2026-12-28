@@ -2665,6 +2665,7 @@ impl Sources {
             }),
             lines_landed: card.git.as_ref().and_then(|git| git.lines_landed),
             finished: card.finished_work,
+            git_silence: card.git_silence.clone(),
             model: meta
                 .as_ref()
                 .map(|meta| meta.model.clone())
@@ -2916,6 +2917,7 @@ mod tests {
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
         }

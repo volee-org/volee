@@ -24,9 +24,18 @@ pub(super) struct Newest {
     pub(super) listing: Option<Arc<Listing>>,
     /// Why the last try failed; what was listed before it stays.
     pub(super) error: Option<String>,
+    /// The folder git was silent about at the last listing.
+    silent: Option<std::path::PathBuf>,
 }
 
 impl Newest {
+    /// Notes the folder git is silent about. Says whether that is new.
+    pub(super) fn hears(&mut self, silent: Option<std::path::PathBuf>) -> bool {
+        let new = self.silent != silent;
+        self.silent = silent;
+        new
+    }
+
     /// Takes a listing in. Says whether a person would see a difference.
     pub(super) fn take(&mut self, listing: Listing, asked_at: Timestamp) -> bool {
         self.count += 1;
@@ -167,6 +176,7 @@ fn put(session: &ListedSession, card: &mut AgentCard, sources: &Sources) {
         card.repo = None;
         card.git = None;
         card.git_error = None;
+        card.git_silence = None;
     }
 }
 

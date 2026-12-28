@@ -85,12 +85,14 @@ async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, Dae
     let agent = one_of(services(shared)?.agents.settled().await?, session)?;
     // Read, and git gave up on it: what its work is now is not known.
     match &agent.git_error {
-        Some(why) => Err(DaemonError::Unavailable(format!(
-            "git could not read {}: {why}. Try again",
-            agent.cwd.display()
-        ))),
+        Some(why) => Err(DaemonError::Unavailable(unread(&agent.cwd, why))),
         None => Ok(agent),
     }
+}
+
+/// What is said of an act on an agent git could not read.
+pub(crate) fn unread(folder: &Path, why: &str) -> String {
+    format!("git could not read {}: {why}. Try again", folder.display())
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -602,7 +604,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             .and_then(|git| git.pull_request.as_ref())
             .map(|pr| pr.number),
         diff_error: work.diff.error,
-        mergeable: agent.finished_work && !held,
+        mergeable: agent.finished_work && agent.git_error.is_none() && !held,
     }
 }
 

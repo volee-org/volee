@@ -39,6 +39,7 @@ pub mod prepare;
 pub mod questions;
 pub mod records;
 pub mod report;
+pub mod reread;
 pub mod roles;
 pub mod rpc;
 pub mod settings;

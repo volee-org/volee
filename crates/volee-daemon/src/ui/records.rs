@@ -72,6 +72,7 @@ pub(super) fn keep(
         .filter_map(|record| Some((record, agent_of(record, agents)?)))
         .filter(|(record, agent)| {
             let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty)
+                && agent.git_silence.is_none()
                 // Read elsewhere, they say nothing of its work.
                 && agent.worked_in.is_none();
             record.left_by.is_none() || (in_worktree(agent) && !landed)
@@ -288,6 +289,7 @@ fn on_mission(
     let rests = matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
     // One that wrote nothing yet has delivered nothing.
     let delivered = record.wrote_at.is_some()
+        && agent.git_silence.is_none()
         && agent
             .changes
             .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));

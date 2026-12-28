@@ -231,6 +231,7 @@ mod tests {
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: HookFacts {
                 activity: Activity::default(),
                 ..HookFacts::default()

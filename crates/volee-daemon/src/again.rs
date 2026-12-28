@@ -385,7 +385,7 @@ impl Scene<'_> {
     /// turn ended, and nothing waits for it. In doubt, no.
     fn nothing_left(&self, known: &Known, digest: &Digest, seen: Option<&UiAgent>) -> bool {
         // Its changes may be of before its last turn.
-        let read = seen.filter(|agent| !agent.unread);
+        let read = seen.filter(|agent| !agent.unread && agent.git_silence.is_none());
         let Some(agent) = read.filter(|_| known.place == Place::Worker) else {
             return false;
         };
@@ -425,6 +425,8 @@ impl Scene<'_> {
         let landed = seen
             .filter(|agent| seat.is_none() && agent.worked_in.is_none())
             .filter(|_| !crate::agents_view::started_elsewhere(digest))
+            // It may have done more since.
+            .filter(|agent| agent.git_silence.is_none())
             .and_then(|agent| agent.changes)
             .is_some_and(|changes| changes.merged && !changes.dirty);
         if known.place == Place::Worker && landed {
@@ -491,7 +493,7 @@ impl Scene<'_> {
             }),
             unread: known.place == Place::Worker
                 && seat.is_none()
-                && seen.is_none_or(|agent| agent.changes.is_none())
+                && seen.is_none_or(|agent| agent.changes.is_none() || agent.git_silence.is_some())
                 && crate::agents_view::git_root(&cwd).is_some(),
             age,
             cwd: &cwd,

@@ -861,6 +861,10 @@ impl Reviews {
             if is_review_session(card.name.as_deref()) {
                 continue;
             }
+            // It would ask git what git does not say.
+            if card.git_silence.is_some() {
+                continue;
+            }
             let Some(target) = Target::of(card) else {
                 continue;
             };
@@ -1208,6 +1212,7 @@ mod tests {
             }),
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             waits_for_person: None,
             finished_work: true,

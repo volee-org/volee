@@ -634,6 +634,9 @@ impl Actions {
         if let Some(why) = self.held(&target) {
             return fail(why);
         }
+        if let Some(why) = &agent.git_error {
+            return fail(crate::acts::unread(&agent.cwd, why));
+        }
         if !agent.finished_work {
             return fail(
                 "this agent has no finished work to merge: it is working, or has nothing the base lacks"
@@ -715,6 +718,11 @@ impl Actions {
                 return;
             }
             if matches!(agent.state, AgentState::Working) {
+                continue;
+            }
+            // Its numbers are of before, or another repository of its mission is
+            // silent: what goes by itself goes on nothing unknown.
+            if agent.git_error.is_some() || agent.git_silence.is_some() {
                 continue;
             }
             let Some(target) = Target::of(agent) else {

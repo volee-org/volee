@@ -132,13 +132,17 @@ pub(crate) fn build(
             Some(tests_of(&transcript::read(&path, Some(0)).ok()?))
         }))
     };
-    let open_points = open_points(
+    let mut open_points = open_points(
         &read,
         &files,
         available,
-        agent.git.as_ref().is_some_and(|git| git.dirty),
+        // Not from the numbers of before.
+        agent.git_error.is_none() && agent.git.as_ref().is_some_and(|git| git.dirty),
         &tests,
     );
+    if agent.git_error.is_some() {
+        open_points.insert(0, format!("{}.", volee_proto::reread::NOT_READ));
+    }
     Work {
         summary,
         plan: read.plan,
@@ -443,6 +447,7 @@ mod tests {
                 lines_landed: None,
             }),
             git_error: None,
+            git_silence: None,
             hooks: HookFacts::default(),
             waits_for_person: None,
             finished_work: true,
