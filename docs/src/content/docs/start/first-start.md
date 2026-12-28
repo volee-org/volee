@@ -82,9 +82,19 @@ Code lets a session read the other files without asking you, with its reading to
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-**So the first time, type `volee` in the folder of a project, or in an empty one.** From your home folder, the AI could read
-almost any of your files without asking. You lose nothing, since the search for your projects starts from your home
-folder wherever you type it. An empty folder is the safest: there is nothing in it to read.
+**So the first time, type `volee` in an empty folder**: there is nothing in it to read. You lose nothing, since the search
+for your projects starts from your home folder wherever you type it.
+
+```sh
+mkdir -p ~/volee-start && cd ~/volee-start
+# Say yes when it asks whether you trust the folder, then /exit:
+claude
+volee
+```
+
+**It says *Workspace not trusted*?** Claude Code starts this session only in a folder you have told it you trust: type
+`claude` there once, and say yes. In your home folder, that is not enough, because Claude Code trusts it for one session
+at a time.
 
 What it reads goes to Anthropic, through your Claude account, as with any session.
 

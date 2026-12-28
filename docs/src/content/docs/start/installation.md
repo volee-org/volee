@@ -112,8 +112,8 @@ Only a line that says `MISSING` stops volee from working.
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-**There is nothing to do here**: [the first time you type `volee`](first-start.md), it does this with you. Type it in the
-folder of a project, or in an empty one, [rather than your home folder](first-start.md#what-it-can-read).
+**There is nothing to do here**: [the first time you type `volee`](first-start.md), it does this with you. Type it in
+an empty folder: [the commands to copy](first-steps.md#open-volee-for-the-first-time).
 
 If you skipped it, or for a script, by hand:
 

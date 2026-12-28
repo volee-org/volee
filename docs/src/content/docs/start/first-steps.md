@@ -53,11 +53,22 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-Go to the folder of a project, or to an empty one, rather than your home folder. [Why](first-start.md#what-it-can-read)
+An AI can help on one of the screens. Begin in an empty folder, where there is nothing for it to read
+([why](first-start.md#what-it-can-read)):
+
+```sh
+mkdir -p ~/volee-start && cd ~/volee-start
+claude
+```
+
+Claude Code asks whether you trust this folder: say yes, then leave with `/exit`. Without this yes, the AI cannot start.
+Then, in the same folder:
 
 ```sh
 volee
 ```
+
+After this first time, type `volee` where you like.
 
 The first time, four short screens open. Nothing changes in your settings or your projects until you agree.
 

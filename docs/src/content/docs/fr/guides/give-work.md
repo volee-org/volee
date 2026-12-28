@@ -14,8 +14,11 @@ volee appelle cela une **mission** : un objectif, et l'agent qui y travaille. `t
 et les flèches changent le reste : son nom, son modèle, son niveau d'effort (le temps qu'il passe à
 réfléchir).
 
+<!-- re-read with 0.30.1: a first agent in a project that Claude Code does not trust. -->
+
 La première fois dans un projet, votre agent peut demander si vous faites confiance au dossier.
-Répondez-lui dans sa conversation.
+Répondez-lui dans sa conversation. S'il ne démarre pas et que la raison est *Workspace not trusted* (dossier non approuvé),
+tapez `claude` une fois dans ce projet, dites oui, puis relancez.
 
 **Vous n'êtes pas obligé de lancer vos agents ainsi.** Celui que vous ouvrez vous-même dans un terminal
 apparaît aussi dans volee. Une mission apporte en plus une copie séparée, une branche et une liste

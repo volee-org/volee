@@ -86,10 +86,19 @@ Code](https://code.claude.com/docs/en/permissions) (en anglais) :
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-**La première fois, tapez donc `volee` dans le dossier d'un projet, ou dans un dossier vide.** Depuis votre dossier
-personnel, l'IA pourrait lire presque tous vos fichiers sans demander. Vous n'y perdez rien, car la recherche de vos
-projets part de votre dossier personnel, où que vous tapiez la commande. Le plus sûr est un dossier vide : il n'y a rien à
-y lire.
+**La première fois, tapez donc `volee` dans un dossier vide** : il n'y a rien à y lire. Vous n'y perdez rien, car la
+recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.
+
+```sh
+mkdir -p ~/volee-start && cd ~/volee-start
+# Dites oui quand il demande si vous faites confiance au dossier, puis /exit :
+claude
+volee
+```
+
+**L'écran dit *Workspace not trusted* (dossier non approuvé) ?** Claude Code ne démarre cette session que dans un dossier
+auquel vous avez dit faire confiance : tapez-y `claude` une fois, et dites oui. Dans votre dossier personnel, cela ne suffit
+pas, car Claude Code ne lui fait confiance que pour une session à la fois.
 
 Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
 

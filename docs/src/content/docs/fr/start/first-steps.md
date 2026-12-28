@@ -55,12 +55,22 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-Placez-vous dans le dossier d'un projet, ou dans un dossier vide, plutôt que dans votre dossier personnel.
-[Pourquoi](first-start.md#ce-quelle-peut-lire)
+Sur l'un des écrans, une IA peut vous aider. Commencez dans un dossier vide, où elle n'a rien à lire
+([pourquoi](first-start.md#ce-quelle-peut-lire)) :
+
+```sh
+mkdir -p ~/volee-start && cd ~/volee-start
+claude
+```
+
+Claude Code demande si vous faites confiance à ce dossier : dites oui, puis quittez avec `/exit`. Sans cet accord, l'IA ne
+peut pas démarrer. Ensuite, dans le même dossier :
 
 ```sh
 volee
 ```
+
+Après cette première fois, tapez `volee` où vous voulez.
 
 La première fois, quatre petits écrans se suivent. Rien ne change dans vos réglages ni dans vos projets sans votre
 accord.
