@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use volee_mux::{How, Multiplexer, Whereabouts, exec};
-use volee_proto::blocking;
+use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{EndingParams, RecordsEnding};
 use volee_proto::ui::PaneInfo;
 
@@ -76,7 +76,26 @@ pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
 /// Its refusal, or why it did not answer: silence is no yes.
 pub(crate) fn allowed(socket: &Path, params: EndingParams, wait: Duration) -> Result<(), String> {
     let said = blocking::call::<RecordsEnding>(socket, params, wait);
-    said.map(|_| ()).map_err(|error| error.to_string())
+    said.map(|_| ()).map_err(|error| no_word(&error))
+}
+
+/// Why the daemon did not say yes, and the command that brings it back when it gave
+/// no answer at all: without it the person could not go on.
+pub(crate) fn no_word(error: &BlockingError) -> String {
+    let command = match error {
+        // It said why itself, or what to do.
+        BlockingError::Rpc(_) | BlockingError::OlderDaemon => return error.to_string(),
+        BlockingError::Unreachable(_) | BlockingError::Closed => {
+            format!(
+                "start it with `{} daemon start`",
+                volee_proto::command_name()
+            )
+        }
+        BlockingError::Timeout | BlockingError::Io(_) | BlockingError::Protocol(_) => {
+            format!("restart it with `{}`", volee_proto::rpc::restart())
+        }
+    };
+    format!("{error}: {command}, then try again (your agents keep running)")
 }
 
 /// What `claude agents --json` prints now.

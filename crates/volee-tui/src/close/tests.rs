@@ -1712,7 +1712,7 @@ fn a_close_stops_at_its_plan_when_git_does_not_answer_for_the_mission() {
     ] {
         let said = plan_with(rows, silent).unwrap_err().join("\n");
         assert!(said.starts_with("Not closed, nothing changed: "), "{said}");
-        assert!(said.contains("git did not answer"), "{said}");
+        assert!(said.contains("does not answer (git or GitHub)"), "{said}");
     }
     // Another repository holds nothing back.
     let plan = plan_with(of(&repo), vec![other.clone()]).unwrap();

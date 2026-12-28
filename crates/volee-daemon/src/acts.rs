@@ -1807,7 +1807,8 @@ pub(crate) async fn tidy(
         .find(|row| same(&row.path, &params.path) && same(&row.repo, &params.repo))
     else {
         if !list.silent.is_empty() {
-            return Ok(kept(&"git did not answer in time, try again"));
+            let repo = params.repo.display();
+            return Ok(kept(&format!("{repo} does not answer (git), try again")));
         }
         return Ok(acted(false, "this worktree is gone"));
     };

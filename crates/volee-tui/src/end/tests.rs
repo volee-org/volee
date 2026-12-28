@@ -169,6 +169,27 @@ fn an_end_the_daemon_did_not_hear_of_is_said() {
 }
 
 #[test]
+fn a_daemon_that_gives_no_word_is_said_with_the_command_that_brings_it_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("none.sock");
+    let wait = Duration::from_millis(200);
+    let off = allowed(&socket, EndingParams::ends("s"), wait).unwrap_err();
+    assert!(off.contains("not reachable"), "{off}");
+    assert!(off.contains("volee daemon start`, then try again"), "{off}");
+    assert!(!off.contains("daemon stop"), "{off}");
+
+    let _mute = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let mute = allowed(&socket, EndingParams::ends("s"), wait).unwrap_err();
+    assert!(mute.contains("did not answer in time"), "{mute}");
+    assert!(mute.contains(&volee_proto::rpc::restart()), "{mute}");
+
+    // To end one agent, the daemon first says where it runs: the same words.
+    let one = crate::run::look_to_end("s", "claude", &dir.path().join("off.sock"), dir.path());
+    let one = one.unwrap_err();
+    assert!(one.contains("volee daemon start`, then try again"), "{one}");
+}
+
+#[test]
 fn what_its_process_does_says_whether_a_session_is_in_a_turn() {
     let of = |words: &str| {
         let listed = format!(r#"[{{"sessionId":"s"{words}}}]"#);

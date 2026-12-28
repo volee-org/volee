@@ -446,18 +446,20 @@ impl Agents {
     }
 
     /// What is said of an act that waited so long for nothing. It names the repository
-    /// that is silent, which may not be the one of the act: they are read in turn.
+    /// that is silent, which may not be the one of the act: they are read in turn. The
+    /// forge is asked in the same reading, so it may be the one that is slow.
     pub(crate) fn no_answer(&self) -> DaemonError {
         let asked = self.sources.asked.lock();
         let asked = asked.unwrap_or_else(PoisonError::into_inner).clone();
-        let whose = asked.map_or_else(String::new, |folder| {
-            let repo = volee_git::main_checkout(&folder).unwrap_or(folder);
-            format!(" for {}", repo.display())
-        });
-        DaemonError::Unavailable(format!(
-            "git did not answer in {} seconds{whose}, try again",
-            self.patience.as_secs().max(1)
-        ))
+        let whose = asked.map(|folder| volee_git::main_checkout(&folder).unwrap_or(folder));
+        let seconds = self.patience.as_secs().max(1);
+        DaemonError::Unavailable(match whose {
+            Some(repo) => format!(
+                "{} does not answer (git or GitHub): nothing in {seconds} seconds, try again",
+                repo.display()
+            ),
+            None => format!("git or GitHub did not answer in {seconds} seconds, try again"),
+        })
     }
 
     /// The last reading, once it knows every state listed before the call: for an

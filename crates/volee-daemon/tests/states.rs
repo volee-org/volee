@@ -390,9 +390,9 @@ async fn silent() -> (World, Client, UnboundedReceiver<Notification>) {
 }
 
 impl World {
-    /// The refusal says that git is silent, and for which repository.
+    /// The refusal says which repository is silent.
     fn refused_for_git(&self, said: &str) {
-        assert!(said.contains("git did not answer"), "{said}");
+        assert!(said.contains("does not answer (git or GitHub)"), "{said}");
         assert!(said.contains(&*self.repo.to_string_lossy()), "{said}");
         assert!(said.contains("try again"), "{said}");
         assert!(!self.has_landed() && self.worktree.is_dir());

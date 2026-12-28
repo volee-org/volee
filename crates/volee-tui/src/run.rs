@@ -1731,7 +1731,9 @@ fn check_end(app: &App, session: String, socket: &Path, home: &Path, sender: &Se
     });
 }
 
-fn look_to_end(
+/// How one agent can be ended. The daemon says where it runs, so none is found
+/// without it.
+pub(crate) fn look_to_end(
     session: &str,
     claude: &str,
     socket: &Path,
@@ -1741,7 +1743,7 @@ fn look_to_end(
         session_id: session.to_owned(),
     };
     let info = blocking::call::<AgentPanes>(socket, params, Duration::from_secs(5))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| end::no_word(&error))?;
     let env = volee_mux::process_env();
     let adapters = volee_mux::detect(home, &env);
     end::find(session, &end::listing(claude)?, &info, &adapters)
@@ -1858,7 +1860,7 @@ fn close_over(
             let name = &plan.mission;
             let quick = Duration::from_secs(5);
             let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
-                .map_err(|error| error.to_string())
+                .map_err(|error| end::no_word(&error))
                 .and_then(|now| {
                     let found = crate::close::plan_for(&now, name, None, &[], &reach);
                     act::over::again(&now, plan, found)

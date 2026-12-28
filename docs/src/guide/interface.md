@@ -904,6 +904,15 @@ It is refused, with the reason, while an agent of the mission, or a subagent of
 one, is working or waits for you. Finished work does not hold it open: closing
 does not ask you to have read it, because nothing that landed nowhere is lost.
 
+It is refused too, and no agent is stopped, when nobody can say what would be lost:
+
+- **A repository does not answer** (git or GitHub). The refusal names it: a disk or
+  a network to bring back, most often. Then close again.
+- **The daemon does not say yes**: it is off, too old or silent. The refusal gives
+  the command: `volee daemon start`, or `volee daemon stop && volee daemon start`
+  for one that runs. Your agents keep running. `space a k` needs the daemon too, and
+  says the same.
+
 Closing tidies, and only by proof (ADR 0028):
 
 - **Agents that finished** are stopped, coordinator included, the way

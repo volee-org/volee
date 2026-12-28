@@ -119,7 +119,7 @@ pub(crate) async fn set_aside(
     let Some(row) = row else {
         if !list.silent.is_empty() {
             let repo = repo.display();
-            return Ok(no(format!("git did not answer for {repo}, try again")));
+            return Ok(no(format!("{repo} does not answer (git), try again")));
         }
         return Ok(no("volee does not list this worktree"));
     };

@@ -1144,12 +1144,15 @@ pub fn plan_for(
         ListWorktrees::default(),
         Duration::from_secs(180),
     )
-    .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?;
+    .map_err(|error| {
+        let why = end::no_word(&error);
+        vec![format!("Not closed, nothing changed: {why}")]
+    })?;
     // Nobody is stopped for a close that cannot say what would be lost.
     if let Some(repo) = silent_for(snapshot, mission, &listed) {
         return Err(vec![format!(
-            "Not closed, nothing changed: git did not answer for {}, so nothing says what \
-             would be lost. Try again.",
+            "Not closed, nothing changed: {} does not answer (git or GitHub), so nothing says \
+             what would be lost. Try again.",
             repo.display()
         )]);
     }
@@ -1405,7 +1408,7 @@ fn run_within(
         return Ok(report);
     }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
-        .map_err(|error| report.unfinished(&error.to_string()))?;
+        .map_err(|error| report.unfinished(&end::no_word(&error)))?;
     report.adrift = adrift;
     // Only in the window: a person decided, and the daemon asks who.
     if closing.by.is_none() {
@@ -1436,7 +1439,7 @@ fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), St
         return Ok(());
     }
     let now = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, QUICK)
-        .map_err(|error| format!("Not closed, nothing changed: {error}"))?;
+        .map_err(|error| format!("Not closed, nothing changed: {}", end::no_word(&error)))?;
     if let Some(lines) = refusal(&now, &plan.mission, true) {
         return Err(lines.join("\n"));
     }
