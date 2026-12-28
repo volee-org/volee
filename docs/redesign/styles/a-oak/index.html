@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>volee, the oak</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Style direction A for the site of volee: the team perched in an oak, at night and in the morning.">
+<link rel="icon" href="../logos/a-oak/icon-dark.svg">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
+<main id="main">
+  <section class="hero">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <header class="top">
+      <a class="logo" href="#main" aria-label="volee"><span class="if-dark"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 16" shape-rendering="crispEdges"><path fill="#f9e2af" d="M3 0h2v1h-2zM4 1h3v1h-3zM1 2h2v1h-2zM2 3h2v1h-2zM11 4h3v1h-3zM0 5h4v1h-4zM11 5h2v1h-2z"/><path fill="#cba6f7" d="M5 2h5v1h-5zM4 3h7v1h-7zM4 4h3v1h-3zM9 4h2v1h-2zM4 5h3v1h-3zM9 5h2v1h-2zM3 6h9v1h-9zM4 7h9v1h-9zM3 8h10v1h-10zM2 9h10v1h-10zM1 10h9v1h-9zM1 11h6v1h-6zM0 12h4v1h-4zM0 14h2v1h-2zM0 15h1v1h-1z"/><path fill="#14101f" d="M7 4h2v1h-2zM7 5h2v1h-2z"/><path fill="#d89a57" d="M7 11h1v1h-1zM7 12h1v1h-1z"/><path fill="#b98a5c" d="M0 13h16v1h-16z"/><path fill="#f3ecff" d="M21 5h2v1h-2zM27 5h2v1h-2zM21 6h2v1h-2zM27 6h2v1h-2zM21 7h2v1h-2zM27 7h2v1h-2zM22 8h2v1h-2zM26 8h2v1h-2zM22 9h2v1h-2zM26 9h2v1h-2zM22 10h2v1h-2zM26 10h2v1h-2zM23 11h4v1h-4zM24 12h2v1h-2zM32 5h6v1h-6zM31 6h2v1h-2zM37 6h2v1h-2zM31 7h2v1h-2zM37 7h2v1h-2zM31 8h2v1h-2zM37 8h2v1h-2zM31 9h2v1h-2zM37 9h2v1h-2zM31 10h2v1h-2zM37 10h2v1h-2zM31 11h2v1h-2zM37 11h2v1h-2zM32 12h6v1h-6zM41 1h2v1h-2zM41 2h2v1h-2zM41 3h2v1h-2zM41 4h2v1h-2zM41 5h2v1h-2zM41 6h2v1h-2zM41 7h2v1h-2zM41 8h2v1h-2zM41 9h2v1h-2zM41 10h2v1h-2zM41 11h2v1h-2zM42 12h2v1h-2zM47 5h6v1h-6zM46 6h2v1h-2zM52 6h2v1h-2zM46 7h2v1h-2zM52 7h2v1h-2zM46 8h8v1h-8zM46 9h2v1h-2zM46 10h2v1h-2zM46 11h2v1h-2zM52 11h2v1h-2zM47 12h6v1h-6zM57 5h6v1h-6zM56 6h2v1h-2zM62 6h2v1h-2zM56 7h2v1h-2zM62 7h2v1h-2zM56 8h8v1h-8zM56 9h2v1h-2zM56 10h2v1h-2zM56 11h2v1h-2zM62 11h2v1h-2zM57 12h6v1h-6z"/></svg></span><span class="if-light"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 16" shape-rendering="crispEdges"><path fill="#b06a00" d="M3 0h2v1h-2zM4 1h3v1h-3zM1 2h2v1h-2zM2 3h2v1h-2zM11 4h3v1h-3zM0 5h4v1h-4zM11 5h2v1h-2z"/><path fill="#7a3fc4" d="M5 2h5v1h-5zM4 3h7v1h-7zM4 4h3v1h-3zM9 4h2v1h-2zM4 5h3v1h-3zM9 5h2v1h-2zM3 6h9v1h-9zM4 7h9v1h-9zM3 8h10v1h-10zM2 9h10v1h-10zM1 10h9v1h-9zM1 11h6v1h-6zM0 12h4v1h-4zM0 14h2v1h-2zM0 15h1v1h-1z"/><path fill="#ffffff" d="M7 4h2v1h-2zM7 5h2v1h-2z"/><path fill="#8a5a34" d="M7 11h1v1h-1zM7 12h1v1h-1z"/><path fill="#7d5236" d="M0 13h16v1h-16z"/><path fill="#2c1f4a" d="M21 5h2v1h-2zM27 5h2v1h-2zM21 6h2v1h-2zM27 6h2v1h-2zM21 7h2v1h-2zM27 7h2v1h-2zM22 8h2v1h-2zM26 8h2v1h-2zM22 9h2v1h-2zM26 9h2v1h-2zM22 10h2v1h-2zM26 10h2v1h-2zM23 11h4v1h-4zM24 12h2v1h-2zM32 5h6v1h-6zM31 6h2v1h-2zM37 6h2v1h-2zM31 7h2v1h-2zM37 7h2v1h-2zM31 8h2v1h-2zM37 8h2v1h-2zM31 9h2v1h-2zM37 9h2v1h-2zM31 10h2v1h-2zM37 10h2v1h-2zM31 11h2v1h-2zM37 11h2v1h-2zM32 12h6v1h-6zM41 1h2v1h-2zM41 2h2v1h-2zM41 3h2v1h-2zM41 4h2v1h-2zM41 5h2v1h-2zM41 6h2v1h-2zM41 7h2v1h-2zM41 8h2v1h-2zM41 9h2v1h-2zM41 10h2v1h-2zM41 11h2v1h-2zM42 12h2v1h-2zM47 5h6v1h-6zM46 6h2v1h-2zM52 6h2v1h-2zM46 7h2v1h-2zM52 7h2v1h-2zM46 8h8v1h-8zM46 9h2v1h-2zM46 10h2v1h-2zM46 11h2v1h-2zM52 11h2v1h-2zM47 12h6v1h-6zM57 5h6v1h-6zM56 6h2v1h-2zM62 6h2v1h-2zM56 7h2v1h-2zM62 7h2v1h-2zM56 8h8v1h-8zM56 9h2v1h-2zM56 10h2v1h-2zM56 11h2v1h-2zM62 11h2v1h-2zM57 12h6v1h-6z"/></svg></span></a>
+      <nav aria-label="Site">
+      <a href="#ask" data-t="play">Play</a>
+      <a href="#install" data-t="first">First steps</a>
+      <a href="#doc" data-t="guide">Guide</a>
+    </nav>
+      <div class="lang" role="group" aria-label="Language" data-label="lang">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+      </div>
+      <button type="button" class="icon pause" data-pause aria-pressed="false" aria-label="Pause the birds" data-label="pause"><svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path class="is-on" fill="currentColor" d="M3 2h2v8H3zM7 2h2v8H7z"/><path class="is-off" fill="currentColor" d="M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3z"/></svg></button>
+      <button type="button" class="icon" data-theme aria-label="Switch light or dark" data-label="theme"><svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z"/><path class="half" d="M6 2h2v1h1v1h1v4H9v1H8v1H6z"/></svg></button>
+    </header>
+    <div class="say" id="install">
+      <h1 data-t="h1">See which agent needs you</h1>
+      <p class="sub" data-t="sub">volee shows your Claude Code agents on one screen, in your terminal. One asks a question, needs a permission or has finished: you see it, and you decide.</p>
+      <div class="install">
+        <pre tabindex="0" id="cmd" aria-label="Install command"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh</code></pre>
+        <button type="button" class="copy" data-copy="cmd"><span data-t="copy">Copy</span></button>
+      </div>
+      <p class="needs" data-t="needs">macOS or Linux, with Claude Code 2.1.330 or later. The installer starts nothing.</p>
+      <div class="doors">
+        <button type="button" class="main" id="demo"><span data-t="demo">Try the demo</span></button>
+        <button type="button" class="link" data-panel="safe" aria-expanded="false" aria-controls="safe"><span data-t="safe">Is it safe?</span></button>
+        <button type="button" class="link" data-panel="remove" aria-expanded="false" aria-controls="remove"><span data-t="remove">How do I remove it?</span></button>
+      </div>
+      <div class="panel" id="safe" hidden>
+        <ul>
+          <li data-t="safe1"><b>A permission is yours to give.</b> If you do nothing, nothing is approved. In Claude Code’s <code>auto</code> mode, Claude Code decides, and volee sees none.</li>
+          <li data-t="safe2"><b>No account, no server, no telemetry.</b> What leaves your machine goes through <code>claude</code>, <code>gh</code> and <code>git</code>, with your own sign-in. By default, the start of a task goes to Claude to be summed up in one line; one setting stops it.</li>
+          <li data-t="safe3"><b>It changes Claude Code’s settings only after your yes.</b> <code>volee agents setup --dry-run</code> shows first what would be done.</li>
+          <li data-t="safe4"><b>It is not a sandbox.</b> An agent keeps the rights you gave it.</li>
+        </ul>
+      </div>
+      <div class="panel" id="remove" hidden>
+        <p data-t="remove1">Four lines. The first takes volee out of Claude Code’s settings: run it before the others.</p>
+        <div class="cmds"><pre tabindex="0" id="rm" aria-label="Commands that remove volee"><code>volee agents remove
+volee daemon stop
+rm ~/.local/bin/volee
+rm -r ~/.local/state/volee/daemon ~/.config/volee</code></pre>
+        <button type="button" class="copy" data-copy="rm"><span data-t="copy">Copy</span></button></div>
+        <p data-t="remove2">Your repositories, their worktrees and your Claude Code sessions stay. The installer also added a line to your shell; the full page says where.</p>
+      </div>
+      <div class="peek" aria-hidden="true"><div class="window"><pre class="term" id="peek"></pre></div></div>
+    </div>
+    <div class="stage" id="stage">
+      <p class="sr" data-t="scene">An oak. At the top, captain, the lead. On the branches, its team: crossings runs the mission, search weaves its nest, map sleeps, tickets stands beside an egg because its work is finished, and timetable has turned red because it has a question for you.</p>
+      <div id="tags" aria-hidden="true"></div>
+    </div>
+    <section class="ask" id="ask" aria-labelledby="askt">
+      <h2 id="askt"><span class="who">timetable</span> <span id="askl"></span></h2>
+      <div id="open">
+        <p class="q" data-t="ask">How should I store the ferry times?</p>
+        <div class="answers" id="answers">
+          <button type="button" class="answer" data-answer="1"><kbd>1</kbd><span><b data-t="a1">In UTC</b> <small data-t="a1d">One clock for every port. The page shows local time.</small></span></button>
+          <button type="button" class="answer" data-answer="2"><kbd>2</kbd><span><b data-t="a2">In local time</b> <small data-t="a2d">As on the board at the quay. Twice a year, an hour is missing or comes twice.</small></span></button>
+        </div>
+      </div>
+      <div id="closed" hidden>
+        <p class="q" id="reply"></p>
+        <button type="button" class="again" id="again"><span data-t="again">Ask the question again</span></button>
+      </div>
+    </section>
+  </section>
+  <section class="screen">
+    <h2 data-t="sameh">The same moment, in your terminal</h2>
+    <figure><div class="window" tabindex="0" role="img" aria-label="Drawing of volee in a terminal: the list of agents on the left, their tree on the right, and the question of timetable." data-label="termalt"><pre class="term" id="term"></pre></div>
+    <figcaption data-t="drawing">A drawing of the single screen that comes with version 0.30.0. The team and the project are invented.</figcaption></figure>
+  </section>
+  <section class="doc" id="doc">
+    <article>
+      <h2 data-t="dh">Connect Claude Code</h2>
+      <p data-t="dp1">volee learns what your agents do from hooks: small commands that Claude Code runs at certain moments, for example when an agent asks for a permission or ends its answer. They are written once, in the settings of your account, and serve all your projects.</p>
+      <p data-t="dp2">Look first at what would be written, then say yes. volee adds its own lines and leaves the others as they are. If the file is not valid JSON, volee refuses it instead of replacing it.</p>
+      <pre class="code" tabindex="0" aria-label="Commands"><code><span class="com" data-t="dc1"># show what would be written, change nothing</span>
+volee agents setup --dry-run
+
+<span class="com" data-t="dc2"># write it</span>
+volee agents setup
+
+<span class="com" data-t="dc3"># take it all out, whenever you want</span>
+volee agents remove</code></pre>
+      <aside class="note"><canvas id="noteb" aria-hidden="true"></canvas><div>
+        <h3 data-t="dnt">Silence is never a yes</h3>
+        <p data-t="dn">A permission waits one hour in volee, and Claude Code shows its own dialog at the same time. The first answer wins. With no answer, nothing is approved.</p></div>
+      </aside>
+      <p class="cap" data-t="dcap">A piece of a documentation page, to judge how it reads.</p>
+    </article>
+  </section>
+</main>
+<p class="sr" id="voice" role="status"></p>
+<script src="../shared/birds.js"></script>
+<script src="../shared/base.js"></script>
+<script src="../shared/words.fr.js"></script>
+<script src="../shared/terminal.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

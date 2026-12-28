@@ -15,6 +15,7 @@ extend-exclude = [
     "crates/volee-daemon/src/waits/words/",
     # French pages of the site.
     "docs/redesign/texts/fr/",
+    "docs/redesign/styles/shared/words.fr.js",
     # Terminal captures: color codes split the words.
     "*.ansi",
 ]
