@@ -201,6 +201,11 @@ fn local(git: &dyn Git, target: &Target, tip: &str, short: &str) -> Result<Merge
                 reason: MergeRefusal::Unfinished { .. },
                 ..
             } => NotMerged::Unconfirmed(error.to_string()),
+            // What the person can do comes first: a line cuts the end.
+            GitError::MergeRefused {
+                reason: reason @ MergeRefusal::Conflict { .. },
+                ..
+            } if before.is_some() && base_tip() == before => NotMerged::Refused(reason.to_string()),
             error if before.is_some() && base_tip() == before => {
                 NotMerged::Refused(error.to_string())
             }
@@ -354,6 +359,21 @@ mod tests {
             "dirty\n",
             "the person's change is untouched"
         );
+    }
+
+    #[test]
+    fn a_conflict_is_said_first_with_its_files() {
+        let (_dir, target) = fixture();
+        // The base got the same file, another way.
+        std::fs::write(target.repo_root.join("b.txt"), "another way\n").unwrap();
+        run(&target.repo_root, &["add", "b.txt"]);
+        run(&target.repo_root, &["commit", "-qm", "the same file"]);
+        let error = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap_err();
+        assert!(matches!(error, NotMerged::Refused(_)), "{error:?}");
+        let said = error.to_string();
+        assert!(said.starts_with("a conflict in b.txt, "), "{said}");
+        // What git ran is kept, after it: the Journal shows the whole line.
+        assert!(said.contains("merge --no-ff"), "{said}");
     }
 
     /// A forge with one pull request, which a merge turns merged.
