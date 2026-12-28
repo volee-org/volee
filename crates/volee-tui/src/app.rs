@@ -18,10 +18,9 @@ use crate::act::{Act, Call, Open};
 use crate::can::Do;
 use crate::drawer::{Drawer, Shape};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
-use crate::layout::Way;
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
-use crate::zoom::Level;
+use crate::trunk::Way;
 
 /// The part of the screen the arrows move in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -583,7 +582,6 @@ impl App {
         // mission exists.
         if !self.opened && !self.urgent().is_empty() {
             self.opened = true;
-            self.zoom.opening = self.now + crate::zoom::OPENING_MS;
             let by_itself = if self.newcomer() {
                 Shape::List
             } else {
@@ -1169,11 +1167,7 @@ impl App {
                     .map(|item| item.id)
                     .collect(),
                 (Some(Drawer::Messages), _) => self.inbox_lines(),
-                (None, Shape::Tree) if self.level() == Level::Zoom => self.zoomed(),
-                (None, Shape::Tree) => crate::tree::rows(self)
-                    .iter()
-                    .filter_map(|row| row.id.clone())
-                    .collect(),
+                (None, Shape::Tree) => self.on_the_canvas(),
                 _ => Vec::new(),
             },
         }
@@ -1218,50 +1212,17 @@ impl App {
         }
     }
 
-    /// Arrows in the Tree drawn as cards follow the links.
-    fn link_step(&mut self, key: KeyCode) {
-        let rows = crate::tree::rows(self);
-        let Some(at) = rows.iter().position(|r| r.id == self.selected) else {
-            self.jump(false);
-            return;
-        };
-        let depth = rows[at].depth;
-        let same = |row: &&crate::tree::Row| row.depth == depth && row.id.is_some();
-        let next = match key {
-            KeyCode::Up => rows[..at]
-                .iter()
-                .rev()
-                .find(|r| r.depth < depth && r.id.is_some()),
-            KeyCode::Down => rows[at + 1..]
-                .iter()
-                .take_while(|r| r.depth > depth)
-                .find(|r| r.depth == depth + 1 && r.id.is_some()),
-            KeyCode::Left => rows[..at].iter().rev().find(same),
-            KeyCode::Right => rows[at + 1..].iter().find(same),
-            _ => None,
-        };
-        if let Some(row) = next {
-            self.selected.clone_from(&row.id);
-        }
-    }
-
     fn arrow(&mut self, key: KeyCode) {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
         let tree = self.uncovered(Shape::Tree) && self.zone == Zone::View && !on_rail;
         let all = self.uncovered(Shape::List) && self.zone == Zone::View && !on_rail;
         if tree {
-            match (self.level(), key) {
-                (Level::Cards, _) => return self.link_step(key),
-                (Level::Overview | Level::Zoom, _) => {
-                    return self.walk(match key {
-                        KeyCode::Up => Way::Up,
-                        KeyCode::Down => Way::Down,
-                        KeyCode::Left => Way::Left,
-                        _ => Way::Right,
-                    });
-                }
-                _ => {}
-            }
+            return self.walk(match key {
+                KeyCode::Up => Way::Up,
+                KeyCode::Down => Way::Down,
+                KeyCode::Left => Way::Left,
+                _ => Way::Right,
+            });
         }
         match key {
             KeyCode::Up => self.step(-1),
@@ -1285,26 +1246,6 @@ impl App {
             }
             KeyCode::Left if all => self.fold(),
             KeyCode::Right if all => self.unfold(),
-            KeyCode::Left if tree => {
-                let parent = self
-                    .selected_agent()
-                    .and_then(|a| crate::tree::parent_of(self, a))
-                    .map(|a| a.session_id.clone());
-                if parent.is_some() {
-                    self.selected = parent;
-                }
-            }
-            KeyCode::Right if tree => {
-                let child = self.selected.as_ref().and_then(|id| {
-                    crate::tree::rows(self)
-                        .iter()
-                        .filter_map(|r| r.id.clone())
-                        .find(|child| self.agent(child).and_then(|a| a.parent.as_ref()) == Some(id))
-                });
-                if child.is_some() {
-                    self.selected = child;
-                }
-            }
             _ => {}
         }
     }
@@ -2007,7 +1948,7 @@ impl App {
                 Ok(()) => self.overlay = Some(Overlay::Card),
                 Err(why) => self.say(why),
             },
-            KeyCode::Char('1'..='9') => self.say(DIGIT.to_owned()),
+            KeyCode::Char('0'..='9') => self.say(DIGIT.to_owned()),
             KeyCode::Char('v') if self.drawer().is_none() => self.turn_over(),
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
@@ -2019,10 +1960,6 @@ impl App {
             },
             KeyCode::Char('-' | '_') => match self.can_press(Do::ZoomOut) {
                 Ok(()) => self.zoom_out(),
-                Err(why) => self.say(why),
-            },
-            KeyCode::Char('0') => match self.can_press(Do::ZoomAuto) {
-                Ok(()) => self.zoom_auto(),
                 Err(why) => self.say(why),
             },
             KeyCode::Char('g') => self.jump(false),
@@ -2155,10 +2092,7 @@ impl App {
                 if self.wheel(down) {
                     return None;
                 }
-                if self.uncovered(Shape::Tree)
-                    && self.zone == Zone::View
-                    && matches!(self.level(), Level::Overview | Level::Zoom)
-                {
+                if self.uncovered(Shape::Tree) && self.zone == Zone::View {
                     self.walk(if down { Way::Down } else { Way::Up });
                 } else {
                     self.step(if down { 1 } else { -1 });

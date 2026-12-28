@@ -93,10 +93,9 @@ pub(crate) enum Do {
     Hidden,
     /// `/`.
     Filter,
-    /// `+`, `-` and `0` in the Tree.
+    /// `+` and `-` in the Tree.
     ZoomIn,
     ZoomOut,
-    ZoomAuto,
     /// `n` in the zoom on a mission: one more action.
     NewAction,
     /// `s` there: the action under the cursor.
@@ -170,7 +169,6 @@ impl App {
                 | Do::Demo
                 | Do::ZoomIn
                 | Do::ZoomOut
-                | Do::ZoomAuto
                 | Do::ReadResult
         );
         if offline && !local {
@@ -434,7 +432,6 @@ impl App {
             | Do::CloseReleased => self.can_on_actions(what),
             Do::ZoomIn => self.can_zoom(true),
             Do::ZoomOut => self.can_zoom(false),
-            Do::ZoomAuto => self.can_zoom_auto(),
             Do::Filter => {
                 if self.snapshot.agents.is_empty() {
                     return no("There is no agent to filter yet.");
@@ -830,7 +827,6 @@ mod tests {
         ('Z', &["Z ignore"], Do::Ignore),
         ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
         ('-', &["- overview", "- back"], Do::ZoomOut),
-        ('0', &["0 auto"], Do::ZoomAuto),
     ];
 
     /// Every session of the fixture, on every view, with and without the
