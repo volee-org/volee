@@ -206,8 +206,11 @@ commandes](installation.md#compléter-les-commandes-avec-tab) :
 ```sh
 rm -f ~/.config/fish/completions/volee.fish
 rm -f ~/.local/share/bash-completion/completions/volee
-rm -f "${fpath[1]}/_volee"   # dans zsh seulement
+rm -f ~/.zfunc/_volee
 ```
+
+Avec zsh, vous pouvez aussi enlever de `~/.zshrc` les deux lignes ajoutées pour `~/.zfunc`, si rien d'autre ne
+s'en sert.
 
 </details>
 

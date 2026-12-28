@@ -63,9 +63,11 @@ The first time, four short screens open. Nothing is written until you agree.
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
 
-If sessions are running, or if you have no lead yet, one more screen follows: **your
+If sessions are running, or if you have no lead yet, another screen follows: **your
 sessions**. The line *Create your lead* is ticked. A lead is an agent that hands out work to
-others, and starting one uses your quota. You do not need it today: `space` unticks it.
+others, and starting one uses your quota. You do not need it today: `space` unticks it. With nothing ticked, `esc` goes on, and `↵` does not.
+
+The last screen says *you're set*. `↵` opens volee.
 
 **You will see** the main screen, with your agents. If none is open, the screen says so, and how to
 start one.
@@ -87,7 +89,8 @@ project you are in only.
 - **The top line** names who waits for you, and since when. When nobody does, no agent is
   held up.
 - **On the left**, your agents, each with its state.
-- **In the middle**, who works for whom. `v` turns it into a list, and back.
+- **In the middle**, your agents again: as a tree, which shows who works for whom, or as a list. volee starts
+  with the list when you opened them all yourself. `v` goes from one to the other.
 - **The bottom line** gives the keys: `M` Messages (all that waits for you), `J` Journal (what was decided), `W`
   Worktrees (the copies agents work in).
 
@@ -132,12 +135,14 @@ lets you answer there.
 
 ## Give an agent something to do
 
-Press `space`, `a`, `w`, one after the other. Say what you want, in your own words, and check the project: `←` `→`
-change it, and if yours is not there, type its folder, such as `~/practice`. volee finds a name, and shows the command under **WILL RUN**. `↵` runs it.
+Press `space`, `a`, `w`, one after the other. Say what you want, in your own words. `tab` goes to the line
+`repository`: check the project there, `←` `→` change it. Yours is not there? Press `→` until *a path*, then `tab`,
+and type its folder, such as `~/practice`. volee finds a name, and shows the command under **WILL RUN**. `↵` runs it.
 
 Start small: "add a line about installation to the README, and commit it".
 
-The agent works on a separate copy of your project: your own files do not move. It opens
+The agent works on a separate copy of your project: your own files do not move. That copy is in a new folder of
+the project, `.claude/`, which `git status` then shows. The agent opens
 inside volee. If it asks whether you trust the folder, answer there. Come back to talk to it when
 you like, with `↵` then `i`.
 
@@ -156,8 +161,10 @@ When the agent has committed and finished its turn, the top line says `1 to read
 **TO READ**. `1`, then `↵`, opens it. **You will see:**
 
 - The summary, how risky the change looks, the files.
-- **What was left open**: a step not done, tests that failed or that nobody ran.
-- `d` shows the changes. `f` asks for a fix, in your own words.
+- **What was left open**, if there is something: a step not done, tests that failed. *no test run seen*, beside
+  the files, means that volee saw nobody run the tests.
+- `d` shows the changes, and `q` closes them: no other key leaves them. If you have lazygit, volee first asks
+  what to open them with, and `↵` takes its own view. `f` asks for a fix, in your own words.
 
 **Is it only on your machine, like the practice one?** When you are happy with the work, `m`, then `y`.
 
@@ -172,7 +179,8 @@ command, signed in.
 **Is it on another code host**, such as GitLab? [You merge it
 there](../reference/code-hosts.md#on-gitlab-or-another-host).
 
-**You will see** `Merged`, with the name of the branch it went into, and `✓ merged` beside the agent.
+**You will see** `Merged`, with the name of the branch it went into. The top line may still say `1 to read`: it is
+now what the agent reported. Open it with `M`, `1`, `↵`, and `✓ merged` comes beside the agent.
 volee merges exactly what you read, and merging deletes no branch. Your own files:
 
 - **Only on your machine:** they now hold the change. It is the first time they move.
