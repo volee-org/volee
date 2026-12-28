@@ -6,6 +6,8 @@
 //! delete without a yes, never watch in a loop. What is new here is the first
 //! turn: the lead takes stock of the machine and proposes to tidy it.
 
+use super::together::SHARING;
+
 /// What the brief is made of.
 pub(super) struct Lead<'a> {
     /// The lead's name.
@@ -95,7 +97,8 @@ pub(super) fn brief(lead: &Lead) -> String {
          WHAT YOU LAUNCH\n\
          Known repositories:\n{known}\n\n\
          Everything is a mission: a name, a goal, one branch in each repository, and a list of \
-         actions that an agent does one after the other. Whoever asks for it coordinates it: you.\n\
+         actions. One agent does its own one after the other; several agents work at the same \
+         time. Whoever asks for it coordinates it: you.\n\
          Something to do in one repository, which one agent does:\n\
          \x20 {volee} launch worker <repository> <name> \"<task>\"{model}{effort}\n\
          It makes the mission <name>, with that agent and no other session. Its next steps go in \
@@ -115,8 +118,8 @@ pub(super) fn brief(lead: &Lead) -> String {
          {told}\
          Before you launch anything, look (`{volee} mission ls`): when an open mission already \
          covers the subject, ask it there instead of starting a second one. The task or the \
-         objective must be enough on its own: the agent does not see your conversation. Ask the \
-         person before you run more than three agents at once.\n\n\
+         objective must be enough on its own: the agent does not see your conversation.\n\n\
+         {SHARING}\n\
          {follow}\
          {flow}\
          A command to be run by the person (a push, a deploy, a removal) is proposed, never run:\n\

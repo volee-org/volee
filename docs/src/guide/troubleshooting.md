@@ -163,4 +163,5 @@ that cannot reach the daemon does not block it.
 otherwise.
 
 **Does quitting the interface stop anything?** No: the daemon keeps running,
-and agents are not volee's processes.
+and agents are not volee's processes. What you did right before is
+[waited for](interface.md#what-you-did-right-before-quitting).

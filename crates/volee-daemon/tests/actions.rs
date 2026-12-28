@@ -775,13 +775,14 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     // listed with that reason, and the removal itself refuses.
     let exclude = daemon.repo.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    std::fs::write(exclude, "lab/\ntarget/\n").unwrap();
-    for (dir, file) in [("lab", "results.db"), ("target", "build")] {
+    std::fs::write(exclude, "lab/\ndist/\nout/\n__pycache__/\n").unwrap();
+    // `dist` and `out` were filled by hand: no tool that makes them is there.
+    for dir in ["lab", "dist", "out", "__pycache__"] {
         std::fs::create_dir_all(daemon.worktree.join(dir)).unwrap();
-        std::fs::write(daemon.worktree.join(dir).join(file), "12345").unwrap();
+        std::fs::write(daemon.worktree.join(dir).join("results.db"), "12345").unwrap();
     }
     let why = "it holds files git ignores and nothing else keeps, which removing it would lose: \
-               lab/ (1 file, 5 B)";
+               dist/ (1 file, 5 B), lab/ (1 file, 5 B), out/ (1 file, 5 B)";
     let list = client
         .call::<WorktreesList>(ListWorktrees::default())
         .await
@@ -801,8 +802,23 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     assert_eq!(kept.message, format!("Kept: {why}"));
     assert!(daemon.worktree.join("lab/results.db").is_file());
 
-    // Only the person's word for this worktree lets them go.
+    // Nobody agrees to lose what is not known.
     tidy.lose_ignored = true;
+    let lab = daemon.worktree.join("lab");
+    let open =
+        |mode| std::fs::set_permissions(&lab, std::fs::Permissions::from_mode(mode)).unwrap();
+    open(0o000);
+    let kept = client.call::<WorktreesTidy>(tidy.clone()).await.unwrap();
+    open(0o755);
+    assert!(!kept.ok);
+    assert!(
+        kept.message.contains("could not read lab/"),
+        "{}",
+        kept.message
+    );
+    assert!(daemon.worktree.join("dist/results.db").is_file());
+
+    // Only the person's word for this worktree lets them go.
     let removed = client.call::<WorktreesTidy>(tidy).await.unwrap();
     assert!(removed.ok, "{}", removed.message);
     assert!(!daemon.worktree.exists());
@@ -1314,15 +1330,15 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
     // Files git ignores: refused, and its own consent is not the person's.
     let exclude = daemon.repo.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    std::fs::write(exclude, "lab/\n").unwrap();
-    std::fs::create_dir_all(daemon.worktree.join("lab")).unwrap();
-    std::fs::write(daemon.worktree.join("lab/results.db"), "12345").unwrap();
+    std::fs::write(exclude, "out/\n").unwrap();
+    std::fs::create_dir_all(daemon.worktree.join("out")).unwrap();
+    std::fs::write(daemon.worktree.join("out/results.db"), "12345").unwrap();
     for lose in [false, true] {
         let kept = tidy(BOSS, false, lose).await.unwrap();
         assert!(!kept.ok && kept.message.contains("git ignore"), "{kept:?}");
     }
-    assert!(daemon.worktree.join("lab/results.db").is_file());
-    std::fs::remove_dir_all(daemon.worktree.join("lab")).unwrap();
+    assert!(daemon.worktree.join("out/results.db").is_file());
+    std::fs::remove_dir_all(daemon.worktree.join("out")).unwrap();
     let would = tidy(BOSS, true, false).await.unwrap();
     assert!(would.ok && daemon.worktree.is_dir(), "{would:?}");
     let gone = tidy(BOSS, false, false).await.unwrap();
@@ -1569,6 +1585,7 @@ async fn a_lead_sets_aside_what_no_other_lead_has() {
 /// Work nothing proves is put away on the person's word: the worktree goes, the
 /// branch stays, and the Journal says how to take it up again (ADR 0058).
 #[tokio::test]
+#[allow(clippy::too_many_lines)] // One piece of work, from its refusals to its way back.
 async fn the_person_sets_aside_work_nothing_proves() {
     let options = Options {
         personal_rules: None,
@@ -1618,9 +1635,15 @@ async fn the_person_sets_aside_work_nothing_proves() {
     kept(ask(Some(&tip), None).await.unwrap(), "uncommitted changes");
     let exclude = daemon.repo.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    std::fs::write(&exclude, "draft\n").unwrap();
+    std::fs::write(&exclude, "draft\nout/\n").unwrap();
     kept(ask(None, None).await.unwrap(), "draft");
     std::fs::remove_file(&draft).unwrap();
+    // The name of a build, and nothing that makes it.
+    let out = daemon.worktree.join("out");
+    std::fs::create_dir(&out).unwrap();
+    std::fs::write(out.join("notes.md"), "x").unwrap();
+    kept(ask(Some(&tip), None).await.unwrap(), "out/ (1 file");
+    std::fs::remove_dir_all(&out).unwrap();
     let mut shell = std::process::Command::new("sleep")
         .arg("60")
         .current_dir(&daemon.worktree)
@@ -1724,6 +1747,14 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
         crew.hook("s-two", event, dir).await;
     }
     crew.hook("s-one", "SessionEnd", &crew.first).await;
+    // No mission is closed while its coordinator was never seen.
+    for _ in 0..TRIES {
+        let agents = snapshot(&crew.daemon.socket).await.agents;
+        if agents.iter().any(|a| a.session_id == "s-coord") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     crew.list(&[]);
     crew.sees(&[]).await;
     crew.client
@@ -2962,6 +2993,12 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
         options: unsafe_option,
         ..made.clone()
     };
+    assert!(
+        client.call::<RecordsPut>(own.clone()).await.is_err(),
+        "volee would give these options again (ADR 0067)"
+    );
+    assert_eq!(kept(), before);
+    own.options.clone_from(&made.options);
     client.call::<RecordsPut>(own.clone()).await.unwrap();
     own.session_id = Some(OLD.to_owned());
     assert!(client.call::<RecordsPut>(own).await.is_err());
@@ -3187,6 +3224,124 @@ async fn a_session_being_released_is_nobody_elses() {
             .starts_with("its session ended, but one is not released: "),
         "{said:?}"
     );
+}
+
+/// Its settings were changed twice, each time in a copy of its conversation
+/// (ADR 0067): every command is about the last one, and the sessions before,
+/// which Claude Code still lists, neither stand for it nor hold anything.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn the_sessions_an_agent_left_hold_nothing_and_stand_for_nobody() {
+    let crew = Crew::new().await;
+    assert!(crew.deliver().await.ok);
+    let database = Paths::rooted(crew.daemon.root.join("volee")).database();
+    let store = Store::open(&database).unwrap();
+    store.go_on("s-two", "s-copy", "settings", 20_000).unwrap();
+    store.go_on("s-copy", "s-last", "settings", 30_000).unwrap();
+    let list = |lives: bool| {
+        let here = |id: &str| listed(id, &crew.second, pid());
+        let left = |id: &str| ListedSession {
+            alive: false,
+            pid: None,
+            ..here(id)
+        };
+        let last = if lives {
+            here("s-last")
+        } else {
+            left("s-last")
+        };
+        crew.daemon.harness.set(vec![
+            listed("s-coord", &crew.daemon.repo, pid()),
+            listed("s-one", &crew.first, pid()),
+            left("s-two"),
+            left("s-copy"),
+            last,
+        ]);
+    };
+    let shown = async |lives: bool| {
+        for _ in 0..TRIES {
+            let agents = snapshot(&crew.daemon.socket).await.agents;
+            let mut newest = agents.iter().filter(|a| a.session_id == "s-last");
+            if newest.any(|a| a.alive == lives && a.mission.as_deref() == Some("refunds")) {
+                return agents;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("the last copy never took the place of the worker");
+    };
+    list(true);
+    let agents = shown(true).await;
+    let before = |a: &volee_proto::ui::UiAgent| ["s-two", "s-copy"].contains(&&*a.session_id);
+    assert!(!agents.iter().any(before), "{agents:?}");
+
+    // Resume: nothing starts what it left.
+    for old in ["s-two", "s-copy"] {
+        let params = volee_proto::again::ClaimParams {
+            session_id: old.to_owned(),
+            ..Default::default()
+        };
+        let said = crew.client.call::<volee_proto::again::AgainClaim>(params);
+        assert_eq!(said.await.unwrap().start, None, "{old}");
+    }
+    // Tidy: the copy works there, whatever became of the sessions before.
+    let tidy = async || {
+        let params = TidyWorktree {
+            repo: crew.daemon.repo.clone(),
+            path: crew.second.clone(),
+            closing: Some("refunds".to_owned()),
+            ..TidyWorktree::default()
+        };
+        crew.client.call::<WorktreesTidy>(params).await.unwrap()
+    };
+    let said = tidy().await;
+    assert!(!said.ok && crew.second.exists(), "{said:?}");
+    // Close: to stop a session it left is not to stop it.
+    let ending = |sessions: &[&str], leaves: &[&str]| {
+        let owned = |ids: &[&str]| ids.iter().map(|&id| id.to_owned()).collect::<Vec<_>>();
+        volee_proto::records::EndingParams {
+            sessions: owned(sessions),
+            mission: Some("refunds".to_owned()),
+            undone: vec![1, 2],
+            leaves: Some(owned(leaves)),
+            ends: true,
+            by: None,
+        }
+    };
+    let ended = async |params| {
+        let said = crew
+            .client
+            .call::<volee_proto::records::RecordsEnding>(params);
+        said.await.map(|_| ()).map_err(|error| error.to_string())
+    };
+    let said = ended(ending(&["s-two", "s-copy"], &["s-coord", "s-one"])).await;
+    let said = said.unwrap_err();
+    assert!(said.contains("runs in it"), "{said}");
+
+    // Release: by its last session, or by its name.
+    for (who, ok) in [
+        ("s-two", false),
+        ("s-copy", false),
+        ("s-last", true),
+        ("two", true),
+    ] {
+        let said = crew.release(who, ReleaseStep::Check).await;
+        assert_eq!(said.ok, ok, "{who}: {said:?}");
+    }
+    list(false);
+    shown(false).await;
+    let said = crew.release("s-last", ReleaseStep::Done).await;
+    assert!(said.ok, "{said:?}");
+    let mut said = tidy().await;
+    for _ in 0..TRIES {
+        if said.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        said = tidy().await;
+    }
+    assert!(said.ok && !crew.second.exists(), "{said:?}");
+    let said = ended(ending(&[], &["s-coord", "s-one"])).await;
+    assert!(said.is_ok(), "{said:?}");
 }
 
 /// Closing has its own rule: it is checked for each worktree, whoever asks and

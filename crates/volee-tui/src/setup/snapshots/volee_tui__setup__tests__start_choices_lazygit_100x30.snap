@@ -14,7 +14,7 @@ expression: shown
   ┃    [ ] lazygit is here: offer it first when you press d on a change                          ┃
   ┃          off: volee's own diff first. d asks each time, and remembers the last one           ┃
   ┃                                                                                              ┃
-  ┃  ~/.config/volee/config.lua  new file, only your choices                                     ┃
+  ┃  ~/.config/volee/config.lua  new file, for you to fill                                       ┃
   ┃  Nothing else is touched. Your projects, branches and code stay as they are.                 ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
@@ -31,4 +31,4 @@ expression: shown
   ┃                                                                                              ┃
   ┃  space take/leave   o the files   ↵ write ticked   ← back   esc none                         ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   3 of 4 · 2 changes to write                                  ↵ write   esc write nothing
+  SETUP   3 of 4 · 3 changes to write                                  ↵ write   esc write nothing

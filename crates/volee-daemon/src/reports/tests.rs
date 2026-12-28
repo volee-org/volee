@@ -282,6 +282,39 @@ fn a_question_reaches_the_parent_with_its_choices_and_how_to_answer() {
 }
 
 #[test]
+fn a_question_goes_to_the_lead_when_the_person_lets_it_answer_for_that_agent() {
+    let to_answer = |general, own| {
+        let request = InputRequest::Question;
+        let state = AgentState::NeedsInput { request };
+        let mut asking = agent("api", Place::Worker, Some("coord"), state);
+        asking.lead_answers = own;
+        let mut tree = mission_tree(asking);
+        tree.decisions
+            .push(card("d1", "api", DecisionKind::Question));
+        let none = HashSet::new();
+        let found = super::events(&tree, &no_stops(), &none, general, "volee", NOW);
+        found.iter().any(|event| event.key == "ql:d1")
+    };
+    assert!(to_answer(false, Some(true)));
+    assert!(!to_answer(true, Some(false)));
+    assert!(to_answer(true, None) && !to_answer(false, None));
+}
+
+#[test]
+fn a_report_calls_the_mission_as_it_is_called_now() {
+    let mut tree = mission_tree(rested("api", "coord", 20_000));
+    let mission = tree.agents.iter().find_map(|a| a.mission.clone());
+    tree.missions.push(MissionCard {
+        name: mission.expect("a mission"),
+        shown: Some("money-back".to_owned()),
+        ..MissionCard::default()
+    });
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    let text = &found[0].text;
+    assert!(text.contains("of the mission \"money-back\""), "{text}");
+}
+
+#[test]
 fn a_question_volee_never_held_is_said_with_where_to_answer() {
     let mut asking = agent(
         "api",

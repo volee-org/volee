@@ -722,6 +722,43 @@ fn no_instruction_says_the_old_rules() {
     }
 }
 
+/// Without a word of the person, agents work at the same time and deliver small (ADR
+/// 0070). One text says it to who launches others, and a sentence to who does not.
+#[test]
+fn whoever_launches_others_is_told_once_how_to_share_the_work() {
+    for lead_answers in [false, true] {
+        for kind in [Kind::Lead, Kind::Mission] {
+            let told = told(kind, lead_answers);
+            assert_eq!(told.matches(SHARING).count(), 1, "{told}");
+            // The limit is in it, and nowhere else to say another.
+            assert_eq!(told.matches("three agents").count(), 1, "{told}");
+            // What is true of one agent is not said of the mission.
+            assert!(!told.contains("that an agent does one after"), "{told}");
+            assert!(
+                told.contains("several agents work at the same time"),
+                "{told}"
+            );
+        }
+        let worker = told(Kind::Worker, lead_answers);
+        assert!(!worker.contains("HOW THE WORK IS SHARED"), "{worker}");
+        assert!(worker.contains("deliver in small parts"), "{worker}");
+        assert!(
+            worker.contains("at the same time, tell \"boss\" and go on."),
+            "{worker}"
+        );
+    }
+    let text = SHARING;
+    let first = "What the person said about how to work comes first";
+    assert!(text.lines().nth(1).unwrap().starts_with(first), "{text}");
+    assert!(text.contains("without the person's yes"), "{text}");
+    // The auto mode of Claude Code refused a script that started three.
+    let plain = "its own plain `volee launch` command, several in the same response, never";
+    assert!(text.contains(plain), "{text}");
+    // It is read at each launch, by any AI.
+    assert!(text.split_whitespace().count() < 190, "{text}");
+    assert!(!text.contains("Claude"), "{text}");
+}
+
 /// An agent that nobody is above is not told to write to one.
 #[test]
 fn an_agent_on_its_own_asks_the_person_and_nobody_else() {
@@ -745,6 +782,7 @@ fn an_agent_on_its_own_asks_the_person_and_nobody_else() {
         }
         assert!(told.contains("with the question tool"), "{told}");
         assert!(told.contains("Only the person's own yes"), "{told}");
+        assert!(!told.contains(" and go on."), "{told}");
     }
     // In the mission of others, there may be one.
     let among = alone(Kind::Worker, Some("other"));

@@ -13,6 +13,7 @@ use volee_proto::act::{
     WorktreeRow, WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::methods::Empty;
+use volee_proto::mission::{agents_named, each_named};
 use volee_proto::trees::{DeliverParams, MissionDeliver};
 use volee_proto::ui::{UiAgent, UiSubscribe};
 use volee_proto::waits::{DeclareWait, WaitsDeclare};
@@ -178,13 +179,17 @@ async fn folder(
     rows: &mut Option<Vec<WorktreeRow>>,
     name: &str,
 ) -> Result<PathBuf> {
-    match called(agents, name).as_slice() {
+    match agents_named(agents, name).as_slice() {
         [one] if one.place_guessed => {
             bail!("volee is not sure which worktree is its own: give the path of the worktree")
         }
         [one] => return Ok(one.folder().to_owned()),
         [] => {}
-        many => bail!("{} agents are called so: give the path", many.len()),
+        many => bail!(
+            "{} agents are called so, {}: give the path",
+            many.len(),
+            printable(&each_named(many))
+        ),
     }
     if rows.is_none() {
         // Only to find it: the daemon reads that one again, whole, and judges.
@@ -264,8 +269,10 @@ pub(crate) async fn deliver() -> Result<()> {
 pub(crate) async fn release(worker: String, dry_run: bool, taken_by: Option<String>) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
-    // One that ended a while ago is in no list: the daemon knows its launch.
-    let session = if called(&snapshot.agents, &worker).is_empty() {
+    // One that ended a while ago is in no list, and its name may be the one of the
+    // session of another: the daemon knows the launches.
+    let mut found = agents_named(&snapshot.agents, &worker).into_iter();
+    let session = if found.all(|a| a.session_name.as_ref() == Some(&worker)) {
         worker
     } else {
         session(&snapshot.agents, &worker)?
@@ -294,29 +301,16 @@ fn said(ok: bool, message: &str) -> Result<()> {
 
 /// The agent of that name or session id, else the only one whose id starts so.
 fn session(agents: &[UiAgent], who: &str) -> Result<String> {
-    match called(agents, who).as_slice() {
+    match agents_named(agents, who).as_slice() {
         [one] => Ok(one.session_id.clone()),
         [] => bail!("no listed agent is named or numbered {}", printable(who)),
         many => bail!(
-            "{} agents are called {}: give the start of a session id",
+            "{} agents are called {}, {}: give the name of one, or the start of its session id",
             many.len(),
-            printable(who)
+            printable(who),
+            printable(&each_named(many))
         ),
     }
-}
-
-fn called<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
-    let mut found: Vec<&UiAgent> = agents
-        .iter()
-        .filter(|a| a.session_id == who || a.name.as_deref() == Some(who))
-        .collect();
-    if found.is_empty() && !who.is_empty() {
-        found = agents
-            .iter()
-            .filter(|a| a.session_id.starts_with(who))
-            .collect();
-    }
-    found
 }
 
 /// The worktree at that path, else the only one whose folder or branch has

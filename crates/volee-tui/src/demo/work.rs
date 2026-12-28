@@ -4,7 +4,8 @@
 use volee_core::state::AgentState;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{
-    ActParams, Action, Answer, Asker, Change, Origin, Step, TreeCard, Version, VersionCard,
+    ActParams, Action, Answer, Asker, Change, Origin, RenameParams, Step, TreeCard, Version,
+    VersionCard,
 };
 
 use super::scene::path;
@@ -196,6 +197,35 @@ pub(super) fn missions(now: i64) -> Vec<(MissionCard, UiAgent)> {
     vec![(docs, writer), (cart, reader), (web, fixer)]
 }
 
+/// Gives a mission another name, as the daemon would.
+pub(super) fn rename(snapshot: &mut Snapshot, asked: &RenameParams) -> Answer {
+    let missions = &mut snapshot.missions;
+    if volee_proto::mission::meant(missions, &asked.name)
+        .is_some_and(|other| other.name != asked.mission)
+    {
+        return Answer {
+            message: format!("a mission is called {} already", asked.name),
+            ..Answer::default()
+        };
+    }
+    let mut open = missions.iter_mut().filter(|card| card.closed_on.is_none());
+    let Some(card) = open.find(|card| card.name == asked.mission) else {
+        return Answer {
+            message: "This mission is closed.".to_owned(),
+            ..Answer::default()
+        };
+    };
+    let old = card.called().to_owned();
+    card.before.extend(card.shown.take());
+    card.before.retain(|name| *name != asked.name);
+    card.shown = (asked.name != card.name).then(|| asked.name.clone());
+    Answer {
+        ok: true,
+        message: format!("renamed from {old} to {}", asked.name),
+        ..Answer::default()
+    }
+}
+
 /// Changes what a mission has to do, as the daemon would. No agent is started.
 pub(super) fn change(snapshot: &mut Snapshot, now: i64, asked: &ActParams) -> Answer {
     let refused = |why: &str| Answer {
@@ -258,8 +288,25 @@ pub(super) fn change(snapshot: &mut Snapshot, now: i64, asked: &ActParams) -> An
         }
         Change::Move { .. } => "The order stays as it is in the demo.".to_owned(),
         Change::Version { number } => {
-            if let Some(version) = &mut card.version {
-                version.version.number.clone_from(number);
+            match &mut card.version {
+                Some(version) => version.version.number.clone_from(number),
+                none => {
+                    let release = Action {
+                        id: card.actions.iter().map(|a| a.id).max().unwrap_or(0) + 1,
+                        origin: Origin::Proposed,
+                        by: Asker::person(),
+                        at: now,
+                        release: true,
+                        ..Action::default()
+                    };
+                    card.actions.push(release);
+                    let version = Version {
+                        repo: path(agent.repo.as_deref().unwrap_or_default()).into(),
+                        number: number.clone(),
+                        ..Version::default()
+                    };
+                    *none = Some(VersionCard::of(version, &card.actions));
+                }
             }
             for action in card.actions.iter_mut().filter(|a| a.release) {
                 action.goal = format!("Release {number}");

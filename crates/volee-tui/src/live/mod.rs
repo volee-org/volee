@@ -16,6 +16,8 @@ use ratatui::crossterm::event::{
 use ratatui::layout::{Position, Rect};
 use volee_core::chord::{Chord, ChordKey};
 use volee_live::{Code, Frame, History, Input, Key, Update};
+use volee_proto::tune::Progress;
+use volee_proto::ui::{Snapshot, UiAgent};
 
 use crate::app::{App, Connection, Effect, Overlay, Report};
 use crate::can::Do;
@@ -49,7 +51,6 @@ pub(crate) enum ViewMode {
 }
 
 /// What became of a conversation whose agent goes on in another session.
-#[allow(dead_code)] // For the settings of an agent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Moved {
     /// It is not in front: nothing changed.
@@ -601,6 +602,10 @@ impl App {
                 }
             }
             KeyCode::Char('d') if plain => return self.diff_of_the_view(),
+            KeyCode::Char(',') if plain => {
+                self.hold_the_rest();
+                return self.open_agent_settings();
+            }
             KeyCode::Char(']') if plain => return self.view_beside(1),
             KeyCode::Char('[') if plain => return self.view_beside(-1),
             KeyCode::Char('?') if plain => {
@@ -682,6 +687,13 @@ impl App {
         match (self.overlay.clone(), key.code) {
             (Some(Overlay::Diff(choice)), code) if plain && code != KeyCode::Char('q') => {
                 return self.diff_key(*choice, code);
+            }
+            // There `q` leaves volee: here it closes the window, as over a diff.
+            (Some(Overlay::Settings(window)), code) if plain && code != KeyCode::Char('q') => {
+                return self.settings_key(window, code);
+            }
+            (Some(Overlay::AgentSettings(window)), code) if plain && code != KeyCode::Char('q') => {
+                return self.agent_settings_key(*window, code);
             }
             (Some(Overlay::Help), KeyCode::Down | KeyCode::Char('j')) => self.help_scroll += 1,
             (Some(Overlay::Help), KeyCode::Up | KeyCode::Char('k')) => {
@@ -819,13 +831,44 @@ impl App {
         }
     }
 
+    /// Where the agent in front runs, when it is back in `next` from a change of
+    /// its settings (ADR 0067): its terminal closed with the program volee
+    /// stopped, and the new one can have the same session.
+    pub(crate) fn back_from_a_change(&self, next: &Snapshot) -> Option<(String, String)> {
+        let view = self.live.as_ref()?;
+        let from = view.agent_session();
+        let agent = self.agent(from)?;
+        let was = &agent.change.as_ref()?.progress;
+        if !was.open() {
+            return None;
+        }
+        let same = |a: &&UiAgent| {
+            a.change.is_some()
+                && (a.session_id == from || a.launch.is_some() && a.launch == agent.launch)
+        };
+        // The session it left can be listed too, before or after its copy: it says
+        // nothing of where the agent is.
+        let to = next.agents.iter().filter(same).find_map(|now| {
+            match &now.change.as_ref()?.progress {
+                Progress::Back { session_id, .. } => Some(session_id),
+                // One that was not stopped is still on this screen.
+                Progress::Failed { restored: true, .. }
+                    if *was == Progress::Stopped || !view.on() =>
+                {
+                    Some(&now.session_id)
+                }
+                _ => None,
+            }
+        })?;
+        Some((from.to_owned(), to.clone()))
+    }
+
     /// Moves the conversation in front from the session `from` to `to`, which
     /// goes on with the same agent (Claude Code started again, for instance).
     /// In NORMAL it opens in NORMAL and no key goes with it: what is being typed
     /// is held (ADR 0041), and what the old one never got is said. In INSERT it
     /// stays: what is written is for the old one, whose end leaves the text in
     /// sight (ADR 0064). A window open over the conversation stays too.
-    #[allow(dead_code)] // For the settings of an agent.
     pub(crate) fn move_the_view(&mut self, from: &str, to: &str) -> Moved {
         let Some(view) = self.live.as_mut().filter(|v| v.agent_session() == from) else {
             return Moved::NotInFront;
@@ -833,7 +876,7 @@ impl App {
         let writing = view.mode == ViewMode::Insert;
         let lost = view.loses();
         let opened = LiveView::opening(to, &view.name);
-        if writing {
+        if writing && from != to {
             view.goes_on = Some(to.to_owned());
         }
         let before = self.before();

@@ -14,6 +14,7 @@ pub mod prepare;
 mod run;
 mod seat;
 mod setup;
+mod together;
 mod view;
 
 use std::fmt::Write as _;
@@ -30,6 +31,7 @@ pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
 use seat::{action_words, seat_words};
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
+use together::SHARING;
 pub(crate) use view::draw;
 
 /// The models the dialog offers; the first is the default of a worker.
@@ -110,6 +112,12 @@ pub struct Request {
     pub model: Option<String>,
     /// `--effort`, absent for the default.
     pub effort: Option<String>,
+    /// `--permission-mode`, absent for the default. The daemon refuses it from
+    /// an agent (ADR 0067).
+    pub permission_mode: Option<String>,
+    /// Whether its lead answers for it, absent for what the person set for all.
+    /// The daemon refuses it from an agent.
+    pub lead_answers: Option<bool>,
     /// What a coordinator or a lead gives the workers it launches.
     pub worker_model: Option<String>,
     /// And their effort.
@@ -405,16 +413,7 @@ impl Plan {
 
 /// A name usable for a session and for a worktree.
 pub fn check_name(name: &str) -> Result<(), String> {
-    let good = !name.is_empty()
-        && name.len() <= 40
-        && !name.starts_with(['-', '.'])
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
-    good.then_some(()).ok_or_else(|| {
-        "a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` nor `.`"
-            .to_owned()
-    })
+    volee_proto::work::check_name(name)
 }
 
 /// The variables a launched agent gets from the client: its `HOME` (so that
@@ -645,6 +644,11 @@ fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
             .to_owned(),
         Above::Nobody => "volee shows the person that message".to_owned(),
     };
+    let tells = match above {
+        Above::Named(parent) => Some(format!("\"{parent}\"")),
+        Above::Perhaps => Some("the agent above you, when the mission has one,".to_owned()),
+        Above::Nobody => None,
+    };
     format!(
         "{who}\n\
          Do your task in this worktree and commit it on your branch. {OWN_BRANCH} {WORKER_MOVES}\n\
@@ -654,7 +658,9 @@ fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
          commits, the tests you ran and their result, and what is left. Run the last tests once \
          everything is committed, as a plain command without a pipe, so that volee sees their \
          result. {reads}: you need not announce it, and you never wait for an answer in a loop.\n\
+         {}\n\
          {}",
+        together::in_small_parts(tells.as_deref()),
         where_to_ask(above, volee, lead_answers)
     )
 }
@@ -800,7 +806,7 @@ fn as_told(repo: &Repo, setup: &Setup) -> String {
 
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
-    let lead_answers = setup.busy.lead_answers;
+    let lead_answers = request.lead_answers.unwrap_or(setup.busy.lead_answers);
     let follow = follow(request, &volee, lead_answers);
     let repos = request
         .repos
@@ -829,8 +835,9 @@ fn brief(request: &Request, setup: &Setup) -> String {
              says why, when something would be lost.\n\
              - When two workers want the same file, or a conflict lasts, you decide, never the \
              person.\n\
-             The mission is a list of actions, and an agent does one at a time. Each launch adds \
-             one. So:\n\
+             {SHARING}\
+             The mission is a list of actions. One agent does one at a time, and several agents \
+             work at the same time. Each launch adds one. So:\n\
              \x20 {volee} mission show {name}            what is done, in progress and next\n\
              \x20 {volee} mission ask {name} \"<task>\"   one more: the first free worker gets it\n\
              \x20 {volee} mission start {name} <number>  one that somebody else asked for\n\
@@ -925,6 +932,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
     }
     flag(&mut argv, "--model", &request.model);
     flag(&mut argv, "--effort", &request.effort);
+    flag(&mut argv, "--permission-mode", &request.permission_mode);
     if let Some(settings) = &setup.settings {
         argv.extend(["--settings".to_owned(), settings.display().to_string()]);
     }
@@ -947,6 +955,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
         }
     }
     let options = again::options(&argv);
+    let in_worktree = argv.iter().any(|word| word == "-w");
     if !task.is_empty() {
         argv.extend(["--".to_owned(), task.to_owned()]);
     }
@@ -977,6 +986,10 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
             options,
+            in_worktree: Some(in_worktree),
+            model: request.model.clone(),
+            permission_mode: request.permission_mode.clone(),
+            lead_answers: request.lead_answers,
             action: request.action,
             // Its branches are made with the first worker of each repository.
             trees: (request.kind == Kind::Mission).then(Vec::new),

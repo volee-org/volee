@@ -129,6 +129,17 @@ fn the_tree_shows_all_that_one_mission_left() {
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("TREE · left by checkout"), "{shown}");
     assert_eq!(crate::tree::roots(&app).len(), 2);
+    // By the name it was given since, in the Tree and where the closed ones are.
+    for card in &mut app.snapshot.missions {
+        if card.name == "checkout" {
+            card.shown = Some("faster-cart".to_owned());
+        }
+    }
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("TREE · left by faster-cart"), "{shown}");
+    app.selected = Some(CLOSED.to_owned());
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("faster-cart  "), "{shown}");
 }
 
 #[test]

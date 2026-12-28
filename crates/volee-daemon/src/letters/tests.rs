@@ -275,6 +275,12 @@ fn a_mission_is_its_coordinator() {
     assert!(of(&snapshot, "mission:none").is_err());
     assert!(of(&snapshot, "nobody").is_err());
     assert!(of(&snapshot, "").is_err());
+    // Each name it was given means it.
+    snapshot.missions[0].shown = Some("money-back".to_owned());
+    snapshot.missions[0].before = vec!["paybacks".to_owned()];
+    for to in ["mission:refunds", "mission:money-back", "paybacks"] {
+        assert_eq!(of(&snapshot, to).as_deref(), Ok("s-coord"), "{to}");
+    }
     snapshot.missions[0].closed_on = Some("2026-12-24".to_owned());
     assert!(
         of(&snapshot, "mission:refunds")
@@ -380,4 +386,31 @@ async fn a_message_that_followed_its_agent_is_not_lost_by_a_round_that_read_it_b
         ("s-new", LetterState::Waiting)
     );
     assert!(resumer.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn what_waited_for_an_agent_that_is_gone_is_not_delivered() {
+    use volee_proto::tune::{Change, Progress, Wanted};
+
+    let mut snapshot = scene(AgentState::Stopped);
+    let agent = snapshot.agents.iter_mut().find(|a| a.session_id == "s-api");
+    let agent = agent.unwrap();
+    agent.ended = Some(Ended::ByThePerson);
+    agent.change = Some(Change {
+        wanted: Wanted::default(),
+        by: None,
+        asked_at: 0,
+        since: NOW - 1_000,
+        progress: Progress::Failed {
+            why: "gone".to_owned(),
+            restored: false,
+        },
+        doubt: None,
+        gone: true,
+    });
+    let before = letter(LetterState::Waiting, 2_000);
+    assert!(matches!(step(&snapshot, &before, NOW), Step::GiveUp(_)));
+    // Written since, it opens the agent again, as for any the person ended.
+    let after = letter(LetterState::Waiting, 500);
+    assert_eq!(step(&snapshot, &after, NOW), Step::Hand);
 }

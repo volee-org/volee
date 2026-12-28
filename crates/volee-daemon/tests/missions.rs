@@ -27,21 +27,27 @@ use volee_harness::Harness;
 use volee_proto::act::{
     Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
-use volee_proto::again::{AgainClaim, ClaimParams};
+use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
-use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, UnstartedParams};
+use volee_proto::prepare::{
+    ChooseParams, LaunchRef, LookParams, Phase, PrepareAbandon, PrepareChoose, PrepareLook,
+    PrepareStart, PrepareUnstarted, StartParams, UnstartedParams,
+};
 use volee_proto::records::{
     CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
     RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
-use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
+use volee_proto::trees::{
+    DeliverParams, MissionDeliver, MissionRelease, MissionSeat, ReleaseParams, ReleaseStep,
+};
+use volee_proto::tune::{AskParams, TuneAsk, Wanted};
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
-    MissionDone, MissionFix, NewAgent, Origin, Step,
+    MissionDone, MissionFix, MissionRename, NewAgent, Origin, RenameParams, Step,
 };
 use volee_store::Store;
 
@@ -96,6 +102,7 @@ impl World {
             alive: s.state != AgentState::Stopped,
             name: Some(s.id.clone()),
             pid: Some(s.pid),
+            background: s.id.starts_with("bg-"),
             ..ListedSession::new(SessionKey::claude(&s.id), &s.dir, s.state.clone())
         });
         self.harness.set(listed.collect());
@@ -1258,7 +1265,18 @@ async fn a_version_released_elsewhere_is_not_the_one_of_the_mission() {
     let more = world.fix("The tax is wrong").await;
     assert!(more.ok && !more.opened, "{more:?}");
     assert!(more.message.contains("or take 1.2.3"), "{more:?}");
-    assert!(world.act(name, to("1.2.3")).await.ok);
+    // `origin` does not answer: it is taken, and the person reads that.
+    let gone = world.repo.with_file_name("gone.git");
+    std::fs::rename(&origin, &gone).unwrap();
+    let said = world.act(name, to("1.2.3")).await;
+    assert!(said.ok, "{said:?}");
+    assert!(
+        said.message.contains("the version is 1.2.3 now")
+            && said.message.contains("origin does not say whether v1.2.3")
+            && said.message.contains("volee mission version shop-1.2.1"),
+        "{said:?}"
+    );
+    std::fs::rename(&gone, &origin).unwrap();
     let is = |m: &MissionCard| m.version.as_ref().unwrap().version.number == "1.2.3";
     let card = world.mission(name, is).await;
     assert_eq!(card.actions.len(), 3);
@@ -2260,6 +2278,54 @@ async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
     said.unwrap();
 }
 
+/// It is stopped, and somebody has it in hand to start it again: nothing of it runs,
+/// and neither its worktree nor its mission goes. An earlier client, which does not say
+/// whom it leaves, is told that too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_comes_back_keeps_its_worktree_and_its_mission() {
+    let world = start().await;
+    let pid = common::a_process();
+    let given = world.launched("back", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("back.jsonl"), "{}\n").unwrap();
+    world.hook("back", "UserPromptSubmit").await;
+    world.list("back", &folder, AgentState::Stopped, pid);
+    world
+        .snapshot(|s| s.again.iter().any(|a| a.session_id == "back"))
+        .await;
+    let claim = ClaimParams {
+        session_id: "back".to_owned(),
+        ..ClaimParams::default()
+    };
+    let said = world.client.call::<AgainClaim>(claim).await.unwrap();
+    assert!(said.start.is_some(), "{said:?}");
+    let tidy = || TidyWorktree {
+        repo: world.repo.clone(),
+        path: folder.clone(),
+        ..TidyWorktree::default()
+    };
+    let kept = world.client.call::<WorktreesTidy>(tidy()).await.unwrap();
+    assert!(
+        !kept.ok && kept.message.contains("back is being started again"),
+        "{kept:?}"
+    );
+    assert!(folder.is_dir());
+    let said = world.close("back").await.unwrap_err();
+    assert!(said.contains("back is being started again"), "{said}");
+    // It did not start after all: both go.
+    let done = again::DoneParams {
+        session_id: "back".to_owned(),
+        said: "it did not start".to_owned(),
+        ..again::DoneParams::default()
+    };
+    assert!(world.client.call::<AgainDone>(done).await.unwrap().ok);
+    let gone = world.client.call::<WorktreesTidy>(tidy()).await.unwrap();
+    assert!(gone.ok, "{gone:?}");
+    world.close("back").await.unwrap();
+}
+
 /// It was launched there, and the person linked it elsewhere since: it is not
 /// of that mission any more, and only its folder is still its own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -3240,7 +3306,9 @@ async fn an_agent_not_seen_yet_is_not_released() {
     // Another asks something in its terminal, and Claude Code does not list it.
     world.late(&given, "unlisted");
     let mut unseen = std::process::Command::new("sh")
-        .args(["-c", "sleep 60; true", "claude", "--session-id", "unlisted"])
+        // The shell waits by itself: a program it ran would outlive it.
+        .args(["-c", "read _; true", "claude", "--session-id", "unlisted"])
+        .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
     let (ok, why) = world.release("unlisted", ReleaseStep::Done).await;
@@ -3283,4 +3351,653 @@ async fn an_agent_is_started_only_while_its_launch_is_wanted() {
     world.close("cart").await.unwrap();
     let why = world.starts("late").await.unwrap_err();
     assert!(why.contains("given up, or its mission was closed"), "{why}");
+}
+
+impl World {
+    async fn rename(&self, mission: &str, name: &str) -> Answer {
+        let params = RenameParams {
+            mission: mission.to_owned(),
+            name: name.to_owned(),
+            by: None,
+        };
+        self.client.call::<MissionRename>(params).await.unwrap()
+    }
+}
+
+/// A mission is given another name (ADR 0068): nothing of it moves, and every name
+/// it had means it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_renamed_mission_keeps_all_it_has() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let other = world.lead("other").await;
+    let agent = common::a_process();
+    let given = {
+        let _by = common::run_by(boss);
+        world.launched("proto", Some("boss"), agent).await
+    };
+    let branches = world.branches();
+    // Its own agent does not, nor a lead of others.
+    for no in [agent, other] {
+        let _by = common::run_by(no);
+        let said = world.rename("proto", "v28").await;
+        assert!(!said.ok, "{said:?}");
+    }
+    assert_eq!(world.mission("proto", |_| true).await.shown, None);
+    let asked = std::time::Instant::now();
+    {
+        let _by = common::run_by(boss);
+        let said = world.rename("proto", "v28").await;
+        assert!(said.ok, "{said:?}");
+    }
+    // At once: what is read next has it. The daemon waits five seconds for that, and a
+    // machine that is slower reads it later.
+    let at_once = asked.elapsed() < Duration::from_secs(5);
+    let named = |s: &Snapshot| s.missions.iter().any(|m| m.called() == "v28");
+    let snapshot = world.snapshot(|s| at_once || named(s)).await;
+    let card = snapshot
+        .missions
+        .iter()
+        .find(|m| m.name == "proto")
+        .unwrap();
+    assert_eq!(card.shown.as_deref(), Some("v28"));
+    assert_eq!(step(card, 1), Some(Step::Doing));
+    let mut agents = snapshot.agents.iter();
+    let worker = agents.find(|a| a.session_id == "proto").unwrap();
+    assert_eq!(worker.mission.as_deref(), Some("proto"));
+    assert_eq!(world.branches(), branches);
+    assert!(given.seat.unwrap().folder.is_dir());
+    // The person gives it one more, and each name still means it.
+    assert!(world.rename("v28", "volee-0.28").await.ok);
+    for (at, name) in ["proto", "v28", "volee-0.28"].into_iter().enumerate() {
+        let said = world.act(name, ask(&format!("More of {name}"))).await;
+        assert!(said.ok, "{name}: {said:?}");
+        let many = at + 2;
+        let card = world.mission("proto", |m| m.actions.len() == many).await;
+        assert_eq!(card.before, ["v28"]);
+    }
+    // Nobody else takes any of them.
+    for name in ["proto", "v28", "volee-0.28"] {
+        let new = LaunchRecord {
+            id: format!("new-{name}"),
+            ..world.worker(name)
+        };
+        let why = world.seat(new).await.unwrap_err();
+        assert!(why.contains(name), "{why}");
+    }
+    let said = world.rename("proto", "volee-0.28").await;
+    assert!(!said.ok && said.message.contains("already"), "{said:?}");
+    let said = world.rename("proto", "volee 0.28").await;
+    assert!(!said.ok && said.message.contains("a name is"), "{said:?}");
+    // The Journal has both, by whom.
+    let journal = world.store.journal(50).unwrap();
+    let said: Vec<&str> = journal
+        .iter()
+        .filter(|line| line.kind == "rename")
+        .map(|line| line.message.as_str())
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    let mut renames = journal.iter().filter(|line| line.kind == "rename");
+    assert!(
+        renames.all(|line| line.branch == "proto"),
+        "the first name is the one that stays"
+    );
+    assert!(
+        said.iter()
+            .any(|s| s.contains("from proto to v28") && s.contains("boss"))
+    );
+    assert!(
+        said.iter()
+            .any(|s| s.contains("from v28 to volee-0.28, by you"))
+    );
+    // Back to the first.
+    assert!(world.rename("volee-0.28", "proto").await.ok);
+    let card = world.mission("proto", |m| m.shown.is_none()).await;
+    assert_eq!(card.before, ["v28", "volee-0.28"]);
+}
+
+/// It keeps its name once it is closed, and a new one of the first name does not
+/// have it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_closed_mission_keeps_the_name_it_was_given() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    assert!(world.rename("cart", "basket").await.ok);
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Stopped, 4_000_002);
+    let gone = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        !agents.any(|a| a.session_id == "cart" && a.alive)
+    };
+    world.snapshot(gone).await;
+    // By the name the person knows.
+    let params = CloseMissionParams {
+        name: "basket".to_owned(),
+        undone: vec![1],
+        ..CloseMissionParams::default()
+    };
+    world
+        .client
+        .call::<RecordsCloseMission>(params)
+        .await
+        .unwrap();
+    let closed_as = |shown: &'static str| {
+        move |s: &Snapshot| {
+            let mut missions = s.missions.iter().filter(|m| m.closed_on.is_some());
+            missions.any(|m| m.name == "cart" && m.shown.as_deref() == Some(shown))
+        }
+    };
+    world.snapshot(closed_as("basket")).await;
+    // It is named again, closed as it is.
+    assert!(world.rename("basket", "trolley").await.ok);
+    world.snapshot(closed_as("trolley")).await;
+}
+
+/// Two missions, one name, one moment: one of them is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_missions_do_not_get_one_name_at_once() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    world.launched("docs", None, common::a_process()).await;
+    for round in 0..5 {
+        let wanted = format!("next-{round}");
+        let (one, two) = tokio::join!(world.rename("cart", &wanted), world.rename("docs", &wanted));
+        assert!(one.ok != two.ok, "{one:?} {two:?}");
+        let refused = if one.ok { two } else { one };
+        assert!(refused.message.contains("already"), "{refused:?}");
+        let named = |s: &Snapshot| s.missions.iter().filter(|m| m.called() == wanted).count();
+        let snapshot = world.snapshot(|s| named(s) > 0).await;
+        assert_eq!(named(&snapshot), 1);
+    }
+}
+
+/// Renamed while its coordinator is stopped: resumed, it goes on with the name it
+/// was told, and its workers deliver to the branch they know.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_resumed_goes_on_with_the_old_name() {
+    let world = start().await;
+    let coordinator = common::a_process();
+    let put = LaunchRecord {
+        kind: Place::Mission,
+        mission: Some("refunds".to_owned()),
+        objective: Some("refund".to_owned()),
+        trees: Some(Vec::new()),
+        ..world.worker("coord")
+    };
+    world.client.call::<RecordsPut>(put).await.unwrap();
+    let is = |alive: bool| {
+        move |s: &Snapshot| {
+            let mut agents = s.agents.iter();
+            agents.any(|a| a.session_id == "coord" && a.alive == alive)
+        }
+    };
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world.snapshot(is(true)).await;
+    world.list("coord", &world.repo, AgentState::Stopped, coordinator);
+    world.snapshot(is(false)).await;
+    let said = world.rename("refunds", "money-back").await;
+    assert!(said.ok, "{said:?}");
+    let resumed = common::a_process();
+    world.list("coord", &world.repo, AgentState::Idle, resumed);
+    world.snapshot(is(true)).await;
+    // It launches with the only name it was told.
+    let given = {
+        let _by = common::run_by(resumed);
+        let worker = LaunchRecord {
+            mission: Some("refunds".to_owned()),
+            ..world.worker("api")
+        };
+        world.seat(worker).await.unwrap()
+    };
+    assert_eq!(given.mission.as_deref(), Some("refunds"));
+    let branch = given.seat.unwrap().branch;
+    // The new name does the same, and that worker delivers there.
+    let given = {
+        let _by = common::run_by(resumed);
+        let worker = LaunchRecord {
+            mission: Some("money-back".to_owned()),
+            ..world.worker("docs")
+        };
+        world.seat(worker).await.unwrap()
+    };
+    assert_eq!(given.mission.as_deref(), Some("refunds"));
+    let seat = given.seat.unwrap();
+    assert!(seat.own && seat.branch == branch, "{seat:?}");
+    // What `claude -w docs` does.
+    let folder = seat.folder.to_str().unwrap();
+    git(
+        &world.repo,
+        &["worktree", "add", "-qb", "docs", folder, &branch],
+    );
+    let agent = common::a_process();
+    world.list("docs", &seat.folder, AgentState::Idle, agent);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.pid == Some(agent)))
+        .await;
+    std::fs::write(seat.folder.join("docs.md"), "1\n").unwrap();
+    git(&seat.folder, &["add", "."]);
+    git(&seat.folder, &["commit", "-qm", "say it"]);
+    {
+        let _by = common::run_by(agent);
+        let by = DeliverParams { by: None };
+        let said = world.client.call::<MissionDeliver>(by).await.unwrap();
+        assert!(said.ok, "{said:?}");
+        assert!(said.message.contains(&branch), "{said:?}");
+    }
+    let log = git(&world.repo, &["log", "--format=%s", &branch]);
+    assert!(log.contains("say it"), "{log}");
+    let card = world.mission("refunds", |_| true).await;
+    assert_eq!(card.shown.as_deref(), Some("money-back"));
+}
+
+/// A mission opened for something else becomes the one of a version.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_open_mission_is_given_a_version() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let agent = common::a_process();
+    {
+        let _by = common::run_by(boss);
+        world.launched("proto", Some("boss"), agent).await;
+    }
+    let number = |number: &str| Change::Version {
+        number: number.to_owned(),
+    };
+    // Its repository has no version yet.
+    let said = world.act("proto", number("1.3.0")).await;
+    assert!(
+        !said.ok && said.message.contains("has no version"),
+        "{said:?}"
+    );
+    world.tag("v1.2.0");
+    // Not by its agent, and not one that is out.
+    {
+        let _by = common::run_by(agent);
+        let said = world.act("proto", number("1.3.0")).await;
+        assert!(!said.ok && said.message.contains("refused"), "{said:?}");
+    }
+    let said = world.act("proto", number("1.2.0")).await;
+    assert!(
+        !said.ok && said.message.contains("released already"),
+        "{said:?}"
+    );
+    {
+        let _by = common::run_by(boss);
+        let said = world.act("proto", number("1.3.0")).await;
+        assert!(said.ok, "{said:?}");
+    }
+    let card = world.mission("proto", |m| m.version.is_some()).await;
+    let version = card.version.as_ref().unwrap();
+    assert_eq!(version.version.tag(), "v1.3.0");
+    assert!(!version.frozen);
+    let release = card.actions.last().unwrap();
+    assert!(
+        release.release && release.state == Step::Next,
+        "{release:?}"
+    );
+    assert_eq!(release.goal, "Release 1.3.0");
+    // What is wrong goes there, before the release, and opens nothing.
+    let said = world.fix("The total is wrong").await;
+    assert!(said.ok && !said.opened, "{said:?}");
+    let card = world.mission("proto", |m| m.actions.len() == 3).await;
+    assert_eq!(card.actions[1].goal, "The total is wrong");
+    assert!(card.actions[2].release);
+    // No other mission prepares the same.
+    world.launched("docs", None, common::a_process()).await;
+    let said = world.act("docs", number("1.3.0")).await;
+    assert!(
+        !said.ok && said.message.contains("proto prepares 1.3.0"),
+        "{said:?}"
+    );
+    assert!(world.act("docs", number("1.4.0")).await.ok);
+}
+
+/// Whether the only agent of `mission` is the worker `session`.
+fn is_alone(snapshot: &Snapshot, mission: &str, session: &str) -> bool {
+    let mut its = (snapshot.agents.iter()).filter(|a| a.mission.as_deref() == Some(mission));
+    let one = its.next().map(|a| (a.session_id.as_str(), a.place));
+    one == Some((session, Place::Worker)) && its.next().is_none()
+}
+
+/// The start of an id is written, and nothing proves which session it is: that one stays
+/// apart, its card stays, and the person says it with `L`. One agent is left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_that_proves_nothing_is_settled_by_the_person() {
+    const CAME: &str = "48ea197e-1111-4222-8333-444455556666";
+    let world = start().await;
+    let project = world.projects.join("any");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join(format!("{CAME}.jsonl")), "{}\n").unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let unknown = LaunchRecord {
+        session_id: None,
+        ..world.worker("cart")
+    };
+    let given = world.seat(unknown).await.unwrap();
+    world.starts("cart").await.unwrap();
+    let put = LaunchRecord {
+        short_id: Some("48ea197e".to_owned()),
+        ..given.clone()
+    };
+    world.client.call::<RecordsPut>(put).await.unwrap();
+    world.harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("cart".to_owned()),
+        pid: Some(world.process.id()),
+        ..ListedSession::new(
+            SessionKey::claude(CAME),
+            given.seat.unwrap().folder,
+            AgentState::Idle,
+        )
+    }]);
+    let unstarted = UnstartedParams {
+        launch: "cart".to_owned(),
+        why: "claude did not say the session it started".to_owned(),
+    };
+    let client = &world.client;
+    client.call::<PrepareUnstarted>(unstarted).await.unwrap();
+    let doubt = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == CAME && a.may_be.is_some() && a.place == Place::Own)
+    };
+    let shown = world.snapshot(doubt).await;
+    assert!(is_alone(&shown, "cart", "launch:cart"));
+    let link = linking(CAME, Some("cart"), None);
+    client.call::<RolesLink>(link).await.unwrap();
+    world.snapshot(|s| is_alone(s, "cart", CAME)).await;
+}
+
+/// Nothing showed the agent, though it runs: a message to it is refused, with the way
+/// out, and that way works. The person says which session it is, and it gets the next.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_to_one_that_nothing_showed_goes_once_the_person_links_it() {
+    use volee_proto::letters::{LettersSend, SendLetter};
+    const CAME: &str = "28ea197e-1111-4222-8333-444455556666";
+    let world = start().await;
+    let unknown = LaunchRecord {
+        session_id: None,
+        ..world.worker("cart")
+    };
+    let given = world.seat(unknown).await.unwrap();
+    // As a client does: right before it starts it, then once it cannot say what came.
+    world.starts("cart").await.unwrap();
+    let unstarted = UnstartedParams {
+        launch: "cart".to_owned(),
+        why: "claude did not say the session it started".to_owned(),
+    };
+    let client = &world.client;
+    client.call::<PrepareUnstarted>(unstarted).await.unwrap();
+    let send = |to: &str| {
+        client.call::<LettersSend>(SendLetter {
+            to: to.to_owned(),
+            text: "Use the new client.".to_owned(),
+            key: "k1".to_owned(),
+            ..SendLetter::default()
+        })
+    };
+    let worker = |s: &Snapshot, id: &str| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| {
+            a.session_id == id && a.place == Place::Worker && a.mission.as_deref() == Some("cart")
+        })
+    };
+    let card = "launch:cart";
+    world.snapshot(|s| worker(s, card)).await;
+    let why = send(card).await.unwrap().refused.unwrap();
+    assert!(
+        why.contains("claude did not say") && why.contains("`L` on that session"),
+        "{why}"
+    );
+    // It runs: a session of its name, in its folder, and that is no proof.
+    let folder = given.seat.unwrap().folder;
+    world.harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("cart".to_owned()),
+        pid: Some(world.process.id()),
+        ..ListedSession::new(SessionKey::claude(CAME), &folder, AgentState::Idle)
+    }]);
+    let doubt = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == CAME && a.may_be.is_some() && a.place == Place::Own)
+    };
+    let shown = world.snapshot(doubt).await;
+    assert!(worker(&shown, card), "its card is still the agent");
+    let why = send(card).await.unwrap().refused.unwrap();
+    assert!(why.contains("A session of that name is there"), "{why}");
+    let link = linking(CAME, Some("cart"), None);
+    client.call::<RolesLink>(link).await.unwrap();
+    // The card is gone: one agent is left.
+    world.snapshot(|s| is_alone(s, "cart", CAME)).await;
+    let gone = send(CAME).await.unwrap();
+    assert!(gone.letter.is_some(), "{:?}", gone.refused);
+}
+
+/// A worker its lead launches, all the way: its project is prepared, it starts, Claude
+/// Code gives the start of its id, lists it, and its conversation is written. It is one agent of the
+/// mission from the first moment to the last.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_is_tied_to_its_launch_from_its_card_to_its_conversation() {
+    const CAME: &str = "38ea197e-1111-4222-8333-444455556666";
+    let world = start().await;
+    let look = LookParams {
+        repo: world.repo.clone(),
+        launch: None,
+    };
+    let agreed = ChooseParams {
+        repo: world.repo.clone(),
+        launch: None,
+        token: (world.client.call::<PrepareLook>(look).await.unwrap()).token,
+        never: false,
+        commands: vec!["echo ready".to_owned()],
+        copies: Vec::new(),
+    };
+    let said = world.client.call::<PrepareChoose>(agreed).await.unwrap();
+    assert!(said.ok, "{}", said.message);
+    let boss = world.lead("boss").await;
+    let _by = common::run_by(boss);
+    let given = world
+        .seat(LaunchRecord {
+            session_id: None,
+            parent: Some("boss".to_owned()),
+            ..world.worker("cart")
+        })
+        .await
+        .unwrap();
+    let is = |s: &Snapshot, id: &str| {
+        let mut agents = s.agents.iter();
+        let under = agents.any(|a| a.session_id == id && a.parent.as_deref() == Some("boss"));
+        under && is_alone(s, "cart", id)
+    };
+    let prepare = StartParams {
+        launch: "cart".to_owned(),
+        without: false,
+    };
+    let runs = world.client.call::<PrepareStart>(prepare).await.unwrap();
+    assert!(runs.is_some());
+    let ready = |a: &UiAgent| {
+        a.preparation
+            .as_ref()
+            .is_some_and(|p| p.phase == Phase::Ready)
+    };
+    world
+        .snapshot(|s| is(s, "launch:cart") && s.agents.iter().any(ready))
+        .await;
+    world.starts("cart").await.unwrap();
+    let put = |session: Option<&str>| {
+        let record = LaunchRecord {
+            short_id: Some("38ea197e".to_owned()),
+            session_id: session.map(str::to_owned),
+            ..given.clone()
+        };
+        world.client.call::<RecordsPut>(record)
+    };
+    put(None).await.unwrap();
+    world.snapshot(|s| is(s, "launch:cart")).await;
+    let folder = given.seat.clone().unwrap().folder;
+    let began = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let began = i64::try_from(began.unwrap().as_millis()).unwrap();
+    let mut listed = world.harness.list().unwrap().sessions;
+    listed.push(ListedSession {
+        alive: true,
+        background: true,
+        name: Some("cart".to_owned()),
+        pid: Some(world.process.id()),
+        started_at: Some(volee_core::time::Timestamp::from_millis(began)),
+        ..ListedSession::new(SessionKey::claude(CAME), &folder, AgentState::Idle)
+    });
+    world.harness.set(listed);
+    world.snapshot(|s| is(s, CAME)).await;
+    // Its client says the whole id after that, and its conversation comes.
+    put(Some(CAME)).await.unwrap();
+    let project = world.projects.join("cart");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join(format!("{CAME}.jsonl")), "{}\n").unwrap();
+    put(Some(CAME)).await.unwrap();
+    let now = world.snapshot(|s| is(s, CAME)).await;
+    let agent = now.agents.iter().find(|a| a.session_id == CAME).unwrap();
+    assert_eq!(agent.launch.as_deref(), Some("cart"));
+}
+
+/// Nothing was written of the session a launch started (ADR 0015): one with its
+/// name and its folder can be anybody's, until the person says that it is it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_nothing_proves_is_the_agent_once_the_person_links_it() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let nothing = LaunchRecord {
+        session_id: None,
+        starts_at: None,
+        ..given.clone()
+    };
+    let body = serde_json::to_string(&nothing).unwrap();
+    world.store.put_launch(&given.id, &body, 1).unwrap();
+    // Any launch makes the interface read them again.
+    world.lead("boss").await;
+    let is = |s: &Snapshot, wanted: &dyn Fn(&UiAgent) -> bool| {
+        s.agents.iter().any(|a| a.session_id == "cart" && wanted(a))
+    };
+    let unproven = |a: &UiAgent| a.may_be.is_some() && a.place == Place::Own;
+    let shown = world.snapshot(|s| is(s, &unproven)).await;
+    let agent = shown
+        .agents
+        .iter()
+        .find(|a| a.session_id == "cart")
+        .unwrap();
+    assert_eq!((&agent.mission, &agent.launch), (&None, &None));
+    assert!(shown.missions.iter().any(|m| m.name == "cart"), "it stays");
+    // The person says that it is the worker of that mission.
+    let link = linking("cart", Some("cart"), None);
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let its = |a: &UiAgent| a.launch.as_ref() == Some(&given.id) && a.place == Place::Worker;
+    let shown = world.snapshot(|s| is(s, &its)).await;
+    let agent = shown
+        .agents
+        .iter()
+        .find(|a| a.session_id == "cart")
+        .unwrap();
+    assert_eq!(agent.mission.as_deref(), Some("cart"));
+    assert_eq!(agent.may_be, None);
+    let open = world.store.open_launches().unwrap();
+    let mut open = open
+        .iter()
+        .map(|b| serde_json::from_str::<LaunchRecord>(b).unwrap());
+    let written = open.find(|r| r.id == given.id).unwrap();
+    assert_eq!(written.session_id.as_deref(), Some("cart"));
+}
+
+/// A change of settings that waits is let go with its agent (ADR 0067): made later,
+/// it would start again an agent whose mission is closed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_change_of_settings_goes_with_the_agent_it_waits_for() {
+    let world = start().await;
+    let state = Paths::rooted(world.repo.with_file_name("volee")).state_dir;
+    let file = state.join("tune.json");
+    let let_go = async |name: &str| {
+        let line = format!("settings of {name}: let go: ");
+        for _ in 0..TRIES {
+            let journal = world.store.journal(50).unwrap();
+            if let Some(line) = journal.iter().find(|j| j.message.contains(&line)) {
+                return line.message.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{name}: {:#?}", world.store.journal(50).unwrap());
+    };
+    let asks = |s: &Snapshot, name: &str| {
+        let mut cards = s.decisions.iter();
+        cards.any(|card| card.session_id == name && card.is_about_settings())
+    };
+    for name in ["bg-cart", "bg-till", "bg-docs"] {
+        let pid = common::a_process();
+        let folder = world.launched(name, None, pid).await.seat.unwrap().folder;
+        world.list(name, &folder, AgentState::Working, pid);
+        let works = |a: &UiAgent| a.session_id == name && a.state == Some(AgentState::Working);
+        world.snapshot(|s| s.agents.iter().any(works)).await;
+        let params = AskParams {
+            session_id: name.to_owned(),
+            wanted: Wanted {
+                effort: Some("high".to_owned()),
+                ..Wanted::default()
+            },
+            ..AskParams::default()
+        };
+        let said = world.client.call::<TuneAsk>(params).await.unwrap();
+        assert!(said.ok, "{said:?}");
+        // The stop waits for the person, and so does nothing else of the agent.
+        // The daemon has this file too: it never sees half of it, and when it wrote
+        // over this it is written again, before the agent rests.
+        let written = async || {
+            for _ in 0..TRIES {
+                let mut waits: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+                let progress = &mut waits["changes"][name]["change"]["progress"];
+                if progress["state"] == "ask-again" {
+                    return;
+                }
+                *progress =
+                    serde_json::json!({"state": "ask-again", "why": "it started something"});
+                let beside = file.with_extension("test");
+                std::fs::write(&beside, waits.to_string()).unwrap();
+                std::fs::rename(&beside, &file).unwrap();
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            panic!("{name}: never kept");
+        };
+        written().await;
+        world.snapshot(|s| asks(s, name)).await;
+        written().await;
+        world.list(name, &folder, AgentState::Idle, pid);
+        let rests = |a: &UiAgent| a.session_id == name && a.state == Some(AgentState::Idle);
+        world
+            .snapshot(|s| asks(s, name) && s.agents.iter().any(rests))
+            .await;
+    }
+    // Its mission is closed, and Claude Code still lists it.
+    world.close("bg-cart").await.unwrap();
+    let said = let_go("bg-cart").await;
+    assert!(said.contains("its mission is closed"), "{said}");
+    // It is released.
+    for step in [ReleaseStep::Ends, ReleaseStep::Done] {
+        let (ok, why) = world.release("bg-till", step).await;
+        assert!(ok, "{why}");
+    }
+    let_go("bg-till").await;
+    // It is stopped.
+    let sessions = world.sessions.lock().unwrap().clone();
+    let docs = sessions.iter().find(|s| s.id == "bg-docs").unwrap();
+    world.list("bg-docs", &docs.dir, AgentState::Stopped, docs.pid);
+    let said = let_go("bg-docs").await;
+    assert!(said.contains("stopped"), "{said}");
+    // Nothing is left to ask nor to make, and nothing was touched.
+    let open = |a: &UiAgent| a.change.as_ref().is_some_and(|c| c.progress.open());
+    let over = |s: &Snapshot| {
+        let cards = ["bg-cart", "bg-till", "bg-docs"];
+        !s.agents.iter().any(open) && !cards.iter().any(|name| asks(s, name))
+    };
+    world.snapshot(over).await;
+    let journal = world.store.journal(50).unwrap();
+    let stops = journal
+        .iter()
+        .filter(|j| j.message.contains("stopped for the change"));
+    assert_eq!(stops.count(), 0);
 }

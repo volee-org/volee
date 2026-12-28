@@ -38,6 +38,9 @@ const WORK_PACE_MS: i64 = 5_000;
 pub(crate) const GUARD_MS: i64 = 500;
 /// How often typing an answer asks for more time.
 const EXTEND_EVERY_MS: i64 = 30_000;
+/// What is said to one's own words about the settings of an agent.
+pub(crate) const ONLY_ITS_ANSWERS: &str =
+    "volee asks this one: choose an answer, it takes no text.";
 
 /// A request of the daemon, answered later by a [`Reply`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +80,12 @@ pub enum Call {
     Disk,
     /// Removes these builds, one worktree after the other.
     Clean(volee_proto::disk::CleanParams),
+    /// The settings of an agent today.
+    Tuning(String),
+    /// Change them.
+    Tune(Box<volee_proto::tune::AskParams>),
+    /// Let go of the change that waits for it.
+    TuneCancel(String),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -97,6 +106,8 @@ pub enum Call {
     Restore(PathBuf),
     /// Change what a mission has to do.
     Act(Box<volee_proto::work::ActParams>),
+    /// Give a mission another name.
+    Rename(Box<volee_proto::work::RenameParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -128,8 +139,14 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// A setting was changed, or why it was not.
+    Setting(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
+    /// The settings of an agent, or why they are not read.
+    Tuning(String, Result<volee_proto::tune::Tuning, String>),
+    /// What came of a change of them, or of a cancel.
+    Tuned(String, Acted),
     /// Whether volee holds a message: the session, its key, the answer.
     Letter(String, String, Result<LetterSent, String>),
     /// A message was taken back, or not: the session, its words.
@@ -161,6 +178,11 @@ pub enum Reply {
     /// What came of a change to a mission.
     Changed(
         Box<volee_proto::work::ActParams>,
+        Box<volee_proto::work::Answer>,
+    ),
+    /// What came of another name for a mission, with that name.
+    Renamed(
+        Box<volee_proto::work::RenameParams>,
         Box<volee_proto::work::Answer>,
     ),
     /// A call failed.
@@ -771,14 +793,15 @@ impl App {
         let questions = asked(&card);
         let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
         let question = questions.get(form.step)?;
-        // The options, then "Other answer".
+        // The options, then "Other answer", where it takes one.
         let last = question.options.len();
+        let end = last.saturating_sub(usize::from(card.is_about_settings()));
         match code {
             KeyCode::Up | KeyCode::Char('k') => form.cursor = form.cursor.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(last),
+            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(end),
             KeyCode::Char(c @ '1'..='9') => {
                 let at = usize::from(c as u8 - b'1');
-                if at <= last {
+                if at <= end {
                     form.cursor = at;
                     if question.multi && at < last && !form.ticked.remove(&at) {
                         form.ticked.insert(at);
@@ -853,6 +876,11 @@ impl App {
     /// Opens the field of "Other answer", under the question that is open.
     fn answer_in_words(&mut self) -> Option<Effect> {
         let card = self.request()?.clone();
+        if card.is_about_settings() {
+            self.tell(ONLY_ITS_ANSWERS.to_owned());
+            self.hold_the_sentence();
+            return None;
+        }
         let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
         form.cursor = asked(&card).get(form.step)?.options.len();
         form.typing = Some(self.typed_before(&card.id, form.step));
@@ -872,7 +900,11 @@ impl App {
         if matches!(self.connection, crate::app::Connection::Offline(_)) {
             return Err(crate::can::UNREACHABLE.to_owned());
         }
-        if self.request().map(|card| card.kind) == Some(DecisionKind::Question) {
+        let card = self.request();
+        if card.is_some_and(DecisionCard::is_about_settings) {
+            return Err(ONLY_ITS_ANSWERS.to_owned());
+        }
+        if card.map(|card| card.kind) == Some(DecisionKind::Question) {
             return Ok(self.answer_in_words());
         }
         self.can_press(Do::Deny)?;
@@ -1305,7 +1337,7 @@ impl App {
             // One line per agent in the way: a window holds them all.
             Err((Some(mission), lines)) => {
                 self.overlay = Some(Overlay::Told(Report {
-                    title: format!("close mission {mission}"),
+                    title: format!("close mission {}", self.mission_called(&mission)),
                     lines,
                 }));
                 return None;
@@ -1365,7 +1397,8 @@ impl App {
             }
             Err(lines) => {
                 let text = std::mem::take(text);
-                let title = format!("close mission {mission}");
+                let called = volee_proto::mission::called(&self.snapshot.missions, mission);
+                let title = format!("close mission {called}");
                 if text.is_empty() {
                     self.act.mode = Mode::None;
                     self.hear(Report { title, lines });
@@ -1418,7 +1451,7 @@ impl App {
     }
 
     /// Opens an editor, asking which one when there are several.
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         session_id: Option<String>,
         dir: Option<PathBuf>,
@@ -2119,8 +2152,11 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Setting(said) => return self.setting_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
+            Reply::Tuning(session, read) => self.tuning_read(&session, read),
+            Reply::Tuned(session, said) => return self.tuned(&session, &said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
             Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {
@@ -2214,6 +2250,7 @@ impl App {
             }
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
+            Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.act.removing = None;

@@ -8,7 +8,7 @@ the command that started it: after changing a variable the daemon reads, run
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `VOLEE_CONFIG_DIR` | `$XDG_CONFIG_HOME/volee`, else `~/.config/volee` | `config.lua`, `rules.lua`, `repos.json`, `tui.json`, `sound.json`. |
+| `VOLEE_CONFIG_DIR` | `$XDG_CONFIG_HOME/volee`, else `~/.config/volee` | `config.lua`, `rules.lua`, `settings.json`, `repos.json`, `tui.json`, `sound.json`. |
 | `VOLEE_STATE_DIR` | `$XDG_STATE_HOME/volee/daemon`, else `~/.local/state/volee/daemon` | The database, the hook token, the logs. |
 | `VOLEE_SOCKET` | `volee.sock` in the state directory | The daemon's socket. |
 

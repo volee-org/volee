@@ -14,7 +14,9 @@ use volee_proto::work::{Origin, Step, frozen};
 
 use super::rights::open_one;
 use super::under_way::{Launches, STARTS_MS};
-use super::{add, asker, begin, is_only, is_open, is_taken, may_lead, new, next, opened_by};
+use super::{
+    add, asker, begin, is_only, is_open, is_taken, may_lead, new, next, opened_by, shown_by,
+};
 use super::{put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
@@ -29,6 +31,14 @@ const STARTS: &str = "starts work in it";
 /// An agent is left from a mission of this name.
 fn taken(name: &str) -> String {
     format!("an agent is still there from another mission called {name}: choose another name")
+}
+
+/// The open mission opened as `holder` is, or was, called `name` (ADR 0068).
+fn shown_so(holder: &str, name: &str) -> String {
+    format!(
+        "{name} is a name of the open mission {holder}: launch it with --mission {name} to work \
+         there, or choose another name"
+    )
 }
 
 /// Why nobody is started in the mission `name`: no open one has that name.
@@ -185,6 +195,9 @@ fn free_name(
     let (store, name) = (all.store, &worker.name);
     if !is_taken(store, launches, name) {
         return Ok(name.clone());
+    }
+    if let Some(holder) = shown_by(store, launches, name) {
+        return Err(shown_so(&holder, name));
     }
     let repo = match GitCli::new().repo_info(&worker.cwd) {
         Ok(Some(info)) => info.main_checkout,
@@ -343,7 +356,8 @@ fn may_add(
         Place::Mission if is_open(store, launches, name) => Err(format!(
             "an open mission is already called {name}: choose another name"
         )),
-        Place::Mission if is_taken(store, launches, name) => Err(taken(name)),
+        Place::Mission if is_taken(store, launches, name) => Err(shown_by(store, launches, name)
+            .map_or_else(|| taken(name), |holder| shown_so(&holder, name))),
         Place::Worker => {
             let mission = open_one(snapshot, launches, name)
                 .ok_or_else(|| not_open(launches, name, &record.cwd))?;

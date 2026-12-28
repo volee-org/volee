@@ -67,7 +67,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
 | `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
 | `3` | **Messages** | Two tabs, `h` and `l` go from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
@@ -129,6 +129,26 @@ than its window is read to its end first: `j` goes down, `G` to the end. See
 
 Quitting while `C` or `F` still has worktrees to go through says how many are
 left; the same key again quits. The one being removed goes on, the others stay.
+
+### What you did right before quitting
+
+You answer, send a message, change a setting, merge or launch, then quit with `q`
+or `ctrl+c`: volee stays until what you did is answered, which is nearly always at
+once, and closes by itself.
+
+- After a moment the bottom line says what is still on its way. `q` or `ctrl+c`
+  leaves without waiting.
+- volee waits five seconds at most, and not at all for a daemon that is not there.
+  A launch, the close of a mission, a merge or the removal of a worktree has a minute:
+  better a slow way out than one of these stopped halfway.
+- What nobody confirmed is written in your terminal once volee is closed, with why
+  and the words you had typed. It may have been done all the same: volee says so
+  when it does not know. Claude Code goes on showing its own question until an
+  answer reaches it.
+- **The wait covers those keys only.** A terminal window you close, or a volee
+  that is killed, ends at once: an answer given in the last moments may not
+  arrive, and nothing says so. What volee keeps on disk, such as a text you were
+  writing, is there again.
 
 ### A question volee no longer holds
 
@@ -280,6 +300,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
 | `space a t` | Tell it the role that waits, now |
+| `space a n` | [Give the mission another name](#another-name-for-a-mission) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
 | `space a z` | Put away what is over: [every mission that is to close](#the-missions-that-are-over), or [work nobody took](#work-nobody-took) |
 | `space a k` | [End the selected agent](#ending-an-agent) |
@@ -287,6 +308,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
+| `,` | [The settings](#settings) |
 | `space n` | Messages |
 | `space q` | Quit |
 
@@ -312,6 +334,21 @@ of a mission, new mission under a lead, make it a lead, or on its own (which
 unlinks). It records a fact in `roles.json` of the state directory, and types
 nothing into the session. It works for any AI volee sees, not only Claude Code.
 From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
+
+A role volee gave at a launch follows the id of the session, never its name: a session of
+yours with the same name, in the same folder, gets nothing from it. When volee does not
+know which session a launch started (Claude Code did not list it in time, or the daemon
+was not there to write it), the card says `may be the worker of checkout, not proven`.
+The same is said of a session where an agent may go on after a `/clear` that volee could
+not prove. The agent volee was to start keeps its own card until you say which it is.
+volee then hands it no message from an agent, does not change its settings and does not
+close its mission over it. Link it with `L` as what it is: volee knows it from then on,
+with the options it was launched with. If it is another one, link it to nothing.
+
+An agent keeps the name it was launched with, even when you rename its session in Claude
+Code, or Claude Code does. Its card and the window of its settings then say
+`called X in Claude Code`, and `volee tell`, `volee tune` and `volee release` take either
+name.
 
 ### Telling the session its role
 
@@ -550,6 +587,7 @@ opens in INSERT.
 | `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
+| `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
@@ -792,8 +830,27 @@ pass. When it saw no run since the last change, the zoom says `tests not known` 
 offers the release, and the window says it again before `y`. Tests that failed hold the release,
 as an action in progress or asked does. An action, or a release, that its agent did not get says
 `not received` and why: `s`, or `1`, starts it again. `n` adds one more fix, `v` changes
-the number. When its tag is out, `y` opens the window that closes the mission. Nothing
+the number. On a mission that prepares no version, `v` gives it one. When its tag is out, `y` opens the window that closes the mission. Nothing
 is released or closed by itself.
+
+## Another name for a mission
+
+A mission is named when it is opened, when the least is known of it. Select one of its
+agents and press `space a n`: type the new name (up to 40 letters, digits, `-`, `_`
+or `.`), then `↵`. It is on every screen at once. A mission that prepares a version shows
+your name first, then its number.
+
+Nothing else moves. Its agents go on, its branch is still `mission/<first name>`, its
+folder, its journal and its results are the same, and the session of its coordinator
+keeps its name: the card of an agent (`o`) says `opened as`. The first name, and any it had
+in between, still mean it, in a command and for its agents. They and the lead above
+them read the new name with their next hook; nobody is woken for it. So a name another
+mission has or had is refused. The first name, typed again, takes the other one away.
+
+Your lead may do the same with `volee mission rename <name> <new name>`, for the
+missions under it; its coordinator and its workers may not. A closed mission is named with that
+command. The Journal says who did it
+([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
 ## Closing a mission
 
@@ -837,8 +894,8 @@ Closing tidies, and only by proof (ADR 0028):
   the command that ends one yourself (`kill <pid>`). A worktree where a program
   still runs is kept, and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
-  nothing else holds (a lab, a database, notes: not `target`, `node_modules`, the pages mdBook builds beside a `book.toml` or
-  other build outputs). The window says what, how many and where
+  nothing else holds (a lab, a database, notes: not [what a build makes
+  again](#what-a-build-makes-again)). The window says what, how many and where
   (`lab/ (1204 files, 19.0 GB)`). Only you can give them up, one worktree at a
   time, with `volee mission close <name> --remove <worktree>`: your yes to
   closing the mission is not that. Uncommitted changes and commits the base
@@ -884,6 +941,76 @@ closes one of them, and asks you about what it holds. Each is looked at again ri
 it closes: one whose agent runs again, or that changed since you read the window, stays open, and
 volee says why. Selected, they are drawn together in the Tree.
 
+## The settings of an agent
+
+Select it, press `,` then `tab`, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
+its lead answers its questions for you. The first column says what it runs with today, as
+Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
+then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
+`unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`. If they
+could not be read, the window says why and `r` reads them again.
+
+Claude Code takes these settings when a session starts, so volee stops the agent and
+starts it again on its conversation, a few seconds later. The window says beforehand:
+
+- when: at once if it rests, else at the end of its turn, once no question, no permission
+  and no subagent waits. You can close volee meanwhile, and `x` lets the change go;
+- what is kept: its conversation, name, mission, branch and waiting messages;
+- what is lost: words typed in its prompt and not sent, in any terminal that shows it. Send
+  them or copy them first;
+- what it costs: another model reads the whole conversation once without its cache;
+- what ends with it: a server or a command it left running. What only carries its mark,
+  with no program above it that is the agent, is said apart: `Not sure that it is its
+  own`. If it starts another one before the change, volee touches nothing and asks for a
+  new yes.
+
+When volee cannot prove that a session is the agent it launched, it says so and changes
+nothing: see [Roles and linking](#roles-and-linking).
+
+A worker goes on in a copy of its conversation, because Claude Code makes one; the old
+session stays in `claude agents`, stopped, and volee no longer counts it. Leave it there:
+both sessions share one folder. Once its work is committed and pushed and the agent stopped,
+`ctrl+x` on the old one removes that folder: nothing that was pushed is lost, but the agent
+cannot come back there. A lead or a coordinator keeps its session.
+
+If its conversation is open in volee, its terminal closes with the agent and opens again by
+itself, in NORMAL, once the agent is back. In INSERT what you were writing stays in sight:
+`esc`, then `↵`, opens the agent again.
+
+If the agent does not start with the new settings, volee puts the old ones back, once, and
+says why. Claude Code finds out that a model does not exist only at the next turn: until
+then the window says that the model is not certain yet. If that turn fails for this reason,
+the old model comes back and is given the same message again.
+
+If you changed the permission mode in the session (`shift+tab`), the window says so before
+your yes: volee does not set the older one again. When a lead asks for the change, it waits
+for your yes instead.
+
+In `manual`, `acceptEdits` and `plan`, the agent may ask you before a command, `volee done`
+included: it then waits for you where in `auto` it went on. The window says so before your
+yes.
+
+*The lead answers* holds at once and stops nothing. *As for all* follows
+[`lead.answers`](configuration.md#lead); *yes* and *no* are for this agent alone.
+
+What volee cannot change says why: another AI, an agent in a terminal or a pane, which
+would close under you, or one volee did not launch. Only you change the permissions and
+who answers. The lead above an agent may change its model and its effort, with
+[`volee tune`](cli.md#writing-resuming-tidying); no agent changes its own. The Journal
+says who asked for what. The decision is
+[ADR 0067](../adr/0067-the-settings-of-one-agent.md). When Claude Code does not say for a
+minute what became of the agent, the window and the Journal say so once, with where to look
+and the command that brings it back. volee goes on looking, and keeps its messages until the
+agent is seen again: in its new session, or in the old one that you brought back.
+
+Meanwhile the worktree of the agent is not removed and its mission is not closed. If its folder
+is gone or on another branch, volee starts nothing there and says so.
+
+If it is gone for good, say so with `x` in the window, or `volee tune <agent> --cancel`.
+volee lists the sessions once more and shows any that runs in the folder of the agent: look at
+it, then say it again if it is not the agent. The change then ends as failed, what waited for
+the agent is in Messages as not delivered, and its mission can be closed. Only you can say it.
+
 ## Ending an agent
 
 Select it and press `space a k`. A window says what happens; `y` ends it, `esc` leaves
@@ -918,7 +1045,7 @@ how many can go.
 
 A worktree is removed only when its work is proven to have landed, its tree is
 clean, no agent is in it, no program runs in it and git ignores nothing in it
-that nothing else holds, the same rule as closing a mission. A program is named
+that nothing else holds ([builds aside](#what-a-build-makes-again)), the same rule as closing a mission. A program is named
 (`sh (pid 4242) runs in it`), looked for again right before the removal, and
 never stopped here: end it yourself, then press `c` again. When volee cannot
 read which programs run, nothing is removed. The row then says what and where
@@ -948,6 +1075,24 @@ request says that there is no proof yet. When you come back to the view, the
 last list is there while it is read again: an agent that ends, moves or changes
 branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
 has the daemon read that worktree again, whole, before it removes it.
+
+### What a build makes again
+
+A worktree goes with its builds, its packages and its caches, without a word: a
+build makes them again. volee does not trust their name alone, since anyone can fill
+an `out/` by hand. It looks for what makes them, beside them (`target` and a
+`Cargo.toml`, `node_modules` or `dist` and a `package.json`, `out` and a
+`next.config.js`) or in them (`pyvenv.cfg` in a `venv`). `.next`, `__pycache__`,
+`.DS_Store` and the like need nothing more: only their tool writes them.
+
+- **What shows no such sign is said**, and keeps the worktree until you agree to
+  lose it, that worktree by name.
+- **A link** goes alone. What it points at stays where it is.
+- **A git repository inside a build** is said, since its commits may be nowhere else.
+- **A folder volee cannot read** keeps the worktree, whatever you agree to: nobody
+  knows what it holds. Make it readable, or move it.
+- **What volee does not see**: a file of yours inside a real build, such as notes in
+  the `target/` of a Rust project. It goes with it, so keep nothing there.
 
 ### Work nobody took
 
@@ -1041,6 +1186,30 @@ holds, and never overwrites one. The commands run as you, without a sandbox: agr
 to what you would have typed. The whole list of what the yes covers is in
 [ADR 0053](../adr/0053-preparing-a-worktree.md).
 
+## Settings
+
+`,` opens the settings of volee from any screen, when no text is being typed. One
+line each: its value, and where it comes from (`default`, `chosen here` or
+`config.lua`). What the line does is on its right, or under the list on a narrow
+screen.
+
+| Keys | Effect |
+| --- | --- |
+| `↑↓` | Another line |
+| `←→`, `space` | Change it. It holds at once, in every open interface. |
+| `r` | Back to its default, when you chose it |
+| `p` | Hear the sound of the line |
+| `e` | Open `config.lua` at the line that sets it |
+| `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
+| `esc`, `,` | Close |
+
+A line that `config.lua` sets does not change here: the window shows what is written
+there, to remove or to edit. Letting the lead answer for you asks `y` first, and says
+what the lead can never do. Everything else is in
+[Settings chosen in volee](configuration.md#settings-chosen-in-volee).
+
+`volee demo` opens the window too, and keeps nothing.
+
 ## Themes
 
 `space u t` lists the themes and shows the one under the cursor on the whole screen.
@@ -1066,7 +1235,7 @@ whether or not an interface is open. A line `config.lua` sets is marked
 [`sound`](configuration.md#sound) for the keys and for what counts as one sound.
 
 What still waits after half an hour plays its sound once more, then never again:
-`remind_after` in [`config.lua`](configuration.md#sound).
+`remind_after`, in the [settings](#settings) or in [`config.lua`](configuration.md#sound).
 
 During the `quiet_hours` you choose there, neither sound nor notification: what waits
 stays on the screen. When they end, one sound and one notification say that something
@@ -1080,4 +1249,5 @@ When an agent starts waiting for you and no volee interface is open, or none of 
 open has the focus, the daemon shows a system notification: one for each, never
 repeated but once at the end of the [quiet hours](#sound). volee knows the focus only from a terminal that reports it (in tmux, with
 `set -g focus-events on`); one that does not counts as looked at. See
-[`notifications`](configuration.md#notifications) and `sound.notify_unfocused`.
+[`notifications`](configuration.md#notifications) and `sound.notify_unfocused`, which
+are one line of the [settings](#settings).

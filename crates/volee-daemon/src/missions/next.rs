@@ -95,10 +95,12 @@ pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
 
 /// The same for the agent that gets `action`. Its last words seem to wait for a
 /// yes: to start, after them, what it proposed itself is that yes, by the person or
-/// by a lead they let answer. What it asked, or said that it waits for, holds it.
+/// by a lead they let answer for this agent. What it asked, or said that it waits
+/// for, holds it.
 fn is_free(snapshot: &Snapshot, agent: &UiAgent, action: &Action) -> bool {
     let own = |by: &Asker| by.session.as_ref() == Some(&agent.session_id);
-    let answers = |by: &Asker| by.is_person() || (snapshot.lead_answers && !own(by));
+    let lead_answers = crate::delegation::answers_for(snapshot.lead_answers, agent.lead_answers);
+    let answers = |by: &Asker| by.is_person() || (lead_answers && !own(by));
     let is_its_yes = |since: i64| {
         action.origin == Origin::Proposed
             && own(&action.by)
@@ -691,6 +693,12 @@ mod tests {
             assert!(!given(&guess, &lead));
             assert!(given(&seems(false, true), &lead));
             assert!(!given(&seems(false, true), &chosen(asker("api"), SINCE)));
+            // What the person said of this agent goes before what they said for all.
+            for general in [false, true] {
+                let mut its_own = seems(false, general);
+                its_own.agents[0].lead_answers = Some(!general);
+                assert_eq!(given(&its_own, &lead), !general, "{state:?}");
+            }
             // What somebody else proposed, or asked, says nothing of it.
             let others = Action {
                 by: asker("web"),

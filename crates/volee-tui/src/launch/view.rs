@@ -71,7 +71,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
 fn wrapped(lines: Vec<(String, Style)>, room: usize) -> Vec<(String, Style)> {
     let mut out = Vec::new();
     for (line, style) in lines {
-        if line.chars().count() <= room {
+        if line.width() <= room {
             out.push((line, style));
             continue;
         }
@@ -80,7 +80,7 @@ fn wrapped(lines: Vec<(String, Style)>, room: usize) -> Vec<(String, Style)> {
         let mut current = " ".repeat(indent);
         let mut empty = true;
         for word in line.trim_start().split(' ') {
-            if !empty && current.chars().count() + 1 + word.chars().count() > room {
+            if !empty && current.width() + 1 + word.width() > room {
                 // It goes on: a command is copied in one piece.
                 current.push(map::SPACE);
                 out.push((
@@ -172,8 +172,9 @@ fn body(
     // The end of a long text stays visible where it is typed.
     let typed = |field: Field, text: &str| {
         let width = room.saturating_sub(16);
-        let count = text.chars().count();
-        let tail: String = text.chars().skip(count.saturating_sub(width)).collect();
+        let ends = text.char_indices().map(|(at, _)| &text[at..]);
+        let tail = ends.into_iter().find(|tail| tail.width() <= width);
+        let tail = tail.unwrap_or_default();
         let cursor = if form.current() == field { "▏" } else { "" };
         format!("{tail}{cursor}")
     };
@@ -414,8 +415,8 @@ fn wrap_command(command: &str, width: usize, lines: usize) -> Vec<String> {
     for word in command.split(' ') {
         let mut word = word.to_owned();
         loop {
-            let used = current.chars().count();
-            let len = word.chars().count();
+            let used = current.width();
+            let len = word.width();
             let gap = usize::from(used > 0);
             if used + gap + len <= width {
                 if gap == 1 {
@@ -429,9 +430,9 @@ fn wrap_command(command: &str, width: usize, lines: usize) -> Vec<String> {
                 out.push(std::mem::take(&mut current));
             } else {
                 // A word wider than a line.
-                let head: String = word.chars().take(width).collect();
-                out.push(head + &map::CUT.to_string());
-                word = word.chars().skip(width).collect();
+                let (head, rest) = windows::split_columns(&word, width);
+                out.push(format!("{head}{}", map::CUT));
+                word = rest.to_owned();
             }
         }
     }
@@ -443,8 +444,29 @@ fn wrap_command(command: &str, width: usize, lines: usize) -> Vec<String> {
         if let Some(last) = out.last_mut() {
             let keep = width.saturating_sub(1);
             let last_words = map::unmarked(last).0;
-            *last = last_words.chars().take(keep).collect::<String>() + "…";
+            *last = format!("{}…", windows::split_columns(last_words, keep).0);
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_character_of_two_columns_takes_two() {
+        let lines = wrap_command("claude 日本語日本語 now", 8, 9);
+        assert!(lines.iter().all(|line| line.width() <= 8), "{lines:?}");
+        let whole: String = lines.iter().map(|line| map::unmarked(line).0).collect();
+        assert_eq!(whole.replace(' ', ""), "claude日本語日本語now");
+        let cut = wrap_command("日本語 日本語", 6, 1);
+        assert_eq!(cut, ["日本…"]);
+        let lines = wrapped(vec![("  日本語 日本語".to_owned(), Style::new())], 10);
+        assert!(
+            lines.iter().all(|(line, _)| line.width() <= 10),
+            "{lines:?}"
+        );
+        assert_eq!(lines.len(), 2);
+    }
 }
