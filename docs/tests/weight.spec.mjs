@@ -6,6 +6,8 @@ const KB = 1024;
 /** In kB, as they travel. `all` counts the fonts and the pictures too. */
 const LIMITS = {
   "": { page: 30, script: 75, all: 260 },
+  "fr/": { page: 30, script: 75, all: 260 },
+  "fr/guides/roles/": { page: 20, script: 45, all: 160 },
   "start/what-volee-is/": { page: 20, script: 45, all: 160 },
   "guides/roles/": { page: 20, script: 45, all: 160 },
   "reference/commands/": { page: 25, script: 45, all: 160 },

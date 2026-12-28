@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -183,6 +183,15 @@ if (options.read) {
   const [enWords, frWords] = ["en", "fr"].map((lang) => Object.keys(JSON.parse(readFileSync(join(TEXTS, `words.${lang}.json`), "utf8"))));
   for (const word of more(enWords, frWords)) problems.push(`src/front/texts/words.fr.json has no "${word}"`);
   for (const word of more(frWords, enWords)) problems.push(`src/front/texts/words.en.json has no "${word}"`);
+
+  // The guide of the demo: the same missions and the same steps.
+  const shape = (one) => (Array.isArray(one) ? one.map(shape) : one && typeof one === "object" ? Object.fromEntries(Object.keys(one).sort().map((key) => [key, shape(one[key])])) : "");
+  const demo = (name) => import(pathToFileURL(join(docs, "src/front/demo", name)));
+  const { GUIDE } = await demo("words.js");
+  await demo("guide.fr.js");
+  // The French names of the keys: in English they are written as they are.
+  const { keys: _, ...french } = GUIDE.fr;
+  if (JSON.stringify(shape(GUIDE.en)) !== JSON.stringify(shape(french))) problems.push("src/front/demo/guide.fr.js does not have the missions, the steps or the words of the English guide, in words.js");
 
   report("twins", problems, `${twins.length} pages in English and in French`);
 }

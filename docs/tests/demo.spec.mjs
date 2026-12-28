@@ -1,6 +1,6 @@
 // The demo of the home page: the scroll plays it, then the person takes the
 // keyboard, or a finger. `voleeDemo` is what the page leaves for these tests.
-import { expect, isPhone, sideways, test } from "./site.mjs";
+import { englishOn, expect, isPhone, sideways, test } from "./site.mjs";
 
 const settled = (page) =>
   expect.poll(() => page.evaluate(() => voleeDemo.Play.settled), { timeout: 20_000 }).toBe(true);
@@ -36,7 +36,10 @@ async function turnTo(page, press, line) {
 
 /** The four things the guide asks for, one after the other, as it says them. */
 async function followTheGuide(page, press, next) {
+  const french = page.url().includes("/fr/");
+  const speaks = async () => { if (french) expect(await englishOn(page, "#guide")).toEqual([]); };
   await test.step("talk to an agent", async () => {
+    await speaks();
     await select(page, press, "refunds-web");
     await press("Enter");
     await press("i");
@@ -45,6 +48,7 @@ async function followTheGuide(page, press, next) {
     await press("Escape");
     await press("Escape");
     await expect(done(page)).toHaveCount(1);
+    await speaks();
   });
   await test.step("answer a question", async () => {
     await next();
@@ -53,6 +57,7 @@ async function followTheGuide(page, press, next) {
     await press("1");
     await press("Enter");
     await expect(done(page)).toHaveCount(2);
+    await speaks();
   });
   await test.step("refuse a risky command", async () => {
     await next();
@@ -61,6 +66,7 @@ async function followTheGuide(page, press, next) {
     await press("2");
     await press("Enter");
     await expect(done(page)).toHaveCount(3, { timeout: 10_000 });
+    await speaks();
   });
   await test.step("read, then merge", async () => {
     await next();
@@ -69,32 +75,35 @@ async function followTheGuide(page, press, next) {
     await page.waitForTimeout(700);
     await press("y");
     await expect(done(page)).toHaveCount(4);
-    await expect(page.locator("#guide")).toContainText("You have seen the loop");
+    await expect(page.locator("#guide")).toContainText(french ? "Vous avez vu la boucle" : "You have seen the loop");
+    await speaks();
   });
 }
 
-test("the scroll plays the demo, both ways", async ({ page }, testInfo) => {
-  test.skip(isPhone(testInfo), "a phone shows pictures");
-  await page.goto("");
-  await goTo(page, 0);
-  await settled(page);
-  const first = await screen(page);
-  const seen = [await beat(page)];
-  expect(first).toContain("search-spike");
-  for (const at of [0.2, 0.4, 0.55, 0.7, 0.85, 1]) {
-    await goTo(page, at);
+for (const home of ["", "fr/"]) {
+  test(`the scroll plays the demo, both ways: ${home || "in English"}`, async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), "a phone shows pictures");
+    await page.goto(home);
+    await goTo(page, 0);
     await settled(page);
-    seen.push(await beat(page));
-    await expect(page.locator("#screen")).toBeInViewport();
-    await expect(page.locator(".score > li.is-on")).toHaveCount(1);
-  }
-  expect(seen, "each place is further in the demo").toEqual([...new Set(seen)].sort((a, b) => a - b));
-  expect(await screen(page)).not.toBe(first);
-  await goTo(page, 0);
-  await settled(page);
-  expect(await beat(page), "back up is back in time").toBe(seen[0]);
-  expect(await page.evaluate(() => voleeDemo.Demo.hand), "the scroll takes no keyboard").toBe(false);
-});
+    const first = await screen(page);
+    const seen = [await beat(page)];
+    expect(first).toContain("search-spike");
+    for (const at of [0.2, 0.4, 0.55, 0.7, 0.85, 1]) {
+      await goTo(page, at);
+      await settled(page);
+      seen.push(await beat(page));
+      await expect(page.locator("#screen")).toBeInViewport();
+      await expect(page.locator(".score > li.is-on")).toHaveCount(1);
+    }
+    expect(seen, "each place is further in the demo").toEqual([...new Set(seen)].sort((a, b) => a - b));
+    expect(await screen(page)).not.toBe(first);
+    await goTo(page, 0);
+    await settled(page);
+    expect(await beat(page), "back up is back in time").toBe(seen[0]);
+    expect(await page.evaluate(() => voleeDemo.Demo.hand), "the scroll takes no keyboard").toBe(false);
+  });
+}
 
 test("a wheel goes through the whole demo and out of it", async ({ page }, testInfo) => {
   test.skip(isPhone(testInfo), "a phone has no wheel");
@@ -108,36 +117,38 @@ test("a wheel goes through the whole demo and out of it", async ({ page }, testI
   expect(await out()).toBe(true);
 });
 
-test("the keyboard alone does all the guide asks", async ({ page, browserName }, testInfo) => {
-  test.skip(isPhone(testInfo), "a phone uses the buttons");
-  await page.goto("");
-  // Safari leaves the links out of `tab`, unless one asks.
-  const alt = browserName === "webkit" ? "Alt+" : "";
-  const tabTo = async (what, key) => {
-    for (let times = 0; times < 40; times++) {
-      if (await page.evaluate((one) => document.activeElement?.matches(one), what)) return;
-      await page.keyboard.press(key);
-    }
-    throw new Error(`the keyboard does not reach ${what}`);
-  };
-  await tabTo("#play", `${alt}Tab`);
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#screen")).toBeFocused();
-  await expect(page.locator("#back")).toBeVisible();
-  await expect(page.locator("#try")).toBeHidden();
-  await expect(page.locator("#guide")).toBeVisible();
-  await followTheGuide(page, (key) => page.keyboard.press(key), async () => {
-    await tabTo("#guide .go", `${alt}Tab`);
+for (const home of ["", "fr/"]) {
+  test(`the keyboard alone does all the guide asks: ${home || "in English"}`, async ({ page, browserName }, testInfo) => {
+    test.skip(isPhone(testInfo), "a phone uses the buttons");
+    await page.goto(home);
+    // Safari leaves the links out of `tab`, unless one asks.
+    const alt = browserName === "webkit" ? "Alt+" : "";
+    const tabTo = async (what, key) => {
+      for (let times = 0; times < 40; times++) {
+        if (await page.evaluate((one) => document.activeElement?.matches(one), what)) return;
+        await page.keyboard.press(key);
+      }
+      throw new Error(`the keyboard does not reach ${what}`);
+    };
+    await tabTo("#play", `${alt}Tab`);
     await page.keyboard.press("Enter");
-    await expect(page.locator("#screen"), "the next mission gives the keyboard to the screen").toBeFocused();
+    await expect(page.locator("#screen")).toBeFocused();
+    await expect(page.locator("#back")).toBeVisible();
+    await expect(page.locator("#try")).toBeHidden();
+    await expect(page.locator("#guide")).toBeVisible();
+    await followTheGuide(page, (key) => page.keyboard.press(key), async () => {
+      await tabTo("#guide .go", `${alt}Tab`);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#screen"), "the next mission gives the keyboard to the screen").toBeFocused();
+    });
+    await page.keyboard.press(`${alt}Tab`);
+    await expect(page.locator("#screen"), "tab leaves the screen").not.toBeFocused();
+    await tabTo("#back", `${alt}Shift+Tab`);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#try")).toBeFocused();
+    expect(await page.evaluate(() => voleeDemo.Demo.hand)).toBe(false);
   });
-  await page.keyboard.press(`${alt}Tab`);
-  await expect(page.locator("#screen"), "tab leaves the screen").not.toBeFocused();
-  await tabTo("#back", `${alt}Shift+Tab`);
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#try")).toBeFocused();
-  expect(await page.evaluate(() => voleeDemo.Demo.hand)).toBe(false);
-});
+}
 
 test("the demo is taken in the middle of the tour, and given back", async ({ page }, testInfo) => {
   test.skip(isPhone(testInfo), "a phone has no tour");
@@ -161,27 +172,29 @@ test("the demo can be skipped", async ({ page }) => {
   await expect(page.locator("#problem")).toBeInViewport();
 });
 
-test("a phone shows six pictures, and its buttons play", async ({ page }, testInfo) => {
-  test.skip(!isPhone(testInfo), "a computer has the keys");
-  await page.goto("");
-  const pictures = page.locator(".score > li");
-  await expect(pictures).toHaveCount(6);
-  for (const picture of await pictures.all()) await expect(picture).toBeVisible();
-  await page.locator("#play").click();
-  await expect(page.locator("#screen")).toBeVisible();
-  await expect(page.locator("#pad")).toBeVisible();
-  const button = (name) => page.locator(`#pad [data-press="${name}"]`);
-  const names = { ArrowDown: "down", Enter: "enter", Escape: "esc" };
-  await select(page, async (key) => {
-    // `g` has no button: the arrow goes up as far.
-    if (key !== "g") return button(names[key] ?? key).click();
-    for (let times = 0; times < 15; times++) await button("up").click();
-  }, "docs-fix");
-  await button("o").click();
-  await button("d").click();
-  expect(await page.evaluate(() => voleeDemo.Demo.E.win)).toBe("diff");
-  expect(await sideways(page)).toEqual([]);
-});
+for (const home of ["", "fr/"]) {
+  test(`a phone shows six pictures, and its buttons play: ${home || "in English"}`, async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo), "a computer has the keys");
+    await page.goto(home);
+    const pictures = page.locator(".score > li");
+    await expect(pictures).toHaveCount(6);
+    for (const picture of await pictures.all()) await expect(picture).toBeVisible();
+    await page.locator("#play").click();
+    await expect(page.locator("#screen")).toBeVisible();
+    await expect(page.locator("#pad")).toBeVisible();
+    const button = (name) => page.locator(`#pad [data-press="${name}"]`);
+    const names = { ArrowDown: "down", Enter: "enter", Escape: "esc" };
+    await select(page, async (key) => {
+      // `g` has no button: the arrow goes up as far.
+      if (key !== "g") return button(names[key] ?? key).click();
+      for (let times = 0; times < 15; times++) await button("up").click();
+    }, "docs-fix");
+    await button("o").click();
+    await button("d").click();
+    expect(await page.evaluate(() => voleeDemo.Demo.E.win)).toBe("diff");
+    expect(await sideways(page)).toEqual([]);
+  });
+}
 
 test("who asks for less motion gets six pictures, and can play", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

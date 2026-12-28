@@ -74,3 +74,38 @@ export async function toTheBottom(page) {
     }
   });
 }
+
+/** What reads as English on this page. Words of the screen, of a command or marked as English are left out. */
+export const englishOn = (page, where) => page.evaluate((root) => {
+  const ENGLISH = /^(the|of|and|is|are|was|you|your|it|its|with|that|this|these|for|from|when|not|what|to|in|by|an|be|can|will|have|has|which|who|how|if|then|they|their|there|here|where|does|do)$/;
+  const FRENCH = /^(le|la|les|l|de|des|du|d|un|une|et|est|sont|que|qui|qu|vous|votre|vos|dans|pour|pas|sur|avec|ce|cette|ces|il|elle|ils|en|à|au|aux|ne|n|se|s|son|sa|ses|ou|si|par|plus)$/;
+  const FRAME = /^(search|copy|copied!?|copy to clipboard|next|previous|on this page|overview|skip to content|close|cancel|clear|language|select theme|back to top|note|tip|warning|caution)$/i;
+  const LEFT = 'code, kbd, pre, samp, em, script, style, template, svg, [lang="en"]';
+  const BLOCK = "p, li, td, th, h1, h2, h3, h4, h5, h6, dt, dd, summary, figcaption, caption, button, a, label, blockquote, div, span, title";
+  const found = [];
+  const judge = (text, element) => {
+    const said = text.replace(/\s+/g, " ").trim();
+    const words = said.toLowerCase().replace(/[’']/g, " ").match(/\p{L}+/gu) ?? [];
+    const english = words.filter((one) => ENGLISH.test(one)).length;
+    const own = words.filter((one) => FRENCH.test(one)).length;
+    if (FRAME.test(said) || (english >= 2 && english > own)) found.push(`${element.nodeName.toLowerCase()}: "${said.slice(0, 90)}"`);
+  };
+  const inEnglish = (element) => element.closest(LEFT);
+  const blocks = new Map();
+  for (const top of document.querySelectorAll(root)) {
+    const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const parent = walk.currentNode.parentElement;
+      if (!walk.currentNode.data.trim() || inEnglish(parent)) continue;
+      const block = parent.closest("p, li, td, th, h1, h2, h3, h4, h5, h6, dt, dd, summary, figcaption, caption") ?? parent.closest(BLOCK) ?? parent;
+      blocks.set(block, `${blocks.get(block) ?? ""} ${walk.currentNode.data}`);
+    }
+    for (const one of top.querySelectorAll("[aria-label], [title], [alt], [placeholder]")) {
+      if (inEnglish(one)) continue;
+      for (const name of ["aria-label", "title", "alt", "placeholder"]) if (one.getAttribute(name)) judge(one.getAttribute(name), one);
+    }
+  }
+  for (const [block, text] of blocks) judge(text, block);
+  judge(document.title.split("|")[0], document.documentElement);
+  return [...new Set(found)];
+}, where);
