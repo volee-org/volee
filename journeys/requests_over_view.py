@@ -94,8 +94,9 @@ def run(j):
     K.tmux_window_size(j, ui, 80, 24)
     j.require("the second agent rests", K.rest(j, asker))
     ask(CHOICE)
-    j.require("the badge says there is a question",
-              ui.sees("● 1 FOR YOU", asker.name + ": question", timeout=60))
+    # The keys of the conversation are on that line too: 80 columns cut the rest of the badge.
+    j.require("the badge says who asks", ui.sees("● 1 FOR YOU", asker.name[:10], timeout=60),
+              ui.screen())
     column, row = M.find(ui, "● 1 FOR YOU")
     M.click(ui, (column + 3, row))
     j.require("a click on the badge, in INSERT, shows its choices",
