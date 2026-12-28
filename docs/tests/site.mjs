@@ -82,10 +82,11 @@ export const englishOn = (page, where) => page.evaluate((root) => {
   const FRAME = /^(search|copy|copied!?|copy to clipboard|next|previous|on this page|overview|skip to content|close|cancel|clear|language|select theme|back to top|terminal window|tip|warning|caution)$/i;
   const LEFT = 'code, kbd, pre, samp, em, script, style, template, svg, [lang="en"]';
   const BLOCK = "p, li, td, th, h1, h2, h3, h4, h5, h6, dt, dd, summary, figcaption, caption, button, a, label, blockquote, div, span, title";
+  const SCREENS = /\b(For you|Between agents)\b/g;
   const found = [];
   const judge = (text, element) => {
     const said = text.replace(/\s+/g, " ").trim();
-    const words = said.toLowerCase().replace(/[’']/g, " ").match(/\p{L}+/gu) ?? [];
+    const words = said.replace(SCREENS, " ").toLowerCase().replace(/[’']/g, " ").match(/\p{L}+/gu) ?? [];
     const english = words.filter((one) => ENGLISH.test(one)).length;
     const own = words.filter((one) => FRENCH.test(one)).length;
     if (FRAME.test(said) || (english >= 2 && english > own)) found.push(`${element.nodeName.toLowerCase()}: "${said.slice(0, 90)}"`);
