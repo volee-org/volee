@@ -117,14 +117,26 @@ with no list of its packages is not work, but it does not come back by itself.
 - **A link** is never followed nor measured: removing a worktree removes the link, not what it
   points at. One with the name of a build is not said, since nothing is lost with it. Another
   one is, as one file.
+- **A sign that is a link** does not count.
 - **A folder volee cannot read is unknown, not empty.** It keeps the worktree, and no consent
   covers it. `git worktree remove` deletes everything around such a folder, then fails; and
   `git status` calls clean a worktree that holds one git does not ignore.
 - **Empty folders** hold nothing, and are not said.
-- **The limit stays**: a file kept by hand in a `target/` beside a `Cargo.toml` goes with it.
+- **A git repository in a build** is said, and the build is not: no build makes it again, nor
+  the commits that were not pushed from it.
+- **What git lists and volee does not find** is unknown too, and so is everything when git
+  does not answer.
+
+Known limits:
+
+- a file kept by hand in a `target/` beside a `Cargo.toml` goes with it;
+- a folder with a name only one tool uses is trusted wherever it is;
+- the consent is for the worktree by name, not for the files that were shown: an ignored file
+  that comes after they were read goes with it;
+- git removes a moment after the last look, and a file that comes in between goes too.
 
 Read on the 72 worktrees of one machine: no folder with the name of a build asks that did not
-ask before, since each had its sign.
+ask before, since each had its sign. One holds a repository in its `target/`, and asks now.
 
 ## Consequences
 

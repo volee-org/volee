@@ -217,6 +217,82 @@ fn a_folder_that_cannot_be_read_is_unknown() {
     }
 }
 
+/// A name that is not text is one all the same: it is said, and what git lists and
+/// volee does not find is unknown. macOS makes no such file.
+#[test]
+fn a_name_that_is_not_text_is_never_empty() {
+    let dir = repo();
+    let mut found = Sensitive::default();
+    read_ignored(dir.path(), b"lab-\xff/\0", &mut found);
+    assert_eq!(found.ignored, []);
+    assert_eq!(found.closed, ["lab-\u{fffd}"]);
+    assert!(found.lost_words().is_some());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_real_name_that_is_not_text_is_said() {
+    let dir = repo();
+    let at = dir.path();
+    fs::write(at.join(".gitignore"), "lab*/\n").unwrap();
+    git(at, &["commit", "-qam", "ignore"]);
+    let lab = at.join(OsStr::from_bytes(b"lab-\xff"));
+    fs::create_dir(&lab).unwrap();
+    fs::write(lab.join("notes.md"), "x").unwrap();
+    assert_eq!(lost(at), ["lab-\u{fffd}/"]);
+}
+
+/// A repository in a build: nothing makes again what was not pushed from it.
+#[test]
+fn a_repository_in_a_build_is_said_and_the_build_is_not() {
+    let dir = repo();
+    let at = dir.path();
+    committed(at, "Cargo.toml");
+    dropped(at, "target/debug/x");
+    for clone in ["target/tries/clone", "target/b"] {
+        fs::create_dir_all(at.join(clone)).unwrap();
+        git(&at.join(clone), &["init", "-q"]);
+    }
+    assert_eq!(lost(at), ["target/b/", "target/tries/clone/"]);
+}
+
+/// A sign that is a link says nothing of the folder it is in.
+#[test]
+fn a_link_to_a_sign_is_no_sign() {
+    let dir = repo();
+    let at = dir.path();
+    fs::write(at.join(".gitignore"), "target/\nvenv/\nbook/\n").unwrap();
+    git(at, &["commit", "-qam", "ignore"]);
+    let elsewhere = tempfile::tempdir().unwrap();
+    for sign in ["Cargo.toml", "pyvenv.cfg", "book.toml"] {
+        fs::write(elsewhere.path().join(sign), "").unwrap();
+    }
+    for folder in ["target", "venv", "book"] {
+        dropped(at, &format!("{folder}/notes.md"));
+    }
+    let link = |name: &str, to: &str| {
+        std::os::unix::fs::symlink(elsewhere.path().join(name), at.join(to)).unwrap();
+    };
+    link("pyvenv.cfg", "venv/pyvenv.cfg");
+    link("Cargo.toml", "Cargo.toml");
+    link("book.toml", "book.toml");
+    git(at, &["add", "Cargo.toml", "book.toml"]);
+    git(at, &["commit", "-qm", "links"]);
+    assert_eq!(lost(at), ["book/", "target/", "venv/"]);
+}
+
+/// git may list what is ignored and not say what changed: that is unknown too.
+#[test]
+fn a_status_that_fails_is_unknown() {
+    let dir = repo();
+    git(
+        dir.path(),
+        &["config", "status.showUntrackedFiles", "maybe"],
+    );
+    let found = inspect(dir.path(), None);
+    assert!(found.unread && found.lost_words().is_some(), "{found:?}");
+}
+
 #[test]
 fn the_pages_mdbook_builds_are_not_sensitive_but_another_book_is() {
     let dir = repo();

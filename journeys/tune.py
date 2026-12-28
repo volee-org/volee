@@ -369,6 +369,7 @@ def worker_changes(j, repo, n):
 def busy(j, repo, n):
     what = "busy {}".format(n)
     agent = worker(j, repo, "busy{}".format(n))
+    has_said_done(agent)
     agent.tune("--permission-mode", "acceptEdits")
     agent.becomes("back", "failed")
     agent.rests()
@@ -511,6 +512,8 @@ def unknown(j, repo, n):
     j.volee("tell", agent.name, "Reply with only: " + word, "--wait", "60")
     end = agent.becomes("failed", timeout=180)
     j.check(what + ": the settings before are back", end.get("restored") is True, end)
+    # The message is handed over to the copy after that, and only then does a turn run.
+    j.wait(lambda: agent.turns() > 0, 120, 1)
     agent.rests()
     agent.ran_with(what, model="haiku")
     j.check(what + ": the message was handed over again", agent.heard(word) >= 1,

@@ -1545,3 +1545,80 @@ fn the_worktree_of_a_mission_kept_at_the_last_moment_has_somebody_to_find_it_by(
         assert_eq!(who_stays(&found, &note), [stands]);
     }
 }
+
+/// `volee release` itself: an `out/` filled by hand keeps the worker and its
+/// worktree, whether it is there at the first look or comes while the session ends.
+#[test]
+fn a_release_never_takes_a_folder_filled_by_hand() {
+    use volee_proto::records::Seat;
+    let git = |dir: &Path, args: &[&str]| {
+        let mut git = std::process::Command::new("git");
+        let git = git.arg("-C").arg(dir).args(["-c", "user.name=t"]);
+        let git = git.args(["-c", "user.email=t@t", "-c", "commit.gpgsign=false"]);
+        let out = git.args(args).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    };
+    let fill = |folder: &Path| {
+        fs::create_dir(folder.join("out")).unwrap();
+        fs::write(folder.join("out/notes.md"), "notes").unwrap();
+    };
+    for (first, late) in [(false, false), (true, false), (false, true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (repo, folder) = (root.join("repo"), root.join("api"));
+        fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        fs::write(repo.join(".gitignore"), "out/\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-qm", "root"]);
+        let at = folder.to_str().unwrap();
+        git(&repo, &["worktree", "add", "-q", "-b", "api", at]);
+        if first {
+            fill(&folder);
+        }
+        let record = LaunchRecord {
+            id: "l1".to_owned(),
+            name: "api".to_owned(),
+            session_id: Some("w1".to_owned()),
+            seat: Some(Seat {
+                folder: folder.clone(),
+                own: true,
+                ..Seat::default()
+            }),
+            ..LaunchRecord::default()
+        };
+        let list = json!({"rows": [WorktreeRow { repo, ..row(at, "api") }], "errors": []});
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heard = std::sync::Arc::clone(&asked);
+        let there = folder.clone();
+        fake_daemon(&root.join("d.sock"), move |method, params| {
+            let step = params["step"].as_str().unwrap_or(method).to_owned();
+            if late && step == "ends" {
+                fill(&there);
+            }
+            heard.lock().unwrap().push(step);
+            Some(match method {
+                "mission.release" => Ok(json!({"ok": true, "message": "", "record": record})),
+                "worktrees.list" => Ok(list.clone()),
+                "worktrees.tidy" => Ok(json!({"ok": true, "message": "Removed"})),
+                _ => at_rest(method),
+            })
+        });
+        let said =
+            crate::release::release("w1", &crate::release::Asked::default(), &reach_of(&root));
+        let asked = asked.lock().unwrap().clone();
+        let tidied = asked.iter().any(|step| step == "worktrees.tidy");
+        assert_eq!(tidied, !first && !late, "{asked:?} {said:?}");
+        if first {
+            let why = said.unwrap_err();
+            assert!(why.contains("out/ (1 file, 5 B)"), "{why}");
+            assert!(why.contains("nothing was ended"), "{why}");
+            assert!(!asked.iter().any(|step| step == "ends"), "{asked:?}");
+        } else if late {
+            let lines = said.unwrap().join("\n");
+            assert!(lines.contains("out/ (1 file, 5 B)"), "{lines}");
+        } else {
+            said.unwrap();
+        }
+    }
+}

@@ -7,7 +7,7 @@ gives an objective, as they would, and says nothing of how to work, but in `one`
 - simple: one part. One worker, and no coordinator under a lead.
 - needs: two parts that do not block each other, one much longer, and a third that needs the
   short one. The first two overlap; the third starts once the short one is on the branch of its
-  mission, and before the long one is. One worker that has the short one and the third in one
+  mission, and before the long one is finished. One worker that has the short one and the third in one
   task blocks nobody either: it is counted apart, as chained.
 - one: the three parts of `cut`, and "one agent only" from the person. One worker.
 - many: six parts, each a small task as people give them, with cases and errors to test. Several
@@ -362,12 +362,22 @@ class Run:
         check("{}: the second is launched before the first ended its turn".format(self.what),
               len(workers) > 1 and (end is None or workers[1]["at"] < end), (seen, end))
 
+    def over_with(self, part):
+        """When `part` was delivered and the turn that made it ended: a worker may commit before
+        its checks. Never, when the run ended before that."""
+        made = self.writer(part)
+        if part not in self.delivered or not made:
+            return float("inf")
+        now = time.time() * 1000
+        end = next((end for start, end in self.turns(made[0]) if start <= made[1] <= end), now)
+        return max(self.delivered[part], end)
+
     def judge_needs(self):
         check, on = self.j.check, self.delivered
         starts = {part: self.started(part) for part in OBJECTIVES["needs"]}
         by = {part: (self.writer(part) or ({"name": None},))[0]["name"] for part in starts}
         seen = (starts, on, by)
-        long_on = on.get(LONG, float("inf"))  # The run may end before the long one is delivered.
+        long_on = self.over_with(LONG)
         check("{}: the two that do not block each other overlap".format(self.what),
               starts[LONG] and starts[SHORT] and SHORT in on
               and by[LONG] != by[SHORT] and starts[SHORT] < long_on and starts[LONG] < on[SHORT], seen)
