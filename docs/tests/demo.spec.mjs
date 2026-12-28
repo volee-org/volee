@@ -1,5 +1,7 @@
 // The demo of the home page: the scroll plays it, then the person takes the
 // keyboard, or a finger. `voleeDemo` is what the page leaves for these tests.
+import { GUIDE } from "../src/front/demo/words.js";
+import "../src/front/demo/guide.fr.js";
 import { englishOn, expect, isPhone, sideways, test } from "./site.mjs";
 
 const settled = (page) =>
@@ -75,7 +77,7 @@ async function followTheGuide(page, press, next) {
     await page.waitForTimeout(700);
     await press("y");
     await expect(done(page)).toHaveCount(4);
-    await expect(page.locator("#guide")).toContainText(french ? "Vous avez vu la boucle" : "You have seen the loop");
+    await expect(page.locator("#guide")).toContainText(GUIDE[french ? "fr" : "en"].all);
     await speaks();
   });
 }
