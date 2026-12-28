@@ -29,6 +29,7 @@ import ours
 import run as R
 import nomux as N
 from lead_answers import calling, rung_for
+from setup_tui_ai import what_asked
 
 FAKE = "fake-selftest-token-0123456789abcdef"
 results = []
@@ -316,6 +317,18 @@ def check_rung():
     waits = ls(asks, (boss, "seems to wait"))
     check("the sound after it is for the one that asks", rung_for(w, [calling(waits)] * 2)
           == [[w, boss]], calling(waits))
+
+
+def check_what_asked():
+    """A permission the setup is asked for is named by the command that asks."""
+    def call(command, result=None):
+        return {"name": "Bash", "input": {"command": command}, "result": result, "error": False}
+    screen = "\u2551 Bash command\n\u2551 \u254c\u254c\u254c\n\u2551   ls /somewhere\nDo you want to proceed?"
+    said = what_asked([call("ls", "a"), call("find . -name x")], screen)
+    check("a permission is told by its command, not by the one before", said == "Bash find . -name x", said)
+    said = what_asked([call("ls", "")], screen)
+    check("with no open call, by the words of the screen without its frames",
+          said == "Bash command ls /somewhere", said)
 
 
 def check_signals():
@@ -884,6 +897,7 @@ def main():
     check_restore(root)
     check_rest(root)
     check_rung()
+    check_what_asked()
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()
