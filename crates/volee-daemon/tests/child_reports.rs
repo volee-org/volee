@@ -27,7 +27,7 @@ use volee_daemon::{
 use volee_harness::Harness;
 use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
-    JournalParams, ProjectsIgnore, RiskParams, SetRisk,
+    JournalParams, ProjectRef, ProjectsIgnore, ProjectsRestore, RiskParams, SetRisk,
 };
 use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
 use volee_proto::between::{Between, BetweenParams};
@@ -1315,6 +1315,13 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
     }
     assert_eq!(told().await, 0);
     assert_eq!(wrong().await, 0);
+    // Taken back, it is there at the next reading: nothing was kept.
+    let path = ignored.path.clone();
+    let back = running.client.call::<ProjectsRestore>(ProjectRef { path });
+    let back = back.await.unwrap();
+    assert!(back.ok, "{}", back.message);
+    assert_eq!(told().await, 1);
+    assert_eq!(wrong().await, 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
