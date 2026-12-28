@@ -808,7 +808,7 @@ fn afternoon() -> Snapshot {
         let runs: &[(&str, &str)] = match id {
             "search-index" => &[
                 ("bash", "Measure the index"),
-                ("Monitor", "watch the memory"),
+                ("monitor", "Watch the memory"),
             ],
             "cart-layout" => &[("bash", "Preview on a small screen")],
             _ => &[],
@@ -818,6 +818,11 @@ fn afternoon() -> Snapshot {
                 id: format!("{id}-{n}"),
                 kind: (*kind).to_owned(),
                 task: Some((*task).to_owned()),
+                source: if *kind == "monitor" {
+                    DroneSource::Monitor
+                } else {
+                    DroneSource::Command
+                },
                 started_at: minutes(3),
                 ..Drone::default()
             });
