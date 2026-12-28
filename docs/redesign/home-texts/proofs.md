@@ -243,6 +243,20 @@ at all. It is said in "Install" (home), "What you need" (First steps), "What lea
 | Folded | A name is never used twice, a free one is offered | guide/interface.md "New mission or lead"; `daemon/trees.rs:419` |
 | | The two commands | guide/cli.md "Launching", "Writing, resuming, tidying". Not run |
 
+## The roles, on the home page
+
+[English](home-roles.en.md), [French](home-roles.fr.md), read at `4402acc05`.
+
+| Claim | Proof |
+| --- | --- |
+| Optional: one agent, no other session | ADR 0061; guide/concepts.md "Who works for whom" |
+| The lead opens a mission, its coordinator launches the workers | `tui/launch/lead.rs`, `brief`, "WHAT YOU LAUNCH"; `tui/launch/mod.rs`, `brief`, `Kind::Mission` |
+| Side by side | `tui/launch/together.rs`, `SHARING`: an instruction, not a lock |
+| Each agent is told when one below it stops | ADR 0030: a worker to its coordinator, a coordinator to its lead once all its workers rest |
+| You merge, one change by repository | ADR 0050; `tui/launch/mod.rs`, `finishing`. A lead may do it when you ask: the page "The roles" says so |
+| A permission comes straight to you | `daemon/delegation.rs`, `may_decide`; it is told to the agent above, and wakes nobody |
+| The four agents and `make migrate` | [The demo](../home/demo/words.js) |
+
 ## Work with a lead
 
 [Its text](../texts/en/work-with-a-lead.md), read at `ddc9a6935`. The table "in your place" is
