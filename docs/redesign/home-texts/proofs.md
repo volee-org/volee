@@ -36,13 +36,17 @@ line", never the shape of the tree: they hold in both versions.
 | | Not in the list: a `claude -p` run | guide/concepts.md "Agent" |
 | | Free and open | `LICENSE-MIT`, `LICENSE-APACHE` |
 | The problem | By name and since when; what was left open; for whom | `tui/draw/bars.rs:111`; `tui/snapshots/volee_tui__shell_tests__tree_120x40.snap`; guide/decisions.md "Finished work" |
-| How it works, 1 | Asks before it writes | `tui/setup/snapshots/volee_tui__setup__tests__start_choices_100x30.snap` ("nothing has been written") |
+| Install, "You connect your agent once" | Asks before it writes | `tui/setup/snapshots/volee_tui__setup__tests__start_choices_100x30.snap` ("nothing has been written") |
 | | Its own lines, the others untouched | `setup/agents/claude.rs:17` (16 events), `:399` (removal) |
-| How it works, 2 | `M`, then a digit, then `↵` | ADR 0071, points 5 to 7; `tui/messages/request.rs:711` "nothing leaves without ↵"; `tui/gestures.rs:39` |
+| See it work | The agents, their questions, the work of `docs-fix` | `tui/demo/scene.rs:255`, `:340` (search-spike, 4 minutes), `:379` (docs-fix). The opinion of `refunds-web` is added by the demo of the site: `volee demo` has none ([fidelity.md](../home/fidelity.md)) |
+| | Nothing is approved while nothing is said | `daemon/decisions.rs:13`, `:24` |
+| | `M`, then a digit, then `↵` | ADR 0071, points 5 to 7; `tui/messages/request.rs:711` "nothing leaves without ↵"; `tui/gestures.rs:39` |
 | | Five seconds, `u` | `tui/messages/outbox.rs:23`. **Exception**: a request that would end within that time is answered at once, and the screen says so (`:26`; guide/decisions.md) |
-| How it works, 3 | Finished is "committed and stopped"; summary, files, risk, left open | `daemon/agents_view.rs:1157`; `tui/act/snapshots/volee_tui__act__tests__work_100x30.snap` |
+| | Your own words for an opinion | `cli/main.rs:151`, `Feedback` ("The person can always write their own") |
+| | Finished is "committed and stopped"; summary, files, risk, left open | `daemon/agents_view.rs:1157`; `tui/act/snapshots/volee_tui__act__tests__work_100x30.snap` |
 | | The risk is judged by rules: paths, migrations, size, tests | `rules/defaults.rs:31` |
 | | `d`, `f`, `m` then `y` | guide/decisions.md, table of keys; `tui/act/snapshots/volee_tui__act__tests__merge_100x30.snap` |
+| | The exact commit; refused if the branch moved; no branch deleted; the journal | `tui/act/draw.rs:333`, `:361`; `daemon/acts.rs:791` |
 | One mission | `space a w`, one agent; `space a m`, a coordinator | `tui/leader.rs`, `AGENTS`; `tui/snapshots/volee_tui__screen_tests__launch_100x30.snap` ("WILL RUN") |
 | | A separate copy (a git worktree) | `tui/launch/mod.rs:936` (`claude -w`) |
 | | `mission/<name>`, one per repository, the first agent right on it | `daemon/trees.rs:463`; ADR 0050; guide/concepts.md "One branch for a mission" |

@@ -13,6 +13,37 @@ Agent pris en charge aujourd'hui : Claude Code.
 
 Boutons : **Jouer la démo** · **Installer**
 
+## Voyez-le à l'œuvre
+
+### 1. Un agent vous attend
+
+La ligne du haut le nomme, en rouge : `search-spike` a une question depuis 4 minutes. Vous
+n'avez pas eu à le chercher, et les autres continuent. Tant que vous ne dites rien, rien
+n'est autorisé.
+
+### 2. Vous répondez
+
+`M` montre la question en entier, avec ses choix. `1` choisit, `↵` envoie : rien ne part
+avant. Pendant cinq secondes, `u` reprend votre réponse. Puis `search-spike` repart avec
+elle.
+
+### 3. Vous donnez votre avis
+
+`refunds-web` voudrait savoir quels mots vous préférez sur son bouton. Il est en jaune : il ne
+s'est pas arrêté, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
+jamais une autorisation.
+
+### 4. Vous lisez le changement
+
+`docs-fix` a fini : ce qu'il a fait, ce qu'il laisse ouvert, et un risque faible, car il n'a
+touché qu'à la documentation. `d` ouvre le diff. Rien n'est encore dans `main`. Une erreur ?
+`f` demande une correction.
+
+### 5. Vous fusionnez
+
+`m` montre le commit exact, et où il va. `y` le fusionne, `esc` ne change rien. Si la branche a
+bougé depuis votre lecture, volee refuse. La branche reste, et le journal garde la trace.
+
 ## Le problème
 
 Un agent, c'est facile à suivre. Avec quatre, dans trois projets, vous passez d'un terminal
@@ -26,26 +57,6 @@ questions, à tout moment :
 - **Qui m'attend ?** Avec son nom, et depuis quand.
 - **Qu'est-ce qui est fini ?** Avec ce qui a changé, et ce qui reste à faire.
 - **Qui travaille sur quoi ?** Et pour qui.
-
-## Comment ça marche
-
-### 1. Reliez-le une fois
-
-La première fois, volee regarde votre machine et demande avant d'écrire quoi que ce soit.
-Si vous dites oui, il ajoute ses propres lignes aux réglages de votre agent. Vous continuez
-à lancer vos agents comme d'habitude : ils apparaissent dans volee.
-
-### 2. Répondez depuis un seul endroit
-
-La ligne du haut nomme ceux qui attendent. `M` montre la demande en entier : la commande
-qu'un agent veut lancer, ou sa question. Un chiffre choisit, `↵` envoie. Pendant cinq
-secondes, `u` reprend votre réponse.
-
-### 3. Lisez, puis fusionnez
-
-Quand un agent a enregistré son travail dans un commit et s'arrête, volee montre son résumé,
-les fichiers modifiés, le risque estimé et ce qui reste à faire. `d` ouvre les changements,
-`f` demande une correction, `m` puis `y` fusionne.
 
 ## Une mission, une branche
 
@@ -61,15 +72,14 @@ ont fini, vous lisez un seul changement par dépôt, et vous le fusionnez une se
 
 ## Une question, ou juste votre avis
 
-**Un agent arrêté** ne peut pas continuer sans vous. Il est en rouge, marqué `◉`, et passe
-avant tout le reste. Une question fait aussi entendre un son. Votre silence ne vaut jamais un
-oui : si vous ne répondez pas, l'agent continue de poser la question dans son propre
-terminal.
+**Un agent arrêté**, `◉` rouge, ne peut pas continuer sans vous. Il passe avant tout le reste,
+et une question fait aussi entendre un son. Votre silence ne vaut jamais un oui : il continue
+de la poser dans son propre terminal.
 
-**Un agent qui voudrait votre avis** continue de travailler. Il peut vous montrer une page,
-une image ou un fichier, et demande ce que vous en pensez. Il est en jaune, marqué `◐`, passe
-après ceux qui sont arrêtés, et ne sonne que si vous le voulez. Votre réponse lui parvient
-sous forme de message. Un avis n'est jamais une autorisation de publier ou d'effacer.
+**Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
+une page, une image ou un fichier. Il passe après ceux qui sont arrêtés, et ne sonne que si
+vous le voulez. Votre réponse lui parvient comme un message, jamais comme une autorisation de
+publier ou d'effacer.
 
 ## Avant de fusionner ou d'effacer
 
@@ -77,15 +87,14 @@ sous forme de message. Un avis n'est jamais une autorisation de publier ou d'eff
 - **Pas de fusion automatique**, sauf si vous l'activez, projet par projet, et jamais pour un
   changement que vos règles classent à haut risque.
 - **Pas d'effacement forcé.** La copie du projet où travaille un agent reste tant qu'elle
-  contient du travail sans commit, ou tant qu'un agent s'y trouve. Les fichiers que git
-  ignore la gardent aussi, sauf si vous acceptez de les perdre ou si une compilation les
-  refait.
+  contient du travail sans commit, ou un agent. Les fichiers que git ignore la gardent aussi,
+  sauf si vous acceptez de les perdre ou si une compilation les refait.
 - **Pas de `git push`** de la part de volee.
 
 **Les limites.** volee n'est pas un bac à sable : un agent peut faire tout ce que ses propres
-autorisations permettent. Dans un mode qui les accorde sans demander, comme `auto` dans Claude
-Code, volee ne voit passer aucune demande. Et un « lead », un agent que vous mettez à la tête
-des autres, peut fusionner leur travail : il a pour consigne de ne le faire que si vous le
+autorisations permettent, et dans un mode qui les accorde sans demander, comme `auto` dans
+Claude Code, volee ne voit passer aucune demande. Un « lead », un agent que vous mettez à la
+tête des autres, peut fusionner leur travail : il a pour consigne de ne le faire que si vous le
 demandez. [Est-ce sans danger ?](security.md) dit tout.
 
 ## Réglez-le à votre goût
@@ -142,8 +151,12 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 - Facultatif : `gh`, pour fusionner sur GitHub.
 
 Pas de version Windows. Pour regarder avant de relier quoi que ce soit, `volee demo` ouvre la
-vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rien. Ensuite,
-`volee` démarre pour de bon.
+vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rien.
+
+**Vous reliez votre agent une seule fois.** La première fois, `volee` regarde votre machine et
+demande avant d'écrire quoi que ce soit. Si vous dites oui, il ajoute ses propres lignes aux
+réglages de votre agent. Ensuite, lancez vos agents comme d'habitude : ils apparaissent dans
+volee.
 
 ## Questions fréquentes
 

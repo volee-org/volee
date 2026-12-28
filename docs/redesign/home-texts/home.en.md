@@ -14,6 +14,38 @@ Supported agent today: Claude Code.
 
 Buttons: **Play the demo** · **Install**
 
+## See it work
+
+### 1. An agent waits for you
+
+The top line names it, in red: `search-spike` has had a question for 4 minutes. You did
+not have to look for it, and the others go on working. As long as you say nothing, nothing
+is approved.
+
+### 2. You answer
+
+`M` shows the question whole, with its choices. `1` chooses, `↵` sends: nothing leaves
+before that. For five seconds, `u` takes it back. Then `search-spike` goes on, with your
+answer.
+
+### 3. You give your opinion
+
+`refunds-web` would like to know which words you prefer on its button. It is yellow: it has
+not stopped, so nothing is late. Choose, or write your own words. An opinion is never a
+permission.
+
+### 4. You read the change
+
+`docs-fix` has finished: what it did, what it left open, and a low risk, because it only
+touched documentation. `d` opens the diff. Nothing has reached `main` yet. Something wrong?
+`f` asks for a fix.
+
+### 5. You merge
+
+`m` shows the exact commit, and where it goes. `y` merges it, `esc` changes nothing. If the
+branch has moved since you read it, volee refuses. The branch stays, and the journal keeps
+the trace.
+
 ## The problem
 
 One agent is easy to follow. With four, in three projects, you go from terminal to
@@ -26,26 +58,6 @@ at any time:
 - **Who is waiting for me?** By name, and since when.
 - **What is finished?** With what changed, and what was left open.
 - **Who is working on what?** And for whom.
-
-## How it works
-
-### 1. Connect once
-
-The first time, volee looks at your machine and asks before it writes anything. With
-your yes, it adds its own lines to your agent's settings. You go on starting your agents
-as you always do: they show up in volee.
-
-### 2. Answer from one place
-
-The top line names who is waiting. `M` shows the whole request: the command an agent
-wants to run, or its question. A number chooses, `↵` sends. For five seconds, `u` takes
-your answer back.
-
-### 3. Read, then merge
-
-When an agent has committed its work and stops, volee shows its summary, the files it
-changed, how risky the change looks, and what is left to do. `d` opens the changes, `f`
-asks for a fix, `m` then `y` merges.
 
 ## One mission, one branch
 
@@ -61,29 +73,28 @@ repository, and you merge it once.
 
 ## A question, or just your opinion
 
-**A stopped agent** cannot go on without you. It is red, marked `◉`, and comes before
-everything else. A question also plays a sound. Your silence is never taken for a yes: if you do not
-answer, the agent goes on asking in its own terminal.
+**A stopped agent**, red `◉`, cannot go on without you. It comes before everything else, and
+a question also plays a sound. Your silence is never a yes: it goes on asking in its own
+terminal.
 
-**An agent that would like your opinion** goes on working. It can show you a page, a
-picture or a file, and asks what you think. It is yellow, marked `◐`, comes after those that are
-stopped, and makes no sound unless you want one. Your answer reaches it as a message. An
-opinion is never a permission to publish or to delete.
+**An agent that would like your opinion**, yellow `◐`, goes on working. It can show you a
+page, a picture or a file. It comes after those that are stopped, with no sound unless you
+want one. Your answer reaches it as a message, never as a permission to publish or to delete.
 
 ## Before anything is merged or deleted
 
 - **You merge what you read.** If the branch has moved since, volee refuses.
 - **No automatic merge** unless you turn it on, project by project, and never for a change
   your rules call high risk.
-- **No forced removal.** An agent's copy of the project stays while it holds uncommitted
-  work, or while an agent is in it. Files that git ignores keep it too, unless you accept to
-  lose them or a build makes them again.
+- **No forced removal.** An agent's copy of the project stays while it holds uncommitted work
+  or an agent. Files that git ignores keep it too, unless you accept to lose them or a build
+  makes them again.
 - **No `git push`** from volee itself.
 
-**The limits.** volee is not a sandbox: an agent can do whatever its own permissions allow.
-In a mode that grants them without asking, such as `auto` in Claude Code, volee sees no
-request. And a "lead", an agent you put in charge of others, can merge their work: it is told
-to do so only when you ask. [Is it safe?](security.md) says all of it.
+**The limits.** volee is not a sandbox: an agent can do whatever its own permissions allow,
+and in a mode that grants them without asking, such as `auto` in Claude Code, volee sees no
+request. A "lead", an agent you put in charge of others, can merge their work: it is told to
+do so only when you ask. [Is it safe?](security.md) says all of it.
 
 ## Set it your way
 
@@ -138,8 +149,11 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 - Optional: `gh`, to merge through GitHub.
 
 No Windows version. To look before you connect anything, `volee demo` opens the real
-interface on invented agents: it starts none, and costs nothing. Then `volee` starts for
-good.
+interface on invented agents: it starts none, and costs nothing.
+
+**You connect your agent once.** The first time, `volee` looks at your machine and asks
+before it writes anything. With your yes, it adds its own lines to your agent's settings. Then
+start your agents as you always do: they show up in volee.
 
 ## Questions
 
