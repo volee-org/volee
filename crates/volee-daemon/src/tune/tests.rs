@@ -59,12 +59,8 @@ fn runs(id: &str, source: DroneSource) -> Drone {
         kind: "bash".to_owned(),
         task: Some("npm run dev".to_owned()),
         source,
-        uncertain: false,
         started_at: 1,
-        ended_at: None,
-        end: volee_proto::ui::DroneEnd::default(),
-        last: None,
-        command: None,
+        ..Drone::default()
     }
 }
 

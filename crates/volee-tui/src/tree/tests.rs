@@ -1,7 +1,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_core::AgentState::{Idle, Working};
-use volee_proto::ui::{DroneSource, Snapshot};
+use volee_proto::ui::{DroneEnd, DroneSource, Snapshot};
 
 use super::*;
 use crate::app::Effect;
@@ -238,4 +238,24 @@ fn the_next_conversation_is_the_next_card_whatever_the_list_shows() {
             assert_eq!(back, order, "{view:?} {filter:?}");
         }
     }
+}
+
+#[test]
+fn a_failure_the_daemon_says_is_behind_the_agent_is_not_shown() {
+    use volee_proto::ui::How;
+    let shows = |how, stays| {
+        let mut machine = quiet(1);
+        machine.agents[3].state = Some(Working);
+        let mut drone = command("1", 8, Some(5), DroneEnd::Failed);
+        (drone.how, drone.stays) = (how, stays);
+        // It started after the end: an older daemon says nothing of it.
+        machine.agents[3].drones = vec![drone, command("2", 3, None, DroneEnd::Done)];
+        let app = on("lead", machine);
+        programs(&app, app.agent("fix").unwrap()).len()
+    };
+    assert_eq!(shows(Some(How::Failed), true), 2);
+    assert_eq!(shows(Some(How::Failed), false), 1);
+    assert_eq!(shows(None, false), 1);
+    // Stopped is no failure.
+    assert_eq!(shows(Some(How::Stopped), false), 1);
 }

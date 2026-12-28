@@ -4,13 +4,13 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ✓ 1 to read
 ┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  repo…  / ━━━━━┓
-┃                             ◆ lead-shop  ●                                   ┃
-┃ ┌────────────┬─────────────────────┼───────────────────┐                     ┃
-┃ │  ◆ mission-billing  ○   ◆ mission-docs  ○   ◆ mission-mobile  ○            ┃
-┃ │    └─ ● invoices ▷1                           ├─ ● offline-cart ▷3         ┃
-┃ │                                               └─ ● onboarding ▷1           ┃
-┃ └───────────┬──────────────────────┐                                         ┃
-┃   ▸◆ mission-search  ○        ● fix-typo                                     ┃
+┃                               ◆ lead-shop  ●                                 ┃
+┃ ┌─────────────┬───────────────────────┼─────────────────────┐                ┃
+┃ │  ◆ mission-billing  ○     ◆ mission-docs  ○     ◆ mission-mobile  ○        ┃
+┃ │    └─ ● invoices ▷1                               ├─ ● offline-cart ▷3     ┃
+┃ │                                                   └─ ● onboarding ▷1       ┃
+┃ └────────────┬────────────────────────┐                                      ┃
+┃   ▸◆ mission-search  ○          ● fix-typo                                   ┃
 ┃      ├─ ● index ▷1                                                           ┃
 ┃      ├─ ✓ results-page ▷2                                                    ┃
 ┃      └─ ● typo-tolerance ▷3                                                  ┃

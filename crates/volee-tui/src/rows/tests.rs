@@ -887,8 +887,7 @@ fn drawn(app: &App) -> Vec<String> {
     let line = |line: Line| match line.shows {
         Shows::Row(item) => format!("{}{}", line.guide, item.id),
         Shows::Run { drone, .. } => {
-            let name = drone.task.as_deref().unwrap_or(&drone.kind);
-            format!("{}({name})", line.guide)
+            format!("{}({})", line.guide, crate::launched::name(drone))
         }
     };
     lines(app).into_iter().map(line).collect()

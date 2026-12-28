@@ -40,7 +40,7 @@ expression: shown
 ╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ○ idle · 12 min                │┃                                                                                                                     ┊                                    ┃
 │ repo     shop-api              │┃                                                                                                                     ┊ ╭─ web-checkout ──────── ○ idle ─╮ ┃
-│ branch   feat/orders           │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ branch   feat/orders           │┃                                                                                                                     •┈│ Last did: changes CartPage.tsx │ ┃
 │ changes  +212 −18 ↑3           │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ mission  checkout              │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ role     worker                │┃                                                                                                                       │ feat/checkout                  │ ┃

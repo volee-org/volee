@@ -18,6 +18,10 @@ between versions.
 - **One tolerant reader** (`transcript.rs` of the daemon) is the only code
   that knows the format. A line it does not understand is skipped; a missing
   or unreadable file leaves the screen with what git and the hooks know.
+- **The same reader gives the last messages of an agent** (since 0.31.0), as they
+  were written, when the person asks for them in an open interface. The answer is
+  bounded and says what it left out; volee keeps nothing of it and never logs it.
+  An agent or a command is refused.
 - **The plan says where it comes from**: the agent's task list, a plan-mode
   plan, or, as a last resort, numbered steps of the prompt, labelled as what
   was asked and not as what was done.

@@ -225,7 +225,9 @@ fn a_zoom_lists_all_that_runs_and_scrolls_to_the_end() {
                 assert!(seen.contains(&task), "{size:?}: {task} {worker}");
             }
         }
-        assert!(!seen.contains("part 1"), "what ended is not there");
+        // What ended is only among what is over, when there is room.
+        let over = |line: &&str| line.contains("part 1") && !line.contains('✓');
+        assert_eq!(seen.lines().find(over), None, "{size:?}");
         assert!(!seen.contains(" done"), "nor counted: it is no result");
         // And back up to the first line.
         for _ in 0..200 {
@@ -489,6 +491,38 @@ fn a_mission_where_all_rests_says_who_says_what_comes_next() {
     let shown = flat(&screen(&mut app, ALONE));
     let next = "Everything rests: its coordinator says what comes next.";
     assert!(shown.contains(next), "{shown}");
+}
+
+/// Its question is with the agent above it: it does not rest, and all does not.
+#[test]
+fn who_asked_the_agent_above_is_not_said_to_rest() {
+    use volee_core::AgentState::Idle;
+    let asks = |count: usize| {
+        let mut machine = team(count, false);
+        for agent in &mut machine.agents {
+            agent.state = Some(Idle);
+            agent.last_said = None;
+            agent.waits_for_person = None;
+        }
+        let api = machine.agents.iter_mut();
+        let api = api.into_iter().find(|a| a.session_id == "cart-api");
+        api.unwrap().asks_above = Some(volee_proto::ui::AsksAbove {
+            since: NOW - 60_000,
+            why: "Do I keep the old totals?".to_owned(),
+            offer: false,
+        });
+        machine
+    };
+    for (count, size) in [(2, ALONE), (8, (80, 24))] {
+        let mut app = on("cart", asks(count), size);
+        zoom(&mut app);
+        let who = app.above_it(app.agent("cart-api").unwrap());
+        let shown = flat(&screen(&mut app, size));
+        let asked = format!("cart-api asked {who}: Do I keep the old totals?");
+        assert!(shown.contains(&asked), "{size:?} {shown}");
+        assert!(!shown.contains("Everything rests"), "{size:?} {shown}");
+        assert!(!shown.contains("cart-api rests"), "{size:?} {shown}");
+    }
 }
 
 /// The mission of `team` where all is done, committed and delivered: cart-api has
@@ -911,4 +945,64 @@ fn a_request_of_its_agent_goes_before_its_first_action() {
     assert!(matches!(app.act.mode, crate::act::Mode::None));
     let said = app.note.clone().unwrap_or_default();
     assert!(said.contains("M opens the request"), "{said}");
+}
+
+#[test]
+fn a_zoom_says_what_ended_and_the_last_calls_when_there_is_room() {
+    use volee_proto::ui::{Drone, How};
+    let mut machine = team(1, false);
+    let api = &mut machine.agents[2];
+    api.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+    api.did = vec![
+        crate::fixture::did(9, "reads query.rs"),
+        crate::fixture::did(1, "runs curl"),
+    ];
+    api.did[0].failed = true;
+    let ends = [How::Done, How::Failed, How::Stopped, How::Unknown];
+    api.drones = Vec::from_iter(ends.into_iter().zip(1..).map(|(how, n)| Drone {
+        id: n.to_string(),
+        name: Some(format!("part {n}")),
+        task: Some("TOKEN=abc curl x".to_owned()),
+        started_at: NOW - 20 * 60_000,
+        ended_at: Some(NOW - n * 60_000),
+        how: Some(how),
+        code: (how == How::Failed).then_some(3),
+        ..Drone::default()
+    }));
+    api.more_ended = 7;
+    let mut app = on("cart-api", machine.clone(), WIDE);
+    press(&mut app, "+");
+    let shown = screen(&mut app, WIDE);
+    let found = |words: &str| {
+        let line = shown.lines().find(|line| line.contains(words));
+        line.unwrap_or_else(|| panic!("{words}: {shown}"))
+            .to_owned()
+    };
+    assert!(found("part 1").contains("✓"), "{shown}");
+    assert!(found("part 1").contains("19 min · 1 min ago"), "{shown}");
+    assert!(
+        found("part 2").contains("failed, exit 3 · 2 min ago"),
+        "{shown}"
+    );
+    assert!(found("part 3").contains("stopped · 3 min ago"), "{shown}");
+    assert!(found("part 4").contains("ended · 4 min ago"), "{shown}");
+    assert_eq!(shown.matches("✓ subagent").count(), 1, "{shown}");
+    found("7 more finished");
+    assert!(
+        found("reads query.rs").contains("failed · 9 min ago"),
+        "{shown}"
+    );
+    found("Now: runs curl.");
+    assert!(!shown.contains("TOKEN"), "{shown}");
+
+    // They never make it scroll: without the room, they are not there.
+    for height in 14..50 {
+        let mut app = on("cart-api", machine.clone(), (190, height));
+        press(&mut app, "+");
+        let shown = screen(&mut app, (190, height));
+        let plan = layout::zoomed(&app, app.room().0);
+        let more = shown.contains("FINISHED") || shown.contains("LAST ACTIONS");
+        assert!(!more || plan.height <= app.room().1, "{height}: {shown}");
+        assert!(!shown.contains("LAST ACTIONS") || shown.contains("FINISHED"));
+    }
 }

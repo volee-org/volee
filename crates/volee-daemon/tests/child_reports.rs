@@ -153,6 +153,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         )),
         ui: UiFiles {
             roles_file: Some(paths.state_dir.join("roles.json")),
+            projects: Some(root.join("projects")),
             ..UiFiles::default()
         },
         fix: FixSources {
@@ -1534,6 +1535,73 @@ async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_inte
     assert_eq!(said.len(), before + 1, "{said:?}");
     let line = "lead.answers: off → on, in volee, from a terminal, not proven to be you";
     assert!(said[0].starts_with(line), "{said:?}");
+}
+
+/// The words of the conversation of an agent are read by the person, in an interface.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_agent_reads_the_conversation_of_another_one() {
+    use volee_proto::conversation::{ConversationTail, Speaker, TailParams};
+    let mut running = start(AgentState::Working, false).await;
+    let project = running.work.with_file_name("projects").join("p");
+    std::fs::create_dir_all(&project).unwrap();
+    let line = |kind: &str, content: &str| {
+        json!({"type": kind, "message": {"role": kind, "content": content}}).to_string()
+    };
+    let lines = [
+        line("user", "Read the cart."),
+        line("assistant", "It has *two* queries.\u{1b}[2J"),
+    ];
+    std::fs::write(project.join("s-api.jsonl"), lines.join("\n")).unwrap();
+    let of = |session: &str| TailParams {
+        session_id: session.to_owned(),
+        ..TailParams::default()
+    };
+    // Its coordinator, its lead, the agent itself: though an interface is open there.
+    for caller in ["s-lead", "s-coord", "s-api"] {
+        called_by(&mut running, caller).await;
+        let tail = running.client.call::<ConversationTail>(of("s-api"));
+        let tail = tail.await.unwrap();
+        assert_eq!(tail.messages, [], "{caller}");
+        let why = tail.why.unwrap();
+        assert!(why.contains("only the person"), "{caller}: {why}");
+    }
+    called_by(&mut running, "nobody").await;
+    let tail = running.client.call::<ConversationTail>(of("s-api"));
+    let tail = tail.await.unwrap();
+    assert_eq!((tail.left_out, &tail.why), (false, &None));
+    let said: Vec<_> = tail.messages.iter().map(|m| (m.by, &*m.text)).collect();
+    assert_eq!(
+        said,
+        [
+            (Speaker::Person, "Read the cart."),
+            (Speaker::Agent, "It has *two* queries.[2J"),
+        ]
+    );
+    let only = TailParams {
+        limit: Some(1),
+        ..of("s-api")
+    };
+    let tail = running.client.call::<ConversationTail>(only).await.unwrap();
+    assert_eq!((tail.messages.len(), tail.left_out), (1, true));
+    // One that has none, one nobody knows, a path in place of a session.
+    for session in ["s-lead", "nobody", "../p/s-api"] {
+        let tail = running.client.call::<ConversationTail>(of(session));
+        let tail = tail.await.unwrap();
+        assert!(tail.messages.is_empty() && tail.why.is_some(), "{session}");
+    }
+    // The same process, once its interface is closed: a command.
+    running.client = Client::connect(&running.socket).await.unwrap();
+    let mut why = None;
+    for _ in 0..TRIES {
+        let tail = running.client.call::<ConversationTail>(of("s-api"));
+        why = tail.await.unwrap().why;
+        // The daemon hears a little later that the interface left.
+        if why.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(why.unwrap().contains("never by a command"));
 }
 
 /// What the Journal says of the settings, the newest first.

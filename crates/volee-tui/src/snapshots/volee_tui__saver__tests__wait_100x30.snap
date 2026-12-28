@@ -23,7 +23,7 @@ expression: shown
 │ Bash  pytest        ║                                                      ║nts the orders en… │ ┃
 │ tests/orders -q     ║  ↑↓ choose   b show them now                         ║───────────────────╯ ┃
 │ Run the order tests ║  ↵ keep   esc back                                   ║heckout ─ ● 3 min ─╮ ┃
-│ repo     shop-api   ║                                                      ║src/cart/CartPage… │ ┃
+│ repo     shop-api   ║                                                      ║s CartPage.tsx     │ ┃
 │ branch   feat/orders╚══════════════════════════════════════════════════════╝ ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃

@@ -81,7 +81,7 @@ when there is no room, and to see what is running in the tree, but not what has 
    birds and cards do not have the same height. The sides, and the order on each one, are kept
    from one start to the next. When the oak has no room for a mission on its side, it puts it on
    the other one in its own drawing, for that moment: nothing is written, and the cards do not
-   move.
+   move. When the oak shows a mission before the tree does, the side it chose is kept for both.
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.

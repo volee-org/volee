@@ -6,6 +6,8 @@
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
 mod born;
+pub(crate) mod conversation;
+mod launched;
 mod plumage;
 pub(crate) mod programs;
 mod real;
@@ -203,6 +205,8 @@ struct Sources {
     processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
     /// The programs each session's agent launched, running and ended.
     programs: Mutex<HashMap<String, Vec<Drone>>>,
+    /// The commands each session's agent waits for, as last seen in the process table.
+    in_front: Mutex<HashMap<String, Vec<Drone>>>,
     /// When this machine and the daemon started and stopped (ADR 0052).
     life: crate::again::Lifetime,
     /// Who goes on in another session (ADR 0063).
@@ -252,6 +256,7 @@ impl Ui {
                 listed: Mutex::default(),
                 processes: Mutex::default(),
                 programs: Mutex::default(),
+                in_front: Mutex::default(),
                 life: crate::again::Lifetime::default(),
                 followed: Mutex::default(),
                 delivered: Mutex::default(),
@@ -372,6 +377,7 @@ pub(crate) fn start(
         listed: Mutex::default(),
         processes: Mutex::default(),
         programs: Mutex::default(),
+        in_front: Mutex::default(),
         followed: Mutex::default(),
         delivered: Mutex::default(),
     });
@@ -2115,7 +2121,9 @@ impl Sources {
         });
         self.describe(&mut agents);
         self.say_earlier(&mut agents);
+        launched::follow(&mut agents, &|session| self.digest(session));
         self.add_programs(&mut agents, watched);
+        launched::bound(&mut agents);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
@@ -2190,6 +2198,7 @@ impl Sources {
         for agent in &mut agents {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
             agent.last_said = digest.last_said();
+            agent.did = digest.lately.did();
         }
         shown::unfinish(&mut agents);
         self.count_deliveries(&launches, &mut agents);
@@ -2346,6 +2355,7 @@ impl Sources {
         )
         .unwrap_or(i64::MAX);
         let mut known = self.programs.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut in_front = self.in_front.lock().unwrap_or_else(PoisonError::into_inner);
         let mut processes = self
             .processes
             .lock()
@@ -2370,9 +2380,20 @@ impl Sources {
                     .filter(|d| d.ended_at.is_none())
                     .filter_map(|d| Some((d.id.parse().ok()?, d.started_at)))
                     .collect();
+                let digest = self.digest(&agent.session_id);
+                let mut waited = machine.in_front(pid(agent), digest.lately.open(), now);
+                let seen = in_front.entry(agent.session_id.clone()).or_default();
+                for front in &mut waited {
+                    // Ages are whole seconds: it would begin at another moment each time.
+                    if let Some(known) = seen.iter().find(|known| known.id == front.id) {
+                        front.started_at = known.started_at;
+                    }
+                }
+                *seen = waited;
                 let told: Vec<&str> = agent
                     .drones
                     .iter()
+                    .chain(seen.iter())
                     .filter(|d| d.ended_at.is_none())
                     .filter_map(|d| d.command.as_deref())
                     .collect();
@@ -2387,8 +2408,16 @@ impl Sources {
                 programs::follow(before, machine.launched_by(from, &kept, now), now);
             }
             known.retain(|session, _| agents.iter().any(|a| a.session_id == *session));
+            in_front.retain(|session, _| agents.iter().any(|a| a.session_id == *session));
         }
         for agent in agents {
+            if let Some(waited) = in_front.get(&agent.session_id).filter(|w| !w.is_empty()) {
+                // Its hooks may have said since that it ended.
+                let digest = self.digest(&agent.session_id);
+                let runs = |one: &&Drone| digest.lately.open().any(|front| front.id == one.id);
+                agent.drones.extend(waited.iter().filter(runs).cloned());
+                agent.drones.sort_by_key(|drone| drone.started_at);
+            }
             if let Some(programs) = known.get(&agent.session_id) {
                 agent.drones.extend(programs.iter().cloned());
                 agent.drones.sort_by_key(|drone| drone.started_at);
@@ -2569,9 +2598,7 @@ impl Sources {
             let meta = self.meta(session, &cwd);
             let at = last.map(|last| last.at);
             let mut drones = digest.drones();
-            for drone in &mut drones {
-                drone.ended_at.get_or_insert(drone.started_at);
-            }
+            launched::cut(&mut drones);
             ended.push(UiAgent {
                 session_id: session.to_owned(),
                 name: Some(record.name.clone()),
@@ -2610,9 +2637,7 @@ impl Sources {
         let mut drones = seen.drones();
         // A session that ended took its drones with it.
         if !card.alive {
-            for drone in &mut drones {
-                drone.ended_at.get_or_insert(drone.started_at);
-            }
+            launched::cut(&mut drones);
         }
         // Claude Code lists a session whose turn failed as idle: only the hook
         // says it stopped on an error.

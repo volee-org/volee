@@ -6,7 +6,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Drone, DroneEnd, DroneSource, UiAgent};
+use volee_proto::ui::{Drone, DroneSource, UiAgent};
 
 use super::cards::coat::coat;
 use super::cards::face::{counts, doing, plain, purpose, question};
@@ -17,6 +17,7 @@ use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::drawer::Press;
 use crate::kept::Sort;
+use crate::launched;
 use crate::rows::{self, Item, Line, Roll, Shows};
 use crate::theme::{self, bold, fg};
 
@@ -180,6 +181,18 @@ fn state(app: &App, agent: &UiAgent, brief: bool) -> String {
     format!("{sign} {words}")
 }
 
+/// How something an agent runs stands, in words and in its color: how it ended, as
+/// everywhere else, and in fewer words only that it failed, without the exit code.
+fn run_state(drone: &Drone, brief: bool) -> (String, Style) {
+    let Some((words, hue)) = launched::end(drone) else {
+        return ("runs".to_owned(), fg(theme::BLUE));
+    };
+    if brief && launched::failed(drone) {
+        return ("failed".to_owned(), fg(hue));
+    }
+    (words, fg(hue))
+}
+
 /// The columns the longest state takes, with the room of `◐` after it: no column
 /// moves when an opinion is asked for or given.
 fn state_width(app: &App, lines: &[Line], brief: bool) -> u16 {
@@ -188,7 +201,8 @@ fn state_width(app: &App, lines: &[Line], brief: bool) -> u16 {
             let agent = app.agent(&item.id)?;
             Some(size(&state(app, agent, brief)) + 2)
         }
-        Shows::Run { .. } => Some(size("✗ failed")),
+        // The sign of what runs changes, never its width.
+        Shows::Run { drone, .. } => Some(2 + size(&run_state(drone, brief).0)),
     };
     lines.iter().filter_map(long).max().unwrap_or(0).max(6)
 }
@@ -292,7 +306,7 @@ impl<'a> Name<'a> {
         let item = match &line.shows {
             Shows::Row(item) => item,
             Shows::Run { drone, .. } => {
-                let style = if failed(drone) {
+                let style = if launched::failed(drone) {
                     fg(theme::RED)
                 } else {
                     fg(theme::DIM)
@@ -301,7 +315,7 @@ impl<'a> Name<'a> {
                     guide,
                     mark: leaf,
                     leads: false,
-                    label: plain(drone.task.as_deref().unwrap_or(&drone.kind)),
+                    label: plain(&launched::name(drone)),
                     style,
                     hides: Vec::new(),
                     asks: false,
@@ -478,10 +492,6 @@ fn hides(app: &App, item: &Item) -> Vec<(String, Style)> {
     parts
 }
 
-fn failed(drone: &Drone) -> bool {
-    drone.ended_at.is_some() && drone.end == DroneEnd::Failed
-}
-
 /// The words of a row that is no agent.
 fn heading(app: &App, id: &str) -> &'static str {
     if let Some(section) = rows::heads(id) {
@@ -634,13 +644,11 @@ fn run(
     if let Some(name) = Name::of(app, line) {
         name.draw(buffer, left, y, columns.name);
     }
-    let failed = failed(drone);
-    let hue = if failed { theme::RED } else { theme::BLUE };
     let sign = subagent_mark(app, drone, nth);
-    let words = if failed { "failed" } else { "runs" };
+    let (words, style) = run_state(drone, columns.brief);
     let mut x = left + columns.name;
     let room = columns.state.saturating_sub(1);
-    put(buffer, x, y, room, &format!("{sign} {words}"), fg(hue));
+    put(buffer, x, y, room, &format!("{sign} {words}"), style);
     x += columns.state;
     let when = drone.ended_at.unwrap_or(drone.started_at);
     let room = columns.since.saturating_sub(1);

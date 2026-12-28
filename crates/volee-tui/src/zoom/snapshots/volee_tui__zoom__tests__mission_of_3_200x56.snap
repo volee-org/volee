@@ -24,9 +24,9 @@ expression: shown
 │                                │┃  │ 11 commits delivered to the mission, 2 not       │                                                                                                              ┃
 │                                │┃  │ delivered yet.                                   │                                                                                                              ┃
 │                                │┃  │ ◇ subagent: reads the page of the orders   2 min │                                                                                                              ┃
+│                                │┃  │ FINISHED                                         │                                                                                                              ┃
+│                                │┃  │ ✓ subagent: reads the cart                 3 min │                                                                                                              ┃
 │                                │┃  ╰──────────────────────────────────────────────────╯                                                                                                              ┃
-│                                │┃                                                                                                                                                                    ┃
-│                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
@@ -56,5 +56,5 @@ expression: shown
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
-╰ ↵ open  o detail ──────────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ──────────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

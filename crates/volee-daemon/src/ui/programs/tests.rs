@@ -118,6 +118,87 @@ fn a_command_the_hooks_told_of_is_not_listed_twice() {
     assert_eq!(of(&["cd web\nnpm run 'dev'"]), 0);
 }
 
+/// The commands in front `events` left open.
+fn open(calls: &[(&str, &str)]) -> crate::digest::Digest {
+    let mut digest = crate::digest::Digest::default();
+    for (seq, (id, command)) in (1..).zip(calls) {
+        digest.take(&volee_store::HookEvent {
+            seq,
+            received_at: 900_000,
+            event: "PreToolUse".to_owned(),
+            session_id: Some("s-1".to_owned()),
+            cwd: None,
+            payload: serde_json::json!({"tool_name": "Bash", "tool_use_id": id,
+                "tool_input": {"command": command}})
+            .to_string(),
+        });
+    }
+    digest
+}
+
+#[test]
+fn a_command_in_front_is_shown_once_its_shell_is_found() {
+    let shell = |text: &str| {
+        format!("/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval '{text}' && pwd -P")
+    };
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        // The same command, in the background since before.
+        proc(105, 100, 300, &shell("cargo test"), None),
+        proc(110, 100, 40, &shell("cargo test"), None),
+        proc(111, 110, 39, "cargo test", None),
+        proc(120, 100, 40, &shell("cargo test --doc"), None),
+        proc(200, 1, 600, "claude", None),
+        proc(210, 200, 40, &shell("make all"), None),
+    ];
+    let machine = Machine::new(&procs, [100, 200]);
+    let waited = |agent, calls: &[(&str, &str)]| {
+        let digest = open(calls);
+        let found = machine.in_front(agent, digest.lately.open(), 1_000_000);
+        let mut found: Vec<_> = found
+            .into_iter()
+            .inspect(|d| assert!(d.front && d.source == DroneSource::Command))
+            .map(|d| (d.id, d.shell, d.started_at))
+            .collect();
+        found.sort();
+        found
+    };
+    let at = 1_000_000 - 40_000;
+    let two = [("t1", "cargo test"), ("t2", "cargo test --doc")];
+    assert_eq!(
+        waited(Some(100), &two),
+        [
+            ("t1".to_owned(), Some(110), at),
+            ("t2".to_owned(), Some(120), at)
+        ]
+    );
+    // One of another agent, one no shell runs (a question holds it), no program.
+    assert_eq!(waited(Some(100), &[("t3", "make all")]), []);
+    assert_eq!(waited(Some(100), &[("t3", "rm -r out")]), []);
+    assert_eq!(waited(None, &two), []);
+}
+
+#[test]
+fn a_program_has_a_clear_name_and_an_end_nobody_told() {
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        proc(
+            110,
+            100,
+            40,
+            "/usr/bin/python3 /w/import.py --token hunter2",
+            None,
+        ),
+    ];
+    let found = found(&procs, None, &[]);
+    assert_eq!(found[0].name.as_deref(), Some("python3 import.py"));
+    assert_eq!(found[0].how, None);
+    let mut seen = Vec::new();
+    follow(&mut seen, found, 1_000_000);
+    follow(&mut seen, Vec::new(), 1_005_000);
+    assert_eq!(seen[0].how, Some(How::Unknown));
+}
+
 #[test]
 fn a_detached_script_is_found_by_the_launch_tag_and_by_nothing_else() {
     let procs = [

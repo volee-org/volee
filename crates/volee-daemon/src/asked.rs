@@ -12,8 +12,8 @@ use volee_proto::records::{
 };
 use volee_proto::rpc::RpcError;
 use volee_proto::{
-    act, anomaly, between, disk, film, letters, notice, prepare, questions, roles, settings, trees,
-    tune, ui, waits, work,
+    act, anomaly, between, conversation, disk, film, letters, notice, prepare, questions, roles,
+    settings, trees, tune, ui, waits, work,
 };
 use volee_store::NewJournalEntry;
 
@@ -115,6 +115,10 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | prepare::PrepareLook::NAME
         | prepare::PrepareState::NAME
         | disk::DiskRead::NAME => WithItsClient,
+        // A reading for the person only, in an interface that is open
+        // (`ui::conversation::may_read`): an agent is refused, whatever it says it is, and
+        // so is a command.
+        conversation::ConversationTail::NAME => WithItsClient,
         _ => return None,
     })
 }

@@ -1,7 +1,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::questions::FeedbackCard;
-use volee_proto::ui::Snapshot;
+use volee_proto::ui::{DroneEnd, How, Snapshot};
 
 use super::*;
 use crate::drawer::Shape;
@@ -366,6 +366,50 @@ fn what_an_agent_runs_is_read_in_the_same_columns_and_chooses_it() {
         let last = monitor.contains("monitor: compiling volee-daemon");
         assert_eq!(last, width > 80, "{monitor}");
     }
+}
+
+/// The name the daemon gives, never the command as it was typed, and how it ended as
+/// it is said everywhere: what nobody knows is not called done, nor failed.
+#[test]
+fn what_failed_says_its_exit_code_and_no_command_is_shown_as_typed() {
+    let mut machine = snapshot();
+    let mut agents = machine.agents.iter_mut();
+    let api = agents.find(|a| a.session_id == "api-orders");
+    let runs = &mut api.unwrap().drones;
+    let model = runs[0].clone();
+    *runs = [
+        (How::Failed, Some(101), "cargo test"),
+        (How::Stopped, None, "stopped-one"),
+        (How::Unknown, None, "unknown-one"),
+    ]
+    .into_iter()
+    .map(|(how, code, name)| Drone {
+        id: name.to_owned(),
+        source: DroneSource::Command,
+        name: Some(name.to_owned()),
+        task: Some(format!("TOKEN=secret {name} /private/place")),
+        ended_at: Some(NOW),
+        // What an older window reads.
+        end: DroneEnd::Failed,
+        how: Some(how),
+        code,
+        stays: how == How::Failed,
+        ..model.clone()
+    })
+    .collect();
+    let mut app = on("lead-shop", machine);
+    for (width, height) in SIZES {
+        let buffer = drawn(&mut app, width, height);
+        let text = whole(&buffer);
+        assert!(!text.contains("secret") && !text.contains("private"), "{text}");
+        let row = text.lines().find(|row| row.contains("cargo test"));
+        assert!(row.unwrap().contains("✗ failed, exit 101 "), "{text}");
+        // Only a failure is worth a look once it is over.
+        assert!(!text.contains("stopped-one") && !text.contains("unknown-one"), "{text}");
+    }
+    let buffer = drawn(&mut app, 40, 24);
+    let text = whole(&buffer);
+    assert!(text.contains("✗ failed "), "{text}");
 }
 
 #[test]

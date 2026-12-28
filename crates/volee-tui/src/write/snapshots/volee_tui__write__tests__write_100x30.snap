@@ -23,7 +23,7 @@ expression: shown
 │ ✉║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                              ║│ ┃
 │ r║                                                                                            ║╯ ┃
 │ b╚════════════════════════════════════════════════════════════════════════════════════════════╝┓ ┃
-│ changes  +96 −4 ↑1       │┃                                       •┈┃ Edit: src/cart/CartPage… ┃ ┃
+│ changes  +96 −4 ↑1       │┃                                       •┈┃ changes CartPage.tsx     ┃ ┃
 │ mission  checkout        │┃                                         ┃ +96 −4 ↑1            22% ┃ ┃
 │ role     worker          │┃                                         ┗━ + zoom · o detail ━━━━━━┛ ┃
 │ model    Opus 5.5        │┃                                                                      ┃

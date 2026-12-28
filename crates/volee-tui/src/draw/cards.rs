@@ -12,13 +12,14 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
+use volee_proto::ui::{Drone, DroneSource, Place, UiAgent};
 
 use self::branches::Branches;
 use self::face::Face;
-use super::{Frame, age, boxed, nobody, put};
+use super::{Frame, boxed, nobody, put};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
+use crate::launched;
 use crate::layout::{self, Look, Node};
 use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
 use crate::theme::{self, bold, fg};
@@ -323,26 +324,17 @@ pub(super) fn offer(app: &App, own: &mut Buffer) {
     put(own, x, y, room, &format!(" {keys} "), fg(theme::LAVENDER));
 }
 
+/// What it is, its name and how it stands, for a list.
 pub(crate) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
-    let what = drone.task.clone().map_or_else(
-        || drone.kind.clone(),
-        |task| format!("{}: {task}", drone.kind),
-    );
-    match (drone.ended_at, drone.end) {
-        (None, _) => (
-            what,
-            format!("{} {}", app.spinner("●"), age(app.now - drone.started_at)),
-            theme::BLUE.into(),
-        ),
-        (Some(end), DroneEnd::Done) => (
-            what,
-            format!("✓ {}", age(app.now - end)),
-            theme::GREEN.into(),
-        ),
-        (Some(end), DroneEnd::Failed) => {
-            (what, format!("✗ {}", age(app.now - end)), theme::RED.into())
-        }
-    }
+    let name = launched::name(drone);
+    let kind = drone.kind.trim();
+    let what = if kind.is_empty() || kind == name {
+        name
+    } else {
+        format!("{kind}: {name}")
+    };
+    let (state, hue) = launched::state(app, drone);
+    (what, state, hue)
 }
 
 /// The mark of a drone, by what it is. A running one blinks, each a step
@@ -355,11 +347,7 @@ pub(super) fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static s
         DroneSource::Program => ("▫", "▪"),
     };
     if drone.ended_at.is_some() {
-        return if drone.end == DroneEnd::Failed {
-            "✗"
-        } else {
-            idle
-        };
+        return if launched::failed(drone) { "✗" } else { idle };
     }
     if !app.animates() {
         return idle;

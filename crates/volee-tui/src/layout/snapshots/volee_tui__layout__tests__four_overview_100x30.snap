@@ -4,17 +4,17 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ✓ 1 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃                             ◆ lead-shop  ●                           ┃
-│   ◆ lead-shop          ● │┃ ┌────────────┬─────────────────────┼───────────────────┐             ┃
-│                          │┃ │  ◆ mission-billing  ○   ◆ mission-docs  ○   ◆ mission-mobile  ○    ┃
-│ ▾ MISSIONS ───────────── │┃ │    └─ ● invoices ▷1                           ├─ ● offline-cart ▷3 ┃
-│   ◆ mission-billing    ○ │┃ │                                               └─ ● onboarding ▷1   ┃
-│   ◆ mission-docs       ○ │┃ └───────────┬──────────────────────┐                                 ┃
-│   ◆ mission-mobile     ○ │┃   ▸◆ mission-search  ○        ● fix-typo                             ┃
-│▸  ◆ mission-search     ○ │┃      ├─ ● index ▷1                                                   ┃
-│                          │┃      ├─ ✓ results-page ▷2                                            ┃
-│                          │┃      └─ ● typo-tolerance ▷3                                          ┃
-│                          │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃                  ◆ lead-shop  ●                                      ┃
+│   ◆ lead-shop          ● │┃ ┌─────────────┬──────────┴───────────┐                               ┃
+│                          │┃ │  ◆ mission-billing  ○     ◆ mission-docs  ○                        ┃
+│ ▾ MISSIONS ───────────── │┃ │    └─ ● invoices ▷1                                                ┃
+│   ◆ mission-billing    ○ │┃ ├────────────┬──────────────────────────┐                            ┃
+│   ◆ mission-docs       ○ │┃ │  ◆ mission-mobile  ○       ▸◆ mission-search  ○                    ┃
+│   ◆ mission-mobile     ○ │┃ │    ├─ ● offline-cart ▷3       ├─ ● index ▷1                        ┃
+│▸  ◆ mission-search     ○ │┃ │    └─ ● onboarding ▷1         ├─ ✓ results-page ▷2                 ┃
+│                          │┃ │                               └─ ● typo-tolerance ▷3               ┃
+│                          │┃ └────────┐                                                           ┃
+│                          │┃    ● fix-typo                                                        ┃
 │                          │┃                                                                      ┃
 ╰─ ? keys ─────────────────╯┃                                                                      ┃
 ╭─ mission-search ─────────╮┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, size)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ + cards · o detail · ↵ open · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

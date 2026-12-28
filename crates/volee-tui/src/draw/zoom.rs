@@ -5,13 +5,14 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Drone, DroneSource, Place, UiAgent};
+use volee_proto::ui::{Drone, DroneSource, ENDED, How, Place, UiAgent};
 
 use super::cards::coat::coat;
-use super::cards::{Window, border, leads_what, offer, subagent_line, subagent_mark};
-use super::{Frame, aside, color, glyph, place_of, put, sentences, since};
+use super::cards::{Window, border, leads_what, offer, subagent_mark};
+use super::{Frame, age, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
 use crate::app::App;
+use crate::launched;
 use crate::layout::Node;
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -152,7 +153,7 @@ fn named(drone: &Drone) -> String {
         DroneSource::Monitor => "monitor",
         DroneSource::Program => "program",
     };
-    format!("{what}: {}", drone.task.as_ref().unwrap_or(&drone.kind))
+    format!("{what}: {}", launched::name(drone))
 }
 
 /// What a larger card says, always in this order: the state, what it is for,
@@ -163,9 +164,9 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
     let (text, dim) = (fg(theme::TEXT), fg(theme::DIM));
     let status = app.status(agent);
     let mut state = format!("{} {}", glyph(app, status), app.words(agent, status));
-    let age = since(app, agent);
-    if agent.preparation.is_none() && !age.is_empty() {
-        state = format!("{state} · {age}");
+    let lasts = since(app, agent);
+    if agent.preparation.is_none() && !lasts.is_empty() {
+        state = format!("{state} · {lasts}");
     }
     let mut lines = vec![Said::of(state, fg(color(status)))];
     let mission = app.card_of(agent);
@@ -183,7 +184,15 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
     if of_lead {
         lines.extend(of_a_lead(app, agent));
     }
-    tell(&mut lines, sentences::does(app, agent), room, dim);
+    let runs = tree::programs(app, agent);
+    let does = sentences::does(app, agent);
+    // Said again below, with since when: what it wrote last says more.
+    let again = does.clone().filter(|does| {
+        app.own_status(agent) == crate::app::Status::Working
+            && runs.iter().any(|drone| launched::repeats(does, drone))
+    });
+    let instead = again.and_then(|_| sentences::last_said(agent));
+    tell(&mut lines, instead.or(does), room, dim);
     if !crate::missions::facts::is_node(agent) {
         let style = fg(color(app.own_status(agent)));
         tell(&mut lines, sentences::waits(app, agent), room, style);
@@ -205,16 +214,17 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
     if lines.len() == 1 {
         lines.push(Said::of(place_of(agent), text));
     }
-    let mut runs: Vec<&Drone> = agent
-        .drones
-        .iter()
-        .filter(|d| d.ended_at.is_none())
-        .collect();
-    runs.sort_by_key(|d| -d.started_at);
     for (at, drone) in runs.iter().enumerate() {
-        let (_, state, style) = subagent_line(app, drone);
-        // The mark says that it runs.
-        let age = state.split_once(' ').map_or("", |(_, age)| age);
+        // The mark says that it runs, or that it failed.
+        let (age, hue) = launched::end(drone).unwrap_or_else(|| {
+            let running = age(app.now - drone.started_at);
+            (running, theme::BLUE.into())
+        });
+        let dim = if launched::failed(drone) {
+            fg(theme::RED)
+        } else {
+            dim
+        };
         let what = named(drone);
         let mut words = Vec::new();
         // The words of a task are whole; a command may have no end.
@@ -232,17 +242,97 @@ fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
             };
             lines.push(Said {
                 left,
-                mark: Some((mark, fg(style))),
-                right: first.then(|| (age.to_owned(), fg(style))),
+                mark: Some((mark, fg(hue))),
+                right: first.then(|| (age.clone(), fg(hue))),
             });
         }
     }
     lines
 }
 
-/// The lines a larger card takes, its frame included.
-pub(crate) fn height(app: &App, agent: &UiAgent, width: i32) -> i32 {
-    2 + i32::try_from(said(app, agent, width).len()).unwrap_or(0)
+/// How many parts [`more`] has.
+pub(crate) const MORE: usize = 2;
+/// The columns from which how something ended is said whole beside its name.
+const ROOMY: usize = 56;
+
+/// What a larger card says after all the rest, when the room allows (ADR 0071, point
+/// 15): what has ended, then the last calls of an agent that leads nobody.
+fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
+    if crate::missions::facts::is_node(agent) || is_of_a_lead(app, agent) {
+        return Default::default();
+    }
+    let roomy = usize::try_from(width - 4).unwrap_or(0) >= ROOMY;
+    let (dim, title) = (fg(theme::DIM), bold(theme::MAUVE));
+    let ago = |at: i64| format!("{} ago", age(app.now - at));
+
+    let listed = tree::programs(app, agent);
+    let over = |drone: &&Drone| !listed.iter().any(|one| one.id == drone.id);
+    let over = agent.drones.iter().filter(over);
+    let mut over: Vec<(i64, &Drone)> = over.filter_map(|d| Some((d.ended_at?, d))).collect();
+    over.sort_by_key(|(end, _)| -end);
+    let counted = usize::try_from(agent.more_ended).unwrap_or(usize::MAX);
+    let counted = counted.saturating_add(over.len().saturating_sub(ENDED));
+    let mut ended = Vec::new();
+    for &(end, drone) in over.iter().take(ENDED) {
+        let (mut how, hue) = launched::end(drone).unwrap_or_default();
+        if launched::how(drone) == Some(How::Done) {
+            // The sign says that it went well.
+            how = age(end - drone.started_at);
+        }
+        if roomy {
+            how = format!("{how} · {}", ago(end));
+        }
+        let mark = match launched::how(drone) {
+            Some(How::Done) => "✓",
+            Some(How::Failed) => "✗",
+            _ => "·",
+        };
+        ended.push(Said {
+            left: (named(drone), dim),
+            mark: Some((mark, fg(hue))),
+            right: Some((how, fg(hue))),
+        });
+    }
+    if counted > 0 {
+        let more = if ended.is_empty() { "" } else { " more" };
+        ended.push(Said::of(format!("{counted}{more} finished"), dim));
+    }
+    if !ended.is_empty() {
+        ended.insert(0, Said::of("FINISHED", title));
+    }
+
+    let mut calls = Vec::new();
+    if agent.place != Place::Lead && tree::children(app, agent).is_empty() {
+        calls.extend(
+            launched::calls(agent)
+                .into_iter()
+                .map(|(what, failed, at)| {
+                    let style = failed.as_ref().map_or(dim, |_| fg(theme::RED));
+                    let when = match failed {
+                        Some(how) if roomy => format!("{how} · {}", ago(at)),
+                        Some(_) => "failed".to_owned(),
+                        None => ago(at),
+                    };
+                    Said {
+                        left: (what, dim),
+                        mark: None,
+                        right: Some((when, style)),
+                    }
+                }),
+        );
+    }
+    if !calls.is_empty() {
+        calls.insert(0, Said::of("LAST ACTIONS", title));
+    }
+    [ended, calls]
+}
+
+/// The lines a larger card takes, its frame included, with as many `parts` of
+/// [`more`].
+pub(crate) fn height(app: &App, agent: &UiAgent, width: i32, parts: usize) -> i32 {
+    let more = more(app, agent, width);
+    let more: usize = more.iter().take(parts).map(Vec::len).sum();
+    2 + i32::try_from(said(app, agent, width).len() + more).unwrap_or(0)
 }
 
 pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
@@ -275,7 +365,10 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
         offer(app, &mut own);
     }
     let mut joints = Vec::new();
-    for (y, line) in (1..height).zip(said(app, agent, node.width)) {
+    // The height was chosen with what there is room for: the rest is left out.
+    let rest = more(app, agent, node.width).into_iter().flatten();
+    let lines = said(app, agent, node.width).into_iter().chain(rest);
+    for (y, line) in (1..height - 1).zip(lines) {
         let right = line.right.map_or(0, |(text, style)| {
             let long = size(i32::try_from(text.width()).unwrap_or(0)).min(room);
             put(&mut own, width - 2 - long, y, long, &text, style);

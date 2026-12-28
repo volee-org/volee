@@ -479,8 +479,6 @@ fn crossed(from: &Layout, to: &Layout) -> bool {
         .any(|p| to.parts.iter().any(|q| q.id == p.id && q.side != p.side))
 }
 
-/// Seen in the real binary at 190x50: a mission of twelve came, and one that was there went to the
-/// other side of the trunk, while everybody had a place without that.
 /// The side a mission has on the other screens comes before the rule, and nobody folds for it.
 #[test]
 fn a_mission_is_on_the_side_it_is_told_as_long_as_there_is_room() {
@@ -523,6 +521,8 @@ fn a_mission_is_on_the_side_it_is_told_as_long_as_there_is_room() {
     );
 }
 
+/// Seen in the real binary at 190x50: a mission of twelve came, and one that was there went to the
+/// other side of the trunk, while everybody had a place without that.
 #[test]
 fn a_mission_of_twelve_makes_nobody_change_side() {
     let mission = |id: &str, n: usize| Group {
