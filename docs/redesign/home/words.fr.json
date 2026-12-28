@@ -37,5 +37,7 @@
   "again": "Revoir",
   "goon": "Faites défiler pour continuer",
   "byhand": "Vous avez le clavier. Tab sort de l’écran.",
-  "invented": "Agents inventés : rien ne tourne, rien n’est envoyé."
+  "invented": "Agents inventés : rien ne tourne, rien n’est envoyé.",
+  "sayto": "Écrivez à {name}, ou choisissez :",
+  "send": "Envoyer"
 }

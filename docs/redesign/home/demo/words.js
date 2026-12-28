@@ -25,7 +25,7 @@ const WORDS = {
   foot: {
     modes: { tree: ' DEMO ', list: ' DEMO ', merged: ' SEE ', messages: ' MESSAGES ', journal: ' JOURNAL ', worktrees: ' WORKTREES ', work: ' REVIEW ', result: ' RESULT ', merge: ' CONFIRM ', diff: ' DIFF ', keys: ' KEYS ', menu: ' MENU ', view: ' NORMAL ', insert: ' INSERT ', write: ' INSERT ' },
     open: '↵ open', toList: 'v list', toTree: 'v tree', filter: '/ filter', messages: 'M Messages', journal: 'J Journal', worktrees: 'W Worktrees', menu: '␣ menu', keys: '? keys', leave: 'tab leave',
-    back: 'esc back to the tree', close: 'esc close', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'j k scroll   esc close',
+    back: 'esc back to the tree', close: 'esc close', review: 'esc back   ? help', result: 'esc later   ? help', write: '↵ send   esc keep it', fix: '↵ send   esc back', confirm: 'y yes   esc no', diff: 'in the diff: every key goes to it',
     leaves: '◷ answer to {name} leaves in {s} s', undo: 'u undo',
     view: 'reading {name}: your keys are volee’s', insert: 'writing to {name}: every key goes to it',
   },
@@ -67,12 +67,13 @@ const WORDS = {
   result: { title: '▸ {name} · {n}', none: 'Nothing was changed.', next: 'NEXT', same: 'same agent', other: 'Something else...', close: 'Close the mission', kept: 'says first what stays and what goes', free: 'nothing was written, nothing is lost',
     choose: '1-{n} choose', talk: 'o conversation', diff: 'd diff', merge: 'm merge', review: 'r review', write: 'w write to it', later: 'esc later' },
   merge: { title: 'merge {branch} into main? ({name})', how: 'a merge commit on this machine · tip {tip} · risk {level}', found: 'The review found {n} thing(s). It is an opinion, not a gate.', keep: 'No branch is deleted. The journal records the result.', yes: 'y merge', no: 'esc cancel', done: 'Merged {name} into main.', doneTitle: 'merge', ok: 'esc close' },
-  diff: { title: 'diff · {name} · against main', close: 'esc closes it' },
+  diff: { title: 'diff · {name} · against main', close: 'q closes it', last: 'q returns to volee' },
   journal: { name: 'Journal', count: '{n} entries', you: 'you', keys: 'j k choose   g G ends' },
   worktrees: { name: 'Worktrees', count: '{n} worktrees · {c} can go', go: 'can go: merged into main', main: 'it is the main checkout', inIt: 'an agent is in it', used: 'in it: {who}', ahead: 'its work is not in main', keys: 'j k choose   g G ends' },
   view1: { state: '{glyph} {state}', where: '·  {role}  ·  repo {repo}  ·  branch {branch}', note: 'In volee this is the agent’s own screen, live. Here no agent reads what you write.', prompt: '> ',
     /* The keys on the bottom edge. In volee ctrl+q stops writing, and esc goes to the agent. */
-    keys: 'i write   d diff   esc back to volee   ? all keys', writing: '↵ send   esc stop writing   esc again closes', small: 'i write   d diff   esc back   ? keys', whose: 'your keys are volee’s', whoseWriting: 'every key goes to it' },
+    keys: 'i write   j k scroll back   d diff   esc back to volee   ? all keys', writing: '↵ send   esc stop writing   esc again closes', small: 'i write   d diff   esc back   ? keys',
+    real: 'ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes', busy: 'working', whose: 'your keys are volee’s', whoseWriting: 'every key goes to it' },
   write: { title: 'write to {name}', fix: 'ask {name} for a fix', fixWhat: 'Sent as your own request, to the session itself, never typed into its terminal.', keys: '↵ send  ^u clear  esc keep it', fixKeys: '↵ send   ^u clear   esc cancel', sent: 'Sent to {name}.' },
   keys: {
     title: 'keys', close: 'esc close', dim: 'Greyed: in volee, not in this demo.',
@@ -153,11 +154,38 @@ const TEAM = {
 };
 
 /* The guide beside the screen: ours, not the program's. Two languages. */
+/* The conversation with refunds-web, from ../home-texts/demo-words.md. A block: what the
+   person wrote, what the agent says, a file it changes, a command it runs, or a note of
+   this page, which is never said by the agent. */
+const TALK = {
+  with: 'refunds-web',
+  open: [['you', 'Add the refund button to the order page.'], ['says', 'The button is on the order page, in one commit. It waits for the refund route. I go on with the order page.']],
+  scenes: [
+    { id: 'date', say: 'Once an order is refunded, say when, in place of the button.', fr: 'Une fois la commande remboursée, dis quand, à la place du bouton.', blocks: [
+      ['says', 'I will show the date when there is one, before anything else in the button.'],
+      ['edit', 'src/orders/RefundButton.tsx', '+3 −0', ['  export function RefundButton({ order }: Props) {', '+   if (order.refundedOn) {', '+     return <p>Refunded on {order.refundedOn}</p>;', '+   }', '    if (!order.paid) return null;']],
+      ['runs', 'npm test', ['18 tests passed']],
+      ['says', 'A refunded order now shows its date, and no button. The words on the button still wait for your opinion.']] },
+    { id: 'left', say: 'What is left to do?', fr: 'Que reste-t-il à faire ?', blocks: [['says', 'Two things. The button waits for the refund route, which refunds-api is writing. And its words wait for your opinion.']] },
+    { id: 'cart', say: 'Stay out of the cart page.', fr: 'Ne touche pas à la page du panier.', blocks: [
+      ['says', 'Understood. Let me check what I have changed so far.'],
+      ['runs', 'git diff --stat main', ['src/orders/OrderPage.tsx          +9  −5', 'src/orders/RefundButton.test.tsx  +24 −0', 'src/orders/RefundButton.tsx       +38 −0']],
+      ['says', 'Nothing outside src/orders, and I will keep it that way.']] },
+  ],
+  note: { en: 'This reply was written in advance: no agent reads you here, and nothing has left this page. In volee, your words go to {name} itself, which reads them at its next step.', fr: 'Cette réponse était déjà écrite : aucun agent ne vous lit ici, et rien n’a quitté cette page. Dans volee, vos mots vont à {name} lui-même, qui les lit à sa prochaine étape.' },
+};
+
 const GUIDE = {
   en: {
-    first: 'Press <kbd>esc</kbd> to go back to the tree.', title: 'Three things to try', sub: 'Or explore: the keys of this demo are in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'Next mission', skip: 'Hide the guide', show: 'Show the guide',
+    first: 'Press <kbd>esc</kbd> to go back to the tree.', title: 'Four things to try', sub: 'Or explore: the keys of this demo are in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'Next mission', skip: 'Hide the guide', show: 'Show the guide',
     screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it.', english: 'volee speaks English.', byHand: 'The buttons under the screen are its keys.', pressed: 'Buttons for the keys',
     missions: [
+      { name: 'Talk to an agent', steps: [
+        ['Select <b>refunds-web</b>, then press <kbd>↵</kbd>.', 'Its conversation opens here: no terminal to look for.'],
+        ['Press <kbd>i</kbd>.', 'Before that, nothing you type reaches it. The last line says who receives your keys.'],
+        ['Choose a request, or write yours, then press <kbd>↵</kbd>.', 'It goes to this agent, and to no other.'],
+        ['Press <kbd>esc</kbd>, then <kbd>esc</kbd> again.', 'The first stops writing, the second goes back to the tree. In volee, <kbd>ctrl+q</kbd> does the first.']],
+        end: 'refunds-web does what you asked, and the others did not stop.' },
       { name: 'Answer a question', steps: [
         ['Press <kbd>M</kbd>.', 'Messages gathers what waits for you, so you need not look for it in each terminal.'],
         ['Press <kbd>n</kbd> until <b>search-spike</b> is in front of you.', 'n goes to the next one that waits. The one you skip comes back.'],
@@ -172,9 +200,10 @@ const GUIDE = {
       { name: 'Read, then merge', steps: [
         ['Select <b>docs-fix</b>, then press <kbd>o</kbd>.', 'Its result opens: what it did, and what it left open.'],
         ['Press <kbd>d</kbd> for the diff, then <kbd>esc</kbd>.', 'Read the change before it goes into main.'],
-        ['Press <kbd>m</kbd>, then <kbd>m</kbd> again.', 'The whole work comes first, with its risk. Then volee asks, and shows the exact commit.'],
+        ['Press <kbd>m</kbd>.', 'The whole work opens, with its risk.'],
+        ['Press <kbd>m</kbd> again.', 'volee asks first, and shows the exact commit it would merge.'],
         ['Press <kbd>y</kbd>.', 'Here, nothing is merged before your <kbd>y</kbd>.']],
         end: 'Merged. The branch is still there, and <kbd>J</kbd> keeps the trace.' }],
-    all: 'You have seen the loop: answer, refuse, read, merge.',
+    all: 'You have seen the loop: talk, answer, refuse, read, merge.',
   },
 };

@@ -42,13 +42,13 @@ function page(src, out, file, keys, more = () => ({})) {
   /* A text of site-docs that no template shows is said here, so that none is lost. */
   const under = k => Object.keys(en).filter(x => x.startsWith(k + '.') && !x.slice(k.length + 1).includes('.') && !x.endsWith('.h'));
   const shown = k => used.has(k) || !en[k] || under(k).filter(x => /\.(b?\d+)$/.test(x)).some(x => used.has(x)) && under(k).filter(x => /\.b\d+$/.test(x) || /b\d+$/.test(k)).every(shown);
-  for (const k in en) if (!(k in SHARED.en) && !['intro', 'introLines'].includes(k) && !/\.b\d+/.test(k) && k !== 'install' /* its command is in the template */ && !k.startsWith('doc') /* it says step 2 again */ && !shown(k)) console.log(out, 'does not show', k);
+  for (const k in en) if (!(k in SHARED.en) && !['intro', 'introLines'].includes(k) && !/\.b\d+/.test(k) && k !== 'install' /* its command is in the template */ && !shown(k)) console.log(out, 'does not show', k);
   html = html.replace(`<a href="${out}" data-t="nav`, `<a href="${out}" aria-current="page" data-t="nav`).replace(/data-hint="([\w.]+)"/g, (m, k) => `${m} placeholder="${en[k]}"`);
   /* A browser closes a <p> at the next block: the text would stay in English. */
   const bad = html.match(/<(?:p|h\d)\b[^>]*data-t="([\w.]+)"[^>]*><(?:p|ul|ol|div|table)\b/); if (bad) throw new Error(`${bad[1]} is a block in a paragraph`);
   fs.writeFileSync(here + out, html); fs.writeFileSync(here + out.replace('.html', '.fr.js'), `/* Written by build.mjs from ../home-texts. */\nObject.assign(FR, ${JSON.stringify(Object.fromEntries([...used].map(k => [k, fr[k]])), null, 1)});\n`);
 }
-page('home.src.html', 'index.html', 'home', ['demo', 'problem', 'missions', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq', 'doc'], T => ({ sub: T.introLines[0], free: T.introLines[1].replace(/<\/?em>/g, ''), today: T.introLines[2] }));
+page('home.src.html', 'index.html', 'home', ['demo', 'problem', 'missions', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq'], T => ({ sub: T.introLines[0], free: T.introLines[1].replace(/<\/?em>/g, ''), today: T.introLines[2] }));
 /* The menu of ../home-texts/menu.md: three groups of pages. */
 const PAGES = { 1: 'index.html', 2: 'index.html#demo', 5: 'first-steps.html' };
 function menu(T, lang) {

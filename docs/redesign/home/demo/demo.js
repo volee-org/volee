@@ -25,7 +25,7 @@ const Demo = (() => {
     size = { w: Math.max(38, Math.floor(inner / cw)), h: Math.max(24, Math.floor((box.clientHeight - 8) / ch)), cw, ch, phone }; shown = []; rowsBox.replaceChildren(...Array.from({ length: size.h }, () => document.createElement('div')));
   }
   function render() {
-    grid = Screen.draw(E, size.w, size.h, { beat, moves: !still() }); grid.tall = size.phone;
+    grid = Screen.draw(E, size.w, size.h, { beat, moves: !still(), tour: !hand, lang: site.lang }); grid.tall = size.phone;
     grid.rows(PALETTES[site.theme]).forEach((s, i) => { if (s !== shown[i]) { rowsBox.children[i].innerHTML = shown[i] = s; } });
     portraits(box, grid, size, faces, beat); buttons(); speak(); after.forEach(f => f(E)); E.log.length = 0;
   }
@@ -52,7 +52,7 @@ const Demo = (() => {
     if (!w) return [['up', '↑'], ['down', '↓'], ['enter', '↵', 'open'], ['M', 'M', 'Messages'], ['o', 'o', 'detail'], ['v', 'v', E.shape === 'list' ? 'tree' : 'list'], ['J', 'J', 'Journal'], ['?', '?', 'keys']];
     if (w === 'messages') return it ? [...it.choices.map((c, i) => [String(i + 1), String(i + 1)]), ['enter', '↵', 'send'], ['u', 'u', 'undo'], ['n', 'n', 'next'], ['esc', 'esc']] : [['enter', '↵', 'next'], ['u', 'u', 'undo'], ['n', 'n', 'next'], ['esc', 'esc']];
     if (w === 'result') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['o', 'o', 'talk'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'work') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'merge') return [['y', 'y', 'merge'], ['esc', 'esc']];
-    if (w === 'view') return [['i', 'i', 'write'], ['d', 'd', 'diff'], ['esc', 'esc']]; return K;
+    if (w === 'diff') return [['down', '↓'], ['up', '↑'], ['q', 'q', 'close']]; if (w === 'view') return [['i', 'i', 'write'], ['d', 'd', 'diff'], ['esc', 'esc']]; return K;
   }
   let had = '';
   function buttons() {
@@ -65,7 +65,7 @@ const Demo = (() => {
   function speak() {
     const a = E.me, it = E.item, f = E.flown, n = E.waiting.length; let s;
     if (E.said) s = E.said.text; else if (E.field) s = `Writing. ${E.field.text ? '' : 'Enter sends, escape goes back.'}`; else if (E.win === 'messages') { if (E.between) s = 'Messages between agents.'; else if (it) { const p = E.picks[it.line]; s = p !== undefined && it.choices[p] ? `Chosen: ${p + 1}, ${it.choices[p].label}. Enter sends.` : `${Tree.name(it.a)}. ${it.ask} ${it.command ?? ''} ${it.effect?.text ?? ''} ${it.choices.map((c, i) => `${i + 1}: ${c.label}.`).join(' ')}`; } else if (f) s = f.sent ? 'Your answer arrived.' : `Your answer leaves in five seconds: ${f.label}. U takes it back.`; else s = WORDS.box.empty[0]; }
-    else if (E.win === 'result') s = `The result of ${Tree.name(a)}. ${E.work[a.id].says.join(' ')} D diff, M the whole work, escape closes.`; else if (E.win === 'work') s = `The work of ${Tree.name(a)}. ${E.work[a.id].summary} D diff, M merge, escape close.`; else if (E.win === 'merge') s = `Merge ${a.branch} into main? Y merges, escape cancels.`; else if (E.win === 'merged') s = fill(WORDS.merge.done, { name: Tree.name(a) }); else if (E.win === 'diff') s = `The diff of ${Tree.name(a)}: ${a.add} lines added, ${a.del} removed.`; else if (E.win) s = `Window: ${E.win}. Escape closes.`;
+    else if (E.win === 'result') s = `The result of ${Tree.name(a)}. ${E.work[a.id].says.join(' ')} D diff, M the whole work, escape closes.`; else if (E.win === 'work') s = `The work of ${Tree.name(a)}. ${E.work[a.id].summary} D diff, M merge, escape close.`; else if (E.win === 'merge') s = `Merge ${a.branch} into main? Y merges, escape cancels.`; else if (E.win === 'merged') s = fill(WORDS.merge.done, { name: Tree.name(a) }); else if (E.win === 'diff') s = `The diff of ${Tree.name(a)}: ${a.add} lines added, ${a.del} removed.`; else if (E.win === 'view') { const said = E.talks[a.id]?.at(-1); s = `The conversation of ${Tree.name(a)}. ${said ? said[0] === 'note' ? fill(TALK.note[site.lang], { name: Tree.name(a) }) : [said[0] === 'edit' ? 'Edit' : said[0] === 'runs' ? 'Run' : '', said[1], said[0] === 'runs' ? said[2].join(', ') : ''].filter(Boolean).join(' ') : a.doing ?? ''} I writes, escape closes.`; } else if (E.win) s = `Window: ${E.win}. Escape closes.`;
     else s = `${Tree.name(a)}, ${WORDS.status[a.status]}${a.doing ? ', ' + a.doing : ''}. ${n ? n + (n === 1 ? ' waits' : ' wait') + ' for you.' : 'Nothing waits for you.'}`;
     if (s !== spoken) { spoken = s; if (hand && (document.activeElement === box || pad.contains(document.activeElement))) say(s); }
   }

@@ -2,7 +2,7 @@
    page calls `tick(now)`, in milliseconds since the start. Choosing sends
    nothing, sending waits five seconds, and nothing at all really happens. */
 'use strict';
-const UNDO_MS = 5000, READ_MS = 700, GUARD_MS = 500;
+const BLOCK_MS = 1000, UNDO_MS = 5000, READ_MS = 700, GUARD_MS = 500;
 class Engine {
   constructor() { this.now = 0; this.reset(); }
   /* The whole state is plain data: it can be kept, and put back. */
@@ -15,7 +15,7 @@ class Engine {
     this.work = structuredClone(TEAM.work); this.trees = structuredClone(TEAM.worktrees);
     this.journal = TEAM.journal.map(([m, kind, repo, branch, text, who]) => ({ at: at(m), kind, repo, branch, text, who }));
     this.selected = TEAM.selected; this.shape = 'tree'; this.filter = 'all'; this.stack = []; this.given = []; this.picks = {}; this.words = {};
-    this.line = null; this.shownAt = -1e6; this.between = false; this.field = null; this.scroll = 0; this.at = { journal: 0, worktrees: 0, between: 0 }; this.said = null; this.later = []; this.lit = null; this.log = []; this.talks = {}; this.drafts = {}; this.cards = true;
+    this.line = null; this.shownAt = -1e6; this.between = false; this.field = null; this.scroll = 0; this.at = { journal: 0, worktrees: 0, between: 0 }; this.said = null; this.later = []; this.lit = null; this.log = []; this.talks = { [TALK.with]: structuredClone(TALK.open) }; this.acting = []; this.nextAt = 0; this.drafts = {}; this.cards = true;
     this.age(); this.note('reset');
   }
   age() { for (const a of this.agents) { a.min = (this.now - a.at) / 60000; a.drones?.forEach(d => { d[4] = (this.now - d.at) / 60000; }); } }
@@ -47,6 +47,23 @@ class Engine {
     choices.push({ label: B.terminal, what: B.terminalWhat, go: 'terminal' });
     return { ...base, title: `Bash: ${q.command}`, ask: B.wants, command: q.command, why: q.why, effect: q.deletes ? { text: fill(WORDS.effect.rm, { what: q.deletes }), tone: 'red' } : null, choices };
   }
+  /* ------------------------------------------------------------- a conversation */
+  /* The words go to one agent. It answers a request it knows, block after block; to any
+     other words the page says that no agent reads here. */
+  ask(a, text) {
+    (this.talks[a.id] ??= []).push(['you', text]); this.scroll = 0; this.note('asked', a.id); const same = s => s.toLowerCase().replace(/[\s.?!’']+/g, ' ').trim(), sc = a.id === TALK.with && TALK.scenes.find(s => same(s.say) === same(text) || same(s.fr) === same(text));
+    if (!sc) { this.talks[a.id].push(['note']); return; }
+    if (!this.acting.length) this.nextAt = this.now + BLOCK_MS; this.acting.push(...structuredClone(sc.blocks).map(b => ({ id: a.id, b, scene: sc.id })));
+  }
+  act1() {
+    const { id, b, scene } = this.acting.shift(), a = this.agent(id); this.nextAt += BLOCK_MS; this.scroll = 0;
+    if (b[0] === 'edit') { a.doing = `Edit: ${b[1]}`; if (scene === 'date' && !a.dated) { a.dated = true; a.add += 3; this.lit = { id, at: this.now }; } }
+    if (b[0] === 'runs') { a.doing = `Bash: ${b[1]}`; if (scene === 'cart' && a.dated) b[2][2] = b[2][2].replace('+38', '+41'); }
+    this.talks[id].push(b);
+  }
+  /* The change of an agent, with the lines that came from the conversation. */
+  diffOf(a) { const L = TEAM.diff[a.id]; if (!a.dated) return L; const at = L.findIndex(l => l.includes('function RefundButton')) + 1; return [...L.slice(0, at), ...TALK.scenes[0].blocks[1][3].filter(l => l[0] === '+').map(l => '+' + l.slice(2)), ...L.slice(at)]; }
+
   get waiting() { return this.items().filter(i => i.group === 'ask'); }
   get item() { return this.items().find(i => i.line === this.line) ?? null; }
   get flown() { return this.given.findLast(g => g.line === this.line && !g.back) ?? null; }
@@ -133,7 +150,7 @@ class Engine {
     if (w === 'view') {
       if (k === 'i') { this.field = { kind: 'view', id: this.selected, text: '' }; return; }
       if (k === 'd') return this.openDiff(); if (k === ']' || k === '[') { const l = this.agents, i = l.indexOf(this.me); this.selected = l[(i + (k === ']' ? 1 : l.length - 1)) % l.length].id; return; }
-      if (k === 'n') return this.openBox(); if (by) return; return this.absent(k);
+      if (k === 'n') return this.openBox(); if (by) { this.scroll = Math.max(0, this.scroll - by); return; } return this.absent(k);
     }
     if (w === 'result') {
       if (by) { this.scroll = Math.max(0, this.scroll + by); return; } const a = this.me;
@@ -153,7 +170,7 @@ class Engine {
     if (w === 'result' && this.me.wasRead && this.me.status === 'result') this.me.status = 'idle';
     if (!w) this.say(WORDS.said.ended); this.scroll = 0; this.note('close', w);
   }
-  talk(id) { this.selected = id; this.stack.push('view'); this.note('view', id); }
+  talk(id) { this.selected = id; this.stack.push('view'); this.scroll = 0; this.note('view', id); }
   absent(k) { if (k.length > 1 && k !== 'enter') return; const v = { key: k === ' ' ? '␣' : k === 'enter' ? '↵' : k, what: WORDS.absent[k] }; this.say(v.what ? WORDS.said.here : WORDS.said.unknown, v); }
   onTree(k) {
     const way = { up: 'up', k: 'up', down: 'down', j: 'down', left: 'left', h: 'left', right: 'right', l: 'right' }[k], a = this.me;
@@ -199,8 +216,8 @@ class Engine {
     const text = F.text.trim(), a = this.agent(F.id); if (!text) return this.say(WORDS.said.empty);
     this.field = null;
     if (F.kind === 'answer') { this.words[this.line] = text; this.send(); return; }
-    if (F.kind === 'view') { (this.talks[a.id] ??= []).push(text); this.field = { ...F, text: '' }; return; }
-    delete this.drafts[a.id]; this.stack.pop(); (this.talks[a.id] ??= []).push(text); this.say(WORDS.write.sent, { name: Tree.name(a) });
+    if (F.kind === 'view') { this.ask(a, text); this.field = { ...F, text: '' }; return; }
+    delete this.drafts[a.id]; this.stack.pop(); (this.talks[a.id] ??= []).push(['you', text]); this.say(WORDS.write.sent, { name: Tree.name(a) });
     if (F.kind === 'fix') { a.status = 'working'; a.at = this.now; a.doing = WORDS.did.fixing; this.record('fix', a, fill(WORDS.did.asked, { name: Tree.name(a), what: text })); this.stack = []; }
   }
   /* A click on something drawn. */
@@ -213,6 +230,7 @@ class Engine {
   }
   tick(now) {
     this.now = now; this.age();
+    while (this.acting.length && now >= this.nextAt) this.act1();
     for (const g of this.given) if (!g.sent && now >= g.leaves) this.arrive(g);
     const due = this.later.filter(l => l.at <= now); this.later = this.later.filter(l => l.at > now); for (const l of due) if (l.what === 'asks') this.asksMore(this.agent(l.id)); else { this.work[l.id].review = 'done'; this.say(WORDS.said.reviewed); }
     if (this.lit && now - this.lit.at > 900) this.lit = null; if (this.said && now - this.said.at > 6000) this.said = null;

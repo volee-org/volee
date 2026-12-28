@@ -35,7 +35,7 @@ const FRAMES = { heavy: '┏┓┗┛━┃', plain: '╭╮╰╯─│', windo
 class Grid {
   constructor(w, h) { this.w = w; this.h = h; this.hits = []; this.faces = []; this.cells = Array.from({ length: w * h }, () => ({ c: ' ', f: 'text', g: 0, b: 0 })); }
   /* `clip`: the lines a drawing may touch. */
-  set(x, y, c, f = 'text', b = 0, g) { if (x < 0 || y < 0 || x >= this.w || y >= this.h || this.clip && (y < this.clip[0] || y >= this.clip[1])) return; const q = this.cells[y * this.w + x]; q.c = c; q.f = f; q.b = b; if (g !== undefined) q.g = g; }
+  set(x, y, c, f = 'text', b = 0, g) { if (x < 0 || y < 0 || x >= this.w || y >= this.h || this.clip && (y < this.clip[0] || y >= this.clip[1])) return; const q = this.cells[y * this.w + x]; q.c = c; q.f = f; q.b = b; q.d = 0; if (g !== undefined) q.g = g; }
   /* Writes `s` in at most `w` cells; gives back where it ends. */
   put(x, y, s, f = 'text', o = {}) { const t = fit(s, Math.min(o.w ?? 1e9, this.w - x)); let i = x; for (const c of t) this.set(i++, y, c, f, o.b, o.g); return i; }
   ground(x, y, w, h, g) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < this.w && j < this.h) this.cells[j * this.w + i].g = g; }

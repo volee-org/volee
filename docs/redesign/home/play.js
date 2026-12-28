@@ -1,4 +1,4 @@
-/* The scroll plays the demo. The place in the page gives a number from 0 to 5, one for each
+/* The scroll plays the demo. The place in the page gives a number from 0 to 6, one for each
    step; Score gives the state for that number. The listener only notes that the page moved:
    one frame reads the place once, and draws when the state changed. */
 'use strict';
@@ -8,7 +8,7 @@ const Play = (() => {
   let top = 0, unit = 1, s = 0, n = -1, step = -1, asked = false, width = innerWidth, height = innerHeight;
 
   const place = () => { top = show.getBoundingClientRect().top + scrollY; unit = innerHeight * STEP; };
-  const now = () => Math.max(0, Math.min(N, (scrollY - top) / unit));
+  const now = () => Score.near(Math.max(0, Math.min(Score.ALL, (scrollY - top) / unit)));
   function follow() {
     asked = false; if (!playing()) return; s = now(); if (Demo.hand && n >= 0) return;
     const at = Score.at(s), was = n; if (at !== n) { n = at; Demo.show(Score.states()[n]); if (was >= 0 && n > was) press(Score.BEATS[n - 1]); else cap.classList.remove('is-on'); point(); }
@@ -24,7 +24,7 @@ const Play = (() => {
   /* The person has the keyboard: what is left to scroll is taken away under the screen, so
      that the page goes on at once. What is above does not move. */
   function hand(on) {
-    const y = scrollY, left = on && playing() ? `calc(${(now() * STEP * 100).toFixed(3)}svh + 100svh)` : ''; root.style.overflowAnchor = 'none';
+    const y = scrollY, left = on && playing() ? `calc(${(Score.far(now()) * STEP * 100).toFixed(3)}svh + 100svh)` : ''; root.style.overflowAnchor = 'none';
     if (on) show.style.height = left; show.classList.toggle('is-hand', on); show.style.height = left; mark.hidden = true; cap.classList.remove('is-on'); $('#try').hidden = on; $('#back').hidden = !on;
     if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ''; }));
   }
@@ -38,12 +38,12 @@ const Play = (() => {
   function mode() {
     const was = root.dataset.demo, on = wide.matches && !calm.matches ? 'scroll' : 'still'; if (was === on && n >= 0) return;
     const li = n < 0 ? null : was === 'scroll' ? s > 0 && s < N && steps[Math.min(N - 1, Math.floor(s))] : steps.find(l => { const r = l.getBoundingClientRect(); return r.top < innerHeight * .6 && r.bottom > innerHeight * .4; });
-    root.dataset.demo = on; show.classList.remove('is-open'); hand(false); n = -1; step = -1; place(); if (on === 'scroll') { Demo.show(Score.states()[0]); if (li) scrollTo({ top: top + steps.indexOf(li) * unit + 1, behavior: 'instant' }); follow(); } else if (li) li.scrollIntoView({ behavior: 'instant', block: 'start' });
+    root.dataset.demo = on; show.classList.remove('is-open'); hand(false); n = -1; step = -1; place(); if (on === 'scroll') { Demo.show(Score.states()[0]); if (li) scrollTo({ top: top + Score.far(steps.indexOf(li)) * unit + 1, behavior: 'instant' }); follow(); } else if (li) li.scrollIntoView({ behavior: 'instant', block: 'start' });
   }
   /* A window that changes size keeps the place in the demo, not the number of pixels. */
   function resize() {
     if (innerWidth === width && innerHeight === height) return; width = innerWidth; height = innerHeight; const kept = s; mode(); place();
-    if (playing() && kept > 0 && kept < N) scrollTo({ top: top + kept * unit, behavior: 'instant' }); ask(); requestAnimationFrame(point);
+    if (playing() && kept > 0 && kept < N) scrollTo({ top: top + Score.far(kept) * unit, behavior: 'instant' }); ask(); requestAnimationFrame(point);
   }
   function begin() {
     place(); mode(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', resize); wide.addEventListener('change', mode); calm.addEventListener('change', mode);

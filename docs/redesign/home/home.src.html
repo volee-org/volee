@@ -29,7 +29,7 @@
   <div class="stage" id="stage">
     <div class="bar"><button type="button" id="try" data-t="try">{{}}</button><button type="button" id="back" data-t="back" hidden>{{}}</button><span class="go-on" data-t="goon">{{}}</span><a class="again" href="#demo" data-t="again">{{}}</a><span class="sr" id="byhand" data-t="byhand">{{}}</span><a class="past" href="#problem" data-t="pastdemo">{{}}</a></div>
     <div class="tv"><div id="screen" tabindex="0" role="application" lang="en"><div class="rows" aria-hidden="true"></div><div id="mark" aria-hidden="true" hidden></div><div id="cap" aria-hidden="true"></div></div><div id="pad" role="group" data-label="keyslabel" hidden></div></div>
-    <div id="guide" role="region" data-label="guidelabel"></div>
+    <div class="aside"><div id="guide" role="region" data-label="guidelabel"></div><form id="say" hidden autocomplete="off"><span id="say-to" hidden data-t="sayto">{{}}</span><label for="words"></label><div class="asks"></div><div class="line"><input id="words" type="text" maxlength="160" enterkeyhint="send" autocapitalize="sentences"><button type="submit" class="send" data-t="send">{{}}</button></div></form></div>
   </div>
   <ol class="score">
     <li><div class="tell"><h3 data-t="demo.1.h">{{}}</h3><div data-t="demo.1">{{}}</div></div>{{still 1}}</li>
@@ -37,6 +37,7 @@
     <li><div class="tell"><h3 data-t="demo.3.h">{{}}</h3><div data-t="demo.3">{{}}</div></div>{{still 3}}</li>
     <li><div class="tell"><h3 data-t="demo.4.h">{{}}</h3><div data-t="demo.4">{{}}</div></div>{{still 4}}</li>
     <li><div class="tell"><h3 data-t="demo.5.h">{{}}</h3><div data-t="demo.5">{{}}</div></div>{{still 5}}</li>
+    <li><div class="tell"><h3 data-t="demo.6.h">{{}}</h3><div data-t="demo.6">{{}}</div></div>{{still 6}}</li>
   </ol>
   <p class="invented" data-t="invented">{{}}</p>
 </section>
@@ -93,6 +94,7 @@
 <script src="demo/score.js"></script>
 <script src="demo/demo.js"></script>
 <script src="demo/guide.js"></script>
+<script src="demo/talk.js"></script>
 <script src="pieces.js"></script>
 <script src="branches.js"></script>
 <script src="play.js"></script>

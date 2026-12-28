@@ -1,4 +1,4 @@
-// The five steps of the demo as pictures of the screen, written in the page itself: for a
+// The six steps of the demo as pictures of the screen, written in the page itself: for a
 // phone, for who asked for no movement, and for a page without JavaScript. Same engine and
 // same drawing as the demo. Each step has a narrow picture and a wide one.
 import fs from 'node:fs';
@@ -22,12 +22,12 @@ function head(f, line) {
 const seen = new Map(), looks = [], faces = new Map();
 const name = (d, l) => { const k = d + '/' + l; if (!seen.has(k)) { seen.set(k, `k${looks.length.toString(36)}`); looks.push([d, l]); } return seen.get(k); };
 function picture(state, w, h, line, kind) {
-  const e = new X.Engine(); e.put(state); X.Screen.draw(e, w, h, { beat: 0, moves: false }); const g = X.Screen.draw(e, w, h, { beat: 0, moves: false }); g.tall = kind === 'narrow';
+  const e = new X.Engine(); e.put(state); X.Screen.draw(e, w, h, { beat: 0, moves: false, tour: true }); const g = X.Screen.draw(e, w, h, { beat: 0, moves: false, tour: true }); g.tall = kind === 'narrow';
   const cut = r => r.split(/<span style="([^"]*)">/), dark = g.rows(X.PALETTES.dark).map(cut), light = g.rows(X.PALETTES.light).map(cut);
   const rows = dark.map((r, y) => `<div>${r.map((s, i) => i % 2 ? `<b class="${name(s, light[y][i])}">` : s.replaceAll('</span>', '</b>')).join('')}</div>`).join('');
   const heads = g.faces.map(f => { const src = head(f, line), ground = name(`background-color:#${X.blend(X.PALETTES.dark[f.a.coat], X.PALETTES.dark.base, .72)}`, `background-color:#${X.blend(X.PALETTES.dark[f.a.coat], X.PALETTES.light.base, .72)}`); if (!faces.has(src)) faces.set(src, `h${faces.size.toString(36)}`); return `<u class="${ground} ${faces.get(src)}" style="left:${+(f.x * .6).toFixed(2)}em;top:${+(f.y * line).toFixed(2)}em;width:${+(f.w * .6).toFixed(2)}em;height:${+(f.h * line).toFixed(2)}em"></u>`; }).join('');
   return `<div class="still ${kind}" lang="en" aria-hidden="true"><div class="cells" style="--c:${w};--l:${line}em">${rows}${heads}</div></div>`;
 }
-const stills = X.Score.stills().map((s, i) => picture(s, 42, i ? 25 : 32, 1.4, 'narrow') + picture(s, 92, 30, 1.2, 'broad'));
+const stills = X.Score.stills().map((s, i) => picture(s, 42, [32, 30][i] ?? 25, 1.4, 'narrow') + picture(s, 92, 30, 1.2, 'broad'));
 const css = looks.map(([d, l], i) => `.k${i.toString(36)}{${d}}[data-theme="light"] .k${i.toString(36)}{${l}}`).join('') + [...faces].map(([src, c]) => `.${c}{background-image:url(${src})}`).join('');
 export { stills, css };
