@@ -302,6 +302,16 @@ pub(crate) fn joined<'a>(
             if action.state != Step::Next || action.on_its_way() {
                 return Err(format!("the action {id} started already"));
             }
+            // Missed or not, it is that one's until somebody gives it again. Who starts it
+            // leaves it to nobody, and the one that is launched for it comes in.
+            let has = action.agent.as_ref().or(action.named.as_ref());
+            if let Some(other) = has.filter(|has| **has != worker.id) {
+                let other = launches.iter().find(|l| l.id == *other);
+                let other = other.map_or("another agent", |l| l.name.as_str());
+                return Err(format!(
+                    "the action {id} is {other}'s: `volee mission start {name} {id}` gives it again"
+                ));
+            }
             Some(action)
         }
     };

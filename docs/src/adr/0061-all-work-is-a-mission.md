@@ -200,7 +200,9 @@ unless `repos.<name>.versions = false`.
     it again, also when it was asked for once more: whoever takes the place second is
     refused. A launch that names no action, written by an earlier volee, starts as before;
   - its action is not given again, `--now` included, and the refusal says why: that it is
-    prepared, or may run, and where.
+    prepared, or may run, and where;
+  - nobody else takes the place of its action, even once it is said missed, before
+    somebody gives that action again.
 
   The agent is taken for not coming two minutes after it was to start, unless a program
   still runs with its id: one that asks something in its terminal may not be listed yet.
