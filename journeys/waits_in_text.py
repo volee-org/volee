@@ -280,8 +280,7 @@ def run(j):
             quits.prompts()[-1:])
 
     j.check("no real sound was played", not os.path.exists(real), J.read_text(real))
-    ui.keys("Escape", "Escape", "q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

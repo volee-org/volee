@@ -60,8 +60,7 @@ def run(j):
     j.check("the answer is the result of the tool, Pine",
             j.wait(lambda: "Pine" in str(call().get("result")), 40), call())
     j.check("and no message was written to the agent", len(agent.prompts()) == 1, agent.prompts())
-    C.back(ui)
-    ui.keys("q")
+    C.quits(ui)
 
 
 if __name__ == "__main__":

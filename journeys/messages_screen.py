@@ -232,7 +232,11 @@ def run(j):
     ui.keys("Escape")
     j.require("esc comes back to Messages", ui.card("1 Merge it"), ui.screen())
     ui.keys("1", "Enter")
-    j.check("a merge is asked again before it is done", ui.sees("merge " + branch + " into main?"),
+    j.check("a merge opens the work first, and says so", ui.sees("SUMMARY", "press m again to merge it"),
+            ui.screen())
+    time.sleep(1)
+    ui.keys("m")
+    j.check("then it is asked again before it is done", ui.sees("merge " + branch + " into main?"),
             ui.screen())
     time.sleep(1)
     ui.keys("Escape")
