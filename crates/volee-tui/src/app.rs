@@ -1974,6 +1974,10 @@ impl App {
                 }
                 Err(why) => self.say(why),
             },
+            KeyCode::Char('s') => match self.can_press(Do::Sort) {
+                Ok(()) => self.sort_next(),
+                Err(why) => self.say(why),
+            },
             // Never refused, whatever the list: what follows is a text, and
             // its letters would act as keys.
             KeyCode::Char('/') if self.drawer().is_none() => self.open_sift(None),
