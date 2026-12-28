@@ -115,6 +115,8 @@ reach the screen, `volee ls --json`, the size of the database. It runs before ea
 ([RELEASING.md](../RELEASING.md)), which keeps its measures in `perf-results/`. `--hours` plays a week
 of work instead, to see what memory follows: the agents, or the time.
 
+It also says how late a state reaches the interface, with 12 then 40 agents (`--late`: only that).
+
 To measure something else than the tree, add a line to `SCENES` in `perf.py`: a function that opens it
 on an interface that is ready. `perf_selftest.py` checks what it concludes, on invented measures.
 

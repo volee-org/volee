@@ -48,7 +48,7 @@ if sys.platform == "darwin":
 def usage(pid):
     """What a process used since it started: seconds of processor, its own and those of the
     programs it started and that ended, millions of instructions (None where the system does not
-    say), and megabytes it holds now."""
+    say), megabytes it holds now and the most it held."""
     if sys.platform == "darwin":
         told = _Usage()
         if _LIBC.proc_pid_rusage(int(pid), 4, ctypes.byref(told)) != 0:
@@ -57,7 +57,7 @@ def usage(pid):
         return {"cpu": (told.user + told.system) * seconds,
                 "children": (told.child_user + told.child_system) * seconds,
                 "instructions": told.instructions / 1e6,
-                "memory": told.footprint / 1e6}
+                "memory": told.footprint / 1e6, "peak": told.footprint_max / 1e6}
     with open("/proc/{}/stat".format(pid)) as file:
         fields = file.read().rpartition(")")[2].split()
     tick = os.sysconf("SC_CLK_TCK")
@@ -65,7 +65,8 @@ def usage(pid):
         pages = int(file.read().split()[1])
     return {"cpu": (int(fields[11]) + int(fields[12])) / tick,
             "children": (int(fields[13]) + int(fields[14])) / tick,
-            "instructions": None, "memory": pages * os.sysconf("SC_PAGE_SIZE") / 1e6}
+            "instructions": None, "memory": pages * os.sysconf("SC_PAGE_SIZE") / 1e6,
+            "peak": None}
 
 
 def machine_seconds():
@@ -332,6 +333,22 @@ class Bench:
         if self.appears([mark], seen, patience):
             return (time.perf_counter() - began) * 1000
         return None
+
+    def follow(self, seen):
+        """Adds to `seen` each snapshot sent to an interface, `(time, {session: state})`, until
+        the daemon ends."""
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(os.path.join(self.state, "volee.sock"))
+            client.sendall(b'{"jsonrpc":"2.0","id":1,"method":"ui.subscribe","params":{}}\n')
+            try:
+                for line in client.makefile("rb"):
+                    at, said = time.time(), json.loads(line)
+                    now = said.get("params") or said.get("result") or {}
+                    if now.get("agents") is not None:
+                        seen.append((at, {one["session_id"]: (one.get("state") or {}).get("state")
+                                          for one in now["agents"]}))
+            except OSError:
+                pass
 
     def stored(self):
         """`(events, bytes)` of the database, what its log still holds included."""

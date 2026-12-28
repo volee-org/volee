@@ -15,6 +15,10 @@ the threshold of that measure (`MEASURES`). `--spread` says what a threshold mus
 two runs of the same binary are from each other. Those here come from two or three loads of each
 size: provisional. What looks worse is measured once more before it is said.
 
+Then it says how late a state is shown (`--late`: only that). This one alone is judged there, on
+time: each change of a few agents among 12, then 40, reaches the interface within `LATE` seconds,
+while their commits make volee read git.
+
 Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did not run to its
 end.
 """
@@ -40,6 +44,9 @@ REST, WORK = 8, 16
 BUDGET = 10 * 60
 # The part of the machine others may use while a window is measured.
 OTHERS = 0.35
+# How late a state may be shown, in seconds, with that many agents and over that many changes.
+# One second is what is wanted: past the bound, something waits that should not. Provisional.
+LATE, LATE_SIZES, CHANGES = 1.5, (12, 40), 30
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "perf-results")
 
 Measure = collections.namedtuple("Measure", "what unit more least")
@@ -55,9 +62,11 @@ MEASURES = {
     "work interface cpu": Measure("interface at work, processor", "ms/s", 0.25, 5.0),
     "work interface instructions": Measure("interface at work, instructions", "M/s", 0.10, 10),
     "work written": Measure("interface at work, written", "B/s", 0.10, 500),
+    "daemon memory peak": Measure("daemon, the most memory it took", "MB", 0.20, 3.0),
     "daemon memory start": Measure("daemon, memory before the work", "MB", 0.20, 3.0),
     "daemon memory end": Measure("daemon, memory after the work", "MB", 0.20, 3.0),
     "daemon memory slope": Measure("daemon, memory while it works", "MB/min", None, None),
+    "interface memory peak": Measure("interface, the most memory it took", "MB", 0.30, 6.0),
     "interface memory start": Measure("interface, memory before the work", "MB", 0.30, 6.0),
     "interface memory end": Measure("interface, memory after the work", "MB", 0.30, 6.0),
     "interface memory slope": Measure("interface, memory while it works", "MB/min", None, None),
@@ -66,6 +75,9 @@ MEASURES = {
     "to screen": Measure("from a hook to the screen, median", "ms", 0.25, 40),
     "ls": Measure("volee ls --json, median", "ms", 0.30, 5.0),
     "stored": Measure("database, per event", "B", 0.05, 100),
+    # The real `claude` uses more of the processor each time than the one of the run does.
+    "rest listings": Measure("claude agents, asked at rest", "/min", 0.30, 6.0),
+    "work listings": Measure("claude agents, asked at work", "/min", 0.30, 15.0),
 }
 
 
@@ -105,21 +117,23 @@ class Window:
     def _look(self):
         mine = os.times()
         return (time.time(), [perfkit.usage(pid) for pid in self.pids], self.bench.written(),
-                perfkit.machine_seconds(), sum(mine[:4]))
+                perfkit.machine_seconds(), sum(mine[:4]), self.bench.claude.asked())
 
     def sample(self):
         for kept, pid in zip(self.memory, self.pids):
             kept.append((time.time() - self.first[0], perfkit.usage(pid)["memory"]))
 
     def end(self):
-        now, uses, written, machine, mine = self._look()
-        clock, before, was_written, was_machine, was_mine = self.first
+        now, uses, written, machine, mine, asked = self._look()
+        clock, before, was_written, was_machine, was_mine, was_asked = self.first
         seconds = now - clock
         rate = [{key: None if use[key] is None else (use[key] - was[key]) / seconds
                  for key in ("cpu", "children", "instructions")} for use, was in zip(uses, before)]
         known = sum(one["cpu"] + one["children"] for one in rate) + (mine - was_mine) / seconds
         others = ((machine - was_machine) / seconds - known) / os.cpu_count()
         return {"daemon": rate[0], "interface": rate[1], "memory": [use["memory"] for use in uses],
+                "peak": [use["peak"] for use in uses],
+                "listings": 60 * (asked - was_asked) / seconds,
                 "written": (written - was_written) / seconds, "others": max(0.0, others)}
 
 
@@ -224,6 +238,8 @@ def load(binary, count, scene, work):
         "rest daemon cpu": rest["daemon"]["cpu"] * 1000,
         "rest interface cpu": rest["interface"]["cpu"] * 1000,
         "rest written": rest["written"],
+        "rest listings": rest["listings"],
+        "work listings": worked["listings"],
         "work daemon cpu": worked["daemon"]["cpu"] * 1000,
         "work daemon instructions": worked["daemon"]["instructions"],
         "work children cpu": worked["daemon"]["children"] * 1000,
@@ -237,10 +253,76 @@ def load(binary, count, scene, work):
         "stored": stored / events,
     })
     for place, who in enumerate(("daemon", "interface")):
+        found[who + " memory peak"] = worked["peak"][place]
         found[who + " memory start"] = rest["memory"][place]
-        found[who + " memory end"] = worked["memory"][place]
+        # What a program took to start is given back little by little: one look would fall anywhere.
+        looks = [value for _, value in window.memory[place]]
+        found[who + " memory end"] = statistics.median(looks[len(looks) // 2:])
         found[who + " memory slope"] = slope(window.memory[place])
     return found, max(rest["others"], worked["others"])
+
+
+# ---- how late a state is shown ------------------------------------------------------------------
+
+def one_change(bench, agent, number):
+    """`agent` goes to work, or rests after it changed a file, committed one time in two. Returns
+    `(when, session, state)`."""
+    agent.busy = not agent.busy
+    if agent.busy:
+        said = agent.body("UserPromptSubmit", prompt="Go on")
+    else:
+        with open(os.path.join(agent.cwd, "part{}.txt".format(number % 20)), "a") as file:
+            file.write("change {}\n".format(number))
+        if number % 2:
+            bench.work.git(agent.cwd, "commit", "-q", "-am", "change {}".format(number))
+        said = agent.body("Stop", last_assistant_message="It is written.", background_tasks=[])
+    bench.claude.list()
+    at = time.time()
+    bench.post(*said)
+    return at, agent.session, "working" if agent.busy else "idle"
+
+
+def lateness(binary, count):
+    """The seconds from each change of a state to the snapshot that says it to an interface, and
+    what others used of the machine. Drawing it takes a few hundredths of a second more."""
+    # Repositories of its own: the changes stay in them.
+    with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
+        bench.start_daemon()
+        bench.people(count)
+        bench.start_interface()
+        ready(bench)
+        seen, changes = [], []
+        threading.Thread(target=bench.follow, args=(seen,), daemon=True).start()
+        time.sleep(4)
+        window, first = Window(bench), time.time()
+        for number in range(CHANGES):
+            time.sleep(max(0.0, first + 1.5 * number - time.time()))
+            # Five of them: each is left alone long enough for its change to be seen.
+            changes.append(one_change(bench, bench.agents[1 + number % 5], number))
+        time.sleep(5)
+        others = window.end()["others"]
+    waited = []
+    for at, session, state in changes:
+        shown = (when - at for when, states in seen if when > at and states.get(session) == state)
+        waited.append(next(shown, float("inf")))
+    return waited, others
+
+
+def is_late(binary, say):
+    """Whether a state is shown later than `LATE`; says what was seen."""
+    late = False
+    for count in LATE_SIZES:
+        for again in (False, True):
+            waited, others = lateness(binary, count)
+            if max(waited) <= LATE or others <= OTHERS:
+                break
+            if again:
+                raise TooBusy
+        say("a state is shown, {} agents: median {:.2f} s, slowest {:.2f} s of {} ({} over 1 s){}"
+            .format(count, statistics.median(waited), max(waited), len(waited),
+                    sum(one > 1 for one in waited), "  LATE" if max(waited) > LATE else ""))
+        late |= max(waited) > LATE
+    return late
 
 
 # ---- the comparison -----------------------------------------------------------------------------
@@ -464,6 +546,8 @@ def main():
     parser.add_argument("--before", metavar="PATH", help="the version before")
     parser.add_argument("--spread", action="store_true",
                         help="compare --volee with itself: how far two runs are from each other")
+    parser.add_argument("--late", action="store_true",
+                        help="only how late --volee shows a state")
     parser.add_argument("--agents", type=int, action="append", metavar="N",
                         help="one size only (repeatable; default 4, 16 and 40)")
     parser.add_argument("--scene", choices=sorted(SCENES), default="tree")
@@ -475,7 +559,7 @@ def main():
     parser.add_argument("--parts", type=int, default=1, metavar="N",
                         help="with --hours: rest N-1 times on the way, until told to go on")
     args = parser.parse_args()
-    if not (args.before or args.spread or args.hours):
+    if not (args.before or args.spread or args.hours or args.late):
         parser.error("--before is needed: only the difference between two versions says something")
     J.as_the_person()
     after = os.path.abspath(args.volee) if args.volee else J.build()
@@ -483,13 +567,17 @@ def main():
         week(after, args.hours, args.events, (args.agents or [16])[0], args.steady, sys.stdout,
              args.parts)
         return 0
-    binaries = (after if args.spread else os.path.abspath(args.before), after)
+    say = lambda line: print(line, flush=True)
     began = time.time()
     try:
+        if args.late:
+            return 1 if is_late(after, say) else 0
+        binaries = (after if args.spread else os.path.abspath(args.before), after)
         print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
         with perfkit.Work() as work:
             runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene], work,
-                                  say=lambda line: print(line, flush=True))
+                                  say=say)
+        late = not args.spread and is_late(after, say)
     except TooBusy:
         print("the machine is too busy: nothing is concluded")
         return 2
@@ -499,9 +587,9 @@ def main():
     print("\n".join(table(runs, worse)))
     if args.save:
         print("\nkept in " + save(args.save, runs, worse, binaries, args.scene))
-    print("\n{} in {:.0f} s".format("WORSE" if any(worse.values()) else "not worse",
-                                    time.time() - began))
-    return 1 if any(worse.values()) else 0
+    said = [word for word, is_so in (("WORSE", any(worse.values())), ("LATE", late)) if is_so]
+    print("\n{} in {:.0f} s".format(" and ".join(said) or "not worse", time.time() - began))
+    return 1 if said else 0
 
 
 if __name__ == "__main__":
