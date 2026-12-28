@@ -26,7 +26,7 @@ export function birdPicture(node, ctx, file, root) {
   if (frames && (frames.height !== size.height || frames.width % size.width)) wrong(`has frames of another size: ${frames.width}x${frames.height} for ${size.width}x${size.height}`);
   for (const f of [name, frames && `${name}-frames`].filter(Boolean)) if (statSync(`${BIRDS}${f}.webp`).size > MOST) wrong(`is too heavy: ${f}.webp may have ${MOST / 1024} kB`);
   const count = frames && frames.width / size.width;
-  ctx.replaceNode(node, { type: 'html', value: `<span class="bird not-content" style="--bird: ${size.width * (row ? 2 : 4)}px"${count > 1 ? ` data-frames="${BASE}birds/${name}-frames.webp" data-count="${count}"` : ''}><img src="${BASE}birds/${name}.webp" width="${size.width}" height="${size.height}" alt="${escaped(node.alt ?? '')}" loading="lazy" decoding="async"></span>` });
+  ctx.replaceNode(node, { type: 'html', value: `<span class="bird not-content" style="--bird: ${size.width * (row ? 2 : 4)}px${row && size.width > 60 ? `; --small: ${size.width}px` : ''}"${count > 1 ? ` data-frames="${BASE}birds/${name}-frames.webp" data-count="${count}"` : ''}><img src="${BASE}birds/${name}.webp" width="${size.width}" height="${size.height}" alt="${escaped(node.alt ?? '')}" loading="lazy" decoding="async"></span>` });
 }
 
 const MARK = '<div class="birds-bar">';
