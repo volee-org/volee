@@ -185,6 +185,30 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | | At once when the request would end, and when volee is left | `tui/messages/outbox.rs:4`, `:26` |
 | | "Too late" | guide/troubleshooting.md, same title |
 
+## Read and merge its work
+
+[Its text](../texts/en/read-and-merge.md), read at `ddc9a6935`.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Open | Finished: committed and stopped; stays until merged or put away | `rules/defaults.rs`, `finished`; guide/decisions.md "Finished work" |
+| | From Messages, *Merge it* opens the work first | `tui/messages/snapshots/volee_tui__messages__tests__night_to_read_120x40.snap` |
+| Read it | What each part holds; git for the changes | guide/decisions.md, table of sections; `daemon/acts.rs:568` (tests) |
+| | The levels of risk | `rules/defaults.rs:31`; `rules/settings.rs:131`. Defaults: 200 lines or 10 files medium, 800 or 30 high, 50 with no test medium |
+| An AI | `r`, its cost, by itself | `daemon/review.rs:112`; "Is it safe?" above |
+| A fix | The same conversation, started again if it had stopped; *not delivered* | `daemon/actions/fix.rs:1`. **The guide says that the text is prefilled with the findings of the review: it starts empty** (`tui/act/mod.rs:1208`) |
+| Merge | A project with a remote goes through a pull request at the tip, by `gh`, whatever its host | `daemon/actions/merge.rs:76`, `:89`, `:101`; `git/remote.rs:13`. **First steps said that without `gh` volee merges on your machine: corrected** |
+| | On the machine: base checked out, no change to a tracked file | `git/cli.rs:991` |
+| | An agent started by volee is told not to push | `tui/launch/mod.rs:617`, `WORKER_MOVES` |
+| | No branch deleted, the Journal | `tui/act/draw.rs:361` |
+| Refusals | The branch moved; no pull request; a step not started, a version; a conflict; a guessed base | `daemon/acts.rs:791`; `daemon/actions/merge.rs:101`; `daemon/missions/mod.rs:124`; `git/error.rs:184`; `daemon/actions/merge.rs`, `guessed_base_refusal` |
+| | *Not confirmed* | `daemon/actions/merge.rs:40`, `NotMerged::Unconfirmed` |
+| By itself | Off, by project, never high | `rules/settings.rs:125`; `rules/engine.rs:320` |
+
+**To look at in the program**: with a remote and no pull request yet, the merge window says "a
+merge commit on this machine" (`tui/act/draw.rs:326`), and the merge is then refused. The page
+says what is needed instead.
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence

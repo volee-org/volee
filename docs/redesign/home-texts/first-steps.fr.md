@@ -13,8 +13,8 @@ après n'importe quelle étape.
 - Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent. Pour voir
   votre version : `claude --version`.
 - git 2.40 ou plus récent.
-- Pour fusionner sur GitHub : sa commande `gh`, connectée à votre compte. Sans elle, volee
-  fusionne sur votre machine.
+- Pour un projet sur GitHub : sa commande `gh`, connectée à votre compte. volee y fusionne, par
+  une pull request. Un projet qui n'est que sur votre machine n'a besoin de rien de plus.
 
 Pas de compte volee, pas de clé, et pas besoin d'un outil comme tmux.
 
@@ -136,6 +136,10 @@ rien n'est encore fusionné. Vous voyez :
 - Le résumé, le risque estimé, les fichiers.
 - **Ce qui reste à faire** : une étape oubliée, des tests en échec ou que personne n'a lancés.
 - `d` montre les changements. `f` demande une correction, avec vos mots.
+
+**Le projet est sur GitHub ?** volee y fusionne une pull request, et un agent qu'il a lancé ne
+pousse rien de lui-même. Tapez `w` et demandez-lui : « pousse ta branche et ouvre une pull
+request ».
 
 Quand le résultat vous convient, `m`, puis `y`. volee fusionne exactement ce que vous avez lu,
 et n'efface aucune branche.

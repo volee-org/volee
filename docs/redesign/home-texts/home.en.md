@@ -146,7 +146,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 - **macOS**, Apple Silicon or Intel.
 - **Linux**, x86_64 or ARM64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12).
 - **git** 2.40 or later, and [your agent](agents.md).
-- Optional: `gh`, to merge through GitHub.
+- `gh`, signed in, if your projects are on GitHub: volee merges there through a pull request.
 
 No Windows version. To look before you connect anything, `volee demo` opens the real
 interface on invented agents: it starts none, and costs nothing.

@@ -253,7 +253,7 @@ report a hook error and go on, **unverified**, to try before writing it.
 | No Windows. No Homebrew formula, no crates.io package. | `dist-workspace.toml`; roadmap.md |
 | Claude Code 2.1.330 or later. | `crates/volee-harness/src/claude.rs:38` |
 | git 2.40 or later. | Documentation only (`git/lib.rs:37`): no check in the code. Say "tested with", or have it checked. |
-| `gh` is optional: without it, no pull requests, and merges are local. | `daemon/server.rs:620`; `daemon/actions/merge.rs:1` |
+| `gh` is optional, but for one thing: a repository with a remote (`owner/name` at the end of its address, whatever the host) is merged by its pull request only, through `gh`. Without `gh`, volee refuses to merge it. A merge on the machine is for a repository with no such remote. | `daemon/server.rs:620`; `daemon/actions/merge.rs:1`, `:89`; `git/remote.rs:13` |
 | A multiplexer is optional: Rex, tmux, tuios, herdr. Zellij is recognised but has no adapter. | `mux/`; `setup/machine.rs:53` |
 | From source: Rust 1.90. | `Cargo.toml` `rust-version` |
 | Before 1.0: only the latest release gets security fixes. | SECURITY.md |
