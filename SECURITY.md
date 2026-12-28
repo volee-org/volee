@@ -45,68 +45,91 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
 
 ## Security model
 
-- The daemon listens on a Unix socket that only the current user can open, and
-  on the loopback interface for Claude Code's hooks, which carry a per-install
-  token.
-- volee writes Claude Code settings only with
-  `volee agents setup`, or when you agree to it in the interface (the guided
-  start, or the update it offers), and only its own entries. `volee doctor` writes
-  nothing, unless you give it `--remove`, which takes those entries out.
-- The daemon starts no new agent and types into no terminal. The client starts an
-  agent when you, or one of your agents, ask. A command volee proposes is typed
-  at a prompt and not run.
-- The daemon does run Claude Code on its own, with your account, so what it hands
-  over goes to Anthropic. It resumes a stopped session to give it a message, a
-  report or the next action of its mission. It has an agent described in one line,
-  from the beginning of its task, with no tool. It has finished work reviewed, with
-  no editing tool. In `config.lua`, `reports = { wake = false }`,
-  `descriptions = { model = false }` and `review = { auto = false }` turn off the
-  reports that wake an agent, the descriptions, and the reviews you did not ask for.
-  All three are on when `config.lua` does not say; the guided start writes the
-  reviews off unless you tick them.
-- In the conversation of an agent, your keys reach it in INSERT only, until you
-  leave that mode. In NORMAL none does: moving in the history may only send it
-  turns of the mouse wheel.
-- A permission request that reaches volee is decided by you, never by an agent.
-  Those that Claude Code decides itself (its `auto` mode, your own rules) do not
-  reach volee. A question is answered by you, or by the lead above the agent that
-  asks if you set `lead = { answers = true }`: its yes then counts as yours. With
-  no answer, volee decides nothing. When volee cannot answer, Claude Code asks in
-  its own terminal.
-- volee merges when you confirm it, or by an automatic merge you turned on for
-  that repository, which never applies to a change rated high risk. Your own rules
-  can change how a change is rated. A lead can merge the
-  work of the agents under it. It is told to do so only when you ask, and volee
-  cannot prove that you did: the journal says who merged.
-- volee never deletes a branch on a remote. It deletes a local one in two cases:
-  when a mission is closed, if volee recorded creating the branch and its work is
-  proven to be in its base (the journal keeps the command that brings it back);
-  and when what it had just made a branch for did not start, if the branch is
-  still at the commit it was made at.
-- volee removes a worktree when you ask, when a mission is closed, when a worker
-  whose work is delivered is released by its coordinator or its lead, and when what
-  it had just made the worktree for did not start. A lead can also ask for it, but
-  not for the work of another lead. It is never forced, and there must be evidence
-  that nothing in it would be lost: a change that is not committed or a file git
-  does not know keeps the worktree. So does a file git ignores, unless it is one
-  that a build makes again or you agree to lose it. Work that is not proven to be
-  merged can only be set aside: its worktree goes, its branch stays.
-- volee copies files that git ignores into a new worktree, where the agent can read
-  them: without asking, those that the project's `.worktreeinclude` names; and those
-  you ticked. It refuses files for production, keys and certificates, but it goes by
-  their name: a secret under another name is copied.
-- volee runs the commands that prepare a new worktree only once you agreed to those
-  exact commands. When a file it knows to change what they run is not the same any
-  more, it asks again.
-- volee never kills an agent. It asks it to end when you confirm it, when a mission
-  is closed or when a worker is released. Closing a mission also asks the programs
-  its agents left running to end.
-- A repository's rules file is not trusted unless you say so in your own rules: it
-  can raise the risk of a change, never lower it. Trusted or not, it cannot turn
+If you find a way to break one of these promises, please report it as a
+vulnerability. They hold against an agent that oversteps, not against a program
+built to pass for you: see [What volee trusts](#what-volee-trusts).
+
+### What it deletes and stops
+
+- **A worktree goes only with evidence that nothing in it would be lost, and never
+  by force.** A change that is not committed, or a file git does not know, keeps it.
+  - It goes when you or a lead ask, when its mission is closed, when its worker is
+    released, or when what it was made for did not start. A lead cannot ask it for
+    the work of another lead.
+  - A file git ignores keeps it too, unless you agree to lose it or its name is one
+    that builds use (`target`, `node_modules`, `build`, `out`, `dist`, `coverage`...).
+    volee goes by the name: do not keep files of your own under one of these.
+  - Work not proven to be merged can only be set aside: the worktree goes, the
+    branch stays.
+- **volee never deletes a branch on a remote.** It deletes a local one in two cases:
+  - its mission is closed, volee recorded creating the branch, and its work is proven
+    to be in its base (the journal keeps the command that brings it back);
+  - what it had just made the branch for did not start, and the branch is still at
+    the commit it was made at.
+- **volee removes the build folders of a worktree that stays only when you ask.** No
+  agent can.
+- **volee never kills an agent: it asks it to end**, when you confirm it, when its
+  mission is closed or when it is released.
+  - Closing a mission also asks the programs its agents left running to end.
+  - When Claude Code starts a copy of a session instead of resuming it, volee stops
+    that copy at once, without asking.
+
+### Who decides
+
+- **A permission request that reaches volee is decided by you, never by an agent.**
+  Those that Claude Code decides itself (its `auto` mode, your own rules) do not reach
+  volee.
+- **A question is answered by you**, or by the lead above the agent that asks if you
+  set `lead = { answers = true }`: its answer then counts as yours.
+- **With no answer, volee decides nothing.** Claude Code asks in its own terminal.
+- **volee merges into a base branch only when you confirm it, by an automatic merge
+  you turned on for that repository, or when a lead asks.**
+  - An automatic merge never applies to a change rated high risk. Your own rules can
+    change how a change is rated.
+  - A lead can merge the work of the agents under it. It is told to do so only when
+    you ask, and volee cannot prove that you did: the journal says who merged.
+  - Inside a mission, the work a worker delivers joins the mission's own branch
+    without asking.
+- **An agent of a mission never closes it**: you do, or a lead.
+- **A repository's rules file is not trusted unless you say so in your own rules.** It
+  can raise the risk of a change, never lower it. It can also choose or skip the AI
+  review, and decide what counts as finished work. Trusted or not, it cannot turn
   automatic merging on for a repository you did not list, or define a command.
 
-If you find a way to break one of these properties, please report it as a
-vulnerability.
+### What it runs and sends
+
+- **The daemon starts no new agent.** The client starts one when you, or one of your
+  agents, ask.
+- **The daemon does run Claude Code on its own, with your account, so what it hands
+  over goes to Anthropic:**
+
+  | What | Unless `config.lua` says otherwise | To turn it off |
+  | --- | --- | --- |
+  | Resuming a stopped session, to give it a message, a report or the next action of its mission | On | `reports = { wake = false }`, for the reports only |
+  | Describing an agent in one line, from the beginning of its task, with no tool | On | `descriptions = { model = false }` |
+  | Reviewing finished work, in plan mode and without Claude Code's editing tools | On, but the guided start turns it off unless you tick it | `review = { auto = false }`: only when you ask |
+
+- **volee types into no agent.** In the conversation of an agent, your keys reach it in
+  INSERT only, until you leave that mode. In NORMAL none does: moving in the history
+  may only send it turns of the mouse wheel.
+- **A command volee proposes is typed at a prompt and not run.**
+- **The commands that prepare a new worktree run only once you agreed to them.** Before
+  each one, volee reads again the files it knows to change what they run, and asks
+  again when one is not as you agreed. That list of files cannot be complete.
+
+### What it opens, writes and copies
+
+- **No other user and no other machine can use the daemon.** It listens on a Unix socket that only the
+  current user can open, and on the loopback interface for Claude Code's hooks, which
+  carry a per-install token.
+- **volee writes Claude Code settings only when you agree to it**, with
+  `volee agents setup` or in the interface (the guided start, or the update it
+  offers), and only its own entries. `volee doctor` writes nothing, unless you give it
+  `--remove`, which takes those entries out.
+- **volee copies files that git ignores into a new worktree, where the agent can read
+  them**: without asking, those that the project's `.worktreeinclude` names; and those
+  you ticked. It refuses files for production, keys and certificates, but it goes by
+  their name: a secret under another name is copied.
 
 ### What volee trusts
 
