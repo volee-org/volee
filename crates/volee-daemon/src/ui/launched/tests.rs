@@ -152,26 +152,66 @@ fn what_runs_what_failed_and_the_last_five_ends_are_sent_and_the_others_counted(
     assert_eq!(kept(Vec::new()), (String::new(), 0));
 }
 
-/// Thirty agents after a long day, in the bytes that are sent.
-#[test]
-fn what_agents_launched_weighs_the_same_after_a_long_day() {
-    let weight = |count: i64| {
-        let one = |n: i64| Drone {
-            id: format!("toolu_{n:020}"),
-            kind: "bash".to_owned(),
-            task: Some("cargo nextest run --workspace --all-features".to_owned()),
-            name: Some("cargo nextest run".to_owned()),
-            how: Some(How::Done),
-            ..drone(n, Some(n + 1), false)
-        };
-        let agent = UiAgent {
-            drones: (1..=count).map(one).collect(),
-            ..UiAgent::default()
-        };
-        let mut agents = vec![agent; 30];
-        bound(&mut agents);
-        serde_json::to_string(&agents).unwrap().len()
+/// The bytes thirty agents are sent in, before 0.31.0 and since: each made `calls` calls,
+/// started `ended` background commands that ended and `running` that run.
+fn weights(calls: i64, running: i64, ended: i64) -> (usize, usize) {
+    let mut events: Vec<HookEvent> = Vec::new();
+    for n in 0..running + ended {
+        let id = format!("b{n:08x}");
+        let input = json!({"command": "cargo nextest run --workspace --all-features --locked",
+            "description": "Run the tests of the workspace"});
+        events.push(event(
+            n,
+            "PostToolUse",
+            &json!({"tool_name": "Bash", "tool_input": input,
+                "tool_response": {"backgroundTaskId": id}}),
+        ));
+        if n >= running {
+            events.push(told(n + 1, &id, "completed", 0));
+        }
+    }
+    for n in 0..calls {
+        events.push(event(
+            1000 + n,
+            "PreToolUse",
+            &json!({"tool_name": "Edit", "tool_use_id": format!("toolu_{n:024}"),
+                "tool_input": {"file_path": format!("/work/shop/src/orders/query_{n}.rs")}}),
+        ));
+    }
+    let digest = of(&events);
+    let agent = UiAgent {
+        session_id: "0b6a3f0e-7a51-4a52-9a43-5f2f8f6f8a11".to_owned(),
+        name: Some("orders".to_owned()),
+        cwd: "/work/shop/.claude/worktrees/orders".into(),
+        doing: digest.doing.clone(),
+        drones: digest.drones(),
+        did: digest.lately.did(),
+        ..UiAgent::default()
     };
-    let (short, long) = (weight(5), weight(196));
-    assert!(long < short + 30 * 40, "{short} then {long}");
+    let mut before = serde_json::to_value(&agent).unwrap();
+    before.as_object_mut().unwrap().remove("did");
+    // The socket keeps the old name.
+    for drone in before["subagents"].as_array_mut().unwrap() {
+        for new in ["name", "how", "code", "stays", "front"] {
+            drone.as_object_mut().unwrap().remove(new);
+        }
+    }
+    let mut after = vec![agent; 30];
+    bound(&mut after);
+    let bytes = |agents: Value| agents.to_string().len();
+    (
+        bytes(json!(vec![before; 30])),
+        bytes(serde_json::to_value(&after).unwrap()),
+    )
+}
+
+#[test]
+fn thirty_agents_never_weigh_more_after_a_long_day() {
+    let (_, quiet) = weights(5, 0, 0);
+    let (_, day) = weights(5, 2, 60);
+    let (before, long) = weights(40, 2, 180);
+    assert!(long < before / 3, "{before} then {long}");
+    // Only the count of what is left out grows.
+    assert!(long < day + 30 * 20, "{day} then {long}");
+    assert!(long < quiet + 30 * 7 * 400, "{quiet} then {long}");
 }

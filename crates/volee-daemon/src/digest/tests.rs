@@ -48,6 +48,7 @@ impl Dice {
 
 /// An event of any kind, about one of a few subagents and tasks, in an order
 /// no session would have: a stop before its start, a clock that goes back.
+#[allow(clippy::too_many_lines)] // One table of events.
 fn any(dice: &mut Dice, seq: i64) -> HookEvent {
     let id = dice.pick(&["a", "b", "c", "d"]);
     let name = dice.pick(&[

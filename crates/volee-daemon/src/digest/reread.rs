@@ -142,7 +142,7 @@ fn did(events: &[HookEvent]) -> Vec<Did> {
                     && !id_of(event).is_empty()
                     && id_of(end) == id_of(event)
             });
-            let cut = broke.is_some_and(|end| super::tests::cut(end));
+            let cut = broke.is_some_and(tests::cut);
             Did {
                 at: event.received_at,
                 what: words::did(
@@ -201,7 +201,7 @@ fn in_front(events: &[HookEvent]) -> Vec<Drone> {
                     (if cut { How::Stopped } else { How::Done }, None)
                 }
                 "PostToolUseFailure" if ours && of_main(end) => {
-                    if super::tests::cut(end) {
+                    if tests::cut(end) {
                         (How::Stopped, None)
                     } else {
                         (How::Failed, Some(7))
