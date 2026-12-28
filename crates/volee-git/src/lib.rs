@@ -237,7 +237,8 @@ pub trait Git: Send + Sync {
     /// a person's branch or merge over their changes. A merge git cannot
     /// make (a conflict, an untracked file in the way) is abandoned with
     /// `git merge --abort`, so the checkout is as it was, and reported the
-    /// same way. Never forces, never deletes a branch.
+    /// same way, a conflict with the files it is in. Never forces, never
+    /// deletes a branch.
     ///
     /// `tip` is the commit that was read and agreed to: a branch that has
     /// moved since is refused.
