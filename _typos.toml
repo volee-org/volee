@@ -19,6 +19,8 @@ extend-exclude = [
     # English and French side by side.
     "docs/redesign/home-texts/menu.md",
     "docs/redesign/styles/shared/words.fr.js",
+    "docs/redesign/home/**/*.fr.js",
+    "docs/redesign/home/words.fr.json",
     # Terminal captures: color codes split the words.
     "*.ansi",
 ]

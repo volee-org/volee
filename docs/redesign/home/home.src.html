@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>volee</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="volee shows all your Claude Code agents on one screen, in your terminal.">
+<link rel="icon" href="../styles/logos/a-oak/icon-dark.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">{{}}</a>
+<div class="hero">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <header class="top">{{>top.html}}</header>
+  <div class="band">
+    <div><h1 data-t="h1">{{}}</h1><p class="sub" data-t="sub">{{}}</p></div>
+    <div class="get">
+      <div class="cmd"><pre tabindex="0" id="cmd" data-label="cmdlabel"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh</code></pre><button type="button" class="copy" data-copy="cmd"><span data-t="copy">{{}}</span></button></div>
+      <div class="doors"><button type="button" class="play" id="play" data-t="play">{{}}</button><span data-t="free">{{}}</span></div>
+    </div>
+  </div>
+  <section class="stage" data-label="demolabel">
+    <div id="perch" aria-hidden="true"></div>
+    <div class="tv"><div id="screen" tabindex="0" role="application" lang="en"><div class="rows" aria-hidden="true"></div></div><div id="pad" role="group" data-label="keyslabel" hidden></div></div>
+    <div id="guide" role="region" data-label="guidelabel"></div>
+  </section>
+</div>
+<main id="main">
+</main>
+<p class="sr" id="voice" role="status"></p>
+<script src="../styles/shared/birds.js"></script>
+<script src="../styles/shared/base.js"></script>
+<script src="index.fr.js"></script>
+<script src="demo/words.js"></script>
+<script src="demo/guide.fr.js"></script>
+<script src="demo/grid.js"></script>
+<script src="demo/tree.js"></script>
+<script src="demo/engine.js"></script>
+<script src="demo/screen.js"></script>
+<script src="demo/demo.js"></script>
+<script src="demo/guide.js"></script>
+<script src="decor.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
