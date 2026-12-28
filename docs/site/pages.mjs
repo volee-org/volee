@@ -37,6 +37,7 @@ export const GROUPS = [
   ['Look it up', 'Chercher un détail', [
     ['reference/commands', 'Commands', 'Les commandes'],
     ['reference/keys', 'Keys', 'Les touches'],
+    ['reference/signs', 'Signs and words', 'Les signes et les mots'],
     ['reference/settings', 'Settings', 'Les réglages'],
     ['reference/environment', 'Environment variables', 'Les variables d’environnement'],
     ['reference/rules', 'Rules', 'Les règles'],
