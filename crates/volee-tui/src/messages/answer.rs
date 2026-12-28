@@ -243,6 +243,12 @@ impl App {
             }
             KeyCode::Char('x') => return Some(self.set_aside(item)),
             KeyCode::Char('e') if item.look.is_some() => return Some(self.look_at(item)),
+            // Not the folder of its agent, as elsewhere: nothing here says so.
+            KeyCode::Char('e') if item.kind == Kind::Opinion => {
+                let words = "e opens nothing here: this opinion comes with nothing to look at.";
+                self.say(words.to_owned());
+                self.hold_the_sentence();
+            }
             KeyCode::Char('c') if self.asks.is_none() => {
                 if self.context_of(item).is_some() {
                     let shown = self.inbox.context_drawn;

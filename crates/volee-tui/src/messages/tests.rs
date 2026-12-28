@@ -1881,6 +1881,23 @@ fn what_an_opinion_shows_is_checked_before_it_opens() {
     }
 }
 
+#[test]
+fn e_opens_nothing_on_an_opinion_that_shows_nothing() {
+    for session in [Some("web-checkout"), None] {
+        let mut app = inbox(night());
+        let card = FeedbackCard {
+            look: None,
+            ..opinion(7, session)
+        };
+        app.by_itself(|app| app.opinions = vec![card]);
+        select(&mut app, &opinion_numbered(7));
+        assert_eq!(key(&mut app, KeyCode::Char('e')), None, "{session:?}");
+        let said = app.note.clone().unwrap_or_default();
+        assert!(said.starts_with("e opens nothing here"), "{said}");
+        assert!(app.drawn(Drawer::Messages), "{session:?}");
+    }
+}
+
 /// Finished work, or a result, in the place of the request: nobody reads it there.
 #[test]
 fn nothing_answers_a_request_under_another_view() {
