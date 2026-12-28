@@ -40,5 +40,5 @@ expression: shown
 │ mo║  Entry 2: the work was read whole, then its commits went into main, one after the other, and the branch      ║   ┃
 │ ct║  stays until the mission is closed. …                                                                        ║   ┃
 │ wh╚═ ↵ all of it   / filter   j k choose   g G ends ═════════════════════════════════════════════════════════════╝   ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  JOURNAL   esc back to the tree  │ M Messages 2  W Worktrees  │ ? keys

@@ -25,4 +25,4 @@ expression: shown
 ┃  V    Release it again...     then ↓: it asks you first                      ┃
 ┃  ↵ view the agent   w write to it   esc back                                 ┃
 ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- INSERT   ↵ send   esc back
+ VERSION   ↓ release   esc back

@@ -489,6 +489,33 @@ fn a_number_that_was_not_saved_releases_nothing() {
 }
 
 #[test]
+fn the_last_line_says_what_enter_does_on_each_line_of_a_version() {
+    let last = |app: &mut App| {
+        let shown = screen(app, 80, 24);
+        shown.lines().last().unwrap().to_owned()
+    };
+    let mut app = zoomed("jumps");
+    version(&mut app, false);
+    press(&mut app, "V");
+    assert!(
+        last(&mut app).contains("INSERT   ↵ send"),
+        "a number is typed"
+    );
+    key(&mut app, KeyCode::Down);
+    let line = last(&mut app);
+    assert!(line.contains("VERSION   ↵ release...   esc back"), "{line}");
+    assert!(!line.contains("INSERT") && !line.contains("send"), "{line}");
+    // Nothing leaves before the number is saved: `↵` does nothing there.
+    key(&mut app, KeyCode::Up);
+    key(&mut app, KeyCode::Backspace);
+    press(&mut app, "2");
+    key(&mut app, KeyCode::Down);
+    let line = last(&mut app);
+    assert!(line.contains("VERSION   ↑ number   esc back"), "{line}");
+    assert!(!line.contains('↵'), "{line}");
+}
+
+#[test]
 fn n_answers_nothing_to_a_release() {
     let mut app = zoomed("jumps");
     version(&mut app, false);

@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║                                                                                                              ║   ┃
 │ ct║                           ┄ 2 reports of volee ▸                                                         ↓   ║   ┃
 │ wh╚═ ↑↓ choose   ↵ conversation   i write to review-daemon   / filter   tab for you ═════════════════════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
