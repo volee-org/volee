@@ -8,7 +8,7 @@ description: Choose how volee looks, and when it calls you.
 ## Change a setting
 
 1. Press `,` from any screen.
-2. `↑` `↓` choose a line, `←` `→` change it. It holds at once.
+2. `↑` `↓` choose a line, `←` `→` change it. The change counts immediately.
 3. `esc` closes.
 
 What a line does is written beside it, with its default. `r` goes back to that default.

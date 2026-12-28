@@ -64,8 +64,9 @@ text is kept.
 
 ## Give the next step
 
-When its action ends without anything to merge, the top line says it is to read too. `o` opens the
-result and what could come next.
+What you ask an agent is an **action**: one item on the list of its mission. When it ends, the top line
+says `1 to read`, even if there is nothing to merge, such as an answer to a question. `o` opens the result
+and what could come next.
 
 - A digit chooses a step the agent proposes, `↵` starts it. **Nothing it proposes starts without
   you**, or the lead above it.

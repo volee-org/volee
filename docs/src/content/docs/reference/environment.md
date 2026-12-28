@@ -4,7 +4,7 @@ description: The variables volee reads, and those it sets in your agents.
 ---
 
 You need none of these. The background part of volee, the daemon, keeps the variables of the command
-that started it: after a change, run `volee daemon stop`.
+that started it: after a change, run `volee daemon stop`. The next `volee` starts it again, with the new value.
 
 For example, a second volee that shares nothing with the first one:
 

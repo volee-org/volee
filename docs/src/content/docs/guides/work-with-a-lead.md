@@ -44,6 +44,9 @@ The tree shows who works for whom: the lead, its missions, their agents.
 
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
   agent works for. Messages gathers them all: [answer there, or in the conversation](answer-an-agent.md).
+- **One case goes to the lead first**: an agent that stops on a question in its own words, such as
+  "shall I go on?", without really asking it. The one above it has five minutes to answer. After that,
+  it waits for you.
 - **The lead hears the rest.** When an agent under it ends, fails or asks, volee tells the lead,
   and wakes it if it rests. To keep the reports for its next turn, change *reports* in the
   settings (`,`).

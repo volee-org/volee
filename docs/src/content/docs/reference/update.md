@@ -29,26 +29,31 @@ seconds before you start it again.
 
 Some versions change the database when they first open it. An older volee then refuses to start, and
 says that the database is newer than what it supports. So copy volee's memory **before** you update,
-with every volee closed:
+with every volee closed. `volee --version` says the version you have: put its number in the names, here
+`0.29.0`.
 
 ```sh
 volee daemon stop
-cp -Rp ~/.local/state/volee/daemon ~/volee-state-before
-cp -Rp ~/.config/volee ~/volee-config-before
+cp -Rp ~/.local/state/volee/daemon ~/volee-state-0.29.0
+cp -Rp ~/.config/volee ~/volee-config-0.29.0
 ```
+
+**Never copy to a name that exists already**: the new copy would go inside the old one, without a word,
+and going back would give you the old one.
 
 The versions that change it are 0.22.0, 0.23.0, 0.24.0, 0.26.0 and 0.30.0.
 
 ## Going back to an older version
 
 1. Close every volee, then stop the daemon: `volee daemon stop`.
-2. If one of the versions above is between the two, put your copies back in place of the two folders:
+2. If one of the versions above is between the two, put your copies back in place of the two folders. Here, from 0.30.0 to 0.29.0. The first two names must
+   not exist yet:
 
    ```sh
-   mv ~/.local/state/volee/daemon ~/volee-state-newer
-   mv ~/.config/volee ~/volee-config-newer
-   cp -Rp ~/volee-state-before ~/.local/state/volee/daemon
-   cp -Rp ~/volee-config-before ~/.config/volee
+   mv ~/.local/state/volee/daemon ~/volee-state-0.30.0
+   mv ~/.config/volee ~/volee-config-0.30.0
+   cp -Rp ~/volee-state-0.29.0 ~/.local/state/volee/daemon
+   cp -Rp ~/volee-config-0.29.0 ~/.config/volee
    ```
 
 3. Run the installer of the version you want. Its number is in the address:

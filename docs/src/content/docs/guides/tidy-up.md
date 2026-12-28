@@ -84,8 +84,8 @@ is already there.
 Your computer restarted, or a terminal closed? The top says how many agents you can resume, and
 **nothing starts by itself**.
 
-`A` opens the list. `↵` resumes the selected one, `a` all those that were cut. Each goes on in the
-same conversation, and rests until you write to it.
+`A` opens the list. `↵` resumes the selected one. `a`, then `y`, resumes all those that volee is sure you
+did not stop yourself. Each goes on in the same conversation, and rests until you write to it.
 
 An agent you ended yourself with `space`, `a`, `k` is not in the list.
 

@@ -12,8 +12,7 @@ stops writing, and `esc` goes back.
 
 **In Messages.** `M` (`shift` and `m`) gathers all that the agents want from you, so that nothing gets lost. You see
 in one place who waits and for what, and you can answer there without opening them one by one. It
-is a shortcut, not a step you have to take. Only [another AI](../reference/agents.md#an-ai-that-is-not-in-this-list),
-which has no conversation in volee, is always answered there.
+is a shortcut, not a step you have to take.
 
 A request is in both places at the same time. **The first answer counts**, and the other side
 closes by itself.
@@ -100,7 +99,8 @@ it, and the last line says so. `esc` gives the conversation back as it was.
 <details><summary>An agent waits, but asked nothing</summary>
 
 Some agents end with "tell me when I can go on" and no real question. volee reads it in their
-last words, in English or in French, and says *seems to wait for you*. It is a guess. Open
+last words, in English or in French, and says *seems to wait for you*. If the agent works for another
+one, that one has five minutes to answer first. It is a guess. Open
 the agent, or write to it with `w`: it gets your words at once. `x` says that it was not waiting.
 
 </details>
