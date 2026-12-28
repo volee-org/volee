@@ -55,12 +55,15 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
 - The daemon starts no new agent and types into no terminal. The client starts an
   agent when you, or one of your agents, ask. A command volee proposes is typed
   at a prompt and not run.
-- The daemon does run Claude Code on its own, with your account. It resumes a
-  stopped session to hand it a message, a report or the next action of its
-  mission; it writes the one-line description of an agent; and it reviews finished
-  work. In `config.lua`, `reports = { wake = false }`,
+- The daemon does run Claude Code on its own, with your account, so what it hands
+  over goes to Anthropic. It resumes a stopped session to give it a message, a
+  report or the next action of its mission. It has an agent described in one line,
+  from the beginning of its task, with no tool. It has finished work reviewed, with
+  no editing tool. In `config.lua`, `reports = { wake = false }`,
   `descriptions = { model = false }` and `review = { auto = false }` turn off the
   reports that wake an agent, the descriptions, and the reviews you did not ask for.
+  All three are on when `config.lua` does not say; the guided start writes the
+  reviews off unless you tick them.
 - In the conversation of an agent, your keys reach it in INSERT only, until you
   leave that mode. In NORMAL none does: moving in the history may only send it
   turns of the mouse wheel.
@@ -71,7 +74,8 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
   no answer, volee decides nothing. When volee cannot answer, Claude Code asks in
   its own terminal.
 - volee merges when you confirm it, or by an automatic merge you turned on for
-  that repository, which never applies to a high risk change. A lead can merge the
+  that repository, which never applies to a change rated high risk. Your own rules
+  can change how a change is rated. A lead can merge the
   work of the agents under it. It is told to do so only when you ask, and volee
   cannot prove that you did: the journal says who merged.
 - volee never deletes a branch on a remote. It deletes a local one in two cases:
@@ -87,6 +91,16 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
   does not know keeps the worktree. So does a file git ignores, unless it is one
   that a build makes again or you agree to lose it. Work that is not proven to be
   merged can only be set aside: its worktree goes, its branch stays.
+- volee copies files that git ignores into a new worktree, where the agent can read
+  them: without asking, those that the project's `.worktreeinclude` names; and those
+  you ticked. It refuses files for production, keys and certificates, but it goes by
+  their name: a secret under another name is copied.
+- volee runs the commands that prepare a new worktree only once you agreed to those
+  exact commands. When a file it knows to change what they run is not the same any
+  more, it asks again.
+- volee never kills an agent. It asks it to end when you confirm it, when a mission
+  is closed or when a worker is released. Closing a mission also asks the programs
+  its agents left running to end.
 - A repository's rules file is not trusted unless you say so in your own rules: it
   can raise the risk of a change, never lower it. Trusted or not, it cannot turn
   automatic merging on for a repository you did not list, or define a command.
