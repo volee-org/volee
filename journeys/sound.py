@@ -134,8 +134,7 @@ def run(j):
     j.check("volee sound set refuses a key config.lua sets",
             j.volee("sound", "set", "volume", "20").returncode != 0)
 
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
     j.check("no real player ran, ever", not os.path.exists(real), J.read_text(real))
 
 

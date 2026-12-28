@@ -60,6 +60,7 @@ def scenes(j, opened, label, back=None):
     def leave(ui, what="q leaves"):
         """q leaves the demo: the process ends, or the real screen it was opened from is back."""
         C.back(ui)
+        time.sleep(1)  # The q that closed a window, pressed twice, leaves nothing.
         ui.keys("q")
         if back:
             check(what + ", and the real (empty) tree is back", ui.sees(back), ui.screen()[-300:])
