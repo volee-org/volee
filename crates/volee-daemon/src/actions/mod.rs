@@ -746,6 +746,11 @@ impl Actions {
             {
                 continue;
             }
+            // It went back to work since git was read: the next reading says what
+            // there is to merge.
+            if self.agents.is_busy(&agent.session_id) {
+                continue;
+            }
             let done = self.merge(agent, By::Rule(&view.auto_merge.reason), false);
             tracing::info!(branch = %target.branch, ok = done.ok, "automatic merge");
         }
@@ -794,10 +799,8 @@ impl Actions {
             // that was not working when the message was sent.
             if !was_working && last_state_check.elapsed() >= Duration::from_secs(1) {
                 last_state_check = Instant::now();
-                let view = handle.block_on(agents.get(Duration::from_millis(500)));
-                return view.agents.iter().any(|card| {
-                    card.session_id == id && matches!(card.state, AgentState::Working)
-                });
+                let state = handle.block_on(agents.state_of(&id, Duration::from_millis(500)));
+                return matches!(state, Some(AgentState::Working));
             }
             false
         }

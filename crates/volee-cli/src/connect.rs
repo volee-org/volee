@@ -12,12 +12,23 @@ use volee_proto::methods::{Empty, Status, StatusParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::LAUNCH_VARIABLE;
 use volee_proto::rpc;
-use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_proto::ui::{Settle, Snapshot, UiSettled, UiSubscribe};
 
 /// What the interface shows, read once, from a daemon started when none runs.
 pub(crate) async fn snapshot() -> Result<Snapshot> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    if let Some(error) = &snapshot.error {
+        eprintln!("warning: {}", crate::text::printable(error));
+    }
+    Ok(snapshot)
+}
+
+/// The same, for a command that ends or closes something: once git was read for
+/// every state listed so far.
+pub(crate) async fn settled() -> Result<Snapshot> {
+    let client = connect_or_start().await?;
+    let snapshot = client.call::<UiSettled>(Settle::default()).await?;
     if let Some(error) = &snapshot.error {
         eprintln!("warning: {}", crate::text::printable(error));
     }

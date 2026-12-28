@@ -9,6 +9,8 @@
 //! cannot be opened leaves the hook facts empty. Nothing here panics or
 //! stops the poller.
 
+mod newest;
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -20,7 +22,9 @@ use volee_core::finished::{BranchWork, is_finished_work};
 use volee_proto::work::waiting;
 use volee_rules::FinishedFacts;
 
+use self::newest::Newest;
 use crate::digest::{Digest, Digests};
+use crate::error::DaemonError;
 use crate::forge_ready::{ForgeReady, READING_WAIT};
 use crate::landed::{Landed, Work};
 use crate::rules::RulesService;
@@ -40,6 +44,13 @@ use volee_store::{CachedPullRequest, Store};
 /// How long a nudged poller waits before reading, so that the burst of hook
 /// events around a stop is read once.
 const NUDGE_DELAY: Duration = Duration::from_millis(300);
+
+/// The least time from the start of a listing to the start of the next one the
+/// poller asks for: each starts a program, and hook events come all the time.
+const LISTING_GAP: Duration = Duration::from_millis(600);
+
+/// How long the poller rests after git was read, when more was listed meanwhile.
+const READING_GAP: Duration = Duration::from_millis(400);
 
 /// How the agents view is set up.
 #[derive(Clone, Debug)]
@@ -135,6 +146,15 @@ pub(crate) struct Agents {
     harness: Arc<dyn Harness>,
     sources: Arc<Sources>,
     inner: tokio::sync::Mutex<Inner>,
+    /// Held while the sessions are listed: never two listings at once. With when
+    /// the last one started.
+    listing: tokio::sync::Mutex<Option<Instant>>,
+    /// What was listed last, readable at any time.
+    newest: Mutex<Newest>,
+    /// Counts the listings, those that failed too: git is read after each.
+    listed: watch::Sender<u64>,
+    /// Counts the listings in which something moved.
+    states: watch::Sender<u64>,
     /// Counts the readings that changed what a person sees.
     revision: watch::Sender<u64>,
     /// Asks the poller to read now, because a hook event just arrived.
@@ -144,8 +164,23 @@ pub(crate) struct Agents {
     /// The last reading, readable at any time: a reading can take seconds
     /// (the listing and git), and whoever only wants the last one must not
     /// wait for it.
-    /// With whether git was read for it, not only the sessions listed.
-    published: Mutex<Option<(AgentsView, bool)>>,
+    published: Mutex<Option<Published>>,
+    /// See [`crate::EvidenceSources::git_patience`].
+    patience: Duration,
+}
+
+/// The last reading, as whoever does not wait for the next one takes it.
+#[derive(Clone)]
+struct Published {
+    view: AgentsView,
+    /// Whether git was read for it, not only the sessions listed.
+    whole: bool,
+    /// The listing it is of.
+    count: u64,
+    /// The first reading that said the same.
+    since: u64,
+    /// The living sessions with no card, because their project is ignored.
+    unseen: Vec<String>,
 }
 
 impl std::fmt::Debug for Agents {
@@ -158,13 +193,14 @@ impl std::fmt::Debug for Agents {
 struct Inner {
     view: AgentsView,
     read_at: Option<Instant>,
-    /// Whether the last listing failed, so that a failure is logged once.
-    failing: bool,
     memory: Memory,
     /// The living agents with no card, because their project is ignored.
     unseen: Vec<AgentCard>,
     /// How many readings succeeded, so that the first one always counts.
     read_count: u64,
+    /// The listing `view` is of, and the first one whose reading said the same.
+    count: u64,
+    since: u64,
 }
 
 impl Agents {
@@ -198,10 +234,15 @@ impl Agents {
                 ignored,
             }),
             inner: tokio::sync::Mutex::default(),
+            listing: tokio::sync::Mutex::default(),
+            newest: Mutex::default(),
+            listed: watch::channel(0).0,
+            states: watch::channel(0).0,
             revision: watch::channel(0).0,
             nudge: Notify::new(),
             hooked: watch::channel(0).0,
             published: Mutex::new(None),
+            patience: crate::EvidenceSources::default().git_patience,
         }
     }
 
@@ -232,6 +273,12 @@ impl Agents {
         self.hooked.subscribe()
     }
 
+    /// A receiver that wakes when a listing changed a state: [`Agents::shown`] has
+    /// it before git was read.
+    pub(crate) fn subscribe_states(&self) -> watch::Receiver<u64> {
+        self.states.subscribe()
+    }
+
     /// Asks the poller for a reading as soon as it can (hook events often
     /// mean that a session just changed state).
     pub(crate) fn nudge(&self) {
@@ -248,22 +295,141 @@ impl Agents {
     /// The same, with whether git was read once: before that, no work is
     /// known, which does not mean that there is none.
     pub(crate) fn peek_read(&self) -> Option<(AgentsView, bool)> {
+        self.published().map(|last| (last.view, last.whole))
+    }
+
+    fn published(&self) -> Option<Published> {
         self.published
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
 
-    fn publish(&self, view: &AgentsView, read: bool) {
+    fn publish(&self, inner: &Inner, whole: bool) {
+        let unseen = inner.unseen.iter().map(|card| card.session_id.clone());
         *self
             .published
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some((view.clone(), read));
+            .unwrap_or_else(PoisonError::into_inner) = Some(Published {
+            view: inner.view.clone(),
+            whole,
+            count: inner.count,
+            since: inner.since,
+            unseen: unseen.collect(),
+        });
+    }
+
+    fn newest(&self) -> std::sync::MutexGuard<'_, Newest> {
+        self.newest.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The last reading with the states listed since: what a person sees, and what
+    /// calls them. Nothing that acts takes it: its numbers may be those of before.
+    /// `None` when the last reading says it all.
+    pub(crate) fn shown(&self) -> Option<AgentsView> {
+        let last = self.published()?;
+        let newest = self.newest().clone();
+        let same_error = last.view.error == newest.error;
+        if !newest.is_ahead_of(last.count) && same_error {
+            return None;
+        }
+        let sources = self.without_git();
+        Some(newest::shown(
+            &last.view,
+            last.count,
+            &newest,
+            &last.unseen,
+            &sources,
+        ))
+    }
+
+    /// The sessions the newest listing says are alive.
+    pub(crate) fn living(&self) -> Option<HashSet<String>> {
+        let listing = self.newest().listing.clone()?;
+        let living = listing.sessions.iter().filter(|listed| listed.alive);
+        Some(living.map(|listed| listed.key.id.clone()).collect())
+    }
+
+    /// Whether the newest listing says that the session works, or waits for an
+    /// answer, whatever git was read for.
+    pub(crate) fn is_busy(&self, session: &str) -> bool {
+        let listing = self.newest().listing.clone();
+        let mut sessions = listing.iter().flat_map(|listing| &listing.sessions);
+        sessions.any(|listed| {
+            listed.alive && listed.key.id == session && busy(&listed.state)
+        })
+    }
+
+    /// The state of a living session, listed at most `max_age` ago. Never waits for
+    /// git.
+    pub(crate) async fn state_of(&self, session: &str, max_age: Duration) -> Option<AgentState> {
+        let now = Instant::now();
+        self.list_after(now.checked_sub(max_age).unwrap_or(now)).await;
+        let listing = self.newest().listing.clone()?;
+        let mut sessions = listing.sessions.iter();
+        let found = sessions.find(|listed| listed.alive && listed.key.id == session);
+        found.map(|listed| listed.state.clone())
+    }
+
+    /// Which reading the last one repeats: it changes with what it says.
+    pub(crate) fn reading(&self) -> u64 {
+        self.published().map_or(0, |last| last.since)
     }
 
     /// The last reading, without reading again unless there is none yet.
     pub(crate) async fn latest(&self) -> AgentsView {
         self.get(Duration::MAX).await
+    }
+
+    /// Nobody, and nothing to read them from.
+    #[cfg(test)]
+    pub(crate) fn none() -> Self {
+        let claude = volee_harness::ClaudeCode::new(volee_harness::SystemRunner);
+        let nowhere = Path::new("/nowhere");
+        Self::new(
+            Arc::new(claude.with_program("/nowhere/claude")),
+            None,
+            None,
+            &nowhere.join("volee.db"),
+            None,
+            volee_config::Config::default(),
+            Arc::new(crate::ignored::Ignored::load(nowhere.join("ignored"))),
+        )
+    }
+
+    /// The same, that waits so long for git before it refuses an act.
+    pub(crate) fn with_patience(mut self, patience: Duration) -> Self {
+        self.patience = patience;
+        self
+    }
+
+    /// How long an act waits for [`Agents::settled`].
+    pub(crate) fn patience(&self) -> Duration {
+        self.patience
+    }
+
+    /// What is said of an act that waited so long for nothing.
+    pub(crate) fn no_answer(&self) -> DaemonError {
+        DaemonError::Unavailable(format!(
+            "git did not answer in {} seconds, try again",
+            self.patience.as_secs().max(1)
+        ))
+    }
+
+    /// The last reading, once it knows every state listed before the call: for
+    /// whoever acts on what a person sees, or must not act on an agent that went
+    /// back to work. Waits for git when something moved.
+    pub(crate) async fn settled(&self, max_age: Duration) -> AgentsView {
+        let wanted = self.newest().changed;
+        let mut inner = self.inner.lock().await;
+        let old = inner.read_at.is_none_or(|at| at.elapsed() > max_age);
+        if old {
+            self.list_after(Instant::now()).await;
+        }
+        if old || inner.count < wanted {
+            self.read(&mut inner).await;
+        }
+        inner.view.clone()
     }
 
     /// The living agents of the last reading that have no card, because their
@@ -277,36 +443,71 @@ impl Agents {
     pub(crate) async fn get(&self, max_age: Duration) -> AgentsView {
         let mut inner = self.inner.lock().await;
         if inner.read_at.is_none_or(|at| at.elapsed() > max_age) {
+            self.list_after(Instant::now()).await;
             self.read(&mut inner).await;
         }
         inner.view.clone()
     }
 
-    async fn read(&self, inner: &mut Inner) {
+    /// Lists the sessions, unless a listing that started after `wanted` is there by
+    /// the time the one in progress is over.
+    async fn list_after(&self, wanted: Instant) {
+        let mut last = self.listing.lock().await;
+        if last.is_some_and(|started| started >= wanted) {
+            return;
+        }
+        *last = Some(Instant::now());
         let harness = Arc::clone(&self.harness);
-        // Before the listing and what git takes: whoever asks something meanwhile may
+        // Before the listing takes its time: whoever asks something meanwhile may
         // be another life of a session it says ended.
         let asked_at = now();
         let listed = tokio::task::spawn_blocking(move || harness.list()).await;
         let listing = match listed {
-            Ok(Ok(listing)) => listing,
-            Ok(Err(error)) => {
-                self.fail(inner, format!("cannot list sessions: {error}"));
-                return;
-            }
-            Err(error) => {
-                self.fail(inner, format!("the listing task failed: {error}"));
-                return;
+            Ok(Ok(listing)) => Ok(listing),
+            Ok(Err(error)) => Err(format!("cannot list sessions: {error}")),
+            Err(error) => Err(format!("the listing task failed: {error}")),
+        };
+        let news = {
+            let mut newest = self.newest();
+            let failing = newest.error.is_some();
+            match listing {
+                Ok(listing) => {
+                    if failing {
+                        tracing::info!("listing Claude Code's sessions works again");
+                    }
+                    newest.take(listing, asked_at)
+                }
+                Err(why) => {
+                    if failing {
+                        tracing::debug!(%why, "listing Claude Code's sessions still fails");
+                    } else {
+                        tracing::warn!(%why, "listing Claude Code's sessions fails");
+                    }
+                    newest.fail(&why)
+                }
             }
         };
-        if inner.failing {
-            tracing::info!("listing Claude Code's sessions works again");
+        if news {
+            self.states.send_modify(|count| *count += 1);
         }
-        inner.failing = false;
+        self.listed.send_modify(|count| *count += 1);
+    }
+
+    /// Reads git for what was listed last.
+    async fn read(&self, inner: &mut Inner) {
+        let newest = self.newest().clone();
+        if let Some(why) = newest.error {
+            self.fail(inner, why);
+            return;
+        }
+        let (Some(listing), Some(asked_at)) = (newest.listing, newest.asked_at) else {
+            return;
+        };
+        let count = newest.count;
         // git can take seconds over many sessions: the first reading shows
         // who is there at once, and what git says when it is read.
         if inner.read_count == 0 && self.sources.git.is_some() {
-            self.show_listing(&listing, asked_at).await;
+            self.show_listing(&listing, asked_at, count).await;
         }
         let sources = Arc::clone(&self.sources);
         let memory = std::mem::take(&mut inner.memory);
@@ -341,7 +542,11 @@ impl Agents {
                     agents: cards,
                 };
                 inner.read_at = Some(Instant::now());
-                self.publish(&inner.view, true);
+                inner.count = count;
+                if changed || inner.read_count == 0 {
+                    inner.since = count;
+                }
+                self.publish(inner, true);
                 if changed || inner.read_count == 0 {
                     self.revision.send_modify(|revision| *revision += 1);
                 }
@@ -351,12 +556,9 @@ impl Agents {
         }
     }
 
-    /// Publishes the sessions as listed, with nothing read from git. Only
-    /// for whoever takes the last reading: a request for the agents still
-    /// waits for the whole one.
-    async fn show_listing(&self, listing: &Listing, asked_at: Timestamp) {
-        let listing = listing.clone();
-        let without_git = Sources {
+    /// What reads a card, but git and what rests on it.
+    fn without_git(&self) -> Sources {
+        Sources {
             git: None,
             forge: None,
             store: self.sources.store.clone(),
@@ -366,7 +568,15 @@ impl Agents {
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::clone(&self.sources.ignored),
-        };
+        }
+    }
+
+    /// Publishes the sessions as listed, with nothing read from git. Only
+    /// for whoever takes the last reading: a request for the agents still
+    /// waits for the whole one.
+    async fn show_listing(&self, listing: &Arc<Listing>, asked_at: Timestamp, count: u64) {
+        let listing = Arc::clone(listing);
+        let without_git = self.without_git();
         let built = tokio::task::spawn_blocking(move || {
             let mut cards = cards(&listing, &without_git, &mut Memory::default());
             sort(&mut cards);
@@ -374,35 +584,34 @@ impl Agents {
         })
         .await;
         if let Ok(agents) = built {
-            let view = AgentsView {
-                updated_at: Some(asked_at),
-                error: None,
-                agents,
+            let first = Inner {
+                view: AgentsView {
+                    updated_at: Some(asked_at),
+                    error: None,
+                    agents,
+                },
+                count,
+                ..Inner::default()
             };
-            self.publish(&view, false);
+            self.publish(&first, false);
             self.revision.send_modify(|revision| *revision += 1);
         }
     }
 
     /// Records a failed reading: the previous cards stay, with the reason.
     fn fail(&self, inner: &mut Inner, why: String) {
-        if inner.failing {
-            tracing::debug!(%why, "listing Claude Code's sessions still fails");
-        } else {
-            tracing::warn!(%why, "listing Claude Code's sessions fails");
-        }
-        inner.failing = true;
         if inner.view.error.as_deref() != Some(why.as_str()) {
             self.revision.send_modify(|revision| *revision += 1);
         }
         inner.view.error = Some(why);
-        self.publish(&inner.view, inner.read_count > 0);
+        self.publish(inner, inner.read_count > 0);
         // Try again at the next request or tick, not at every request.
         inner.read_at = Some(Instant::now());
     }
 }
 
 /// The agents view, when it is configured and Claude Code is available.
+#[allow(clippy::too_many_arguments)] // What it reads, each from its own place.
 pub(crate) fn build(
     config: Option<&AgentsViewConfig>,
     harness: Option<Arc<dyn Harness>>,
@@ -411,9 +620,10 @@ pub(crate) fn build(
     rules: Option<Arc<RulesService>>,
     settings: volee_config::Config,
     ignored: Arc<crate::ignored::Ignored>,
+    git_patience: Duration,
 ) -> Option<Arc<Agents>> {
     let (config, harness) = config.zip(harness)?;
-    Some(Arc::new(Agents::new(
+    let agents = Agents::new(
         harness,
         git,
         forge,
@@ -421,7 +631,8 @@ pub(crate) fn build(
         rules,
         settings,
         ignored,
-    )))
+    );
+    Some(Arc::new(agents.with_patience(git_patience)))
 }
 
 /// Starts the poller of `agents`, when there is a view to poll.
@@ -438,16 +649,52 @@ pub(crate) fn spawn_poll(
     )))
 }
 
-/// Reads the agents at every `interval` until `stop` says so.
-pub(crate) async fn poll(agents: Arc<Agents>, interval: Duration, mut stop: watch::Receiver<bool>) {
+/// Lists the agents at every `interval`, and reads git after each listing, until
+/// `stop` says so. Side by side: a state that changes shows while git is read.
+pub(crate) async fn poll(agents: Arc<Agents>, interval: Duration, stop: watch::Receiver<bool>) {
+    tokio::join!(
+        list_often(&agents, interval, stop.clone()),
+        read_after(&agents, stop)
+    );
+}
+
+async fn list_often(agents: &Agents, interval: Duration, mut stop: watch::Receiver<bool>) {
     loop {
-        agents.get(Duration::ZERO).await;
+        let started = Instant::now();
+        agents.list_after(started).await;
         tokio::select! {
             () = tokio::time::sleep(interval) => {}
             () = agents.nudge.notified() => {
                 // A burst of hook events is read once.
-                tokio::time::sleep(NUDGE_DELAY).await;
+                let gap = LISTING_GAP.saturating_sub(started.elapsed());
+                tokio::time::sleep(NUDGE_DELAY.max(gap)).await;
             }
+            _ = stop.changed() => return,
+        }
+    }
+}
+
+async fn read_after(agents: &Agents, mut stop: watch::Receiver<bool>) {
+    let mut listed = agents.listed.subscribe();
+    loop {
+        tokio::select! {
+            changed = listed.changed() => if changed.is_err() { return },
+            _ = stop.changed() => return,
+        }
+        listed.borrow_and_update();
+        let mut inner = agents.inner.lock().await;
+        let read = {
+            let newest = agents.newest();
+            newest.error.is_none() && newest.count <= inner.count
+        };
+        // Whoever could not wait for the poller may have read it already.
+        if read {
+            continue;
+        }
+        agents.read(&mut inner).await;
+        drop(inner);
+        tokio::select! {
+            () = tokio::time::sleep(READING_GAP) => {}
             _ = stop.changed() => return,
         }
     }
@@ -1323,7 +1570,7 @@ mod tests {
     use super::*;
     use volee_core::harness::SessionKey;
 
-    fn no_sources(git: Option<Arc<dyn Git>>) -> Sources {
+    pub(super) fn no_sources(git: Option<Arc<dyn Git>>) -> Sources {
         Sources {
             git,
             forge: None,

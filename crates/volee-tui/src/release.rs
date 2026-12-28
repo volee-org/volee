@@ -10,10 +10,9 @@ use std::time::Duration;
 
 use volee_mux::process;
 use volee_proto::blocking;
-use volee_proto::methods::Empty;
 use volee_proto::records::LaunchRecord;
 use volee_proto::trees::{Looking, MissionRelease, Release, ReleaseParams, ReleaseStep};
-use volee_proto::ui::{UiAgent, UiSubscribe};
+use volee_proto::ui::{Settle, UiAgent, UiSettled};
 
 use crate::close::{self, Plan, Reach, Stop, Tidy};
 use crate::end::Target;
@@ -96,7 +95,7 @@ fn find(session: &str, asked: &Asked, reach: &Reach) -> Result<Found, String> {
     let session = record.session_id.as_deref().unwrap_or(session);
     let nothing =
         |why: String| format!("{} is not released, nothing was ended: {why}", record.name);
-    let snapshot = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, ANSWER)
+    let snapshot = blocking::call::<UiSettled>(&reach.socket, Settle::default(), ANSWER)
         .map_err(|error| nothing(error.to_string()))?;
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
     let stop = match agent.filter(|agent| agent.alive) {

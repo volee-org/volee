@@ -17,6 +17,9 @@ use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
 const ANSWER: Duration = Duration::from_secs(10);
+/// How long the daemon has to say whether something may end: it reads git for the
+/// states of now before it judges, and no answer refuses nothing.
+const JUDGED: Duration = Duration::from_secs(60);
 /// How long a session has to quit.
 const QUIT: Duration = Duration::from_secs(10);
 
@@ -50,23 +53,33 @@ impl Target {
 
 /// Tells the daemon what is about to be ended, or was not after all. When it
 /// does not answer, the end goes on: the worst is a report that starts the
-/// session again.
-pub(crate) fn announce(socket: &Path, params: EndingParams) {
-    if let Err(error) = blocking::call::<RecordsEnding>(socket, params, ANSWER) {
-        tracing::warn!(%error, "the daemon was not told what ends");
+/// session again. Gives why it did not answer, to be said.
+pub(crate) fn announce(socket: &Path, params: EndingParams) -> Option<String> {
+    let error = blocking::call::<RecordsEnding>(socket, params, ANSWER).err()?;
+    tracing::warn!(%error, "the daemon was not told what ends");
+    Some(error.to_string())
+}
+
+/// What was said of an end, and that the daemon did not hear of it, when it did not.
+pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
+    match unheard {
+        Some(why) => format!(
+            "{said}\nThe daemon was not told of it: {why}. A report may start it again."
+        ),
+        None => said,
     }
 }
 
 /// The same, when the daemon may say no: its refusal, in words. One that does
-/// not answer refuses nothing.
-pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<(), String> {
-    match blocking::call::<RecordsEnding>(socket, params, ANSWER) {
+/// not answer refuses nothing: why it did not is given, to be said.
+pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<Option<String>, String> {
+    match blocking::call::<RecordsEnding>(socket, params, JUDGED) {
         Err(BlockingError::Rpc(error)) if error.code == rpc::INVALID_PARAMS => Err(error.message),
         Err(error) => {
             tracing::warn!(%error, "the daemon was not told what ends");
-            Ok(())
+            Ok(Some(error.to_string()))
         }
-        Ok(_) => Ok(()),
+        Ok(_) => Ok(None),
     }
 }
 

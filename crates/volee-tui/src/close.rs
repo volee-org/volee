@@ -29,10 +29,9 @@ use volee_proto::act::{
     BranchFate, ListWorktrees, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy,
 };
 use volee_proto::blocking::{self, BlockingError};
-use volee_proto::methods::Empty;
 use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
 use volee_proto::records::{CloseMissionParams, EndingParams, LaunchRecord, RecordsCloseMission};
-use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent, UiSubscribe};
+use volee_proto::ui::{AgentPanes, PaneParams, Place, Settle, Snapshot, UiAgent, UiSettled};
 use volee_proto::work::{self, Action, VersionCard};
 
 use crate::end::{self, Target};
@@ -177,6 +176,8 @@ pub struct Report {
     pub undone: Vec<Action>,
     /// Agents stopped.
     pub stopped: Vec<String>,
+    /// Why the daemon did not say whether they might be, when it did not.
+    pub unheard: Option<String>,
     /// Agents left alone, with why.
     pub untouched: Vec<Note>,
     /// Worktrees removed.
@@ -706,6 +707,11 @@ impl Report {
         lines.extend(self.action_lines());
         if !self.stopped.is_empty() {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
+            if let Some(why) = &self.unheard {
+                lines.push(format!(
+                    "  Stopped without the word of the daemon, which was asked and did not say: {why}."
+                ));
+            }
         }
         for tidy in &self.tidied {
             if tidy.branches.is_empty() {
@@ -1125,6 +1131,8 @@ pub fn plan_for(
 /// then it wakes nobody about the mission's agents, and it never starts again
 /// the ones stopped here (ADR 0030).
 struct Announced<'a> {
+    /// Why the daemon did not answer, when it did not.
+    unheard: Option<String>,
     mission: &'a str,
     by: Option<&'a str>,
     socket: &'a Path,
@@ -1134,7 +1142,7 @@ impl<'a> Announced<'a> {
     fn new(plan: &'a Plan, closing: &'a Closing, reach: &'a Reach) -> Result<Self, String> {
         let by = closing.by.as_deref();
         let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
-        end::allowed(
+        let unheard = end::allowed(
             &reach.socket,
             EndingParams {
                 sessions,
@@ -1146,6 +1154,7 @@ impl<'a> Announced<'a> {
             },
         )?;
         Ok(Self {
+            unheard,
             mission: &plan.mission,
             by,
             socket: &reach.socket,
@@ -1155,7 +1164,7 @@ impl<'a> Announced<'a> {
 
 impl Drop for Announced<'_> {
     fn drop(&mut self) {
-        end::announce(
+        let _ = end::announce(
             self.socket,
             EndingParams {
                 sessions: Vec::new(),
@@ -1216,12 +1225,13 @@ pub fn run(
     let mut under_lead = plan.under_lead.clone();
     let mut leaves = plan.leaves.clone();
     let mut all_stopped = true;
-    let _closing = Announced::new(plan, closing, reach).map_err(|why| {
+    let held = Announced::new(plan, closing, reach).map_err(|why| {
         if why.starts_with(volee_proto::mission::NOT_CLOSED) {
             return why;
         }
         format!("{} {why}", volee_proto::mission::NOT_CLOSED)
     })?;
+    report.unheard.clone_from(&held.unheard);
     // Read again before the agents are stopped: afterwards the link is lost.
     let (before, mut blind) = match tied_now(plan, reach) {
         Ok(now) => (announced(plan, now), None),
@@ -1351,7 +1361,7 @@ fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), St
         // Nothing to end: the daemon judges the close itself.
         return Ok(());
     }
-    let now = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, QUICK)
+    let now = blocking::call::<UiSettled>(&reach.socket, Settle::default(), QUICK)
         .map_err(|error| format!("Not closed, nothing changed: {error}"))?;
     if let Some(lines) = refusal(&now, &plan.mission, true) {
         return Err(lines.join("\n"));
@@ -1568,7 +1578,7 @@ fn stop_one(stop: &Stop, reach: &Reach, say: &(dyn Fn(&str) + Sync)) -> Result<S
     match &ended {
         Ok(_) => say(&format!("Stopped {}.", stop.name)),
         Err(why) => {
-            end::announce(&reach.socket, EndingParams::kept(&stop.session));
+            let _ = end::announce(&reach.socket, EndingParams::kept(&stop.session));
             say(&format!("Not stopped: {}: {why}", stop.name));
         }
     }

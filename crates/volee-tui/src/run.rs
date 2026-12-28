@@ -34,7 +34,9 @@ use volee_proto::questions::{AnswerFeedback, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::tune::{CancelParams, TuneAsk, TuneCancel, TuneRead};
-use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
+use volee_proto::ui::{
+    AgentPanes, PaneParams, Settle, Snapshot, UI_SNAPSHOT, UiSettled, UiSubscribe,
+};
 
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
@@ -1856,8 +1858,9 @@ fn close_over(
         let mut said = left;
         for plan in &plans {
             let name = &plan.mission;
-            let quick = Duration::from_secs(5);
-            let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
+            // Judged on the states of now, once git was read for them.
+            let wait = Duration::from_secs(60);
+            let judged = blocking::call::<UiSettled>(&reach.socket, Settle::default(), wait)
                 .map_err(|error| error.to_string())
                 .and_then(|now| {
                     let found = crate::close::plan_for(&now, name, None, &[], &reach);
@@ -1908,12 +1911,12 @@ fn finish(
             end::listing(&claude).is_ok_and(|listed| end::still(&session, &listed, &target));
         let ended = if still {
             // The daemon must not start it again for a report (ADR 0030).
-            end::announce(&socket, EndingParams::ends(&session));
+            let unheard = end::announce(&socket, EndingParams::ends(&session));
             let ended = end::end(&target, &claude, &cwd);
             if ended.is_err() {
-                end::announce(&socket, EndingParams::kept(&session));
+                let _ = end::announce(&socket, EndingParams::kept(&session));
             }
-            ended
+            ended.map(|said| end::without_word(said, unheard.as_deref()))
         } else {
             Err("it changed since you were asked: nothing was done.".to_owned())
         };

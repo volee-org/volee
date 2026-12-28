@@ -26,7 +26,9 @@ then writes in the Journal what it cuts.
 
 The daemon lists Claude Code's sessions with `claude agents --json` every
 [`agents.poll_interval`](../guide/configuration.md#agents) seconds, and again
-shortly after a hook event. Each session is joined to two other sources
+shortly after a hook event. git is read after each listing, on its own: an open
+interface shows a state as soon as it is listed, and what acts waits for git.
+Each session is joined to two other sources
 ([ADR 0003](../adr/0003-sources-of-truth.md)):
 
 | Source | Gives | Joined by |

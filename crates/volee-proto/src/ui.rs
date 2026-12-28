@@ -30,6 +30,34 @@ impl Method for UiSubscribe {
     type Output = Snapshot;
 }
 
+/// The field of the parameters of [`UiSubscribe`] that [`UiSettled`] sets.
+pub const SETTLED: &str = "settled";
+
+/// The same request, for a command that acts on what it reads: the answer comes
+/// once git was read for every state listed before it. A daemon from before this
+/// one answers what it has.
+#[derive(Debug, Clone, Copy)]
+pub struct UiSettled;
+
+/// Parameters of [`UiSettled`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settle {
+    /// Whether to wait for git.
+    pub settled: bool,
+}
+
+impl Default for Settle {
+    fn default() -> Self {
+        Self { settled: true }
+    }
+}
+
+impl Method for UiSettled {
+    const NAME: &'static str = UiSubscribe::NAME;
+    type Params = Settle;
+    type Output = Snapshot;
+}
+
 /// Where one agent's terminal is, as far as the daemon knows.
 #[derive(Debug, Clone, Copy)]
 pub struct AgentPanes;

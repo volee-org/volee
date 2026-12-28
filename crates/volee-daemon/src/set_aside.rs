@@ -59,7 +59,11 @@ pub(crate) async fn set_aside(
     peer: Option<u32>,
     params: SetAside,
 ) -> Result<Aside, DaemonError> {
-    let (caller, snapshot) = acts::caller_of(shared, peer, params.by.clone()).await;
+    let (caller, snapshot) = match acts::caller_now(shared, peer, params.by.clone()).await {
+        Ok(now) => now,
+        // Its worktree goes: never on what git said before.
+        Err(why) => return Ok(no(why)),
+    };
     let refused = |message: String| Aside {
         message,
         ..Aside::default()

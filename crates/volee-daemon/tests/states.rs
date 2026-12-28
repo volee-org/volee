@@ -1,0 +1,449 @@
+//! The state of an agent never waits for git: a real daemon, a listing the test
+//! sets, real repositories, and a git the test holds for as long as it wants.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use common::{FakeHarness, TRIES, git, repository};
+use tokio::net::UnixListener;
+use tokio::sync::mpsc::UnboundedReceiver;
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::AgentState;
+use volee_daemon::{AgentsViewConfig, Chime, Config, Daemon, EvidenceSources, ManualClock};
+use volee_harness::Harness;
+use volee_proto::act::{
+    Fix, FixParams, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+};
+use volee_proto::client::Client;
+use volee_proto::methods::Empty;
+use volee_proto::paths::Paths;
+use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
+use volee_proto::rpc::Notification;
+use volee_proto::trees::{MissionRelease, ReleaseParams};
+use volee_proto::ui::{Settle, Snapshot, UiAgent, UiSettled, UiSubscribe};
+use volee_sound::Kind;
+use volee_store::{NewHookEvent, Store};
+
+const ID: &str = "11111111-2222-4333-8444-555555555555";
+/// The daemon of these tests started at 10 seconds.
+const AFTER: i64 = 20_000;
+
+struct World {
+    socket: PathBuf,
+    harness: Arc<FakeHarness>,
+    store: Store,
+    repo: PathBuf,
+    worktree: PathBuf,
+    /// While this file is there, git does not answer.
+    hold: PathBuf,
+    rung: Arc<Mutex<Vec<Kind>>>,
+    _dir: tempfile::TempDir,
+}
+
+/// Acts wait for git as long as it takes.
+fn start() -> World {
+    start_with(Duration::from_secs(60))
+}
+
+/// One agent at work in a worktree with a commit to read, seen by the daemon, which
+/// waits for git for `git_patience` before it refuses an act.
+fn start_with(git_patience: Duration) -> World {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let repo = root.join("alpha");
+    repository(&repo);
+    let worktree = root.join("alpha-feat");
+    let path = worktree.to_str().unwrap();
+    let add = ["worktree", "add", "--quiet", "-b", "feat/invoices", path];
+    git(&repo, &add);
+    std::fs::write(worktree.join("invoices.rs"), "pub fn total() {}\n").unwrap();
+    git(&worktree, &["add", "invoices.rs"]);
+    git(&worktree, &["commit", "--quiet", "-m", "Add invoices"]);
+
+    let hold = root.join("hold");
+    let program = root.join("held-git");
+    let script = format!(
+        "#!/bin/sh\nwhile [ -e '{}' ]; do sleep 0.02; done\nexec git \"$@\"\n",
+        hold.display()
+    );
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let socket = paths.socket.clone();
+    let listener = UnixListener::bind(&socket).unwrap();
+    let rung = Arc::new(Mutex::new(Vec::new()));
+    let rings = Arc::clone(&rung);
+    let chime = Chime::new(
+        || {
+            let mut sound = volee_config::Sound::default();
+            sound.finished.enabled = Some(true);
+            sound.question.enabled = Some(true);
+            volee_sound::Settings::merge(&sound, &sound)
+        },
+        move |kind, _| rings.lock().unwrap().push(kind),
+    );
+    let world = World {
+        socket,
+        harness: Arc::new(FakeHarness::default()),
+        store: Store::open(&database).unwrap(),
+        repo,
+        worktree,
+        hold,
+        rung,
+        _dir: dir,
+    };
+    world.says("UserPromptSubmit", AFTER, "");
+    world.is(AgentState::Working);
+    let git = volee_git::GitCli::with_program(&program)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_COMMITTER_NAME", "Test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.com")
+        .env("GIT_AUTHOR_NAME", "Test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.com");
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&world.harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(git)),
+            git_patience,
+            chime: Some(chime),
+            callers: common::typed,
+            ..EvidenceSources::default()
+        },
+        hook_server: None,
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(50),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    world
+}
+
+impl World {
+    /// What the next listings say of the agent.
+    fn is(&self, state: AgentState) {
+        self.harness.set(vec![ListedSession {
+            alive: true,
+            name: Some("billing".into()),
+            ..ListedSession::new(SessionKey::claude(ID), &self.worktree, state)
+        }]);
+    }
+
+    fn says(&self, event: &str, at: i64, words: &str) {
+        let payload = serde_json::json!({
+            "hook_event_name": event, "session_id": ID, "last_assistant_message": words,
+        });
+        self.store
+            .append_hook_event(&NewHookEvent {
+                received_at: at,
+                event: event.to_owned(),
+                session_id: Some(ID.to_owned()),
+                cwd: Some(self.worktree.to_string_lossy().into_owned()),
+                payload: payload.to_string(),
+            })
+            .unwrap();
+    }
+
+    /// Its turn ends at `at`.
+    fn stops(&self, at: i64, words: &str) {
+        self.says("Stop", at, words);
+        self.is(AgentState::Idle);
+    }
+
+    fn starts_again(&self, at: i64) {
+        self.says("UserPromptSubmit", at, "");
+        self.is(AgentState::Working);
+    }
+
+    fn hold_git(&self) {
+        std::fs::write(&self.hold, "").unwrap();
+    }
+
+    fn let_git_go(&self) {
+        std::fs::remove_file(&self.hold).unwrap();
+    }
+
+    /// An open interface, once it shows what git says.
+    async fn interface(&self) -> (Client, UnboundedReceiver<Notification>) {
+        let mut client = common::client(&self.socket).await;
+        let mut updates = client.take_notifications().unwrap();
+        let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        if first.agents.is_empty() || one(&first).branch.is_none() {
+            until(&mut updates, |agent| agent.branch.is_some()).await;
+        }
+        (client, updates)
+    }
+
+    async fn rings(&self, wanted: &[Kind]) {
+        for _ in 0..TRIES {
+            if *self.rung.lock().unwrap() == wanted {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("{:?} rang, not {wanted:?}", self.rung.lock().unwrap());
+    }
+
+    async fn merge(&self) -> volee_proto::act::Acted {
+        let tip = git(&self.worktree, &["rev-parse", "HEAD"]);
+        let params = MergeParams {
+            session_id: ID.to_owned(),
+            tip,
+            base: None,
+            by: None,
+            dry_run: false,
+        };
+        let client = common::client(&self.socket).await;
+        client.call::<Merge>(params).await.unwrap()
+    }
+
+    fn has_landed(&self) -> bool {
+        Path::new(&self.repo).join("invoices.rs").exists()
+    }
+}
+
+fn one(snapshot: &Snapshot) -> &UiAgent {
+    let mut agents = snapshot.agents.iter();
+    agents.find(|agent| agent.session_id == ID).unwrap()
+}
+
+fn read(notification: Notification) -> Snapshot {
+    serde_json::from_value(notification.params).unwrap()
+}
+
+/// The next time the interface shows what `wanted` says of the agent.
+async fn until(
+    updates: &mut UnboundedReceiver<Notification>,
+    wanted: impl Fn(&UiAgent) -> bool,
+) -> Snapshot {
+    let found = async {
+        loop {
+            let snapshot = read(updates.recv().await.unwrap());
+            if snapshot.agents.iter().any(|a| a.session_id == ID) && wanted(one(&snapshot)) {
+                return snapshot;
+            }
+        }
+    };
+    let found = tokio::time::timeout(Duration::from_secs(60), found).await;
+    found.expect("the interface never showed it")
+}
+
+fn rests(agent: &UiAgent) -> bool {
+    agent.state == Some(AgentState::Idle)
+}
+
+fn works(agent: &UiAgent) -> bool {
+    agent.state == Some(AgentState::Working)
+}
+
+#[tokio::test]
+async fn a_state_shows_while_git_is_read_and_finished_work_waits_for_git() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.hold_git();
+    world.stops(AFTER + 100, "Done: the invoices are there.");
+
+    let shown = until(&mut updates, rests).await;
+    let agent = one(&shown);
+    assert_eq!(agent.branch.as_deref(), Some("feat/invoices"));
+    assert_eq!(agent.changes.map(|c| c.ahead), Some(1), "the last number");
+    assert!(!agent.finished, "git has not said so");
+    // Whoever acts still has what git was read for.
+    let whole = common::snapshot(&world.socket).await;
+    assert!(works(one(&whole)));
+    assert!(world.rung.lock().unwrap().is_empty());
+
+    world.let_git_go();
+    let shown = until(&mut updates, |agent| agent.finished).await;
+    assert!(rests(one(&shown)));
+    world.rings(&[Kind::Finished]).await;
+}
+
+#[tokio::test]
+async fn one_that_waits_in_its_words_calls_the_person_while_git_is_read() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.hold_git();
+    let words = "All green. I wait for your approval to publish.";
+    world.stops(AFTER + 100, words);
+    let shown = until(&mut updates, |agent| agent.waits_for_person.is_some()).await;
+    assert!(rests(one(&shown)));
+    world.rings(&[Kind::Question]).await;
+    world.let_git_go();
+    until(&mut updates, |agent| agent.finished).await;
+    // The same wait, read again with git, calls nobody twice.
+    let rung = world.rung.lock().unwrap().clone();
+    let asked = rung.iter().filter(|kind| **kind == Kind::Question);
+    assert_eq!(asked.count(), 1, "{rung:?}");
+}
+
+/// git answers for a listing that is over: the agent stopped, and works again.
+#[tokio::test]
+async fn an_answer_of_git_that_comes_late_takes_no_state_back() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.hold_git();
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, rests).await;
+    world.starts_again(AFTER + 200);
+    until(&mut updates, works).await;
+    world.let_git_go();
+
+    let client = common::client(&world.socket).await;
+    let whole = client.call::<UiSettled>(Settle::default()).await.unwrap();
+    assert!(works(one(&whole)) && !one(&whole).finished);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    while let Ok(later) = updates.try_recv() {
+        let later = read(later);
+        assert!(works(one(&later)), "{:?}", one(&later));
+        assert!(!one(&later).finished);
+    }
+}
+
+/// The screen says that it rests, and the last reading of git that it works.
+#[tokio::test]
+async fn an_act_on_an_agent_that_rests_waits_for_git_instead_of_being_refused() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.hold_git();
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, rests).await;
+
+    let mut merging = Box::pin(world.merge());
+    let soon = tokio::time::timeout(Duration::from_millis(400), &mut merging).await;
+    assert!(soon.is_err(), "judged before git was read: {soon:?}");
+    world.let_git_go();
+    let done = merging.await;
+    assert!(done.ok, "{done:?}");
+    assert!(world.has_landed());
+}
+
+/// The last reading of git says that its work is finished, and the newest listing
+/// that it works again.
+#[tokio::test]
+async fn nothing_is_merged_of_an_agent_that_went_back_to_work() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    world.starts_again(AFTER + 200);
+    let shown = until(&mut updates, works).await;
+    assert!(!one(&shown).finished);
+    let whole = common::snapshot(&world.socket).await;
+    assert!(one(&whole).finished, "git was not read again");
+
+    let mut merging = Box::pin(world.merge());
+    let soon = tokio::time::timeout(Duration::from_millis(400), &mut merging).await;
+    assert!(soon.is_err(), "judged before git was read: {soon:?}");
+    world.let_git_go();
+    let done = merging.await;
+    assert!(!done.ok, "{done:?}");
+    assert!(!world.has_landed());
+}
+
+/// git hangs, and what it said before is that the work is finished: nothing that
+/// merges, closes, tidies or releases is done on that.
+#[tokio::test]
+async fn while_git_does_not_answer_nothing_is_merged_closed_tidied_nor_released() {
+    let world = start_with(Duration::from_millis(300));
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    world.starts_again(AFTER + 200);
+    until(&mut updates, works).await;
+    world.stops(AFTER + 300, "Done.");
+    until(&mut updates, rests).await;
+    let whole = common::snapshot(&world.socket).await;
+    assert!(one(&whole).finished, "what git said before");
+
+    let client = common::client(&world.socket).await;
+    let merged = world.merge().await;
+    assert!(!merged.ok);
+    let tidied = client.call::<WorktreesTidy>(TidyWorktree {
+        repo: world.repo.clone(),
+        path: world.worktree.clone(),
+        ..TidyWorktree::default()
+    });
+    let aside = client.call::<WorktreesSetAside>(SetAside {
+        path: world.worktree.clone(),
+        ..SetAside::default()
+    });
+    let released = client.call::<MissionRelease>(ReleaseParams {
+        session_id: ID.to_owned(),
+        ..ReleaseParams::default()
+    });
+    let closed = client.call::<RecordsCloseMission>(CloseMissionParams {
+        name: "invoices".to_owned(),
+        ..CloseMissionParams::default()
+    });
+    let settled = client.call::<UiSettled>(Settle::default());
+    let said = [
+        ("merge", merged.message),
+        ("tidy", tidied.await.unwrap_err().to_string()),
+        ("set aside", aside.await.unwrap().message),
+        ("release", released.await.unwrap().message),
+        ("close", closed.await.unwrap_err().to_string()),
+        ("what the client judges", settled.await.unwrap_err().to_string()),
+    ];
+    for (act, said) in said {
+        assert!(said.contains("git did not answer"), "{act}: {said}");
+        assert!(said.contains("try again"), "{act}: {said}");
+    }
+    assert!(!world.has_landed() && world.worktree.is_dir());
+
+    // Words of the person merge and remove nothing: git is not waited for.
+    let fix = client.call::<Fix>(FixParams {
+        session_id: ID.to_owned(),
+        text: "Add a test.".to_owned(),
+    });
+    let fix = tokio::time::timeout(Duration::from_secs(30), fix).await;
+    let fix = fix.expect("the fix request waited for git").unwrap();
+    assert!(!fix.message.contains("git"), "{}", fix.message);
+
+    // git is back: the same act goes through.
+    world.let_git_go();
+    until(&mut updates, |agent| agent.finished).await;
+    let merged = world.merge().await;
+    assert!(merged.ok, "{merged:?}");
+    assert!(world.has_landed());
+}
+
+#[tokio::test]
+async fn a_listing_that_fails_keeps_the_state_and_what_git_said() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.hold_git();
+    world.harness.fail(true);
+    let failed = async {
+        loop {
+            let snapshot = read(updates.recv().await.unwrap());
+            if snapshot.error.is_some() {
+                return snapshot;
+            }
+        }
+    };
+    let failed = tokio::time::timeout(Duration::from_secs(60), failed).await;
+    let failed = failed.expect("the failure is said, git or not");
+    let agent = one(&failed);
+    assert!(works(agent));
+    assert_eq!(agent.branch.as_deref(), Some("feat/invoices"));
+    assert_eq!(agent.changes.map(|c| c.ahead), Some(1));
+    world.let_git_go();
+}

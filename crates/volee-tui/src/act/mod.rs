@@ -818,7 +818,7 @@ impl App {
                     return None;
                 }
                 self.close();
-                self.act.busy = Some("closing the mission, tidying what is done…");
+                self.act.busy = Some("reading git, then closing the mission, tidying what is done…");
                 self.sent("close", &name, &text);
                 Some(Effect::Close(Box::new(plan), text))
             }
@@ -1068,7 +1068,7 @@ impl App {
             Ok(found) if at_once && !written && loses_nothing(&found) => {
                 let text = std::mem::take(text);
                 self.close();
-                self.act.busy = Some("closing the mission, tidying what is done…");
+                self.act.busy = Some("reading git, then closing the mission, tidying what is done…");
                 self.sent("close", mission, &text);
                 return Some(Effect::Close(Box::new(found), text));
             }
@@ -1355,7 +1355,7 @@ impl App {
             Mode::Merge { session, tip, base } => {
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::Work(session.clone());
-                    self.act.busy = Some("working… merging");
+                    self.act.busy = Some("reading git, then merging…");
                     return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {

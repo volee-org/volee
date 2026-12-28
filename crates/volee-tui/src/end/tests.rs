@@ -158,3 +158,12 @@ fn a_process_ps_says_nothing_of_is_not_a_dead_one() {
     over.wait().unwrap();
     assert_eq!(alive(over.id()), Ok(false));
 }
+
+#[test]
+fn an_end_the_daemon_did_not_hear_of_is_said() {
+    let said = "It quit.".to_owned();
+    assert_eq!(without_word(said.clone(), None), said);
+    let unheard = without_word(said, Some("no answer in time"));
+    assert!(unheard.starts_with("It quit.\n"), "{unheard}");
+    assert!(unheard.contains("no answer in time"), "{unheard}");
+}

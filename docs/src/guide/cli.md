@@ -98,7 +98,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
 `waits_for_person` is there beside it, with `declared: false` for a guess. `delivered` is
 how many commits an agent handed over to the branch of its mission, when it works on one of
-its own. No word of a message is printed.
+its own. No word of a message is printed. While git is read, the interface may show a new state a
+few seconds before these commands say it: they print only what git was read for.
 
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use volee_core::delivery::{PrState, PullRequest};
@@ -15,7 +16,7 @@ use volee_proto::act::{
     JournalParams, MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied,
     TidyWorktree, WorkView, WorktreeRow, short_id,
 };
-use volee_proto::methods::AgentCard;
+use volee_proto::methods::{AgentCard, AgentsView};
 use volee_proto::mission::display_name;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
@@ -45,11 +46,37 @@ pub(crate) fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError>
 }
 
 async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let view = services(shared)?.agents.latest().await;
-    view.agents
-        .into_iter()
+    one_of(services(shared)?.agents.latest().await, session)
+}
+
+/// The same with the state listed last, git read for it or not: for words of the
+/// person, which merge and remove nothing and wait for no git.
+async fn agent_shown(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    let agents = services(shared)?.agents;
+    let last = Arc::clone(&agents);
+    match blocking(move || last.shown().or_else(|| last.peek())).await? {
+        Some(view) => one_of(view, session),
+        None => one_of(agents.latest().await, session),
+    }
+}
+
+fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
+    let mut agents = view.agents.into_iter();
+    agents
         .find(|agent| agent.session_id == session)
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
+}
+
+/// The same, once git was read for every state listed before the call: the person
+/// acts on the state they see, and nothing is done to an agent that went back to
+/// work. Refused when git does not answer in time.
+async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    let agents = services(shared)?.agents;
+    let known = agents.settled(Duration::MAX);
+    if tokio::time::timeout(agents.patience(), known).await.is_err() {
+        return Err(agents.no_answer());
+    }
+    agent(shared, session).await
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -128,6 +155,23 @@ fn settled(
         .rev()
         .find(|s| which(s))
         .map(|s| s.how)
+}
+
+/// The same, for an act that the state of an agent allows or refuses: first waits
+/// until the snapshot knows every state listed before the call.
+///
+/// # Errors
+///
+/// git did not answer in time: the act is refused, and nothing is done.
+pub(crate) async fn caller_now(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    says: Option<String>,
+) -> Result<(Caller, Arc<Snapshot>), DaemonError> {
+    if let Some(ui) = shared.ui.get() {
+        ui.caught_up().await?;
+    }
+    Ok(caller_of(shared, peer, says).await)
 }
 
 /// Who calls, and what volee sees now. The process table is only read when
@@ -714,7 +758,13 @@ pub(crate) async fn merge(
             format!("refused: this agent is not under the lead {name}. {MERGE_KEY}"),
         ));
     }
-    let agent = agent(shared, &params.session_id).await?;
+    let agent = match agent_now(shared, &params.session_id).await {
+        Ok(agent) => agent,
+        Err(DaemonError::Unavailable(why)) => {
+            return Ok(acted(false, format!("Not merged, nothing changed: {why}")));
+        }
+        Err(error) => return Err(error),
+    };
     let actions = actions(shared)?;
     blocking(move || {
         if Target::of(&agent)
@@ -758,7 +808,7 @@ pub(crate) async fn fix(
     if let Err(why) = delegation::person_only(&caller, what) {
         return Ok(acted(false, why));
     }
-    let mut agent = agent(shared, &params.session_id).await?;
+    let mut agent = agent_shown(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
@@ -1623,7 +1673,7 @@ async fn may_tidy_after(
                 .to_owned(),
         ));
     }
-    let (caller, snapshot) = caller_of(shared, peer, asked.by.clone()).await;
+    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone()).await?;
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
@@ -1681,7 +1731,7 @@ pub(crate) async fn tidy(
         }
         None
     } else {
-        let (caller, snapshot) = caller_of(shared, peer, params.by.clone()).await;
+        let (caller, snapshot) = caller_now(shared, peer, params.by.clone()).await?;
         let lead = match delegation::acting_lead(&snapshot, &caller, TIDIES) {
             Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
             Err(why) => return Ok(acted(false, &why)),
