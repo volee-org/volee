@@ -58,7 +58,11 @@ pub struct Action {
     pub started_at: Option<i64>,
     /// Why its agent did not get it, or gives no sign of it. It is still to do,
     /// and nothing hands it over again by itself: somebody starts it again.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "in_words_of_now"
+    )]
     pub missed: Option<String>,
     /// The [`Self::started_at`] of the launch that was said to have brought nobody:
     /// it is said once, and so is that its agent came after all.
@@ -139,6 +143,19 @@ pub struct Asker {
 
 /// What [`Action::missed`] says when a new agent was asked for, and none came.
 pub const NEVER_CAME: &str = "the new agent asked for never came";
+
+/// How volee said [`NEVER_CAME`] before: a database of then still has it.
+const NEVER_CAME_BEFORE: &str = "it was launched, and never came";
+
+/// Reads [`Action::missed`]: one reason has one text, whoever wrote it.
+fn in_words_of_now<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    let missed = Option::<String>::deserialize(from)?;
+    let is_before = |why: &str| why == NEVER_CAME_BEFORE;
+    Ok(match missed {
+        Some(why) if is_before(&why) => Some(NEVER_CAME.to_owned()),
+        missed => missed,
+    })
+}
 
 impl Action {
     /// Whether it is on its way to its agent, which did not get it yet.

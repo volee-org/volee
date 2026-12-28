@@ -227,6 +227,15 @@ unless `repos.<name>.versions = false`.
   An agent that asks to start once its action is another's is refused. When it runs already,
   nobody is stopped: who is above reads once that two agents may do one action, and chooses.
 
+  When nothing says for five minutes whether an agent started, because the running programs
+  cannot be read or Claude Code still says that it is starting, who is above reads it as a doubt,
+  with where to look, and not to give the action again.
+
+  A letter has one key for each thing it says, so that a daemon which dies in between does not
+  say it twice. Only a reason that takes the place of another is said by a letter of its own.
+  No letter tells that the launch of a release failed: whoever launched it reads that at once,
+  and the release waits for a new yes.
+
   No letter says that something failed when somebody stopped the agent of an action before it
   read it, or gave up its launch. The coordinator, or the lead above, reads that the action
   waits and why, unless they did it themselves; with nobody above, the person did it, and
