@@ -133,7 +133,8 @@ def scenes(j, opened, label, back=None):
     check("m asks before merging", ui.sees("merge docs-fix into main?", "y merge"))
     ui.keys("y")
     check("y merges (in the demo only)", ui.sees("Merged docs-fix into main."))
-    ui.keys("Escape")
+    ui.keys("Escape", "Escape", pause=1)  # What came of it, then the work.
+    check("esc, twice, goes back to the list", C.shape(ui) is not None, ui.screen())
     leave(ui)
 
     # ---- + : a new worker -----------------------------------------------------------------
