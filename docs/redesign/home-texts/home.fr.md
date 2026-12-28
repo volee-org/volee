@@ -78,18 +78,19 @@ ont fini, vous lisez un seul changement par dépôt, et vous le fusionnez une se
 
 ## Qui fait quoi
 
-**Les rôles sont facultatifs.** Un seul agent marche très bien. Ils aident pour un plus grand
-travail : « ajoute les remboursements au site et à l'API ».
+**Un agent seul n'a pas besoin de rôle.** Vous lui parlez, il travaille. Les rôles servent les jours
+où il y a plus à faire.
 
-1. **Vous demandez**, en une phrase, au lead.
-2. **Le travail se partage.** Le lead ouvre une mission. Son coordinateur, `refunds`, en fait deux
-   parts.
-3. **Il se fait.** `refunds-api` et `refunds-web` écrivent le code, côte à côte.
-4. **Les nouvelles remontent.** volee prévient chaque agent quand un autre, sous lui, s'arrête.
-5. **Vous fusionnez**, après avoir lu.
+1. **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
+2. **Plusieurs tâches sans lien.** Un **worker** pour chacune, dans sa propre copie du projet, pour
+   qu'ils ne se gênent pas.
+3. **Trop de choses à suivre.** Un **lead**. Vous lui dites ce que vous voulez. Il lance les workers,
+   vous dit où en sont les choses, et ne code pas.
+4. **Un but trop gros pour un seul agent**, ou sur plusieurs projets. Une **mission** : son
+   coordinateur partage le but entre des workers, et les suit jusqu'au bout.
 
-Une demande d'autorisation vient droit à vous. Et vous pouvez ouvrir n'importe lequel d'entre eux,
-quand vous voulez, pour lui parler. [Les rôles](roles.md) (en anglais)
+Dans tous les cas, une demande d'autorisation vient droit à vous, et vous pouvez ouvrir n'importe quel
+agent pour lui parler. [Lequel prendre](guides/roles.md) (en anglais)
 
 ## Une question, ou juste votre avis
 

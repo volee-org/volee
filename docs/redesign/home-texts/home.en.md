@@ -76,17 +76,19 @@ repository, and you merge it once.
 
 ## Who does what
 
-**Roles are optional.** One agent alone works very well. They help with a bigger task: "add refunds
-to the site and to the API".
+**One agent needs no role.** You talk to it, and it works. Roles are for the days when there is more
+to do.
 
-1. **You ask**, in one sentence, to the lead.
-2. **It is shared out.** The lead opens a mission. Its coordinator, `refunds`, makes two parts.
-3. **It gets done.** `refunds-api` and `refunds-web` write the code, side by side.
-4. **The news comes up.** volee tells each agent when one below it stops.
-5. **You merge**, once you have read.
+1. **One task.** You talk to one agent, as you do today.
+2. **Several unrelated tasks.** One **worker** for each, in its own copy of the project, so that they
+   do not get in each other's way.
+3. **Too much to follow.** A **lead**. You tell it what you want. It starts the workers, tells you
+   where things are, and does not code.
+4. **One goal too big for one agent**, or over several projects. A **mission**: its coordinator splits
+   the goal between workers, and follows them to the end.
 
-A permission comes straight to you. And you can open any of them, at any time, to talk to it.
-[The roles](roles.md)
+Whatever you take, a permission comes straight to you, and you can open any agent to talk to it.
+[Which one to take](guides/roles.md)
 
 ## A question, or just your opinion
 
