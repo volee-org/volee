@@ -770,6 +770,10 @@ was. If a tool hangs, `ctrl+q` pressed twice ends it. A tool you set in
 [`diff`](configuration.md#diff-and-editors) opens the same way, with no
 question. The decision is [ADR 0039](../adr/0039-a-popup-for-the-diff.md).
 
+volee's own diff has the colors of your [theme](../reference/themes.md). If you
+chose colors for `delta`, or for git's diff when delta is not installed, in your
+git settings, yours are used instead.
+
 An editor opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
 does, and volee comes back after. A command that `volee propose` types stays

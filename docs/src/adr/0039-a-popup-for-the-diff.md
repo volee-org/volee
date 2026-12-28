@@ -52,5 +52,14 @@ window.
   everywhere.
 - What a tool shows goes through volee's emulator: images and mouse clicks do
   not, the wheel does.
-- A tool asked for its colors is told that the terminal is dark, as in every
-  terminal of volee's own.
+- A program that asks for the colors of its terminal is told the text and the
+  ground it is really drawn with, in every terminal of volee's own: those the
+  terminal gave volee at the start, or colors close to them when it gave none.
+- volee's own diff has the colors of the theme, with delta (added and removed
+  lines, the words that changed, file names, frames, `--dark` or `--light`) and
+  with git alone. When the theme paints its ground, it paints it there too.
+- **Colors the person chose stay theirs.** volee asks git for the names of the
+  `delta.*` and `color.diff.*` settings of the repository, and looks at
+  `DELTA_FEATURES`: when one of them chooses a color, volee adds none, because
+  half of each may not be readable. A setting that is not about colors
+  (`delta.side-by-side`) changes nothing to this. volee writes no setting.

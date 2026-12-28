@@ -10,6 +10,7 @@ pub(crate) mod draw;
 mod journal;
 pub(crate) mod lists;
 pub(crate) mod over;
+pub(crate) mod shades;
 pub(crate) mod trees;
 
 #[cfg(test)]

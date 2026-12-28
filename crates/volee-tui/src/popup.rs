@@ -86,6 +86,8 @@ pub struct Tool {
     pub(crate) name: String,
     /// How the person quits it.
     pub(crate) quit: String,
+    /// Whether every color of it is the theme's: its ground is then the theme's too.
+    pub(crate) themed: bool,
 }
 
 #[cfg(test)]
@@ -99,6 +101,7 @@ impl Tool {
             title: "diff".to_owned(),
             name: "delta".to_owned(),
             quit: "q quits".to_owned(),
+            themed: false,
         }
     }
 }
@@ -109,6 +112,7 @@ pub(crate) struct Popup {
     title: String,
     name: String,
     quit: String,
+    themed: bool,
     /// The last screen of the tool.
     frame: Option<Box<volee_live::Frame>>,
     placed: Placed,
@@ -132,8 +136,12 @@ impl Popup {
         }
     }
 
-    /// Where the tool's screen is on ours: what a theme must not color.
+    /// Where the tool's screen is on ours: what a theme must not color, unless every
+    /// color there is the theme's.
     pub(crate) fn pane(&self) -> Rect {
+        if self.themed {
+            return Rect::default();
+        }
         let rows = u16::try_from(self.placed.rows.len()).unwrap_or(u16::MAX);
         Rect::new(self.placed.at.0, self.placed.at.1, self.placed.width, rows)
     }
@@ -171,6 +179,7 @@ impl App {
             title: tool.title.clone(),
             name: tool.name.clone(),
             quit: tool.quit.clone(),
+            themed: tool.themed,
             frame: None,
             placed: Placed::default(),
             cursor: None,
@@ -342,6 +351,8 @@ mod tests {
     const ALL: Installed = Installed {
         lazygit: true,
         delta: true,
+        own_colors: false,
+        syntaxes: Vec::new(),
     };
 
     fn screen(app: &mut App, width: u16, height: u16) -> String {
@@ -448,6 +459,32 @@ mod tests {
         app.diff_asked(compared(), ALL);
         assert_eq!(key(&mut app, KeyCode::Esc), None);
         assert!(app.overlay.is_none() && app.popup.is_none());
+    }
+
+    #[test]
+    fn volees_own_diff_is_on_the_ground_of_the_theme_and_another_tool_is_not() {
+        let mut app = app();
+        // A light theme on a dark terminal: volee paints its ground.
+        app.look.theme = "catppuccin-latte".to_owned();
+        assert!(app.look.painted());
+        let light = (0xef, 0xf1, 0xf5);
+        let own = started(app.diff_asked(compared(), Installed::default()));
+        assert_eq!(own.program.colours.ground, light);
+        assert_eq!(app.popup.as_ref().unwrap().pane(), Rect::default());
+        // With colors of the person's, and for a tool of theirs, the terminal's.
+        app.popup = None;
+        let theirs = Installed {
+            own_colors: true,
+            ..Installed::default()
+        };
+        let own = started(app.diff_asked(compared(), theirs));
+        assert_ne!(own.program.colours.ground, light);
+        app.popup = None;
+        app.act.settings.diff = "nvim".to_owned();
+        app.act.settings.diff_set = true;
+        let tool = started(app.diff_asked(compared(), ALL));
+        assert!(!tool.themed);
+        assert_ne!(tool.program.colours.ground, light);
     }
 
     #[test]
