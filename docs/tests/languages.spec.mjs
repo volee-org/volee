@@ -15,7 +15,7 @@ for (const [locale, path, lang] of [["fr-FR", "", "en"], ["fr-FR", "start/securi
   });
 }
 
-for (const [path, name, asked, lang] of [["start/security/", "Search", "decision", "en"], ["fr/start/security/", "Rechercher", "architecture", "fr"], ["fr/start/security/", "Rechercher", "autorisation", "fr"]]) {
+for (const [path, name, asked, lang] of [["start/security/", "Search", "decision", "en"], ["fr/start/security/", "Rechercher", "architecture", "fr"], ["fr/start/security/", "Rechercher", "travail", "fr"]]) {
   test(`a search in "${lang}" gives pages in "${lang}" only: ${asked}`, async ({ page, request }) => {
     await page.goto(path);
     await page.getByRole("button", { name, exact: false }).first().click();
@@ -77,9 +77,40 @@ test.describe("a French page speaks French", () => {
       expect(await englishOn(page, "body")).toEqual([]);
     });
   }
-  test("around a text kept in English", async ({ page }) => {
-    await page.goto("fr/project/roadmap/");
-    // The title is the one of the English page.
-    expect((await englishOn(page, "body")).filter((one) => !one.startsWith("html:"))).toEqual([]);
+  test("the page of an address that leads nowhere", async ({ page }) => {
+    await page.goto("fr/");
+    await page.goto("404.html");
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await expect(page.locator("h1")).toHaveText("Aucune page ici");
+    expect(await englishOn(page, "body")).toEqual([]);
   });
+});
+
+const button = (page, name) => page.getByTestId("language").getByRole("link", { name }).filter({ visible: true }).first();
+const homeLinks = (page) => page.locator("header a").evaluateAll((links) => links.map((one) => new URL(one.href).pathname).filter((path) => /^\/volee\/(fr\/)?$/.test(path)));
+
+test("the language taken is kept, on a page that is only in English too", async ({ page }) => {
+  await page.goto("");
+  await button(page, "Français").click();
+  await expect(page).toHaveURL(/\/volee\/fr\/$/);
+
+  await page.goto("project/roadmap/");
+  await expect(page).toHaveURL(/\/volee\/project\/roadmap\/$/);
+  await expect(page.locator(".in-english")).toBeVisible();
+  await expect(page.locator(".in-english a")).toHaveAttribute("href", /\/volee\/fr\//);
+  expect(new Set(await homeLinks(page))).toEqual(new Set(["/volee/fr/"]));
+
+  await page.goto("");
+  await expect(page).toHaveURL(/\/volee\/$/);
+  await button(page, "Français").click();
+  await button(page, "English").click();
+  await page.goto("project/roadmap/");
+  await expect(page.locator(".in-english")).toBeHidden();
+  expect(new Set(await homeLinks(page))).toEqual(new Set(["/volee/"]));
+});
+
+test("who opens a page in English keeps English", async ({ page }) => {
+  await page.goto("project/roadmap/");
+  await expect(page.locator(".in-english")).toBeHidden();
+  await expect(page.getByTestId("language").getByRole("link", { name: "Français" })).toHaveCount(0);
 });
