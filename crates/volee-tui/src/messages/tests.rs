@@ -1508,6 +1508,34 @@ fn what_an_opinion_shows_is_checked_before_it_opens() {
     }
 }
 
+/// Finished work, or a result, in the place of the request: nobody reads it there.
+#[test]
+fn nothing_answers_a_request_under_another_view() {
+    let mut next = crate::missions::window::Next::default();
+    next.session = "actions-daemon".to_owned();
+    for over in [Mode::Work("absent-birds".to_owned()), Mode::Next(next)] {
+        let mut app = inbox(night());
+        select(&mut app, "actions-daemon");
+        digit(&mut app, '1');
+        app.by_itself(|app| app.act.mode = over.clone());
+        app.arm();
+        later(&mut app, 60_000);
+        assert!(!app.answers_here(), "{over:?}");
+        for code in "1ya".chars().map(KeyCode::Char).chain([KeyCode::Enter]) {
+            key(&mut app, code);
+            assert!(!app.can_undo(), "{over:?}: {code:?}");
+            app.act.mode = over.clone();
+        }
+        // Back on it, it is read again before a key answers it.
+        app.by_itself(|app| app.act.mode = Mode::None);
+        app.arm();
+        assert!(!app.armed_for(&app.page_here().unwrap(), READ_MS));
+        later(&mut app, READ_MS);
+        assert_eq!(key(&mut app, KeyCode::Enter), None);
+        assert!(app.can_undo(), "what was chosen is still there: {over:?}");
+    }
+}
+
 #[test]
 fn quitting_the_demo_sends_nothing_to_the_daemon() {
     let mut app = crate::demo::app("volee", NOW);

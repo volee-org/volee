@@ -29,9 +29,11 @@ const SHOWN: [&str; 9] = [
 ];
 
 impl App {
-    /// Whether requests are answered on this screen now.
+    /// Whether requests are answered on this screen now: never under a view that
+    /// takes their place (finished work, a result), where nobody reads them.
     pub(crate) fn answers_here(&self) -> bool {
-        self.asks.is_some() || self.on_the_inbox()
+        let free = matches!(self.act.mode, Mode::None | Mode::Words(_));
+        free && (self.asks.is_some() || self.on_the_inbox())
     }
 
     /// The line in front of the person: over a conversation, or on « For you ».

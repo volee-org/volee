@@ -507,7 +507,7 @@ impl App {
         if self.overlay.is_some() {
             return false;
         }
-        if self.answers_here() && matches!(self.act.mode, Mode::None | Mode::Words(_)) {
+        if self.answers_here() {
             self.turn_text(down);
             return true;
         }
