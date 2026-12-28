@@ -51,7 +51,7 @@ const LEAST_LEFT_MS: i64 = UNDO_MS + 2_000;
 const SAID_MS: i64 = 5_000;
 
 /// The lines `ctrl-d` and `ctrl-u` go through a long request by.
-const SCROLLED: u16 = 4;
+const SCROLLED: usize = 4;
 /// How long the state of an agent may still say that it asks, after its request
 /// was answered.
 const SETTLES_MS: i64 = 2_000;

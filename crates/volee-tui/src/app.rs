@@ -1928,10 +1928,11 @@ impl App {
             };
         }
         // A window that only reports a result gives way to the next key, and
-        // that key does what it always does: `esc` is the only one it keeps.
+        // that key does what it always does, but `esc` and `q`, which close it.
         if matches!(self.overlay, Some(Overlay::Told(_))) {
             self.overlay = None;
-            if key.code == KeyCode::Esc {
+            if matches!(key.code, KeyCode::Esc | KeyCode::Char('q')) {
+                self.closed_by_a_key();
                 return None;
             }
         }
@@ -2128,7 +2129,9 @@ impl App {
                     return effect;
                 }
                 if let Some(press) = press {
-                    return self.do_press(press);
+                    let effect = self.do_press(press);
+                    // As a key: nothing of the demo reaches the daemon.
+                    return self.played(effect);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {

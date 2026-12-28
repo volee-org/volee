@@ -132,6 +132,77 @@ fn a_q_pressed_twice_closes_a_window_and_does_not_leave_volee() {
     }
 }
 
+/// The work of `api-orders`, read from the tree or from a window.
+fn reading(from: Option<Drawer>) -> App {
+    let mut app = three_wait();
+    if let Some(drawer) = from {
+        app.open_drawer(drawer);
+    }
+    app.act.mode = Mode::Work("api-orders".to_owned());
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    app
+}
+
+#[test]
+fn a_work_closes_as_the_windows_do_and_never_leaves_volee() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Worktrees)] {
+        for close in [KeyCode::Esc, KeyCode::Char('q')] {
+            let mut app = reading(from);
+            assert_eq!(key(&mut app, close), None, "{from:?} {close:?}");
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {close:?}");
+            // What it hid is back.
+            assert_eq!(app.drawer(), from, "{close:?}");
+            app.now += 300;
+            assert_eq!(letter(&mut app, 'q'), None, "{from:?}: the same q");
+        }
+    }
+}
+
+#[test]
+fn the_keys_of_everywhere_work_over_a_work() {
+    for from in [None, Some(Drawer::Messages), Some(Drawer::Worktrees)] {
+        for drawer in Drawer::ALL {
+            let mut app = reading(from);
+            letter(&mut app, drawer.key());
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {drawer:?}");
+            assert_eq!(app.drawer(), Some(drawer), "{from:?}");
+        }
+        for next in ['n', 'N'] {
+            let mut app = reading(from);
+            letter(&mut app, next);
+            assert_eq!(app.act.mode, Mode::None, "{from:?} {next}");
+            assert!(app.drawn(Drawer::Messages), "{from:?} {next}");
+        }
+        for answer in ['y', 'a', 't'] {
+            let mut app = reading(from);
+            assert_eq!(letter(&mut app, answer), None, "{from:?} {answer}");
+            assert!(matches!(app.act.mode, Mode::Work(_)), "{from:?} {answer}");
+        }
+    }
+    let mut app = reading(None);
+    letter(&mut app, 'v');
+    assert_eq!((&app.act.mode, app.shape), (&Mode::None, Shape::List));
+    let mut app = reading(None);
+    letter(&mut app, '/');
+    assert!(app.filtering && app.act.mode == Mode::None);
+}
+
+#[test]
+fn a_q_on_what_volee_tells_closes_it_and_stays() {
+    let mut app = three_wait();
+    app.overlay = Some(Overlay::Told(crate::app::Report {
+        title: "merged".to_owned(),
+        lines: vec!["api-orders is in main.".to_owned()],
+    }));
+    screen(&mut app, 200, 56);
+    app.now += 5_000;
+    assert_eq!(letter(&mut app, 'q'), None);
+    assert_eq!(app.overlay, None);
+    app.now += 300;
+    assert_eq!(letter(&mut app, 'q'), None, "the same q");
+}
+
 /// How a test comes to a screen.
 type Start = (&'static str, fn(&mut App));
 

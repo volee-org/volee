@@ -169,10 +169,6 @@ impl App {
     /// Whether the keys of the actions can be used now, and on which mission.
     fn on_actions(&self) -> Result<&MissionCard, String> {
         if let Some(card) = self.sheet_keys() {
-            // `y` and `n` answer what waits, here as elsewhere.
-            if self.request().is_some() {
-                return Err("It waits for your answer first: o opens it.".to_owned());
-            }
             return Ok(card);
         }
         Err("The actions are in the zoom on a mission: + opens it.".to_owned())
@@ -186,6 +182,12 @@ impl App {
                 .ok_or("This mission is closed.")?,
             _ => self.on_actions()?,
         };
+        // What nothing undoes comes after what its agent asks: a `y` meant for
+        // that request closes no mission.
+        let last = matches!(what, Do::Release | Do::CloseReleased);
+        if last && self.request().is_some() {
+            return Err("It waits for your answer first: M opens it.".to_owned());
+        }
         let version = card.version.as_ref();
         let closed = version.filter(|v| v.frozen).map(|v| {
             format!(

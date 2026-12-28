@@ -216,7 +216,8 @@ impl App {
     /// the drawers, and who waits next. `None` where another window has the keys.
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn everywhere(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        let free = matches!(self.act.mode, Mode::None)
+        let work = matches!(self.act.mode, Mode::Work(_));
+        let free = (work || matches!(self.act.mode, Mode::None))
             && self
                 .act
                 .form
@@ -228,8 +229,17 @@ impl App {
         let KeyCode::Char(c) = key.code else {
             return None;
         };
-        if let Some(drawer) = Drawer::ALL.into_iter().find(|drawer| drawer.key() == c) {
-            return Some(self.toggle_drawer(drawer));
+        let drawer = Drawer::ALL.into_iter().find(|drawer| drawer.key() == c);
+        // A work has the place of the tree and of the drawers: they come back.
+        if work && (drawer.is_some() || matches!(c, 'n' | 'N')) {
+            self.close();
+        }
+        if let Some(drawer) = drawer {
+            return Some(if work {
+                self.open_drawer(drawer)
+            } else {
+                self.toggle_drawer(drawer)
+            });
         }
         match c {
             'n' => Some(self.next_waiting(true)),

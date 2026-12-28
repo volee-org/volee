@@ -358,6 +358,29 @@ fn a_version_says_what_it_waits_for_then_offers_its_release() {
 }
 
 #[test]
+fn what_nothing_undoes_waits_for_the_answer_to_its_agent() {
+    // A `y` meant for that request closes no mission.
+    for (tagged, c) in [(false, '1'), (true, 'y')] {
+        let mut app = zoomed("jumps");
+        version(&mut app, tagged);
+        let mut asks = crate::fixture::snapshot().decisions.remove(0);
+        asks.session_id = "jumps".to_owned();
+        app.snapshot.decisions = vec![asks];
+        screen(&mut app, 200, 56);
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
+        assert_eq!(app.act.mode, Mode::None, "{c}");
+        let why = format!("{:?} {:?}", app.note, app.overlay);
+        assert!(why.contains("your answer first"), "{c} {why}");
+        // Another action may be written there all the same.
+        app.overlay = None;
+        app.now += 5_000;
+        assert_eq!(key(&mut app, KeyCode::Char('a')), None);
+        assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    }
+}
+
+#[test]
 fn the_yes_to_a_release_does_not_answer_a_list_that_changed() {
     let mut app = zoomed("jumps");
     version(&mut app, false);
