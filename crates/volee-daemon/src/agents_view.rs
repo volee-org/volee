@@ -211,6 +211,9 @@ struct Published {
     since: u64,
     /// The living agents with no card, because their project is ignored.
     unseen: Vec<AgentCard>,
+    /// Why the reading after this one gave nothing: the marks of those that moved
+    /// stay, and that is why.
+    broken: Option<String>,
 }
 
 impl std::fmt::Debug for Agents {
@@ -231,6 +234,8 @@ struct Inner {
     /// The listing `view` is of, and the first one whose reading said the same.
     count: u64,
     since: u64,
+    /// Why the last reading gave nothing, when the sessions were listed.
+    broken: Option<String>,
 }
 
 impl Agents {
@@ -339,6 +344,7 @@ impl Agents {
             count: inner.count,
             since: inner.since,
             unseen: inner.unseen.clone(),
+            broken: inner.broken.clone(),
         });
     }
 
@@ -350,13 +356,7 @@ impl Agents {
     /// listed since. `None` before the first listing.
     pub(crate) async fn now(self: &Arc<Self>) -> Option<Now> {
         let agents = Arc::clone(self);
-        let now = tokio::task::spawn_blocking(move || {
-            let last = agents.published()?;
-            // After it: a reading is never of a newer listing than this one.
-            let newest = agents.newest().clone();
-            Some(newest::now(&last, &newest, &agents.without_git()))
-        });
-        match now.await {
+        match tokio::task::spawn_blocking(move || agents.known()).await {
             Ok(now) => now,
             Err(error) => {
                 tracing::warn!(%error, "cannot put the agents together");
@@ -365,25 +365,35 @@ impl Agents {
         }
     }
 
+    /// The same, for whoever may block.
+    pub(crate) fn known(&self) -> Option<Now> {
+        let last = self.published()?;
+        // After it: a reading is never of a newer listing than this one.
+        let newest = self.newest().clone();
+        Some(newest::now(&last, &newest, &self.without_git()))
+    }
+
     /// Which reading the last one repeats: two that say the same have the same.
     pub(crate) fn reading(&self) -> u64 {
         self.published().map_or(0, |last| last.since)
     }
 
-    /// Whether somebody works, or waits for an answer: one of `sessions`, or any
-    /// session in the same worktree as one of `folders`, since one goes on under
-    /// another id after `/clear`. Asked of the newest listing, whatever git was
-    /// read for; a listing that failed does not say that nobody does.
+    /// Whether the work git was read for may not be all there is: one of `sessions`, or
+    /// any session in the same worktree as one of `folders` (one goes on under another
+    /// id after `/clear`), works, waits for an answer, or moved since git was read. In
+    /// doubt, yes: the next reading says what there is. Blocks.
     pub(crate) fn may_work(&self, sessions: &[String], folders: &[PathBuf]) -> bool {
-        let newest = self.newest().clone();
-        let Some(listing) = newest.listing.filter(|_| newest.error.is_none()) else {
+        let Some(now) = self.known().filter(|now| now.view.error.is_none()) else {
             return true;
         };
         let trees: HashSet<_> = folders.iter().filter_map(|at| git_root(at)).collect();
-        let mut works = (listing.sessions.iter()).filter(|one| one.alive && busy(&one.state));
-        works.any(|one| {
-            sessions.contains(&one.key.id)
-                || git_root(&one.cwd).is_some_and(|at| trees.contains(&at))
+        let unseen = self.unseen();
+        let mut moves = now.view.agents.iter().chain(&unseen).filter(|card| {
+            now.unread.contains(&card.session_id) || card.alive && busy(&card.state)
+        });
+        moves.any(|card| {
+            sessions.contains(&card.session_id)
+                || git_root(&card.cwd).is_some_and(|at| trees.contains(&at))
         })
     }
 
@@ -461,11 +471,13 @@ impl Agents {
                 return Err(DaemonError::Unavailable(format!("{why}, try again")));
             }
             let mut inner = self.lock().await;
-            if inner.count < wanted {
+            // An error it keeps may be of a listing that works again.
+            if inner.count < wanted || inner.view.error.is_some() {
                 inner = self.read(inner).await;
             }
             match &inner.view.error {
                 Some(why) => Err(DaemonError::Unavailable(format!("{why}, try again"))),
+                None if inner.count < wanted => Err(self.no_answer()),
                 None => Ok(inner.view.clone()),
             }
         };
@@ -575,15 +587,18 @@ impl Agents {
             self.show_listing(&listing, asked_at, count).await;
         }
         let sources = Arc::clone(&self.sources);
-        let memory = std::mem::take(&mut inner.memory);
+        // Lent, not given: a reading that breaks does not lose it.
+        let memory = Arc::new(Mutex::new(std::mem::take(&mut inner.memory)));
+        let lent = Arc::clone(&memory);
         let built = tokio::task::spawn_blocking(move || {
-            let mut memory = memory;
+            let mut memory = lent.lock().unwrap_or_else(PoisonError::into_inner);
+            let memory = &mut *memory;
             if let Some(store) = sources.store.as_deref() {
                 memory.bases = Bases::read(&store.lock().unwrap_or_else(PoisonError::into_inner));
             }
-            let mut cards = cards(&listing, &sources, &mut memory);
-            cards.extend(ended_cards(&listing, &sources, &mut memory));
-            let folders = missions(&mut cards, &sources, &mut memory);
+            let mut cards = cards(&listing, &sources, memory);
+            cards.extend(ended_cards(&listing, &sources, memory));
+            let folders = missions(&mut cards, &sources, memory);
             // A directory no session is in any more costs nothing to forget.
             memory.facts.retain(|cwd, _| {
                 folders.contains(cwd) || cards.iter().any(|card| &card.cwd == cwd)
@@ -592,14 +607,14 @@ impl Agents {
                 .into_iter()
                 .partition(|card| sources.ignored.covers(&card.cwd));
             unseen.retain(|card| card.alive);
-            (cards, unseen, memory)
+            (cards, unseen)
         })
         .await;
+        inner.memory = std::mem::take(&mut memory.lock().unwrap_or_else(PoisonError::into_inner));
         match built {
-            Ok((mut cards, unseen, memory)) => {
+            Ok((mut cards, unseen)) => {
                 sort(&mut cards);
                 inner.unseen = unseen;
-                inner.memory = memory;
                 let changed = moved || inner.view.agents != cards || inner.view.error.is_some();
                 inner.view = AgentsView {
                     updated_at: Some(asked_at),
@@ -608,6 +623,7 @@ impl Agents {
                 };
                 inner.read_at = Some(Instant::now());
                 inner.count = count;
+                inner.broken = None;
                 if changed || inner.read_count == 0 {
                     inner.since = count;
                 }
@@ -617,7 +633,14 @@ impl Agents {
                 }
                 inner.read_count += 1;
             }
-            Err(error) => self.fail(inner, format!("reading the agents failed: {error}")),
+            Err(error) => {
+                let why = format!("reading the agents failed: {error}");
+                if inner.broken.is_none() {
+                    tracing::error!(%why, "the agents keep what was read before");
+                }
+                inner.broken = Some(why.clone());
+                self.fail(inner, why);
+            }
         }
     }
 

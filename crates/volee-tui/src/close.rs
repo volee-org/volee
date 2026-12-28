@@ -501,29 +501,30 @@ fn known(agent: &UiAgent, row: &WorktreeRow, mission: &str) -> bool {
     !agent.place_guessed || row.mission.as_deref() == Some(mission)
 }
 
-/// A repository of the mission git did not answer for. An agent that no row places
-/// may be of any of them.
-fn silent_for<'a>(
-    snapshot: &Snapshot,
-    mission: &str,
-    listed: &'a WorktreeList,
-) -> Option<&'a Path> {
+/// A repository of the mission git did not answer for. It lists the main checkout of
+/// each one it answers for: without a row, nothing is known of a repository, whether
+/// or not the daemon says why.
+fn silent_for(snapshot: &Snapshot, mission: &str, listed: &WorktreeList) -> Option<PathBuf> {
+    let same = |a: &Path, b: &Path| {
+        a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    };
     let cards = snapshot.missions.iter().filter(|card| card.name == mission);
-    let trees: Vec<&Path> = cards
+    let trees = cards
         .flat_map(|card| &card.trees)
-        .map(|tree| tree.repo.as_path())
-        .collect();
-    let agents: Vec<_> = parts(snapshot, mission)
+        .filter(|tree| tree.folder.is_dir())
+        .map(|tree| tree.repo.clone());
+    let agents = parts(snapshot, mission)
         .into_iter()
         .filter(|agent| agent.place != Place::Lead)
-        .map(|agent| (agent.folder(), place_of(agent, &listed.rows)))
-        .collect();
-    let mut silent = listed.silent.iter().map(PathBuf::as_path);
-    silent.find(|repo| {
-        let is_there = |(folder, row): &(&Path, Option<&WorktreeRow>)| {
-            folder.starts_with(repo) || row.is_none_or(|row| row.repo == *repo)
-        };
-        trees.contains(repo) || agents.iter().any(is_there)
+        .filter_map(|agent| match place_of(agent, &listed.rows) {
+            Some(row) => Some(row.repo.clone()),
+            None if agent.folder().is_dir() => volee_git::main_checkout(agent.folder()),
+            None => None,
+        });
+    let mut its = trees.chain(agents);
+    its.find(|repo| {
+        listed.silent.iter().any(|silent| same(silent, repo))
+            || !listed.rows.iter().any(|row| same(&row.repo, repo))
     })
 }
 
@@ -1099,7 +1100,7 @@ pub(crate) fn plan_of_one(
 pub(crate) fn end_one(plan: &Plan, report: &mut Report, reach: &Reach) -> Result<(), String> {
     let quiet = |_: &str| {};
     for stop in &plan.stop {
-        stop_one(stop, reach, &quiet)?;
+        stop_one(stop, false, reach, &quiet)?;
     }
     match stop_programs(plan, &plan.programs, reach, true, &quiet) {
         Ok((ended, left)) => {
@@ -1155,8 +1156,8 @@ pub fn plan_for(
     // Nobody is stopped for a close that cannot say what would be lost.
     if let Some(repo) = silent_for(snapshot, mission, &listed) {
         return Err(vec![format!(
-            "Not closed, nothing changed: git did not answer in time in {}, so nothing says \
-             what would be lost. Try again.",
+            "Not closed, nothing changed: git did not answer for {}, so nothing says what \
+             would be lost. Try again.",
             repo.display()
         )]);
     }
@@ -1309,7 +1310,10 @@ pub fn run(
         let ending: Vec<_> = plan
             .stop
             .iter()
-            .map(|stop| scope.spawn(move || stop_one(stop, reach, say)))
+            .map(|stop| {
+                let frozen = plan.frozen.contains(&stop.name);
+                scope.spawn(move || stop_one(stop, frozen, reach, say))
+            })
             .collect();
         ending
             .into_iter()
@@ -1628,15 +1632,22 @@ fn stop_programs(
     Ok((ended, running))
 }
 
-/// Ends one agent, looked up again right before.
-fn stop_one(stop: &Stop, reach: &Reach, say: &(dyn Fn(&str) + Sync)) -> Result<String, String> {
-    let still = end::listing(&reach.claude)
-        .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
-    let ended = if still {
-        end::end(&stop.target, &reach.claude, &stop.cwd)
-    } else {
+/// Ends one agent, looked up again right before. One that is `frozen` says it works,
+/// and the person agreed to that.
+fn stop_one(
+    stop: &Stop,
+    frozen: bool,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+) -> Result<String, String> {
+    let listed = end::listing(&reach.claude).unwrap_or_default();
+    let ended = if !end::still(&stop.session, &listed, &stop.target) {
         // It ended or changed: nothing is signalled.
         Err("it changed since volee looked: nothing was done".to_owned())
+    } else if !frozen && end::is_in_a_turn(&stop.session, &listed) {
+        Err("it went back to work since volee looked: nothing was done".to_owned())
+    } else {
+        end::end(&stop.target, &reach.claude, &stop.cwd)
     };
     match &ended {
         Ok(_) => say(&format!("Stopped {}.", stop.name)),

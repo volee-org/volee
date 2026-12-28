@@ -586,3 +586,16 @@ async fn the_worktrees_say_where_git_did_not_answer() {
     assert_eq!(silent.silent, [world.repo.clone()]);
     world.let_git_go();
 }
+
+/// git never answered since the daemon started: no card names a repository, and the
+/// list says all the same that it does not know this one.
+#[tokio::test]
+async fn a_repository_git_never_answered_for_is_not_left_out_of_the_list() {
+    let world = start_with(LONG, Duration::from_secs(2), true);
+    let client = common::client(&world.socket).await;
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    assert!(one(&first).branch.is_none());
+    let list = client.call::<WorktreesList>(ListWorktrees::default());
+    assert_eq!(list.await.unwrap().silent, [world.repo.clone()]);
+    world.let_git_go();
+}

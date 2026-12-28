@@ -94,7 +94,7 @@ fn by_id(sessions: &[ListedSession]) -> HashMap<&str, &ListedSession> {
 ///   `/clear`: it is over.
 pub(super) fn now(last: &Published, newest: &Newest, without_git: &Sources) -> Now {
     let mut view = last.view.clone();
-    view.error.clone_from(&newest.error);
+    view.error = newest.error.clone().or_else(|| last.broken.clone());
     let mut now = Now {
         living: HashSet::new(),
         unread: HashSet::new(),
@@ -248,6 +248,7 @@ mod tests {
             count: 1,
             since: 1,
             unseen: Vec::new(),
+            broken: None,
         }
     }
 
@@ -387,6 +388,17 @@ mod tests {
         let now = on_screen(&read, &newest);
         assert_eq!(now.view.error.as_deref(), Some("no answer"));
         assert_eq!(now.view.agents, read.view.agents);
+        // Nor does a reading that broke, which is said too.
+        let broken = Published {
+            broken: Some("it broke".to_owned()),
+            ..read.clone()
+        };
+        let quiet = Newest {
+            error: None,
+            ..newest.clone()
+        };
+        let now = on_screen(&broken, &quiet);
+        assert_eq!(now.view.error.as_deref(), Some("it broke"));
         // It works again, and that is news though nobody moved.
         assert!(take(&mut newest, &sessions));
         assert!(!newest.is_ahead_of(1));
@@ -402,6 +414,9 @@ mod tests {
             std::fs::create_dir_all(tree.join(".git")).unwrap();
         }
         let agents = super::super::Agents::none();
+        let lead = session("lead", AgentState::Idle);
+        take(&mut agents.newest(), std::slice::from_ref(&lead));
+        *agents.published.lock().unwrap() = Some(whole(std::slice::from_ref(&lead)));
         let may = |works: &str, cwd: &std::path::Path| {
             let at_work = ListedSession {
                 cwd: cwd.to_owned(),
@@ -416,6 +431,24 @@ mod tests {
         assert!(may("worker", &other), "one of the crew");
         assert!(may("came-by-clear", &hers), "another life of one");
         assert!(!may("stranger", &other));
+        // It worked and rests again, all since git was read.
+        take(
+            &mut agents.newest(),
+            &[
+                session("lead", AgentState::Idle),
+                session("worker", AgentState::Idle),
+            ],
+        );
+        let mut read = whole(&[
+            session("lead", AgentState::Idle),
+            session("worker", AgentState::Idle),
+        ]);
+        let its = ["lead".to_owned(), "worker".to_owned()];
+        *agents.published.lock().unwrap() = Some(read.clone());
+        assert!(agents.may_work(&its, &[]), "moved since");
+        read.count = agents.newest().count;
+        *agents.published.lock().unwrap() = Some(read);
+        assert!(!agents.may_work(&its, &[]), "read since");
         agents.newest().fail("no answer");
         assert!(agents.may_work(&[], &[]), "nobody knows");
     }

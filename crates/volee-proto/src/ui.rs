@@ -113,6 +113,9 @@ pub struct Snapshot {
     pub updated_at: Option<i64>,
     /// Why the last listing failed, when it did.
     pub error: Option<String>,
+    /// Whether git was not read yet since the daemon started. Never sent.
+    #[serde(skip)]
+    pub unread: bool,
     /// The sessions.
     pub agents: Vec<UiAgent>,
     /// Held permission requests and questions, oldest first.

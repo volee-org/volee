@@ -78,6 +78,7 @@ mod held;
 mod hidden;
 mod mission;
 mod parse;
+mod place;
 mod refs;
 mod remote;
 mod replay;
@@ -93,6 +94,7 @@ pub use forge::{
 pub use held::{Held, held};
 pub use hidden::hidden;
 pub use mission::{AdvanceRefusal, Advanced};
+pub use place::main_checkout;
 pub use remote::RepoSlug;
 pub use replay::{Replay, all_taken_back};
 pub use taken::{Among, Carried, Content, lines_in};

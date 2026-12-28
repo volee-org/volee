@@ -1959,8 +1959,8 @@ fn delisted(
     last: impl Fn(&str) -> Option<(String, i64)>,
     now: i64,
 ) -> Vec<UiAgent> {
-    // A listing that failed proves nothing.
-    if snapshot.updated_at.is_none() || snapshot.error.is_some() {
+    // A listing that failed proves nothing, and what one did is read with git.
+    if snapshot.updated_at.is_none() || snapshot.error.is_some() || snapshot.unread {
         return Vec::new();
     }
     let shown = |id: &str| snapshot.agents.iter().any(|a| a.session_id == id);
@@ -2482,11 +2482,12 @@ fn subject_of(
         let up = lead_of(snapshot, parent).is_some();
         once_stopped(seen, left.as_ref(), said.moved, up)
     };
-    let view = agents.peek();
-    if let Some(card) = view
-        .as_ref()
-        .and_then(|v| v.agents.iter().find(|c| c.session_id == parent))
-    {
+    let now = agents.known();
+    if let Some((card, unread)) = now.as_ref().and_then(|now| {
+        let mut cards = now.view.agents.iter();
+        let card = cards.find(|card| card.session_id == parent)?;
+        Some((card, now.unread.contains(parent)))
+    }) {
         let state = if busy(Some(&card.state)) {
             Parent::Busy
         } else if card.state == AgentState::Lost {
@@ -2494,10 +2495,11 @@ fn subject_of(
         } else if card.alive && card.pid.is_some() {
             Parent::Rests
         } else if !card.alive
-            && snapshot
-                .agents
-                .iter()
-                .any(|a| a.session_id == parent && a.alive)
+            && (unread
+                || snapshot
+                    .agents
+                    .iter()
+                    .any(|a| a.session_id == parent && a.alive))
         {
             // It ended a moment ago, and what that means is not read yet.
             Parent::Busy

@@ -20,7 +20,7 @@ use volee_proto::records::LaunchRecord;
 use volee_rules::Risk;
 use volee_store::{JournalEntry, NewJournalEntry, Store};
 
-use crate::agents_view::Agents;
+use crate::agents_view::{Agents, Now};
 use crate::assess::Assessments;
 use crate::follow::proof;
 use crate::review::Target;
@@ -1162,7 +1162,8 @@ pub(crate) async fn watch_auto_merge(
     // The rules changing (auto_merge turned on) is a reason to look again.
     let mut rules = actions.assessments.rules().subscribe();
     loop {
-        if let Some(view) = agents.peek()
+        // Work that moved since git was read is not finished in it.
+        if let Some(Now { view, .. }) = agents.now().await
             && view.agents.iter().any(|agent| agent.finished_work)
         {
             let actions = Arc::clone(&actions);

@@ -1668,31 +1668,92 @@ fn a_release_never_takes_a_folder_filled_by_hand() {
 /// cannot say what would be lost, and nothing is said to be safe.
 #[test]
 fn a_close_stops_at_its_plan_when_git_does_not_answer_for_the_mission() {
-    let plan_with = |silent: &'static str, worker_in: &str| {
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, other) = (dir.path().join("shop"), dir.path().join("docs"));
+    for at in [&repo, &other] {
+        fs::create_dir_all(at.join(".git")).unwrap();
+        fs::create_dir_all(at.join(".wt/api")).unwrap();
+    }
+    let of = |repo: &Path| -> Vec<WorktreeRow> {
+        [(repo.to_owned(), "main"), (repo.join(".wt/api"), "api")]
+            .map(|(path, branch)| WorktreeRow {
+                repo: repo.to_owned(),
+                main: branch == "main",
+                ..row(&path.to_string_lossy(), branch)
+            })
+            .to_vec()
+    };
+    let plan_with = |rows: Vec<WorktreeRow>, silent: Vec<PathBuf>| {
         let dir = tempfile::tempdir().unwrap();
+        let list = WorktreeList {
+            rows,
+            silent,
+            ..WorktreeList::default()
+        };
         fake_daemon(&dir.path().join("d.sock"), move |method, _| {
             Some(if method == "worktrees.list" {
-                let list = WorktreeList {
-                    rows: vec![main_row(), row("/r/.wt/api", "api")],
-                    silent: vec![PathBuf::from(silent)],
-                    ..WorktreeList::default()
-                };
-                Ok(serde_json::to_value(list).unwrap())
+                Ok(serde_json::to_value(&list).unwrap())
             } else {
                 at_rest(method)
             })
         });
-        let mut worker = agent("w1", "api", Place::Worker, worker_in);
+        let place = repo.join(".wt/api");
+        let mut worker = agent("w1", "api", Place::Worker, &place.to_string_lossy());
         worker.alive = false;
-        let snap = snapshot(vec![worker]);
-        plan_for(&snap, "m", None, &[], &reach_of(dir.path()))
+        plan_for(
+            &snapshot(vec![worker]),
+            "m",
+            None,
+            &[],
+            &reach_of(dir.path()),
+        )
     };
-    for (silent, worker_in) in [("/r", "/r/.wt/api"), ("/s", "/elsewhere")] {
-        let lines = plan_with(silent, worker_in).unwrap_err();
-        let said = lines.join("\n");
+    // It went silent on the way; it never answered; an older daemon does not say so.
+    for (rows, silent) in [
+        (of(&repo), vec![repo.clone()]),
+        (Vec::new(), vec![repo.clone()]),
+        (of(&other), Vec::new()),
+    ] {
+        let said = plan_with(rows, silent).unwrap_err().join("\n");
         assert!(said.starts_with("Not closed, nothing changed: "), "{said}");
-        assert!(said.contains("git did not answer in time"), "{said}");
+        assert!(said.contains("git did not answer"), "{said}");
     }
     // Another repository holds nothing back.
-    assert!(plan_with("/s", "/r/.wt/api").is_ok());
+    let plan = plan_with(of(&repo), vec![other.clone()]).unwrap();
+    assert_eq!(plan.tidy.len() + plan.kept.len(), 1, "{plan:?}");
+}
+
+/// It rested when the person was asked, and began a turn since.
+#[test]
+fn an_agent_that_went_back_to_work_is_not_stopped_by_the_close() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (claude, stops) = (dir.path().join("claude"), dir.path().join("stops"));
+    let script = format!(
+        "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{{\"sessionId\":\"w1\",\"kind\":\
+         \"background\",\"id\":\"id1\",\"state\":\"working\",\"status\":\"busy\"}}]'; exit 0; }}\n\
+         echo $1 $2 >> '{}'\n",
+        stops.display()
+    );
+    fs::write(&claude, script).unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        claude: claude.to_string_lossy().into_owned(),
+        ..reach_of(dir.path())
+    };
+    let stop = Stop {
+        name: "api".to_owned(),
+        session: "w1".to_owned(),
+        cwd: dir.path().to_owned(),
+        target: Target::Background {
+            id: "id1".to_owned(),
+            pid: None,
+        },
+    };
+    let why = stop_one(&stop, false, &reach, &|_| {}).unwrap_err();
+    assert!(why.contains("went back to work"), "{why}");
+    assert!(!stops.exists());
+    // One the person knows to be frozen says so too, and they agreed.
+    stop_one(&stop, true, &reach, &|_| {}).unwrap();
+    assert_eq!(fs::read_to_string(&stops).unwrap(), "stop id1\n");
 }

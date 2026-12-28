@@ -7,7 +7,7 @@ use volee_proto::ui::{Place, Snapshot, UiAgent};
 /// Whether both say the same. The time of the reading moves at every poll and is
 /// not a change.
 pub(super) fn same(a: &Snapshot, b: &Snapshot) -> bool {
-    a.agents == b.agents && same_beside_agents(a, b)
+    a.unread == b.unread && a.agents == b.agents && same_beside_agents(a, b)
 }
 
 /// Whether both look the same: that git was read since is for the daemon alone.

@@ -1119,9 +1119,12 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
     let unseen = services.agents.unseen();
     let mut repos = BTreeMap::new();
     let mut live = Vec::new();
+    let mut unread = Vec::new();
     for agent in &view.agents {
         if let Some(repo) = &agent.repo {
             repos.entry(repo.root.clone()).or_insert(None);
+        } else {
+            unread.push(agent.cwd.clone());
         }
     }
     for agent in view.agents.iter().chain(&unseen) {
@@ -1163,6 +1166,9 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         )
     })
     .await?;
+    // A card has no repository while git is silent, nor has an agent that is gone.
+    unread.extend(missions.iter().map(|worker| worker.cwd.clone()));
+    let repos = blocking(move || with_unread(repos, &unread)).await?;
     Ok(Facts {
         repos,
         live,
@@ -1171,6 +1177,19 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         missions,
         bases,
     })
+}
+
+/// `repos`, and those of `folders` git did not name.
+fn with_unread(
+    mut repos: BTreeMap<PathBuf, Option<String>>,
+    folders: &[PathBuf],
+) -> BTreeMap<PathBuf, Option<String>> {
+    for root in folders.iter().filter_map(|at| volee_git::main_checkout(at)) {
+        if !repos.keys().any(|known| same(known, &root)) {
+            repos.insert(root, None);
+        }
+    }
+    repos
 }
 
 pub(crate) fn same(a: &Path, b: &Path) -> bool {

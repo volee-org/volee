@@ -743,6 +743,11 @@ fn a_worker_of_a_lead_that_left_the_list_is_still_followed() {
         delisted(&records, &tree, last("PreToolUse", 1000), NOW),
         Vec::new()
     );
+    // git was not read since the daemon started: its report would miss what it did.
+    tree.unread = true;
+    let early = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
+    assert_eq!(early, Vec::new());
+    tree.unread = false;
     let found = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].parent.as_deref(), Some("lead"));

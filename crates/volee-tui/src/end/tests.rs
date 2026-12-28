@@ -167,3 +167,35 @@ fn an_end_the_daemon_did_not_hear_of_is_said() {
     assert!(unheard.starts_with("It quit.\n"), "{unheard}");
     assert!(unheard.contains("no answer in time"), "{unheard}");
 }
+
+#[test]
+fn what_its_process_does_says_whether_a_session_is_in_a_turn() {
+    let of = |words: &str| {
+        let listed = format!(r#"[{{"sessionId":"s"{words}}}]"#);
+        is_in_a_turn("s", &listed)
+    };
+    for turn in [
+        r#","status":"busy""#,
+        r#","state":"working","status":"busy""#,
+        r#","state":"working""#,
+        r#","status":"waiting","waitingFor":"permission prompt""#,
+        r#","state":"blocked","waitingFor":"input needed""#,
+    ] {
+        assert!(of(turn), "{turn}");
+    }
+    for rest in [
+        "",
+        r#","status":"idle""#,
+        r#","state":"working","status":"idle""#,
+        r#","state":"blocked""#,
+        r#","status":"waiting""#,
+        r#","state":"done","status":"busy""#,
+    ] {
+        assert!(!of(rest), "{rest}");
+    }
+    assert!(!is_in_a_turn(
+        "another",
+        r#"[{"sessionId":"s","status":"busy"}]"#
+    ));
+    assert!(!is_in_a_turn("s", ""));
+}

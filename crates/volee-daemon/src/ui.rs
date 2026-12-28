@@ -12,7 +12,6 @@ mod records;
 mod registry;
 pub(crate) mod roles;
 mod shown;
-mod shown;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1971,7 +1970,8 @@ impl Sources {
         // Claude Code may list the session before for a while: it is one agent.
         let past = |card: &&AgentCard| {
             let left = |ways: &crate::follow::Ways| ways.left(&card.session_id);
-            !card.alive && ways.as_ref().is_some_and(left)
+            let lives = card.alive && now.living.contains(&card.session_id);
+            !lives && ways.as_ref().is_some_and(left)
         };
         let cards = view.agents.iter().filter(|card| !past(card));
         let mut agents: Vec<UiAgent> = cards.map(|card| self.agent(card)).collect();
@@ -2001,8 +2001,12 @@ impl Sources {
         let launches = self.launches_of(&agents, &linked, &started);
         // Who stays once its session ended: the links of the person count too.
         let known = roles::over(&linked, &launches);
-        let ended = self.ended(&known, &agents);
-        agents.extend(ended);
+        // One that ended while no daemon ran has its numbers with the first reading.
+        let ended = self.ended(&known, &agents).into_iter();
+        agents.extend(ended.map(|agent| UiAgent {
+            unread: !now.whole || now.unread.contains(&agent.session_id),
+            ..agent
+        }));
         let said = |session: &str| linked.roles.iter().any(|r| r.session_id == session);
         let mut decisions = decisions;
         if let Some(all) = preparations {
@@ -2154,6 +2158,7 @@ impl Sources {
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),
+            unread: !now.whole,
             agents,
             decisions,
             missions,

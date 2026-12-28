@@ -17,6 +17,9 @@ use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
 const ANSWER: Duration = Duration::from_secs(10);
+/// How long the daemon has to say whether something may end: it lists the sessions
+/// itself before it says yes, which may take it 15 seconds.
+const JUDGED: Duration = Duration::from_secs(40);
 /// How long a session has to quit.
 const QUIT: Duration = Duration::from_secs(10);
 
@@ -70,7 +73,7 @@ pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
 /// The same, when the daemon may say no: its refusal, in words. One that does
 /// not answer refuses nothing: why it did not is given, to be said.
 pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<Option<String>, String> {
-    match blocking::call::<RecordsEnding>(socket, params, ANSWER) {
+    match blocking::call::<RecordsEnding>(socket, params, JUDGED) {
         Err(BlockingError::Rpc(error)) if error.code == rpc::INVALID_PARAMS => Err(error.message),
         Err(error) => {
             tracing::warn!(%error, "the daemon was not told what ends");
@@ -146,21 +149,36 @@ pub(crate) fn find(
 
 /// Whether `listed` still says of `session` what `target` was found by.
 pub(crate) fn still(session: &str, listed: &str, target: &Target) -> bool {
-    let Ok(listed) = serde_json::from_str::<Value>(listed) else {
-        return false;
-    };
-    let entry = listed
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|entry| entry.get("sessionId").and_then(Value::as_str) == Some(session));
-    let Some(entry) = entry else {
+    let Some(entry) = entry_of(session, listed) else {
         return false;
     };
     match target {
         Target::Pane { pid, .. } => entry.get("pid").and_then(Value::as_u64) == Some((*pid).into()),
         Target::Background { id, .. } => entry.get("id").and_then(Value::as_str) == Some(id),
     }
+}
+
+/// Whether `listed` says that `session` works, or asks something in the middle of its
+/// work. What its process does counts before what it last said of its task.
+pub(crate) fn is_in_a_turn(session: &str, listed: &str) -> bool {
+    let Some(entry) = entry_of(session, listed) else {
+        return false;
+    };
+    let word = |key: &str| entry.get(key).and_then(Value::as_str).map(str::trim);
+    let asks = word("waitingFor").is_some_and(|what| !what.is_empty());
+    match (word("state"), word("status")) {
+        (Some("done" | "failed" | "stopped"), _) | (_, Some("idle")) => false,
+        (Some("blocked"), _) | (_, Some("waiting")) => asks,
+        (state, status) => state == Some("working") || status == Some("busy"),
+    }
+}
+
+fn entry_of(session: &str, listed: &str) -> Option<Value> {
+    let Ok(Value::Array(listed)) = serde_json::from_str(listed) else {
+        return None;
+    };
+    let is_it = |entry: &Value| entry.get("sessionId").and_then(Value::as_str) == Some(session);
+    listed.into_iter().find(is_it)
 }
 
 /// Whether a process is still there; a dead one not yet waited for is not.
