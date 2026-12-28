@@ -34,6 +34,7 @@ use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, answers_for};
 use crate::digest::Digest;
 use crate::error::DaemonError;
+use crate::prepare::cards::is_card_of;
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::ui::LaunchStore;
@@ -96,8 +97,10 @@ fn known(store: &LaunchStore, snapshot: &Snapshot, session: &str) -> Result<Know
     let launches = store.open()?;
     let record = launches
         .iter()
-        // Proven to be of this session, not only shown so.
-        .find(|r| Some(&r.id) == agent.launch.as_ref() && r.is_of(session));
+        // Proven to be of this session, not only shown so, or not started yet.
+        .find(|r| {
+            Some(&r.id) == agent.launch.as_ref() && (r.is_of(session) || is_card_of(r, &agent))
+        });
     let ran = |a: &UiAgent| Some(store.digest(&a.session_id).runs_with.model.clone()?.value);
     Ok(Known {
         record: record.cloned(),
@@ -444,7 +447,7 @@ pub(crate) fn show(
         let record = launches
             .iter()
             // Proven to be of this session, as everywhere here, or not started yet.
-            .filter(|r| r.is_of(&agent.session_id) || r.id == agent.session_id)
+            .filter(|r| r.is_of(&agent.session_id) || is_card_of(r, agent))
             .find(|r| Some(&r.id) == agent.launch.as_ref());
         let given = kept.given.get(&agent.session_id);
         let runs = digest(&agent.session_id);

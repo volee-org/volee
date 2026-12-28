@@ -62,6 +62,21 @@ fn waiting(snapshot: &Snapshot) -> Step {
 }
 
 #[test]
+fn nothing_is_left_for_an_agent_that_has_no_session_yet() {
+    let mut worker = agent(
+        "launch:l1",
+        "api",
+        Place::Worker,
+        Some("s-coord"),
+        AgentState::Launching,
+    );
+    assert_eq!(unstarted(&worker), None);
+    worker.preparation = Some(volee_proto::prepare::Preparation::default());
+    let why = unstarted(&worker).unwrap();
+    assert!(why.starts_with("api has not started yet"), "{why}");
+}
+
+#[test]
 fn an_agent_at_work_at_rest_failed_or_stopped_gets_it_now() {
     for state in [
         AgentState::Working,

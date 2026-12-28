@@ -148,6 +148,12 @@ fn what_cannot_be_changed_says_why() {
     worker(&mut snapshot).background = false;
     let terminal = why(&snapshot, Some(&record), Field::Effort).unwrap();
     assert!(terminal.contains("terminal"), "{terminal}");
+    // It has no session yet: what is said of it now would be lost with its card.
+    worker(&mut snapshot).preparation = Some(volee_proto::prepare::Preparation::default());
+    for field in [Field::Model, Field::LeadAnswers] {
+        let unstarted = why(&snapshot, Some(&record), field).unwrap();
+        assert!(unstarted.contains("has not started yet"), "{unstarted}");
+    }
     let lead = fixed(&snapshot, &snapshot.agents[0], None, Field::LeadAnswers);
     assert!(lead.unwrap().contains("it is a lead"));
 }

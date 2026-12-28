@@ -379,6 +379,19 @@ impl Preparations {
         })
     }
 
+    /// With only `view`, as it is.
+    #[cfg(test)]
+    pub(crate) fn holding(database: &Path, view: Preparation) -> Self {
+        let all = Self::open(database, 1).unwrap();
+        let launch = view.launch.clone();
+        let job = Job {
+            view,
+            ..Job::default()
+        };
+        lock(&all.jobs).insert(launch, job);
+        all
+    }
+
     /// Grows each time a preparation moves.
     pub(crate) fn subscribe(&self) -> watch::Receiver<u64> {
         self.changed.subscribe()

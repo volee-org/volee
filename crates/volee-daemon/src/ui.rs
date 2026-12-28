@@ -2741,6 +2741,130 @@ mod tests {
         assert_eq!(all.views().len(), 0);
     }
 
+    /// A session on its own that Claude Code lists.
+    fn listed(id: &str, name: &str) -> AgentCard {
+        AgentCard {
+            session_id: id.to_owned(),
+            name: Some(name.to_owned()),
+            background: true,
+            handle: None,
+            alive: true,
+            pid: None,
+            cwd: "/work".into(),
+            started_at: None,
+            state: AgentState::Idle,
+            waiting_for: None,
+            waits_for_person: None,
+            repo: None,
+            git: None,
+            git_error: None,
+            hooks: volee_proto::methods::HookFacts::default(),
+            finished_work: false,
+        }
+    }
+
+    /// Until it runs, the card is the agent: under its mission and whoever leads it, with
+    /// its colours and its settings, wherever its preparation is. A session that only has
+    /// its name gets nothing of that.
+    #[test]
+    fn an_agent_that_did_not_start_is_in_its_mission() {
+        use volee_proto::prepare::Phase;
+
+        const CAME: &str = "28ea197e-1111-4222-8333-444455556666";
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open_in_memory().unwrap();
+        let launch = |id: &str, kind| LaunchRecord {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            cwd: "/work".into(),
+            mission: Some("cart".to_owned()),
+            kind,
+            ..LaunchRecord::default()
+        };
+        let coordinator = LaunchRecord {
+            session_id: Some("coord".to_owned()),
+            ..launch("chief", Place::Mission)
+        };
+        let worker = LaunchRecord {
+            parent: Some("coord".to_owned()),
+            options: vec!["--effort".to_owned(), "high".to_owned()],
+            permission_mode: Some("plan".to_owned()),
+            lead_answers: Some(false),
+            ..launch("till", Place::Worker)
+        };
+        for record in [coordinator, worker.clone()] {
+            crate::launches::told(&store, record, None, 1).unwrap();
+        }
+        let files = UiFiles {
+            roles_file: Some(dir.path().join("roles.json")),
+            ..UiFiles::default()
+        };
+        let ui = Ui::late(Snapshot::default(), files, store);
+        let view = |session: &str| AgentsView {
+            agents: vec![listed("coord", "chief"), listed(session, "till")],
+            ..AgentsView::default()
+        };
+        let mut worn = Vec::new();
+        for phase in [
+            Phase::Queued,
+            Phase::Running,
+            Phase::Ready,
+            Phase::Asks,
+            Phase::Failed,
+            Phase::Cancelled,
+        ] {
+            let one = Preparation {
+                launch: "till".to_owned(),
+                folder: "/work/.claude/worktrees/till".into(),
+                phase,
+                ..Preparation::default()
+            };
+            let all = Preparations::holding(&dir.path().join("db"), one);
+            let sources = &ui.sources;
+            let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+            let of = |id: &str| now.agents.iter().find(|a| a.session_id == id).unwrap();
+            let card = of("launch:till");
+            let role = |a: &UiAgent| (a.place, a.mission.clone(), a.parent.clone());
+            let its = (
+                Place::Worker,
+                Some("cart".to_owned()),
+                Some("coord".to_owned()),
+            );
+            assert_eq!(role(card), its, "{phase:?}");
+            assert!(card.kept, "{phase:?}");
+            assert_eq!(card.effort.as_deref(), Some("high"), "{phase:?}");
+            assert_eq!(card.permission_mode.as_deref(), Some("plan"), "{phase:?}");
+            assert_eq!(card.lead_answers, Some(false), "{phase:?}");
+            let asks = now.decisions.iter().any(|d| d.session_id == "launch:till");
+            assert_eq!(asks, phase.needs_the_person(), "{phase:?}");
+            assert_eq!(now.missions.len(), 1, "{phase:?}");
+            worn.push(card.plumage);
+            // The person's own, of the same name.
+            assert_eq!(role(of("mine")), (Place::Own, None, None), "{phase:?}");
+            assert_eq!(of("mine").launch, None, "{phase:?}");
+        }
+        // It runs: the session takes the place of its card, in the same colours.
+        let came = LaunchRecord {
+            short_id: Some("28ea197e".to_owned()),
+            ..worker
+        };
+        crate::launches::told(&ui.sources.store().unwrap(), came, None, 2).unwrap();
+        let one = Preparation {
+            launch: "till".to_owned(),
+            phase: Phase::Ready,
+            ..Preparation::default()
+        };
+        let all = Preparations::holding(&dir.path().join("db"), one);
+        let now = (ui.sources).snapshot(&view(CAME), Vec::new(), Vec::new(), false, Some(&all));
+        let its: Vec<_> = (now.agents.iter())
+            .filter(|a| a.launch.as_deref() == Some("till"))
+            .collect();
+        assert_eq!(its.len(), 1);
+        assert_eq!(its[0].session_id, CAME);
+        assert_eq!(its[0].mission.as_deref(), Some("cart"));
+        assert!(worn.iter().all(|w| w.is_some() && *w == its[0].plumage));
+    }
+
     #[test]
     fn only_a_short_id_names_a_session_by_its_start() {
         let of = |short: &str, session: Option<&str>| {

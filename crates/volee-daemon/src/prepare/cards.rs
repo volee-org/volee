@@ -92,6 +92,12 @@ pub(crate) fn agents(
     (cards, started)
 }
 
+/// Whether `agent` is the card made here for `launch`: no session is known for it, and
+/// the daemon wrote itself whose card it is. Never a session, whatever its name.
+pub(crate) fn is_card_of(launch: &LaunchRecord, agent: &UiAgent) -> bool {
+    agent.preparation.is_some() && agent.launch.as_ref() == Some(&launch.id)
+}
+
 /// Whether its agent was to be started, and nothing showed it.
 pub(crate) fn was_started(view: &Preparation) -> bool {
     view.phase == Phase::Failed && view.step == STARTING
