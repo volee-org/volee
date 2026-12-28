@@ -15,6 +15,8 @@ struct Session {
     seq: i64,
     /// When Claude Code says that its process started.
     started: Option<i64>,
+    /// When it last asked for an opinion.
+    asked: Option<i64>,
 }
 
 impl Session {
@@ -81,6 +83,7 @@ impl Session {
                 },
                 started: &|_| self.started,
                 letter,
+                asked: &|_| self.asked,
                 now: 1_000_000,
             },
         );
@@ -118,6 +121,29 @@ fn its_last_words_make_it_wait_until_the_person_speaks() {
     // From volee, the person speaks too.
     session.says(WAITS).prompt(&from_person("go"));
     assert_eq!(session.why(), None);
+}
+
+/// It said in that turn what it would like, and that it goes on: its last words are
+/// not taken for a wait, even once the person set the opinion aside. What it
+/// declares is one all the same.
+#[test]
+fn no_wait_is_guessed_in_the_turn_of_an_opinion() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says(WAITS);
+    assert!(session.why().is_some());
+    session.asked = Some(1_500);
+    assert_eq!(session.why(), None);
+    let mut kept = Kept::default();
+    let declared = Declared {
+        at: 1_600,
+        why: "your yes".to_owned(),
+    };
+    kept.declared.insert("s".to_owned(), declared);
+    let (waits, _) = session.marked(Session::agent(AgentState::Idle), &kept);
+    assert!(waits.unwrap().declared);
+    // The next turn is another one.
+    session.prompt("go on").says(WAITS);
+    assert!(session.why().is_some());
 }
 
 /// A report or a task that ended answers nothing: when it says the same after,

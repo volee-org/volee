@@ -219,6 +219,10 @@ pub const ROWS: &[Row] = &[
         harmless(spec("sound.permission.enabled", Kept::Sound, "permission.enabled", Kind::Switch, OFF)),
         harmless(spec("sound.permission.name", Kept::Sound, "permission.name", Kind::Sound, Literal::Word(""))),
     ] },
+    Row { key: "sound.opinion", group: Group::Tells, shape: Shape::Sound, parts: &[
+        harmless(spec("sound.opinion.enabled", Kept::Sound, "opinion.enabled", Kind::Switch, OFF)),
+        harmless(spec("sound.opinion.name", Kept::Sound, "opinion.name", Kind::Sound, Literal::Word(""))),
+    ] },
     Row { key: "sound.finished", group: Group::Tells, shape: Shape::Sound, parts: &[
         harmless(spec("sound.finished.enabled", Kept::Sound, "finished.enabled", Kind::Switch, OFF)),
         harmless(spec("sound.finished.name", Kept::Sound, "finished.name", Kind::Sound, Literal::Word(""))),

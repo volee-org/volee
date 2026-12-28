@@ -14,8 +14,8 @@ expression: "screen(app, width, height)"
 ┃║      volume                     70%                               default  ║┃
 ┃║      a question                 Glass                             default  ║┃
 ┃║      a permission               Ping                          chosen here  ║┃
-┃║      finished work              none                              default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 7 more ──║┃
+┃║      an opinion                 none                              default  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 8 more ──║┃
 ┃║  Written in config.lua, which wins. To change it here, remove this:        ║┃
 ┃║  12  lead = { answers = true },                                            ║┃
 ┃║  It can never accept the permission of a tool, change this setting, or     ║┃

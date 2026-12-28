@@ -55,7 +55,8 @@ keeps (`tui.json`) with `config.lua` winning key by key.
   branch (as many commits, files and lines) finished nothing new, and makes no sound.
 - **Which kinds.** A question rings by default. A permission request and finished
   work are settable the same way and off by default: a permission arrives often,
-  and finished work is already visible on the card.
+  and finished work is already visible on the card. Since 0.30.0 so is an opinion an agent
+  would like ([0072](0072-an-agent-asks-what-you-think.md)): heard before finished work, once.
 - **A player of the system's, or the person's own.** `sound.player` names a
   command line that gets the file and the volume (0 to 100) as its last two
   arguments, or `"none"`. Without it the first of `afplay`, `paplay`, `pw-play`,
@@ -65,7 +66,7 @@ keeps (`tui.json`) with `config.lua` winning key by key.
   terminal program only (`volee sound test`, the sound window): the daemon has
   no terminal and does not ring one.
 - **Set in three places that agree.** `config.lua` (`sound = { enabled, volume,
-  name, player, question, permission, finished }`), `volee sound set`, and the
+  name, player, question, permission, opinion, finished }`), `volee sound set`, and the
   sound window of the interface (`space u n`), which can play the sound of a
   line (`p`). The last two write `sound.json` beside `config.lua`; a key that
   `config.lua` sets wins and is marked as such. The daemon reads both at each

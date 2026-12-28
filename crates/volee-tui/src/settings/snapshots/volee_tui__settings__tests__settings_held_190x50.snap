@@ -22,17 +22,17 @@ expression: "screen(app, width, height)"
 │                           ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │ that file. To change it here, remove this:                     ║                           ┃
 │                           ║      a question                 Glass                     default │                                                                ║                           ┃
 │                           ║      a permission               Ping                  chosen here │ 12  lead = { answers = true },                                 ║                           ┃
-│                           ║      finished work              none                      default │                                                                ║─────╮                     ┃
-│                           ║    system notification          when unseen               default │ It can never accept the permission of a tool, change this      ║     │                     ┃
-│                           ║    remind me after              30 min                    default │ setting, or answer for the agent of another lead.              ║     │                     ┃
-│                           ║    quiet hours                  none                      default │                                                                ║     │                     ┃
-│                           ║                                                                   │ No agent that volee knows can turn it on. Written by a         ║     │                     ┃
-│                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │ program, it counts in config.lua only, and the Journal says    ║     │                     ┃
-│                           ║    theme                        auto                      default │ so.                                                            ║     │                     ┃
-│                           ║    animations                   on                        default │                                                                ║rtP… │                     ┃
-│                           ║    birds at rest                after 5 min               default │                                                                ║─────╯                     ┃
+│                           ║      an opinion                 none                      default │                                                                ║─────╮                     ┃
+│                           ║      finished work              none                      default │ It can never accept the permission of a tool, change this      ║     │                     ┃
+│                           ║    system notification          when unseen               default │ setting, or answer for the agent of another lead.              ║     │                     ┃
+│                           ║    remind me after              30 min                    default │                                                                ║     │                     ┃
+│                           ║    quiet hours                  none                      default │ No agent that volee knows can turn it on. Written by a         ║     │                     ┃
+│                           ║                                                                   │ program, it counts in config.lua only, and the Journal says    ║     │                     ┃
+│                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │ so.                                                            ║     │                     ┃
+│                           ║    theme                        auto                      default │                                                                ║rtP… │                     ┃
+│                           ║    animations                   on                        default │                                                                ║─────╯                     ┃
+│                           ║    birds at rest                after 5 min               default │                                                                ║                           ┃
 │                           ║    plumage                      swallow                   default │                                                                ║                           ┃
-│                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
