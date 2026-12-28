@@ -122,7 +122,7 @@ pub(in crate::draw) fn purpose(app: &App, agent: &UiAgent) -> Option<String> {
 
 /// How many agents work, wait or rest under it; for a mission with one agent, how
 /// far its actions are.
-fn counts(app: &App, agent: &UiAgent, width: usize) -> String {
+pub(in crate::draw) fn counts(app: &App, agent: &UiAgent, width: usize) -> String {
     if agent.place == Place::Lead {
         return leads_what(app, agent);
     }
