@@ -58,8 +58,12 @@ when there is no room, and to see what is running in the tree, but not what has 
    menu gains the three windows.
 7. **Choosing is not sending.** In Messages a digit or an arrow chooses, `Enter` sends, and
    `Enter` with nothing chosen sends nothing. The answer leaves five seconds later instead of
-   three, and `u` takes it back until then, from any screen. The next request arrives with
-   nothing chosen. Guards of ADRs 0041 and 0057 stand.
+   three, and `u` takes it back until then, from any screen: the last one first, when several
+   wait. Another answer or another screen no longer makes one leave; leaving volee and
+   giving the terminal to another program still do. A request that would end within that
+   time gets its answer at once, and the line of `Enter` says so before. The same box
+   answers everywhere, over a conversation too. The next request arrives with nothing
+   chosen. Guards of ADRs 0041 and 0057 stand.
 
 ### One tree, made of cards
 
