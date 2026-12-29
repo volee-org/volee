@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: "screen(app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+┏║                                                                            ║┓
+┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
+┃║  ▸ the lead answers for me    ‹ off ›                         chosen here  ║┃
+┃║    automatic review             off                               default  ║┃
+┃║    reports                      wake                              default  ║┃
+┃║  TELLING YOU ────────────────────────────────────────────────────────────  ║┃
+┃║    sounds                       on                                default  ║┃
+┃║      volume                     70%                               default  ║┃
+┃║      a question                 Glass                             default  ║┃
+┃║      a permission               Ping                          chosen here  ║┃
+┃║      an opinion                 none                              default  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 8 more ──║┃
+┃║  Chosen in volee; config.lua says "on": r to go back to it.                ║┃
+┃║  12  lead = { answers = true },                                            ║┃
+┃║  It can never accept the permission of a tool, change this setting, or     ║┃
+┃║  answer for the agent of another lead.                                     ║┃
+┃║  No agent that volee knows can turn it on. Written by a program, it        ║┃
+┃║  counts in config.lua only, and the Journal says so.                       ║┃
+┃║  ✓ the lead answers for me: off                                            ║┃
+┃║  ↑↓ line   ←→ change   r config.lua   e open it   tab agent   esc close    ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

@@ -26,7 +26,7 @@ import time
 import common as C
 import journey as J
 import ours
-from common import launch, listed, new_lead, rest_for_good
+from common import launch, listed, new_lead, rest_for_good, say_done
 from worktrees import row_of, select, unfold
 
 FILES = 3
@@ -110,6 +110,9 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
         found = listed(j)
         return found if all(n in found for n in names) else None
     found = j.wait(everyone, 420, 2)
+    # Claude Code may list a worker a moment before volee knows whose it is.
+    found = j.wait(lambda: (lambda now: now and all(now[n]["mission"] for n in workers) and now)(
+        everyone()), 15, 0.5) or found
     j.require("volee lists the lead, four coordinators and four workers", found, sorted(listed(j)))
     for name in names[1:]:
         j.ids.append(found[name]["session_id"])
@@ -122,6 +125,8 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
         [git("rev-list", "--count", "main.." + branch_of(m)).stdout.strip() for m in missions])
     rest_for_good(j, "the missions rest for good, their coordinators told of their workers",
                   missions + workers, workers)
+    for mission in missions:
+        say_done(j, mission)
 
     # ---- what a person leaves behind -----------------------------------------------
     def lab(mission):

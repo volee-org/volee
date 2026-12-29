@@ -41,7 +41,7 @@ def run(j):
         return git("log", "--format=%s", "main.." + branch).stdout.splitlines()
 
     agent = j.agent(worker, TASK.format(name=name), mode="acceptEdits",
-                    extra=["-w", j.prefix + "-" + worker, "--allowedTools", "Bash(git:*)"])
+                    extra=["-w", j.prefix + "-" + worker, "--allowedTools", "Bash"])
     ui = j.interface()
     j.require("the worker commits on its own branch",
               j.wait(lambda: commits(), 120, 1), commits())

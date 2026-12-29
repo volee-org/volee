@@ -5,30 +5,30 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
-│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
-│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗rmission    38%  ┃
-│   ◆ checkout    ║                                                              ║       ● 2 min   ┃
-│                 ║  ▸ sound       on                                            ║       ● 4 min   ┃
-│ ▾ ON THEIR OWN ─║    volume      70%  ▮▮▮▮▮▮▮▯▯▯                               ║       ● 5 min   ┃
-│   ● nightly-deps║    question    on   Glass                                    ║       ● 30 min  ┃
-│   ○ try-ratatui ║    permission  off  Ping                                     ║       ✓ 3 min   ┃
-│                 ║    opinion     off  Purr                                     ║nished      38%  ┃
-│                 ║    finished    off  Hero                                     ║rking       22%  ┃
-╰─ ? keys ────────║                                                              ║                 ┃
-╭─ api-orders ────║  The daemon plays it, whether or not this window is open.    ║                 ┃
-│ ◉ permission · 1║                                                              ║                 ┃
-│ Bash  pytest    ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║                 ┃
-│ tests/orders -q ║  ↵ keep   esc back                                           ║                 ┃
-│ Run the order te║                                                              ║                 ┃
-│ repo     shop-ap╚══════════════════════════════════════════════════════════════╝                 ┃
-│ branch   feat/orders     │┃                                                                      ┃
-│ changes  +212 −18 ↑3     │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
+│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
+│                          │┃   │ shop                                                         │   ┃
+│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│   ◆ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗                 ┃
+│   ◆ checkout    ║                                                              ║─── ◉ 1 waits ─╮ ┃
+│                 ║  ▸ sound       on                                            ║n one thing p… │ ┃
+│ ▾ ON THEIR OWN ─║    volume      70%  ▮▮▮▮▮▮▮▯▯▯                               ║inished · …    │ ┃
+│   ● nightly-deps║    question    on   Glass                                    ║───────────────╯ ┃
+│   ○ try-ratatui ║    permission  off  Ping                                     ║ ◉ permission ━┓ ┃
+│                 ║    opinion     off  Purr                                     ║st             ┃ ┃
+│                 ║    finished    off  Hero                                     ║rs -q          ┃ ┃
+╰─ ? keys ────────║                                                              ║M answer ━━━━━━┛ ┃
+╭─ api-orders ────║  The daemon plays it, whether or not this window is open.    ║── ✓ finished ─╮ ┃
+│ ◉ permission · 1║                                                              ║           38% │ ┃
+│ Bash  pytest    ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║the orders en… │ ┃
+│ tests/orders -q ║  ↵ keep   esc back                                           ║───────────────╯ ┃
+│ Run the order te║                                                              ║out ─ ● 3 min ─╮ ┃
+│ repo     shop-ap╚══════════════════════════════════════════════════════════════╝rtPage.tsx     │ ┃
+│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  SOUND   ↵ keep   esc back

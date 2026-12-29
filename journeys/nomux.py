@@ -200,6 +200,32 @@ def find_session(j, name, folder, exclude=()):
     return max(found, key=lambda s: s.get("startedAt") or 0) if found else None
 
 
+def first_start(j):
+    """The empty folder of volee's own in which the session of the guided start runs. It is
+    in the run's directory, which the harness trusted: `never_trusted` is the journey that
+    has to answer Claude Code's question there."""
+    return os.path.join(j.state_dir, "first-start")
+
+
+def setup_session(j, exclude=()):
+    """The session of the guided start: in volee's own folder, or where volee was typed for a
+    volee that has none (before 0.31.0)."""
+    return find_session(j, "volee setup", first_start(j), exclude) or find_session(
+        j, "volee setup", os.path.join(j.home, *PROJECT), exclude)
+
+
+PROJECT = ("Developer", "beta")
+
+
+def project(j):
+    """The one project of the run's home, for a guided start to find where a person has theirs:
+    under `~`. The home of the person is closed, and so has none. It is trusted as the sandbox is: a
+    repository does not inherit it. `never_trusted` is the journey of a folder that is not."""
+    path = j.scratch_repository(os.path.join("home", *PROJECT))
+    J.write_claude_json(j.claude_config, [path])
+    return path
+
+
 def adopt_id(j, session):
     """Tells the harness the session is the journey's, so that it lists it, ends it at the
     end, and never reads another one."""

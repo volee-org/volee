@@ -10,6 +10,7 @@ use volee_proto::ui::Place;
 
 use super::flock::{self, Perched, Slots};
 use crate::birds::{Dress, Fate, Flock, Little, Member, Scene, State, Story, reading};
+use crate::trunk::Kept;
 
 /// How long the film is, in ticks.
 pub(super) const LENGTH: i32 = 300;
@@ -104,6 +105,8 @@ pub(crate) struct Player {
     worn: BTreeMap<String, Dress>,
     /// What the missions that were renamed are called now, by key.
     called: BTreeMap<String, String>,
+    /// The sides the missions have in the Tree.
+    pub(super) sides: Kept,
     pub(super) tick: i32,
     credits: i32,
     /// The first moment that is not played yet.
@@ -208,6 +211,7 @@ impl Player {
             slots: Slots::default(),
             worn: BTreeMap::new(),
             called: BTreeMap::new(),
+            sides: Kept::default(),
             tick: 0,
             credits: 0,
             next: 0,
@@ -274,9 +278,11 @@ impl Player {
             })
         });
         let there = there.collect();
-        flock::seated(there, &mut self.slots, |mission| {
+        let mut flock = flock::seated(there, &mut self.slots, |mission| {
             mission_name(&self.called, mission).to_owned()
-        })
+        });
+        flock::on_their_sides(&mut flock, &self.sides);
+        flock
     }
 
     /// The missions the film closed, and those it is still to close.

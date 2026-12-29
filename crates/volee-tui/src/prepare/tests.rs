@@ -85,24 +85,27 @@ fn the_card_says_what_runs_and_since_when() {
     assert!(shown.contains("bun install"), "{shown}");
     for (width, height) in [(80, 24), (100, 30)] {
         let shown = screen(&mut app, width, height);
-        assert!(shown.contains("prep 12 s"), "{shown}");
+        assert!(shown.contains("fix ━"), "{shown}");
+        assert!(shown.contains("preparing 12 s"), "{shown}");
     }
 }
 
 #[test]
 fn the_state_of_a_preparation_is_whole_in_a_narrow_tree() {
-    for (phase, words) in [
-        (Phase::Asks, "your yes?"),
-        (Phase::Running, "prep 12 s"),
-        (Phase::Failed, "no start"),
-        (Phase::Queued, "queued"),
-    ] {
+    for phase in [Phase::Asks, Phase::Running, Phase::Failed, Phase::Queued] {
         let mut app = app(phase);
         for (width, height) in [(60, 20), (80, 24), (100, 30)] {
             let shown = screen(&mut app, width, height);
-            let row = shown.lines().find(|l| l.contains("▸ ● fix")).unwrap();
-            let (_, state) = row.split_once(words).expect(row);
-            assert!(state.starts_with("  "), "{row}");
+            let row = shown.lines().find(|l| l.contains("━ fix ━")).expect(&shown);
+            let agent = app.selected_agent().unwrap();
+            let words = [app.preparing_short(agent), app.preparing_least(agent)];
+            let whole = |words: &String| row.contains(&format!(" {words} ━"));
+            // A card of 60 columns has room for the sign alone.
+            let sign = width == 60 && [" ● ━", " ◉ ━", " ○ ━"].iter().any(|s| row.contains(s));
+            assert!(
+                sign || words.iter().flatten().any(whole),
+                "{phase:?}: {row}"
+            );
         }
     }
 }
@@ -379,5 +382,44 @@ fn every_local_file_can_be_ticked() {
             [".env.part-11", ".env.part-12", ".env.part-2"]
         ),
         other => panic!("{other:?}"),
+    }
+}
+
+/// Seen in the journey of a preparation, at 80x24: beside `preparing 6 s` the name of a
+/// mission was cut to a few letters, and two that begin alike looked the same. The
+/// shorter word says the same and leaves the name whole, as the tree of 0.30.0 did.
+#[test]
+fn a_name_stays_whole_beside_the_short_word_of_a_preparation() {
+    use volee_proto::ui::{MissionCard, Place};
+    for phase in [Phase::Asks, Phase::Running, Phase::Failed, Phase::Queued] {
+        let mut app = app(phase);
+        let mut snapshot = crate::missions::facts::without_nodes(&app.snapshot);
+        let first = snapshot.agents.iter().position(|a| a.preparation.is_some());
+        let mut first = snapshot.agents.remove(first.unwrap());
+        (first.place, first.parent) = (Place::Mission, None);
+        for (launch, name) in [("l1", "site-checks"), ("l2", "site-charts")] {
+            let mut one = first.clone();
+            one.session_id = format!("launch:{launch}");
+            one.name = Some(name.to_owned());
+            one.mission = Some(name.to_owned());
+            if let Some(view) = &mut one.preparation {
+                launch.clone_into(&mut view.launch);
+            }
+            snapshot.agents.push(one);
+            snapshot.missions.push(MissionCard {
+                name: name.to_owned(),
+                ..MissionCard::default()
+            });
+        }
+        app.take(snapshot);
+        let shown = screen(&mut app, 80, 24);
+        let agent = app.agent("launch:l2").unwrap();
+        let least = app.preparing_least(agent).unwrap();
+        for name in ["site-checks", "site-charts"] {
+            let framed = |l: &&str| l.contains(name) && (l.contains('─') || l.contains('━'));
+            let frame = shown.lines().find(framed);
+            let frame = frame.unwrap_or_else(|| panic!("{phase:?}: {name} is cut\n{shown}"));
+            assert!(frame.contains(&least), "{phase:?}: {frame}");
+        }
     }
 }

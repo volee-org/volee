@@ -4,15 +4,15 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead               ○ │┃                                                                      ┃
-│                          │┃  ▾ ◆ lead            idle       5 min  shop     38%                  ┃
-│ ▾ MISSIONS ───────────── │┃      ◆ login-times   to read    6 min  shop-web 38%                  ┃
-│▸  ◆ checkout-slow      ● │┃▸     ◆ checkout-slow working    4 min  shop-api 38%  +36 −8 ↑1       ┃
-│   ◆ volee 0.25.1       ● │┃      ◆ volee 0.25.1  working    12 min volee    38%  +84 −12 ↑2      ┃
-│   ◆ login-times 3 next ○ │┃    ▾ ◆ search-cart   working           shop-api                      ┃
-│   ◆ search-cart        ● │┃        ● index       working    20 min shop-api 38%  no commit       ┃
-│                          │┃        ○ box         idle       3 min  shop-web 38%  no commit       ┃
+│ ▾ LEADS ──────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                ┃
+│   ◆ lead               ○ │┃ ▾ ◆ lead            ○ idle       5 min   missions 4  workers 2       ┃
+│                          │┃ ├── ◆ login-times   ✓ to read    6 min   How long does a login last? ┃
+│ ▾ MISSIONS ───────────── │┃▌├─▾ ◆ checkout-slow ● working    4 min   Why is the checkout slow?   ┃
+│▸  ◆ checkout-slow      ● │┃ │ ╰── product reads ◇ runs       1 min   Explore                     ┃
+│   ◆ volee 0.25.1       ● │┃ ├── ◆ volee 0.25.1  ● working    12 min  Fixes after 0.25.0          ┃
+│   ◆ login-times 3 next ○ │┃ ╰─▾ ◆ search-cart   ● working            Search inside the cart      ┃
+│   ◆ search-cart        ● │┃   ├── index         ● working    20 min                              ┃
+│                          │┃   ╰── box           ○ idle       3 min                               ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: shown
 │ ◇ product reads          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  d diff ──────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff ──────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

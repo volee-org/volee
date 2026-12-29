@@ -8,7 +8,7 @@ expression: shown
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║   ✓ login-times                                                              ║
 ║                                                                              ║
-║     ->     login-times · mission · shop-web                                  ║
+║     ^>     login-times · mission · shop-web                                  ║
 ║     LT     ✓ has finished · 6 min                                            ║
 ║                                                                              ║
 ║                                                                              ║

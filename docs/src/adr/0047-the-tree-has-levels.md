@@ -1,7 +1,8 @@
 # 0047. The Tree has levels, and what does not fit becomes an overview
 
 - Status: Accepted. What the overview and the zoom show is superseded by
-  [0055](0055-the-tree-is-a-tree-at-every-level.md); how a level is chosen and kept stands.
+  [0055](0055-the-tree-is-a-tree-at-every-level.md); how a level is chosen and kept stands, but for the cards, which
+  [0071](0071-the-tree-is-the-only-screen.md) changes.
 - Date: 2026-12-24
 
 ## Context
@@ -36,6 +37,21 @@ agent launched, so nothing showed all of it.
   after volee changed the level by itself, `+` and `-` do nothing and save nothing. While
   volee opens, for one second, nothing is such a change.
 - The cards still scroll sideways when the person chose them.
+
+## Amended by 0071
+
+[ADR 0071](0071-the-tree-is-the-only-screen.md), points 8 to 12, gives the cards a trunk in the middle, and
+they always fit across. What was decided here for cards too wide no longer has a case:
+
+- **volee does not choose the level.** The tree opens on the cards. The overview is there when
+  the person asks for it with `-`, and that choice is still kept in `view.json`. No line says
+  why the cards are not shown, and no key is held after a change volee made by itself.
+- **`0` chooses nothing**, as every digit in front of the tree: there is no choice to give back.
+- **Nothing scrolls sideways**, and there is no indented list in a narrow terminal.
+- `+` on an agent opens its mission, and `+` again that agent. `esc` and `-` go back by the same steps.
+
+What stands: the three levels, the zoom that is never kept and ends with its agent, and the
+selected agent that does not change with the level.
 
 ## Alternatives considered
 

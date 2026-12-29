@@ -5,8 +5,8 @@ expression: "sized(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
-│   ◆ lead-shop                ◉ │┃                                                      │ ◉ 1 worker waits                         │                                                        ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
 │                ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
 │ ▾ MISSIONS ────║  ▌ For you  1 to answer · 1 to read     Between agents                                                                               tab the other part  ║                ┃
 │   ◆ auth-refact║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
@@ -17,38 +17,38 @@ expression: "sized(&mut app, width, height)"
 │   ○ try-ratatui║                                                                                                                                                          ║                ┃
 │                ║                                                                                                                                                          ║                ┃
 │                ║                                                                                                                                                          ║                ┃
-│                ║                                                                                                                                                          ║                ┃
-│                ║                                                                                                                                                          ║                ┃
-│                ║                                                                                                                                                          ║                ┃
-│                ║                                                          •>                •>                •>                                                          ║                ┃
-│                ║                                                          WC                AR                ND                                                          ║                ┃
-│                ║                             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                             ║                ┃
-│                ║                             ║                                                                                              ║                             ║                ┃
-│                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║                ┃
-│                ║                             ║  sent.                                                                                       ║                             ║                ┃
-│                ║                             ║  What you wrote is kept here until you close it.                                             ║                             ║                ┃
+│                ║                                                                                                                                                          ║◉ permission ─╮ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                          •>                •>                •>                                                          ║ API behind … │ ┃
+│                ║                                                          WC                AR                ND                                                          ║              │ ┃
+│                ║                             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                             ║              │ ┃
+│                ║                             ║                                                                                              ║                             ║──────────────╯ ┃
+│                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║         2 min  ┃
+│                ║                             ║  sent.                                                                                       ║                             ║         4 min  ┃
+│                ║                             ║  What you wrote is kept here until you close it.                                             ║                             ║rkspace  5 min  ┃
 │                ║                             ║  │ first no, ask me before you quit or remove any of my files▏                               ║                             ║                ┃
-│                ║                             ║                                                                                              ║                             ║                ┃
-│                ║                             ║  esc close                                                                                   ║                             ║                ┃
-│                ║                             ║                                                                                              ║                             ║                ┃
-│                ║                             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                             ║                ┃
-│                ║                                                                                                                                                          ║                ┃
-│                ║                                                                                                                                                          ║                ┃
-│                ║                                                                                                                                                          ║                ┃
+│                ║                             ║                                                                                              ║                             ║─ ✓ finished ─╮ ┃
+│                ║                             ║  esc close                                                                                   ║                             ║              │ ┃
+│                ║                             ║                                                                                              ║                             ║ers endpoints │ ┃
+│                ║                             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                             ║              │ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║──────────────╯ ┃
 │                ║                                                                                                                                                          ║                ┃
 ╰─ ? keys ───────║                                                                                                                                                          ║                ┃
 ╭─ web-checkout ─║                                                                                                                                                          ║                ┃
 │ ● working · 3 m║                                                                                                                                                          ║                ┃
-│ repo     shop-w║                                                                                                                                                          ║                ┃
-│ branch   feat/c║                                                TO ANSWER · 1                                                                                             ║                ┃
-│ changes  +96 −4║                                                  O>   ◉ api-orders                                  1 min                                                ║                ┃
-│ mission  checko║                                                  AO   Bash: rm build                                                                                     ║                ┃
-│ role     worker║                                                                                                                                                          ║                ┃
-│ model    Opus 5║                                                TO READ · 1                                                                                               ║                ┃
-│ ctx      22%   ║                                                ↓ 1 more                                                                                                  ║                ┃
-│ where    a term╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                ┃
+│ repo     shop-w║                                                                                                                                                          ║━━ ● working ━┓ ┃
+│ branch   feat/c║                                                TO ANSWER · 1                                                                                             ║tsx           ┃ ┃
+│ changes  +96 −4║                                                  O>   ◉ api-orders                                  1 min                                                ║              ┃ ┃
+│ mission  checko║                                                  AO   Bash: rm build                                                                                     ║kout page     ┃ ┃
+│ role     worker║                                                                                                                                                          ║              ┃ ┃
+│ model    Opus 5║                                                TO READ · 1                                                                                               ║              ┃ ┃
+│ ctx      22%   ║                                                ↓ 1 more                                                                                                  ║              ┃ ┃
+│ where    a term╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝l · ↵ open ━━━┛ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  KEPT   esc close

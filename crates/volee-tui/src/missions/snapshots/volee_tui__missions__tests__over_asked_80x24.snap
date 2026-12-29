@@ -4,25 +4,25 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃ ▸ ◆ login-times  1 done · 3 proposed        mission     ◌ to close      38%  ┃
-┃  ╔═ close 1 mission? ═════════════════════════════════════════════════════╗  ┃
+┃  ┏━ ◆ login-times ━━━━ ◌ to close ━┓     ╭─ ◆ search-cart ──── ○ to close ─╮ ┃
+┃  ┃ How long does a login last?     ┃     │ Search inside the cart          │ ┃
+┃  ╔═ close 1 mission? ═════════════════════════════════════════════════════╗│ ┃
+┃  ║                                                                        ║│ ┃
+┃  ║  Each is marked closed, with today's date.                             ║╯ ┃
 ┃  ║                                                                        ║  ┃
-┃  ║  Each is marked closed, with today's date.                             ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  CLOSES · 1                                                            ║  ┃
-┃  ║    login-times · 3 proposed, never chosen                              ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  STAYS OPEN · 1                                                        ║  ┃
-┃  ║    search-cart                                                         ║  ┃
+┃  ║  CLOSES · 1                                                            ║╮ ┃
+┃  ║    login-times · 3 proposed, never chosen                              ║│ ┃
+┃  ║                                                                        ║│ ┃
+┃  ║  STAYS OPEN · 1                                                        ║│ ┃
+┃  ║    search-cart                                                         ║╯ ┃
 ┃  ║      Kept the worktree of box: it has uncommitted changes.             ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  ␣ a c closes one of these, and asks about what it holds.              ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  y close 1   ↑↓ scroll   esc cancel                                    ║  ┃
+┃  ║                                                                        ║╮ ┃
+┃  ║  ␣ a c closes one of these, and asks about what it holds.              ║│ ┃
+┃  ║                                                                        ║│ ┃
+┃  ║  y close 1   ↑↓ scroll   esc cancel                                    ║╯ ┃
 ┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ space a z close · + zoom · o detail · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  CONFIRM   y yes   esc no

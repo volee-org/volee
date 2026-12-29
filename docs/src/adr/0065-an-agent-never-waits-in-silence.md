@@ -38,9 +38,10 @@ even behind other windows.
      user is something it tells about. A question that ends the report of an agent under another is
      for that one first (point 11). Who started a turn is read from the envelope of the message
      before its words: an agent may quote the person.
-3. **What ends a wait** is the word of the person, from volee or in the terminal. `x` sets a
-   guess aside, until a later turn says it again. What an agent says, a question and a
-   permission are answered, while the agent is there. Once its session ended, `x` also sets
+3. **What ends a wait** is the word of the person, from volee or in the terminal. `x`, in the
+   tree, in Messages and in its conversation in NORMAL, sets a guess aside, until a later turn
+   says it again. The screen changes at once, and back if the daemon refuses. What an agent
+   says, a question and a permission are answered, while the agent is there. Once its session ended, `x` also sets
    aside what it said or asked: it may never start again (its folder is gone, each resume
    fails), and its line would stay for ever, and hold its mission open. Besides:
    - a guess comes from the last message only. Another agent that speaks ends it, and so does

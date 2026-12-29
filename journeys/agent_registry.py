@@ -34,8 +34,12 @@ def run(j):
     ui = j.interface()
     j.require("volee opens on both", C.up(ui) and ui.sees(lead_name, worker_name, timeout=60))
     C.to_list(ui)
-    j.check("the list has both with the role `on its own`", j.wait(
-        lambda: sum("on its own" in line for line in C.view(ui)) == 2, 15), ui.screen())
+    for name in (lead_name, worker_name):
+        j.check("volee says of each that it is on its own", C.find(ui, name)
+                and j.wait(lambda: C.panel(ui, "role").startswith("on its own"), 5), ui.screen())
+    ui.keys("Escape")
+    j.check("and has both under that heading", ui.sees("ON THEIR OWN") and ui.lacks("LEADS", timeout=1),
+            ui.screen())
     by_name = j.wait(lambda: len(listed(j)) >= 2 and listed(j), 20) or {}
     j.check("volee ls says both are on their own",
             all(by_name.get(n, {}).get("place") == "own" for n in (lead_name, worker_name)),
@@ -61,16 +65,15 @@ def run(j):
     C.to_list(ui)
     j.check("no session is on its own", ui.lacks("ON THEIR OWN") and ui.lacks("on its own"),
             ui.screen())
-    screen = "\n".join(C.view(ui))
-    rows = {}
-    for line in C.view(ui):
-        words = line.replace("▸", " ").split()
-        for name in (lead_name, worker_name):
-            if name in words:
-                rows[name] = words[words.index(name) + 1]
-    j.check("the list gives the roles lead and worker, and the mission of the worker",
-            ui.sees(lead_name, worker_name) and rows.get(lead_name) == "lead"
-            and rows.get(worker_name) == "worker" and mission in screen, rows)
+    said = {}
+    for name in (lead_name, worker_name):
+        C.find(ui, name)
+        j.wait(lambda: C.about(ui) == name, 5)
+        said[name] = (C.panel(ui, "role"), C.panel(ui, "mission"))
+    ui.keys("Escape")
+    j.check("volee gives the roles lead and worker, and the mission of the worker",
+            said[lead_name][0].startswith("lead") and said[worker_name][0].startswith("worker")
+            and said[worker_name][1].rstrip("…") and mission.startswith(said[worker_name][1].rstrip("…")), said)
     ui.show("with the registry")
     C.to_tree(ui)
     j.check("the tree shows the worker with its lead, and the rail has a lead", j.wait(

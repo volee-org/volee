@@ -1,8 +1,8 @@
 //! The settings the person changes in volee, all in one list (ADR 0066): what
 //! each is, the file that keeps it, and which of the files wins.
 //!
-//! `config.lua` wins when the person wrote the key there; then what was chosen
-//! in volee; then the default. Everything here is pure: [`crate::chosen`]
+//! What was chosen in volee over a line of `config.lua` wins; then that line;
+//! then what was chosen while there was none; then the default. Everything here is pure: [`crate::chosen`]
 //! reads and writes the files. To add a setting, add one line to [`ROWS`]: a
 //! row is what the person sees, and it holds one key, or a few that make one
 //! choice.
@@ -204,7 +204,7 @@ pub const CLOSED: &str = "closed";
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     row(Group::Decides, &[Spec { guarded: true, ..spec("lead.answers", Kept::Settings, "lead.answers", Kind::Switch, OFF) }]),
-    row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, ON) }]),
+    row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, OFF) }]),
     Row { key: "reports", group: Group::Decides, shape: Shape::Two(WAKE, WAIT), parts: &[
         spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
         spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
@@ -510,7 +510,7 @@ pub fn put(table: &mut Map<String, Value>, path: &str, value: Option<&Value>) {
 /// Where a value comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// The person wrote it in `config.lua`: it is changed there only.
+    /// The person wrote it in `config.lua`.
     ConfigLua,
     /// It was chosen in volee.
     Chosen,
@@ -538,6 +538,8 @@ pub enum Said<'a> {
     Nothing,
     /// This.
     This(&'a Value),
+    /// This, chosen over the line of `config.lua` that was there.
+    Over(&'a Value),
     /// The file cannot be read, so nobody knows.
     Unreadable,
 }
@@ -551,6 +553,8 @@ pub enum Memory<'a> {
     Nothing,
     /// This.
     This(&'a Value),
+    /// This, chosen over the line of `config.lua` that was there.
+    Over(&'a Value),
 }
 
 /// A setting as it holds now.
@@ -562,6 +566,8 @@ pub struct Settled {
     pub value: Value,
     /// Where the value comes from.
     pub source: Source,
+    /// What `config.lua` says, when what was chosen in volee wins over it.
+    pub config: Option<Value>,
     /// Why what its file says is not used, when it is not.
     pub problem: Option<String>,
 }
@@ -573,8 +579,44 @@ impl Settled {
     }
 }
 
-/// The value of `spec`: `config.lua` when the person wrote it there, else what
-/// its file says, else its default.
+/// What was chosen in volee over what `config.lua` says, and why it is held when
+/// the file does not say it.
+///
+/// Turning a right on only counts when the daemon remembers it. Turning it off
+/// counts from either: taking it out of the file does not give the right back.
+fn over<'a>(
+    spec: &Spec,
+    said: Said<'a>,
+    memory: Memory<'a>,
+) -> Option<(&'a Value, Option<String>)> {
+    let file = spec.kept.file();
+    let off = |value: &Value| *value == spec.default.value();
+    match (said, memory) {
+        (Said::Over(value), memory)
+            if spec.accepts(value)
+                && (!spec.guarded || off(value) || memory == Memory::Over(value)) =>
+        {
+            Some((value, None))
+        }
+        (Said::Unreadable, Memory::Over(value)) if !spec.guarded => {
+            Some((value, Some(format!("{file} cannot be read"))))
+        }
+        (Said::Nothing | Said::This(_) | Said::Over(_), Memory::Over(value))
+            if spec.guarded && off(value) =>
+        {
+            let why = format!(
+                "you chose {} in volee, and {file} no longer says it: it holds until you \
+                 choose again",
+                shown(value)
+            );
+            Some((value, Some(why)))
+        }
+        _ => None,
+    }
+}
+
+/// The value of `spec`: what was chosen in volee over the line of `config.lua`,
+/// else that line, else what its file says, else its default.
 ///
 /// A file that cannot be read never gives a right nor spends anything: what
 /// the daemon remembers holds, and what it does not remember is off when it
@@ -591,11 +633,47 @@ pub fn settle(
         spec,
         value,
         source,
+        config: None,
         problem,
     };
     let default = || spec.default.value();
+    let file = spec.kept.file();
+    let below = match config {
+        Config::Says(value) => Some(value),
+        Config::Unread(value) => value,
+        Config::Silent | Config::Unknown => None,
+    };
+    let loads = matches!(config, Config::Says(_) | Config::Silent);
+    let above = over(spec, said, memory);
+    if let Some((value, why)) = above.filter(|_| below.is_some() || !loads)
+        && (loads || !spec.guarded)
+    {
+        return Settled {
+            config: below.cloned(),
+            ..settled(value.clone(), Source::Chosen, why)
+        };
+    }
     match config {
-        Config::Says(value) => return settled(value.clone(), Source::ConfigLua, None),
+        // It may hold a "no" chosen over this line, and nobody can tell.
+        Config::Says(line)
+            if *line == Value::Bool(true)
+                && said == Said::Unreadable
+                && (spec.guarded || spec.costly && memory == Memory::None) =>
+        {
+            let why = format!("{file} cannot be read, and may say no: off until it is");
+            return settled(Value::Bool(false), Source::Default, Some(why));
+        }
+        Config::Says(line) => {
+            let why = match said {
+                Said::Over(value) if spec.guarded && value != line => Some(format!(
+                    "{file} says {}, which was not chosen in volee over what config.lua says \
+                     now: it does not count",
+                    shown(value)
+                )),
+                _ => None,
+            };
+            return settled(line.clone(), Source::ConfigLua, why);
+        }
         // It may say no, and nobody can tell.
         Config::Unread(_) | Config::Unknown if spec.guarded => {
             let why = "config.lua does not load, and may say otherwise".to_owned();
@@ -612,10 +690,14 @@ pub fn settle(
         // It says nothing of it, or said nothing.
         Config::Silent | Config::Unread(None) | Config::Unknown => {}
     }
-    let file = spec.kept.file();
+    // There is no line it would be over.
+    let memory = match memory {
+        Memory::Over(value) => Memory::This(value),
+        other => other,
+    };
     let problem = match said {
         Said::Nothing => return settled(default(), Source::Default, None),
-        Said::This(value) if spec.accepts(value) => {
+        Said::This(value) | Said::Over(value) if spec.accepts(value) => {
             if !spec.guarded || memory == Memory::This(value) {
                 return settled(value.clone(), Source::Chosen, None);
             }
@@ -626,7 +708,7 @@ pub fn settle(
             );
             return settled(default(), Source::Default, Some(why));
         }
-        Said::This(value) => format!(
+        Said::This(value) | Said::Over(value) => format!(
             "{file} says {}, and it is {}",
             shown(value),
             spec.accepted()
@@ -636,7 +718,7 @@ pub fn settle(
     let (value, source) = match memory {
         // A right is not given on a memory alone.
         _ if spec.guarded => (default(), Source::Default),
-        Memory::This(value) => (value.clone(), Source::Chosen),
+        Memory::This(value) | Memory::Over(value) => (value.clone(), Source::Chosen),
         Memory::None if spec.costly => (Value::Bool(false), Source::Default),
         Memory::None | Memory::Nothing => (default(), Source::Default),
     };
@@ -676,7 +758,7 @@ mod tests {
             assert_eq!(settled.problem, None);
             (settled.on(), settled.source)
         };
-        assert_eq!(by(Config::Silent, Said::Nothing), (true, Source::Default));
+        assert_eq!(by(Config::Silent, Said::Nothing), (false, Source::Default));
         assert_eq!(
             by(Config::Silent, Said::This(&off)),
             (false, Source::Chosen)
@@ -684,11 +766,7 @@ mod tests {
         assert_eq!(
             by(Config::Says(&on), Said::This(&off)),
             (true, Source::ConfigLua),
-            "the person's own file wins, even with the value of the default"
-        );
-        assert_eq!(
-            by(Config::Says(&on), Said::Unreadable),
-            (true, Source::ConfigLua)
+            "a line wins over what was not chosen over it"
         );
     }
 
@@ -701,7 +779,7 @@ mod tests {
         assert!(!said_no.on() && said_no.source == Source::ConfigLua);
         assert!(said_no.problem.unwrap().contains("said before"));
         // It said nothing of it: what was chosen in volee holds.
-        assert!(of(Config::Unread(None), Said::Nothing).on());
+        assert!(of(Config::Unread(None), Said::This(&on)).on());
         assert!(!of(Config::Unread(None), Said::This(&off)).on());
         // Nobody knows: off, and it says why.
         let unknown = of(Config::Unknown, Said::This(&on));
@@ -730,7 +808,9 @@ mod tests {
         // What nobody had chosen stays at its default.
         let auto = the("review.auto");
         let auto_of = |said, memory| settle(auto, Config::Silent, said, memory);
-        assert!(auto_of(Said::Unreadable, Memory::Nothing).on());
+        let untouched = auto_of(Said::Unreadable, Memory::Nothing);
+        assert!(!untouched.on() && untouched.source == Source::Default);
+        assert!(auto_of(Said::Unreadable, Memory::This(&json!(true))).on());
         // A value of the wrong kind is no value either.
         let word = json!("yes");
         let wrong = auto_of(Said::This(&word), Memory::This(&json!(false)));

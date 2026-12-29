@@ -74,6 +74,10 @@ agent, or it is lost.
    and a million cells. What is printed meanwhile does not move what is being read.
    A program that draws the whole screen and reads no mouse has no history that
    volee can see: the reason is said.
+   A letter that acts on an agent in the tree acts here on this one (`d`, `,`, and `x`,
+   which sets a guess aside, [0065](0065-an-agent-never-waits-in-silence.md)) or says in
+   one line that it works in the tree: a key that does nothing in silence is taken for a
+   failure. In INSERT every letter stays the agent's.
 7. **No function key**, anywhere in volee. What waits opens with `n` in NORMAL and
    among the birds, and by a click on the badge. `view.requests` may add one `ctrl` or
    `alt` key that works in INSERT too. A function key in an old configuration is

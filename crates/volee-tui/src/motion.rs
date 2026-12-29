@@ -109,6 +109,32 @@ pub(crate) struct Motion {
     wanted: Cell<u8>,
 }
 
+/// How many steps a pulse has from its lowest shade to the full color.
+pub(crate) const SHADES: u8 = 5;
+/// How much of the color is left at the lowest one.
+const FLOOR: f32 = 0.35;
+/// The same on the frame of a card: lower, the red of who waits would be taken
+/// for the faint frame of a pink or a mauve agent.
+const FRAME_FLOOR: f32 = 0.75;
+/// The same on a light ground, where red and the faint color are closer in
+/// brightness: with the other floor, the pulse can hardly be seen.
+const LIGHT_FRAME_FLOOR: f32 = 0.55;
+
+/// How much of the color a card's frame keeps at the lowest shade of its pulse.
+pub(crate) fn frame_floor() -> f32 {
+    if theme::on_light() {
+        LIGHT_FRAME_FLOOR
+    } else {
+        FRAME_FLOOR
+    }
+}
+
+/// A shade of a pulse that goes down to `floor`, `at` being 0 for the lowest and
+/// 1 for `color` itself.
+pub(crate) fn shade(color: Color, floor: f32, at: f32) -> Color {
+    theme::mix(theme::FAINT, color, floor + (1.0 - floor) * at)
+}
+
 impl App {
     /// Whether anything may move: asked for, and the picture is a live one.
     pub(crate) fn animates(&self) -> bool {
@@ -158,6 +184,10 @@ impl App {
     /// `color` breathing from faint to full over `period` milliseconds, in a
     /// few shades so that little is written.
     pub(crate) fn pulse(&self, color: Color, period: i64) -> Color {
+        self.breath(color, FLOOR, period)
+    }
+
+    fn breath(&self, color: Color, floor: f32, period: i64) -> Color {
         if !self.animates() {
             return color;
         }
@@ -165,16 +195,25 @@ impl App {
         #[allow(clippy::cast_precision_loss)] // Under `period`.
         let phase = self.now.rem_euclid(period) as f32 / period as f32;
         let wave = 0.5 - 0.5 * (phase * std::f32::consts::TAU).cos();
-        let shade = (wave * 5.0).round() / 5.0;
-        theme::mix(theme::FAINT, color, 0.35 + 0.65 * shade)
+        let at = (wave * f32::from(SHADES)).round() / f32::from(SHADES);
+        shade(color, floor, at)
     }
 
     /// The color that calls the person to `agent`, when it does: red while it
     /// waits or is stopped on an error, green while its finished work is
     /// unread, pulsing only when it has just arrived.
     pub(crate) fn call_of(&self, agent: &UiAgent, status: Status) -> Option<Color> {
+        self.call(agent, status, FLOOR)
+    }
+
+    /// The same for the frame of its card, among the faint frames of the others.
+    pub(crate) fn call_on_frame(&self, agent: &UiAgent, status: Status) -> Option<Color> {
+        self.call(agent, status, frame_floor())
+    }
+
+    fn call(&self, agent: &UiAgent, status: Status, floor: f32) -> Option<Color> {
         if status.waits_for_you() {
-            Some(self.pulse(theme::RED.into(), 1_000))
+            Some(self.breath(theme::RED.into(), floor, 1_000))
         } else if status == Status::Result {
             Some(theme::GREEN.into())
         } else if status == Status::Finished
@@ -187,7 +226,7 @@ impl App {
                 .get(&agent.session_id)
                 .is_some_and(|at| self.now - at < ARRIVAL_MS);
             Some(if arriving {
-                self.pulse(theme::GREEN.into(), 2_000)
+                self.breath(theme::GREEN.into(), floor, 2_000)
             } else {
                 theme::GREEN.into()
             })
@@ -199,6 +238,12 @@ impl App {
     /// The person opened the finished work of `session`.
     pub(crate) fn mark_read(&mut self, session: &str) {
         self.motion.read.insert(session.to_owned());
+    }
+
+    /// Whether the person opened the finished work of `session`: its frame no
+    /// longer calls them.
+    pub(crate) fn was_opened(&self, session: &str) -> bool {
+        self.motion.read.contains(session)
     }
 
     /// How long ago `session` appeared, when that was just now.

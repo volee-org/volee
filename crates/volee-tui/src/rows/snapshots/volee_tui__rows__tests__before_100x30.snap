@@ -5,24 +5,24 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 3 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 3  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead-shop          ◉ │┃                                                                      ┃
-│                          │┃  ▾ ◆ lead-shop       1 waits    41 min shop     38%                  ┃
-│ ▾ MISSIONS ───────────── │┃    ▾ ◆ checkout      1 waits    12 min shop     38%                  ┃
-│   ◆ auth-refactor      ● │┃        ◉ api-orders  permission 12 min shop-api 38%  +212 −18 ↑3     ┃
-│   ◆ checkout           ◉ │┃        ✓ docs-api    finished   26 min shop-do… 38%  +40 −0 ↑1       ┃
-│                          │┃        ● web-checko… working    3 min  shop-web 22%  +96 −4 ↑1       ┃
-│ ▾ NO MISSION ─────────── │┃      ◆ auth-refactor working    7 min  shop-api 38%                  ┃
-│   ✓ old-alone          ○ │┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                             ┃
-│▸  ✓ old-under          ○ │┃▸       ✓ old-under   finished   26 min shop-do… 38%  +40 −0 ↑1       ┃
-│                          │┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                               ┃
-│ ▾ ON THEIR OWN ───────── │┃      ✓ old-alone     finished   26 min shop-do… 38%  +40 −0 ↑1       ┃
-╰─ ? keys ─────────────────╯┃  ▾ ON THEIR OWN                                                      ┃
-╭─ old-under ──────────────╮┃      ● nightly-deps  working    1 h    shop     38%                  ┃
-│ ✓ finished · 26 min      │┃      ○ try-ratatui   idle       52 min sandbox  ?                    ┃
-│ 2 files · 1 commit       │┃                                                                      ┃
-│ repo     shop-docs       │┃                                                                      ┃
-│ branch   docs/orders     │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   NAME                         STATE           SINCE                 ┃
+│   ◆ lead-shop          ◉ │┃ ▾ ◆ lead-shop                  ◉ 1 waits       41 min                ┃
+│                          │┃ ├─▾ ◆ checkout                 ◉ 1 waits       12 min                ┃
+│ ▾ MISSIONS ───────────── │┃ │ ├─▾ api-orders               ◉ permission    12 min                ┃
+│   ◆ auth-refactor      ● │┃ │ │ ├── cart totals            ◇ runs          2 min                 ┃
+│   ◆ checkout           ◉ │┃ │ │ ├── watch the build        ◎ runs          4 min                 ┃
+│                          │┃ │ │ ├── cargo test --workspace ▷ runs          5 min                 ┃
+│ ▾ NO MISSION ─────────── │┃ │ │ ╰── gate.sh                ▫ runs          30 min                ┃
+│   ✓ old-alone          ○ │┃ │ ├── docs-api                 ✓ finished      26 min                ┃
+│▸  ✓ old-under          ○ │┃ │ ╰── web-checkout             ● working       3 min                 ┃
+│                          │┃ ├── ◆ auth-refactor            ● working       7 min                 ┃
+│ ▾ ON THEIR OWN ───────── │┃ ╰─▾ NO MISSION · LAUNCHED BEFORE 0.25.0                              ┃
+╰─ ? keys ─────────────────╯┃▌  ╰── old-under                ✓ finished      26 min                ┃
+╭─ old-under ──────────────╮┃ ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                ┃
+│ ✓ finished · 26 min      │┃ ╰── old-alone                  ✓ finished      26 min                ┃
+│ 2 files · 1 commit       │┃ ▾ ON THEIR OWN                                                       ┃
+│ repo     shop-docs       │┃ ├── nightly-deps               ● working       1 h                   ┃
+│ branch   docs/orders     │┃ ╰── try-ratatui                ○ idle          52 min                ┃
 │ changes  +40 −0 ↑1       │┃                                                                      ┃
 │ role     worker · no mi… │┃                                                                      ┃
 │ model    Haiku 4.5       │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, width, height)"
 │ where    a terminal      │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ M read  ↵ open  d diff ──╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  d diff ──╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

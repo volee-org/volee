@@ -10,7 +10,7 @@ expression: shown
 │ ▾ MISSIONS ───────────── │┃  ▸ ● 1  Index the cart lines                   opus medium   20 min  ┃
 │   ◆ checkout-slow      ● │┃    ● 2  Draw the search box                    opus medium   18 min  ┃
 │   ◆ volee 0.25.1       ● │┃  a add an action   V prepare a version   esc back                    ┃
-│   ◆ login-times 3 next ○ │┃                          ▸◆ search-cart  ●                           ┃
+│   ◆ login-times 3 next ○ │┃                         ▸◆ search-cart  ●                            ┃
 │▸  ◆ search-cart        ● │┃ ┌─────────────────────────────────┤                                  ┃
 │                          │┃ │ ╭─ box ──────────────────────────────────────────────────────────╮ ┃
 │                          │┃ │ │ ○ idle · 3 min                                                 │ ┃
@@ -30,5 +30,5 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰──────────────────────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰──────────────────────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   v list  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

@@ -61,11 +61,19 @@ pub enum PrState {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ChecksState {
-    /// No checks ran.
+    /// The forge's answer does not say, or volee does not understand it: this proves
+    /// nothing, and is not [`ChecksState::None`].
     #[default]
+    Unread,
+    /// None is listed, and the commit is too new on the forge to say that none will be.
+    Unknown,
+    /// There are no checks: none is listed, a while after the commit arrived.
     None,
     /// Some checks still run.
     Pending,
+    /// Every check listed passed, but the list was not read twice yet: another one may
+    /// still be missing from it.
+    PassingOnce,
     /// Every check passed.
     Passing,
     /// At least one check failed.
@@ -182,9 +190,11 @@ impl Delivery {
                 PrState::Closed => "closed",
             };
             let checks = match pr.checks {
+                ChecksState::Unread => ", checks not read",
+                ChecksState::Unknown => ", checks not known yet",
                 ChecksState::None => "",
                 ChecksState::Pending => ", checks pending",
-                ChecksState::Passing => ", checks passing",
+                ChecksState::PassingOnce | ChecksState::Passing => ", checks passing",
                 ChecksState::Failing => ", checks failing",
             };
             parts.push(format!("PR #{} {state}{checks}", pr.number));

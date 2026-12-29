@@ -36,7 +36,7 @@ comes or leaves. In a mission of more than six workers the same colors come agai
 
 A lead with work under it, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
 stops a session that rested for some hours, and the mission is still there. Once a mission is [over](interface.md#the-missions-that-are-over) and you read what came of it, its birds leave, as it leaves the Tree. Any other session that
-ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in the list`), and [the list](interface.md#all-as-a-tree) has it (`v`).
+ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in the list`), and [the list](interface.md#all-as-a-list) has it (`v`).
 
 A name is there when it can be read. A long one loses what its mission already says
 (`login-tests` in the mission `login` is `tests`), and one with no room is left out,
@@ -52,12 +52,13 @@ side and its colors stay.
 | It sleeps, a `z` above | At rest, or its session ended |
 | It turns red, flaps and calls | It waits for you; the bubble says for what, and `seems to wait` when volee only guessed it from its last words |
 | Its feathers stand on end | It failed |
-| It stands proud, an egg in its nest | Finished, to read |
+| It stands proud, an egg in its nest | Finished, to read: commits, or a result without one |
 | The egg opens, a chick wears half of the shell | Its work is in the base |
 | It flies to another with an envelope | A message; [the bubble](#what-they-say) says it |
 | Birds leave in a V, and their branch goes | Their mission was closed |
 
-A session that said nothing yet just sits there.
+A session that said nothing yet just sits there, awake. So does an agent that asked the one above it: it
+waits for that answer, and nothing is asked of you.
 
 Choose a bird that launched something, or a coordinator, and a small panel opens by its nest: each
 command in clear and for how long it has run, each worker of the coordinator and what it does. The
@@ -145,7 +146,7 @@ it, and `n` opens it over them; they go with it. A window that opens by itself i
 
 `space u b` says after how long: 1, 5, 10 or 30 minutes, or never. The choice is kept in
 [`tui.json`](configuration.md#tuijson), and is the line `birds at rest` of the [settings](interface.md#settings); `birds_after` in
-[`config.lua`](configuration.md#animations-and-theme) wins over it. While the terminal does not have
+[`config.lua`](configuration.md#animations-and-theme) says it too, and a choice made here wins over it. While the terminal does not have
 the focus, they are drawn once every two seconds at most.
 
 ## The film

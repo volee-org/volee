@@ -5,24 +5,24 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 3 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                            ┃
-│   ◆ lead-shop                ◉ │┃                                                                                                                                                          ┃
-│                                │┃  ▾ ◆ lead-shop                   lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
-│ ▾ MISSIONS ─────────────────── │┃    ▾ ◆ checkout                  mission    1 waits      12 min  shop            main                Opus 5.5   38%                                      ┃
-│   ◆ auth-refactor            ● │┃        ◉ api-orders              worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                        ┃
-│   ◆ checkout                 ◉ │┃        ✓ docs-api                worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                          ┃
-│                                │┃        ● web-checkout            worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                          ┃
-│ ▾ NO MISSION ───────────────── │┃      ◆ auth-refactor             mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
-│   ✓ old-alone                ○ │┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                 ┃
-│▸  ✓ old-under                ○ │┃▸       ✓ old-under               worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                          ┃
-│                                │┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                   ┃
-│ ▾ ON THEIR OWN ─────────────── │┃      ✓ old-alone                 worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1                          ┃
-│   ● nightly-deps             ● │┃  ▾ ON THEIR OWN                                                                                                                                          ┃
-│   ○ try-ratatui              ○ │┃      ● nightly-deps              on its own working      1 h     shop            deps                Opus 5.5   38%                                      ┃
-│                                │┃      ○ try-ratatui               on its own idle         52 min  sandbox         main                           ?                                        ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
+│ ▾ LEADS ────────────────────── │┃   NAME                         STATE           SINCE   WHAT IT DOES                            REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
+│   ◆ lead-shop                ◉ │┃ ▾ ◆ lead-shop                  ◉ 1 waits       41 min  missions 2  workers 4                   shop                       main            38%  Opus 5.5  ┃
+│                                │┃ ├─▾ ◆ checkout                 ◉ 1 waits       12 min  Sell more than one thing per cart       shop                       main            38%  Opus 5.5  ┃
+│ ▾ MISSIONS ─────────────────── │┃ │ ├─▾ api-orders               ◉ permission    12 min  Bash: pytest tests/orders -q            shop-api   +212 −18 ↑3     feat/orders     38%  Opus 5.5  ┃
+│   ◆ auth-refactor            ● │┃ │ │ ├── cart totals            ◇ runs          2 min   Explore                                                                                           ┃
+│   ◆ checkout                 ◉ │┃ │ │ ├── watch the build        ◎ runs          4 min   compiling volee-daemon                                                                            ┃
+│                                │┃ │ │ ├── cargo test --workspace ▷ runs          5 min                                                                                                     ┃
+│ ▾ NO MISSION ───────────────── │┃ │ │ ╰── gate.sh                ▫ runs          30 min  left on its own                                                                                   ┃
+│   ✓ old-alone                ○ │┃ │ ├── docs-api                 ✓ finished      26 min  Documents the orders endpoints          shop-docs  +40 −0 ↑1       docs/orders     38%  Haiku 4.5 ┃
+│▸  ✓ old-under                ○ │┃ │ ╰── web-checkout             ● working       3 min   changes CartPage.tsx                    shop-web   +96 −4 ↑1       feat/checkout   22%  Opus 5.5  ┃
+│                                │┃ ├── ◆ auth-refactor            ● working       7 min                                           shop-api                   main            38%  Opus 5.5  ┃
+│ ▾ ON THEIR OWN ─────────────── │┃ ╰─▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                  ┃
+│   ● nightly-deps             ● │┃▌  ╰── old-under                ✓ finished      26 min  Documents the orders endpoints          shop-docs  +40 −0 ↑1       docs/orders     38%  Haiku 4.5 ┃
+│   ○ try-ratatui              ○ │┃ ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                                                                                                    ┃
+│                                │┃ ╰── old-alone                  ✓ finished      26 min  Documents the orders endpoints          shop-docs  +40 −0 ↑1       docs/orders     38%  Haiku 4.5 ┃
+│                                │┃ ▾ ON THEIR OWN                                                                                                                                           ┃
+│                                │┃ ├── nightly-deps               ● working       1 h                                             shop                       deps            38%  Opus 5.5  ┃
+│                                │┃ ╰── try-ratatui                ○ idle          52 min  Try ratatui widgets on a scratch proje… sandbox                    main            ?              ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -50,5 +50,5 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ M read  ↵ open  d diff  o read ╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  d diff  o read ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  v tree  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

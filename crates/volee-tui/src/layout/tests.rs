@@ -38,6 +38,11 @@ fn arrow(app: &mut App, key: KeyCode) {
     app.key(KeyEvent::new(key, KeyModifiers::NONE));
 }
 
+/// How many agents have a line of their own.
+fn everybody(app: &App) -> usize {
+    app.snapshot.agents.iter().filter(|a| app.stands(a)).count()
+}
+
 /// `count` workers under the mission `search`, on top of what is there.
 fn crowd(mut machine: Snapshot, count: usize) -> Snapshot {
     let worker = machine
@@ -82,10 +87,10 @@ fn sound(plan: &Plan, width: i32, agents: usize) {
 
 #[test]
 fn the_whole_tree_fits_any_width_and_nothing_covers_anything() {
-    for (machine, agents) in [(big(), 13), (four_missions(), 12), (crowd(big(), 40), 53)] {
+    for machine in [big(), four_missions(), crowd(big(), 40), snapshot()] {
         let app = on("lead-shop", machine);
         for width in [36, 56, 70, 114, 250] {
-            sound(&lines(&app, width), width, agents);
+            sound(&lines(&app, width), width, everybody(&app));
         }
     }
 }
@@ -119,7 +124,7 @@ fn a_mission_without_a_lead_and_one_without_a_worker() {
     let mut machine = big();
     machine.agents.retain(|a| a.place != Place::Lead);
     let app = on("mission-search", machine);
-    sound(&lines(&app, 70), 70, 4);
+    sound(&lines(&app, 70), 70, everybody(&app));
 
     let mut app = on("mission-docs", four_missions());
     app.zoom.on = vec!["mission-docs".to_owned()];
@@ -133,21 +138,37 @@ fn sessions_on_their_own_are_side_by_side() {
     let first = machine.agents[0].session_id.clone();
     let app = on(&first, machine);
     let plan = lines(&app, 70);
-    sound(&plan, 70, crate::rows::tree(&app).len());
+    sound(&plan, 70, everybody(&app));
     assert!(plan.nodes.iter().all(|n| n.via.is_empty()));
 }
 
 #[test]
-fn another_lead_has_a_tree_of_its_own() {
+fn every_lead_is_there_with_its_missions_one_under_the_other() {
     let mut machine = big();
-    let mut second = machine.agents[0].clone();
-    second.session_id = "lead-blog".to_owned();
-    second.name = Some("lead-blog".to_owned());
-    machine.agents.push(second);
-    let app = on("lead-shop", machine.clone());
-    assert_eq!(lines(&app, 70).nodes.len(), 13);
-    let app = on("lead-blog", machine);
-    assert_eq!(lines(&app, 70).nodes.len(), 1);
+    let mut others = big().agents;
+    for agent in &mut others {
+        agent.session_id = format!("blog-{}", agent.session_id);
+        agent.name = Some(agent.session_id.clone());
+        agent.parent = agent.parent.as_ref().map(|id| format!("blog-{id}"));
+    }
+    machine.agents.extend(others);
+    for selected in ["lead-shop", "blog-lead-shop", "index"] {
+        let app = on(selected, machine.clone());
+        for width in [36, 70, 250] {
+            let plan = lines(&app, width);
+            sound(&plan, width, everybody(&app));
+            let rows = |lead: &str| {
+                let lead = app.agent(lead).unwrap();
+                let team = tree::subtree(&app, lead).into_iter();
+                let rows = team.map(|a| plan.find(&a.session_id).unwrap().y);
+                rows.collect::<Vec<_>>()
+            };
+            let (first, second) = (rows("blog-lead-shop"), rows("lead-shop"));
+            // A blank line between the two, and nobody of the one in the other.
+            assert_eq!(first.iter().max().unwrap() + 2, second[0], "{width}");
+            assert!(second.iter().all(|y| *y >= second[0]));
+        }
+    }
 }
 
 #[test]
@@ -165,13 +186,13 @@ fn long_and_wide_names_are_cut_and_the_state_stays() {
         let shown = screen(&mut app, size);
         assert!(shown.contains('…') && shown.contains("▷1"), "{shown}");
         let width = i32::from(app.zoom.area.width) - 4;
-        sound(&lines(&app, width), width, 13);
+        sound(&lines(&app, width), width, everybody(&app));
     }
 }
 
 #[test]
 fn the_selected_agent_is_on_screen_at_every_size_and_what_is_not_is_counted() {
-    for keys in ["-", "-++"] {
+    for keys in ["-", "-+", "-++"] {
         let mut app = on("mission-search", crowd(big(), 40));
         for size in SIZES.into_iter().chain(SIZES.into_iter().rev()) {
             screen(&mut app, size);
@@ -230,7 +251,7 @@ fn the_arrows_reach_everybody_and_come_back() {
             }
             at += 1;
         }
-        assert_eq!(seen.len(), 25, "{size:?}: {seen:?}");
+        assert_eq!(seen.len(), everybody(&app), "{size:?}: {seen:?}");
         for _ in 0..60 {
             screen(&mut app, size);
             arrow(&mut app, KeyCode::Down);
@@ -350,19 +371,19 @@ fn every_level_counts_who_is_out_of_sight_and_who_waits_there() {
         }
     }
     for size in SIZES {
-        for keys in ["-", "+", "++"] {
+        for keys in ["-", "", "+"] {
             let mut app = on("mission-search", machine.clone());
             screen(&mut app, size);
             press(&mut app, keys);
             let (above, below) = frame(&mut app, size);
             let edges = format!("{above}{below}");
             assert!(edges.contains(" wait"), "{size:?} {keys:?}\n{edges}");
-            assert!(edges.contains(['▾', '▸', '◂', '▴']), "{edges}");
+            assert!(edges.contains(['▾', '▴']), "{edges}");
             let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
             crate::draw::draw(&mut app, &mut buffer);
             let y = app.zoom.area.bottom() - 1;
             let marks = (0..size.0).map(|x| &buffer[(x, y)]);
-            let mut marks = marks.filter(|c| ["▾", "◂", "▸"].contains(&c.symbol()));
+            let mut marks = marks.filter(|c| c.symbol() == "▾");
             assert!(marks.all(|c| c.fg == theme_color(crate::theme::RED)));
         }
     }

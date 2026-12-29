@@ -130,7 +130,9 @@ impl App {
             // The list may be another one since: a yes is for what was asked.
             let yes = code == KeyCode::Char('y') && setting.key == ANSWERS;
             return if yes {
-                self.set(window, &setting, Some(true.into()))
+                // Over a "no" chosen here, it is what config.lua says again.
+                let back = setting.config == Some(Value::Bool(true));
+                self.set(window, &setting, (!back).then(|| true.into()))
             } else {
                 self.overlay = Some(Overlay::Settings(window));
                 None
@@ -152,6 +154,14 @@ impl App {
             KeyCode::Right | KeyCode::Char('l' | ' ') => {
                 return self.settings_step(window, &setting, true);
             }
+            // What it goes back to may give the right: it is asked as well.
+            KeyCode::Char('r')
+                if setting.key == ANSWERS
+                    && !setting.on()
+                    && setting.config == Some(Value::Bool(true)) =>
+            {
+                window.asks = true;
+            }
             KeyCode::Char('r') if setting.source == Source::Chosen => {
                 return self.set(window, &setting, None);
             }
@@ -159,7 +169,7 @@ impl App {
                 self.overlay = Some(Overlay::Settings(window));
                 return Some(self.hear_setting(&setting.key));
             }
-            KeyCode::Char('e') if setting.source == Source::ConfigLua => {
+            KeyCode::Char('e') if in_config(&setting) => {
                 let folder = self.changing.folder.clone()?;
                 let line = setting.lines.first().map_or(1, |line| line.number);
                 self.overlay = None;
@@ -184,7 +194,7 @@ impl App {
         forward: bool,
     ) -> Option<Effect> {
         if setting.refused.is_some() {
-            window.said = Some((false, locked(setting)));
+            window.said = setting.refused.clone().map(|why| (false, why));
             self.overlay = Some(Overlay::Settings(window));
             return None;
         }
@@ -206,9 +216,14 @@ impl App {
         setting: &Setting,
         value: Option<Value>,
     ) -> Option<Effect> {
-        let now = value.as_ref().unwrap_or(&setting.default);
+        let below = setting.config.as_ref();
+        let now = (value.as_ref().or(below)).unwrap_or(&setting.default);
         let name = words(&setting.key).map_or(setting.key.as_str(), |words| words.name);
-        let how = if value.is_some() { "" } else { ", the default" };
+        let how = match (&value, below) {
+            (Some(_), _) => "",
+            (None, Some(_)) => ", as config.lua says",
+            (None, None) => ", the default",
+        };
         window.said = Some((true, format!("✓ {name}: {}{how}", said(&setting.key, now))));
         self.overlay = Some(Overlay::Settings(window));
         self.change_setting(&setting.key, value)
@@ -271,11 +286,7 @@ impl App {
     }
 }
 
-/// Why a line does not change here, in one line.
-fn locked(setting: &Setting) -> String {
-    if setting.source == Source::ConfigLua {
-        "config.lua sets it, which wins: change it there".to_owned()
-    } else {
-        setting.refused.clone().unwrap_or_default()
-    }
+/// Whether `config.lua` says something of it, chosen over or not.
+pub(super) fn in_config(setting: &Setting) -> bool {
+    setting.source == Source::ConfigLua || setting.config.is_some()
 }

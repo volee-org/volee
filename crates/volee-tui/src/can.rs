@@ -14,7 +14,7 @@ use volee_proto::ui::{Place, UiAgent};
 
 use crate::act::Mode;
 use crate::app::{App, CLOSED, Connection, Overlay, Report, Status, Zone};
-use crate::drawer::Drawer;
+use crate::drawer::{Drawer, Shape};
 
 /// Why nothing goes to the daemon.
 pub(crate) const UNREACHABLE: &str = "The daemon is unreachable: nothing can be asked of it now.";
@@ -92,10 +92,11 @@ pub(crate) enum Do {
     Hidden,
     /// `/`.
     Filter,
-    /// `+`, `-` and `0` in the Tree.
+    /// `s` in the list: another order.
+    Sort,
+    /// `+` and `-` in the Tree.
     ZoomIn,
     ZoomOut,
-    ZoomAuto,
     /// `n` in the zoom on a mission: one more action.
     NewAction,
     /// `s` there: the action under the cursor.
@@ -162,11 +163,11 @@ impl App {
             Do::Open
                 | Do::Hidden
                 | Do::Filter
+                | Do::Sort
                 | Do::Setup
                 | Do::Demo
                 | Do::ZoomIn
                 | Do::ZoomOut
-                | Do::ZoomAuto
                 | Do::ReadResult
         );
         if offline && !local {
@@ -430,13 +431,18 @@ impl App {
             | Do::CloseReleased => self.can_on_actions(what),
             Do::ZoomIn => self.can_zoom(true),
             Do::ZoomOut => self.can_zoom(false),
-            Do::ZoomAuto => self.can_zoom_auto(),
             Do::Filter => {
                 if self.snapshot.agents.is_empty() {
                     return no("There is no agent to filter yet.");
                 }
                 Ok(())
             }
+            Do::Sort => match (self.shape, self.drawer()) {
+                (Shape::Tree, _) => no("Only the list sorts: v turns the tree into it."),
+                // Behind a window, the rows would move unseen.
+                (Shape::List, None) if self.act.mode == Mode::None => Ok(()),
+                (Shape::List, _) => no("The list sorts, not this window: esc goes back."),
+            },
         }
     }
 
@@ -562,7 +568,8 @@ impl App {
             // « For you » has lines of agents that ended and left the list.
             .filter(|agent| {
                 self.reading_work()
-                    || self.shown(agent)
+                    // Kept on screen by the filter for one under it, too.
+                    || self.stands(agent)
                     || self.on_the_inbox() && self.inbox_item().is_some()
             })
             .ok_or_else(|| "No agent is selected.".to_owned())
@@ -823,6 +830,31 @@ mod tests {
         assert!(matches!(app.overlay, Some(Overlay::Told(_))));
     }
 
+    /// A lead that a filter keeps for one of its workers is on screen: what can be
+    /// done with it, and why not, is what it is without the filter.
+    #[test]
+    fn who_is_kept_for_another_is_acted_on_like_the_others() {
+        for session in ["lead-shop", "checkout"] {
+            let whole = app(session);
+            let mut sifted = app(session);
+            sifted.sift("web-checkout".into());
+            sifted.selected = Some(session.to_owned());
+            let agent = sifted.selected_agent().unwrap();
+            assert!(sifted.stands(agent) && !sifted.shown(agent), "{session}");
+            for (_, _, what) in SHOWN {
+                assert_eq!(sifted.can(*what), whole.can(*what), "{session} {what:?}");
+            }
+            press(&mut sifted, "L");
+            let overlay = &sifted.overlay;
+            assert!(matches!(overlay, Some(Overlay::Link(_))), "{overlay:?}");
+        }
+        // One that is not on screen is not acted on.
+        let mut hidden = app("docs-api");
+        hidden.filter = "web-checkout".into();
+        let said = hidden.can(Do::Link);
+        assert_eq!(said, Err("No agent is selected.".to_owned()));
+    }
+
     /// Every key the panels and the windows write, with its action.
     const SHOWN: &[(char, &[&str], Do)] = &[
         ('d', &["d Diff", "d diff"], Do::Diff),
@@ -849,10 +881,10 @@ mod tests {
         ('p', &["p view in"], Do::There),
         ('.', &[". show"], Do::Hidden),
         ('/', &["/ Filter"], Do::Filter),
+        ('s', &["s most urgent first"], Do::Sort),
         ('Z', &["Z ignore"], Do::Ignore),
         ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
         ('-', &["- overview", "- back"], Do::ZoomOut),
-        ('0', &["0 auto"], Do::ZoomAuto),
     ];
 
     /// Every session of the fixture, on every view, with and without the
@@ -902,6 +934,7 @@ mod tests {
                     'd' if app.drawn(Drawer::Worktrees) => &Do::RowDiff,
                     'e' if app.drawn(Drawer::Worktrees) => &Do::RowEdit,
                     'Z' if app.drawn(Drawer::Worktrees) => &Do::RowsClean,
+                    's' if app.drawn(Drawer::Worktrees) => &Do::RowAside,
                     _ => what,
                 };
                 let text = screen(&mut app);

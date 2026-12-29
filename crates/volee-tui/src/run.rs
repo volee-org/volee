@@ -265,6 +265,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.aviary.begin(crate::aviary::shape(&options.view_file));
+    crate::trunk::sides::begin(&mut app, &options.view_file);
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     let drafts_file = options.view_file.with_file_name(crate::write::FILE);
@@ -603,7 +604,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     call(&asked, &options.socket, sender);
                 }
                 Some(Effect::KeepLook(chosen)) => {
-                    if let Err(error) = theme::settings::save(&options.settings, &chosen) {
+                    if let Err(error) =
+                        theme::settings::save(&options.settings, &chosen, held(options, &home))
+                    {
                         app.note = Some(format!(
                             "theme not kept: {}: {error}",
                             options.settings.display()
@@ -620,7 +623,11 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 }
                 Some(Effect::KeepWait(after)) => {
                     app.note = Some(
-                        match theme::settings::save_birds_after(&options.settings, after) {
+                        match theme::settings::save_birds_after(
+                            &options.settings,
+                            after,
+                            held(options, &home),
+                        ) {
                             Ok(()) => "kept: when the birds come by themselves".to_owned(),
                             Err(error) => {
                                 format!("not kept: {}: {error}", options.settings.display())
@@ -633,13 +640,16 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
-                    if let Err(error) = volee_sound::save_changes(file, &kept.before, &kept.after) {
+                    let held = held(options, &home);
+                    let saved = volee_sound::save_changes(file, &kept.before, &kept.after, held);
+                    if let Err(error) = saved {
                         app.note = Some(format!(
                             "sound not kept: {}: {error}",
                             options.sound_file.display()
                         ));
                     } else {
                         app.sound.chosen = volee_sound::load_chosen(file);
+                        app.sound.config = volee_sound::under(&app.sound.config, file);
                         app.note =
                             Some("sound kept: the daemon uses it at the next one".to_owned());
                     }
@@ -829,6 +839,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
             .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         if !alone {
             crate::aviary::keep_tree(&mut app, &options.view_file, false);
+            crate::trunk::sides::keep(&mut app, &options.view_file, false);
         }
         pending = match receiver.recv_timeout(wait) {
             Ok(message) => Some(message),
@@ -844,6 +855,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     }
     if !alone {
         crate::aviary::keep_tree(&mut app, &options.view_file, true);
+        crate::trunk::sides::keep(&mut app, &options.view_file, true);
     }
     // Then what the person did, while the screen is still there to say it: the
     // answers of the last seconds leave, and nothing goes before its answer came.
@@ -1043,6 +1055,15 @@ impl Viewed {
         }
         live.is_none() && self.handle.take().is_some()
     }
+}
+
+/// Whether `config.lua` holds a setting as something is kept: it may have changed
+/// since the interface opened.
+fn held(options: &Options, home: &Path) -> impl Fn(&volee_config::settings::Spec) -> bool {
+    let file = options.settings.with_file_name("config.lua");
+    let written = volee_config::Config::load(&file, home).ok();
+    let written = written.map(|config| config.written);
+    move |spec| volee_config::chosen::holds(written.as_ref(), spec)
 }
 
 /// The size of a terminal of volee's own: the room of a conversation, exactly.

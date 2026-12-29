@@ -4,11 +4,14 @@ expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders
 ┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  repo…  / ━━━━━━┓
-┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
-┃                                                                              ┃
-┃▸   ◉ api-orders        permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
-┃    ● web-checkout      working      3 min   shop-web   22%   +96 −4 ↑1       ┃
-┃    ○ try-ratatui       idle         52 min  sandbox    ?                     ┃
+┃   NAME                     STATE           SINCE   WHAT IT DOES              ┃
+┃▌▾ api-orders               ◉ permission    12 min  Bash: pytest tests/order… ┃
+┃ ├── cart totals            ◇ runs          2 min   Explore                   ┃
+┃ ├── watch the build        ◎ runs          4 min   compiling volee-daemon    ┃
+┃ ├── cargo test --workspace ▷ runs          5 min                             ┃
+┃ ╰── gate.sh                ▫ runs          30 min  left on its own           ┃
+┃   web-checkout             ● working       3 min   changes CartPage.tsx      ┃
+┃   try-ratatui              ○ idle          52 min  Try ratatui widgets on a… ┃
 ┃                                                                              ┃
 ┃  These are your Claude Code sessions, started as usual. When one needs you   ┃
 ┃  it turns red: M answers it, ↵ shows its screen.                             ┃
@@ -21,8 +24,5 @@ expression: "screen(&mut app, width, height)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

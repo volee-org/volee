@@ -7,28 +7,28 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
 │ ▾ ╔═ link · try-ratatui ═════════════════════════════════════════════════════════════════════╗   ┃
 │   ║                                                                                          ║   ┃
-│   ║  Claude Code · a terminal · on its own, not linked                                       ║%  ┃
+│   ║  Claude Code · a terminal · on its own, not linked                                       ║   ┃
 │ ▾ ║                                                                                          ║   ┃
 │   ║  WHERE DOES IT GO?                                                                       ║   ┃
-│   ║                                                                                          ║   ┃
-│   ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║   ┃
-│ ▾ ║    2  new mission under lead-shop           this session becomes its coordinator         ║   ┃
-│   ║    3  make it a lead                        you talk to it, it starts the others         ║   ┃
-│▸  ║    4  on its own                            no link (this is also how you unlink)        ║   ┃
-│   ║                                                                                          ║   ┃
-│   ║                                                                                          ║   ┃
-╰─ ?║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║   ┃
-╭─ t║  It stays where it is and is not typed in.                                               ║   ┃
-│ ○ ║                                                                                          ║   ┃
-│ re║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║   ┃
-│ br║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║   ┃
-│ ro║    for the work in progress.                                                             ║   ┃
-│ ct║  An AI without hooks: copy these words to it yourself.                                   ║   ┃
-│ wh║                                                                                          ║   ┃
-│ to║                                                                                          ║   ┃
+│   ║                                                                                          ║─╮ ┃
+│   ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║ │ ┃
+│ ▾ ║    2  new mission under lead-shop           this session becomes its coordinator         ║ │ ┃
+│   ║    3  make it a lead                        you talk to it, it starts the others         ║─╯ ┃
+│▸  ║    4  on its own                            no link (this is also how you unlink)        ║─╮ ┃
+│   ║                                                                                          ║ │ ┃
+│   ║                                                                                          ║ │ ┃
+╰─ ?║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║─╯ ┃
+╭─ t║  It stays where it is and is not typed in.                                               ║─╮ ┃
+│ ○ ║                                                                                          ║ │ ┃
+│ re║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║ │ ┃
+│ br║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║─╯ ┃
+│ ro║    for the work in progress.                                                             ║─╮ ┃
+│ ct║  An AI without hooks: copy these words to it yourself.                                   ║ │ ┃
+│ wh║                                                                                          ║ │ ┃
+│ to║                                                                                          ║─╯ ┃
 │   ║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   ┃
 │   ║                                                                                          ║   ┃
 │   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  LINK   esc close

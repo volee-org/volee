@@ -75,6 +75,8 @@ class Agent:
         self.claude, self.number, self.cwd = claude, number, cwd
         self.name = name or "agent-{}".format(number)
         self.rng = random.Random(number)
+        # Of its own: what is asked to time the screen must not change what the agent does next.
+        self.probing = random.Random(-1 - number)
         self.started = int(time.time() * 1000)
         self.busy, self.steps, self.probe = False, 0, "?" * 10
         self.process = self.program()
@@ -150,7 +152,7 @@ class Agent:
     def ask_shown(self):
         """A call whose text has no character in common with the last one, place by place: the
         interface only writes what changed, so all of it is written, in one piece."""
-        self.probe = "".join(self.rng.choice([c for c in string.ascii_uppercase if c != old])
+        self.probe = "".join(self.probing.choice([c for c in string.ascii_uppercase if c != old])
                              for old in self.probe)
         return self.probe, self.body("PreToolUse", tool_name="Bash", tool_use_id=self.probe,
                                      tool_input={"command": self.probe})

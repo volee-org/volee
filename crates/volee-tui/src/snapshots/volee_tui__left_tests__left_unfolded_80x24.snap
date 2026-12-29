@@ -5,16 +5,14 @@ expression: shown
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
-┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
-┃                                                                              ┃
-┃  ▾ ◆ lead-shop         idle         41 min  shop       38%                   ┃
-┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
-┃  ▾ ON THEIR OWN                                                              ┃
-┃      ● nightly-deps    working      1 h     shop       38%                   ┃
-┃      ○ try-ratatui     idle         52 min  sandbox    ?                     ┃
-┃  ▾ CLOSED MISSIONS                                                           ┃
-┃▸     ◌ web-checkout    ended        3 min   shop-web   22%   +96 −4 ↑1       ┃
-┃                                                                              ┃
+┃   NAME              STATE        SINCE   WHAT IT DOES             REPOSITORY ┃
+┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0    shop       ┃
+┃ ╰── ◆ auth-refactor ● working    7 min                            shop-api   ┃
+┃ ▾ ON THEIR OWN                                                               ┃
+┃ ├── nightly-deps    ● working    1 h                              shop       ┃
+┃ ╰── try-ratatui     ○ idle       52 min  Try ratatui widgets on … sandbox    ┃
+┃ ▾ CLOSED MISSIONS                                                            ┃
+┃▌╰── web-checkout    ◌ ended      3 min   left by the mission che… shop-web   ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
@@ -24,5 +22,7 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   v tree  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

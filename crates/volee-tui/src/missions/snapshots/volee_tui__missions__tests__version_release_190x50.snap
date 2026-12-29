@@ -50,5 +50,5 @@ expression: shown
 │ where    a terminal            │┃  a    One more fix first...                                                                                                                              ┃
 │                                │┃  esc  Wait                    the next fix joins this version                                                                                            ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
-╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  CONFIRM   y yes   esc no

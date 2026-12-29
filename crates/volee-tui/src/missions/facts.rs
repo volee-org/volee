@@ -1,6 +1,8 @@
 //! What a mission without a coordinator is on screen: with one agent, that
 //! agent's own card and line; with several, a line of its own above them.
 
+use unicode_width::UnicodeWidthStr;
+use volee_proto::roles::RoleSource;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
@@ -90,13 +92,10 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
             team.next().is_some_and(stays) && team.next().is_none()
         } else {
             let mut agents = snapshot.agents.iter();
-            agents.any(|a| {
-                a.place == Place::Mission
-                    && a.mission.as_ref() == Some(&card.name)
-                    && (stays(a) || a.finished)
-            })
+            agents.any(|a| coordinates(a, card) && (stays(a) || a.finished))
         };
         if is_it {
+            under_linked(&mut snapshot.agents, card);
             continue;
         }
         let id = format!("{NODE}{}", card.name);
@@ -122,6 +121,37 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
     }
     snapshot.agents.extend(nodes);
     snapshot
+}
+
+/// Puts the agents of a mission under the coordinator that was linked to it. Once its
+/// session ended, or while another one is there too, their reports go to the lead: they
+/// are its agents all the same. Of two coordinators, one is the line of the mission and
+/// the other is under it: the same one as in the birds, by what never changes, so that no
+/// card moves when one of them works or ends.
+fn under_linked(agents: &mut [UiAgent], card: &MissionCard) {
+    let there = agents.iter().filter(|a| coordinates(a, card));
+    let there: Vec<String> = there.map(|a| a.session_id.clone()).collect();
+    let chief = agents.iter().filter(|a| coordinates(a, card) && stays(a));
+    let Some(chief) = chief.min_by_key(|a| &a.session_id) else {
+        return;
+    };
+    let linked = matches!(
+        chief.role_source,
+        Some(RoleSource::Linked | RoleSource::Proposed)
+    );
+    let chief = chief.session_id.clone();
+    for agent in agents.iter_mut().filter(|a| a.session_id != chief) {
+        let above = agent.parent.as_ref().is_some_and(|p| there.contains(p));
+        if coordinates(agent, card)
+            || works_for(agent, card) && !above && (linked || there.len() > 1)
+        {
+            agent.parent = Some(chief.clone());
+        }
+    }
+}
+
+fn coordinates(agent: &UiAgent, card: &MissionCard) -> bool {
+    agent.place == Place::Mission && agent.mission.as_ref() == Some(&card.name)
 }
 
 /// The agents and missions as the daemon says them: closing one acts on
@@ -414,7 +444,14 @@ impl App {
 
     /// Whether this line is a mission: a coordinator, or [`App::mission_shown`].
     pub(crate) fn is_mission(&self, agent: &UiAgent) -> bool {
-        agent.place == Place::Mission || self.mission_shown(agent).is_some()
+        agent.place == Place::Mission && !self.second(agent) || self.mission_shown(agent).is_some()
+    }
+
+    /// Whether another coordinator of its mission is the line of that mission.
+    pub(crate) fn second(&self, agent: &UiAgent) -> bool {
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        agent.place == Place::Mission
+            && above.is_some_and(|a| a.place == Place::Mission && a.mission == agent.mission)
     }
 
     /// Whether it carries the mark of what others hang from: a lead or a
@@ -604,7 +641,7 @@ impl App {
         !self.reading_work()
             && self
                 .selected_agent()
-                .is_some_and(|agent| self.shown(agent) && self.to_close(agent))
+                .is_some_and(|agent| self.stands(agent) && self.to_close(agent))
     }
 
     /// What is to read of a mission: the newest thing that came of it and that
@@ -661,17 +698,83 @@ impl App {
         if waiting > 0 {
             return Status::Waits(waiting);
         }
-        [Status::Finished, Status::Result, Status::Working]
+        // While one of them works the mission is not finished: what is to read is
+        // counted beside, see `first_of_all`.
+        [Status::Working, Status::Finished, Status::Result]
             .into_iter()
             .find(|s| states.contains(s))
             .unwrap_or(Status::Idle)
     }
 
-    /// The same in words: `1 waits · 2 working · 1 idle`.
+    /// `1 finished`: what comes first in a mission without a coordinator where others
+    /// still work, for where its whole count has no room. With its count it does not
+    /// say that the mission is finished, and what is for the person is before who works.
+    pub(crate) fn first_of_all(&self, node: &UiAgent) -> Option<String> {
+        if !is_node(node) || self.state_of_all(node) != Status::Working {
+            return None;
+        }
+        let first = self.sums(node).into_iter().next()?;
+        (!first.ends_with(&Status::Working.words())).then_some(first)
+    }
+
+    /// `3 at work`: how many agents of a mission work while whoever coordinates it
+    /// rests, or has ended its turn with something to read. The mission is neither
+    /// idle nor finished then, and every place says it with the sign and the color
+    /// of [`Status::Working`]. `None` when its own state says more.
+    pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<String> {
+        let rests = matches!(
+            self.status(mission),
+            Status::Idle | Status::Merged | Status::Finished | Status::Result
+        );
+        // The other coordinator of a mission has agents of its own under it too.
+        let leads = self.is_mission(mission) || self.second(mission);
+        if !rests || !leads || is_node(mission) {
+            return None;
+        }
+        let under = self.under(&mission.session_id);
+        let works = |a: &&&UiAgent| self.own_status(a) == Status::Working;
+        let working = under.iter().filter(works).count();
+        (working > 0).then(|| format!("{working} at work"))
+    }
+
+    /// The same in words, the most urgent first: `1 waits · 2 working · 1 idle`.
     pub(crate) fn summary(&self, node: &UiAgent) -> String {
+        let parts = self.sums(node);
+        if parts.is_empty() {
+            return self.no_agent(node).to_owned();
+        }
+        parts.join(BETWEEN)
+    }
+
+    /// The same in `room` columns: a part that does not fit is left out whole,
+    /// the least urgent first, and `…` says that there is more.
+    pub(crate) fn summary_within(&self, node: &UiAgent, room: usize) -> String {
+        let parts = self.sums(node);
+        let Some(first) = parts.first() else {
+            return self.no_agent(node).to_owned();
+        };
+        let mut said = None;
+        for kept in 1..=parts.len() {
+            let mut words = parts[..kept].join(BETWEEN);
+            if kept < parts.len() {
+                words.push_str(BETWEEN);
+                words.push('…');
+            }
+            if words.width() > room {
+                break;
+            }
+            said = Some(words);
+        }
+        said.unwrap_or_else(|| first.clone())
+    }
+
+    /// How many agents under it are in each state, those that wait first.
+    fn sums(&self, node: &UiAgent) -> Vec<String> {
         let mut said: Vec<(String, usize)> = Vec::new();
         let mut waiting = 0;
-        for agent in self.under(&node.session_id) {
+        let mut under = self.under(&node.session_id);
+        under.sort_by_key(|agent| self.urgency(agent));
+        for agent in under {
             let status = self.own_status(agent);
             if status.waits_for_you() {
                 waiting += 1;
@@ -683,26 +786,27 @@ impl App {
                 None => said.push((words, 1)),
             }
         }
-        let mut parts = Vec::new();
-        if waiting > 0 {
-            parts.push(Status::Waits(waiting).words());
+        let first = (waiting > 0).then(|| Status::Waits(waiting).words());
+        let others = said.iter().map(|(words, n)| format!("{n} {words}"));
+        first.into_iter().chain(others).collect()
+    }
+
+    /// What is said of a mission nobody is under.
+    fn no_agent(&self, node: &UiAgent) -> &'static str {
+        let begun = |a: &Action| a.state != Step::Next;
+        let card = self.mission_of(node);
+        if card.is_some_and(|c| c.actions.iter().any(Action::on_its_way)) {
+            "its agent starts"
+        } else if card.is_some_and(|c| c.actions.iter().any(begun)) {
+            "no agent"
+        } else {
+            "no agent yet"
         }
-        parts.extend(said.iter().map(|(words, n)| format!("{n} {words}")));
-        if parts.is_empty() {
-            let begun = |a: &Action| a.state != Step::Next;
-            let card = self.mission_of(node);
-            return if card.is_some_and(|c| c.actions.iter().any(Action::on_its_way)) {
-                "its agent starts"
-            } else if card.is_some_and(|c| c.actions.iter().any(begun)) {
-                "no agent"
-            } else {
-                "no agent yet"
-            }
-            .to_owned();
-        }
-        parts.join(" · ")
     }
 }
+
+/// What is between two parts of a count.
+const BETWEEN: &str = " · ";
 
 /// Who runs for the mission `name`, in words, when somebody does.
 pub(crate) fn runs_again(snapshot: &Snapshot, name: &str) -> Option<String> {

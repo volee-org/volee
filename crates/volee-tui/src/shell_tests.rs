@@ -922,15 +922,28 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
         let columns = listed.unwrap().0.x..size.0;
         let asks = row(&mut app, size, columns.clone(), "nightly-deps");
         let titles = words(&row(&mut app, size, columns.clone(), "STATE"));
+        let title = |name: &str| {
+            let before = titles.find(name).map(|at| &titles[..at]);
+            before.map(|before| before.chars().count())
+        };
+        let (state, since) = (title("STATE").unwrap(), title("SINCE").unwrap());
         let text = words(&asks);
+        // After the words of the state, in its column.
         let mark = sign(&asks, "◐", crate::theme::YELLOW).unwrap();
-        assert_ne!(asks[mark + 1].0, " ", "{size:?}: {text}");
-        assert!(text.contains("nightly-deps"), "{size:?}: {text}");
+        assert!((state..since).contains(&mark), "{size:?}: {text}");
+        let said = words(&asks[state..mark]);
+        assert!(said.contains("working"), "{size:?}: {text}");
         let opinions = std::mem::take(&mut app.opinions);
         let before = words(&row(&mut app, size, columns.clone(), "STATE"));
         assert_eq!(titles, before, "{size:?}");
-        let quiet = words(&row(&mut app, size, columns.clone(), "nightly-deps"));
-        assert_eq!(text.replace('◐', " "), quiet, "{size:?}");
+        // What it does is what it would like an opinion about: the rest stays.
+        let end = title("WHAT IT DOES").unwrap_or(asks.len());
+        let quiet = row(&mut app, size, columns.clone(), "nightly-deps");
+        assert_eq!(
+            words(&asks[state..end]).replace('◐', " "),
+            words(&quiet[state..end]),
+            "{size:?}"
+        );
         app.opinions = opinions;
 
         // Folded, the red words of the one that waits go first.
@@ -946,35 +959,49 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
     }
 }
 
-/// The tree drawn as lines has the mark too, on the left of the state, and a name
-/// too long for its room does not touch what comes after it.
+/// The overview has the mark too, at the end of the line, where nothing else goes:
+/// no sign of any line moves for it.
 #[test]
-fn the_lines_of_the_tree_mark_an_opinion_and_keep_the_name_apart() {
+fn the_overview_marks_an_opinion_and_moves_nothing() {
     let long = "a-name-longer-than-its-room-".repeat(4);
-    for size in [(120, 40), (80, 24)] {
+    for size in SIZES {
         for name in ["nightly-deps", long.as_str()] {
             let mut app = one_opinion(name);
             app.selected = Some("nightly-deps".to_owned());
             screen(&mut app, size.0, size.1);
+            letter(&mut app, '-');
+            screen(&mut app, size.0, size.1);
             // The tree is drawn after the rail.
             let line = app.hits.iter().rfind(|hit| hit.1 == "nightly-deps");
-            let columns = line.unwrap().0.x..size.0;
-            let asks = row(&mut app, size, columns.clone(), &name[..8]);
+            let line = line.unwrap().0;
+            let of = |app: &mut App| {
+                let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+                crate::draw::draw(app, &mut buffer);
+                let cells = (line.x..line.right()).map(|x| &buffer[(x, line.y)]);
+                let line = cells.map(|cell| (cell.symbol().to_owned(), cell.fg));
+                let line = line.collect::<Vec<_>>();
+                let inside = app.zoom.area.inner(ratatui::layout::Margin::new(1, 1));
+                let all = inside.positions().map(|at| buffer[at].symbol().to_owned());
+                (line, all.collect::<String>())
+            };
+            let (asks, all) = of(&mut app);
             let text = words(&asks);
-            let mark = sign(&asks, "◐", crate::theme::YELLOW);
-            let mark = mark.unwrap_or_else(|| panic!("{size:?}: {text}"));
-            assert_ne!(asks[mark + 1].0, " ", "{size:?}: {text}");
-            assert!(text.contains(" on its own"), "{size:?}: {text}");
-            assert_eq!(text.contains("… "), name == long, "{size:?}: {text}");
+            assert!(sign(&asks, "◐", crate::theme::YELLOW).is_some(), "{text}");
+            assert!(text.trim_end().ends_with(" ◐"), "{size:?}: {text}");
+            assert_eq!(text.contains('…'), name == long, "{size:?}: {text}");
             app.opinions.clear();
-            let quiet = words(&row(&mut app, size, columns, &name[..8]));
-            assert_eq!(text.replace('◐', " "), quiet, "{size:?}");
+            let (quiet, still) = of(&mut app);
+            assert_eq!(words(&quiet), text.replace('◐', " "), "{size:?}");
+            assert_eq!(all.replace('◐', " "), still, "{size:?}");
         }
     }
 }
 
+/// Whole, or not there: on a narrow screen the column leaves the list (ADR 0071,
+/// point 16), and the detail has them.
 #[test]
-fn the_list_has_the_changes_whole() {
+fn the_list_has_the_changes_whole_or_not_at_all() {
+    let whole = "+212 −118 ↑3 dirty";
     for size in SIZES {
         let mut app = app();
         let mut agents = app.snapshot.agents.iter_mut();
@@ -983,8 +1010,20 @@ fn the_list_has_the_changes_whole() {
         changes.dirty = true;
         agent.changes = Some(changes);
         app.put_shape(Shape::List);
-        let text = screen(&mut app, size.0, size.1);
-        assert!(text.contains("+212 −118 ↑3 dirty"), "{size:?}\n{text}");
+        app.selected = Some("web-checkout".to_owned());
+        screen(&mut app, size.0, size.1);
+        // The list is drawn after the rail and the box under it, which have them too.
+        let listed = app.hits.iter().rfind(|hit| hit.1 == "web-checkout");
+        let columns = listed.unwrap().0.x..size.0;
+        let titles = words(&row(&mut app, size, columns.clone(), "STATE"));
+        let text = words(&row(&mut app, size, columns, "web-checkout"));
+        let wide = size.0 >= 200;
+        assert_eq!(titles.contains("CHANGES"), wide, "{size:?}: {titles}");
+        assert_eq!(text.contains(whole), wide, "{size:?}: {text}");
+        assert_eq!(text.contains("+212"), wide, "{size:?}: {text}");
+        app.overlay = Some(Overlay::Card);
+        let detail = screen(&mut app, size.0, size.1);
+        assert!(detail.contains(whole), "{size:?}\n{detail}");
     }
 }
 

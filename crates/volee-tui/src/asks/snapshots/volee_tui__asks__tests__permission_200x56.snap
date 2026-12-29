@@ -18,43 +18,43 @@ expression: shown
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                     ╭────────────────────────────────────────────────────────────────────────────────╮                                                     ║    ┃
-│    ║                                ╔═ What api-orders asks you ═══════════════════════════════════════════════════════════════════════════════════════════════╗                                ║    ┃
+│    ║                                ╔═ What api-orders asks you ═══════════════════════════════════════════════════════════════════════════════════════════════╗                                ║ ─╮ ┃
+│    ║                                ║                                                                                                                          ║                                ║  │ ┃
+│    ║                                ║     O>     api-orders · worker of checkout                                                                               ║                                ║  │ ┃
+│    ║                                ║     AO     ◉ asks you a permission · 2 min                                                                               ║                                ║… │ ┃
+│    ║                                ║            its terminal asks too: the first answer wins                                                                  ║                                ║  │ ┃
+│    ║                                ║                                                                                                                          ║                                ║  │ ┃
+│    ║                                ║  It wants to run this command:                                                                                           ║                                ║  │ ┃
+│    ║                                ║                                                                                                                          ║                                ║──╯ ┃
+│    ║                                ║   $ rm build/cache                                                                                                       ║                                ║in  ┃
+│    ║                                ║                                                                                                                          ║                                ║in  ┃
+│    ║                                ║  It deletes "build/cache". Nothing brings it back.                                                                       ║                                ║in  ┃
 │    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║     O>     api-orders · worker of checkout                                                                               ║                                ║    ┃
-│    ║                                ║     AO     ◉ asks you a permission · 2 min                                                                               ║                                ║    ┃
-│    ║                                ║            its terminal asks too: the first answer wins                                                                  ║                                ║    ┃
-│    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║  It wants to run this command:                                                                                           ║                                ║    ┃
-│    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║   $ rm build/cache                                                                                                       ║                                ║    ┃
-│    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║  It deletes "build/cache". Nothing brings it back.                                                                       ║                                ║    ┃
-│    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║     1 Allow, this time only                                                                                              ║                                ║    ┃
-│    ║                                ║     2 Deny                                                                                                               ║                                ║    ┃
-│    ║                                ║     3 Answer it in its own terminal                                                                                      ║                                ║    ┃
-│    ║                                ║     i deny it, and say why in your own words                                                                             ║                                ║    ┃
-│    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║                                                                                                                          ║                                ║    ┃
-│    ║                                ║  Choose with ↓ or a digit: nothing leaves without ↵.                                                                     ║                                ║    ┃
+│    ║                                ║     1 Allow, this time only                                                                                              ║                                ║ ─╮ ┃
+│    ║                                ║     2 Deny                                                                                                               ║                                ║  │ ┃
+│    ║                                ║     3 Answer it in its own terminal                                                                                      ║                                ║  │ ┃
+│    ║                                ║     i deny it, and say why in your own words                                                                             ║                                ║  │ ┃
+│    ║                                ║                                                                                                                          ║                                ║  │ ┃
+│    ║                                ║                                                                                                                          ║                                ║  │ ┃
+│    ║                                ║  Choose with ↓ or a digit: nothing leaves without ↵.                                                                     ║                                ║──╯ ┃
 │    ║                                ║  ↑↓ 1-3 choose   i write   u undo   o its conversation   esc back to lead-shop                                           ║                                ║    ┃
 │    ║                                ║                                                                                                                          ║                                ║    ┃
 ╰─ ? ║                                ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                                ║    ┃
 ╭─ le║                                                     ╰────────────────────────────────────────────────────────────────────────────────╯                                                     ║    ┃
 │ ◉ 2║                                                      its terminal is smaller: its new size is on its way                                                                                   ║    ┃
-│ rep║                                                                                                                                                                                            ║    ┃
-│ bra║                                                                                                                                                                                            ║    ┃
-│ rol║                                                                                                                                                                                            ║    ┃
-│ mod║                                                                                                                                                                                            ║    ┃
-│ ctx║                                                                                                                                                                                            ║    ┃
-│ whe║                                                                                                                                                                                            ║    ┃
-│    ║                                                                                                                                                                                            ║    ┃
-│    ║                                                                                                                                                                                            ║    ┃
+│ rep║                                                                                                                                                                                            ║ ─╮ ┃
+│ bra║                                                                                                                                                                                            ║  │ ┃
+│ rol║                                                                                                                                                                                            ║  │ ┃
+│ mod║                                                                                                                                                                                            ║  │ ┃
+│ ctx║                                                                                                                                                                                            ║  │ ┃
+│ whe║                                                                                                                                                                                            ║  │ ┃
+│    ║                                                                                                                                                                                            ║  │ ┃
+│    ║                                                                                                                                                                                            ║──╯ ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │    ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
 │                                │┃                                                                                                                                                                    ┃
-╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   FOR YOU   keys answer here, none goes to lead-shop

@@ -2,7 +2,6 @@
 //! the interface.
 
 use anyhow::{Context, Result, bail};
-use volee_config::Sound;
 use volee_sound::{BELL, FILE, Kind, Settings};
 
 use super::repos::home;
@@ -17,7 +16,7 @@ pub(crate) fn status() -> Result<()> {
         println!("{line}");
     }
     println!(
-        "  chosen   {} (config.lua wins, key by key)",
+        "  chosen   {} (config.lua holds the rest, key by key)",
         paths.config_dir.join(FILE).display()
     );
     Ok(())
@@ -73,16 +72,8 @@ pub(crate) fn test(kind: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// Chooses a setting, as `config.lua` would, kept in `sound.json`.
+/// Chooses a setting, over what `config.lua` says of it, kept in `sound.json`.
 pub(crate) fn set(key: &str, value: &str) -> Result<()> {
-    let paths = paths()?;
-    let home = home();
-    let config = volee_config::Config::load(&paths.config_file(), &home)
-        .unwrap_or_default()
-        .sound;
-    if config_sets(&config, key) {
-        bail!("config.lua sets sound.{key}, which wins: change it there");
-    }
     super::settings::choose(&format!("sound.{key}"), Some(read(key, value)?))
 }
 
@@ -95,33 +86,6 @@ fn read(key: &str, value: &str) -> Result<serde_json::Value> {
         )
     })?;
     spec.read(value).map_err(anyhow::Error::msg)
-}
-
-fn kind_key(key: &str) -> Option<(Kind, &str)> {
-    let (word, field) = key.split_once('.')?;
-    Some((Kind::parse(word)?, field))
-}
-
-/// Whether `config.lua` already says the key.
-fn config_sets(config: &Sound, key: &str) -> bool {
-    match key {
-        "enabled" => config.enabled.is_some(),
-        "volume" => config.volume.is_some(),
-        "name" => config.name.is_some(),
-        _ => kind_key(key).is_some_and(|(kind, field)| {
-            let one = match kind {
-                Kind::Question => &config.question,
-                Kind::Permission => &config.permission,
-                Kind::Opinion => &config.opinion,
-                Kind::Finished => &config.finished,
-            };
-            match field {
-                "enabled" => one.enabled.is_some(),
-                "name" => one.name.is_some(),
-                _ => false,
-            }
-        }),
-    }
 }
 
 #[cfg(test)]
@@ -145,16 +109,5 @@ mod tests {
         ] {
             assert!(read(key, value).is_err(), "{key} {value}");
         }
-    }
-
-    #[test]
-    fn config_lua_is_known_to_win() {
-        let config = Sound {
-            volume: Some(10),
-            ..Sound::default()
-        };
-        assert!(config_sets(&config, "volume"));
-        assert!(!config_sets(&config, "name"));
-        assert!(!config_sets(&config, "question.name"));
     }
 }

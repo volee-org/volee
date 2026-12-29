@@ -122,6 +122,13 @@ fn touches(slot: &Slot, (x, y): Point) -> bool {
         .any(|p| on(slot, p))
 }
 
+/// The sides once everybody has one.
+fn seated(who: &Who, kept: &Kept) -> Kept {
+    let mut kept = kept.clone();
+    kept.seat(who);
+    kept
+}
+
 /// Many crowds, each in several views.
 fn many(mut check: impl FnMut(&Who, &Plan, i32, i32)) {
     let mut dice = Dice(0x9e37_79b9);
@@ -296,7 +303,7 @@ fn workers_go_under_their_coordinator_when_the_side_is_narrow() {
 #[test]
 fn a_new_team_goes_to_the_lighter_side_the_largest_first() {
     let crowd = Crowd::new(1, &[(true, 1), (true, 4), (true, 2), (true, 1)], 2);
-    let kept = plan(&crowd.who(), &Kept::default(), 200, 60).kept;
+    let kept = seated(&crowd.who(), &Kept::default());
     // 5 agents on the right, then 3 and 2 on the left. At 5 each, the turn is to the
     // right, and those on their own go to the left.
     assert_eq!(kept.right, ["t1", "t3"]);
@@ -307,7 +314,7 @@ fn a_new_team_goes_to_the_lighter_side_the_largest_first() {
 #[test]
 fn at_equal_weights_the_side_is_the_other_one() {
     let crowd = Crowd::new(1, &[(true, 1); 4], 0);
-    let kept = plan(&crowd.who(), &Kept::default(), 200, 60).kept;
+    let kept = seated(&crowd.who(), &Kept::default());
     assert_eq!(kept.right, ["t0", "t2"]);
     assert_eq!(kept.left, ["t1", "t3"]);
 }
@@ -318,36 +325,45 @@ fn who_comes_goes_under_and_who_goes_gives_its_room_back() {
     for _ in 0..300 {
         let mut crowd = Crowd::any(&mut dice);
         crowd.alone.clear();
-        let before = plan(&crowd.who(), &Kept::default(), 200, 300);
+        let kept = seated(&crowd.who(), &Kept::default());
+        let before = plan(&crowd.who(), &kept, 200, 300);
         // Room enough: only the sizes may change, not the order.
         let mut more = crowd.clone();
         more.teams.push(Crew::new("new", true, dice.below(5)));
-        let after = plan(&more.who(), &before.kept, 200, 300);
+        let grown = seated(&more.who(), &kept);
+        let after = plan(&more.who(), &kept, 200, 300);
+        assert_eq!(plan(&more.who(), &grown, 200, 300), after);
         let but_new = |keys: &[String]| -> Vec<String> {
             keys.iter().filter(|k| *k != "new").cloned().collect()
         };
-        assert_eq!(but_new(&after.kept.left), before.kept.left);
-        assert_eq!(but_new(&after.kept.right), before.kept.right);
-        let last = [&after.kept.left, &after.kept.right].map(|side| side.last());
+        assert_eq!(but_new(&grown.left), kept.left);
+        assert_eq!(but_new(&grown.right), kept.right);
+        let last = [&grown.left, &grown.right].map(|side| side.last());
         assert!(last.iter().flatten().any(|key| *key == "new"));
         // With cards of the same size, nobody has moved.
         let pairs = || before.slots.iter().map(|s| (s, after.slot(s.id).unwrap()));
         if pairs().all(|(a, b)| (a.width, a.height) == (b.width, b.height)) {
             assert!(pairs().all(|(a, b)| (a.x, a.y) == (b.x, b.y)));
         }
-        assert_eq!(plan(&crowd.who(), &after.kept, 200, 300), before);
+        assert_eq!(plan(&crowd.who(), &grown, 200, 300), before);
     }
 }
 
 #[test]
 fn the_same_people_in_the_same_view_have_the_same_places() {
     many(|who, before, width, height| {
-        assert_eq!(&plan(who, &before.kept, width, height), before);
+        assert_eq!(
+            &plan(who, &seated(who, &Kept::default()), width, height),
+            before
+        );
         // Whether a team could be reduced changes nothing while nobody has to be.
         if before.slots.iter().all(|s| !s.reduced()) && before.height <= height {
             let mut busy = who.clone();
             busy.teams.iter_mut().for_each(|t| t.rest = None);
-            assert_eq!(&plan(&busy, &before.kept, width, height), before);
+            assert_eq!(
+                &plan(&busy, &seated(who, &Kept::default()), width, height),
+                before
+            );
         }
     });
 }
@@ -701,22 +717,74 @@ fn a_question_is_never_left_out_and_no_row_is_lost() {
             assert!(card.inside.iter().all(|(_, lines)| *lines > 0));
             assert_eq!(card.under + card.counted, known.programs);
             assert!(card.under <= 3);
-            // A short card is a tall one cut from below, but for the percentage alone.
+            // A short card is a tall one cut from below.
             let what = |card: &super::lines::Said| -> Vec<What> {
-                let all = card.inside.iter().map(|(w, _)| *w);
-                all.filter(|w| *w != What::Diff || known.diff).collect()
+                card.inside.iter().map(|(w, _)| *w).collect()
             };
             assert!(what(&whole).starts_with(&what(&card)));
             // The percentage is said once.
-            assert!(
-                !(known.percent && !known.diff && card.has(What::Gauge) && card.has(What::Diff))
-            );
-            if card.height() + card.under < rows {
-                // Nothing is left to say.
-                assert_eq!(card, whole, "{rows}: {known:?}");
+            assert!(!(card.has(What::Gauge) && card.beside_percent().is_some()));
+            if card.height() + card.under < rows && card != whole {
+                // One row is free under what it runs, and only there.
+                assert_eq!(card.height() + card.under, rows - 1, "{rows}: {known:?}");
+                assert!(rows > 6 && card.under > 0, "{rows}: {known:?}");
             }
         }
     });
+}
+
+#[test]
+fn a_row_is_free_under_what_runs_unless_a_program_or_a_question_needs_it() {
+    use What::{Diff, Doing, Feedback, Purpose, Question};
+    every(|known| {
+        for rows in 7..=13 {
+            let card = said(known, rows);
+            if card.under == 0 || card.height() + card.under < rows {
+                continue;
+            }
+            // Every row is taken: a program would have been left out.
+            let one_less = Known {
+                programs: card.under - 1,
+                ..*known
+            };
+            assert_eq!(
+                said(&one_less, rows).inside,
+                card.inside,
+                "{rows} {known:?}"
+            );
+        }
+    });
+    let agent = Known {
+        question: 2,
+        feedback: true,
+        doing: 1,
+        purpose: 1,
+        diff: true,
+        programs: 1,
+        ..Known::default()
+    };
+    let of = |known: &Known, rows| (said(known, rows).inside, said(known, rows).under);
+    // Six rows are full, and the seventh is the free one.
+    let six = (vec![(Question, 2), (Feedback, 1)], 1);
+    assert_eq!(of(&agent, 6), six);
+    assert_eq!(of(&agent, 7), six);
+    let eight = (vec![(Question, 2), (Feedback, 1), (Diff, 1)], 1);
+    assert_eq!(of(&agent, 8), eight);
+    let works = Known {
+        question: 0,
+        feedback: false,
+        ..agent
+    };
+    let all = vec![(Doing, 1), (Diff, 1), (Purpose, 1)];
+    assert_eq!(of(&works, 6), (all.clone(), 1));
+    assert_eq!(of(&works, 7), (all, 1));
+    // The last line that fits is a second program: it takes the row.
+    let two = Known {
+        doing: 2,
+        programs: 2,
+        ..works
+    };
+    assert_eq!(of(&two, 7), (vec![(Doing, 2), (Diff, 1)], 2));
 }
 
 #[test]
@@ -727,15 +795,46 @@ fn more_rows_never_say_less() {
             assert!(more.under >= less.under);
             for (what, lines) in &less.inside {
                 let own = more.inside.iter().find(|(w, _)| w == what);
-                // But the percentage alone, which goes to the gauge.
-                assert!(
-                    own.is_some_and(|(_, n)| n >= lines)
-                        || *what == What::Diff && more.has(What::Gauge),
-                    "{known:?} {rows}"
-                );
+                assert!(own.is_some_and(|(_, n)| n >= lines), "{known:?} {rows}");
             }
         }
     });
+}
+
+#[test]
+fn the_percentage_never_goes_before_what_the_agent_does() {
+    use What::{Branch, Counts, Diff, Doing, Gauge, Purpose};
+    let agent = Known {
+        doing: 1,
+        purpose: 1,
+        percent: true,
+        branch: true,
+        ..Known::default()
+    };
+    let of = |known: &Known, rows| {
+        let card = said(known, rows);
+        let what: Vec<What> = card.inside.iter().map(|(w, _)| *w).collect();
+        (what, card.beside_percent())
+    };
+    // Right of the diff, whatever else there is.
+    let diff = Known {
+        diff: true,
+        counts: true,
+        ..agent
+    };
+    assert_eq!(of(&diff, 4), (vec![Doing, Diff], Some(Diff)));
+    assert_eq!(of(&diff, 5), (vec![Doing, Diff, Counts], Some(Diff)));
+    // Without a diff, right of the count.
+    let counts = Known {
+        diff: false,
+        ..diff
+    };
+    assert_eq!(of(&counts, 3), (vec![Doing], None));
+    assert_eq!(of(&counts, 4), (vec![Doing, Counts], Some(Counts)));
+    // Without either, on its own line, after what it is for and where.
+    assert_eq!(of(&agent, 5), (vec![Doing, Purpose, Branch], None));
+    let own = vec![Doing, Purpose, Branch, Gauge];
+    assert_eq!(of(&agent, 6), (own, None));
 }
 
 #[test]
@@ -765,10 +864,17 @@ fn a_card_at_every_height() {
     assert_eq!(said(&worker, 6).inside, [(Doing, 2), (Diff, 1)]);
     assert_eq!(of(&worker, 7), (vec![Doing, Diff], 2, 3));
     assert_eq!(of(&worker, 8), (vec![Doing, Diff], 3, 2));
-    assert_eq!(of(&worker, 9), (vec![Doing, Diff, Purpose], 3, 2));
-    assert_eq!(of(&worker, 10), (vec![Doing, Diff, Purpose, Branch], 3, 2));
+    // From here a row is free under what it runs.
+    assert_eq!(of(&worker, 9), (vec![Doing, Diff], 3, 2));
+    assert_eq!(of(&worker, 10), (vec![Doing, Diff, Purpose], 3, 2));
+    let most = vec![Doing, Diff, Purpose, Branch, Gauge, Model];
+    assert_eq!(of(&worker, 13), (most, 3, 2));
+    let quiet = Known {
+        programs: 0,
+        ..worker
+    };
     let all = vec![Doing, Diff, Purpose, Branch, Gauge, Model, Curve];
-    assert_eq!(of(&worker, 13), (all, 3, 2));
+    assert_eq!(of(&quiet, 13), (all, 0, 0));
     let mission = Known {
         mission: true,
         counts: true,
@@ -894,4 +1000,80 @@ fn the_cost_of_a_plan() {
         }
         println!("{width}x{height}: {:?} a plan", from.elapsed() / 10_000);
     }
+}
+
+#[test]
+fn a_lineage_is_what_is_under_a_lead_or_the_way_up_to_it() {
+    let mut crowd = Crowd::new(2, &[(true, 2), (true, 1), (false, 1)], 1);
+    crowd.teams[1].lead = Some(1);
+    let of = |crowd: &Crowd, id: &str| -> Vec<String> {
+        let who = crowd.who();
+        let plan = plan(&who, &Kept::default(), 200, 56);
+        let mut found: Vec<String> = plan.lineage(id).into_iter().map(str::to_owned).collect();
+        found.sort();
+        found
+    };
+    let expected = ["lead0", "t0", "t0w0", "t0w1", "t2w0"];
+    assert_eq!(of(&crowd, "lead0"), expected);
+    assert_eq!(of(&crowd, "lead1"), ["lead1", "t1", "t1w0"]);
+    assert_eq!(of(&crowd, "t0"), ["lead0", "t0"]);
+    assert_eq!(of(&crowd, "t1w0"), ["lead1", "t1", "t1w0"]);
+    assert_eq!(of(&crowd, "t2w0"), ["lead0", "t2w0"]);
+    let nobody: [&str; 0] = [];
+    assert_eq!(of(&crowd, "own0"), nobody);
+    assert_eq!(of(&crowd, "nobody"), nobody);
+    // Nobody leads that one: there is nothing to follow.
+    crowd.teams[1].lead = None;
+    assert_eq!(of(&crowd, "t1w0"), nobody);
+    // With one lead, the tree says it.
+    let alone = Crowd::new(1, &[(true, 2)], 0);
+    assert_eq!(of(&alone, "lead0"), nobody);
+    assert_eq!(of(&alone, "t0w0"), nobody);
+}
+
+/// The same rule in the cards: the first mission of somebody who has sessions on their own
+/// takes the half they are not on, whichever it is, and they do not move.
+#[test]
+fn the_first_mission_is_on_the_half_the_sessions_on_their_own_are_not_on() {
+    for own in [None, Some(Side::Left), Some(Side::Right)] {
+        let before = Kept {
+            alone: own,
+            ..Kept::default()
+        };
+        let alone = seated(&Crowd::new(1, &[], 2).who(), &before);
+        let own = alone.alone.expect("they have a side");
+        let kept = seated(&Crowd::new(1, &[(true, 1)], 2).who(), &alone);
+        assert_eq!(kept.alone, Some(own));
+        assert_eq!(kept.side_of("t0"), Some(own.other()));
+        // With nobody on their own, the right half first, as before.
+        let free = seated(&Crowd::new(1, &[(true, 1)], 0).who(), &before);
+        assert_eq!(free.side_of("t0"), Some(Side::Right));
+    }
+}
+
+/// What a real machine did: eight sessions on their own, three of them that become the
+/// coordinators of a mission one after the other, then the others its agents.
+#[test]
+fn missions_that_come_one_by_one_beside_sessions_on_their_own_are_on_both_sides() {
+    let mut kept = Kept::default();
+    let steps: [(&[(bool, usize)], usize); 5] = [
+        (&[], 8),
+        (&[(true, 0)], 7),
+        (&[(true, 0), (true, 0)], 6),
+        (&[(true, 0), (true, 0), (true, 0)], 5),
+        (&[(true, 0), (true, 0), (true, 5)], 0),
+    ];
+    for (teams, alone) in steps {
+        kept = seated(&Crowd::new(1, teams, alone).who(), &kept);
+    }
+    assert_eq!(
+        (kept.left.as_slice(), kept.right.as_slice()),
+        (
+            ["t0".to_owned(), "t2".to_owned()].as_slice(),
+            ["t1".to_owned()].as_slice()
+        )
+    );
+    // Whoever has a side keeps it, however many sessions come on their own.
+    let more = seated(&Crowd::new(1, steps[4].0, 30).who(), &kept);
+    assert_eq!(more, kept);
 }

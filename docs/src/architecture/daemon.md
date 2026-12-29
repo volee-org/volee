@@ -34,7 +34,7 @@ Each session is joined to two other sources
 | Source | Gives | Joined by |
 | --- | --- | --- |
 | `claude agents --json` | Name, state, what it waits for, process, directory | |
-| Hook events | The newest event, when it last acted and last stopped, subagents, background commands and monitors | session id |
+| Hook events | The newest event, when it last acted and last stopped, its last tool calls in words, subagents, commands and monitors | session id |
 | Process table | The programs an agent launched that still run (any AI), by descent or by `VOLEE_LAUNCH` ([ADR 0034](../adr/0034-drones.md)) | process id, launch id |
 | git, in the session's directory | Repository, worktree, branch, base, commits ahead and behind, uncommitted changes, merged or not, diff summary | directory |
 
@@ -199,7 +199,8 @@ what is under it ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.m
 ## Settings
 
 `settings.rs` ([ADR 0066](../adr/0066-settings-volee-writes.md)) holds the settings of
-the moment: `config.lua`, then what was chosen in volee, then the defaults. It looks
+the moment: what was chosen in volee over a line of `config.lua`, that file, what was
+chosen besides, then the defaults. It looks
 at the files each time a value is needed and reads them again when one changed. The
 reports, the reviews, the notifications and the rights ask it, never the
 configuration read at the start. It is what writes `settings.json`, for the person

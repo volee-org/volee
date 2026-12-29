@@ -101,6 +101,10 @@ enum Why {
     Normal,
     /// It was text where only commands are read.
     Word,
+    /// It acts in the tree, and not in a conversation.
+    Tree(char),
+    /// It was a command: only what follows it in one go is dropped.
+    Command,
     /// The button of the mouse was down: what is on screen held still.
     Held,
 }
@@ -479,6 +483,18 @@ impl App {
         self.refused("key");
     }
 
+    /// The same for a letter that acts in the tree: it is said to do nothing here.
+    pub(crate) fn drop_for_the_tree(&mut self, key: KeyEvent, c: char) {
+        self.hold_the_burst(key, BURST_MS);
+        self.guard.dropped = Some(("key", self.now, Why::Tree(c)));
+    }
+
+    /// `key` was a command in NORMAL: what follows it without a pause is a text.
+    pub(crate) fn hold_after_the_command(&mut self, key: KeyEvent) {
+        self.hold_the_burst(key, BURST_MS);
+        self.guard.dropped = Some(("key", self.now, Why::Command));
+    }
+
     /// Drops an `i` in the middle of a word, with the rest of it: it opens no
     /// conversation for that text to end in.
     pub(crate) fn drop_the_word(&mut self, key: KeyEvent) {
@@ -600,8 +616,8 @@ impl App {
             KeyCode::Tab
             | KeyCode::BackTab
             | KeyCode::Char(
-                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0' | '+' | '-' | '=' | '_' | 'v' | 'n'
-                | 'N' | 'M' | 'J' | 'W',
+                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '+' | '-' | '=' | '_' | 'v' | 'n' | 'N'
+                | 'M' | 'J' | 'W',
             ) => in_views,
             // It closed the window that went, if one did. The requests over a
             // conversation stay open on the next one: it is a letter there.
@@ -630,7 +646,10 @@ impl App {
             .guard
             .dropped
             .filter(same)
-            .map_or(Why::Changed, |d| d.2);
+            .map_or(Why::Changed, |d| match d.2 {
+                Why::Tree(_) | Why::Command => Why::Normal,
+                why => why,
+            });
         self.guard.dropped = Some((what, now, why));
         true
     }
@@ -661,6 +680,15 @@ impl App {
             .guard
             .dropped
             .filter(|(_, at, _)| (0..SAID_MS).contains(&(self.now - at)))?;
+        if why == Why::Command {
+            return None;
+        }
+        if let Why::Tree(c) = why {
+            let name = if c == ' ' { "space" } else { &c.to_string() };
+            return Some(format!(
+                "{name} works in the tree, not here: esc goes back to it."
+            ));
+        }
         if why == Why::Held {
             return Some("not typed: the mouse was selecting".to_owned());
         }

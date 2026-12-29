@@ -297,6 +297,12 @@ pub struct Story {
     pub later: Vec<String>,
 }
 
+/// The side of every bough of a tree that was kept, -1 on the left and 1 on the right, from the top.
+/// Nothing when it cannot be read.
+pub(crate) fn sides(shape: &str) -> Vec<(i32, String)> {
+    Layout::read(shape).map_or_else(Vec::new, |tree| tree.sides())
+}
+
 /// Who the tree has to seat.
 fn who(flock: &Flock) -> Who {
     let group = |m: &Mission| oak::Group {
@@ -304,6 +310,7 @@ fn who(flock: &Flock) -> Who {
         coordinator: m.coordinator.as_ref().map(|c| c.id.clone()),
         workers: m.workers.iter().map(|w| w.member.id.clone()).collect(),
         ribbon: is_mission(m).then(|| m.ribbon()),
+        side: m.side,
     };
     let some = |m: &&Mission| m.coordinator.is_some() || !m.workers.is_empty();
     Who {

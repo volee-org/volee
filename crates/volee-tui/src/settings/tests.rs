@@ -19,7 +19,6 @@ fn rows() -> Vec<Setting> {
             "lead.answers" => {
                 row.value = json!(true);
                 row.source = Source::ConfigLua;
-                row.refused = Some("config.lua says lead.answers, line 12".to_owned());
                 row.lines = vec![Line {
                     number: 12,
                     text: "lead = { answers = true },".to_owned(),
@@ -87,12 +86,9 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
     let mut app = with(invented());
     on(&mut app, "review.auto");
     let effect = key(&mut app, KeyCode::Right);
-    assert_eq!(
-        asked(effect),
-        ("review.auto".to_owned(), Some(json!(false)))
-    );
-    assert_eq!(value(&app, "review.auto"), json!(false));
-    assert!(screen(&mut app, 120, 40).contains("✓ automatic review: off"));
+    assert_eq!(asked(effect), ("review.auto".to_owned(), Some(json!(true))));
+    assert_eq!(value(&app, "review.auto"), json!(true));
+    assert!(screen(&mut app, 120, 40).contains("✓ automatic review: on"));
     assert_eq!(said(&mut app, true, ""), None);
     // Back to its default.
     assert_eq!(
@@ -100,7 +96,7 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
         ("review.auto".to_owned(), None)
     );
     let row = find(&app.snapshot.settings, "review.auto").unwrap();
-    assert_eq!((&row.value, row.source), (&json!(true), Source::Default));
+    assert_eq!((&row.value, row.source), (&json!(false), Source::Default));
     // `r` on what nobody chose does nothing.
     said(&mut app, true, "");
     assert_eq!(key(&mut app, KeyCode::Char('r')), None);
@@ -243,15 +239,40 @@ fn every_limit_of_the_lead_is_read_before_a_yes() {
 }
 
 #[test]
-fn a_line_config_lua_holds_does_not_change_and_opens_there() {
+fn a_line_config_lua_holds_changes_here_goes_back_and_opens_there() {
     let mut app = with(rows());
     on(&mut app, "lead.answers");
-    assert_eq!(key(&mut app, KeyCode::Right), None);
-    assert_eq!(value(&app, "lead.answers"), json!(true));
     let shown = screen(&mut app, 120, 40);
-    assert!(shown.contains("config.lua sets it, which wins"), "{shown}");
+    assert!(shown.contains("Written in config.lua"), "{shown}");
     assert!(shown.contains("12  lead = { answers = true },"), "{shown}");
-    assert_eq!(key(&mut app, KeyCode::Char('r')), None);
+    assert_eq!(key(&mut app, KeyCode::Char('r')), None, "nothing chosen");
+    // Taken away here at once, and both are said.
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Right)),
+        ("lead.answers".to_owned(), Some(json!(false)))
+    );
+    said(&mut app, true, "");
+    let row = find(&app.snapshot.settings, "lead.answers").unwrap();
+    assert_eq!(
+        (row.source, &row.config),
+        (Source::Chosen, &Some(json!(true)))
+    );
+    let shown = screen(&mut app, 120, 40);
+    assert!(shown.contains("config.lua says \"on\""), "{shown}");
+    assert!(shown.contains("12  lead = { answers = true },"), "{shown}");
+    // Both ways back give the right again: each is asked, and is the line's yes.
+    for back in [KeyCode::Char('r'), KeyCode::Right] {
+        assert_eq!(key(&mut app, back), None);
+        assert!(screen(&mut app, 120, 40).contains("Let the lead answer in your place"));
+        assert_eq!(key(&mut app, KeyCode::Esc), None);
+        assert_eq!(value(&app, "lead.answers"), json!(false));
+    }
+    key(&mut app, KeyCode::Char('r'));
+    let effect = key(&mut app, KeyCode::Char('y'));
+    assert_eq!(asked(effect), ("lead.answers".to_owned(), None));
+    said(&mut app, true, "");
+    let row = find(&app.snapshot.settings, "lead.answers").unwrap();
+    assert!(row.on() && row.source == Source::ConfigLua && row.config.is_none());
     app.changing.folder = Some("/home/me/.config/volee".into());
     app.act.settings.editors = vec![volee_proto::act::EditorInfo {
         name: "nvim".to_owned(),
@@ -348,6 +369,8 @@ fn the_window_at_three_sizes() {
         };
         on(&mut app, "lead.answers");
         shot(&mut app, "held");
+        key(&mut app, KeyCode::Right);
+        shot(&mut app, "over");
         for _ in 0..6 {
             key(&mut app, KeyCode::Down);
         }
@@ -361,5 +384,25 @@ fn the_window_at_three_sizes() {
         on(&mut app, "lead.answers");
         key(&mut app, KeyCode::Right);
         shot(&mut app, "asks");
+    }
+}
+
+/// Beside the limits of the lead, which all stay on a small screen.
+#[test]
+fn what_claude_code_still_asks_is_on_the_line_of_a_lead_that_answers() {
+    for (width, height) in [(190, 50), (120, 40), (80, 24)] {
+        let mut app = with(rows());
+        on(&mut app, "lead.answers");
+        let says = "your lead can answer, but Claude Code";
+        let shown = screen(&mut app, width, height);
+        assert!(!shown.contains(says), "it does not count: {shown}");
+        app.snapshot.lead_answers = true;
+        assert!(app.snapshot.still_asked().is_some(), "a lead is there");
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(says), "{shown}");
+        assert!(shown.contains("Journal says"), "{shown}");
+        insta::assert_snapshot!(format!("settings_still_asked_{width}x{height}"), shown);
+        key(&mut app, KeyCode::Down);
+        assert!(!screen(&mut app, width, height).contains(says));
     }
 }

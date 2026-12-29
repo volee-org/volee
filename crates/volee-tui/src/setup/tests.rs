@@ -1,5 +1,6 @@
 //! The guided start against a machine of its own: no file, no program.
 
+use crate::terminal::claude_there;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -245,6 +246,10 @@ impl SetupHost for Fake {
             attach: None,
         })
     }
+    fn ask_there(&self) -> Result<crate::terminal::Attach, String> {
+        self.did("ask there".to_owned());
+        Ok(claude_there("/bin/claude", Path::new("/state/first-start")))
+    }
     fn command(&self) -> &'static str {
         "volee"
     }
@@ -316,7 +321,7 @@ fn app(host: &Arc<Fake>) -> App {
     app
 }
 
-fn screen(app: &mut App, width: u16, height: u16) -> String {
+pub(super) fn screen(app: &mut App, width: u16, height: u16) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
     draw(app, &mut buffer);
     (0..height)
@@ -328,7 +333,7 @@ fn screen(app: &mut App, width: u16, height: u16) -> String {
         .join("\n")
 }
 
-fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
+pub(super) fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
     keys.iter().fold(None, |_, key| {
         // A yes comes once its question was looked at.
         if *key == KeyCode::Char('y') {
@@ -387,7 +392,7 @@ fn next_ask(effect: Effect) -> Ask {
     }
 }
 
-fn opened(configured: bool) -> (App, Arc<Fake>) {
+pub(super) fn opened(configured: bool) -> (App, Arc<Fake>) {
     let host = Arc::new(Fake {
         configured: Mutex::new(configured),
         ..Fake::default()
@@ -406,18 +411,18 @@ fn done(host: &Fake) -> Vec<String> {
     host.done.lock().unwrap().clone()
 }
 
-fn step(app: &App) -> Option<Step> {
+pub(super) fn step(app: &App) -> Option<Step> {
     app.setup.as_ref().map(|s| s.step)
 }
 
 /// Through the colors, to the choices.
-fn to_choices(app: &mut App) {
+pub(super) fn to_choices(app: &mut App) {
     press(app, &[KeyCode::Enter, KeyCode::Esc]);
     assert_eq!(step(app), Some(Step::Choices));
 }
 
 /// `↵` then `y` on the choices, answered; the AI step is next.
-fn write_choices(app: &mut App, host: &Fake) {
+pub(super) fn write_choices(app: &mut App, host: &Fake) {
     let effect = press(app, &[KeyCode::Enter, KeyCode::Char('y')]);
     answer(app, host, effect);
 }
@@ -436,15 +441,16 @@ fn the_first_run_from_what_was_found_to_the_ai() {
     let effect = press(&mut app, &[KeyCode::Enter]);
     assert_eq!(effect, None);
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("Write 3 changes?"), "{shown}");
+    assert!(shown.contains("Write 2 changes?"), "{shown}");
     // The question names the files it writes.
     assert!(shown.contains("config.lua"), "{shown}");
     assert!(shown.contains("~/.claude/settings.json"), "{shown}");
     let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
-    assert!(shown.contains("settings.json: no automatic review"));
-    // An empty config.lua, the connection, and the review off; no project.
-    assert_eq!(done(&host), ["config", "agents setup", "review false"]);
+    // The review is off already: nothing of it is written.
+    assert!(!shown.contains("automatic review"), "{shown}");
+    // An empty config.lua and the connection; no project.
+    assert_eq!(done(&host), ["config", "agents setup"]);
     assert_eq!(step(&app), Some(Step::Ai));
     insta::assert_snapshot!("start_ai_100x30", screen(&mut app, 100, 30));
 }
@@ -531,13 +537,12 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let setup = app.setup.as_ref().unwrap();
     assert!(setup.items.contains(&(Item::Review, true)));
     write_choices(&mut app, &host);
-    // It is on when nobody says otherwise: there is nothing to write.
-    assert_eq!(done(&host), ["config"]);
+    assert_eq!(done(&host), ["config", "review true"]);
 }
 
 #[test]
 fn config_lua_holds_no_choice_and_no_project() {
-    // A line there would win over what is chosen in volee afterwards.
+    // volee writes no line there that the person did not.
     let text = super::view::config_text(Path::new(HOME), "volee");
     assert!(!text.contains("review"), "{text}");
     assert!(!text.contains("repos = {"), "{text}");
@@ -567,11 +572,11 @@ fn choices_when(value: bool, source: Source) -> (App, Arc<Fake>) {
 }
 
 #[test]
-fn the_review_of_config_lua_wins_and_the_setup_says_so() {
+fn the_review_of_config_lua_is_kept_and_the_setup_says_so() {
     let (mut app, _) = choices_when(false, Source::ConfigLua);
     let shown = screen(&mut app, 100, 30);
     assert!(
-        shown.contains("config.lua says review.auto = false, line 3, and it wins"),
+        shown.contains("config.lua says review.auto = false, line 3: kept"),
         "{shown}"
     );
     let setup = app.setup.as_ref().unwrap();
@@ -937,8 +942,8 @@ fn the_whole_file_popup_says_it_only_reads() {
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("any key closes"), "{shown}");
     assert!(
-        shown.contains("settings.json: review.auto = false"),
-        "{shown}"
+        !shown.contains("review.auto"),
+        "off already: nothing to write: {shown}"
     );
 }
 
@@ -1068,10 +1073,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
         "the list is shown at once"
     );
     // Nothing was written by the proposal alone.
-    assert_eq!(
-        done(&host),
-        ["config", "agents setup", "review false", "claude"]
-    );
+    assert_eq!(done(&host), ["config", "agents setup", "claude"]);
     let next = Effect::Setup(Ask::Detect);
     answer(&mut app, &host, Some(next));
     let shown = screen(&mut app, 100, 30);
@@ -1086,7 +1088,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
     let effect = press(&mut app, &[KeyCode::Enter]);
     answer(&mut app, &host, effect);
     assert_eq!(
-        done(&host)[4..],
+        done(&host)[3..],
         [
             format!("ignore {} (a front)", web.display()),
             format!("ignore {} (a trial)", trial.display()),

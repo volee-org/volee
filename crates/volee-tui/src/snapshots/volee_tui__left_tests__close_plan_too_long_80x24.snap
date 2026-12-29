@@ -6,17 +6,17 @@ expression: shown
  ◇ ╔═ close mission checkout? ══════════════════════════════════════════════╗
 ┏ T║  ↑ 18 more lines                                                       ║━━┓
 ┃  ║  Kept the worktree of worker-18: uncommitted changes.                  ║  ┃
-┃ ▸║  Kept the worktree of worker-19: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-19: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-20: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-21: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-22: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-23: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-24: uncommitted changes.                  ║  ┃
-┃  ║  Kept the worktree of worker-25: uncommitted changes.                  ║  ┃
-┃  ║  Kept the worktree of worker-26: uncommitted changes.                  ║  ┃
-┃  ║  Kept the worktree of worker-27: uncommitted changes.                  ║  ┃
-┃  ║  Kept the worktree of worker-28: uncommitted changes.                  ║  ┃
-┃  ║  Kept the worktree of worker-29: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-25: uncommitted changes.                  ║╮ ┃
+┃  ║  Kept the worktree of worker-26: uncommitted changes.                  ║│ ┃
+┃  ║  Kept the worktree of worker-27: uncommitted changes.                  ║│ ┃
+┃  ║  Kept the worktree of worker-28: uncommitted changes.                  ║│ ┃
+┃  ║  Kept the worktree of worker-29: uncommitted changes.                  ║╯ ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
 ┃  ║  │ Sell more than one thing▏                                           ║  ┃

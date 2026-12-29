@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ the lead answers for you (in config.lua: , changes it) · ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ auth-refactor            ⠋ │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ checkout              ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗                           ┃
+│                           ║                                                                   │                                                                ║                           ┃
+│ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
+│   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ on ›                   config.lua │                                                                ║                           ┃
+│   ○ try-ratatui           ║    automatic review             off                       default │ When an agent asks you a question, the lead above it may       ║                           ┃
+│                           ║    reports                      wake                      default │ answer. Its yes counts as yours, even to publish or to         ║                           ┃
+│                           ║                                                                   │ install.                                                       ║                           ┃
+│                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║    sounds                       on                        default │ your lead can answer, but Claude Code may still ask you        ║pytest tests/orders -q   ┃ ┃
+│                           ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │ before a merge                                                 ║18 ↑3                    ┃ ┃
+│                           ║      a question                 Glass                     default │                                                                ║ the orders API behind … ┃ ┃
+│                           ║      a permission               Ping                  chosen here │ Written in config.lua. What you choose here wins over it:      ║rders                    ┃ ┃
+│                           ║      an opinion                 none                      default │                                                                ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║      finished work              none                      default │ 12  lead = { answers = true },                                 ║m · M answer · ↵ open ━━━┛ ┃
+│                           ║    system notification          when unseen               default │                                                                ║ totals             2 min  ┃
+│                           ║    remind me after              30 min                    default │ It can never accept the permission of a tool, change this      ║h the build         4 min  ┃
+│                           ║    quiet hours                  none                      default │ setting, or answer for the agent of another lead.              ║o test --workspace  5 min  ┃
+│                           ║                                                                   │                                                                ║                           ┃
+│                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │ No agent that volee knows can turn it on. Written by a         ║api ──────── ✓ finished ─╮ ┃
+│                           ║    theme                        auto                      default │ program, it counts in config.lua only, and the Journal says    ║ ↑1                      │ ┃
+│                           ║    animations                   on                        default │ so.                                                            ║nts the orders endpoints │ ┃
+│                           ║    birds at rest                after 5 min               default │                                                                ║rders                    │ ┃
+│                           ║    plumage                      swallow                   default │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║                                                                   │                                                                ║4.5                      │ ┃
+│                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
+│                           ║                                                                   │                                                                ║                           ┃
+╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
+╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
+│ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃
+│ Bash  pytest tests/orders ║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
+│ Run the order tests       ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
+│ repo     shop-api         ║                                                                                                                                    ║ ↑1                      │ ┃
+│ branch   feat/orders      ║  ↑↓ line   ←→ change   e open it   tab agent   esc close                                                                           ║ds the checkout page     │ ┃
+│ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

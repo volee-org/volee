@@ -32,6 +32,46 @@ runs in a terminal volee does not own, and volee types into no terminal
   `auto_merge` (never at high risk) and the repository is listed in
   `auto_merge_repos` of the personal rules file, once per tip, and the journal
   says it was a rule.
+- **An automatic merge waits for the checks** (since 0.31.0; before, it ignored
+  them). It is held to what a lead is
+  ([0036](0036-the-lead-merges-and-tidies-on-request.md)):
+
+  | The checks of the pull request | A rule | A lead | The person |
+  | --- | --- | --- | --- |
+  | pass, read twice, or there are none | merges | merges | merges |
+  | pass, read once | waits | merges | merges |
+  | fail | refused | refused | merges |
+  | still run | waits | refused for now | merges |
+  | not known yet | waits | refused for now | merges |
+  | not read | refused | refused | merges |
+
+  A rule that waits looks again once a minute, and at nothing else: this is not
+  its one try, and the Journal has no line until there is a result, except one per
+  commit, of the kind `wait`, when the checks pass a first time. Each look
+  judges everything again (the rules, the agent, the tip). A refusal is the one try,
+  and the Journal says why. The person merges what they read, and the forge's own
+  rules still apply.
+- **What was not read is not "no checks".** An answer without the list of checks,
+  or with one volee does not understand, is "not read".
+- **An empty list is not "no checks" at once.** The host takes a moment to write
+  down the first check of a commit. Until volee has seen the pull request at that
+  commit for **two minutes**, an empty list is "not known yet"; if it is still empty
+  after that, there are none, so a project without checks is only delayed. Checks are
+  normally listed within seconds: two minutes leave room for a slow host.
+  The time is counted from the first answer of the host that showed that commit in that
+  pull request, on this machine's steady clock. The commit was there by then, so
+  volee may wait too long, never too little. The date in a commit is that of whoever
+  made it, before any push, and a date from the host would be compared with a clock
+  that may be wrong. It is kept in memory: a daemon that restarts counts again.
+- **For a rule, checks that pass count once they were read twice**, at least a minute
+  apart, with the same list (their kinds and names). Checks are not all listed at the same
+  moment, and the first one may pass before the next is there. A list that changed, a
+  check that runs, or a new commit starts again. Nobody looks at that merge, so in doubt it waits.
+- **Checks the host requires need nothing more.** `gh pr merge` refuses a pull request
+  the policy of the branch blocks, unless it is given
+  [`--admin`](https://cli.github.com/manual/gh_pr_merge), and with a merge queue it
+  leaves the merge to the host. volee never gives `--admin`, so it does not read which
+  checks are required.
 
 ### A fix request
 
@@ -73,3 +113,11 @@ visible.
 - Over the socket the model is told the message comes from another session; a
   small model may hold back a request that contradicts its task.
 - A forge merge needs `gh` signed in.
+- A check that never ends keeps a rule waiting, one question a minute, until the
+  person merges or the branch moves.
+- Checks that failed and pass when run again are not merged by the rule: the person
+  does it.
+- For a lead, a first check that passes before another one is listed still reads as
+  passing. The person asked for that merge, and can look at the pull request.
+- A check that is listed for the first time more than a minute after all the others
+  passed is not waited for, by a rule either, unless the host requires it.
