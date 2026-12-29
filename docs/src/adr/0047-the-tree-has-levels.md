@@ -50,6 +50,9 @@ they always fit across. What was decided here for cards too wide no longer has a
 - **Nothing scrolls sideways**, and there is no indented list in a narrow terminal.
 - `+` on an agent opens its mission, and `+` again that agent. `esc` and `-` go back by the same steps.
 
+Since 0.32.0 the overview has the signs and the headings of the cards
+([0071](0071-the-tree-is-the-only-screen.md), points 21 and 22).
+
 What stands: the three levels, the zoom that is never kept and ends with its agent, and the
 selected agent that does not change with the level.
 
