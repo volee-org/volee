@@ -608,6 +608,7 @@ fn spawn_tuner(
         Arc::clone(actions),
         stop.clone(),
     ));
+    tokio::spawn(crate::grow::watch(Arc::clone(shared), stop.clone()));
     tokio::spawn(crate::tune::watch(
         Arc::clone(shared),
         path,

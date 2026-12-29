@@ -15,7 +15,7 @@
 
 mod advice;
 
-pub(crate) use advice::Offer;
+pub(crate) use advice::{Act, Offer};
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

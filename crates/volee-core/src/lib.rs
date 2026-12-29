@@ -10,6 +10,7 @@ pub mod chord;
 pub mod delivery;
 pub mod finished;
 pub mod harness;
+pub mod named;
 pub mod practice;
 pub mod proof;
 pub mod reconcile;

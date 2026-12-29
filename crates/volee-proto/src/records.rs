@@ -101,6 +101,10 @@ pub struct LaunchRecord {
     /// own id, which no session has.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_session: bool,
+    /// On the launch of a mission: the coordinator it was given after it was
+    /// opened (ADR 0084). Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grew: Option<crate::grow::Grew>,
     /// On the launch of a mission: what it has to do, in order. The daemon only
     /// writes it, as the next two.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

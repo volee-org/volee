@@ -67,6 +67,10 @@ pub struct Advice {
     pub yes: Option<String>,
     /// Where "always" sets the practice to `look_after`.
     pub always: Scope,
+    /// What "yes" asks of the client that reads it, when the act is a launch:
+    /// the daemon starts no agent (ADR 0084). The client does it, then answers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub does: Option<crate::grow::Does>,
 }
 
 /// An answer to an advice.
