@@ -129,6 +129,16 @@ pub(crate) async fn take_back(id: i64) -> Result<()> {
     Ok(())
 }
 
+/// `volee report now`: sends what volee holds for an agent.
+pub(crate) async fn reports_now(agent: String) -> Result<()> {
+    let sent = connect_or_start()
+        .await?
+        .call::<volee_proto::report::ReportsSendNow>(volee_proto::report::SendNowParams { agent })
+        .await?;
+    println!("{}", printable(&sent.message));
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

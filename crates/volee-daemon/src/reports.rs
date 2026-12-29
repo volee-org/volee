@@ -249,6 +249,9 @@ pub(crate) struct Report {
     /// When volee first held it, said once in the Journal.
     #[serde(default)]
     pub(crate) quiet_at: Option<i64>,
+    /// The Journal said that it still waits after a day, once.
+    #[serde(default)]
+    pub(crate) still_said: bool,
 }
 
 const fn yes() -> bool {
@@ -1615,6 +1618,7 @@ impl File {
                 urged: false,
                 quiet: None,
                 quiet_at: None,
+                still_said: false,
                 id: format!("r{}", self.counter),
                 key: event.key.clone(),
                 parent: event.parent,
@@ -1668,12 +1672,10 @@ impl File {
     /// What the practice of the quiet reports says of those that wait for
     /// `parent`, at rest: how they are held, or `None` when they leave as before.
     pub(crate) fn quiet_of(&self, parent: &str, quiet: &Quiet, now: i64) -> Option<Held> {
-        let wakers = self.reports.iter().filter(|r| {
-            r.parent == parent
-                && self.ready(r, now)
-                && now - r.created_at < WAITS_MS
-                && (r.what.wakes() || r.urged)
-        });
+        let wakers = self
+            .reports
+            .iter()
+            .filter(|r| r.parent == parent && self.ready(r, now) && (r.what.wakes() || r.urged));
         let oldest = wakers.clone().map(|r| r.created_at).min()?;
         let needed = wakers.clone().any(|r| r.asks || r.urged);
         match quiet::judge(&quiet.weighs(parent), needed, oldest, now) {
@@ -1683,15 +1685,15 @@ impl File {
     }
 
     /// Writes on each report whether volee holds it now, for the parents at
-    /// rest that it would wake. Returns those it holds for the first time, and
-    /// whether anything changed.
+    /// rest that it would wake. Returns those it holds for the first time, those
+    /// it still holds after a day (said once), and whether anything changed.
     pub(crate) fn mark_quiet(
         &mut self,
         parents: &HashMap<String, Parent>,
         wake: bool,
         quiet: &Quiet,
         now: i64,
-    ) -> (Vec<Report>, bool) {
+    ) -> ((Vec<Report>, Vec<Report>), bool) {
         let on = wake && quiet.mode == Mode::Do;
         let held: HashMap<&str, Held> = parents
             .iter()
@@ -1700,7 +1702,7 @@ impl File {
             .collect();
         let held: HashMap<String, Held> =
             held.into_iter().map(|(p, h)| (p.to_owned(), h)).collect();
-        let (mut first, mut changed) = (Vec::new(), false);
+        let (mut first, mut still, mut changed) = (Vec::new(), Vec::new(), false);
         for report in &mut self.reports {
             let waits = report.state == NoticeState::Waiting && report.what.wakes();
             let now_held = held.get(&report.parent).copied().filter(|_| waits);
@@ -1713,8 +1715,13 @@ impl File {
                 changed = true;
                 first.push(report.clone());
             }
+            if now_held.is_some() && !report.still_said && now - report.created_at >= WAITS_MS {
+                report.still_said = true;
+                changed = true;
+                still.push(report.clone());
+            }
         }
-        (first, changed)
+        ((first, still), changed)
     }
 
     /// The person asks to send now what waits for `parent`: nothing holds it
@@ -1759,9 +1766,12 @@ impl File {
         }
         let mut steps = Vec::new();
         for (parent, reports) in by_parent {
+            // One that asks nothing is never given up while its parent exists: it
+            // is held, shown, and leaves with the next turn.
+            let kept = |r: &Report| quiet.mode == Mode::Do && !r.asks && r.what.wakes();
             let (old, fresh): (Vec<&Report>, Vec<&Report>) = reports
                 .into_iter()
-                .partition(|r| now - r.created_at >= WAITS_MS);
+                .partition(|r| now - r.created_at >= WAITS_MS && !kept(r));
             if !old.is_empty() {
                 steps.push(Step::GiveUp {
                     ids: old.iter().map(|r| r.id.clone()).collect(),
@@ -1933,7 +1943,8 @@ impl File {
     pub(crate) fn view(&self, parent: &str, now: i64) -> Option<ReportView> {
         let newest = self.reports.iter().rev().find(|r| r.parent == parent)?;
         let waiting = self.waiting_for(parent).len();
-        let state = if newest.state == NoticeState::Waiting && now - newest.created_at >= WAITS_MS {
+        let late = now - newest.created_at >= WAITS_MS && newest.quiet.is_none();
+        let state = if newest.state == NoticeState::Waiting && late {
             NoticeState::NotDelivered
         } else {
             newest.state
@@ -2604,8 +2615,17 @@ fn round(
         })
         .collect();
     let quiet = Quiet::of(mode, snapshot, now);
-    let held =
+    let (held, still) =
         update(path, |file| file.mark_quiet(&parents, wake, &quiet, now)).unwrap_or_default();
+    for report in &still {
+        let parent = report.parent_name.as_deref().unwrap_or(&report.parent);
+        let said = format!(
+            "still held after a day: it asks nothing, and leaves with the next turn of its \
+             parent. To send it now: {program} report now {}",
+            volee_mux::shell::quote(parent)
+        );
+        note(actions, report, now, true, &said);
+    }
     for report in &held {
         let Some(how) = report.quiet else { continue };
         let parent = report.parent_name.as_deref().unwrap_or(&report.parent);

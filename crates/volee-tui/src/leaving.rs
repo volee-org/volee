@@ -583,6 +583,9 @@ impl App {
                 self.whose(session)
             )),
             Call::Link(session, _) => Deed::asked(format!("the role of {}", self.whose(session))),
+            Call::SendReports(session) => {
+                Deed::asked(format!("the held reports of {}, sent", self.whose(session)))
+            }
             Call::TellRole(session) => {
                 Deed::asked(format!("its role, told to {}", self.whose(session)))
             }

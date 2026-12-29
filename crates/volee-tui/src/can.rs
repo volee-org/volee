@@ -72,6 +72,8 @@ pub(crate) enum Do {
     Link,
     Unlink,
     TellRole,
+    /// Send now the reports volee holds for this agent.
+    SendReports,
     /// `w`: a message, without opening the conversation.
     Write,
     /// `x`: it does not wait for the person, whatever volee read in its words.
@@ -363,6 +365,13 @@ impl App {
                 match told {
                     Some(notice) if notice.state == NoticeState::Waiting => Ok(()),
                     _ => no("No role waits to be told to this session."),
+                }
+            }
+            Do::SendReports => {
+                let report = self.agent_here()?.report.as_ref();
+                match report {
+                    Some(report) if report.held.is_some() => Ok(()),
+                    _ => no("volee holds no report for this agent."),
                 }
             }
             Do::Again if !self.snapshot.looks_again => no(volee_proto::rpc::older_daemon()),

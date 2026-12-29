@@ -1522,6 +1522,10 @@ impl App {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
             }
+            Act::SendReports => {
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::SendReports(session)));
+            }
             Act::SetAside => return self.ask_aside(),
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),

@@ -817,6 +817,7 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         urged: false,
         quiet: None,
         quiet_at: None,
+        still_said: false,
     });
     id
 }
@@ -1967,7 +1968,7 @@ fn a_report_that_asks_nothing_does_not_wake_a_cold_parent() {
     // Cold: it waits for the next turn, a day if need be.
     let cold = quiet_for("coord", Cold, 10_000);
     assert_eq!(woken(&file, &cold, later), NOBODY);
-    assert_eq!(woken(&file, &cold, NOW + WAITS_MS - 1), NOBODY);
+    assert_eq!(woken(&file, &cold, NOW + 2 * WAITS_MS), NOBODY);
     let held = file.quiet_of("coord", &cold, later).unwrap();
     assert_eq!((held.until, held.why), (None, HeldWhy::Cold));
     // Not read under a heavy conversation: the same. Under a light one: it goes.
@@ -2019,12 +2020,25 @@ fn a_held_report_is_shown_as_held_and_one_word_of_the_person_sends_it() {
     let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
     let later = NOW + WAKE_EVERY_MS;
     // Said once: the second look holds it still, and says nothing new.
-    let (first, changed) = file.mark_quiet(&parents, true, &cold, later);
-    assert_eq!((first.len(), changed), (1, true));
+    let ((first, still), changed) = file.mark_quiet(&parents, true, &cold, later);
+    assert_eq!((first.len(), still.len(), changed), (1, 0, true));
+    assert!(!file.mark_quiet(&parents, true, &cold, later + 1).1);
+    // After a day it is neither given up nor said undelivered: the Journal says
+    // once that it still waits.
+    let mut day = file.clone();
+    let ((_, still), _) = day.mark_quiet(&parents, true, &cold, NOW + WAITS_MS);
+    assert_eq!(still.len(), 1);
+    assert!(!day.mark_quiet(&parents, true, &cold, NOW + WAITS_MS + 1).1);
     assert_eq!(
-        file.mark_quiet(&parents, true, &cold, later + 1),
-        (Vec::new(), false)
+        day.plan_quiet(&parents, true, &cold, NOW + WAITS_MS),
+        Vec::new()
     );
+    let seen = day.view("coord", NOW + WAITS_MS).unwrap();
+    assert_eq!(seen.state, NoticeState::Waiting);
+    // Its parent gone, it follows the rule of any report.
+    let gone = HashMap::from([("coord".to_owned(), Parent::Gone)]);
+    let steps = day.plan_quiet(&gone, true, &cold, NOW + WAITS_MS);
+    assert!(matches!(steps[..], [Step::GiveUp { .. }]));
     let view = file.view("coord", later).unwrap();
     assert_eq!(view.held.map(|held| held.why), Some(HeldWhy::Cold));
     assert!(view.words().starts_with("report held"));
@@ -2053,24 +2067,15 @@ fn nothing_is_held_for_a_parent_that_works_or_when_the_practice_is_off() {
     waiting(&mut file, "coord", NOW, What::Question);
     let cold = quiet_for("coord", Cold, 500_000);
     let busy = HashMap::from([("coord".to_owned(), Parent::Busy)]);
-    assert_eq!(
-        file.mark_quiet(&busy, true, &cold, NOW + 1),
-        (Vec::new(), false)
-    );
+    assert!(!file.mark_quiet(&busy, true, &cold, NOW + 1).1);
     let rests = HashMap::from([("coord".to_owned(), Parent::Rests)]);
     let off = Quiet {
         mode: Mode::Off,
         ..cold.clone()
     };
-    assert_eq!(
-        file.mark_quiet(&rests, true, &off, NOW + 1),
-        (Vec::new(), false)
-    );
+    assert!(!file.mark_quiet(&rests, true, &off, NOW + 1).1);
     // With the wake off nothing wakes anyway: nothing to hold.
-    assert_eq!(
-        file.mark_quiet(&rests, false, &cold, NOW + 1),
-        (Vec::new(), false)
-    );
+    assert!(!file.mark_quiet(&rests, false, &cold, NOW + 1).1);
     // A report of before 0.32 says nothing of what it asks: it leaves as it would have.
     let old: Report = serde_json::from_value(serde_json::json!({"id": "old", "parent": "coord",
         "child": "c", "what": "question", "summary": "", "text": "", "created_at": NOW,
