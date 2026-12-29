@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn two_that_changed_meanwhile_are_each_looked_at_once_more_and_no_more() {
+    async fn one_that_changed_meanwhile_is_looked_at_once_more_and_the_other_one_is_not() {
         let mut by_repo = ByRepo::default();
         let looks = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&looks);
@@ -141,8 +141,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(30));
         };
         let both = || vec![card("site"), card("shop")];
-        by_repo.each(both(), None, work.clone());
-        // Something changed while both are at it.
+        by_repo.each(vec![card("site")], None, work.clone());
+        // The shop is finished while the site is half way: each one is over while the
+        // other one is at it.
+        std::thread::sleep(Duration::from_millis(15));
         by_repo.each(both(), None, work.clone());
         // As what volee does by itself goes: again where it is over, and only there.
         let a_second = tokio::time::sleep(Duration::from_secs(1));
@@ -153,6 +155,10 @@ mod tests {
                 () = &mut a_second => break,
             }
         }
-        assert_eq!(looks.load(Ordering::SeqCst), 4, "once, and once more, each");
+        assert_eq!(
+            looks.load(Ordering::SeqCst),
+            3,
+            "each once, the site once more"
+        );
     }
 }
