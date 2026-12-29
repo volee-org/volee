@@ -1235,6 +1235,34 @@ mod tests {
         assert_eq!(bench.asked(&folders[4]), 0);
     }
 
+    /// git hangs in a repository, then answers again: the question that was asked while it
+    /// hung goes on hanging, until git is given up. An act that comes then waits for the end
+    /// of that question, which is of no use to it (it was asked before the act), and only
+    /// then has its own asked. With the thirty seconds git is given, that is the merge that
+    /// waits up to thirty seconds after a git that says nothing, seen at 27 s in a measure.
+    /// What it should do: not wait for a question asked before it.
+    #[test]
+    #[ignore = "known: an act waits for the question that hangs to be given up, as 0.31.0 does"]
+    fn an_act_does_not_wait_for_a_question_that_hangs_since_before_it() {
+        const GIVEN: Duration = Duration::from_secs(4);
+        let bench = Bench::new(GIVEN);
+        let shop = [bench.repo("shop")];
+        bench.slow("shop", "600");
+        // Nobody waits for long: the question hangs on, by itself.
+        assert_eq!(of(&bench.read(&shop, 1), &shop[0]), None);
+        assert!(bench.runs(&shop[0]));
+        // git answers again, to whoever asks now.
+        std::fs::remove_file(bench.path("shop.slow")).unwrap();
+        let asked = Instant::now();
+        let found = bench.settle(&shop, &shop, 1);
+        let waited = asked.elapsed();
+        assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
+        assert!(
+            waited < GIVEN / 2,
+            "the act waited {waited:?}, the time left to the question that hung"
+        );
+    }
+
     #[test]
     fn a_slow_repository_rests_as_long_as_it_took() {
         let bench = Bench::new(Duration::from_secs(60));
