@@ -180,7 +180,8 @@ def answers_and_leaves(j, ui, nomux):
     name = agent.name
 
     def ran():
-        return agent.tool_calls("Bash")
+        # A call with an argument that the tool has not is refused before it runs, and made again.
+        return [c for c in agent.tool_calls("Bash") if "InputValidationError" not in (c["result"] or "")]
 
     def cut_short():
         return "Request interrupted by user" in json.dumps(agent.transcript())

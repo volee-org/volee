@@ -1045,8 +1045,10 @@ class Journey:
                    "[init]\n\tdefaultBranch = main\n")
         write_text(os.path.join(self.home, ".config", "git", "ignore"),
                    "**/.claude/settings.local.json\n")
-        # The shells a person types in: their PATH is that of the machine, and no first question.
-        path = 'export PATH={}\n'.format(shlex.quote(self.person.get("PATH", "")))
+        # The shells a person types in: the PATH of the machine after the commands of the run, for
+        # `claude` is the shim there too, and no first question.
+        path = 'export PATH={}\n'.format(shlex.quote(os.pathsep.join(
+            [os.path.join(self.workdir, "bin"), self.person.get("PATH", "")])))
         for name in (".zshrc", ".profile", ".bash_profile"):
             write_text(os.path.join(self.home, name), path)
         write_text(os.path.join(self.home, ".config", "fish", "config.fish"), "set -g fish_greeting\n" + path)
@@ -1772,6 +1774,10 @@ def main(name, run, sandbox=None, description=None, rex=False, lists_tmp=False):
     sys.stderr = Redactor(sys.stderr, SECRET[0])
     binary = os.path.abspath(args.volee) if args.volee else build()
     journey = Journey(name, binary, model=args.model, keep=args.keep)
+    # What the journey runs by itself, git and a compiler among them, is at home there too: the
+    # settings and the temporary files of the person are closed.
+    os.environ.update(TMPDIR=journey.person["TMPDIR"], PATH=journey.person["PATH"],
+                      GIT_CONFIG_GLOBAL=os.path.join(journey.home, ".gitconfig"))
     started = time.time()
     stopped = play(journey, run, sandbox, args.keep)
     lines, status = verdict(name, journey.results, time.time() - started, stopped)
