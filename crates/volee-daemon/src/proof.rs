@@ -494,8 +494,32 @@ pub(crate) fn observe(
     tokio::task::spawn_blocking(move || {
         if let Some(proofs) = actions.proofs.get() {
             proofs.record(&noticed, at);
+            // What is shown of a finished work is read again.
+            actions.proof_recorded();
         }
     });
+}
+
+/// What was last said of the finished work of each session.
+pub(crate) type Latest = std::sync::Arc<Mutex<HashMap<String, volee_proto::act::ProofView>>>;
+
+/// Writes on each agent shown what was last said of its finished work, while
+/// it has one.
+pub(crate) fn said(
+    shared: &crate::server::Shared,
+    cards: &[volee_proto::methods::AgentCard],
+    agents: &mut [volee_proto::ui::UiAgent],
+) {
+    let Some(latest) = (shared.agents.as_ref()).map(|agents| &agents.proofs) else {
+        return;
+    };
+    let latest = latest.lock().unwrap_or_else(PoisonError::into_inner);
+    for agent in agents {
+        let finished = cards
+            .iter()
+            .any(|card| card.session_id == agent.session_id && card.finished_work);
+        agent.proof = latest.get(&agent.session_id).filter(|_| finished).cloned();
+    }
 }
 
 impl crate::actions::Actions {

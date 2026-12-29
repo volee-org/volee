@@ -129,6 +129,7 @@ directory whether it is listed or not; an entry adds a name and settings.
 | `path` | The main checkout. `~` is expanded. Required. |
 | `base` | The branch work is compared with and merged into. When unset, volee reads it from git. |
 | `merge` | How a pull request is merged: `"merge"`, `"squash"` or `"rebase"`. When unset, the first the repository allows. A repository without a remote is merged with a merge commit. |
+| `check` | The command that says whether work on it passes, run from the root of a worktree. volee never runs it: it sees an agent run it, and says before a merge whether what is delivered is what it passed on ([The proof](decisions.md#the-proof)). `volee repos check <name> "<command>"` declares it without editing Lua, and wins. |
 | `versions` | Whether what is wrong in it goes in its next version (`volee fix`, [Versions](concepts.md#versions)). When unset, it does when its latest tag is a version: `v1.2.3` or `1.2.3`. |
 
 `repos.json`, beside `config.lua`, holds the repositories added with

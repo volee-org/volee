@@ -772,6 +772,7 @@ impl Actions {
         stop: &watch::Receiver<bool>,
     ) {
         self.withdraw_merges(cards);
+        self.look_at_proofs(cards);
         for agent in cards.iter().filter(|agent| agent.finished_work) {
             if *stop.borrow() {
                 return;

@@ -79,11 +79,14 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
             } else {
                 ""
             };
+            // What its check proves of what it delivers (ADR 0079, 5.4).
+            let proof = agent.proof.as_ref();
+            let proof = proof.map_or_else(String::new, |proof| format!(", {}", proof.word()));
             [
                 App::name(agent),
                 role(agent).to_owned(),
                 app.mission_named(agent).to_owned(),
-                format!("{}{asked}", app.words(agent, app.status(agent))),
+                format!("{}{asked}{proof}", app.words(agent, app.status(agent))),
                 place_of(agent),
                 agent.branch.clone().unwrap_or_default(),
             ]
@@ -223,6 +226,26 @@ mod tests {
             },
         ];
         snapshot
+    }
+
+    #[test]
+    fn the_list_says_what_the_check_proves_of_a_finished_work() {
+        let mut snapshot = with_missions();
+        let name = App::name(&snapshot.agents[0]);
+        snapshot.agents[0].proof = Some(volee_proto::act::ProofView {
+            key: "never".to_owned(),
+            says: "never tested: no run of `just check` was seen".to_owned(),
+        });
+        let printed = agents(&snapshot, "volee");
+        let line = printed.lines().find(|line| line.starts_with(&name));
+        assert!(
+            line.is_some_and(|line| line.contains(", never tested")),
+            "{printed}"
+        );
+        assert!(!printed.contains("no run of"), "{printed}");
+        let json = listed_json(&snapshot).unwrap();
+        let told = json.iter().find(|row| row["proof"]["key"] == "never");
+        assert!(told.is_some(), "{json:?}");
     }
 
     /// The order of the screen is a choice of the person for their eyes: a program

@@ -18,6 +18,7 @@ volee demo                        # the interface on invented agents
 volee repos ls                    # the repositories, and which file each comes from
 volee repos add <path>            # add one to repos.json
 volee repos rm <name>             # forget one added that way
+volee repos check <name> "<cmd>"  # declare the check of a project (--none takes it back)
 ```
 
 ```sh

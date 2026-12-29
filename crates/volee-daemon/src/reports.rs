@@ -1035,6 +1035,10 @@ pub(crate) fn events(
                 }
                 None => text.push('.'),
             }
+            // What its check proves of that work, when volee read it (ADR 0079, 5.4).
+            if let Some(proof) = &child.proof {
+                let _ = write!(text, " Its check, as volee saw it: {}.", proof.says);
+            }
             match facts
                 .filter(|stop| stop.cut(now).is_none())
                 .map_or(0, |stop| stop.background_tasks)

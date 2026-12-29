@@ -278,6 +278,51 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   so once.
 - Class: **on by default** (the field and the line in the brief). The missing check is
   **advised**, at launch, which is a calm moment.
+- **The proof is tied to what is delivered.** A check that passed says nothing of files
+  that changed after it. So, for a finished work and before the merge key, volee says one
+  of: `tested on this result`, `changed since the test`, `the check failed`,
+  `never tested`, and `unknown` when it cannot tell. No model is asked anything.
+  - *The check is declared, never guessed.* One command per project, the person's choice:
+    `volee repos check <name> "<command>"` (kept in `repos.json`, which volee writes) or
+    `repos.<name>.check` in `config.lua`; the one chosen in volee wins (ADR 0066). The list
+    of test launchers volee knows is not used for the proof. With no check declared the
+    word is `unknown`, and the line says how to declare one.
+  - *volee runs nothing.* It sees the `PreToolUse`, `PostToolUse` and
+    `PostToolUseFailure` hooks of a Bash call of an agent. The call is the check when its
+    line is the declared words, plainly: only `cd` and a short list of harmless variables
+    before it, `&&` between commands, in the root of the worktree. Exit code 0 is a pass.
+    Another exit code is a failure only when nothing else of the line can fail.
+  - *The fingerprint is a git tree.* When the call starts and when it ends, volee writes
+    the tree of every file of the worktree that is not ignored, uncommitted changes
+    included: a copy of the index, given to git as `GIT_INDEX_FILE`, `git add --all` into
+    that copy, `git write-tree`. The agent's index and files are not touched. What stays
+    in the repository is loose objects nothing refers to, which git prunes by itself
+    (`gc.pruneExpire`, two weeks by default). Measured on the repository of volee (1,547
+    files): 30 to 40 ms for one tree. It runs off the hook's answer, which leaves at once,
+    with a limit of ten seconds, one at a time.
+  - *At delivery* the tree of the commit that is delivered is compared with those. A pass
+    on that very tree, by any agent in any worktree of the repository: `tested on this
+    result`. A pass on another tree: `changed since the test`, with how many files differ
+    when the tested tree is still there. A failure on it, or as the last run of the
+    agents of this work: `the check failed`. No run of those agents: `never tested`.
+  - *In doubt, the weaker word.* `unknown`, never `tested`, for: a pipe, `;`, a
+    redirection, a subshell, another program that launches the check, options added to
+    it, a variable or a command before it that may change what runs; a run in another
+    folder; a run sent to the background, cut, or that the shell could not launch; a
+    start with no end seen; a tree that moved between the start and the end, or while
+    another call of the same session was open; a tree git could not give in time; a
+    merge, a rebase, a cherry-pick, a revert or a bisect under way; a delivered commit
+    whose tree cannot be read. A check that writes into files git tracks (a formatter in
+    the check) therefore always says `unknown`: that is a limit, and it is the weaker word.
+  - *What is kept* (table `check_runs`): the repository, the session, the call, the root
+    of the worktree, the declared command, two times, the exit code, the trees. Never what
+    a run printed, never another command line.
+  - *Where it is said.* The window of finished work, the merge window above its key, the
+    detail of the agent (one word), `volee ls` (and `--json`), and the report to the agent
+    above. It forbids nothing: the person merges what they want.
+  - *What it does not say.* That the check is a good one; that the merge result passes
+    when the base moved since (the tree compared is the tip of the branch, not the merge);
+    anything of a check run outside an agent volee hears, in CI or by hand.
 
 **5.5 The number of agents (`agents_at_once`).**
 - Page: "Start with 3-5 teammates for most workflows" and "Three focused teammates often
@@ -425,6 +470,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   or cannot be read, never on a high risk, never on a guessed base, never what a rule
   refuses. The advice is offered only for a merge that would pass, and yes asks for the
   checks again.
+- In a project that declares a check (5.4), nothing is merged or proposed by itself but
+  a work that is `tested on this result`. Any other word leaves the merge to the person,
+  and the Journal says why once per tip; the same tree, checked later, is merged. A
+  project that declares no check keeps the automatic merge it had, since an update
+  changes nobody's behaviour, and the Journal says once how to declare one.
 - Class: **advised**.
 
 **5.12 Two settings for the agents volee starts (proposed, not decided).**
@@ -474,7 +524,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.1 heavy session | yes | Claude Code only (transcript, hooks) |
 | 5.2 model by task | yes, with each program's names | volee's own |
 | 5.3 quiet reports | yes | the rule is volee's; the price needs 5.1 |
-| 5.4 check in brief | yes | volee's own, and an exit code |
+| 5.4 check in brief, and its proof | yes | volee's own, an exit code from the hooks of Claude Code, and git |
 | 5.5 number of agents | yes | volee's own |
 | 5.6 same file | yes | git everywhere; hooks for Claude Code |
 | 5.7 short instructions | yes | hook for Claude Code; file names elsewhere (ADR 0023) |

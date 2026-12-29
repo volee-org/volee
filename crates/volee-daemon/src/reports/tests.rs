@@ -195,6 +195,29 @@ fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
 }
 
 #[test]
+fn the_report_of_a_worker_says_what_its_check_proves_when_volee_read_it() {
+    let said = |proof: Option<&str>| {
+        let mut worker = rested("api", "coord", 10_000);
+        worker.proof = proof.map(|says| volee_proto::act::ProofView {
+            key: "changed".to_owned(),
+            says: says.to_owned(),
+        });
+        let tree = mission_tree(worker);
+        let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        found[0].text.clone()
+    };
+    let changed = "changed since the test: `just check` passed, and 1 file differs from what \
+                   it ran on";
+    let text = said(Some(changed));
+    assert!(
+        text.contains(&format!("Its check, as volee saw it: {changed}.")),
+        "{text}"
+    );
+    // Not read yet, or a daemon that sees no check: the report says nothing of it.
+    assert!(!said(None).contains("Its check"), "{}", said(None));
+}
+
+#[test]
 fn a_stop_that_may_be_followed_or_that_leaves_tasks_running_is_not_an_end() {
     let young = mission_tree(rested("api", "coord", SETTLE_MS - 1));
     assert_eq!(

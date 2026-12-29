@@ -168,6 +168,9 @@ pub(crate) struct Agents {
     /// (the listing and git), and whoever only wants the last one must not
     /// wait for it.
     published: Mutex<Option<Published>>,
+    /// What volee last said of the proof of each finished work, by session
+    /// (ADR 0079, 5.4): the actions write it, the interface reads it.
+    pub(crate) proofs: crate::proof::Latest,
     /// See [`crate::EvidenceSources::git_patience`].
     patience: Duration,
 }
@@ -281,6 +284,7 @@ impl Agents {
             nudge: Notify::new(),
             hooked: watch::channel(0).0,
             published: Mutex::new(None),
+            proofs: crate::proof::Latest::default(),
             patience: crate::EvidenceSources::default().git_patience,
         }
     }

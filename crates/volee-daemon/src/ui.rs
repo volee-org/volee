@@ -530,6 +530,7 @@ async fn feed(
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&now, cards, settled, watched, all.as_deref());
             built.opinions = opinions;
+            crate::proof::said(&settings, &now.view.agents, &mut built.agents);
             let roots = now.view.agents.iter();
             let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
@@ -2723,6 +2724,7 @@ impl Sources {
             branch: repo.and_then(|repo| repo.branch.clone()),
             base: repo.and_then(|repo| repo.base.clone()),
             base_source: repo.and_then(|repo| repo.base_source.clone()),
+            proof: None,
             changes: card.git.as_ref().map(|git| Changes {
                 ahead: git.ahead,
                 files: git.diff.files,

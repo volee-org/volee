@@ -438,6 +438,26 @@ pub struct ProofView {
     pub says: String,
 }
 
+impl ProofView {
+    /// The agreed word alone: `tested on this result`, `never tested`...
+    #[must_use]
+    pub fn word(&self) -> &str {
+        self.says.split(':').next().unwrap_or_default()
+    }
+
+    /// One short word, for a card or a narrow column.
+    #[must_use]
+    pub fn short(&self) -> &'static str {
+        match self.key.as_str() {
+            "tested" => "tested",
+            "changed" => "changed",
+            "failed" => "failed",
+            "never" => "untested",
+            _ => "unknown",
+        }
+    }
+}
+
 /// An agent's finished work.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkView {

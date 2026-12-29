@@ -147,6 +147,39 @@ impl Actions {
         self.practices.get().map(Arc::as_ref)
     }
 
+    /// Reads again what the checks prove of each finished work, for the
+    /// cards, the lists and the reports. Blocking: one question to git for
+    /// each, two when its tree is not the one tested.
+    pub(super) fn look_at_proofs(&self, cards: &[AgentCard]) {
+        if self.proofs.get().is_none() {
+            return;
+        }
+        let mut said = HashMap::new();
+        for card in cards.iter().filter(|card| card.finished_work) {
+            let Some(target) = Target::of(card) else {
+                continue;
+            };
+            let Some(tip) = target.tip() else {
+                continue;
+            };
+            if let Some(proof) = self.proof(&target, &tip, &card.session_id) {
+                said.insert(card.session_id.clone(), proof.view());
+            }
+        }
+        let mut latest =
+            (self.agents.proofs.lock()).unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *latest != said {
+            *latest = said;
+            drop(latest);
+            self.changed();
+        }
+    }
+
+    /// A run of a check was just kept: the loop of the merges looks again.
+    pub(crate) fn proof_recorded(&self) {
+        self.changed();
+    }
+
     /// What is left of `asked` once the proof of the work is read (ADR 0079,
     /// 5.4): in a project that declares a check, nothing is merged or
     /// proposed by itself but what that check passed on, exactly. A project
