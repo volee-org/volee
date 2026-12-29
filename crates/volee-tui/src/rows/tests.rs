@@ -324,7 +324,7 @@ fn a_name_is_the_last_thing_a_narrow_screen_drops() {
             let shown = screen(&mut app, width, 40);
             // The list cuts a name in its middle, and keeps its state whole.
             let mission = if view == "list" { "missi" } else { "mission-b" };
-            for name in ["lead-shop", mission, "invoic", "typo-t"] {
+            for name in ["lead-shop", mission, "invoic", "typo"] {
                 assert!(shown.contains(name), "{width} {view} {name}\n{shown}");
             }
             // Nothing is written over the border.

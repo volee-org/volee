@@ -618,8 +618,8 @@ fn row(
         };
         let mut x = left + columns.name;
         // Since when its coordinator rests says nothing of the mission.
-        let works = app.at_work(agent).is_some();
-        let shown = if works { Status::Working } else { status };
+        let busy = app.at_work(agent).is_some();
+        let shown = if busy { Status::Working } else { status };
         let hue = app.call_of(agent, status).unwrap_or_else(|| color(shown));
         let words = state(app, agent, columns.brief);
         let room = columns.state.saturating_sub(1);
@@ -630,7 +630,7 @@ fn row(
         }
         x += columns.state;
         let room = columns.since.saturating_sub(1);
-        if !works {
+        if !busy {
             put(buffer, x, y, room, &since(app, agent), gray(fg(theme::DIM)));
         }
         x += columns.since;
