@@ -34,15 +34,15 @@ Il n'ouvre pas votre code pour dresser cette liste. Et votre dossier personnel l
 
 `~/.claude/settings.json` peut contenir des secrets. volee doit lire le fichier en entier, et il en tire quatre choses :
 ses propres lignes, le nombre des autres hooks, votre mode d'autorisation et votre langue. Le reste n'est ni gardé, ni
-affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation, et son outil de lecture est
-fermé à ce fichier.
+affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation. volee lui demande de ne pas ouvrir ce fichier, et
+[rien ne l'empêche](#ce-quelle-peut-lire) de le faire avec une commande.
 
 ## 2. Vous choisissez les couleurs, puis la connexion
 
 Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
 choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
 
-<!-- re-read with 0.30.1: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. -->
 
 :::caution
 **Allez jusqu'à `↵` puis `y` sur l'écran *your choices* (vos choix) avant de quitter.** La relecture automatique, une
@@ -62,49 +62,55 @@ cherche les projets qu'il a manqués et met à part ce qui ressemble à un essai
 vous pose une question, trois au plus. À la fin, elle remet une seule liste : `ctrl+q` deux fois vous ramène dans
 volee, où vous la lisez.
 
+**Vous préférez vous en passer ?** `m` fait cette étape à la main, sans IA : vous cochez les projets vous-même.
+
 ### Ce qu'elle peut lire
 
-- **Elle peut voir les noms de vos fichiers et de vos dossiers** dans votre dossier personnel, sans demander.
-- **Elle a pour consigne de n'ouvrir que ce qui décrit un projet** : `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
-  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, et le nom de la branche en cours.
-- **Son outil de lecture est fermé** aux fichiers `.env`, aux clés SSH, aux autres fichiers de clés (`.pem`, `.key`), à
-  `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et `~/.claude`. Il les refuse même si vous dites oui.
+**volee lui demande de lire peu. Rien ne l'empêche de lire plus.**
 
-« N'ouvrir que ce qui décrit un projet » est une consigne, pas un mur. Dans le dossier où vous avez tapé `volee`, Claude
-Code laisse une session lire les autres fichiers sans vous demander, avec son outil de lecture ou avec une commande comme
-`cat` ou `grep`. Ailleurs, il vous demande d'abord.
+- **Ce que volee lui demande :** n'ouvrir que ce qui décrit un projet (`README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, et le nom de la branche en cours), et rester hors des clés, des
+  identifiants, des fichiers `.env` et de `~/.config`. C'est une consigne, pas un mur.
+- **Ce qu'elle peut faire malgré tout :** voir les noms de vos fichiers et de vos dossiers dans votre dossier personnel,
+  sans demander. Et lire, avec une commande, tout fichier que vous pouvez lire vous-même : elle a vos droits, et vos
+  réglages de Claude Code.
+- **Ce que Claude Code vous demande :** votre accord avant une commande, sauf si vos réglages l'autorisent déjà. Ne
+  comptez pas partout sur cette question : d'après [les règles de Claude
+  Code](https://code.claude.com/docs/en/permissions) (en anglais), une commande qui ne fait que lire, comme `grep`, peut
+  s'en passer dans le dossier où vous avez tapé `volee`. **Quand il demande pour un fichier qui ne décrit aucun projet,
+  refusez.**
 
-<!-- to prove with a real session: what a command can read. From Claude Code's own documentation today. -->
+Un seul outil est vraiment fermé : celui avec lequel Claude Code ouvre un fichier. Il refuse les fichiers `.env`, les clés
+SSH, les autres fichiers de clés (`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et
+`~/.claude`, même si vous dites oui. **Cela protège peu :** une commande ne passe pas par cet outil.
 
-**Une commande pourrait-elle lire une clé ?** D'après [les règles de Claude
-Code](https://code.claude.com/docs/en/permissions) (en anglais) :
+<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
+CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
+your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
+it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
 
-- `cat`, `head`, `tail` et `sed` sont refusés sur ces mêmes fichiers, même si vos réglages autorisent la commande.
-- Une recherche dans tout un dossier, comme `grep -r`, ou un script qui ouvre lui-même des fichiers, peut échapper à ce
-  refus. Dans le dossier où vous avez tapé `volee`, une telle recherche se lance sans question. Ailleurs, Claude Code vous
-  demande, sauf si vos réglages l'autorisent déjà. **Quand il demande, refusez.**
-
-<!-- re-read with 0.30.1: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 **La première fois, tapez donc `volee` dans un dossier vide** : il n'y a rien à y lire. Vous n'y perdez rien, car la
 recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.
 
 ```sh
 mkdir -p ~/volee-start && cd ~/volee-start
-# Dites oui quand il demande si vous faites confiance au dossier, puis /exit :
+# Choisissez "Yes, I trust this folder" avec ↓, puis ↵. Quittez ensuite avec /exit :
 claude
 volee
 ```
 
 **L'écran dit *Workspace not trusted* (dossier non approuvé) ?** Claude Code ne démarre cette session que dans un dossier
-auquel vous avez dit faire confiance : tapez-y `claude` une fois, et dites oui. Dans votre dossier personnel, cela ne suffit
+auquel vous avez dit faire confiance : tapez-y `claude` une fois, et choisissez *Yes, I trust this folder* (oui, je fais confiance à
+ce dossier) : `↵` seul peut répondre *No, exit* (non, quitter). Dans votre dossier personnel, cela ne suffit
 pas, car Claude Code ne lui fait confiance que pour une session à la fois.
 
 Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
 
 ### Ce qu'elle peut modifier
 
-**Elle n'a aucun outil pour modifier un fichier.** Elle lance deux commandes de volee sans demander : l'une regarde
+**Elle n'a aucun outil pour modifier un fichier.** Une commande pourrait quand même en changer un. Elle lance deux commandes de volee sans demander : l'une regarde
 encore votre machine, l'autre remet sa liste. Pour une commande qui pourrait changer quelque chose, elle vous demande
 d'abord.
 

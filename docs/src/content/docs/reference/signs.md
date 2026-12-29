@@ -29,6 +29,10 @@ One table for both screens: the tree of your agents, and [the birds](../guides/b
 question to the agent above, shows on the tree only: there, the bird sleeps. To miss nothing, trust the
 first line of the main screen, or Messages (`M`, that is `shift` and `m`).
 
+<!-- re-read with the next release: a result with no commit has the egg, and an agent that asked the one above it
+sits awake. The rows *to read* and *asked* of the table, *idle* for a session that said nothing yet, and the
+paragraph above. -->
+
 In the list on the left, there is only `◉`, `●`, and `○` for all the rest: the word tells them apart.
 
 A yellow `◐` beside the state: it would like [your opinion](../guides/answer-an-agent.md#give-your-opinion), and

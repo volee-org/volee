@@ -11,7 +11,8 @@ envoyé.
 
 Pour les voir sans aucun agent, lancez `volee demo`, puis tapez `b`.
 
-<!-- PICTURE: the animation of the oak. -->
+![volee demo, vu en oiseaux. Un grand chêne la nuit, sous la lune. Le lead est en haut du tronc, les autres le long des branches. Deux oiseaux rose vif battent des ailes, et une bulle dit tour à tour ce que chacun demande. D'autres tissent ou dorment.](../../../../../public/films/birds.webp)
+*Les deux oiseaux roses vous attendent. La bulle dit ce que demande l'un, puis l'autre : ici, une autorisation, puis une question.*
 
 ## État par état
 
@@ -28,7 +29,7 @@ vous](#il-est-au-repos).
 ![Un oiseau aux plumes rose vif, les yeux grands ouverts, bat des ailes sur la branche. La lumière sous lui est rose.](../../../../../public/birds/waiting.webp)
 
 - **À quoi le reconnaître :** il bat des ailes sur place, et ses plumes deviennent rose vif, quelle que soit sa
-  couleur habituelle. Une bulle près de lui, absente de cette image, dit ce qu'il demande.
+  couleur habituelle. Une bulle près de lui, comme dans le film ci-dessus, dit ce qu'il demande.
 - **Son mot :** *waiting for you* (vous attend), ou *seems to wait* (semble attendre) quand volee ne fait que le
   supposer. Lumière rose.
 - **Votre agent :** veut lancer quelque chose, ou vous a posé une question.
@@ -51,6 +52,9 @@ vous](#il-est-au-repos).
 - **Son mot :** *to read* (à lire). Lumière jaune.
 - **Votre agent :** a fini, et a laissé des commits.
 - **Vous :** [lisez son travail](read-and-merge.md) : `esc`, puis `o`.
+
+<!-- re-read with the next release: the proud bird with an egg will also stand for a result with no commit:
+"Finished, to read: commits, or a result without one". -->
 
 ### Il travaille
 
@@ -82,6 +86,10 @@ vous](#il-est-au-repos).
 - **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a
   donné un résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre de vos agents le dit,
   avec *to read* (à lire) ou *asked* (a demandé).
+
+<!-- re-read with the next release: the two cases above go away, and so does the last sentence of the paragraph on
+the replay. A new state needs its card and its picture: "A session that said nothing yet just sits there, awake.
+So does an agent that asked the one above it: it waits for that answer, and nothing is asked of you." -->
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
 nid, la lumière, le `z` et le `!` : ils restent les mêmes.

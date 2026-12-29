@@ -51,7 +51,7 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 
 ## Open volee for the first time
 
-<!-- re-read with 0.30.1: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 An AI can help on one of the screens. Begin in an empty folder, where there is nothing for it to read
 ([why](first-start.md#what-it-can-read)):
@@ -61,8 +61,8 @@ mkdir -p ~/volee-start && cd ~/volee-start
 claude
 ```
 
-Claude Code asks whether you trust this folder: say yes, then leave with `/exit`. Without this yes, the AI cannot start.
-Then, in the same folder:
+Claude Code asks whether you trust this folder. Choose *Yes, I trust this folder* with `↓`, then `↵`: the answer already
+selected can be *No, exit*. Then leave with `/exit`. Without this yes, the AI cannot start. In the same folder:
 
 ```sh
 volee
@@ -79,8 +79,14 @@ The first time, four short screens open. Nothing changes in your settings or you
    *automatic review* is not ticked: a second AI that reads each finished work, on your Claude
    quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes. **Go as far as this `y`**: if you
    leave before, the automatic review is on.
-4. **Your projects.** An AI can list them for you: it reads, it cannot edit files, and it uses
-   your Claude quota. You validate the list. Or press `m` and tick them yourself.
+4. **Your projects.** An AI can list them for you: it reads, it has no tool to edit files, and it uses
+   your Claude quota. volee asks it to open only what describes a project, and [nothing prevents it from reading
+   more](first-start.md#what-it-can-read). You validate the list. Or press `m` and tick them yourself, without an AI.
+
+<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
+CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
+your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
+it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
 
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
@@ -142,7 +148,7 @@ cd ~/practice
 claude --permission-mode default
 ```
 
-In a new folder, it first asks whether you trust it: say yes. Then ask it: "create an empty file named try.txt with touch".
+In a new folder, it first asks whether you trust it: choose *Yes, I trust this folder*, then `↵`. Then ask it: "create an empty file named try.txt with touch".
 
 1. In volee, the top line names that agent.
 2. `M` opens Messages, where all that waits for you is gathered. Its request is there, with the
@@ -174,7 +180,7 @@ Start small: "add a line about installation to the README, and commit it".
 
 The agent works on a separate copy of your project: your own files do not move. That copy is in a new folder of
 the project, `.claude/`, which `git status` then shows. The agent opens
-inside volee. If it asks whether you trust the folder, answer there. Come back to talk to it when
+inside volee. If it asks whether you trust the folder, choose *Yes, I trust this folder* there. Come back to talk to it when
 you like, with `↵` then `i`.
 
 **You will see** its name on the main screen. In the list on the left, it is under *MISSIONS*: that is what volee
@@ -217,7 +223,7 @@ there](../reference/code-hosts.md#on-gitlab-or-another-host).
 now what the agent reported. Open it with `M`, `1`, `↵`, and `✓ merged` comes beside the agent.
 volee merges exactly what you read, and merging deletes no branch.
 
-<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
 
 With 0.30.0, the bottom line may say *That request is gone... Nothing was sent.* **Your work is merged all the
 same** if the window says `Merged`, or if the Journal (`J`) does.

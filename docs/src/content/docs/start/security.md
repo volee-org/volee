@@ -35,7 +35,7 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
 | **To Anthropic:** the changes of a finished work, for a review by a second AI | When you ask. By itself if you ticked it, **or if you left the first start before choosing** | *automatic review*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent it is in charge of ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
-| **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept [help the first time](first-start.md#3-an-ai-completes-the-list-if-you-want) | Say no: you do the same by hand |
+| **To Anthropic:** the names and places of your projects, and what the AI of the first start opens. volee asks it to open only files such as their README; [nothing prevents it from opening more](first-start.md#what-it-can-read) | Only if you accept [help the first time](first-start.md#3-an-ai-completes-the-list-if-you-want) | Press `m` on that screen: you do the same by hand, without an AI |
 | **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](../reference/code-hosts.md), it never merges |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission, a goal and its agents, prepares a version | No setting |
 
@@ -126,7 +126,7 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
 - **It never cuts an agent by force.** It asks the agent to quit, when you say so. In four cases it does
   so without asking you:
   - Claude Code started a copy of a session by mistake: volee stops the copy;
-  - the work of an agent is delivered, and the agent in charge of it says so;
+  - the work of an agent is delivered, and the agent in charge of it says so: it stops, with the programs it left;
   - a lead changes the model or the effort of an agent, which comes back on the same conversation;
   - a lead closes a mission: its agents stop, with the programs they left.
 

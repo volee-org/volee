@@ -33,15 +33,15 @@ It opens none of your code to make this list. And your home folder itself is nev
 
 `~/.claude/settings.json` can hold secrets. volee has to read the whole file, and takes four things from it: its own
 lines, how many other hooks there are, your permission mode and your language. The rest is not kept, not shown and not
-sent. The AI of step 3 is told your permission mode, and its reading tool
-is closed to this file.
+sent. The AI of step 3 is told your permission mode. volee asks it to stay out of this file, and [nothing prevents
+it](#what-it-can-read) from opening it with a command.
 
 ## 2. You choose the colors, then the connection
 
 Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
 is in the First steps. No AI has been used yet.
 
-<!-- re-read with 0.30.1: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. -->
 
 :::caution
 **Go as far as `↵` then `y` on *your choices* before you leave.** The *automatic review*, a second AI that reads each
@@ -59,48 +59,52 @@ looks for the projects volee missed, and sets apart what looks like a test or a 
 it asks you, three questions at most. At the end, it hands over one list: `ctrl+q` twice brings you back to volee, where
 you read it.
 
+**You would rather not?** `m` does this step by hand, without an AI: you tick the projects yourself.
+
 ### What it can read
 
-- **It can list the names of your files and folders** in your home folder, without asking.
-- **It is told to open only what describes a project**: `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
-  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, and the name of the current branch.
-- **Its reading tool is closed** to `.env` files, SSH keys, other key files (`.pem`, `.key`), `~/.ssh`, `~/.aws`,
-  `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`. It refuses them even if you say yes.
+**volee asks it to read little. Nothing prevents it from reading more.**
 
-"To open only what describes a project" is an instruction, not a wall. In the folder where you typed `volee`, Claude
-Code lets a session read the other files without asking you, with its reading tool or with a command such as `cat` or
-`grep`. Elsewhere, it asks you first.
+- **What volee asks of it:** to open only what describes a project (`README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, and the name of the current branch), and to stay out of keys,
+  credentials, `.env` files and `~/.config`. It is an instruction, not a wall.
+- **What it can do all the same:** list the names of your files and folders in your home folder, without asking. And
+  read, with a command, any file you can read yourself: it has your rights, and your Claude Code settings.
+- **What Claude Code asks you:** your yes before a command, unless your settings already allow it. Do not count on that
+  question everywhere: according to [Claude Code's rules](https://code.claude.com/docs/en/permissions), a command that
+  only reads, such as `grep`, can run without it in the folder where you typed `volee`. **When it asks for a file that
+  describes no project, say no.**
 
-<!-- to prove with a real session: what a command can read. From Claude Code's own documentation today. -->
+One tool is closed for good: the one Claude Code opens a file with. It refuses `.env` files, SSH keys, other key files
+(`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`, even if you say
+yes. **This protects little:** a command does not go through that tool.
 
-**Could a command read a key?** According to [Claude Code's rules](https://code.claude.com/docs/en/permissions):
+<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
+CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
+your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
+it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
 
-- `cat`, `head`, `tail` and `sed` are refused on these same files, even if your settings allow the command.
-- A search through a whole folder, such as `grep -r`, or a script that opens files itself, can get past the refusal. In
-  the folder where you typed `volee`, such a search runs without a question. Elsewhere, you are asked, unless your
-  settings already allow it. **When it asks, say no.**
-
-<!-- re-read with 0.30.1: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 **So the first time, type `volee` in an empty folder**: there is nothing in it to read. You lose nothing, since the search
 for your projects starts from your home folder wherever you type it.
 
 ```sh
 mkdir -p ~/volee-start && cd ~/volee-start
-# Say yes when it asks whether you trust the folder, then /exit:
+# Choose "Yes, I trust this folder" with ↓, then ↵. Then leave with /exit:
 claude
 volee
 ```
 
 **It says *Workspace not trusted*?** Claude Code starts this session only in a folder you have told it you trust: type
-`claude` there once, and say yes. In your home folder, that is not enough, because Claude Code trusts it for one session
+`claude` there once, and choose *Yes, I trust this folder*: `↵` alone can answer *No, exit*. In your home folder, that is not enough, because Claude Code trusts it for one session
 at a time.
 
 What it reads goes to Anthropic, through your Claude account, as with any session.
 
 ### What it can change
 
-**It has no tool to edit a file.** It runs two commands of volee without asking: one looks at your machine
+**It has no tool to edit a file.** A command could still change one. It runs two commands of volee without asking: one looks at your machine
 again, the other hands over its list. A command that could change something is asked of you first.
 
 One exception, and it is yours: a command that your own Claude Code settings already allow runs without a

@@ -143,3 +143,14 @@ test("a table of sentences is read row by row on a phone, and stays a table for 
     }
   }
 });
+
+test("a film of a whole screen takes the full width, and opens large", async ({ page, request }) => {
+  for (const path of ["guides/birds/", "fr/guides/birds/"]) {
+    await page.goto(path);
+    const film = page.locator(".film.wide").first(), link = film.locator(".film-large");
+    const { figure, frame } = await film.evaluate((one) => ({ figure: one.clientWidth, frame: one.querySelector(".film-frame").offsetWidth }));
+    expect(frame, path).toBe(figure);
+    await expect(link, path).toBeVisible();
+    expect((await request.head(await link.evaluate(({ href }) => href))).ok(), path).toBe(true);
+  }
+});

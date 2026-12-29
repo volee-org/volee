@@ -37,7 +37,7 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | **Vers Anthropic :** le début de la tâche d'un agent, pour écrire la ligne qui dit à quoi il sert | **Activé au départ.** Une fois par agent, puis de nouveau si sa tâche change | `descriptions`, plus bas |
 | **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une deuxième IA | Quand vous la demandez. Toute seule aussi si vous l'avez cochée, **ou si vous avez quitté le premier démarrage avant de choisir** | *automatic review*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou l'action suivante, à un agent au repos | Quand un agent qu'il dirige finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
-| **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez [de l'aide au premier démarrage](first-start.md#3-une-ia-complète-la-liste-si-vous-le-voulez) | Dites non et choisissez vos projets à la main |
+| **Vers Anthropic :** les noms et emplacements de vos projets, et ce qu'ouvre l'IA du premier démarrage. volee lui demande de n'ouvrir que des fichiers comme leur README ; [rien ne l'empêche d'en ouvrir d'autres](first-start.md#ce-quelle-peut-lire) | Seulement si vous acceptez [de l'aide au premier démarrage](first-start.md#3-une-ia-complète-la-liste-si-vous-le-voulez) | Tapez `m` sur cet écran : vous choisissez vos projets à la main, sans IA |
 | **Vers GitHub :** des questions sur vos pull requests, et la demande d'en fusionner une | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, mais volee ne peut pas fusionner dans un projet hébergé sur GitHub. [Chez un autre hébergeur](../reference/code-hosts.md), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission (un objectif et ses agents) prépare une version | Aucun réglage ne l'arrête |
 
@@ -140,7 +140,7 @@ anglais).
 - **Il n'arrête jamais un agent de force.** Il lui demande de se fermer, sur votre ordre. Dans quatre cas,
   il le fait sans vous le demander :
   - Claude Code a démarré par erreur une copie d'une session : volee arrête cette copie ;
-  - le travail d'un agent est livré, et l'agent qui le dirige le dit ;
+  - le travail d'un agent est livré, et l'agent qui le dirige le dit : il est arrêté, avec les programmes qu'il a laissés ;
   - un lead change le modèle ou l'effort d'un agent, qui reprend ensuite la même conversation ;
   - un lead clôt une mission : ses agents sont arrêtés, avec les programmes qu'ils ont laissés.
 

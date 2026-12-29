@@ -45,7 +45,7 @@ you, and can refuse:
 | **Your agents** | The work | What you allow them to |
 | **The AI review** | Reads a finished work and gives an opinion, which blocks nothing | Nothing: volee starts it without its editing tools |
 | **The line under an agent** | Says in one sentence what the agent is for | Nothing: it has no tool |
-| **The help at the first start** | Finds your projects, if you accept it | Nothing: it cannot edit files |
+| **The help at the first start** | Finds your projects, if you accept it | It has no tool to edit files. A command could: Claude Code asks you first, unless your settings allow it |
 
 The last three can be [turned off or refused](../start/security.md#what-leaves-your-machine).
 

@@ -11,7 +11,8 @@ was sent.
 
 To see it with no agent at all, run `volee demo`, then press `b`.
 
-<!-- PICTURE: the animation of the oak. -->
+![volee demo, seen as birds. A great oak at night, under the moon. The lead stands at the top of the trunk, the others along the branches. Two bright pink birds beat their wings, and a bubble says in turn what each one asks. Others weave or sleep.](../../../../public/films/birds.webp)
+*The two pink birds wait for you. The bubble says what one asks, then the other: here, a permission, then a question.*
 
 ## State by state
 
@@ -27,7 +28,7 @@ Three states need you, and come first. A bird at rest may also have [something f
 ![A bird with bright pink feathers, eyes wide open, beats its wings on the branch. The light under it is pink.](../../../../public/birds/waiting.webp)
 
 - **You know it by:** wings that beat on the spot, and feathers that turn bright pink, whatever its usual
-  color. A bubble near it, not in this picture, says what it asks.
+  color. A bubble near it, as in the film above, says what it asks.
 - **Its word:** *waiting for you*, or *seems to wait* when volee only guesses. Pink light.
 - **Your agent:** wants to run something, or asked you a question.
 - **You:** [answer](answer-an-agent.md). `n` opens what it asks.
@@ -49,6 +50,9 @@ Three states need you, and come first. A bird at rest may also have [something f
 - **Its word:** *to read*. Yellow light.
 - **Your agent:** has finished, and left commits.
 - **You:** [read its work](read-and-merge.md): `esc`, then `o`.
+
+<!-- re-read with the next release: the proud bird with an egg will also stand for a result with no commit:
+"Finished, to read: commits, or a result without one". -->
 
 ### Working
 
@@ -78,6 +82,10 @@ Three states need you, and come first. A bird at rest may also have [something f
 - **You:** nothing, as a rule. **It also sleeps in two cases where there is something to see:** it gave
   you a result with no commit, or it asked the agent above it. The tree of your agents says so, with *to
   read* or *asked*.
+
+<!-- re-read with the next release: the two cases above go away, and so does the last sentence of the paragraph on
+the replay. A new state needs its card and its picture: "A session that said nothing yet just sits there, awake.
+So does an agent that asked the one above it: it waits for that answer, and nothing is asked of you." -->
 
 These are the postures of the swallow, the feathers you have at first. With the two others, look at the
 nest, the light, the `z` and the `!`: they stay the same.

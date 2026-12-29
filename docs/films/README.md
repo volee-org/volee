@@ -93,3 +93,30 @@ It also needs `cwebp` and `python3`. `takes.mjs` says what is taken, and how eac
   them. A state goes round from one picture to the same one, a moment later.
 - No picture has a letter in it: a name or a bubble would not be read at that size, and the command
   refuses it. In the tree, the invented agents are called `_`, and volee writes no such name.
+
+## When the interface changes
+
+With the binary of the new version, on a machine that has nothing heavy to do:
+
+```sh
+node docs/films/make.mjs --volee <binary> --sheets target/films/sheets &&
+  node docs/films/birds.mjs --volee <binary> &&
+  node assets/readme/tree.mjs --volee <binary>
+```
+
+That is every film, every bird, and the picture of the tree in the README. The two films of the conflict call
+a model, on the test account of the journeys.
+
+- [ ] **A scene that fails** waits for words the screen no longer has. `--words <name>` prints what it shows
+      now. The scenes that open `docs-fix` get there by the tree, even when the tree is not in the film.
+- [ ] **Look at each sheet**, then read again the text for those who cannot see the film, and its caption,
+      in English and in French: `git grep -n "public/films/" docs/src/content README.md`.
+- [ ] **The README.** Its tree is made by the command above. Its film is `answer-a-permission.gif`. Its oak comes from
+      the site: build it, then `node assets/readme/build.mjs`.
+- [ ] **The marked passages.** `git grep -n "with the next release" docs/src/content`: `remove` goes away
+      with the defect it describes, `re-read` is tried again on the new version. No mark is left after.
+- [ ] **A new state of the birds.** When one appears, such as a bird that sits awake, it needs a take in `takes.mjs`, its
+      picture and its card in `guides/birds`, and its row in `reference/signs`, in both languages. A state
+      that means something new has its card and its row read again too.
+- [ ] **The version and its date**: a new part at the top of `project/whats-new`, in both languages. `films.json`
+      says which volee each film shows.

@@ -46,7 +46,7 @@ fait, avec plus de contrôles que pour vous, et il peut refuser :
 | **Vos agents** | Le travail | Ce que vous leur permettez |
 | **La relecture par IA** | Lit un travail fini et donne un avis, qui ne bloque rien | Rien : volee la lance sans ses outils de modification |
 | **La ligne sous un agent** | Dit en une phrase à quoi sert l'agent | Rien : elle n'a aucun outil |
-| **L'aide au premier démarrage** | Trouve vos projets, si vous l'acceptez | Rien : elle ne peut modifier aucun fichier |
+| **L'aide au premier démarrage** | Trouve vos projets, si vous l'acceptez | Elle n'a aucun outil pour modifier un fichier. Une commande le pourrait : Claude Code vous demande d'abord, sauf si vos réglages l'autorisent |
 
 Les trois dernières [se désactivent ou se refusent](../start/security.md#ce-qui-sort-de-votre-machine).
 

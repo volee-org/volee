@@ -59,8 +59,8 @@ pink and calls: it waits for you. [All of them, state by state](birds.md#state-b
 To choose when they come, or never: `space`, `u`, `b`. To stop everything that moves: *animations*
 in the settings.
 
-<!-- PICTURE: the oak with its birds, or the bird animation of the site.
-     Recorded screen: aviary__tests__missions_100x30. -->
+![volee demo, seen as birds. A great oak at night, under the moon. The lead stands at the top of the trunk, the others along the branches. Two bright pink birds beat their wings, and a bubble says in turn what each one asks. Others weave or sleep.](../../../../public/films/birds.webp)
+*The two pink birds wait for you, and the bubble says what each one asks.*
 
 ## Decide who does what without you
 

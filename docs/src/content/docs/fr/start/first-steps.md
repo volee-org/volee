@@ -53,7 +53,7 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 
 ## Ouvrir volee pour la première fois
 
-<!-- re-read with 0.30.1: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 Sur l'un des écrans, une IA peut vous aider. Commencez dans un dossier vide, où elle n'a rien à lire
 ([pourquoi](first-start.md#ce-quelle-peut-lire)) :
@@ -63,8 +63,9 @@ mkdir -p ~/volee-start && cd ~/volee-start
 claude
 ```
 
-Claude Code demande si vous faites confiance à ce dossier : dites oui, puis quittez avec `/exit`. Sans cet accord, l'IA ne
-peut pas démarrer. Ensuite, dans le même dossier :
+Claude Code demande si vous faites confiance à ce dossier. Choisissez *Yes, I trust this folder* (oui, je fais confiance à ce
+dossier) avec `↓`, puis `↵` : la réponse déjà sélectionnée peut être *No, exit* (non, quitter). Quittez ensuite avec `/exit`.
+Sans cet accord, l'IA ne peut pas démarrer. Dans le même dossier :
 
 ```sh
 volee
@@ -83,9 +84,15 @@ accord.
    deuxième IA lirait chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
    `o` montre les fichiers, `↵` puis `y` enregistre. **Allez jusqu'à ce `y`** : si vous quittez avant,
    la relecture automatique est activée.
-4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
-   fichier et utilise votre quota Claude. C'est vous qui validez la liste. Sinon, tapez `m` et
-   cochez-les vous-même.
+4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, n'a aucun outil pour modifier un
+   fichier et utilise votre quota Claude. volee lui demande de n'ouvrir que ce qui décrit un projet, et [rien ne
+   l'empêche de lire plus](first-start.md#ce-quelle-peut-lire). C'est vous qui validez la liste. Sinon, tapez `m` et
+   cochez-les vous-même, sans IA.
+
+<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
+CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
+your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
+it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
 
 **L'écran affiche *No project seen* (aucun projet vu) ?** Il ne liste que les projets où une IA a déjà
 travaillé. Continuez avec `↵`. Vous ajouterez le vôtre plus tard, depuis un terminal, en donnant son
@@ -150,7 +157,7 @@ cd ~/practice
 claude --permission-mode default
 ```
 
-Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites oui. Puis demandez-lui :
+Dans un dossier neuf, il demande d'abord si vous lui faites confiance : choisissez *Yes, I trust this folder*, puis `↵`. Demandez-lui ensuite :
 « crée un fichier vide nommé try.txt avec touch ».
 
 1. Dans volee, la ligne du haut nomme cet agent.
@@ -184,7 +191,7 @@ montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas. Cette copie est
-dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez-lui dans sa
+dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, choisissez *Yes, I trust this folder* dans sa
 conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.
 
 **Vous verrez** son nom sur l'écran principal. Dans la liste de gauche, il est sous *MISSIONS* : c'est ainsi que volee
@@ -230,7 +237,7 @@ là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 `1 to read` : c'est maintenant le compte rendu de l'agent. Ouvrez-le avec `M`, `1`, `↵`, et `✓ merged` s'affiche
 à côté de l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche.
 
-<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
 
 Avec la 0.30.0, la ligne du bas peut dire *That request is gone... Nothing was sent.* (cette demande n'est plus
 là, rien n'a été envoyé). **Votre travail est quand même fusionné** si la fenêtre dit `Merged`, ou si le Journal
