@@ -9,7 +9,7 @@ expression: "screen(app, width, height)"
 │   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ a permission                               ║     ┃
-│   ◆ ║    the lead answers for me      on               config.lua │                                            ║     ┃
+│   ◆ ║    the lead answers for me      off             chosen here │                                            ║     ┃
 │   ◆ ║    automatic review             on                  default │ The sound of a tool that waits for your    ║     ┃
 │     ║    reports                      wake                default │ yes.                                       ║     ┃
 │ ▾ ON║                                                             │                                            ║s ─╮ ┃

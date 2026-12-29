@@ -22,8 +22,8 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ ◉ permission · 12 mi║                                                      ║ ↑1            38% │ ┃
 │ Bash  pytest        ║  b  background: the terminal's · b if the text is    ║nts the orders en… │ ┃
 │ tests/orders -q     ║  hard to read                                        ║───────────────────╯ ┃
-│ Run the order tests ║  config.lua sets theme = "nord": it wins, ↵ will     ║heckout ─ ● 3 min ─╮ ┃
-│ repo     shop-api   ║  not keep yours.                                     ║s CartPage.tsx     │ ┃
+│ Run the order tests ║  config.lua sets theme = "nord": the one you keep    ║heckout ─ ● 3 min ─╮ ┃
+│ repo     shop-api   ║  here wins over it.                                  ║s CartPage.tsx     │ ┃
 │ branch   feat/orders║                                                      ║ ↑1            22% │ ┃
 │ changes  +212 −18 ↑3║  ↑↓ look   ↵ keep   esc back                         ║───────────────────╯ ┃
 │ mission  checkout   ║                                                      ║                     ┃
