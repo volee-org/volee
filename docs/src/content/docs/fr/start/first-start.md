@@ -42,7 +42,9 @@ affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation. vole
 Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
 choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review may
+be off at first on a new installation (the words are not fixed). When config.lua sets it, the guided start will say
+"config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
 
 :::caution
 **Allez jusqu'à `↵` puis `y` sur l'écran *your choices* (vos choix) avant de quitter.** La relecture automatique, une
@@ -64,7 +66,7 @@ liste, et `ctrl+q` vous ramène dans volee, où vous la lisez : une fois si vous
 écrit. Dans les deux cas, rien n'est écrit avant votre `↵` sur cette liste.
 
 ![Sur l'écran choose your AI, Claude Code est sélectionné, et Entrée ouvre sa session. La session a fini : elle propose shop-api, shop-web et shop-docs, et met old-test à part, parce que son README dit que c'est une copie qui ne sert plus. Ctrl+q deux fois ramène dans volee, sur l'écran your projects : trois projets sont cochés, old-test porte une croix. Entrée valide, et l'écran your sessions suit.](../../../../../public/films/first-start.webp)
-*L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers.*
+*Vous choisissez l'IA, elle propose trois projets et en écarte un, puis vous validez la liste. L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers.*
 
 **La session s'ouvre en lecture** : la ligne du bas dit *NORMAL*, et vos touches restent à volee. Pour répondre à l'une de
 ses questions, tapez d'abord `i`, puis répondez. `↵` seul n'y fait rien.
@@ -98,12 +100,23 @@ Un seul outil est vraiment fermé : celui avec lequel Claude Code ouvre un fichi
 SSH, les autres fichiers de clés (`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et
 `~/.claude`, même si vous dites oui. **Cela protège peu :** une commande ne passe pas par cet outil.
 
-<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
-CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
-your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
-it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
+<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
+"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
+more, with your rights and settings. m does this step by hand, with no AI."
+"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
+It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
+session here. It uses your account's quota."
+"m  no AI: tick the projects yourself"
+At 80x24: the first three lines, then "↓ 5 more below".
+Not decided: the line "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.", and what a
+newcomer would then see after ↵: "The session did not start. Workspace not trusted. Run `claude` in <folder>/first-start
+once and accept the trust prompt, then retry. · t opens Claude Code in that folder, in volee: answer what it asks, close
+it, and the session starts. m goes on without an AI.", with the keys "↵ start it again   t open Claude Code there   m by
+hand   c check again   esc skip". t opens "Trust this folder?" in volee, with "No, exit" chosen already; after the
+answer, a window says "the program ended · … esc closes"; after esc the session starts by itself if the answer was yes.
+The page would then say: press t once, and volee never answers in your place. -->
 
-<!-- re-read with the next release: where to type volee the first time. -->
+<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
 
 **La première fois, tapez donc `volee` dans un dossier vide** : il n'y a rien à y lire. Vous n'y perdez rien, car la
 recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.

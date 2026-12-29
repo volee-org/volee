@@ -11,6 +11,9 @@ description: Choose how volee looks, and when it calls you.
 2. `↑` `↓` choose a line, `←` `→` change it. The change counts immediately.
 3. `esc` closes.
 
+<!-- re-read with the next release: on a line chosen over config.lua, r goes back to config.lua ("r config.lua").
+Elsewhere the key stays "r default". -->
+
 The window says what the chosen line does. `r` goes back to its default.
 
 ![The settings open. The selection goes down to the sound of a question, which the right arrow changes from Glass to Hero. Then the window closes.](../../../../public/films/settings.webp)
@@ -56,6 +59,9 @@ pink and calls: it waits for you. [All of them, state by state](birds.md#state-b
 - `r` replays, in half a minute, what happened since you last closed volee.
 - `f` changes their feathers.
 
+<!-- re-read with the next release: For the birds and their delay, the window will say "…: what you keep here wins
+over it." -->
+
 To choose when they come, or never: `space`, `u`, `b`. To stop everything that moves: *animations*
 in the settings.
 
@@ -64,6 +70,9 @@ in the settings.
 
 ## Decide who does what without you
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 These lines change more than the look, under **who decides**:
 
 | Line | At first | What it does |
@@ -71,6 +80,9 @@ These lines change more than the look, under **who decides**:
 | *the lead answers for me* | off | [Its yes then counts as yours](work-with-a-lead.md#let-it-answer-questions-for-you) |
 | *automatic review* | off if you left it unticked at the first start, on if you skipped that screen | A second AI reads each finished work, on your quota. Off, you ask with `r` |
 | *reports* | wake | A lead is woken when an agent under it finishes, fails or asks. *wait*: it learns it at its next turn. *none*: never |
+
+<!-- re-read with the next release: The top line will say "the lead answers for you (in config.lua: , changes it)".
+-->
 
 **No agent can change them through volee.** An agent that can run any command could still edit
 the file below: volee shows, on the top line, when the lead answers for you.
@@ -102,6 +114,12 @@ No setting changes this text. An agent you opened yourself has no such file.
 
 `~/.config/volee/config.lua` holds the same settings, and others. `volee config init` writes a
 commented example, and `volee config check` says whether it is right.
+
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
+What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
+volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
+stays "r default". -->
 
 **What this file says wins.** The window then shows `config.lua` beside the line, and `e` opens it
 there. [Every setting](../reference/settings.md).

@@ -200,6 +200,14 @@ for `volee release`.
 
 ## Choose your settings
 
+<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
+line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The window of the
+themes will say "config.lua sets theme = "nord": the one you keep here wins over it." `volee theme ls` will say "…:
+`theme set` wins over it.", or "chosen in volee; config.lua says "nord": `volee config reset theme` goes back to it."
+`theme set` will no longer refuse a key of config.lua. The line "config.lua sets sound.volume, which wins: change it
+there" goes away: the setting changes, and `sound set` no longer refuses a key of config.lua. `volee sound status`
+will say "(config.lua holds the rest, key by key)". -->
+
 | Command | What it does |
 | --- | --- |
 | `volee config ls` | Lists the settings, their value, and where each comes from |

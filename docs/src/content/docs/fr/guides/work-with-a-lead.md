@@ -80,6 +80,9 @@ Ou vous demandez au lead de le faire : « fusionne la mission des remboursements
 | Lancer un agent | Oui | Oui | **Oui** |
 | Lancer un lead | Oui | Oui | Non |
 
+<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+-->
+
 **volee refuse la fusion à un lead** quand les derniers tests ont échoué, ou tant que les vérifications de la
 pull request échouent ou tournent encore. Si volee ne voit aucune vérification, le lead peut fusionner.
 
@@ -97,6 +100,10 @@ code](../reference/code-hosts.md). Une règle vaut pour vous deux : un projet qu
 code se fusionne [par une pull request ouverte](read-and-merge.md#fusionner).
 
 ## Le laisser répondre aux questions pour vous
+
+<!-- re-read with the next release: Going back with r to an "on" of config.lua for the lead will ask "Let the lead
+answer in your place, even to publish or to install?  y yes, I let it   esc no". The top line will say "the lead
+answers for you (in config.lua: , changes it)". -->
 
 C'est désactivé au départ. Ouvrez les réglages avec `,` et activez *the lead answers for me* (le lead répond
 pour moi). volee vous demande de confirmer avec `y`.

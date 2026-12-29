@@ -59,6 +59,9 @@ cette branche si elle a des commits que la vôtre n'a pas. Le reste n'y arrive p
 ce que vous tapez ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour cesser d'écrire. Un second
 `ctrl+q` ferme la conversation.
 
+![Dans l'arbre, l'agent install-guide a fini. Entrée ouvre sa conversation, en lecture : son changement du README et son compte rendu. La touche i fait passer la ligne du bas de NORMAL à INSERT, et la phrase Which file did you change? (quel fichier as-tu changé ?) est tapée, puis envoyée avec Entrée. L'agent répond : seulement README.md, à la ligne 7. Ctrl+q une fois ramène à NORMAL, une fois de plus à l'arbre.](../../../../../public/films/talk.webp)
+*L'agent avait fini : une question suffit à le remettre au travail. À la fin, le `push it` gris sur son invite est une suggestion de Claude Code : personne ne l'a tapé. L'attente de la réponse, deux secondes, est coupée. C'est un vrai agent, dans un projet d'essai.*
+
 `w` écrit à l'agent sélectionné sans l'ouvrir. Voici ce que devient votre message :
 
 | L'agent | Votre message |

@@ -42,6 +42,9 @@ rule matched, not that the change is right. You think it is higher? `R` changes 
 `r` asks. A second AI reads the change, and what it finds is listed under **AI review**, in the
 same place. It is an opinion: it blocks nothing, and it may miss something.
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 It sends the change to Anthropic and uses your Claude quota. **It also runs by itself on each finished
 work, until you choose otherwise**: at the first start, or later with [the *automatic review* setting](../start/security.md#what-leaves-your-machine).
 
@@ -57,6 +60,9 @@ was stopped. Its work comes back under **TO READ** once it has committed again.
 If the screen says *not delivered*, nothing was sent, and your text is there to copy.
 
 ## Merge
+
+<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+-->
 
 **Is your project on a code host?** It takes an open pull request first. An agent started from volee is
 told not to push: press `w` and ask it "push your branch and open a pull request". Without one, volee

@@ -51,7 +51,7 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 
 ## Open volee for the first time
 
-<!-- re-read with the next release: where to type volee the first time. -->
+<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
 
 An AI can help on one of the screens. Begin in an empty folder, where there is nothing for it to read
 ([why](first-start.md#what-it-can-read)):
@@ -83,10 +83,21 @@ The first time, four short screens open. Nothing changes in your settings or you
    your Claude quota. volee asks it to open only what describes a project, and [nothing prevents it from reading
    more](first-start.md#what-it-can-read). You validate the list. Or press `m` and tick them yourself, without an AI.
 
-<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
-CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
-your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
-it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
+<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
+"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
+more, with your rights and settings. m does this step by hand, with no AI."
+"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
+It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
+session here. It uses your account's quota."
+"m  no AI: tick the projects yourself"
+At 80x24: the first three lines, then "↓ 5 more below".
+Not decided: the line "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.", and what a
+newcomer would then see after ↵: "The session did not start. Workspace not trusted. Run `claude` in <folder>/first-start
+once and accept the trust prompt, then retry. · t opens Claude Code in that folder, in volee: answer what it asks, close
+it, and the session starts. m goes on without an AI.", with the keys "↵ start it again   t open Claude Code there   m by
+hand   c check again   esc skip". t opens "Trust this folder?" in volee, with "No, exit" chosen already; after the
+answer, a window says "the program ended · … esc closes"; after esc the session starts by itself if the answer was yes.
+The page would then say: press t once, and volee never answers in your place. -->
 
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
@@ -104,6 +115,9 @@ start one.
 account's hooks cover every session`.
 
 What does volee look at, and what can this AI read? [The first start](first-start.md), in detail.
+
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
 
 `esc` leaves at any step, and `space`, `u`, `s` lets you change the list later. **If you leave before Your
 choices are written, the automatic review is on**: the changes of each finished work go to Anthropic,

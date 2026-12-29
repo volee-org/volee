@@ -28,6 +28,12 @@ volee theme set nord
 
 Le fond reste celui de votre terminal. Dans la fenêtre des thèmes, `b` passe au fond du thème.
 
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. The window of the themes will say "config.lua sets theme =
+"nord": the one you keep here wins over it." `volee theme ls` will say "…: `theme set` wins over it.", or "chosen in
+volee; config.lua says "nord": `volee config reset theme` goes back to it." `theme set` will no longer refuse a key of
+config.lua. -->
+
 Un thème écrit dans [`config.lua`](settings.md#en-haut-du-fichier) l'emporte sur celui que vous choisissez ici. Avec la variable
 `NO_COLOR`, volee n'a aucune couleur.
 

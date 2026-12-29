@@ -33,6 +33,9 @@ partie de ces essais. [Comment volee est testé](../project/how-volee-is-tested.
 
 ## Est-ce que ça envoie mon code quelque part ?
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
 l'agent. Un changement fini y part aussi quand vous demandez une relecture par IA, ou à chaque

@@ -87,6 +87,10 @@ rings at first, and one you answer at once does not.
 
 ## My `config.lua` changes nothing
 
+<!-- re-read with the next release: a setting chosen in volee over a line of config.lua wins over that line. `volee
+config ls` will print a second line, "chosen in volee; config.lua says on, line 12". `volee config check` will say
+"what is chosen in volee over a line of this file wins". -->
+
 ```sh
 volee config check
 ```

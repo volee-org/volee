@@ -43,6 +43,10 @@ All that goes to Anthropic uses your Claude quota. A description is one short ca
 small model; a review reads the whole change. When you change the model of an agent, its whole
 conversation is sent again, one time: the longer it is, the more quota that uses.
 
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the
+automatic review may be off at first on a new installation. The words are not fixed. -->
+
 The review and the reports are in volee's settings: press `,`. The change counts immediately. The
 descriptions are turned off in `~/.config/volee/config.lua`, then with `volee daemon
 stop`. What this file says always wins, so all three can be written there:

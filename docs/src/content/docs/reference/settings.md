@@ -9,6 +9,12 @@ Everything works with no setting at all. When you want to change something, ther
 - **from a terminal**: `volee config set` changes the same ones, all but one;
 - **in a file**, `~/.config/volee/config.lua`. It has more of them, and wins over the two others.
 
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
+What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
+volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
+stays "r default". -->
+
 volee creates `config.lua` when there is none, during the first start or with `volee config init`. It
 never changes a file that exists. A setting written there can no longer be changed in volee, which
 says so on its line.
@@ -61,11 +67,20 @@ With `,`, or with `volee config set <name> <value>`.
 | `birds_after` | After how many minutes [the birds](../guides/birds.md) come: 1, 5, 10, 30 or `never` | 5 |
 | `birds.feathers` | `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 To turn the automatic review off, for example:
 
 ```sh
 volee config set review.auto off
 ```
+
+<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
+line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The line "config.lua
+sets sound.volume, which wins: change it there" goes away: the setting changes, and `sound set` no longer refuses a
+key of config.lua. `volee sound status` will say "(config.lua holds the rest, key by key)". For the birds and their
+delay, the window will say "…: what you keep here wins over it." -->
 
 `volee config ls` prints them, with where each value comes from. No agent can change them: volee looks
 at who calls.

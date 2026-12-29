@@ -41,7 +41,9 @@ it](#what-it-can-read) from opening it with a command.
 Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
 is in the First steps. No AI has been used yet.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review may
+be off at first on a new installation (the words are not fixed). When config.lua sets it, the guided start will say
+"config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
 
 :::caution
 **Go as far as `↵` then `y` on *your choices* before you leave.** The *automatic review*, a second AI that reads each
@@ -61,7 +63,7 @@ it asks you, three questions at most. Or it decides alone, and gives its reason.
 is written before your `↵` on that list.
 
 ![On the screen choose your AI, Claude Code is selected, and Enter opens its session. The session has finished: it proposes shop-api, shop-web and shop-docs, and sets old-test aside, because its README says it is an unused copy. Ctrl+q twice brings back volee, on the screen your projects: three are ticked, old-test has a cross. Enter validates, and the screen your sessions follows.](../../../../public/films/first-start.webp)
-*The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders.*
+*You choose the AI, it proposes three projects and sets one aside, and you validate the list. The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders.*
 
 **The session opens for reading**: the bottom line says *NORMAL*, and your keys stay with volee. To answer one of its
 questions, press `i` first, then answer. `↵` alone does nothing there.
@@ -92,12 +94,23 @@ One tool is closed for good: the one Claude Code opens a file with. It refuses `
 (`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`, even if you say
 yes. **This protects little:** a command does not go through that tool.
 
-<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
-CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
-your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
-it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
+<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
+"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
+more, with your rights and settings. m does this step by hand, with no AI."
+"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
+It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
+session here. It uses your account's quota."
+"m  no AI: tick the projects yourself"
+At 80x24: the first three lines, then "↓ 5 more below".
+Not decided: the line "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.", and what a
+newcomer would then see after ↵: "The session did not start. Workspace not trusted. Run `claude` in <folder>/first-start
+once and accept the trust prompt, then retry. · t opens Claude Code in that folder, in volee: answer what it asks, close
+it, and the session starts. m goes on without an AI.", with the keys "↵ start it again   t open Claude Code there   m by
+hand   c check again   esc skip". t opens "Trust this folder?" in volee, with "No, exit" chosen already; after the
+answer, a window says "the program ended · … esc closes"; after esc the session starts by itself if the answer was yes.
+The page would then say: press t once, and volee never answers in your place. -->
 
-<!-- re-read with the next release: where to type volee the first time. -->
+<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
 
 **So the first time, type `volee` in an empty folder**: there is nothing in it to read. You lose nothing, since the search
 for your projects starts from your home folder wherever you type it.

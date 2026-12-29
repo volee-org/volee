@@ -46,6 +46,10 @@ demande un appel court à un petit modèle ; une relecture lit tout le changemen
 modèle d'un agent, toute sa conversation est renvoyée, une seule fois : plus elle est
 longue, plus elle utilise de quota.
 
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the
+automatic review may be off at first on a new installation. The words are not fixed. -->
+
 La relecture et les comptes rendus se règlent dans volee : tapez `,`. Le changement prend effet
 immédiatement. Les descriptions se désactivent dans `~/.config/volee/config.lua` ; lancez ensuite `volee
 daemon stop`. Ce fichier l'emporte toujours, et vous pouvez y régler les trois :

@@ -11,6 +11,9 @@ description: Choisir l'apparence de volee, et quand il vous appelle.
 2. Choisissez une ligne avec `↑` `↓` et changez-la avec `←` `→`. Le changement prend effet immédiatement.
 3. Fermez avec `esc`.
 
+<!-- re-read with the next release: on a line chosen over config.lua, r goes back to config.lua ("r config.lua").
+Elsewhere the key stays "r default". -->
+
 La fenêtre dit ce que fait la ligne choisie. `r` revient à sa valeur de départ.
 
 ![Les réglages s'ouvrent. La sélection descend jusqu'au son d'une question, que la flèche droite fait passer de Glass à Hero. Puis la fenêtre se ferme.](../../../../../public/films/settings.webp)
@@ -56,6 +59,9 @@ rose vif et appelle : il vous attend. [Tous les autres, état par état](birds.m
 - `r` rejoue, en une demi-minute, ce qui s'est passé depuis que vous avez fermé volee.
 - `f` change leurs plumes.
 
+<!-- re-read with the next release: For the birds and their delay, the window will say "…: what you keep here wins
+over it." -->
+
 Pour choisir quand ils viennent, ou ne plus les voir : `espace`, `u`, `b`. Pour arrêter tout ce qui bouge :
 *animations*, dans les réglages.
 
@@ -64,6 +70,9 @@ Pour choisir quand ils viennent, ou ne plus les voir : `espace`, `u`, `b`. Pour 
 
 ## Décider qui fait quoi sans vous
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 Ces lignes, sous **who decides** (qui décide), changent plus que l'apparence :
 
 | Ligne | Au départ | Ce qu'elle fait |
@@ -71,6 +80,9 @@ Ces lignes, sous **who decides** (qui décide), changent plus que l'apparence :
 | *the lead answers for me* (le lead répond pour moi) | désactivé | [Son oui vaut alors le vôtre](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous) |
 | *automatic review* (relecture automatique) | désactivé si vous ne l'avez pas coché au premier démarrage, activé si vous avez sauté cet écran | Une deuxième IA lit chaque travail fini, sur votre quota. Si vous la désactivez, vous la demandez avec `r` |
 | *reports* (comptes rendus) | *wake* (réveiller) | Un lead est réveillé quand un de ses agents finit, échoue ou l'interroge. *wait* : il l'apprend à son prochain tour. *none* : jamais |
+
+<!-- re-read with the next release: The top line will say "the lead answers for you (in config.lua: , changes it)".
+-->
 
 **Aucun agent ne peut les changer en passant par volee.** Un agent qui peut lancer n'importe quelle commande
 pourrait quand même modifier le fichier de réglages. C'est pourquoi la ligne du haut signale toujours quand le lead
@@ -104,6 +116,12 @@ vous-même n'a pas ce fichier.
 
 `~/.config/volee/config.lua` contient les mêmes réglages, et d'autres. `volee config init` écrit un exemple
 commenté, et `volee config check` vérifie qu'il est valide.
+
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
+What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
+volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
+stays "r default". -->
 
 **Ce fichier l'emporte toujours.** La fenêtre affiche alors `config.lua` à côté de la ligne, et `e` l'ouvre à cet
 endroit. [Tous les réglages](../reference/settings.md).

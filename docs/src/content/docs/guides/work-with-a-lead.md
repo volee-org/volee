@@ -76,6 +76,9 @@ Or you tell the lead to: "merge the refunds mission", then "close it".
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
 
+<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+-->
+
 **volee refuses a lead's merge** when the last tests failed, or while the checks of the pull request fail
 or still run. When volee sees no check at all, the lead may merge.
 
@@ -91,6 +94,10 @@ both of you: a project on a code host is merged [through an open pull
 request](read-and-merge.md#merge).
 
 ## Let it answer questions for you
+
+<!-- re-read with the next release: Going back with r to an "on" of config.lua for the lead will ask "Let the lead
+answer in your place, even to publish or to install?  y yes, I let it   esc no". The top line will say "the lead
+answers for you (in config.lua: , changes it)". -->
 
 Off at first. `,` opens the settings: *the lead answers for me*. volee asks for your `y`.
 

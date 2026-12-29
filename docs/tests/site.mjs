@@ -65,9 +65,11 @@ export const sideways = (page) => page.evaluate(() => {
 });
 
 /** Down to the bottom, so that what waits for the scroll comes. Each step waits for the browser to draw, and never
-    for long: a machine too busy to draw once made this wait for ever. Such a step is counted, and the test says so. */
+    for long: a machine too busy to draw once made this wait for ever. A scroll that was not all drawn showed less
+    than a reader sees: the page is loaded again and scrolled once more, and the test fails if that one is not drawn
+    either. So a test that passes has seen the whole page. */
 export async function toTheBottom(page, { frame = 2000 } = {}) {
-  const late = await page.evaluate(async (limit) => {
+  const scroll = () => page.evaluate(async (limit) => {
     const step = Math.max(innerHeight, 320) * 0.8;
     let late = 0;
     for (let y = 0, steps = 0; y < document.documentElement.scrollHeight && steps < 500; y += step, steps += 1) {
@@ -79,8 +81,12 @@ export async function toTheBottom(page, { frame = 2000 } = {}) {
     }
     return late;
   }, frame);
-  if (late > 0) test.info().annotations.push({ type: "slow", description: `${late} steps of the scroll were not drawn in ${frame} ms` });
-  return late;
+  const late = await scroll();
+  if (late === 0) return;
+  test.info().annotations.push({ type: "slow", description: `${late} steps of the scroll were not drawn in ${frame} ms: the page was loaded again` });
+  await page.reload();
+  const again = await scroll();
+  if (again > 0) throw new Error(`the browser drew no frame: ${again} steps of the scroll waited ${frame} ms each, after ${late} the first time`);
 }
 
 /** What reads as English on this page. Words of the screen, of a command or marked as English are left out. */

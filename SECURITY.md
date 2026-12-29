@@ -117,6 +117,8 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
     `settings.json` by anything else, it does not count.
   - An agent that can run any command can still edit `config.lua`, whose word is yours.
     What prevents that is its permission mode or its sandbox, not volee.
+    <!-- re-read with the next release: what is chosen in volee wins over config.lua, and
+    the automatic review may be off at first on a new installation. -->
   - A program volee cannot identify, such as a script with no terminal, may change how
     volee looks and sounds, and no other setting.
 - **With no answer, volee decides nothing.** Claude Code asks in its own terminal.

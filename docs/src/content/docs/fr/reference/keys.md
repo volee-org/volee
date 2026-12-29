@@ -96,6 +96,9 @@ posées que dans leur propre terminal. Cela vaut aussi pour les copies du projet
 | `espace /` | Ne montre que certains agents |
 | `espace q` | Quitte volee |
 
+<!-- re-read with the next release: in `?`, the key will read "x   it does not wait for you: sets a guess aside", and
+volee then says "Set aside: <name> does not wait for you." -->
+
 ## Conversation
 
 En mode NORMAL, les touches commandent volee. En mode INSERT, elles vont toutes à l'agent.
@@ -120,6 +123,10 @@ En INSERT, `esc` et `ctrl+c` vont aussi à l'agent et l'interrompent. Prenez `ct
 :::
 
 Si la conversation est coupée, `esc` ferme la fenêtre et `r` essaie de nouveau de joindre l'agent.
+
+<!-- re-read with the next release: Messages and the conversation will say "docs-fix left this list: merged into
+main." (also ": working.", ": its mission is closed.", ": volee lists it no more."), and "m works in the tree, not
+here: esc goes back to it." -->
 
 ## Messages : For you (pour vous)
 
@@ -340,6 +347,11 @@ Sur un agent dont la préparation attend ou a échoué, `↵` ouvre une fenêtre
 | `e` | Ouvre `config.lua` à la ligne de ce réglage |
 | `tab` | Passe aux réglages de l'agent sélectionné |
 | `esc`, `,` ou `q` | Ferme les réglages |
+
+<!-- re-read with the next release: the keys of the settings: "←→ change   e open it" on a line held by config.lua,
+"←→ change   r config.lua   e open it" on a line chosen over it, "r default" elsewhere. Going back with r to an "on"
+of config.lua for the lead will ask "Let the lead answer in your place, even to publish or to install?  y yes, I let
+it   esc no". -->
 
 ## Les réglages d'un agent
 

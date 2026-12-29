@@ -43,6 +43,9 @@ que le changement est juste. Vous le jugez plus élevé ? Changez-le avec `R`.
 Tapez `r`. Une deuxième IA lit le changement, et ses remarques s'affichent sous **AI review**, au
 même endroit. Ce n'est qu'un avis : il ne bloque rien, et il peut laisser passer une erreur.
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 Cette relecture envoie le changement à Anthropic et utilise votre quota Claude. **Tant que vous n'en avez
 pas décidé autrement, volee relit aussi chaque travail fini sans que vous le demandiez.** Vous choisissez au
 premier démarrage, ou plus tard avec [le réglage *automatic review*](../start/security.md#ce-qui-sort-de-votre-machine) (relecture
@@ -60,6 +63,9 @@ même s'il était arrêté. Son travail revient sous **TO READ** quand il a fait
 Si l'écran dit *not delivered* (pas remis), rien n'est parti, et votre texte est encore là : copiez-le.
 
 ## Fusionner
+
+<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+-->
 
 **Votre projet est chez un hébergeur de code ?** Il faut d'abord une pull request ouverte. Un agent lancé
 depuis volee ne pousse rien de lui-même, c'est sa consigne : tapez `w` et demandez-lui « pousse ta branche
