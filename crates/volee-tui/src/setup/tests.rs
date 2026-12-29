@@ -273,6 +273,10 @@ impl SetupHost for Fake {
         self.did(format!("review {on}"));
         Ok(())
     }
+    fn write_practice(&self, position: volee_core::practice::Position) -> Result<(), String> {
+        self.did(format!("practice {}", position.word()));
+        Ok(())
+    }
     fn write_config(&self) -> Result<PathBuf, String> {
         self.did("config".to_owned());
         *self.configured.lock().unwrap() = true;
@@ -359,6 +363,7 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                     let done = match &task {
                         Task::Config => host.write_config().map(drop),
                         Task::Review(on) => host.write_review(*on),
+                        Task::Practice(position) => host.write_practice(*position),
                         Task::Agents => host.agents_setup().map(drop),
                         Task::Theme(chosen) => host.write_theme(chosen),
                         Task::Lazygit => host.write_lazygit(),
@@ -1650,4 +1655,84 @@ fn lazygit_is_offered_when_it_is_there_and_never_chosen_for_the_person() {
     );
     // The diff follows at once, without a restart.
     assert_eq!(app.act.shown, crate::act::diff::Shown::Lazygit);
+}
+
+/// A setup opened while the daemon knows the setting of good practice and
+/// nobody answered it.
+fn opened_unanswered() -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.snapshot.practice.known = true;
+    screen(&mut app, 100, 30);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
+    answer(&mut app, &host, effect);
+    (app, host)
+}
+
+#[test]
+fn good_practice_is_asked_once_with_the_first_position_preselected() {
+    let (mut app, host) = opened_unanswered();
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("1 of 5"), "{shown}");
+    press(&mut app, &[KeyCode::Enter, KeyCode::Esc]);
+    assert_eq!(step(&app), Some(Step::Practice));
+    for (width, height) in [(80, 24), (120, 40), (190, 50)] {
+        insta::assert_snapshot!(
+            format!("start_practice_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+    let shown = screen(&mut app, 120, 40);
+    assert!(shown.contains("▸ volee looks after it"), "{shown}");
+    assert!(shown.contains("3 of 5"), "{shown}");
+    // `←` goes back to the colors, and the choices come back to it.
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    press(&mut app, &[KeyCode::Esc, KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Choices));
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Practice));
+    // Another line, kept; nothing is written before `y`.
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    assert_eq!(done(&host), Vec::<String>::new());
+    press(&mut app, &[KeyCode::Enter]);
+    let shown = screen(&mut app, 120, 40);
+    assert!(
+        shown.contains("settings.json: good practice, volee proposes"),
+        "{shown}"
+    );
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert!(
+        done(&host).contains(&"practice propose".to_owned()),
+        "{:?}",
+        done(&host)
+    );
+    let shown = screen(&mut app, 120, 40);
+    assert!(shown.contains("✓ good practice: volee proposes"), "{shown}");
+}
+
+#[test]
+fn good_practice_is_not_asked_of_somebody_who_answered_or_by_an_older_daemon() {
+    // An older daemon: four steps, as before.
+    let (mut app, _host) = opened(false);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("1 of 4"), "{shown}");
+    to_choices(&mut app);
+    // Somebody who answered.
+    let host = Arc::new(Fake::default());
+    let mut app = self::app(&host);
+    app.snapshot.practice = crate::settings::practice::invented();
+    screen(&mut app, 100, 30);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
+    answer(&mut app, &host, effect);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    assert!(!done(&host).iter().any(|did| did.starts_with("practice")));
 }

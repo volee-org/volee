@@ -23,6 +23,6 @@ expression: "screen(app, width, height)"
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
-┃║  ↑↓ line   ←→ change   r default   p hear it   tab agent   esc close       ║┃
+┃║  ↑↓ line   ←→ change   r default   p hear it   tab next   esc close        ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
  SETTINGS   esc close

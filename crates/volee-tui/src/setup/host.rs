@@ -93,6 +93,10 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// the window of the settings does.
     fn write_review(&self, on: bool) -> Result<(), String>;
 
+    /// Asks the daemon to keep what volee does of good practice by itself, for
+    /// everything, as the window of the settings does (ADR 0079).
+    fn write_practice(&self, position: volee_core::practice::Position) -> Result<(), String>;
+
     /// Writes the theme chosen in volee's own `tui.json`.
     fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
 

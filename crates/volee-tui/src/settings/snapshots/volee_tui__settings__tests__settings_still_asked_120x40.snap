@@ -36,7 +36,7 @@ expression: shown
 │ bran║                                                             │                                            ║   │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║                                                                                                          ║───╯ ┃
-│ role║  ↑↓ line   ←→ change   e open it   tab agent   esc close                                                 ║     ┃
+│ role║  ↑↓ line   ←→ change   e open it   tab next   esc close                                                  ║     ┃
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃

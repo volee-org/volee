@@ -349,6 +349,11 @@ fn footer(wizard: &Wizard, keys: Lines) -> Lines {
                     Task::Config => "config.lua: a new file, for you to fill",
                     Task::Review(false) => "settings.json: no automatic review",
                     Task::Review(true) => "settings.json: the automatic review",
+                    Task::Practice(position) => {
+                        let line = format!("  {}", super::practice::file_line(position));
+                        lines.push((line, fg(theme::DIM)));
+                        continue;
+                    }
                     Task::Agents => "~/.claude/settings.json: volee's own hooks, nothing else",
                     Task::Theme(_) => "tui.json: the colors",
                     Task::Lazygit => "tui.json: the diff offered first",
@@ -390,7 +395,7 @@ fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
 fn content(
     wizard: &Wizard,
     context: &Context<'_>,
-    (wide, _room): (usize, usize),
+    (wide, room): (usize, usize),
 ) -> (&'static str, Lines, usize, Lines) {
     let mut keys = Lines::new();
     let Some(found) = &wizard.found else {
@@ -419,6 +424,11 @@ fn content(
                 "↑↓ look   ↵ keep   b background   ← back   esc skip",
             );
             ("the colors of volee", lines, cursor, keys)
+        }
+        Step::Practice => {
+            let (lines, cursor) = super::practice::lines(wizard, (wide, room));
+            dim(&mut keys, "↑↓ choose   ↵ keep   ← back   esc skip");
+            ("good practice · asked once", lines, cursor, keys)
         }
         Step::Choices => {
             let (lines, cursor) = choices(wizard, found, context);
@@ -765,6 +775,10 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
                 let how = if *on { "on" } else { "off" };
                 Some((format!("✓ automatic review: {how}"), fg(theme::DIM)))
             }
+            (Task::Practice(position), Ok(())) => Some((
+                format!("✓ good practice: {}", position.says()),
+                fg(theme::DIM),
+            )),
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
             (Task::Lazygit, Ok(())) => {
                 Some(("✓ lazygit is offered first".to_owned(), fg(theme::DIM)))
@@ -1102,6 +1116,7 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
             Task::Theme(_) | Task::Lazygit => format!("✗ {FILE}: {why}"),
             Task::Config => format!("✗ config.lua: {why}"),
             Task::Review(_) => format!("✗ the automatic review: {why}"),
+            Task::Practice(_) => format!("✗ good practice: {why}"),
             Task::Agents => format!("✗ connecting the agents: {why}"),
             Task::Project { name, .. } => format!("✗ {name}: {why}"),
             Task::Roles(_) => format!("✗ recording the roles: {why}"),
@@ -1289,22 +1304,27 @@ pub(crate) fn status(wizard: &Wizard) -> (String, &'static str) {
 }
 
 fn step_status(wizard: &Wizard) -> (String, &'static str) {
+    // The question of good practice is one more step when this setup asks it.
+    let more = usize::from(wizard.practice.is_some());
+    let of = 4 + more;
     match wizard.step {
         Step::Looking => ("looking".to_owned(), "esc skip"),
-        Step::Found => ("1 of 4 · found".to_owned(), "↵ next   esc skip"),
-        Step::Theme => ("2 of 4 · colors".to_owned(), "↵ keep   esc skip"),
+        Step::Found => (format!("1 of {of} · found"), "↵ next   esc skip"),
+        Step::Theme => (format!("2 of {of} · colors"), "↵ keep   esc skip"),
+        Step::Practice => (format!("3 of {of} · good practice"), "↵ keep   esc skip"),
         Step::Choices => {
             let count = wizard.tasks().len();
             (
                 format!(
-                    "3 of 4 · {count} {} to write",
+                    "{} of {of} · {count} {} to write",
+                    3 + more,
                     plural(count, "change", "changes")
                 ),
                 "↵ write   esc write nothing",
             )
         }
         Step::Ai => (
-            "4 of 4 · your AI".to_owned(),
+            format!("{of} of {of} · your AI"),
             "↵ open its session   m by hand",
         ),
         Step::Following if wizard.reopen.is_some() => (
