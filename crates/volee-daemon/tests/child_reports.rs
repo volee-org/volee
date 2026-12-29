@@ -36,7 +36,7 @@ use volee_proto::methods::Empty;
 use volee_proto::notice::NoticeState;
 use volee_proto::paths::Paths;
 use volee_proto::records::{
-    CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
+    EndingParams, FailedParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::rpc::Notification;
@@ -1372,8 +1372,10 @@ async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
         .await
         .unwrap();
     let close = async |id: &str| {
-        let params = CloseParams { id: id.to_owned() };
-        running.client.call::<RecordsClose>(params).await
+        running
+            .client
+            .call::<RecordsClose>(FailedParams::of(id))
+            .await
     };
     // What it launched and never came is its to take back.
     close("l2").await.unwrap();

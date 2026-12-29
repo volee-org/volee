@@ -238,7 +238,7 @@ change the number of the version, or give one to a mission that prepares none: i
 is then the mission of that version, as if `volee fix` had opened it, with a release that
 waits for a yes. That one is for you and the lead above the mission, and is refused
 when another open mission prepares that version or when it is out. `--now` does not wait for the agent at work: a
-new one starts beside it. They are for you, the lead above the mission and its
+new one starts beside it, or in place of one that never came. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
 A release whose tests are not known to pass is refused with why, and starts with
 `--untested`.

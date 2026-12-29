@@ -115,10 +115,18 @@ pub struct LaunchRecord {
     /// Without one, its task is a new action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,
+    /// On the launch of an agent: that action, told from any other. It stays when the action
+    /// is dropped, and `action` does not. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_for: Option<LaunchedFor>,
     /// On the launch of an agent: when a client last said that it starts it now,
     /// in milliseconds since the Unix epoch. Only the daemon writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts_at: Option<i64>,
+    /// On the launch of an agent: the first prompt it read. `None`: it had no turn yet, or
+    /// is from before this. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_turn: Option<FirstTurn>,
     /// The colours of its agent, or those kept for the mission when nobody
     /// coordinates it (ADR 0062). Only the daemon writes it, once.
     #[serde(
@@ -247,13 +255,14 @@ impl Method for RecordsPut {
     type Output = Empty;
 }
 
-/// Forgets a launch: its session is on its own again.
+/// Forgets a launch: its session is on its own again. Sent by a client that could not
+/// start its agent: one that may still come keeps its launch (ADR 0061).
 #[derive(Debug, Clone, Copy)]
 pub struct RecordsClose;
 
 impl Method for RecordsClose {
     const NAME: &'static str = "records.close";
-    type Params = CloseParams;
+    type Params = FailedParams;
     type Output = Empty;
 }
 
@@ -277,7 +286,7 @@ pub struct LaunchCame;
 impl Method for LaunchCame {
     const NAME: &'static str = "launch.came";
     type Params = CameParams;
-    type Output = Empty;
+    type Output = Came;
 }
 
 /// Parameters of [`LaunchCame`].
@@ -289,9 +298,80 @@ pub struct CameParams {
     /// program it read already. It proves nothing.
     #[serde(default)]
     pub parent: Option<u32>,
+    /// What the agent is about to read, at the hook of a prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<FirstWords>,
 }
 
-/// Parameters of [`RecordsClose`] and of [`LaunchStarts`].
+/// A prompt an agent is about to read. It is compared with the task of its launch, and
+/// neither kept nor written in the log: its `Debug` hides it.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstWords {
+    /// The session that reads it.
+    pub session: String,
+    /// The prompt, whole.
+    pub prompt: String,
+}
+
+impl std::fmt::Debug for FirstWords {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FirstWords")
+            .field("session", &self.session)
+            .finish_non_exhaustive()
+    }
+}
+
+/// An action, told from any other: a mission may be opened again under the same name, and
+/// the number of an action that was dropped is given again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaunchedFor {
+    /// The id of the launch that makes its mission.
+    pub mission: String,
+    /// Its number.
+    pub action: u32,
+    /// When it was written, in milliseconds since the Unix epoch.
+    pub at: i64,
+}
+
+/// Answer of [`LaunchCame`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Came {
+    /// What the agent has to read with its prompt: its action is not its own any more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tell: Option<String>,
+}
+
+/// The first prompt the agent of a launch read. Of what it said, nothing is kept.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstTurn {
+    /// The session that read it.
+    pub session: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
+}
+
+/// Parameters of [`RecordsClose`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FailedParams {
+    /// The record's id.
+    pub id: String,
+    /// Whether its agent may come all the same: its program was started, and nothing says
+    /// what became of it. A client from before this never says so.
+    #[serde(default)]
+    pub may_come: bool,
+}
+
+impl FailedParams {
+    /// The launch `id` failed, and nothing was started.
+    pub fn of(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            may_come: false,
+        }
+    }
+}
+
+/// Parameters of [`LaunchStarts`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloseParams {
     /// The record's id.
@@ -408,4 +488,22 @@ pub struct CloseMissionParams {
     /// does not say it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leaves: Option<Vec<String>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_an_agent_is_about_to_read_is_never_printed() {
+        let words = FirstWords {
+            session: "s".to_owned(),
+            prompt: "my secret".to_owned(),
+        };
+        let shown = format!("{words:?}");
+        assert!(
+            shown.contains("\"s\"") && !shown.contains("secret"),
+            "{shown}"
+        );
+    }
 }

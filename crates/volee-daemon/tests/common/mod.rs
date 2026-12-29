@@ -18,8 +18,32 @@ use volee_harness::{Capabilities, Harness, HarnessError, Version};
 use volee_mux::programs::Program;
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, Method};
-use volee_proto::records::{CameParams, LaunchCame};
+use volee_proto::records::{CameParams, FirstWords, LaunchCame, LaunchRecord};
 use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_store::Store;
+
+/// Changes the open launch `id` beside the daemon, which gives its colours to a new one
+/// by itself: what is written at that moment may be lost, and is written again. `change`
+/// does the same however often it is done.
+pub(crate) async fn rewrite(store: &Store, id: &str, change: impl Fn(&mut LaunchRecord)) {
+    for _ in 0..TRIES {
+        let all = store.open_launches().unwrap();
+        let mut all = all
+            .iter()
+            .map(|body| (body, serde_json::from_str::<LaunchRecord>(body).unwrap()));
+        let (known, mut record) = all.find(|(_, record)| record.id == id).unwrap();
+        // It gives them once.
+        let settled = record.plumage.is_some();
+        change(&mut record);
+        let body = serde_json::to_string(&record).unwrap();
+        let held = *known == body;
+        if held || store.swap_launch(id, known, &body).unwrap() && settled {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    panic!("{id} is changed all the time");
+}
 
 /// How many times a test looks, with a pause in between, for what must
 /// happen: at least a minute, because a loaded machine is slow and a test
@@ -137,6 +161,7 @@ pub(crate) async fn hook_left(socket: &Path, launch: &str, pid: u32, command: &s
         let params = CameParams {
             id: launch.to_owned(),
             parent: None,
+            words: None,
         };
         let reads = async {
             while ASKED.load(SeqCst) == before {
@@ -174,6 +199,7 @@ pub(crate) async fn hook_came(client: &Client, launch: &str, pid: u32, command: 
     let params = CameParams {
         id: launch.to_owned(),
         parent: None,
+        words: None,
     };
     let said = client.call::<LaunchCame>(params).await;
     AGENTS.lock().unwrap().1 = None;
@@ -184,6 +210,25 @@ pub(crate) async fn hook_came(client: &Client, launch: &str, pid: u32, command: 
 pub(crate) async fn came(client: &Client, launch: &str, pid: u32) {
     let command = format!("claude --settings /briefs/{launch}-{launch}.json");
     hook_came(client, launch, pid, &command).await;
+}
+
+/// The hook of the launch `launch` runs before `session` reads `prompt`: what it is told.
+#[allow(dead_code)] // Not every test that shares this file has launches.
+pub(crate) async fn reads(
+    client: &Client,
+    launch: &str,
+    session: &str,
+    prompt: &str,
+) -> Option<String> {
+    let params = CameParams {
+        id: launch.to_owned(),
+        parent: None,
+        words: Some(FirstWords {
+            session: session.to_owned(),
+            prompt: prompt.to_owned(),
+        }),
+    };
+    client.call::<LaunchCame>(params).await.unwrap().tell
 }
 
 /// A harness whose listing the test sets.
