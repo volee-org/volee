@@ -527,8 +527,9 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 let selected = Some(id) == app.selected.as_ref();
                 let status = app.status(agent);
-                let lead = app.leads(agent);
-                let mark = if lead { "◆" } else { glyph(app, status) };
+                let sign = cards::role::Role::of(app, agent).sign();
+                let lead = sign.is_some();
+                let mark = sign.unwrap_or_else(|| glyph(app, status));
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
                 }

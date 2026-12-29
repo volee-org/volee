@@ -10,6 +10,7 @@ use volee_proto::ui::{Drone, DroneSource, UiAgent};
 
 use super::cards::coat::coat;
 use super::cards::face::{counts, doing, plain, purpose, question};
+use super::cards::role::Role;
 use super::cards::{Out, edges, subagent_mark};
 use super::panel::left_by;
 use super::{Frame, age, boxed, color, fit, glyph, nobody, percent, place_of, put, since};
@@ -290,8 +291,8 @@ impl Columns {
 struct Name<'a> {
     guide: &'a str,
     mark: &'static str,
-    /// It is a lead or a mission, as on its card.
-    leads: bool,
+    /// The sign of a lead or of a mission, as on its card.
+    leads: Option<&'static str>,
     label: String,
     style: Style,
     hides: Vec<(String, Style)>,
@@ -318,7 +319,7 @@ impl<'a> Name<'a> {
                 return Some(Self {
                     guide,
                     mark: leaf,
-                    leads: false,
+                    leads: None,
                     label: plain(&launched::name(drone)),
                     style,
                     hides: Vec::new(),
@@ -337,7 +338,7 @@ impl<'a> Name<'a> {
         Some(Self {
             guide,
             mark: mark(item).unwrap_or(leaf),
-            leads: app.leads(agent),
+            leads: Role::of(app, agent).sign(),
             label: app.title(agent),
             style,
             hides: hides(app, item),
@@ -366,7 +367,7 @@ impl<'a> Name<'a> {
     }
 
     fn sign(&self) -> usize {
-        if self.leads { 2 } else { 0 }
+        if self.leads.is_some() { 2 } else { 0 }
     }
 
     /// The columns of all of it.
@@ -422,8 +423,8 @@ impl<'a> Name<'a> {
             fg(theme::MAUVE)
         };
         at = put(buffer, at, y, 2.min(end.saturating_sub(at)), self.mark, hue);
-        if sign > 0 {
-            at = put(buffer, at, y, 2, "◆ ", self.style);
+        if let Some(what) = self.leads.filter(|_| sign > 0) {
+            at = put(buffer, at, y, 2, &format!("{what} "), self.style);
         }
         let label = if self.run {
             fit(&self.label, left)
