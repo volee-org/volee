@@ -1009,3 +1009,19 @@ fn the_folder_of_its_temporary_files_is_the_one_its_last_start_said() {
     digest.take(&event(3, "SessionStart", &json!({})));
     assert_eq!(digest.job_dir, None);
 }
+
+/// A turn the quota stopped is a wait, and any other error a failure.
+#[test]
+fn a_stop_by_the_quota_is_not_a_failure() {
+    let limit = event(1, "StopFailure", &json!({"error": "rate_limit"}));
+    let digest = of(std::slice::from_ref(&limit));
+    assert_eq!(digest.failed, None);
+    assert!(digest.weight.quota.is_some());
+    let error = event(2, "StopFailure", &json!({"error": "server_error"}));
+    let digest = of(&[limit, error]);
+    assert!(digest.failed.is_some());
+    assert_eq!(digest.weight.quota, None);
+    // What a subagent's hook says is not the session's.
+    let side = json!({"agent_id": "a1", "context_window": {"context_window_size": 200_000}});
+    assert_eq!(of(&[event(1, "PreToolUse", &side)]).weight.window, None);
+}

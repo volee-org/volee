@@ -140,6 +140,18 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   role, the mission and the action in hand ("Use a `SessionStart` hook with a `compact`
   matcher to re-inject critical context after every compaction.", same page).
 - Class: the fresh agent is **advised**. The two hook answers are **on by default**.
+- What is kept: numbers and states. The size comes with the time of the last answer;
+  the lifetime of the cache is the kind of the newest cache write of the main thread in
+  the transcript (`usage.cache_creation`: a one-hour or a five-minute write; when a reply
+  wrote both, the shorter). The state of the cache is `warm` until that lifetime has
+  passed since the last answer, `cold` after, and `unknown` when no write or no time
+  could be read: nothing is assumed from the kind of account. A resume that says
+  `prompt_cache_likely_expired` says `cold` until the next answer. The interface names
+  the source beside the state. `PostCompact` carries the summary of the conversation
+  (`compact_summary`) and `PreCompact` the words given to `/compact`
+  (`custom_instructions`): the daemon drops both before the event is stored, and keeps
+  only that a compaction happened, when, and who decided it. So nothing in volee holds
+  that summary, and what a fresh agent needs is written by volee, not taken from it.
 - Not said when Claude Code is about to do it: an idle session on the one-hour cache
   compacts by itself.
 
@@ -249,6 +261,23 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   auto-compact is on.
 - Lever: none is needed, it is a display. When the window is not known, the card shows
   tokens and no percentage.
+- The order of trust, and the source is shown each time in the detail of the agent.
+  First what Claude Code states in a hook input: the context window of the model
+  (`PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` from 2.1.345). Without it
+  nothing is said, since every other window is capped at that one. Then a settings file
+  in force: the auto-compact window (`CLAUDE_CODE_AUTO_COMPACT_WINDOW` in its `env`, a
+  window saved for the model under `modelSettings`, `autoCompactWindow`), the whole
+  window when `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is set without one, or auto-compaction
+  turned off (`DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT`, `autoCompactEnabled`), and then
+  the share is of the whole window. Then Claude Code's default, by the page, for a model
+  of one million tokens only: 400k. Any other case, and a value volee does not
+  understand: tokens, and no percentage.
+- The settings files are the person's, and this reading is narrow: the project's
+  `.claude/settings.local.json` and `.claude/settings.json`, then the account's, the first
+  that names a key wins; only those keys are read, nothing else of a file is kept, shown
+  or logged, and a file that cannot be read says nothing. Two things are out of reach and
+  are said here: managed settings, and a variable set in the shell that started the
+  session. Where one of them names a window, the share shown is of the wrong one.
 - Class: none. It is a fact, shown to everybody.
 
 **5.9 Quota stops (`quota_stop`).**
@@ -261,6 +290,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   `rate_limits.seven_day.used_percentage` and their `resets_at`.
 - Lever: volee's own display and wake rule. Such an agent is shown as waiting for the
   quota, not as failed, and its parent is not woken to be told that there is no quota.
+- Three states, each from one hook: the turn stopped at a limit (`StopFailure`,
+  `rate_limit`); the limit was reset while the machine slept and Claude Code waits for a
+  key in its terminal (`quota_auto_resume_stale`); Claude Code will not go on by itself
+  (`quota_auto_resume_disabled`). `quota_auto_resume_fired`, a prompt, a tool call or a
+  new start ends the wait. No hook says when the limit resets, so no time is shown.
 - Class: the display is a fact. Holding the report is **on by default**. "The quota is
   near, and N agents work" (`quota_near`, from study c) is **advised**, and exists only
   where the percentage is known.
@@ -432,7 +466,9 @@ choice, and the first trial says where a build stops looking like a wait.
   they had.
 - volee needs facts it does not read today: the `PostCompact` and `InstructionsLoaded`
   hooks are to be registered, and the `SessionStart`, `Stop` and `PreCompact` inputs it
-  already receives are to be read.
+  already receives are to be read. A connection written before has sixteen events and not
+  eighteen: until `volee agents setup` is run again, such a session says its compactions
+  by `SessionStart` alone and loads its instructions unseen.
 - Reusing a free agent for the next action stops being the only way. The fresh agent is an
   advice, so a mission keeps one agent unless the person says yes.
 - A held report is a new way to be late. It is shown, bounded, and one key sends it.

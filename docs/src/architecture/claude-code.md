@@ -22,11 +22,13 @@ volee's entries out, and a file that is not valid JSON is never overwritten.
 Claude Code reads its settings again as a session goes, so a session takes the
 hooks at its next turn.
 
-Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
+Eighteen events are subscribed: `SessionStart`, `SessionEnd`,
 `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
 `PermissionRequest`, `PermissionDenied`, `Notification`, `Stop`, `StopFailure`,
-`SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted` and
-`PreCompact`. The `PermissionRequest` entry also holds a question
+`SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `PreCompact`,
+`PostCompact` and `InstructionsLoaded`. The last two came with 0.32.0, for what a
+conversation weighs ([ADR 0079](../adr/0079-volee-looks-after-good-practice.md)):
+a connection written before has sixteen, and `volee agents setup` adds them. The `PermissionRequest` entry also holds a question
 (`AskUserQuestion`) while Claude Code shows its dialog
 ([ADR 0027](../adr/0027-question-through-its-dialog.md)); a connection written
 before 0.20.0 had a second `PreToolUse` entry for it, which `volee agents

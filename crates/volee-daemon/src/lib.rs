@@ -61,6 +61,7 @@ mod trees;
 mod tune;
 mod ui;
 mod waits;
+mod weight;
 mod work;
 mod worktrees;
 
