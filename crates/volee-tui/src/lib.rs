@@ -107,7 +107,7 @@ mod profile_tests {
     /// in the workspace): that must cost no check.
     #[test]
     fn the_tests_keep_debug_assertions_and_overflow_checks() {
-        assert!(cfg!(debug_assertions));
+        assert!(std::hint::black_box(cfg!(debug_assertions)));
         let most = std::hint::black_box(u8::MAX);
         let overflow = std::panic::catch_unwind(|| most + std::hint::black_box(1));
         assert!(overflow.is_err(), "an overflow must panic in the tests");
