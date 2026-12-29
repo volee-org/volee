@@ -247,6 +247,15 @@ comes from its last message only: it ends also when another agent speaks to it, 
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
 
+A guess that nobody answered grows old. Where you chose that volee
+[looks after good practice](#good-practice), one older than 24 hours is set aside by
+itself, exactly as `x` does: nothing is sent to the agent, and it is not stopped. The
+Journal says whose it was, its words and since when, under `waits`. Where volee proposes,
+an [advice](#an-advice) offers it, one agent at a time. `volee waits --back <agent>`
+shows it again, and volee then leaves that one alone; it also comes back by itself when
+the agent says it again. A question, a permission and what an agent said with
+`volee waits` never leave this way.
+
 The question that ends a turn is for whoever reads it. Another agent never does: it gets
 only the messages sent to it. So volee takes that question for yours, even when another agent
 started the turn, unless the agent sent the same question to one, or names one in it.
@@ -1502,7 +1511,8 @@ it, one line per practice: what volee does here (`does it`, `proposes`,
 `nothing`, `always` for what protects the work), and where that comes from
 (`everything`, `project`, `mission`, `apart` when the practice was named, `config.lua`,
 `rules.lua`, `not chosen`). On the right, or under the list on a narrow screen: what
-will happen, with an example, and why. The line of the automatic merge says its limit.
+will happen, with an example, and why. The line of the automatic merge says its limit,
+and the line of the old guessed waits what never leaves by itself.
 
 | Keys | Effect |
 | --- | --- |
