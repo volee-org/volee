@@ -501,7 +501,7 @@ impl App {
             self.say(item.not_aside().to_owned());
             return None;
         };
-        Some(Effect::Call(Call::NotWaiting(item.session.clone(), since)))
+        Some(self.not_waiting(item.session.clone(), since))
     }
 
     /// `e`: what the agent shows with its request.
