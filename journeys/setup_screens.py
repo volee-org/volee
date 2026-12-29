@@ -15,7 +15,6 @@ volee writes are those of the journey's home, never the person's. No agent, no s
 
     python3 journeys/setup_screens.py
 """
-import hashlib
 import json
 import os
 import re
@@ -42,14 +41,6 @@ def line_of(ui, needle):
     return ""
 
 
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
-
-
 def make_repository(j, parent, name, marks=()):
     path = os.path.join(parent, name)
     os.makedirs(path)
@@ -72,7 +63,7 @@ def run(j):
     account = os.path.join(j.home, ".claude", "settings.json")
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
 
     near = os.path.join(j.home, "code")
     far = os.path.join(j.home, "elsewhere")

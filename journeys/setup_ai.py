@@ -11,7 +11,6 @@ transcript, the process arguments, the disk and the panes, never by what the ses
 
     python3 journeys/setup_ai.py
 """
-import hashlib
 import json
 import os
 import re
@@ -29,20 +28,12 @@ def setup_process(j):
     return (int(found[0].split()[0]), found[0]) if found else (None, None)
 
 
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
-
-
 def run(j):
     sandbox = j.sandbox.path
     repos_file = os.path.join(j.config_dir, "repos.json")
     compound = os.path.join(j.workdir, "vj-compound-" + j.id)
     settings = os.path.join(J.CLAUDE_DIR, "settings.json")
-    before = digest(settings)
+    before = J.digest(settings)
     j.require("the journey's daemon starts", j.start_daemon())
     # The "here" path: a terminal that is in no multiplexer, so the session runs in the very
     # terminal of `volee setup` and quitting it gives volee the terminal back.
@@ -184,7 +175,7 @@ def run(j):
                     and not c["error"] for c in agent.tool_calls("Bash")))
 
     # ---- the person's settings are never written ------------------------------------
-    j.check("~/.claude/settings.json did not change", digest(settings) == before)
+    j.check("~/.claude/settings.json did not change", J.digest(settings) == before)
     j.check("no hooks were written in the sandbox",
             J.read_text(j.sandbox.hooks_file) == j.sandbox.hooks_before)
 

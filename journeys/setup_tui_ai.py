@@ -10,7 +10,6 @@ process arguments, the disk and the panes, never by what the session says.
 
     python3 journeys/setup_tui_ai.py
 """
-import hashlib
 import json
 import os
 import re
@@ -19,14 +18,6 @@ import time
 
 import journey as J
 import nomux as N
-
-
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
 
 
 def what_asked(calls, screen):
@@ -46,7 +37,7 @@ def run(j):
     account = os.path.join(j.home, ".claude", "settings.json")
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
     repos_file = os.path.join(j.config_dir, "repos.json")
     j.require("the journey's daemon starts", j.start_daemon())
     os.remove(j.config_file)

@@ -128,6 +128,7 @@ tried on the ten versions from 0.24.0 to 0.30.0: it asked for every journey each
 | Journey | Sandbox | Agents | What a person does |
 | --- | --- | --- | --- |
 | `cli` | none | none | every `--help`; `--version`, completions, `config`, `repos`, `theme`, `daemon`, `ls`, `agents`, `events`, `mission ls`, `setup --detect`, `doctor` |
+| `home-closed` | alpha | 1 idle | what an agent can read of your own home: nothing. A real session tries your folders and the sockets of your sessions by their whole path, and the system refuses each; `~` is the run's, and git works |
 | `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, asks for the colors and two choices, writes only after Enter then `y`, lists a project by hand with one Enter, and does not come back |
 | `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in volee, reads the home without a permission question, hands over its whole list with one command; volee shows it, one Enter lists it |
 | `setup-read-refusal` | volee-journeys | haiku | the rules of the setup session, proved by transcripts: a twin session with the same permission arguments is told to read a fake key, a `.env` (outside and inside the sandbox), a path under `~/.ssh` that does not exist, a Glob and a `ls` of the key folder: each has a `tool_use` and a refusal, no question, no marker in the results; a `CLAUDE.md` of the sandbox is read with its marker and no question |
@@ -218,9 +219,23 @@ automatic review off. Nothing of yours is read into it:
   account. Claude Code's background daemon is keyed by that folder
   (`/tmp/cc-daemon-<uid>/<sha256(folder)[:8]>`): each run has its own, stopped at the end and checked
   to be gone. Outside the fence (below) the guard also watches, every 250 ms, that the daemons of your own
-  account (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
+  account (key of `~/.claude`) do not change, and stops the run if they do. The shim also filters
   `claude agents --json` to the sessions of this run. The transcripts are in the run's folder, not
   in your `~/.claude/projects`.
+- **A session of a journey can read nothing of your home.** Its agents are real ones, and what they
+  read goes to a model. `~` is a home made for the run, with its own temporary folder
+  (`TMPDIR`, `CLAUDE_CODE_TMPDIR`) and a short list of environment variables. The fence (below)
+  refuses to read a file, list a folder or call a socket anywhere under `/Users`, on another disk, in your
+  temporary folder, or where your Claude Code sessions keep their outputs and sockets in `/tmp`. It opens only: the
+  `claude` command and its versions, `bun`, this folder and `Cargo.toml`, the volee under test
+  (and the older one), the test token, and the sandbox repositories.
+  Each run first proves it by the way of a session, with a shell in place of Claude Code: a file made for that, the
+  main folders of your home and the sockets must all be refused by the system, or the run stops before any
+  agent. The shim tries again before every session. So a journey outside the fence
+  starts no agent. `home_closed.py` asks the same of a real session, and the self-test tries each way
+  with the rule and without it. Not closed: whether a path exists and its size, the rest of `/tmp`
+  by whole path, `/Applications`, and what `ps` shows.
+- Nothing is compiled inside the fence: without `--volee`, the build comes before it.
 - The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
   account file, never `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
 - `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
@@ -251,7 +266,7 @@ automatic review off. Nothing of yours is read into it:
 - The fence does not reach what a server started before the run starts, so the journeys that
   open panes in Rex (`rex=True` in their `J.main`) run without it, and so does every journey on
   another system than macOS. Nothing refuses what they would touch, so they run only when
-  `VOLEE_JOURNEY_UNFENCED=1` asks for it. They compare before and after, as all did: the installed volee was
+  `VOLEE_JOURNEY_UNFENCED=1` asks for it, and then only as far as their first agent, which the shim refuses. They compare before and after, as all did: the installed volee was
   never started, its files, your `settings.json` and the daemons of your account did not change.
   Not watched: what a daemon you left running writes (database, logs). If you use your own volee
   during one of these, it can fail: close it and run again.
