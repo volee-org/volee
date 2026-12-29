@@ -348,6 +348,18 @@ fn complete(dir: &Path, into: &str, was: &Role) -> Result<(), String> {
         .map_err(|error| format!("cannot complete the role of an agent: {error}"))
 }
 
+/// Gives to the session that has the work what was stored for the one before it
+/// after the step: a message written while an interface still showed the earlier
+/// session. Nothing names the past then, so [`carry`] is not called, and the
+/// message would be given up for a session nobody sees any more. Looked at each
+/// time the agents are: a few statements that find nothing, most often.
+pub(crate) fn carry_late(store: &Store) -> Result<bool, String> {
+    if Ways::read(store).is_empty() {
+        return Ok(false);
+    }
+    store.carry_on().map_err(|error| error.to_string())
+}
+
 /// Gives to the sessions that have the work what is still written for those
 /// before them. Whether something moved.
 pub(crate) fn carry(store: &Store, dir: &Path) -> Result<bool, String> {

@@ -36,7 +36,8 @@ use volee_rules::{Change, FileChange};
 use crate::rules::RulesService;
 use volee_store::{NewFinding, NewReview, Store, StoredReview, review_status};
 
-use crate::agents_view::Agents;
+use crate::agents_view::{Agents, Now};
+use crate::by_repo::ByRepo;
 
 /// The name prefix of a review session. The agents view ignores sessions
 /// whose name starts with it.
@@ -861,6 +862,10 @@ impl Reviews {
             if is_review_session(card.name.as_deref()) {
                 continue;
             }
+            // It would ask git what git does not say.
+            if card.git_silence.is_some() {
+                continue;
+            }
             let Some(target) = Target::of(card) else {
                 continue;
             };
@@ -875,7 +880,8 @@ impl Reviews {
     }
 }
 
-/// Reviews finished work as it appears, while the setting says so, until `stop`.
+/// Reviews finished work as it appears, while the setting says so, until `stop`. One
+/// repository beside the other: git may be silent in one of them.
 pub(crate) async fn watch_finished(
     reviews: Arc<Reviews>,
     agents: Arc<Agents>,
@@ -883,16 +889,25 @@ pub(crate) async fn watch_finished(
 ) {
     let mut revisions = agents.subscribe();
     let handle = tokio::runtime::Handle::current();
+    let mut looking = ByRepo::default();
+    let mut over: Option<PathBuf> = None;
     loop {
+        let only = over.take();
         // Work that moved since git was read is not finished in it.
-        if let Some(now) = agents.now().await {
-            let reviews = Arc::clone(&reviews);
-            let handle = handle.clone();
-            let cards = now.view.agents;
-            let _ =
-                tokio::task::spawn_blocking(move || reviews.review_finished(&handle, &cards)).await;
+        if let Some(Now {
+            mut view, unread, ..
+        }) = agents.now().await
+        {
+            let read = |card: &AgentCard| !unread.contains(&card.session_id);
+            view.agents
+                .retain(|card| card.finished_work && card.alive && read(card));
+            let (reviews, handle) = (Arc::clone(&reviews), handle.clone());
+            looking.each(view.agents, only.as_deref(), move |cards| {
+                reviews.review_finished(&handle, cards);
+            });
         }
         tokio::select! {
+            root = looking.over() => over = Some(root),
             moved = revisions.changed() => if moved.is_err() { return },
             _ = stop.changed() => return,
         }
@@ -1208,6 +1223,7 @@ mod tests {
             }),
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             waits_for_person: None,
             asks_above: None,

@@ -51,6 +51,13 @@ pub(crate) struct Values {
     /// `quiet_before_replace` on a yes to the advice: how long since the person
     /// last wrote to the lead. Not from the figures: a trial.
     pub(crate) quiet_on_a_yes_ms: i64,
+    /// `note_late_in_rest`: the share of the lifetime of its cache a lead must
+    /// have rested before volee asks for its notes by itself. From there it is
+    /// likely to go cold, and turns that follow each other are never reached.
+    pub(crate) note_late: (i64, i64),
+    /// How long before the cache turns cold a note is no longer asked: the
+    /// turn must begin while it is warm.
+    pub(crate) note_before_cold_ms: i64,
 }
 
 impl Default for Values {
@@ -64,6 +71,8 @@ impl Default for Values {
             share: (2, 3),
             share_at_80: (4, 5),
             quiet_on_a_yes_ms: 2 * 60_000,
+            note_late: (2, 3),
+            note_before_cold_ms: 60_000,
         }
     }
 }

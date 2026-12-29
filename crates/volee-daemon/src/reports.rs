@@ -436,6 +436,10 @@ fn role_of(snapshot: &Snapshot, agent: &UiAgent) -> String {
 
 /// `branch x: +184 −12, 2 commits ahead of main, uncommitted changes`.
 fn changes_of(agent: &UiAgent) -> Option<String> {
+    // The last numbers are for the screen, which says since when.
+    if agent.git_silence.is_some() {
+        return Some(volee_proto::reread::NOT_READ.to_owned());
+    }
     let changes = agent.changes?;
     // A worker beside the mission's worktree: only what is not delivered.
     if let Some(branch) = agent

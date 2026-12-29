@@ -17,7 +17,8 @@ resumes one that was cut only when the person asks (ADR 0052). The daemon
 starts one itself in three cases: a report or a message for a stopped one
 (ADRs 0030, 0051), a change of its settings that was asked (ADR 0067), and a fresh
 conversation for a lead that has grown heavy, at rest and in the background, when the
-person chose that volee looks after it (ADR 0080, proposed). The
+person chose that volee looks after it, and until a trial has passed only on their yes
+(ADR 0080, proposed). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
@@ -122,7 +123,10 @@ installs nothing, says what is missing, and runs no test.
   writes to one under it, in its own name (ADR 0051), a report to the agent above
   a worker or a coordinator, which may wake it or resume it (ADR 0030), and, to the
   agent of a mission, the next action that was asked of it or chosen, and one reminder
-  per action that ended without a result (ADR 0061). A held question is answered by the person, or by the
+  per action that ended without a result (ADR 0061), and, to a lead that has grown heavy, one
+  request for its notes before a fresh conversation: once, on the person's yes or late in
+  a rest when they chose that volee looks after it, only while its cache is warm, never
+  while they write to it or a question waits (ADR 0080). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,

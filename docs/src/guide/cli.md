@@ -356,6 +356,26 @@ When the agent was stopped for the change and was not seen for a minute, `--canc
 it is gone: only you can, and
 [the change ends as failed](interface.md#the-settings-of-an-agent).
 
+```sh
+volee fresh <lead> [--back]
+volee note "<words>"
+```
+
+`volee fresh` gives a lead that has grown heavy a fresh conversation, with the same name,
+the same place and everything that is under it, from a summary volee builds
+([ADR 0080](../adr/0080-a-heavy-lead-is-replaced-by-a-fresh-one.md), proposed). Only you
+can ask, and only for a lead volee started in the background. It is done when the lead
+rests and nothing waits: until then `volee ls` says what holds it, and your yes is kept
+for thirty minutes. When its notes are older than your last word to it, volee asks it for
+them first, which is one more turn of that conversation; it does not when the cache of the
+lead is cold, and says so. The earlier
+conversation is stopped, never removed, and `--back` goes back to it. For a lead in a
+terminal of yours, volee only prepares the summary and says to type `/clear` there.
+
+`volee note` is for a lead, not for you: when volee asks, it keeps what you decided, in a file of volee's
+state directory that only that lead and you can read. Typed by anybody else, it is
+refused.
+
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
 

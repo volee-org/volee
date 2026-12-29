@@ -230,10 +230,17 @@ impl Bases {
             .collect()
     }
 
-    /// Where they work: one may go on there under another id.
-    pub(crate) fn crew_folders(&self, session: &str) -> Vec<PathBuf> {
-        let crew = self.crew_of(session);
-        crew.map(|(_, seat)| seat.folder.clone()).collect()
+    /// The sessions that worked on the branch of `tree`, the released ones too, and the
+    /// folders they work in: one may go on there under another id.
+    pub(crate) fn who_worked_on(&self, tree: &MissionTree) -> (Vec<String>, Vec<PathBuf>) {
+        let its = self.workers.iter();
+        let its = its.filter(|(_, seat)| seat.mission_folder == tree.folder);
+        let its: Vec<_> = its.collect();
+        let sessions = its
+            .iter()
+            .filter_map(|(record, _)| record.session_id.clone());
+        let folders = its.iter().map(|(_, seat)| seat.folder.clone());
+        (sessions.collect(), folders.collect())
     }
 
     fn crew_of(&self, session: &str) -> impl Iterator<Item = &(LaunchRecord, Seat)> {
@@ -1166,6 +1173,12 @@ pub(crate) async fn deliver(
         Ok(done) => done,
         Err(why) => return refused(why),
     };
+    // What the mission has now is not left to the next reading of a slow repository.
+    if let (Some(agents), Some(seat)) = (&shared.agents, &record.seat)
+        && !moved.tip.is_empty()
+    {
+        agents.hasten(&seat.mission_folder);
+    }
     if let (Some(path), Some((session, text))) = (asides_file(shared), moved.tell) {
         let at = now();
         blocking(move || {

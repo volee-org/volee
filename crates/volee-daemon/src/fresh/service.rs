@@ -52,6 +52,9 @@ const YES_WAITS_MS: i64 = 30 * 60 * 1_000;
 const SAID_MS: i64 = 10 * 60 * 1_000;
 /// How often the handover of a lead in a terminal is written again.
 const PREPARED_MS: i64 = 10 * 60 * 1_000;
+/// How long a lead that was asked for its notes is given to write them before
+/// its line says that it wrote none.
+const NOTE_WAITS_MS: i64 = 5 * 60 * 1_000;
 /// The kind of its entries in the Journal.
 const KIND: &str = "fresh";
 /// The longest note, and the size from which the notes take no more.
@@ -306,10 +309,12 @@ impl Service {
             state,
         });
         let (asked, went, prepared) = (was.asked, was.went.clone(), was.prepared.clone());
+        let note_asked_at = was.note_asked_at;
         let written = kept::update(&self.path, |all| {
             let empty = shown.is_none() && asked.is_none() && went.is_none() && prepared.is_none();
             let known = all.leads.get(&lead.key);
-            if empty && known.is_none_or(|lead| lead.noted_at.is_none()) {
+            let noted = |lead: &Lead| lead.noted_at.is_some() || note_asked_at.is_some();
+            if empty && !known.is_some_and(noted) && note_asked_at.is_none() {
                 all.leads.remove(&lead.key);
                 return Ok(());
             }
@@ -319,6 +324,7 @@ impl Service {
             entry.asked = asked;
             entry.went = went;
             entry.prepared = prepared;
+            entry.note_asked_at = note_asked_at;
             Ok(())
         });
         if let Err(error) = written {
@@ -357,6 +363,11 @@ impl Service {
         mut went: Went,
     ) -> Line {
         let now = now_ms();
+        // A message stored for the earlier session right after the step goes on
+        // with the lead: nothing stays behind (ADR 0063).
+        if let Err(error) = store.with(volee_store::Store::carry_on) {
+            tracing::warn!(error, "what waits for a fresh lead was not carried");
+        }
         if went.read_at.is_none() {
             went.read_at = self.read_at(store, &went);
         }
@@ -520,6 +531,12 @@ impl Service {
             window: agent.context_window.map(|window| window.tokens),
             model: agent.model.clone(),
             cache: agent.cache.map(|cache| cache.at(now)),
+            answered_at: agent.cache.and_then(|cache| cache.last_answer_at),
+            lifetime_ms: agent
+                .cache
+                .and_then(|cache| cache.lifetime_secs)
+                .map(|s| i64::from(s) * 1_000),
+            cold_at: agent.cache.and_then(|cache| cache.cold_at),
             rest,
             waits_in_words: agent.waits_for_person.is_some(),
             tasks,
@@ -570,6 +587,9 @@ impl Service {
             matches!(shown.state, State::Failed { .. }) && now - shown.since < SAID_MS
         });
         let keep = said.map(|shown| shown.state.clone());
+        if let Some(line) = self.for_its_notes(lead, was, &facts, &verdict, stand, keep.clone()) {
+            return line;
+        }
         let (tokens, moment) = match verdict {
             Verdict::Unmeasured | Verdict::Light => {
                 self.shared.practice.withdraw(HEAVY_SESSION, &subject);
@@ -615,9 +635,10 @@ impl Service {
             if stand == Stand::Nothing {
                 return Line::Says(keep);
             }
-            self.offer(lead, tokens, moment);
+            self.offer(lead, tokens, moment, false);
             let cold = moment == Moment::Cold;
-            return Line::Says(keep.or(Some(State::Ready { tokens, cold })));
+            let note = false;
+            return Line::Says(keep.or(Some(State::Ready { tokens, cold, note })));
         }
         self.shared.practice.withdraw(HEAVY_SESSION, &subject);
         let plan = match self.plan(store, lead) {
@@ -640,7 +661,151 @@ impl Service {
     }
 
     /// Says it as an advice: one key gives the lead a fresh conversation.
-    fn offer(&self, lead: &Seen<'_>, tokens: u64, moment: Moment) {
+    /// A lead that only its notes hold back (ADR 0080, section 2). They are asked
+    /// of it once, by a message of volee: on the person's yes, or by itself late
+    /// in a rest when the person chose that volee looks after it; only while its
+    /// cache is warm, and never when it is cold. `None`: the notes are not what
+    /// holds it, and the rest of the judgement says its line.
+    fn for_its_notes(
+        &self,
+        lead: &Seen<'_>,
+        was: &mut Lead,
+        facts: &Facts,
+        verdict: &Verdict,
+        stand: Stand,
+        keep: Option<State>,
+    ) -> Option<Line> {
+        let size = when::only_notes(facts, &self.values, self.values.quiet_on_a_yes_ms)?;
+        let now = facts.now;
+        let heavy = matches!(verdict, Verdict::Refused { .. });
+        let word = facts.last_word_at;
+        let warm = when::is_warm(facts);
+        let notes = Refusal::Notes(word).said(date);
+        let cold = || {
+            let cache = if facts.cache == Some(volee_proto::weight::CacheState::Cold) {
+                "its cache is cold"
+            } else {
+                "volee cannot read whether its cache is warm"
+            };
+            format!(
+                "{notes}. And {cache}: to ask it for them now would make it write its whole \
+                 conversation again ({}). Write to it, and volee offers again after that turn",
+                volee_proto::weight::tokens(size)
+            )
+        };
+        if let Some(asked) = was.asked {
+            if !heavy || now - asked.at > YES_WAITS_MS {
+                return None;
+            }
+            self.shared
+                .practice
+                .withdraw(HEAVY_SESSION, &lead.subject());
+            if let Some(at) = was.note_asked_at.filter(|at| *at >= asked.at) {
+                if now - at < NOTE_WAITS_MS {
+                    return Some(Line::Says(Some(State::Making)));
+                }
+                let why = format!(
+                    "{notes}. volee asked it for them ({}), and it wrote none since",
+                    date(at)
+                );
+                return Some(Line::Says(Some(State::Refused { why })));
+            }
+            if !warm {
+                was.asked = None;
+                return Some(Line::Says(Some(State::Failed { why: cold() })));
+            }
+            return Some(match self.ask_note(lead, was, size, true) {
+                Ok(()) => Line::Says(Some(State::Making)),
+                Err(why) => {
+                    was.asked = None;
+                    let why = format!("not replaced: {why}");
+                    Line::Says(Some(State::Failed { why }))
+                }
+            });
+        }
+        if stand == Stand::Nothing {
+            return None;
+        }
+        // By itself: once per rest, and only for what the person said since.
+        let since = was
+            .note_asked_at
+            .is_none_or(|at| word.is_some_and(|word| at < word));
+        if stand == Stand::Do && since && when::late_and_warm(facts, &self.values) {
+            if let Err(error) = self.ask_note(lead, was, size, false) {
+                tracing::warn!(error, "a lead was not asked for its notes");
+            }
+            return Some(Line::Says(keep));
+        }
+        if !heavy {
+            return None;
+        }
+        if !warm {
+            self.shared
+                .practice
+                .withdraw(HEAVY_SESSION, &lead.subject());
+            return Some(Line::Says(keep.or(Some(State::Refused { why: cold() }))));
+        }
+        self.offer(lead, size, Moment::Warm, true);
+        let ready = State::Ready {
+            tokens: size,
+            cold: false,
+            note: true,
+        };
+        Some(Line::Says(keep.or(Some(ready))))
+    }
+
+    /// Asks `lead` for its notes: one message of volee, stored first and handed
+    /// over once as the others are (ADR 0051). `yes`: the person asked for the
+    /// fresh conversation.
+    fn ask_note(
+        &self,
+        lead: &Seen<'_>,
+        was: &mut Lead,
+        size: u64,
+        yes: bool,
+    ) -> Result<(), String> {
+        let services = self.shared.services.get();
+        let post = services.and_then(|services| services.post.clone());
+        let post = post.ok_or("messages to agents are unavailable")?;
+        let now = now_ms();
+        let volee = crate::reports::program();
+        let why = if yes {
+            "the person asked for a fresh conversation for you"
+        } else {
+            "your conversation has grown heavy, and may go on in a fresh one"
+        };
+        let text = format!(
+            "From volee: {why}. It starts from your notes. Write now what the person decided \
+             and each lasting rule they gave since your last note, in their words: `{volee} \
+             note \"<what they decided>\"`, or `{volee} note \"nothing to keep\"`. Do nothing \
+             else, and end your turn."
+        );
+        let from = crate::letters::VOLEE.to_owned();
+        post.leave(volee_store::NewLetter {
+            key: format!("fresh-note:{}:{now}", lead.key),
+            session_id: lead.agent.session_id.clone(),
+            name: lead.name(),
+            sender: Some((from.clone(), from)),
+            text,
+            nonce: String::new(),
+            at: now,
+        })?;
+        was.note_asked_at = Some(now);
+        let message = format!(
+            "{} is asked for its notes, {}: one turn at its size ({}), its cache warm",
+            lead.name(),
+            if yes {
+                "on your yes"
+            } else {
+                "late in its rest"
+            },
+            volee_proto::weight::tokens(size)
+        );
+        self.journal(&lead.agent.session_id, &lead.name(), true, !yes, &message);
+        Ok(())
+    }
+
+    fn offer(&self, lead: &Seen<'_>, tokens: u64, moment: Moment, note: bool) {
         let (path, key) = (self.path.clone(), lead.key.clone());
         let name = lead.name();
         let yes: Arc<dyn Fn() -> Result<String, String> + Send + Sync> = Arc::new(move || {
@@ -661,9 +826,16 @@ impl Service {
             project: None,
             mission: None,
             seen: when::heavy_words(tokens, moment),
-            why: "a fresh conversation starts from a handover volee writes and from its own \
-                  notes; the earlier one stays readable and one key goes back to it"
-                .to_owned(),
+            why: format!(
+                "a fresh conversation starts from a handover volee writes and from its own \
+                 notes; the earlier one stays readable and one key goes back to it{}",
+                if note {
+                    ". Its notes are older than your last word to it: on your yes volee asks \
+                     it for them first, one more turn at this size"
+                } else {
+                    ""
+                }
+            ),
             cost: tokens,
             yes: Some(("give it a fresh conversation".to_owned(), yes)),
             always: Scope::All,
@@ -897,7 +1069,8 @@ impl Service {
                     handover: plan.handover.clone(),
                     tokens,
                     options_before: plan.options_before.clone(),
-                    read_at: None,
+                    // It is in the brief it starts with.
+                    read_at: Some(now),
                     gone: false,
                 });
                 kept::lead(&self.path, key, |lead| {
@@ -969,7 +1142,9 @@ impl Service {
         // A lead that was replaced before has the line of that time: only one is kept.
         let brief = brief.split(handover::GOES_ON).next().unwrap_or_default();
         let brief = brief.trim_end().to_owned();
-        let brief = brief + &handover::brief_line(&plan.handover);
+        // Its notes may be missing only on the way back, which writes no brief.
+        let notes = std::fs::read_to_string(paths.notes()).unwrap_or_default();
+        let brief = brief + &handover::brief_end(&plan.handover, &text, &paths.notes(), &notes);
         handover::write(&plan.brief, &brief).map_err(failed)
     }
 

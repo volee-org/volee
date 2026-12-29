@@ -102,12 +102,12 @@ mod tests {
     #[test]
     fn it_keeps_notes_of_what_the_person_decided() {
         let text = text();
-        assert!(text.contains("YOUR NOTES\nBefore you end a turn the person began"));
+        assert!(text.contains("YOUR NOTES\nOnly when volee asks for your notes, keep"));
         assert!(text.contains("`volee note \"<what they decided>\"`"));
         assert!(text.contains("`volee note \"nothing to keep\"`"));
-        // Three lines of a terminal, heading apart.
+        // Two lines of a terminal, heading apart: nothing is asked at each turn.
         let notes = text.split("YOUR NOTES\n").nth(1).unwrap();
-        assert!(notes.split("\n\n").next().unwrap().len() < 300);
+        assert!(notes.split("\n\n").next().unwrap().len() < 200);
     }
 
     #[test]
