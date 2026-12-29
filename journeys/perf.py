@@ -522,13 +522,11 @@ def another_session(bench, rng):
 def a_mission(bench, number):
     """A mission opened with two agents that sleep, then closed once they are gone."""
     name = "week-{}".format(number)
-    path, trees = bench.work.repository(name, 2)
-    bench.mission(name, path)
-    workers = []
-    for tree in trees:
-        worker = bench.add(tree, "{}-{}".format(name, len(workers)))
-        bench.record(worker, "worker", mission=name, parent=bench.lead.session)
-        workers.append(worker)
+    path, _ = bench.work.repository(name, 0)
+    # As `volee launch worker` does: the first one is launched for no mission, and the daemon opens
+    # one, named after it, that nobody coordinates. Only the daemon says so of a mission: one that
+    # is written from here would wait for its coordinator, and not close.
+    workers = [bench.launch(name, path), bench.launch(name + "-1", path, mission=name)]
     bench.play([(0, worker, *said) for _ in range(11) for worker in workers
                 for said in worker.next()], on_time=False)
     for worker in workers:
