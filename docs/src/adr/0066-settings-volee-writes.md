@@ -49,7 +49,7 @@ default when there is none. The commands, the theme picker, the window of the bi
 the sound window follow the same rule. The program that plays the sounds stays by hand
 only: a file of volee's never wins over `config.lua` for it.
 
-**A choice over a line is marked.** Until 0.30.1 `config.lua` always won, so a file of
+**A choice over a line is marked.** Up to 0.30.0, `config.lua` always won, so a file of
 volee's may hold an older choice that has no effect under a line. It must not start to
 count with an update, `lead.answers` above all. A choice made while `config.lua` holds the
 setting is therefore written twice in the same file: its value where it always was, and
@@ -175,7 +175,7 @@ and no reason for it.
 
 - **Write `config.lua`.** One place to look at, but a program cannot be edited by
   another without losing what its author meant.
-- **Let `config.lua` always win**, as until 0.30.1. The person had to open a file to change
+- **Let `config.lua` always win**, as up to 0.30.0. The person had to open a file to change
   what they saw in the window, for `lead.answers` first.
 - **Let everything in `settings.json` win over `config.lua`.** Shorter to say, but an
   update would bring back choices that had no effect, and a line written after a choice

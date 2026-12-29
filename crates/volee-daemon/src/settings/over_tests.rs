@@ -37,7 +37,7 @@ fn a_line_is_changed_in_volee_and_r_goes_back_to_it() {
     assert_eq!(bench.text("settings.json"), "{}\n");
 }
 
-/// The files and the database as 0.30.1 left them: a choice made, then a line written
+/// The files and the database as 0.30.0 left them: a choice made, then a line written
 /// in `config.lua`, which won.
 #[test]
 fn an_update_brings_back_no_choice_that_had_no_effect() {

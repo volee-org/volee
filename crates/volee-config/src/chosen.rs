@@ -153,7 +153,7 @@ pub fn choose(
 
 /// Where a file of volee's repeats what was chosen over a line of `config.lua`, by
 /// the names of the settings. Without it a choice does not win over the line: a
-/// volee before 0.30.2 wrote some that had no effect (ADR 0066).
+/// volee before 0.31.0 wrote some that had no effect (ADR 0066).
 const OVER: &str = "over_config_lua";
 
 /// Hours chosen as none, which their own key does not say.

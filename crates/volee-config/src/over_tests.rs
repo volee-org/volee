@@ -41,7 +41,7 @@ fn what_is_chosen_over_a_line_wins_and_both_are_said() {
     assert!(unknown.on() && unknown.problem.is_none());
 }
 
-/// The trap of the update: until 0.30.1 such a choice had no effect.
+/// The trap of the update: up to 0.30.0 such a choice had no effect.
 #[test]
 fn a_choice_that_was_not_made_over_the_line_does_not_win() {
     for spec in all() {

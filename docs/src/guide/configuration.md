@@ -57,7 +57,7 @@ within two seconds.
 
 What you choose goes to `settings.json`, `tui.json` or `sound.json`. What was chosen over
 a line of `config.lua` is there twice, the second time in `over_config_lua`: without it,
-as for a choice made before volee 0.30.2, the line wins. `lead.answers` counts only when
+as for a choice made before volee 0.31.0, the line wins. `lead.answers` counts only when
 you chose it in the window; a "no" you write in `config.lua` after a yes holds. A `notify_unfocused`
 written in `sound.json` for volee 0.26 counts until you choose one here. volee keeps what
 it does not know in them. When one of them cannot be read, volee leaves it as it

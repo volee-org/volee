@@ -709,7 +709,7 @@ mod tests {
         let lua = "return { sound = { volume = 30, player = 'none', \
                    question = { enabled = true, name = 'Ping' } } }";
         std::fs::write(&config_file, lua).expect("written");
-        // As a volee before 0.30.2 left it: it had no effect, and has none.
+        // As a volee before 0.31.0 left it: it had no effect, and has none.
         std::fs::write(&path, r#"{"volume": 90, "player": "/bin/x"}"#).expect("written");
         let load = || Settings::load(&config_file, dir.path());
         assert_eq!(load().volume, 30);
