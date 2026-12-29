@@ -284,6 +284,11 @@ them wait for you: `▾ 31 more · 1 waits`.
 What has ended goes away. A failure stays, in red, until the agent launches something else or
 ends its turn.
 
+**A mission is said finished, in green, only once nobody works in it.** Until then it has the
+sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
+short; `3 at work` when its coordinator has finished its own turn, or `to read · 3 at work` where
+there is room.
+
 **With several leads**, the selection says whose mission is whose. Select a lead, and its missions
 and their agents light up. Select an agent, and its way up to its lead does.
 
@@ -334,7 +339,7 @@ is at the same place on every row.
   an opinion, or `▷2` things it runs.
 - What an agent runs is under it, with how it ended when it failed (`✗ failed, exit 101`).
   It is there to read only: a click selects the agent.
-- A mission whose coordinator rests while others work says how many: `● 3 at work`.
+- A mission whose coordinator rests, or has finished, while others work says how many: `● 3 at work`.
 - `◐` beside the state: the agent would like an opinion, and goes on without it.
 - In a narrow terminal the columns go one by one, the model first and what it does last. The
   name, the state and since when stay. A long name loses its middle. What git says of an

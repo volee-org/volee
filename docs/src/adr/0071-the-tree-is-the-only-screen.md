@@ -145,7 +145,10 @@ when there is no room, and to see what is running in the tree, but not what has 
     fainter, on the frame of its card when no state speaks there. The list has it on the name.
     This replaces point 4 of ADR 0062, as in the mock-up the person accepted: an agent is then
     the same on its card, in its messages and among the birds. The frame is red when it waits
-    for the person, yellow when it asks for an opinion, green when its work is finished. Red
+    for the person, yellow when it asks for an opinion, green when its work is finished. A
+    mission is not finished while one of its agents works: it has the sign of work then, never a
+    green frame, and says what is to read with its count (`1 finished`, `to read · 1 at work`),
+    since a mission once said `finished`, in green, while an agent of it still worked. Red
     stays for who waits and for what failed: a colour that a theme draws too close to its red is
     not used on a card, name included. One that a theme draws close to its green or its yellow
     is not used on the frame, which is grey then; the name and the link keep it. The full tones
