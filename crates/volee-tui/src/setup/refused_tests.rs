@@ -85,15 +85,16 @@ fn once_the_session_started_nothing_says_that_it_is_starting() {
     })));
     let shown = words(&mut app, 100, 30);
     assert!(!shown.contains("Starting the session again"), "{shown}");
-    assert!(!shown.contains("did not start"), "{shown}");
+    assert!(!shown.contains("Not started yet"), "{shown}");
 }
 
 #[test]
 fn m_after_a_refusal_leaves_none_of_its_words_on_the_projects() {
     let mut app = refused();
+    assert!(words(&mut app, 100, 30).contains("Not started yet. Claude Code says:"));
     press(&mut app, &[KeyCode::Char('m')]);
     assert_eq!(step(&app), Some(Step::Projects));
     let shown = words(&mut app, 100, 30);
-    assert!(!shown.contains("did not start"), "{shown}");
+    assert!(!shown.contains("Not started yet"), "{shown}");
     assert!(!shown.contains("Starting the session"), "{shown}");
 }
