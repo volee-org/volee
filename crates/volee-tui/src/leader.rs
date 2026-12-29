@@ -24,6 +24,7 @@ pub(crate) enum Act {
     Link,
     Unlink,
     TellRole,
+    SendReports,
     Write,
     Again,
     Prepare,
@@ -66,6 +67,7 @@ impl Act {
             Self::Link => Do::Link,
             Self::Unlink => Do::Unlink,
             Self::TellRole => Do::TellRole,
+            Self::SendReports => Do::SendReports,
             Self::Write => Do::Write,
             Self::Again => Do::Again,
             Self::Prepare => Do::Prepare,
@@ -195,6 +197,12 @@ const AGENTS: &[Entry] = &[
         "tell its role",
         "now, on its socket (your turn)",
         Act::TellRole,
+    ),
+    go(
+        'h',
+        "send held reports",
+        "those volee holds for it, now (wakes it)",
+        Act::SendReports,
     ),
     go(
         'p',

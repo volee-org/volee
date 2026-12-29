@@ -69,6 +69,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         RecordsPut::NAME | RecordsClose::NAME | LaunchStarts::NAME => ToItsEnd("a launch"),
         RecordsCloseMission::NAME => ToItsEnd("closing a mission"),
         RecordsEnding::NAME => ToItsEnd("ending an agent"),
+        volee_proto::report::ReportsSendNow::NAME => ToItsEnd("sending held reports now"),
         AgainDone::NAME => ToItsEnd("an agent started again"),
         tune::TuneAsk::NAME => ToItsEnd("a change of the settings of an agent"),
         tune::TuneCancel::NAME => ToItsEnd("letting a change of settings go"),

@@ -622,6 +622,7 @@ fn spawn_reports(
             database: database.to_path_buf(),
             live: Arc::clone(&shared.live),
             delegation: Arc::clone(&shared.delegation),
+            practices: Arc::clone(&shared.practice),
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),
             snapshots: ui.snapshots(),

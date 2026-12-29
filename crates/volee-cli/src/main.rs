@@ -290,6 +290,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// The reports volee makes for the agent above a worker or a coordinator.
+    Report {
+        #[command(subcommand)]
+        action: ReportAction,
+    },
     /// List the Claude Code sessions the daemon sees: state, repository,
     /// branch, how far the branch is from its base, and finished work with
     /// its diff summary. `agents setup|status|remove` wires the agents' hooks.
@@ -401,6 +406,17 @@ struct HooksArgs {
     /// Write nothing: say what would be done.
     #[arg(long)]
     dry_run: bool,
+}
+
+#[derive(Debug, Subcommand)]
+enum ReportAction {
+    /// Send now the reports volee holds for an agent because they ask it
+    /// nothing: it is woken to read them, once.
+    Now {
+        /// The agent the reports are for: its name, or the start of its
+        /// session id.
+        agent: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1155,6 +1171,9 @@ fn async_main(command: Command) -> ExitCode {
             } => cmd::resume::run(agent, all, yes, json).await,
             Command::Tune(args) => tune(args).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
+            Command::Report {
+                action: ReportAction::Now { agent },
+            } => cmd::tell::reports_now(agent).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,

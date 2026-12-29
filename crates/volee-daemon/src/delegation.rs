@@ -1473,6 +1473,7 @@ mod tests {
             via: None,
             why: None,
             waiting: 0,
+            held: None,
         };
         unreached.agents[0].report = Some(failed(1));
         assert!(calls(&unreached, 2));

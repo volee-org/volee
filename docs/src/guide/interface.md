@@ -403,6 +403,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
+| `space a h` | Send now the [reports volee holds](#reports-that-ask-nothing) for the selected agent |
 | `space a t` | Tell it the role that waits, now |
 | `space a n` | [Give the mission another name](#another-name-for-a-mission) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
@@ -497,6 +498,37 @@ line (*report waits*, *report delivered (socket)*, *report NOT delivered
 delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
+
+An agent a usage limit stopped makes one report that says so and wakes nobody: no
+agent has more quota than it, and a parent woken to hear it would spend what is left.
+
+#### Reports that ask nothing
+
+Waking an agent at rest sends its whole conversation again, and when its prompt cache
+is cold that conversation is written again at full price. So volee tells apart the
+reports that need the agent above (the end of a turn, a failure, a message, a question
+it may answer) from those that ask it nothing: a question only you answer, a turn that
+ended on a wait for you. When volee looks after good practice:
+
+- a report that needs the agent wakes it as before, and takes along what waits;
+- a report that asks nothing never wakes an agent whose cache is cold, nor one whose
+  cache could not be read under a conversation of 120k tokens or more: it goes with its
+  next turn. It is never given up while that agent exists;
+- to an agent whose cache is warm, the reports that ask nothing wait five minutes and
+  go together, and leave before the cache ends (after 55 minutes of rest for a cache
+  that lives one hour, 4 for one that lives five minutes: the lifetime is read in the
+  transcript, see [how full a conversation is](#how-full-a-conversation-is)).
+
+A held report is shown as held: the `report` line of the agent it is for says *report
+held*, and the Journal says each hold, why, and how to send it. `space a h` on that
+agent, or `volee report now <agent>`, sends now what volee holds for it. The rule is
+fixed: no model decides what waits.
+
+Under *volee proposes* nothing is held: the report leaves as before, and the Journal
+line of that wake says, once a day for one agent at most, what holding it would have
+spared and where to turn the practice on (`quiet_reports`, in the settings). Under
+*never*, reports leave as before and nothing is said. The setting is read where the
+agent that gets the report works: for all, for its project, for its mission.
 
 ## Writing to an agent
 

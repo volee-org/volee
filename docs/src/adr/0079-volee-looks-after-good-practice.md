@@ -223,6 +223,26 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   report that needs the parent wakes it. A held report is shown as held, with one key to
   send it now, and none is held longer than `report_hold_max`. Which size and which cache
   state make a wake dear is `wake_worth`. All three from study c.
+- Which reports ask nothing, a fixed list and no model: a question only the person
+  answers (held, or asked in the agent's terminal), a turn that ended on a wait for the
+  person with no action done and nothing asked above, and the report of a stop by the
+  quota (5.9). The end of a turn, a failure, a message to a stopped parent, a
+  coordinator that rests, a question the lead may answer and a report nobody could hear
+  need the parent. A permission and a question the lead answers already woke nobody.
+- A report that needs the parent is never delayed: it leaves as in 0.31 and takes along
+  what waits. Only the reports that ask nothing are grouped or held.
+- A held report is never given up while its parent exists, and is not passed to the lead
+  above after a day: that would wake a second session for news that asks nothing. The
+  Journal says once, after 24 hours, that it still waits. With its parent gone, it
+  follows the rule of any report (ADR 0030).
+- Nothing is lost: the hold is written in the file of the reports, so a held report
+  survives the daemon, and it leaves once, with the proof ADR 0030 asks. The key that
+  sends it now only frees it: the same wake carries it.
+- Under `propose` nothing is held. The wake leaves as in 0.31, and its line in the
+  Journal carries the advice: what the wake asked (nothing), the state of the cache, and
+  where to turn the practice on. Once a day per parent at most, and not at all once the
+  advice was refused twice for that agent. It is a line of the Journal, not a card with
+  three answers yet: that comes with the advice of section 4.
 - Class: **on by default**. Off, reports leave as they do in 0.31.
 
 **5.4 A check that passes or fails, in each brief (`check_in_brief`).**
@@ -443,6 +463,10 @@ wake cost 28 times that of a warm one (234 cold wakes against 5,018 warm ones; 4
 by the price list). How solid: firm for cold against warm. When the cache is warm the
 figures give no threshold of size: the price of a wake rises in a straight line with the
 context. So a warm parent is not spared for its size; its reports are only grouped.
+
+A cache that could not be read is taken as cold only under a conversation of 120k
+tokens or more; under a lighter one, or when the size is unknown too, there is no fact
+and the report leaves as in 0.31.
 
 **`report_group_window`: 5 minutes.** Replayed on 5,252 wakes, a hold of 5 minutes merges
 52 % of them, 10 minutes adds 10 %, and 2 minutes merges 36 % for somebody who wants less

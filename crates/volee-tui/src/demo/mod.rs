@@ -431,6 +431,10 @@ impl App {
                 let done = self.done("link", format!("Linked: {said}."));
                 done.or(moved)
             }
+            Call::SendReports(_) => self.done(
+                "send held reports",
+                "Sent (demo: nothing is sent).".to_owned(),
+            ),
             Call::TellRole(_) => self.done(
                 "tell its role",
                 "Told on its socket (demo: nothing is sent).".to_owned(),

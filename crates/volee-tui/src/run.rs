@@ -1379,6 +1379,18 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     ),
                 },
             }),
+            Call::SendReports(session) => blocking::call::<volee_proto::report::ReportsSendNow>(
+                &socket,
+                volee_proto::report::SendNowParams { agent: session },
+                Duration::from_secs(10),
+            )
+            .map(|done| Reply::Acted {
+                title: "send held reports",
+                acted: Acted {
+                    ok: done.reports > 0,
+                    message: done.message,
+                },
+            }),
             Call::TellRole(session) => blocking::call::<volee_proto::notice::RolesTell>(
                 &socket,
                 volee_proto::notice::TellParams {

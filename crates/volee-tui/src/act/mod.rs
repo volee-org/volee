@@ -114,6 +114,8 @@ pub enum Call {
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
+    /// Send now the reports volee holds for a session.
+    SendReports(String),
     /// The session does not wait for the person: the wait that began then.
     NotWaiting(String, i64),
     /// Write to a session: the words, and the key of this message.
