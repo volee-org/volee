@@ -258,28 +258,40 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
 | Level | What it shows |
 | --- | --- |
 | Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
-| Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
+| Cards | The lead on top, a trunk in the middle, and each mission on one side of it, with its agents further out. A card says what the agent is for, what it does and what it runs. Where volee opens |
 | Zoom | A lead with all its missions, or the selected mission with its workers under it, on larger cards that say [in sentences](#what-a-zoom-says) where each one is, then **all** that still runs. On a worker, its card larger still, under its mission. A mission that has actions shows [them](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
-- `-` goes back out. `esc` leaves a zoom too.
-- When the cards do not fit in the width, or the list in the height, volee shows the
-  overview by itself, and its first line says why, with the key that shows them all the
-  same: `21 agents, too wide as cards here: + shows the cards` (`+` and `-` wait half a
-  second after that). The line goes once you choose. Once you press `+`
-  or `-` between the two, your choice holds, from one start to the next. `0` lets
-  volee choose again.
-- In the overview and in a zoom, the arrows follow the drawing: `←` and `→` to the mission or the card beside, `↑` and
-  `↓` along a column, then through what does not fit. Agents that are out of sight,
-  or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below, `◂` and `▸`
-  beside. It turns red when some of them wait for you: `▾ 31 more · 1 waits`.
+- `-` goes back out. `esc` leaves a zoom too. The overview stays until `+`, from one start
+  to the next.
+- The arrows follow the drawing: `←` and `→` to the card beside, `↑` and `↓` along a column.
+
+**An agent keeps its place.** The place depends on who is there and on the size of the
+screen, never on what an agent does. A mission keeps its side from one start to the next, and
+has the same one on the [great oak](birds.md). A new mission goes under the others of its side. The sides are
+shared out again only once, at the first start after a volee older than 0.31.0, when it had left
+all the missions on one side.
+
+**When room is short**, the cards get shorter together, and the least useful line goes first:
+the curve, then the model. Then missions that rest become one card, those that rest for the
+longest first; select an agent of such a mission, in the rail for example, and it opens
+again. Only then does the tree scroll, up and down, with the wheel or the arrows. The frame counts
+the agents out of sight, `▴ 2 more` above and `▾ 5 more` below, and turns red when some of
+them wait for you: `▾ 31 more · 1 waits`.
+
+**What runs is under the card of whoever launched it**, three lines at most, with its name and since when.
+What has ended goes away. A failure stays, in red, until the agent launches something else or
+ends its turn.
+
+**With several leads**, the selection says whose mission is whose. Select a lead, and its missions
+and their agents light up. Select an agent, and its way up to its lead does.
 
 On a lead, the zoom shows all its missions, each on a card with what it is for, how far it
-is and who works there; `+` on one of them goes into it. The selected card says its own keys on
-its lower edge (`+ zoom · o detail · ↵ open`), and the frame says them where there is no card;
-one that would do nothing is not there. For a list with every detail on one
-line per agent, see [the list](#all-as-a-list).
+is and who works there, those that wait for you first; `+` on one of them goes into it. The
+selected card says its own keys on its lower edge (`+ zoom · o detail · ↵ open`), and the frame
+says them where there is no card; one that would do nothing is not there. For every agent on
+one line, see [the list](#all-as-a-list).
 
 ### What a zoom says
 

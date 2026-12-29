@@ -11,13 +11,16 @@ agent: Claude Code does not list it.
 
 A **subagent** is what an agent starts inside its own session, to do part of
 its work. It is shown under its agent, with everything else it launched that
-runs or has just ended: a command run in the background, a monitor, a program
-it started and left running (a script detached from it too, when volee
-launched the agent). These are the agent's **drones**: each says what it is
-(`◇` subagent, `▷` command, `◎` monitor, `▫` program), how long it has run, how
-it ended (`✓` or `✗`) and, for a monitor, its last line. The last few that
-ended stay listed for five minutes, then fold into `N finished`. Drones are
-listed in the tree and in the agent's sheet (`o`).
+runs: a command run in the background, a monitor, a program it started and left
+running (a script detached from it too, when volee launched the agent). These
+are the agent's **drones**. Each has its name (the description the agent gave,
+else the program) and says how long it has run.
+
+In the tree, one that ended goes away, but a failure stays for a while, in red
+([the tree](interface.md#closer-or-the-whole-tree)). The agent's sheet (`o`)
+also says what each one is (`◇` subagent, `▷` command, `◎` monitor, `▫` program),
+how it ended (`✓` or `✗`) and the last line of a monitor. There the last few that
+ended stay for five minutes, then fold into `N finished`.
 
 ## Who works for whom
 
