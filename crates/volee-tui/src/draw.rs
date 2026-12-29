@@ -354,6 +354,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::Question
         | Status::Waiting
         | Status::InWords { .. }
+        | Status::Interrupted
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
         Status::AsksAbove | Status::Quota => theme::YELLOW.into(),

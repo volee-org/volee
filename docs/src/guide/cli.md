@@ -99,7 +99,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 `volee ls` and `volee agents` say `waits for you` for an agent that rests and says that it does, and
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
 `waits_for_person` is there beside it, with `declared: false` for a guess, or `asks_above` while
-the agent above it has its question first. `delivered` is
+the agent above it has its question first. `interrupted` is the time an agent was cut after you
+told it something, when it did not go on. `delivered` is
 how many commits an agent handed over to the branch of its mission, when it works on one of
 its own. An agent that `would like your opinion` says so beside its state; with `--json`,
 `opinions_asked` gives the subject and the time of each. No word of a message is printed.

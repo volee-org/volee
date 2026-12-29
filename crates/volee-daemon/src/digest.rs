@@ -602,6 +602,11 @@ impl Digest {
         }
     }
 
+    /// Whether the person spoke in a turn that did not end.
+    pub(crate) fn owes_the_person(&self) -> bool {
+        self.spoke.is_some()
+    }
+
     fn note_prompt(&mut self, prompt: &str, at: i64) {
         let by = Opener::of(prompt, self.prompts <= 1);
         if by.is_the_person() {

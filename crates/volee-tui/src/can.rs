@@ -725,6 +725,7 @@ mod tests {
                 "y allow",
                 "M opens the requests of its agents.",
             ),
+            ("web-checkout", "R", "R risk", "set on the open work"),
         ] {
             let mut app = app(who);
             app.now += crate::act::GUARD_MS;
@@ -956,11 +957,8 @@ mod tests {
                 }
                 // `p` looks for the pane before it says that there is none.
                 let looks = *key == 'p' && !matches!(app.connection, Connection::Offline(_));
-                // Out of the work screen `R` is what the agent launched (ADR 0074).
-                let launched = *key == 'R' && !app.reading_work();
                 if let Err(why) = can
                     && !looks
-                    && !launched
                 {
                     refused += 1;
                     assert_eq!(press(&mut app, &key.to_string()), None, "{place}: {key}");

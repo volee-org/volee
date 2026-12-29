@@ -447,6 +447,7 @@ mod tests {
             hooks: HookFacts::default(),
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
             finished_work: true,
         }
     }

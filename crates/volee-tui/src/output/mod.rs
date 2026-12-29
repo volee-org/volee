@@ -246,7 +246,7 @@ impl App {
         agent.drones.iter().find(|d| d.id == self.output.id)
     }
 
-    /// `R`: opens the window of what the agent here launched, on `id` or on what
+    /// `O`: opens the window of what the agent here launched, on `id` or on what
     /// most needs to be seen. An agent that launched nothing: says so.
     pub(crate) fn open_output(&mut self, id: Option<&str>) -> Option<Effect> {
         let agent = match self.agent_here() {

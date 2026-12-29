@@ -134,9 +134,11 @@ impl App {
 
     pub(crate) fn bird_state(&self, agent: &UiAgent) -> State {
         match self.own_status(agent) {
-            Status::Permission | Status::Question | Status::Waiting | Status::InWords { .. } => {
-                State::Waiting
-            }
+            Status::Permission
+            | Status::Question
+            | Status::Waiting
+            | Status::InWords { .. }
+            | Status::Interrupted => State::Waiting,
             Status::Failed => State::Blocked,
             // The Tree says "to read" of both: a result needs no commit.
             Status::Finished | Status::Result => State::Finished,
@@ -156,7 +158,8 @@ impl App {
 
     fn perched(&self, agent: &UiAgent) -> Perched {
         let status = self.own_status(agent);
-        let asked = || (status == Status::AsksAbove).then(|| self.words(agent, status));
+        let told = matches!(status, Status::AsksAbove | Status::Interrupted);
+        let asked = || told.then(|| self.words(agent, status));
         // What did not start says what it needs, as in the other views.
         let start = || {
             let words = self.preparing_short(agent);

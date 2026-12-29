@@ -258,6 +258,18 @@ minutes, or when the one above has stopped. What an agent offers once its action
 stays in the list, and `x` takes it away. It is yours from the start when it names you, when
 it asks for your approval, or when you spoke to that agent last and cut its answer with `esc`.
 
+When you press `esc` while an agent does what you just told it, and it does not go on within a
+minute, its card and Messages say `interrupted`, without a sound: you may be writing what comes
+next. In Messages, `1` tells it to go on with what you last told it, and `2` or `x` sets the
+line aside. It goes by itself as soon as the agent works again.
+
+`NOBODY DOES IT`, in For you, holds the actions of your missions that a new agent was asked for,
+and that nobody has: that agent never came, or it is gone. The top line counts them. Each says
+what was asked and why, and offers to launch a new agent, to drop the action, or to give it to an
+agent that is free, when there is one. The release of a version opens its own window. volee gives
+none of them to an agent by itself, and they make no sound. Whoever is above the mission was just
+told: you see the action five minutes later, or at once when nobody is above.
+
 Until you answer, or set it aside, the next action it would get stays in the list, and the
 agent is neither reminded nor released. Another agent of the mission that is free goes on with
 its own.
@@ -321,7 +333,7 @@ ends its turn.
 
 ### What a command writes
 
-`R` opens what the selected agent launched, from the tree, the list and a
+`O` opens what the selected agent launched, from the tree, the list and a
 conversation: what failed and it has not taken up, what runs, then what has
 ended. For the one chosen the window gives the whole command, how it stands in
 plain words (« runs, for 3 min », « failed, exit 2, 20 s ago », « ended, volee
@@ -342,15 +354,14 @@ start was left out. When there is nothing to read the window says which case it
 is: thrown away, written to another program, a file that was removed, a monitor
 (which writes to its agent only), a subagent (which has a task, not an output),
 or a command the agent waited for and that has ended, whose output Claude Code
-removes. Nothing in this window stops a command or writes to it. In the work
-screen `R` stays the risk. With a daemon older than this volee the window says
+removes. Nothing in this window stops a command or writes to it. With a daemon older than this volee the window says
 to restart it. The output is read on your machine when you look at it and kept
 nowhere ([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)).
 
 Zoomed on an agent (`+`), its card says the last lines of each command and program that
 runs, at most three each, and when it last wrote, under `LAST LINES`: read once a second,
 only while the zoom is in sight, and the first thing a card leaves out when the room is
-short. `R` shows the rest.
+short. `O` shows the rest.
 
 **A mission is said finished, in green, only once nobody works in it.** Until then it has the
 sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is

@@ -1180,8 +1180,10 @@ class Journey:
     def config(self, extra=""):
         """Writes the journey's config.lua: its own hook port, no notification, no
         sound, no review on its own, and a clipboard and a browser of its own: files of the
-        run (`copied`, `opened`), never the person's. `extra` is more Lua table entries, each ending in a
-        comma: a key it repeats wins."""
+        run (`copied`, `opened`), never the person's. The question of good practice, asked once
+        at the first start, is answered here for every journey: volee proposes. `extra` is more
+        Lua table entries, each ending in a comma: a key it repeats wins, so a journey that
+        plays that question itself writes `practice = nil,`."""
         opener = os.path.join(self.workdir, "open-address")
         write_text(opener, '#!/bin/sh\nprintf "%s\\n" "$@" >> {}\n'.format(shlex.quote(self.opened)))
         os.chmod(opener, 0o700)
@@ -1190,6 +1192,7 @@ class Journey:
                    "  notifications = {{ enabled = false }},\n"
                    "  sound = {{ enabled = false }},\n"
                    "  review = {{ auto = false }},\n"
+                   "  practice = \"propose\",\n"
                    "  mouse = {{ copy = {}, open = {} }},\n{}}}\n".format(
                        self.port, json.dumps(shlex.join(["tee", self.copied])),
                        json.dumps(shlex.join([opener])), extra))
