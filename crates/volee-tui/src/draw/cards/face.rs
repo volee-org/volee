@@ -482,7 +482,13 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
     if let Some(words) = app.at_work(agent) {
         let sign = glyph(app, Status::Working);
         let long = format!("{sign} {words}");
-        return [long.clone(), long.clone(), long, sign.to_owned()];
+        // What its coordinator left to read is not hidden by who works.
+        let both = if status.is_to_read() {
+            format!("{sign} {} · {words}", Status::Result.words())
+        } else {
+            long.clone()
+        };
+        return [both, long.clone(), long, sign.to_owned()];
     }
     let sign = glyph(app, status);
     let words = app.words(agent, status);
@@ -535,7 +541,13 @@ fn edge(app: &App, agent: &UiAgent, status: Status, lit: bool) -> Color {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),
         Some(call) => call,
-        None if status.is_to_read() && !app.was_opened(&agent.session_id) => theme::GREEN.into(),
+        // Green says that a work is finished: not while somebody works in the mission.
+        None if status.is_to_read()
+            && app.at_work(agent).is_none()
+            && !app.was_opened(&agent.session_id) =>
+        {
+            theme::GREEN.into()
+        }
         None if Some(&agent.session_id) == app.selected.as_ref() => theme::LAVENDER.into(),
         None if lit => bright(agent),
         None => pale(agent),

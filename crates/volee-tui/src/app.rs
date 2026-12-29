@@ -803,6 +803,7 @@ impl App {
             return format!("asked {}", self.above_it(agent));
         }
         self.preparing_short(agent)
+            .or_else(|| self.first_of_all(agent))
             .unwrap_or_else(|| status.words())
     }
 
