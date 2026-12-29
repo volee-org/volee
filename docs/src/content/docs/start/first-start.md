@@ -56,8 +56,21 @@ also names Codex, Gemini CLI, Cursor, OpenCode and Aider when it sees them, but 
 
 `↵` opens a Claude Code session, on the Sonnet model, and shows it to you. It gets what volee found,
 looks for the projects volee missed, and sets apart what looks like a test or a copy. When it is not sure,
-it asks you, three questions at most. At the end, it hands over one list: `ctrl+q` twice brings you back to volee, where
-you read it.
+it asks you, three questions at most. Or it decides alone, and gives its reason. At the end, it hands over one list, and
+`ctrl+q` brings you back to volee, where you read it: once if you wrote nothing, twice if you wrote. Either way, nothing
+is written before your `↵` on that list.
+
+![On the screen choose your AI, Claude Code is selected, and Enter opens its session. The session has finished: it proposes shop-api, shop-web and shop-docs, and sets old-test aside, because its README says it is an unused copy. Ctrl+q twice brings back volee, on the screen your projects: three are ticked, old-test has a cross. Enter validates, and the screen your sessions follows.](../../../../public/films/first-start.webp)
+*The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders.*
+
+**The session opens for reading**: the bottom line says *NORMAL*, and your keys stay with volee. To answer one of its
+questions, press `i` first, then answer. `↵` alone does nothing there.
+
+**It may ask to run a command**, for example `ps`, which lists the programs that run, to find your other sessions. It is
+a question of Claude Code, and yours to answer: *Yes* allows this command once, *No* refuses it. **Do not choose *Yes, and
+switch to auto mode*:** Claude Code would then stop asking.
+
+<!-- to try: what the session does after a no to that command. -->
 
 **You would rather not?** `m` does this step by hand, without an AI: you tick the projects yourself.
 
@@ -120,12 +133,13 @@ press `space`, `a`, `k`, and `y`.
 
 ## 4. You validate each project
 
-The screen *your projects* has one line per project, with the reason it is there. What the AI proposes is
-ticked already: **read the list before you press `↵`**.
+The screen *your projects* has one line per project, with the reason it is there. In a narrow window that reason is cut:
+read it in the session, before you leave it. What the AI proposes is ticked already: **read the list before you press
+`↵`**.
 
 | Key | What it does |
 | --- | --- |
-| `space` | Takes the project, or leaves it |
+| `space` | Takes the project, or leaves it. It takes back one marked `✗` too |
 | `Z` (`shift` and `z`) | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and their requests stay in their own terminals |
 | `↵` | Validates the whole list |
 | `esc` | Leaves without adding a project |
@@ -136,10 +150,10 @@ An AI may propose to ignore a project: look at the `✗` too.
 
 If sessions are open, or if you have no lead, the screen *your sessions* follows.
 
-- **For each open session**, the AI proposes a [role](../guides/roles.md), with the reason: lead, coordinator,
+- **For each open session**, under *PROPOSED BY THE AI*, the AI proposes a [role](../guides/roles.md), with the reason: lead, coordinator,
   worker, or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
   its place in volee changes.
-- ***Create your lead*** is ticked, but **a lead is optional**: `space` unticks it, volee works as well without one,
+- ***Create your lead***, under *YOU HAVE NO LEAD YET*, is ticked, but **a lead is optional**: `space` unticks it, volee works as well without one,
   and you can start one any day. A
   [lead](../guides/work-with-a-lead.md) is an agent you talk to, and that hands out work to others. It starts at once and
   uses your quota. It looks for what is left lying around: sessions with no role or that are over, copies and

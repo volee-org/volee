@@ -59,8 +59,22 @@ leur demander ce travail.
 
 `↵` ouvre une session de Claude Code, avec le modèle Sonnet, et vous la montre. Elle reçoit ce que volee a trouvé,
 cherche les projets qu'il a manqués et met à part ce qui ressemble à un essai ou à une copie. Quand elle hésite, elle
-vous pose une question, trois au plus. À la fin, elle remet une seule liste : `ctrl+q` deux fois vous ramène dans
-volee, où vous la lisez.
+vous pose une question, trois au plus. Ou bien elle décide seule, et donne sa raison. À la fin, elle remet une seule
+liste, et `ctrl+q` vous ramène dans volee, où vous la lisez : une fois si vous n'avez rien écrit, deux fois si vous avez
+écrit. Dans les deux cas, rien n'est écrit avant votre `↵` sur cette liste.
+
+![Sur l'écran choose your AI, Claude Code est sélectionné, et Entrée ouvre sa session. La session a fini : elle propose shop-api, shop-web et shop-docs, et met old-test à part, parce que son README dit que c'est une copie qui ne sert plus. Ctrl+q deux fois ramène dans volee, sur l'écran your projects : trois projets sont cochés, old-test porte une croix. Entrée valide, et l'écran your sessions suit.](../../../../../public/films/first-start.webp)
+*L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers.*
+
+**La session s'ouvre en lecture** : la ligne du bas dit *NORMAL*, et vos touches restent à volee. Pour répondre à l'une de
+ses questions, tapez d'abord `i`, puis répondez. `↵` seul n'y fait rien.
+
+**Elle peut demander à lancer une commande**, par exemple `ps`, qui liste les programmes en cours, pour trouver vos autres
+sessions. C'est une question de Claude Code, et c'est à vous d'y répondre : *Yes* autorise cette commande une fois, *No* la
+refuse. **Ne choisissez pas *Yes, and switch to auto mode* (oui, et passer en mode auto) :** Claude Code ne demanderait
+plus.
+
+<!-- to try: what the session does after a no to that command. -->
 
 **Vous préférez vous en passer ?** `m` fait cette étape à la main, sans IA : vous cochez les projets vous-même.
 
@@ -127,12 +141,13 @@ principal, puis tapez `espace`, `a`, `k`, et `y`.
 
 ## 4. Vous validez chaque projet
 
-L'écran *your projects* (vos projets) a une ligne par projet, avec la raison de sa présence. Ce que l'IA propose est
-déjà coché : **lisez la liste avant de taper `↵`**.
+L'écran *your projects* (vos projets) a une ligne par projet, avec la raison de sa présence. Dans une fenêtre étroite,
+cette raison est coupée : lisez-la dans la session, avant de la quitter. Ce que l'IA propose est déjà coché : **lisez la
+liste avant de taper `↵`**.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
-| `espace` | Prend le projet, ou le laisse |
+| `espace` | Prend le projet, ou le laisse. Reprend aussi un projet marqué d'un `✗` |
 | `Z` (`maj` et `z`) | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions, et leurs demandes resteront dans leurs propres terminaux |
 | `↵` | Valide toute la liste |
 | `esc` | Quitte sans ajouter de projet |
@@ -143,10 +158,10 @@ Une IA peut proposer d'ignorer un projet : regardez aussi les `✗`.
 
 Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your sessions* (vos sessions) suit.
 
-- **Pour chaque session ouverte**, l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
+- **Pour chaque session ouverte**, sous *PROPOSED BY THE AI* (proposé par l'IA), l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
   worker, ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
   seule sa place dans volee change.
-- ***Create your lead*** (créer votre lead) est coché, mais **un lead est facultatif** : `espace` décoche la ligne,
+- ***Create your lead*** (créer votre lead), sous *YOU HAVE NO LEAD YET* (vous n'avez pas encore de lead), est coché, mais **un lead est facultatif** : `espace` décoche la ligne,
   volee marche aussi bien sans, et vous pourrez en lancer un n'importe quel jour. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à
   d'autres. Il démarre aussitôt et utilise votre quota. Il cherche ce qui traîne : les sessions sans rôle ou terminées, les
   copies et les branches dont le travail est déjà fusionné. Puis il vous demande quoi en faire. Il a pour consigne de ne
