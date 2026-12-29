@@ -803,27 +803,31 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
     blank(&mut lines);
     text(
         &mut lines,
-        "↵ opens a session here, in volee, and volee follows it here.",
+        "↵ opens a session here, in volee. volee asks it to read only the marks",
     );
     text(
         &mut lines,
-        "volee asks it to read only the marks of projects (README, CLAUDE.md…)",
+        "of projects. Nothing prevents it from reading more, with your rights",
     );
     text(
         &mut lines,
-        "and to stay out of keys, credentials, .env files and ~/.config.",
+        "and settings. m does this step by hand, with no AI.",
     );
     text(
         &mut lines,
-        "Nothing prevents it from reading more, with your rights and settings.",
+        "The marks are README, CLAUDE.md and the like; it is asked to stay out",
     );
     text(
         &mut lines,
-        "It has no tool to edit files; Claude Code asks before a command,",
+        "of keys, credentials, .env files and ~/.config. It has no tool to edit",
     );
     text(
         &mut lines,
-        "unless your settings allow it. It uses your account's quota.",
+        "files; Claude Code asks before a command, unless your settings allow",
+    );
+    text(
+        &mut lines,
+        "it. volee follows the session here. It uses your account's quota.",
     );
     dim(&mut lines, "m  no AI: tick the projects yourself");
     (lines, cursor)
