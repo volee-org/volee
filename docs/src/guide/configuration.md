@@ -35,7 +35,7 @@ written in `config.lua`, under the same names:
 | Name | In the window | Default |
 | --- | --- | --- |
 | `lead.answers` | the lead answers for me | off |
-| `review.auto` | automatic review | on |
+| `review.auto` | automatic review | off. An install from before volee 0.31.0 keeps it on |
 | `reports.enabled`, `reports.wake` | reports: `wake`, `wait` or `none` | `wake` |
 | `sound.enabled` | sounds | on |
 | `sound.volume` | volume | 70 |
@@ -168,7 +168,7 @@ after that hour ([what happens then](interface.md#a-question-volee-no-longer-hol
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Whether finished work is reviewed at all. |
-| `auto` | `true` | Review as soon as an agent has finished work; `false`: only when you ask (`r`). |
+| `auto` | `false` | `true`: review as soon as an agent has finished work, on your quota; `false`: only when you ask (`r`). |
 | `timeout` | `300` | Seconds one reviewer may run. |
 | `concurrency` | `1` | Reviews running at once. |
 

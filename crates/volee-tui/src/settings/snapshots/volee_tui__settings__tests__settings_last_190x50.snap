@@ -14,7 +14,7 @@ expression: "screen(app, width, height)"
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ plumage                                                        ║                           ┃
 │   ⠋ nightly-deps          ║    the lead answers for me      off                   chosen here │                                                                ║                           ┃
-│   ○ try-ratatui           ║    automatic review             on                        default │ How the birds are drawn, the same everywhere.                  ║                           ┃
+│   ○ try-ratatui           ║    automatic review             off                       default │ How the birds are drawn, the same everywhere.                  ║                           ┃
 │                           ║    reports                      wake                      default │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃

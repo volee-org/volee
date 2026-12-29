@@ -140,6 +140,9 @@ async fn start_with(
     }
     let database = paths.database();
     let store = Store::open(&database).unwrap();
+    // A volee of this version ran here: its automatic review is settled, and the
+    // events below are not those of an older install that keeps it on.
+    store.keep("settings", r#"{"review_off":true}"#).unwrap();
     for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
         store
             .append_hook_event(&NewHookEvent {

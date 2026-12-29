@@ -85,6 +85,24 @@ one, and write only what they changed.
 The guided start does the same for the review it asks about, and writes no line of it in
 `config.lua`. When a line is there already, it shows it and does not ask.
 
+**The automatic review is off until it is chosen.** It spends a quota, and someone who
+leaves the guided start before its end never said yes. So its default is off since volee
+0.31.0, on a new install. An install that already runs keeps what it has: the first daemon
+of this version writes `review.auto` on as chosen in `settings.json`, once, and says it
+once in the Journal. `r` then goes back to off.
+
+What proves an install that already runs is in the database, looked at before the daemon
+writes there: the settings a volee remembered, or an event of an agent. A file alone proves
+nothing: `volee` itself creates the database, and a person may bring a `config.lua` to a new
+machine. An install that shows neither never reviewed anything, and is a new one. The
+daemon then remembers that this was settled, so a choice taken away later is not written
+again.
+
+Nothing is written when the value is said already, in `config.lua` or in `settings.json`:
+it holds as before, and the default is off once it is taken away. When `config.lua`,
+`settings.json` or the database cannot be read, volee writes no guess. The reviews go by
+what is known, off when nothing is, and the daemon looks again when the files are corrected.
+
 **Who may change one.** The daemon looks at who calls, as in
 [0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says. "The
 person" is a program in a terminal with no agent above it, and "in the interface"

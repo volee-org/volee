@@ -110,6 +110,9 @@ What the daemon guarantees, and what only the brief says:
   detaches from its agent no longer has it as an ancestor.
 - Since [0066](0066-settings-volee-writes.md), the person also turns it on in the
   settings of the interface. No agent can, through volee.
+- Claude Code keeps its own permissions, and may ask the person before a merge the lead
+  said yes to. The settings and `volee doctor` say so while there is a lead and it may
+  answer. That gives no right and changes no permission.
 - A question of an agent with no lead above it waits for the person, on or off.
 
 ## Alternatives considered

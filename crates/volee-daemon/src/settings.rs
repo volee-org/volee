@@ -31,6 +31,8 @@ use crate::support::blocking;
 
 /// The right of the person's: whether a lead answers for them.
 pub(crate) const ANSWERS: &str = "lead.answers";
+/// Whether finished work is reviewed by itself.
+const REVIEW: &str = "review.auto";
 /// Whether the person is notified while an interface is open without the focus.
 pub(crate) const UNFOCUSED: &str = "sound.notify_unfocused";
 
@@ -67,6 +69,9 @@ struct Remembered {
     held: BTreeMap<String, Value>,
     /// What was already said to be wrong.
     told: BTreeSet<String>,
+    /// The automatic review is known to be off until it is chosen: a new install, or
+    /// one whose value was written once.
+    review_off: bool,
 }
 
 impl Remembered {
@@ -190,6 +195,8 @@ pub(crate) struct Live {
     /// What a configuration that came from no file says.
     given: Written,
     store: Mutex<Option<Store>>,
+    /// Whether a volee ran here before this daemon started; `None` when nobody can tell.
+    ran_before: Option<bool>,
     state: Mutex<Option<State>>,
 }
 
@@ -218,6 +225,13 @@ fn given(config: &volee_config::Config) -> Written {
     })
 }
 
+/// Whether a volee ran on this database: it remembers its settings, or an event of an
+/// agent. A daemon asks before it writes anything there. `None` when it cannot be read.
+fn ran_before(store: &Store) -> Option<bool> {
+    let settings = store.kept(MEMORY).ok()?.is_some();
+    Some(settings || store.hook_event_count().ok()? > 0)
+}
+
 fn now_ms() -> i64 {
     crate::acts::now_ms()
 }
@@ -230,8 +244,10 @@ impl Live {
         config: &volee_config::Config,
         store: Option<Store>,
     ) -> Self {
+        let ran_before = store.as_ref().map_or(Some(false), ran_before);
         Self {
             config_file,
+            ran_before,
             home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .unwrap_or_default(),
@@ -323,7 +339,10 @@ impl Live {
                 (kept.written(), true)
             }
         };
-        let chosen = Chosen::read(&self.config_file);
+        let mut chosen = Chosen::read(&self.config_file);
+        if self.keep_the_review(&mut kept, written.as_ref().filter(|_| !unread), &chosen) {
+            chosen = Chosen::read(&self.config_file);
+        }
         kept.read(&chosen);
         let mut values: BTreeMap<_, Settled> = rules::all()
             .map(|spec| {
@@ -386,6 +405,67 @@ impl Live {
             written: written.filter(|_| !unread),
             now: Arc::new(Now { values, rows, loud }),
         }
+    }
+
+    /// Writes the automatic review as chosen, once, where a volee ran before it was off
+    /// by default: nothing changes there. Returns whether it wrote. While a file cannot
+    /// be read it guesses nothing, and looks again when the files change.
+    fn keep_the_review(
+        &self,
+        kept: &mut Remembered,
+        written: Option<&Written>,
+        chosen: &Chosen,
+    ) -> bool {
+        if kept.review_off {
+            return false;
+        }
+        let Some(spec) = rules::find(REVIEW) else {
+            return false;
+        };
+        match self.ran_before {
+            Some(true) => {}
+            Some(false) => {
+                kept.review_off = true;
+                return false;
+            }
+            None => return false,
+        }
+        let Some(written) = written else { return false };
+        match chosen.said(spec) {
+            Said::Unreadable => return false,
+            Said::Nothing if !holds(Some(written), spec) && self.given.get(spec).is_none() => {}
+            _ => {
+                kept.review_off = true;
+                return false;
+            }
+        }
+        let on = Value::from(true);
+        let file = spec.kept.beside(&self.config_file);
+        if let Err(error) = choose(&file, &[(spec, Some(&on))], |_| false) {
+            tracing::warn!(%error, "the automatic review cannot be written as chosen");
+            return false;
+        }
+        kept.keep(spec, Some(&on), false);
+        kept.held.insert(REVIEW.to_owned(), on);
+        kept.review_off = true;
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let said = store.as_ref().map(|store| {
+            store.journal_add(&NewJournalEntry {
+                at: now_ms(),
+                repo: "",
+                branch: spec.kept.file(),
+                tip: "",
+                kind: "setting",
+                ok: true,
+                automatic: true,
+                message: "review.auto stays on, as it was here: it is off by default on a new \
+                          install now. The settings (,) turn it off",
+            })
+        });
+        if let Some(Err(error)) = said {
+            tracing::warn!(%error, "cannot write the journal");
+        }
+        true
     }
 
     fn remember(&self, kept: &Remembered) {
@@ -890,6 +970,8 @@ pub(crate) async fn set(
 
 #[cfg(test)]
 mod over_tests;
+#[cfg(test)]
+mod review_tests;
 
 #[cfg(test)]
 mod tests {
@@ -919,7 +1001,7 @@ mod tests {
             std::fs::read_to_string(self.dir.path().join(file)).unwrap()
         }
 
-        fn store(&self) -> Store {
+        pub(super) fn store(&self) -> Store {
             Store::open(&self.dir.path().join("volee.db")).unwrap()
         }
 
@@ -952,16 +1034,16 @@ mod tests {
     fn a_choice_holds_at_once_and_after_a_restart_and_is_in_the_journal() {
         let bench = Bench::new();
         let live = bench.live();
-        assert!(live.on("review.auto") && !live.on(ANSWERS));
+        assert!(!live.on("review.auto") && !live.on(ANSWERS));
         assert!(
-            live.set("review.auto", Some(&json!(false)), By::Interface)
+            live.set("review.auto", Some(&json!(true)), By::Interface)
                 .ok
         );
-        assert!(!live.on("review.auto"));
+        assert!(live.on("review.auto"));
         assert_eq!(row(&live, "review.auto").source, Source::Chosen);
         assert!(live.set(ANSWERS, Some(&json!(true)), By::Interface).ok);
         let again = bench.live();
-        assert!(again.on(ANSWERS) && !again.on("review.auto"));
+        assert!(again.on(ANSWERS) && again.on("review.auto"));
         assert!(again.set("review.auto", None, By::Interface).ok);
         assert_eq!(row(&again, "review.auto").source, Source::Default);
         assert_eq!(bench.text("settings.json").matches("review").count(), 0);
@@ -969,10 +1051,10 @@ mod tests {
         assert_eq!(
             bench.journal(),
             [
-                "review.auto: on → off, in volee, from a terminal, not proven to be you",
+                "review.auto: off → on, in volee, from a terminal, not proven to be you",
                 "lead.answers: off → on, in volee, from a terminal, not proven to be you. The lead may answer the questions of \
                  its agents for you",
-                "review.auto: off → on, in volee, from a terminal, not proven to be you",
+                "review.auto: on → off, in volee, from a terminal, not proven to be you",
                 "lead.answers: on → off, in volee, from a terminal, not proven to be you. Only you answer the questions of the \
                  agents",
             ]
@@ -1077,7 +1159,8 @@ mod tests {
         );
         // It loads again, without the line.
         bench.write("config.lua", "return {}");
-        assert!(live.on("review.auto"));
+        let review = row(&live, "review.auto");
+        assert_eq!((review.source, review.problem), (Source::Default, None));
         // A daemon that never read it spends nothing, and says why.
         let other = Bench::new();
         other.write("config.lua", "return {");
@@ -1206,7 +1289,7 @@ mod tests {
         let bench = Bench::new();
         bench.write(
             "config.lua",
-            "return { lead = { answers = true }, review = { auto = false } }",
+            "return { lead = { answers = true }, review = { auto = true } }",
         );
         let said = "lead.answers is on, in config.lua. The lead may answer the questions of \
                     its agents for you";
@@ -1223,7 +1306,7 @@ mod tests {
             journal[1..],
             [
                 "lead.answers: on → off, in config.lua. Only you answer the questions of the agents",
-                "review.auto: off → on, in config.lua",
+                "review.auto: on → off, in config.lua",
             ]
         );
     }
@@ -1456,7 +1539,7 @@ mod tests {
             () = tokio::time::sleep(Duration::from_millis(50)) => {}
         }
         end.send(()).unwrap();
-        assert!(now.await.unwrap().on("review.auto"));
+        assert!(now.await.unwrap().on("notifications.enabled"));
         thread.join().unwrap();
     }
 
@@ -1464,7 +1547,7 @@ mod tests {
     fn a_reading_that_was_cut_is_an_error_and_not_a_no() {
         let bench = Bench::new();
         let live = Arc::new(bench.live());
-        assert!(live.on("review.auto"));
+        assert!(live.on("notifications.enabled"));
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let handle = runtime.handle().clone();
         runtime.shutdown_background();

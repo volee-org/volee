@@ -14,7 +14,7 @@ expression: "screen(app, width, height)"
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ on ›                   config.lua │                                                                ║                           ┃
-│   ○ try-ratatui           ║    automatic review             on                        default │ When an agent asks you a question, the lead above it may       ║                           ┃
+│   ○ try-ratatui           ║    automatic review             off                       default │ When an agent asks you a question, the lead above it may       ║                           ┃
 │                           ║    reports                      wake                      default │ answer. Its yes counts as yours, even to publish or to         ║                           ┃
 │                           ║                                                                   │ install.                                                       ║                           ┃
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃

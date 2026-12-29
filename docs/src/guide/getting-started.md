@@ -39,10 +39,10 @@ where you are.
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
    to the AIs it works with (today Claude Code: volee's hooks go in its own
    settings, once, for every session of your account), and the automatic AI
-   review of finished work (off: it uses your Claude quota; kept in `settings.json`,
-   like in [the settings](interface.md#settings)). A `config.lua` for you to fill is
+   review of finished work (off until you tick it: it uses your Claude quota; kept in
+   `settings.json`, like in [the settings](interface.md#settings)). A `config.lua` for you to fill is
    written when there is none; one that is there is never touched, and what it says of
-   the review wins. `o` reads the
+   the review holds. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
    in this version. The session starts in an empty folder of volee's own

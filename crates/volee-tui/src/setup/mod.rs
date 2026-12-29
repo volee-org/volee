@@ -718,8 +718,8 @@ impl Wizard {
                     tasks.extend(self.chosen_theme().cloned().map(Task::Theme));
                 }
                 Item::Lazygit if *ticked => tasks.push(Task::Lazygit),
-                // Nobody said: it is on.
-                Item::Review if *ticked != self.review.as_ref().is_none_or(Setting::on) => {
+                // Nobody said: it is off.
+                Item::Review if *ticked != self.review.as_ref().is_some_and(Setting::on) => {
                     tasks.push(Task::Review(*ticked));
                 }
                 Item::Agents | Item::Review | Item::Lazygit | Item::Theme => {}

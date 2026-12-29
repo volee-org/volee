@@ -7,7 +7,7 @@ expression: "screen(app, width, height)"
 ┏║                                                                            ║┓
 ┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
 ┃║  ▸ the lead answers for me    ‹ on ›                           config.lua  ║┃
-┃║    automatic review             on                                default  ║┃
+┃║    automatic review             off                               default  ║┃
 ┃║    reports                      wake                              default  ║┃
 ┃║  TELLING YOU ────────────────────────────────────────────────────────────  ║┃
 ┃║    sounds                       on                                default  ║┃

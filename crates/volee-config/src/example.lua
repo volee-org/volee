@@ -27,7 +27,8 @@ return {
     -- The AI pre-review of finished work (Claude Code's /code-review).
     -- The model and the number of reviewers come from rules.lua.
     -- enabled = true,
-    -- auto = true,
+    -- As soon as an agent has finished: it uses your quota. The settings change it too.
+    -- auto = false,
     -- timeout = 300,
     -- concurrency = 1,
   },

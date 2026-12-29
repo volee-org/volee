@@ -86,12 +86,9 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
     let mut app = with(invented());
     on(&mut app, "review.auto");
     let effect = key(&mut app, KeyCode::Right);
-    assert_eq!(
-        asked(effect),
-        ("review.auto".to_owned(), Some(json!(false)))
-    );
-    assert_eq!(value(&app, "review.auto"), json!(false));
-    assert!(screen(&mut app, 120, 40).contains("✓ automatic review: off"));
+    assert_eq!(asked(effect), ("review.auto".to_owned(), Some(json!(true))));
+    assert_eq!(value(&app, "review.auto"), json!(true));
+    assert!(screen(&mut app, 120, 40).contains("✓ automatic review: on"));
     assert_eq!(said(&mut app, true, ""), None);
     // Back to its default.
     assert_eq!(
@@ -99,7 +96,7 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
         ("review.auto".to_owned(), None)
     );
     let row = find(&app.snapshot.settings, "review.auto").unwrap();
-    assert_eq!((&row.value, row.source), (&json!(true), Source::Default));
+    assert_eq!((&row.value, row.source), (&json!(false), Source::Default));
     // `r` on what nobody chose does nothing.
     said(&mut app, true, "");
     assert_eq!(key(&mut app, KeyCode::Char('r')), None);
@@ -387,5 +384,25 @@ fn the_window_at_three_sizes() {
         on(&mut app, "lead.answers");
         key(&mut app, KeyCode::Right);
         shot(&mut app, "asks");
+    }
+}
+
+/// Beside the limits of the lead, which all stay on a small screen.
+#[test]
+fn what_claude_code_still_asks_is_on_the_line_of_a_lead_that_answers() {
+    for (width, height) in [(190, 50), (120, 40), (80, 24)] {
+        let mut app = with(rows());
+        on(&mut app, "lead.answers");
+        let says = "your lead can answer, but Claude Code";
+        let shown = screen(&mut app, width, height);
+        assert!(!shown.contains(says), "it does not count: {shown}");
+        app.snapshot.lead_answers = true;
+        assert!(app.snapshot.still_asked().is_some(), "a lead is there");
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(says), "{shown}");
+        assert!(shown.contains("Journal says"), "{shown}");
+        insta::assert_snapshot!(format!("settings_still_asked_{width}x{height}"), shown);
+        key(&mut app, KeyCode::Down);
+        assert!(!screen(&mut app, width, height).contains(says));
     }
 }
