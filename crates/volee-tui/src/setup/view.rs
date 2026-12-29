@@ -819,7 +819,11 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
     );
     text(
         &mut lines,
-        "It has no tool to edit files. It uses your account's quota.",
+        "It has no tool to edit files; Claude Code asks before a command,",
+    );
+    text(
+        &mut lines,
+        "unless your settings allow it. It uses your account's quota.",
     );
     dim(&mut lines, "m  no AI: tick the projects yourself");
     (lines, cursor)
