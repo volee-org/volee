@@ -1,0 +1,628 @@
+//! The one setting `practice` (ADR 0079): its three positions, the practices
+//! it governs, the three scopes it is set for, and the pure function that says,
+//! for one practice in one place, whether volee does it, proposes it or does
+//! nothing, and why.
+//!
+//! **What is never automatic is not here.** Deleting work that is not proven to
+//! be elsewhere, merging while a check is red or unknown, publishing, stopping
+//! an agent that works, changing a permission mode, answering in the person's
+//! place, and anything that cannot be undone (ADR 0079, section 2) need the
+//! person's yes for that act, whatever this setting says. No answer of
+//! [`Said::stance`] is a yes for one of them: code that does such an act asks
+//! the person, and must not ask this module instead.
+
+use serde::{Deserialize, Serialize};
+
+/// What volee does with a practice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Position {
+    /// volee does it, and writes it in the Journal with how to undo it.
+    LookAfter,
+    /// volee does nothing by itself: the same act is an advice, done on one key.
+    Propose,
+    /// Nothing is done, nothing is said.
+    Never,
+}
+
+impl Position {
+    /// The three, in the order they are asked.
+    pub const ALL: [Self; 3] = [Self::LookAfter, Self::Propose, Self::Never];
+
+    /// As a file says it.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::LookAfter => "look_after",
+            Self::Propose => "propose",
+            Self::Never => "never",
+        }
+    }
+
+    /// As a person reads it.
+    pub const fn says(self) -> &'static str {
+        match self {
+            Self::LookAfter => "volee looks after it",
+            Self::Propose => "volee proposes",
+            Self::Never => "never",
+        }
+    }
+
+    /// The position a file names; `None` for any other word.
+    pub fn parse(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|one| one.word() == word)
+    }
+}
+
+/// How much of a practice the setting governs (ADR 0079, section 3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    /// It protects the work: no setting turns it off.
+    Forced,
+    /// It is done under `look_after`, proposed under `propose`, absent under `never`.
+    OnByDefault,
+    /// It changes how the person works: said at a calm moment, and done unasked
+    /// only where the person set this very practice to `look_after`.
+    Advised,
+    /// A measured fact that is shown to everybody: the setting says nothing of it.
+    Fact,
+}
+
+/// One practice the setting knows by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Practice {
+    /// Its name, in the files and in the window.
+    pub name: &'static str,
+    /// The class of what volee does of it by itself.
+    pub class: Class,
+    /// Whether it also has an advice beside what volee does by itself.
+    pub advises: bool,
+    /// The list it came with: one that a later volee adds is proposed to who
+    /// answered before it was there.
+    pub since: u16,
+}
+
+const fn practice(name: &'static str, class: Class, advises: bool) -> Practice {
+    Practice {
+        name,
+        class,
+        advises,
+        since: 1,
+    }
+}
+
+/// The list that this volee knows. It grows by one when a version adds a practice.
+pub const KNOWN: u16 = 1;
+
+/// A session grown heavy.
+pub const HEAVY_SESSION: &str = "heavy_session";
+/// Model and effort by kind of task, at launch.
+pub const MODEL_BY_TASK: &str = "model_by_task";
+/// Reports that wake for nothing, and grouped reports.
+pub const QUIET_REPORTS: &str = "quiet_reports";
+/// A check that passes or fails, in each brief.
+pub const CHECK_IN_BRIEF: &str = "check_in_brief";
+/// The number of agents at work at once.
+pub const AGENTS_AT_ONCE: &str = "agents_at_once";
+/// Two agents on the same file.
+pub const SAME_FILE: &str = "same_file";
+/// Instructions too long.
+pub const SHORT_INSTRUCTIONS: &str = "short_instructions";
+/// The right window for the percentage of a context.
+pub const RIGHT_WINDOW: &str = "right_window";
+/// A stop by the quota.
+pub const QUOTA_STOP: &str = "quota_stop";
+/// A command that only waits.
+pub const LONG_WAIT: &str = "long_wait";
+/// A coordinator for a single worker.
+pub const COORDINATOR_WORTH: &str = "coordinator_worth";
+/// Merging finished work whose checks pass, without a key.
+pub const AUTO_MERGE: &str = "auto_merge";
+
+/// Every practice, in the order of ADR 0079, section 5, then the automatic merge.
+pub const PRACTICES: &[Practice] = &[
+    practice(HEAVY_SESSION, Class::OnByDefault, true),
+    practice(MODEL_BY_TASK, Class::OnByDefault, false),
+    practice(QUIET_REPORTS, Class::OnByDefault, false),
+    practice(CHECK_IN_BRIEF, Class::OnByDefault, true),
+    practice(AGENTS_AT_ONCE, Class::OnByDefault, false),
+    practice(SAME_FILE, Class::Forced, false),
+    practice(SHORT_INSTRUCTIONS, Class::Advised, true),
+    practice(RIGHT_WINDOW, Class::Fact, false),
+    practice(QUOTA_STOP, Class::OnByDefault, true),
+    practice(LONG_WAIT, Class::Forced, false),
+    practice(COORDINATOR_WORTH, Class::Advised, true),
+    practice(AUTO_MERGE, Class::Advised, true),
+];
+
+/// The practice named `name`.
+pub fn find(name: &str) -> Option<&'static Practice> {
+    PRACTICES.iter().find(|practice| practice.name == name)
+}
+
+impl Practice {
+    /// Whether a position can be chosen for it: a forced one and a fact have none.
+    pub const fn is_chosen(&self) -> bool {
+        matches!(self.class, Class::OnByDefault | Class::Advised)
+    }
+}
+
+/// Which side of a practice is asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    /// What volee does by itself under `look_after`. Of a practice that is only
+    /// advised, it is the same as [`Part::Advice`].
+    Act,
+    /// What volee only says, unless this very practice was set to `look_after`.
+    Advice,
+}
+
+/// What the setting is set for. The narrowest wins.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    /// Everything.
+    All,
+    /// The project with this name.
+    Project(String),
+    /// The mission with this name.
+    Mission(String),
+}
+
+impl Scope {
+    /// In the words of a person.
+    pub fn says(&self) -> String {
+        match self {
+            Self::All => "everything".to_owned(),
+            Self::Project(name) => format!("the project {name}"),
+            Self::Mission(name) => format!("the mission {name}"),
+        }
+    }
+}
+
+/// Who or what an advice is about: what a refusal is counted for.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Subject {
+    /// The agent with this session id.
+    Agent(String),
+    /// The project with this name.
+    Project(String),
+    /// The mission with this name.
+    Mission(String),
+}
+
+/// Where a position is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// The person wrote it in `config.lua`.
+    ConfigLua,
+    /// It was chosen in volee.
+    Chosen,
+    /// The project is listed in `auto_merge_repos` of the personal `rules.lua`.
+    RulesLua,
+}
+
+/// One position, as it holds once the files are put together (ADR 0066).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entry {
+    /// What it is set for.
+    pub scope: Scope,
+    /// The practice set apart, by name; `None` for the position of the scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub practice: Option<String>,
+    /// The position.
+    pub position: Position,
+    /// Where it is written.
+    pub source: Source,
+    /// What `config.lua` says, when what was chosen in volee wins over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<Position>,
+}
+
+/// Everything that is said of the setting.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Said {
+    /// The positions that hold.
+    #[serde(default)]
+    pub entries: Vec<Entry>,
+    /// The list that was known when the question was answered in volee
+    /// ([`KNOWN`] then). A position written in `config.lua` covers every list.
+    #[serde(default)]
+    pub known: u16,
+    /// Whether the question was put to somebody who updated: it is not put twice.
+    #[serde(default)]
+    pub asked: bool,
+    /// Why nothing can be told, when a file cannot be read: volee then does
+    /// nothing new.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unreadable: Option<String>,
+    /// What a file says that is not understood, for the window.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
+}
+
+/// Where volee asks: the project and the mission of what it is about to do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Place<'a> {
+    /// The name of the project, when there is one.
+    pub project: Option<&'a str>,
+    /// The name of the mission, when there is one.
+    pub mission: Option<&'a str>,
+}
+
+/// What volee does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// It does it, and writes it in the Journal with how to undo it.
+    Do,
+    /// It says it as an advice, and does it on the person's key.
+    Propose,
+    /// It does nothing and says nothing.
+    Nothing,
+}
+
+/// Why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    /// It protects the work: no setting turns it off.
+    Forced,
+    /// It is a measured fact, shown to everybody.
+    Fact,
+    /// The question was not answered: nothing new is done, nothing new is said.
+    NotChosen,
+    /// A file cannot be read: nothing new until it can.
+    Unreadable(String),
+    /// This position holds here.
+    Says(Entry),
+    /// The practice came after the answer: it is proposed, whatever was answered.
+    Newer(Entry),
+    /// It was refused twice for this subject: it is not said again.
+    Silenced,
+}
+
+/// The answer for one practice in one place.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stance {
+    /// What volee does.
+    pub verdict: Verdict,
+    /// Why.
+    pub why: Why,
+}
+
+impl Stance {
+    /// The position that holds, when one does.
+    pub fn position(&self) -> Option<Position> {
+        match &self.why {
+            Why::Says(entry) => Some(entry.position),
+            Why::Newer(_) => Some(Position::Propose),
+            _ => None,
+        }
+    }
+
+    /// Why, in a sentence, for the Journal and the window.
+    pub fn because(&self) -> String {
+        match &self.why {
+            Why::Forced => "it protects the work: no setting turns it off".to_owned(),
+            Why::Fact => "it is a measured fact, shown to everybody".to_owned(),
+            Why::NotChosen => {
+                "you have not chosen yet: volee does and says nothing new until you do".to_owned()
+            }
+            Why::Unreadable(file) => format!("{file}: nothing new until it can be read"),
+            Why::Says(entry) => {
+                let what = match &entry.practice {
+                    Some(name) => format!("{name} is set apart for {}", entry.scope.says()),
+                    None => format!("chosen for {}", entry.scope.says()),
+                };
+                let from = match entry.source {
+                    Source::ConfigLua => "in config.lua",
+                    Source::Chosen => "in volee",
+                    Source::RulesLua => "by auto_merge_repos in rules.lua",
+                };
+                format!("{what}, {from}")
+            }
+            Why::Newer(_) => {
+                "it came after your answer: it is proposed until you say always".to_owned()
+            }
+            Why::Silenced => "refused twice: not said again until you give it back".to_owned(),
+        }
+    }
+}
+
+impl Said {
+    /// Whether the question has an answer: a position for everything.
+    pub fn answered(&self) -> bool {
+        (self.entries.iter()).any(|entry| entry.scope == Scope::All && entry.practice.is_none())
+    }
+
+    /// The entry of `practice` (`None`: of the scope itself) in the narrowest
+    /// scope of `place` that has one.
+    fn narrowest(&self, practice: Option<&str>, place: &Place<'_>) -> Option<&Entry> {
+        let of = |scope: &Scope| {
+            self.entries
+                .iter()
+                .find(|entry| entry.scope == *scope && entry.practice.as_deref() == practice)
+        };
+        let mission = place.mission.map(|name| Scope::Mission(name.to_owned()));
+        let project = place.project.map(|name| Scope::Project(name.to_owned()));
+        (mission.as_ref().and_then(of))
+            .or_else(|| project.as_ref().and_then(of))
+            .or_else(|| of(&Scope::All))
+    }
+
+    /// What volee does of `part` of `practice` in `place`, and why.
+    ///
+    /// A practice set apart by its name wins over the position of a scope, even
+    /// of a narrower one: "never merge by itself", said for everything, is not
+    /// undone by a project set to `look_after`. Between two of the same kind
+    /// the narrowest wins. The position of a scope does what is on by default
+    /// and only proposes what is advised; a practice set to `look_after` by its
+    /// name is done.
+    ///
+    /// Never a yes for what ADR 0079, section 2, lists: see the head of this
+    /// module.
+    pub fn stance(&self, practice: &Practice, part: Part, place: &Place<'_>) -> Stance {
+        let stance = |verdict, why| Stance { verdict, why };
+        match practice.class {
+            Class::Forced => return stance(Verdict::Do, Why::Forced),
+            Class::Fact => return stance(Verdict::Do, Why::Fact),
+            Class::OnByDefault | Class::Advised => {}
+        }
+        if let Some(why) = &self.unreadable {
+            return stance(Verdict::Nothing, Why::Unreadable(why.clone()));
+        }
+        let advised = practice.class == Class::Advised || part == Part::Advice;
+        if let Some(entry) = self.narrowest(Some(practice.name), place) {
+            let verdict = match entry.position {
+                Position::LookAfter => Verdict::Do,
+                Position::Propose => Verdict::Propose,
+                Position::Never => Verdict::Nothing,
+            };
+            return stance(verdict, Why::Says(entry.clone()));
+        }
+        let Some(entry) = self.narrowest(None, place) else {
+            return stance(Verdict::Nothing, Why::NotChosen);
+        };
+        if entry.source == Source::Chosen && practice.since > self.known.max(1) {
+            return stance(Verdict::Propose, Why::Newer(entry.clone()));
+        }
+        let verdict = match entry.position {
+            Position::LookAfter if advised => Verdict::Propose,
+            Position::LookAfter => Verdict::Do,
+            Position::Propose => Verdict::Propose,
+            Position::Never => Verdict::Nothing,
+        };
+        stance(verdict, Why::Says(entry.clone()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(scope: Scope, practice: Option<&str>, position: Position) -> Entry {
+        Entry {
+            scope,
+            practice: practice.map(str::to_owned),
+            position,
+            source: Source::Chosen,
+            config: None,
+        }
+    }
+
+    fn said(entries: Vec<Entry>) -> Said {
+        Said {
+            entries,
+            known: KNOWN,
+            ..Said::default()
+        }
+    }
+
+    fn of(said: &Said, name: &str, part: Part, place: &Place<'_>) -> Verdict {
+        said.stance(find(name).unwrap(), part, place).verdict
+    }
+
+    const NOWHERE: Place<'static> = Place {
+        project: None,
+        mission: None,
+    };
+
+    #[test]
+    fn until_the_question_is_answered_nothing_new_is_done_or_said() {
+        let nothing = Said::default();
+        assert!(!nothing.answered());
+        for practice in PRACTICES.iter().filter(|practice| practice.is_chosen()) {
+            for part in [Part::Act, Part::Advice] {
+                let stance = nothing.stance(practice, part, &NOWHERE);
+                assert_eq!(
+                    (stance.verdict, &stance.why),
+                    (Verdict::Nothing, &Why::NotChosen),
+                    "{}",
+                    practice.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn what_protects_the_work_and_what_is_a_fact_depend_on_no_position() {
+        for said in [
+            Said::default(),
+            said(vec![entry(Scope::All, None, Position::Never)]),
+            said(vec![entry(Scope::All, Some(SAME_FILE), Position::Never)]),
+        ] {
+            assert_eq!(of(&said, SAME_FILE, Part::Act, &NOWHERE), Verdict::Do);
+            assert_eq!(of(&said, LONG_WAIT, Part::Act, &NOWHERE), Verdict::Do);
+            assert_eq!(of(&said, RIGHT_WINDOW, Part::Act, &NOWHERE), Verdict::Do);
+        }
+    }
+
+    #[test]
+    fn each_position_does_proposes_or_does_nothing() {
+        let at = |position| said(vec![entry(Scope::All, None, position)]);
+        let look_after = at(Position::LookAfter);
+        assert_eq!(
+            of(&look_after, QUIET_REPORTS, Part::Act, &NOWHERE),
+            Verdict::Do
+        );
+        // What is advised is never done under the position of a scope.
+        assert_eq!(
+            of(&look_after, HEAVY_SESSION, Part::Advice, &NOWHERE),
+            Verdict::Propose
+        );
+        assert_eq!(
+            of(&look_after, AUTO_MERGE, Part::Act, &NOWHERE),
+            Verdict::Propose
+        );
+        let propose = at(Position::Propose);
+        assert_eq!(
+            of(&propose, QUIET_REPORTS, Part::Act, &NOWHERE),
+            Verdict::Propose
+        );
+        let never = at(Position::Never);
+        assert_eq!(
+            of(&never, QUIET_REPORTS, Part::Act, &NOWHERE),
+            Verdict::Nothing
+        );
+        assert_eq!(
+            of(&never, HEAVY_SESSION, Part::Advice, &NOWHERE),
+            Verdict::Nothing
+        );
+    }
+
+    #[test]
+    fn the_narrowest_scope_wins() {
+        let said = said(vec![
+            entry(Scope::All, None, Position::LookAfter),
+            entry(Scope::Project("app".into()), None, Position::Propose),
+            entry(Scope::Mission("fix".into()), None, Position::Never),
+        ]);
+        let project = Place {
+            project: Some("app"),
+            mission: None,
+        };
+        let mission = Place {
+            project: Some("app"),
+            mission: Some("fix"),
+        };
+        let elsewhere = Place {
+            project: Some("other"),
+            mission: Some("other"),
+        };
+        assert_eq!(of(&said, QUIET_REPORTS, Part::Act, &NOWHERE), Verdict::Do);
+        assert_eq!(
+            of(&said, QUIET_REPORTS, Part::Act, &project),
+            Verdict::Propose
+        );
+        assert_eq!(
+            of(&said, QUIET_REPORTS, Part::Act, &mission),
+            Verdict::Nothing
+        );
+        assert_eq!(of(&said, QUIET_REPORTS, Part::Act, &elsewhere), Verdict::Do);
+        let stance = said.stance(find(QUIET_REPORTS).unwrap(), Part::Act, &mission);
+        assert_eq!(
+            stance.because(),
+            "chosen for the mission fix, in volee".to_owned()
+        );
+    }
+
+    #[test]
+    fn a_practice_set_apart_wins_over_the_position_of_a_narrower_scope() {
+        let said = said(vec![
+            entry(Scope::All, None, Position::LookAfter),
+            entry(Scope::All, Some(QUIET_REPORTS), Position::Never),
+            entry(Scope::Project("app".into()), None, Position::LookAfter),
+        ]);
+        let project = Place {
+            project: Some("app"),
+            mission: None,
+        };
+        assert_eq!(
+            of(&said, QUIET_REPORTS, Part::Act, &project),
+            Verdict::Nothing
+        );
+        // The others are not given up.
+        assert_eq!(of(&said, MODEL_BY_TASK, Part::Act, &project), Verdict::Do);
+    }
+
+    #[test]
+    fn always_for_an_advice_sets_that_practice_apart_and_it_is_done() {
+        let said = said(vec![
+            entry(Scope::All, None, Position::Propose),
+            entry(
+                Scope::Project("app".into()),
+                Some(AUTO_MERGE),
+                Position::LookAfter,
+            ),
+        ]);
+        let project = Place {
+            project: Some("app"),
+            mission: None,
+        };
+        assert_eq!(of(&said, AUTO_MERGE, Part::Advice, &project), Verdict::Do);
+        assert_eq!(
+            of(&said, AUTO_MERGE, Part::Advice, &NOWHERE),
+            Verdict::Propose
+        );
+        // A practice named with no answer to the question counts by itself.
+        let alone = Said {
+            entries: vec![entry(Scope::All, Some(AUTO_MERGE), Position::LookAfter)],
+            ..Said::default()
+        };
+        assert!(!alone.answered());
+        assert_eq!(of(&alone, AUTO_MERGE, Part::Advice, &NOWHERE), Verdict::Do);
+        assert_eq!(
+            of(&alone, QUIET_REPORTS, Part::Act, &NOWHERE),
+            Verdict::Nothing
+        );
+    }
+
+    #[test]
+    fn a_practice_that_came_after_the_answer_is_proposed_whatever_was_answered() {
+        let later = Practice {
+            since: KNOWN + 1,
+            ..practice("later", Class::OnByDefault, false)
+        };
+        for position in Position::ALL {
+            let said = said(vec![entry(Scope::All, None, position)]);
+            let stance = said.stance(&later, Part::Act, &NOWHERE);
+            assert_eq!(stance.verdict, Verdict::Propose, "{position:?}");
+            assert_eq!(stance.position(), Some(Position::Propose));
+        }
+        // Written in config.lua, a position covers every list.
+        let mut lua = entry(Scope::All, None, Position::Never);
+        lua.source = Source::ConfigLua;
+        let stance = said(vec![lua]).stance(&later, Part::Act, &NOWHERE);
+        assert_eq!(stance.verdict, Verdict::Nothing);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_gives_nothing_new() {
+        let said = Said {
+            unreadable: Some("settings.json cannot be read".into()),
+            ..said(vec![entry(Scope::All, None, Position::LookAfter)])
+        };
+        assert_eq!(
+            of(&said, QUIET_REPORTS, Part::Act, &NOWHERE),
+            Verdict::Nothing
+        );
+        assert_eq!(of(&said, SAME_FILE, Part::Act, &NOWHERE), Verdict::Do);
+    }
+
+    #[test]
+    fn the_names_are_those_of_the_decision_and_none_is_twice() {
+        let mut names: Vec<&str> = PRACTICES.iter().map(|practice| practice.name).collect();
+        assert_eq!(names.len(), 12);
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), 12);
+        for position in Position::ALL {
+            assert_eq!(Position::parse(position.word()), Some(position));
+        }
+        assert_eq!(Position::parse("always"), None);
+    }
+}

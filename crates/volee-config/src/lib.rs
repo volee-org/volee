@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 pub mod chosen;
 pub mod hook_port;
 pub mod locate;
+pub mod practice;
 mod repos;
 pub mod settings;
 
@@ -133,6 +134,9 @@ pub struct Config {
     /// What the agent above another hears when it finishes, fails or asks
     /// (ADR 0030).
     pub reports: Reports,
+    /// What volee does of good practice by itself (ADR 0079): what this file
+    /// says of it, as it says it.
+    pub practice: practice::Lines,
     /// How long hook events are kept (ADR 0043).
     pub history: History,
     /// How a new worktree is prepared before its agent (ADR 0053).
