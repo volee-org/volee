@@ -20,6 +20,10 @@ pub const REPOS_FILE: &str = "repos.json";
 struct File {
     #[serde(default)]
     repos: BTreeMap<String, Entry>,
+    /// The check command the person declared for a repository, by its name:
+    /// one of this list or of `config.lua` (ADR 0079, 5.4).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    checks: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -34,6 +38,8 @@ pub struct Added {
     pub repos: BTreeMap<String, PathBuf>,
     /// Entries that were left out, and why.
     pub skipped: Vec<String>,
+    /// The check command declared for a repository, by its name.
+    pub checks: BTreeMap<String, String>,
 }
 
 /// The list that goes with the configuration file at `config_file`.
@@ -57,7 +63,11 @@ pub fn read_added(file: &Path, home: &Path) -> Result<Added, ConfigError> {
         path: file.to_owned(),
         message: error.to_string(),
     })?;
-    let mut added = Added::default();
+    let mut added = Added {
+        checks: list.checks,
+        ..Added::default()
+    };
+    added.checks.retain(|_, check| is_check(check));
     for (name, entry) in list.repos {
         let path = expand(&entry.path, home);
         if !is_valid_name(&name) {
@@ -84,13 +94,56 @@ pub fn write_added(file: &Path, repos: &BTreeMap<String, PathBuf>) -> Result<(),
         path: file.to_owned(),
         source,
     };
+    // The checks are not this caller's: they stay as the file has them.
+    let checks = fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<File>(&text).ok())
+        .map(|list| list.checks)
+        .unwrap_or_default();
     let list = File {
         repos: repos
             .iter()
             .map(|(name, path)| (name.clone(), Entry { path: path.clone() }))
             .collect(),
+        checks,
     };
-    let mut text = serde_json::to_string_pretty(&list).map_err(|why| error(why.into()))?;
+    write_list(file, &list)
+}
+
+/// Whether `check` can be a check command: one line that says something.
+pub fn is_check(check: &str) -> bool {
+    !check.trim().is_empty() && !check.contains(['\n', '\r'])
+}
+
+/// Declares `check` as the check command of the repository `name`, or with
+/// `None` takes the declaration back. The rest of the list stays as it is.
+pub fn write_check(file: &Path, name: &str, check: Option<&str>) -> Result<(), ConfigError> {
+    let mut list = match fs::read_to_string(file) {
+        Ok(text) => serde_json::from_str::<File>(&text).map_err(|error| ConfigError::Parse {
+            path: file.to_owned(),
+            message: error.to_string(),
+        })?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => File::default(),
+        Err(source) => {
+            return Err(ConfigError::Read {
+                path: file.to_owned(),
+                source,
+            });
+        }
+    };
+    match check {
+        Some(check) => list.checks.insert(name.to_owned(), check.trim().to_owned()),
+        None => list.checks.remove(name),
+    };
+    write_list(file, &list)
+}
+
+fn write_list(file: &Path, list: &File) -> Result<(), ConfigError> {
+    let error = |source| ConfigError::Write {
+        path: file.to_owned(),
+        source,
+    };
+    let mut text = serde_json::to_string_pretty(list).map_err(|why| error(why.into()))?;
     text.push('\n');
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(error)?;

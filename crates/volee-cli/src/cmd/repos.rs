@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use volee_config::{
-    CONFIG_FILE, Config, REPOS_FILE, read_added, repo_name, repos_file, write_added,
+    CONFIG_FILE, Config, REPOS_FILE, is_check, read_added, repo_name, repos_file, write_added,
+    write_check,
 };
 use volee_git::{Git, GitCli};
 
@@ -110,6 +111,59 @@ pub(crate) fn remove(name: &str) -> Result<()> {
     let said = remove_at(&paths()?.config_file(), &home(), name, &super::name())?;
     println!("{said}");
     Ok(())
+}
+
+pub(crate) fn check(name: &str, command: Option<&str>, none: bool) -> Result<()> {
+    let said = check_at(&paths()?.config_file(), &home(), name, command, none)?;
+    println!("{said}");
+    Ok(())
+}
+
+/// Declares the check command of the repository `name`, takes it back, or
+/// with neither says the one declared; returns what to tell the person.
+pub(crate) fn check_at(
+    config_file: &Path,
+    home: &Path,
+    name: &str,
+    command: Option<&str>,
+    none: bool,
+) -> Result<String> {
+    let config = Config::load(config_file, home)?;
+    let Some(repo) = config.repos.get(name) else {
+        bail!("no repository is listed as `{}`", printable(name));
+    };
+    let file = repos_file(config_file);
+    let never = "volee never runs it: it sees an agent run it from the root of its worktree.";
+    if let Some(command) = command {
+        if !is_check(command) {
+            bail!("the check must be one command, on one line");
+        }
+        write_check(&file, name, Some(command))?;
+        return Ok(format!(
+            "The check of {name} is `{}` ({}).\n{never}",
+            printable(command.trim()),
+            file.display()
+        ));
+    }
+    if none {
+        write_check(&file, name, None)?;
+        let still = match &repo.check {
+            Some(check) => format!(" {CONFIG_FILE} still declares `{}`.", printable(check)),
+            None => String::new(),
+        };
+        return Ok(format!(
+            "{name} has no check declared in {REPOS_FILE}.{still}"
+        ));
+    }
+    Ok(
+        match config.check_of(&repo.path).and_then(|(_, check)| check) {
+            Some(check) => format!("The check of {name} is `{}`.\n{never}", printable(&check)),
+            None => format!(
+                "{name} declares no check: before a merge, volee cannot say whether the work was \
+             tested.\nDeclare one with `repos check {name} \"<command>\"`."
+            ),
+        },
+    )
 }
 
 /// Lists the repository `given` is in; returns what to tell the person.
@@ -258,6 +312,32 @@ pub(super) mod tests {
         assert!(web.join(".git").is_dir());
         let unknown = remove_at(&config_file, &home, "web", "volee-dev").unwrap_err();
         assert!(unknown.to_string().contains("`volee-dev repos ls`"));
+    }
+
+    #[test]
+    fn a_check_is_declared_said_and_taken_back_and_the_list_keeps_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let config_file = home.join(".config/volee").join(CONFIG_FILE);
+        let api = repository(&home, "api");
+        add_at(&config_file, &home, &home, &api, "volee").unwrap();
+        let check = |command, none| check_at(&config_file, &home, "api", command, none);
+        assert!(check(None, false).unwrap().contains("declares no check"));
+        let said = check(Some(" cargo test --workspace "), false).unwrap();
+        assert!(said.contains("`cargo test --workspace`"), "{said}");
+        assert!(said.contains("never runs it"), "{said}");
+        let config = Config::load(&config_file, &home).unwrap();
+        let declared = config.check_of(&config.repos["api"].path).unwrap();
+        assert_eq!(declared.0, "api");
+        assert_eq!(declared.1.as_deref(), Some("cargo test --workspace"));
+        // Another repository added: the check is still there.
+        let web = repository(&home, "web");
+        add_at(&config_file, &home, &home, &web, "volee").unwrap();
+        assert!(check(None, false).unwrap().contains("cargo test"));
+        assert!(check(Some("a\nb"), false).is_err());
+        assert!(check_at(&config_file, &home, "none", Some("x"), false).is_err());
+        assert!(check(None, true).unwrap().contains("no check declared"));
+        assert!(check(None, false).unwrap().contains("declares no check"));
     }
 
     #[test]

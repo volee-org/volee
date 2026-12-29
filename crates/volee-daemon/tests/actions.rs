@@ -193,6 +193,7 @@ async fn start_with(
             base: None,
             merge: None,
             versions: None,
+            check: None,
         },
     );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();

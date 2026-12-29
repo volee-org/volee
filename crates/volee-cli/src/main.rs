@@ -759,6 +759,19 @@ enum ReposCommand {
         /// Its name, as `ls` prints it.
         name: String,
     },
+    /// Declare the command that says whether work on a repository passes, or
+    /// print the one declared. volee never runs it: it sees an agent run it
+    /// from the root of its worktree, and says before a merge whether what is
+    /// delivered is what it passed on.
+    Check {
+        /// The name of the repository, as `ls` prints it.
+        name: String,
+        /// The command, in one argument: "cargo test --workspace".
+        command: Option<String>,
+        /// Take the declaration back.
+        #[arg(long, conflicts_with = "command")]
+        none: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1028,6 +1041,11 @@ fn main() -> ExitCode {
             ReposCommand::Ls => cmd::repos::list(),
             ReposCommand::Add { path } => cmd::repos::add(&path),
             ReposCommand::Rm { name } => cmd::repos::remove(&name),
+            ReposCommand::Check {
+                name,
+                command,
+                none,
+            } => cmd::repos::check(&name, command.as_deref(), none),
         }),
         Command::Doctor {
             project,
