@@ -319,6 +319,16 @@ def about(ui):
     return ""
 
 
+def told(ui, label):
+    """What the panel under the rail says after `label` of the selected agent (`role`, `mission`), cut
+    as it is there, or ''."""
+    for line in ui.screen().splitlines():
+        found = re.match(r"│ {}\s+(.*?)\s*│".format(re.escape(label)), line)
+        if found:
+            return found.group(1)
+    return ""
+
+
 def find(ui, name, timeout=15):
     """Finds the agent `name` with the filter of the list, and selects it. Whether it is the
     one selected: the filter also keeps who is above it, and stays until esc."""

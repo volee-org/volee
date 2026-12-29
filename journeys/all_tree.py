@@ -40,7 +40,7 @@ def team(j, workers):
 def column(ui, name):
     """Where the row of `name` starts in the list or in the overview, or None."""
     for line in ui.screen().splitlines():
-        found = re.search(r"┃.*?[◆●○✓◉◌✗] " + re.escape(name), line)
+        found = re.search(r"┃.*?(?:[◆●○✓◉◌✗]|[╰├]──) " + re.escape(name), line)
         if found:
             return found.end() - len(name)
     return None
