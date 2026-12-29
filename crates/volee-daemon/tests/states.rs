@@ -29,10 +29,10 @@ use volee_proto::act::{
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
-use volee_proto::records::{EndingParams, RecordsEnding};
+use volee_proto::records::{EndingParams, LaunchRecord, RecordsEnding};
 use volee_proto::rpc::Notification;
 use volee_proto::trees::{MissionRelease, ReleaseParams};
-use volee_proto::ui::{Snapshot, UiAgent, UiSubscribe};
+use volee_proto::ui::{Place, Snapshot, UiAgent, UiSubscribe};
 use volee_sound::Kind;
 use volee_store::{NewHookEvent, Store};
 
@@ -649,6 +649,71 @@ async fn a_repository_git_never_read_says_so() {
     assert!(agent.changes.is_none() && !agent.finished);
     world.let_git_go();
     until(&mut updates, |a| !silent_since(a) && a.branch.is_some()).await;
+}
+
+/// Whether its work landed is not known while git says nothing: what a closed mission
+/// left comes back to the list for work that is not merged, never for a silence.
+#[tokio::test]
+async fn what_a_closed_mission_left_does_not_come_back_while_git_is_silent() {
+    const LEFT: &str = "55555555-2222-4333-8444-555555555555";
+    let world = start_with(LONG, SHORT, true);
+    let record = LaunchRecord {
+        id: "left".to_owned(),
+        kind: Place::Worker,
+        name: "left".to_owned(),
+        session_id: Some(LEFT.to_owned()),
+        left_by: Some("refunds".to_owned()),
+        cwd: world.worktree.clone(),
+        ..LaunchRecord::default()
+    };
+    let body = serde_json::to_string(&record).unwrap();
+    world.store.put_launch("left", &body, 1).unwrap();
+    let at = world.worktree.to_str().unwrap();
+    let ended = NewHookEvent {
+        received_at: 2,
+        event: "SessionEnd".to_owned(),
+        session_id: Some(LEFT.to_owned()),
+        cwd: Some(at.to_owned()),
+        payload: format!(
+            r#"{{"hook_event_name":"SessionEnd","session_id":"{LEFT}","cwd":"{at}","reason":"other"}}"#
+        ),
+    };
+    world.store.append_hook_event(&ended).unwrap();
+
+    let mut client = common::client(&world.socket).await;
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    // Until `is`, and whether it was in the list at any time before.
+    let mut watch = async |what: &str, is: fn(&UiAgent) -> bool| {
+        let mut listed = false;
+        let seen = async {
+            loop {
+                let shown = read(updates.recv().await.unwrap());
+                let Some(left) = shown.agents.iter().find(|a| a.session_id == LEFT) else {
+                    continue;
+                };
+                if is(left) {
+                    return left.kept;
+                }
+                listed |= left.kept;
+            }
+        };
+        let last = tokio::time::timeout(LONG, seen).await;
+        (listed, last.unwrap_or_else(|_| panic!("never: {what}")))
+    };
+    let silent = watch("git is silent from the start", silent_since).await;
+    assert_eq!(silent, (false, false), "it came back before git was read");
+    world.let_git_go();
+    let (_, there) = watch("its work is read", |a| a.changes.is_some()).await;
+    assert!(there, "it has work that is not merged");
+
+    let merge = ["merge", "--quiet", "--no-ff", "--no-edit", "feat/invoices"];
+    git(&world.repo, &merge);
+    watch("its work landed", |a| !a.kept).await;
+    world.hold_git();
+    let silent = watch("git is silent again", silent_since).await;
+    assert_eq!(silent, (false, false), "it came back for a silence");
+    world.let_git_go();
 }
 
 /// git is only given up on after half a minute: nobody waits that long to be told.

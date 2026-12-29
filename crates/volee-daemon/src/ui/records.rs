@@ -63,6 +63,8 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
 /// One a closed mission left does only while `in_worktree` says it still has
 /// one, and until its work is proven merged with nothing uncommitted: after
 /// that, nothing of it is left to look at. Worktrees still lists the worktree.
+/// Until git answered for it once, nobody knows whether its work landed: it does not come
+/// back for that time, nor when git is silent about work that was proven merged.
 pub(super) fn keep(
     records: &[LaunchRecord],
     agents: &mut [UiAgent],
@@ -72,10 +74,11 @@ pub(super) fn keep(
         .filter_map(|record| Some((record, agent_of(record, agents)?)))
         .filter(|(record, agent)| {
             let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty)
-                && agent.git_silence.is_none()
                 // Read elsewhere, they say nothing of its work.
                 && agent.worked_in.is_none();
-            record.left_by.is_none() || (in_worktree(agent) && !landed)
+            let silent = agent.git_silence.as_ref().is_some_and(|it| !it.fails);
+            let read = agent.changes.is_some() || !(agent.unread || silent);
+            record.left_by.is_none() || (read && in_worktree(agent) && !landed)
         })
         .map(|(_, agent)| agent.session_id.clone())
         .collect();
