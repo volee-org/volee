@@ -648,7 +648,7 @@ impl App {
         if !agent.finished || agent.place == Place::Mission {
             let left = honest(&self.left_to_read(agent));
             item.title = about.unwrap_or_else(|| left.clone());
-            item.there = "said what came of an action".to_owned();
+            item.there = String::from("said what came of an action");
             item.ask = format!(
                 "Finished, nobody waits for an answer: it said what came of « {left} ». Read it, \
                  keep it for later, or say you saw it."

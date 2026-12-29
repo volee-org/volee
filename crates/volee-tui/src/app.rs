@@ -189,8 +189,8 @@ impl Status {
             Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
             Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::AsksAbove => "asked above".to_owned(),
-            Self::Finished => "finished".to_owned(),
-            Self::Result => "finished".to_owned(),
+            // One word for both: nobody waits for an answer.
+            Self::Finished | Self::Result => "finished".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
