@@ -121,6 +121,13 @@ pub(crate) async fn dispatch(
             missions::resolve_some(shared, &mut params.mission);
             respond(crate::ui::ending(shared, peer, params).await)
         }
+        volee_proto::report::ReportsSendNow::NAME => respond(
+            crate::reports::send_now(
+                shared,
+                parse::<volee_proto::report::ReportsSendNow>(params)?,
+            )
+            .await,
+        ),
         RecordsClose::NAME => {
             respond(missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await)
         }
