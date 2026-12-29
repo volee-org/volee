@@ -20,8 +20,8 @@ expression: shown
   ┃                                                                          ┃
   ┃  ↵ opens a session here, in volee: it reads, it cannot edit files,       ┃
   ┃  and volee follows it here. It uses your account's quota.                ┃
-  ┃  m  no AI: tick the projects yourself                                    ┃
-  ┃                                                                          ┃
+  ┃  It starts in an empty folder of volee's own: Claude Code asks once if   ┃
+  ┃    ↓ 2 more below                                                        ┃
   ┃                                                                          ┃
   ┃  ↑↓ choose   ↵ open its session   m by hand   c check again   esc skip   ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
