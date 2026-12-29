@@ -262,7 +262,7 @@ pub struct Review {
     /// Whether the daemon reviews at all.
     pub enabled: bool,
     /// Whether a finished-work card is reviewed as soon as it appears
-    /// (`true`) or only when asked.
+    /// (`true`) or only when asked: it spends a quota, so it waits for a yes.
     pub auto: bool,
     /// How long, in seconds, one reviewer may run.
     pub timeout: u64,
@@ -274,7 +274,7 @@ impl Default for Review {
     fn default() -> Self {
         Self {
             enabled: true,
-            auto: true,
+            auto: false,
             timeout: 300,
             concurrency: 1,
         }
@@ -1365,9 +1365,9 @@ mod tests {
     }
 
     #[test]
-    fn the_review_is_on_by_default_and_can_be_tuned_or_switched_off() {
+    fn the_review_waits_to_be_asked_by_default_and_can_be_tuned_or_switched_off() {
         let defaults = Config::default().review;
-        assert!(defaults.enabled && defaults.auto);
+        assert!(defaults.enabled && !defaults.auto);
         assert_eq!(defaults.concurrency, 1);
         let tuned =
             parse("return { review = { enabled = false, auto = false, timeout = 9 } }").unwrap();

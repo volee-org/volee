@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║38%  ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║38%  ┃
 │   ◆ ║  ▸ the lead answers for me    ‹ on ›             config.lua │                                            ║38%  ┃
-│   ◆ ║    automatic review             on                  default │ When an agent asks you a question, the     ║in   ┃
+│   ◆ ║    automatic review             off                 default │ When an agent asks you a question, the     ║in   ┃
 │     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║in   ┃
 │ ▾ ON║                                                             │ as yours, even to publish or to install.   ║in   ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║min  ┃

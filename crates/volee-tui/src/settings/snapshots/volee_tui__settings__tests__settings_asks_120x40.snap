@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║38%  ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║38%  ┃
 │   ◆ ║  ▸ the lead answers for me    ‹ off ›               default │                                            ║38%  ┃
-│   ◆ ║    automatic review             on                  default │ Let the lead answer in your place, even    ║in   ┃
+│   ◆ ║    automatic review             off                 default │ Let the lead answer in your place, even    ║in   ┃
 │     ║    reports                      wake                default │ to publish or to install?                  ║in   ┃
 │ ▾ ON║                                                             │                                            ║in   ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │ It can never accept the permission of a    ║min  ┃

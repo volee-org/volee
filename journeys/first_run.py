@@ -95,14 +95,14 @@ def run(j):
     nothing_written("with the choices on screen")
 
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 3 changes?"))
+    j.require("Enter asks before writing", ui.sees("Write 2 changes?"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 2 changes?"))
     nothing_written("after that key")
 
     ui.keys("Enter")
-    j.require("the question comes back", ui.sees("Write 3 changes?"))
+    j.require("the question comes back", ui.sees("Write 2 changes?"))
     ui.keys("y")
     j.require("y writes and says so",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
@@ -111,8 +111,10 @@ def run(j):
     j.check("config.lua holds no project", box.path not in written
             and "repos = {" not in written, written[-200:])
     settings = json.loads(J.read_text(os.path.join(j.config_dir, "settings.json")) or "{}")
-    j.check("the daemon keeps the no to the automatic review in settings.json",
-            settings.get("review") == {"auto": False} and "review =" not in written, settings)
+    j.check("the automatic review is off, with nothing written: nobody chose it",
+            "review" not in settings and "review =" not in written and any(
+                line.split()[:3] == ["review.auto", "off", "default"]
+                for line in j.volee("config", "ls").stdout.splitlines()), settings)
     checked = j.volee("config", "check")
     j.check("`volee config check` accepts it",
             checked.returncode == 0 and "is valid" in checked.stdout,

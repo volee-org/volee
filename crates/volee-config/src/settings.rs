@@ -204,7 +204,7 @@ pub const CLOSED: &str = "closed";
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     row(Group::Decides, &[Spec { guarded: true, ..spec("lead.answers", Kept::Settings, "lead.answers", Kind::Switch, OFF) }]),
-    row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, ON) }]),
+    row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, OFF) }]),
     Row { key: "reports", group: Group::Decides, shape: Shape::Two(WAKE, WAIT), parts: &[
         spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
         spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
@@ -758,7 +758,7 @@ mod tests {
             assert_eq!(settled.problem, None);
             (settled.on(), settled.source)
         };
-        assert_eq!(by(Config::Silent, Said::Nothing), (true, Source::Default));
+        assert_eq!(by(Config::Silent, Said::Nothing), (false, Source::Default));
         assert_eq!(
             by(Config::Silent, Said::This(&off)),
             (false, Source::Chosen)
@@ -779,7 +779,7 @@ mod tests {
         assert!(!said_no.on() && said_no.source == Source::ConfigLua);
         assert!(said_no.problem.unwrap().contains("said before"));
         // It said nothing of it: what was chosen in volee holds.
-        assert!(of(Config::Unread(None), Said::Nothing).on());
+        assert!(of(Config::Unread(None), Said::This(&on)).on());
         assert!(!of(Config::Unread(None), Said::This(&off)).on());
         // Nobody knows: off, and it says why.
         let unknown = of(Config::Unknown, Said::This(&on));
@@ -808,7 +808,9 @@ mod tests {
         // What nobody had chosen stays at its default.
         let auto = the("review.auto");
         let auto_of = |said, memory| settle(auto, Config::Silent, said, memory);
-        assert!(auto_of(Said::Unreadable, Memory::Nothing).on());
+        let untouched = auto_of(Said::Unreadable, Memory::Nothing);
+        assert!(!untouched.on() && untouched.source == Source::Default);
+        assert!(auto_of(Said::Unreadable, Memory::This(&json!(true))).on());
         // A value of the wrong kind is no value either.
         let word = json!("yes");
         let wrong = auto_of(Said::This(&word), Memory::This(&json!(false)));

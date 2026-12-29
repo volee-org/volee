@@ -436,15 +436,16 @@ fn the_first_run_from_what_was_found_to_the_ai() {
     let effect = press(&mut app, &[KeyCode::Enter]);
     assert_eq!(effect, None);
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("Write 3 changes?"), "{shown}");
+    assert!(shown.contains("Write 2 changes?"), "{shown}");
     // The question names the files it writes.
     assert!(shown.contains("config.lua"), "{shown}");
     assert!(shown.contains("~/.claude/settings.json"), "{shown}");
     let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
-    assert!(shown.contains("settings.json: no automatic review"));
-    // An empty config.lua, the connection, and the review off; no project.
-    assert_eq!(done(&host), ["config", "agents setup", "review false"]);
+    // The review is off already: nothing of it is written.
+    assert!(!shown.contains("automatic review"), "{shown}");
+    // An empty config.lua and the connection; no project.
+    assert_eq!(done(&host), ["config", "agents setup"]);
     assert_eq!(step(&app), Some(Step::Ai));
     insta::assert_snapshot!("start_ai_100x30", screen(&mut app, 100, 30));
 }
@@ -531,8 +532,7 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let setup = app.setup.as_ref().unwrap();
     assert!(setup.items.contains(&(Item::Review, true)));
     write_choices(&mut app, &host);
-    // It is on when nobody says otherwise: there is nothing to write.
-    assert_eq!(done(&host), ["config"]);
+    assert_eq!(done(&host), ["config", "review true"]);
 }
 
 #[test]
@@ -937,8 +937,8 @@ fn the_whole_file_popup_says_it_only_reads() {
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("any key closes"), "{shown}");
     assert!(
-        shown.contains("settings.json: review.auto = false"),
-        "{shown}"
+        !shown.contains("review.auto"),
+        "off already: nothing to write: {shown}"
     );
 }
 
@@ -1068,10 +1068,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
         "the list is shown at once"
     );
     // Nothing was written by the proposal alone.
-    assert_eq!(
-        done(&host),
-        ["config", "agents setup", "review false", "claude"]
-    );
+    assert_eq!(done(&host), ["config", "agents setup", "claude"]);
     let next = Effect::Setup(Ask::Detect);
     answer(&mut app, &host, Some(next));
     let shown = screen(&mut app, 100, 30);
@@ -1086,7 +1083,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
     let effect = press(&mut app, &[KeyCode::Enter]);
     answer(&mut app, &host, effect);
     assert_eq!(
-        done(&host)[4..],
+        done(&host)[3..],
         [
             format!("ignore {} (a front)", web.display()),
             format!("ignore {} (a trial)", trial.display()),

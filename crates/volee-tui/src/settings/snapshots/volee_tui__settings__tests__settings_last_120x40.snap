@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║38%  ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ plumage                                    ║38%  ┃
 │   ◆ ║    the lead answers for me      off             chosen here │                                            ║38%  ┃
-│   ◆ ║    automatic review             on                  default │ How the birds are drawn, the same          ║in   ┃
+│   ◆ ║    automatic review             off                 default │ How the birds are drawn, the same          ║in   ┃
 │     ║    reports                      wake                default │ everywhere.                                ║in   ┃
 │ ▾ ON║                                                             │                                            ║in   ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║min  ┃
