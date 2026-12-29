@@ -72,6 +72,7 @@ use volee_core::delivery::Delivery;
 mod ask;
 pub mod builds;
 pub mod carry;
+pub mod change;
 mod cli;
 mod command;
 mod error;
