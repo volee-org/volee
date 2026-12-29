@@ -206,7 +206,7 @@ def run(j):
     j.require("the lead is found in the interface", C.find(ui, lead))
     ui.keys("Escape")
     j.check("its panel has the quiet line",
-            ui.sees("goes on in a fresh conversation", timeout=30))
+            ui.sees("goes on in a", "earlier one was heavy)", timeout=30))
     ui.show("the quiet line of the fresh lead")
     ui.keys("Space", "a", "f")
     j.check("the key says what going back costs before the yes",

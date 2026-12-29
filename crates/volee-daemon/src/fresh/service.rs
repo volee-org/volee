@@ -363,6 +363,11 @@ impl Service {
         mut went: Went,
     ) -> Line {
         let now = now_ms();
+        // A message stored for the earlier session right after the step goes on
+        // with the lead: nothing stays behind (ADR 0063).
+        if let Err(error) = store.with(volee_store::Store::carry_on) {
+            tracing::warn!(error, "what waits for a fresh lead was not carried");
+        }
         if went.read_at.is_none() {
             went.read_at = self.read_at(store, &went);
         }
@@ -1375,6 +1380,19 @@ impl Hands for RealHands<'_> {
             Via::Fresh
         };
         self.carry(plan, &plan.session, into, via, &plan.record_options)?;
+        if plan.earlier.is_none() {
+            // Its brief says it too: seen for real, one line of a brief is not
+            // always read first. This rides on its first hook, and starts no turn.
+            crate::asides::put(
+                &self.service.dir().join(crate::asides::FILE),
+                crate::asides::Aside {
+                    session: into.to_owned(),
+                    text: handover::brief_line(&plan.handover).trim().to_owned(),
+                    at: now_ms(),
+                    about: Some(KIND.to_owned()),
+                },
+            );
+        }
         if plan.earlier.is_some() {
             // The earlier conversation knows nothing of what happened since.
             let text = format!(

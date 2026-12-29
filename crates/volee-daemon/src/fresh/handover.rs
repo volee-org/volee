@@ -150,9 +150,23 @@ pub(crate) struct Named<'a> {
 
 /// The agents under `lead`, at any depth, in the order of the snapshot.
 pub(crate) fn under<'a>(snapshot: &'a Snapshot, lead: &str) -> Vec<&'a UiAgent> {
+    // A mission the lead asked for and coordinates itself has no agent between
+    // the two: who was linked to it by hand is under the lead all the same.
+    let of_its_mission = |agent: &UiAgent| {
+        let named = |card: &volee_proto::ui::MissionCard, name: &str| {
+            card.name == name
+                || card.shown.as_deref() == Some(name)
+                || card.before.iter().any(|before| before == name)
+        };
+        agent.mission.as_deref().is_some_and(|name| {
+            let mut cards = snapshot.missions.iter();
+            cards.any(|card| card.parent.as_deref() == Some(lead) && named(card, name))
+        })
+    };
     let is_under = |agent: &&UiAgent| {
         let above = crate::delegation::above(snapshot, &agent.session_id);
-        above.iter().any(|one| one.session_id == lead)
+        agent.session_id != lead
+            && (above.iter().any(|one| one.session_id == lead) || of_its_mission(agent))
     };
     snapshot.agents.iter().filter(is_under).collect()
 }
@@ -538,5 +552,27 @@ mod tests {
     fn the_brief_of_a_fresh_lead_names_its_handover() {
         let line = brief_line(Path::new("/state/handovers/L-9.md"));
         assert!(line.contains("Your handover is the file /state/handovers/L-9.md: read it first"));
+    }
+
+    #[test]
+    fn who_was_linked_to_a_mission_of_the_lead_is_under_it() {
+        let mut snapshot = snapshot();
+        // Linked by hand: no launch names an agent above it.
+        let mut linked = agent("x1", "guest", Place::Worker, None);
+        linked.mission = Some("billing".to_owned());
+        let mut elsewhere = agent("x2", "other", Place::Worker, None);
+        elsewhere.mission = Some("not of this lead".to_owned());
+        snapshot.agents.extend([linked, elsewhere]);
+        let names = |lead: &str| {
+            let below = under(&snapshot, lead);
+            below
+                .iter()
+                .map(|a| a.session_id.clone())
+                .collect::<Vec<_>>()
+        };
+        let below = names("l1");
+        assert!(below.contains(&"x1".to_owned()), "{below:?}");
+        assert!(!below.contains(&"x2".to_owned()) && !below.contains(&"l1".to_owned()));
+        assert_eq!(names("someone else"), [] as [String; 0]);
     }
 }
