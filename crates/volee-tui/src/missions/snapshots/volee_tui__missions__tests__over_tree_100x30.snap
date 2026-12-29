@@ -23,7 +23,7 @@ expression: shown
 │ mission  search-cart     │┃                                       ┊ ╭─ index ───── ◌ to close ─╮ ┃
 │ role     mission         │┃                                       •┈│ ctx ▰▰▰▱▱▱▱▱ 38%         │ ┃
 │ started  by lead         │┃                                         │ Opus 5.5                 │ ┃
-│ lead     none · L puts … │┃                                         ╰──────────────────────────╯ ┃
+│ lead     none · L gives… │┃                                         ╰──────────────────────────╯ ┃
 │ ctx      ?               │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

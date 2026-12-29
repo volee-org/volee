@@ -24,7 +24,7 @@ expression: quota
 │ branch   main            │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ╰──────────────────────────╯ ┃
 │ role     on its own · n… │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
 │ started  outside volee   │┃     ╎ ctx ▰▰▰▰▰▰▱▱ 71% cold    ╎      •┈│ changes CartPage.tsx     │ ┃
-│ lead     none · L puts … │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1       22% warm │ ┃
+│ lead     none · L gives… │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1       22% warm │ ┃
 │ ctx      ?               │┃                                         ╰──────────────────────────╯ ┃
 │ where    a terminal      │┃                                                                      ┃
 │                          │┃                                                                      ┃

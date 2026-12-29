@@ -24,7 +24,7 @@ expression: "screen(&mut app, width, height)"
 │ branch   main            │┃                                                                      ┃
 │ role     on its own · n… │┃  ╭╌ nightly-deps ╌╌ ● working ╌╮                                     ┃
 │ started  outside volee   │┃  ╎ deps                        ╎                                     ┃
-│ lead     none · L puts … │┃  ╎ ctx ▰▰▰▱▱▱▱▱ 38%            ╎                                     ┃
+│ lead     none · L gives… │┃  ╎ ctx ▰▰▰▱▱▱▱▱ 38%            ╎                                     ┃
 │ ctx      ?               │┃  ╎ Opus 5.5                    ╎                                     ┃
 │ where    a terminal      │┃  ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                     ┃
 │                          │┃                                                                      ┃

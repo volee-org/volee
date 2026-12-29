@@ -43,7 +43,7 @@ expression: "screen(&mut app, width, height)"
 │ branch   main                  │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ role     on its own · no lead… │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ started  outside volee         │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
-│ lead     none · L puts it und… │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ lead     none · L gives it one │┃                                                                                                                       │ feat/checkout                  │ ┃
 │ ctx      ?                     │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
 │ where    a terminal            │┃                                                                                                                       │ Opus 5.5                       │ ┃
 │                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃

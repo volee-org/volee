@@ -43,7 +43,7 @@ expression: "screen(&mut app, width, height)"
 │ branch   main                  │┃                                                                                                                                                          ┃
 │ role     on its own · no lead… │┃                                                                                                                                                          ┃
 │ started  outside volee         │┃                                                                                                                                                          ┃
-│ lead     none · L puts it und… │┃                                                                                                                                                          ┃
+│ lead     none · L gives it one │┃                                                                                                                                                          ┃
 │ ctx      ?                     │┃                                                                                                                                                          ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

@@ -372,8 +372,7 @@ signs are before the names in the rail, in the list and on the overview.
 **What nobody leads is set apart.** When there is a lead, the missions it does not lead are
 under a quiet heading, `Without a lead`, below its own, and the sessions nobody started from
 volee are under `On their own`, with a blank row above when rows are free. Nothing links them
-to the trunk, on purpose: the detail of one says who started it, and `lead  none · L puts it
-under one`.
+to the trunk, on purpose: the detail of one says who started it, and `lead  none · L gives it one`.
 
 **The head of its bird** is at the start of the first line of a card, in the colours the agent
 has on the oak and in Messages. It is three characters, never moves and says nothing of the

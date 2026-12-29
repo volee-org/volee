@@ -298,7 +298,7 @@ pub(super) fn without_a_lead(app: &App, agent: &UiAgent) -> Option<(String, Stri
         None if agent.launch.is_some() => "from volee".to_owned(),
         None => "outside volee".to_owned(),
     };
-    Some((by, "none · L puts it under one".to_owned()))
+    Some((by, "none · L gives it one".to_owned()))
 }
 
 /// How a line of it is written.

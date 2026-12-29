@@ -1799,14 +1799,14 @@ fn the_detail_says_who_started_what_nobody_leads_and_how_it_gets_a_lead() {
     let mut app = on("chief-01", with_one_nobody_leads());
     let shown = text(&draws(&mut app, (200, 56)));
     assert!(shown.contains("started  outside volee"), "{shown}");
-    assert!(shown.contains("lead     none · L puts it"), "{shown}");
+    assert!(shown.contains("lead     none · L gives it one"), "{shown}");
     app.selected = Some("alone-a".to_owned());
     let shown = text(&draws(&mut app, (200, 56)));
-    assert!(shown.contains("lead     none · L puts it"), "{shown}");
+    assert!(shown.contains("lead     none · L gives it one"), "{shown}");
     // Under a lead, nothing of it.
     app.selected = Some("chief-00".to_owned());
     let shown = text(&draws(&mut app, (200, 56)));
-    assert!(!shown.contains("L puts it"), "{shown}");
+    assert!(!shown.contains("L gives it one"), "{shown}");
 }
 
 #[test]

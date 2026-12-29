@@ -43,7 +43,7 @@ expression: card
 │ branch   deps                  │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ role     on its own · no lead… │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ started  outside volee         │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
-│ lead     none · L puts it und… │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ lead     none · L gives it one │┃                                                                                                                       │ feat/checkout                  │ ┃
 │ model    Opus 5.5              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22% warm          │ ┃
 │ ctx      71% of 400k, the aut… │┃                                                                                                                       │ Opus 5.5                       │ ┃
 │ cache    cold for 65 min (liv… │┃                                                                                                                       ╰────────────────────────────────╯ ┃

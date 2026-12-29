@@ -43,7 +43,7 @@ expression: "screen(&mut app, width, height)"
 │ changes  +212 −18 ↑3           │┃                                                                                                                                                          ┃
 │ role     on its own · no lead… │┃                                                                                                                                                          ┃
 │ started  outside volee         │┃                                                                                                                                                          ┃
-│ lead     none · L puts it und… │┃                                                                                                                                                          ┃
+│ lead     none · L gives it one │┃                                                                                                                                                          ┃
 │ model    Opus 5.5              │┃                                                                                                                                                          ┃
 │ ctx      38%                   │┃                                                                                                                                                          ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃

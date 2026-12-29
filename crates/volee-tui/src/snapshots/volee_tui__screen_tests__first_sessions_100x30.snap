@@ -27,7 +27,7 @@ expression: "screen(&mut app, width, height)"
 │ changes  +212 −18 ↑3     │┃                                                                      ┃
 │ role     on its own · n… │┃                                                                      ┃
 │ started  outside volee   │┃                                                                      ┃
-│ lead     none · L puts … │┃                                                                      ┃
+│ lead     none · L gives… │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
 ╰ M answer  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

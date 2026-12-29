@@ -115,6 +115,13 @@ pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     }
 }
 
+/// Whether the word `worker` starts at this cell.
+fn worker(buffer: &Buffer, x: u16, y: u16) -> bool {
+    let end = x.saturating_add(6).min(buffer.area.right());
+    let word: String = (x..end).map(|x| buffer[(x, y)].symbol()).collect();
+    word == "worker"
+}
+
 /// A line of the drawing: the links faint, each role like a card's title, with the
 /// sign and the frame its card has in the tree.
 fn painted(buffer: &mut Buffer, x: u16, y: u16, width: u16, line: &str) {
@@ -194,11 +201,4 @@ mod tests {
             assert!(first_sessions(width).iter().all(|l| l.width() <= width));
         }
     }
-}
-
-/// Whether the word `worker` starts at this cell.
-fn worker(buffer: &Buffer, x: u16, y: u16) -> bool {
-    let end = x.saturating_add(6).min(buffer.area.right());
-    let word: String = (x..end).map(|x| buffer[(x, y)].symbol()).collect();
-    word == "worker"
 }
