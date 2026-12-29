@@ -330,6 +330,10 @@ knows: no model writes it.
 them, then the sessions ON THEIR OWN. Only the name moves with the depth: every other column
 is at the same place on every row.
 
+There is no column for the role. It is read where the row is: under which lead, under which
+mission, or under ON THEIR OWN. `◆` is before the name of what leads, a lead or a mission,
+and the detail of the selected row says its role in words.
+
 - `s` changes the order, and the lower edge of the frame says which one: most urgent first,
   latest first (whose state changed last), by name. It orders neighbours only, so a family
   is never split: an agent goes up with the most urgent, or the latest, of those under it.

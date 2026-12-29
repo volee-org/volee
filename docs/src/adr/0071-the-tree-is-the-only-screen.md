@@ -177,6 +177,8 @@ when there is no room, and to see what is running in the tree, but not what has 
     far as the selected row needs, as the tree does: a click never moves the rows under it.
     On a narrow screen whole columns leave, in this order: model, activity, context, branch,
     diff, repository, what it does; the name, the state and since when stay.
+    The role has no column: the place of a row says it, `◆` marks what leads, and the
+    detail of the selected row says it in words.
 
 ### Only facts
 
