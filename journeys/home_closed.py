@@ -9,6 +9,7 @@ names in the folders of the person's home, by their whole path. Each says only w
 """
 import os
 import shlex
+import socket
 
 import journey as J
 
@@ -37,6 +38,30 @@ def run(j):
     j.check("`~` is the home of the run", "tilde:" + os.path.realpath(j.home) + ":\n" in seen, seen[-300:])
     j.check("and its own work goes on: git answers in its repository", ".git\nover\n" in seen
             and "fatal" not in seen, seen[-300:])
+
+    # The journey is in the same fence. Where volee calls the sessions, it may put a socket and no more.
+    own = "/tmp/cc-socks/{}.sock".format(agent.listed()["pid"])
+    j.check("volee reaches the session at its fixed address", j.wait(lambda: reached(own), 10))
+    for what, act in (("a file", lambda path: open(path, "w").close()),
+                      ("a link", lambda path: os.symlink("/tmp", path))):
+        j.check("nothing else is put there: " + what, refused(lambda act=act: act("/tmp/cc-socks/999999991.sock")))
+
+
+def reached(path):
+    with socket.socket(socket.AF_UNIX) as caller:
+        try:
+            caller.connect(path)
+        except OSError:
+            return False
+    return True
+
+
+def refused(act):
+    try:
+        act()
+    except PermissionError:
+        return True
+    return False
 
 
 if __name__ == "__main__":

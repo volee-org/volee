@@ -194,8 +194,11 @@ def run(j):
     # ---- the AIs --------------------------------------------------------------------------------------------
     j.check("the AIs are listed, Claude Code first",
             ui.sees("THE AIS OF THIS MACHINE", "Claude Code", "volee works with it"), ui.screen()[-600:])
-    ui.keys("Down", "Enter")
-    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."))
+    ui.keys("Down")
+    j.check("the cursor goes to Codex", j.wait(
+        lambda: any("▸" in line and "Codex" in line for line in ui.screen().splitlines()), 5), ui.screen())
+    ui.keys("Enter")
+    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."), ui.screen())
 
     # ---- by hand: the projects -----------------------------------------------------------------------------
     ui.keys("m")
