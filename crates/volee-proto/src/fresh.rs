@@ -31,6 +31,10 @@ pub enum State {
         /// Its cache is cold: nothing warm is left behind.
         #[serde(default)]
         cold: bool,
+        /// Its notes are older than the person's last word: on the yes volee
+        /// asks it for them first, which is one more turn of that size.
+        #[serde(default)]
+        note: bool,
     },
     /// It is heavy, and is not replaced.
     Refused {
@@ -74,10 +78,19 @@ impl Fresh {
     #[must_use]
     pub fn line(&self, name: &str) -> String {
         match &self.state {
-            State::Ready { tokens: size, cold } => {
+            State::Ready {
+                tokens: size,
+                cold,
+                note,
+            } => {
                 let cache = if *cold { ", its cache is cold" } else { "" };
+                let first = if *note {
+                    ", after one turn that writes its notes"
+                } else {
+                    ""
+                };
                 format!(
-                    "{name} is heavy ({}{cache}): a fresh conversation is ready, on your yes",
+                    "{name} is heavy ({}{cache}): a fresh conversation is ready, on your yes{first}",
                     tokens(*size)
                 )
             }
@@ -219,7 +232,18 @@ mod tests {
         let ready = fresh(State::Ready {
             tokens: 300_000,
             cold: true,
+            note: false,
         });
+        let noted = fresh(State::Ready {
+            tokens: 300_000,
+            cold: false,
+            note: true,
+        });
+        assert_eq!(
+            noted.line("chief"),
+            "chief is heavy (300k): a fresh conversation is ready, on your yes, after one turn \
+             that writes its notes"
+        );
         assert_eq!(
             ready.line("chief"),
             "chief is heavy (300k, its cache is cold): a fresh conversation is ready, on your yes"
@@ -238,7 +262,8 @@ mod tests {
             Fresh {
                 state: State::Ready {
                     tokens: 5,
-                    cold: false
+                    cold: false,
+                    note: false,
                 },
                 since: 2
             }

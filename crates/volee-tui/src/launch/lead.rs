@@ -127,9 +127,9 @@ pub(super) fn brief(lead: &Lead) -> String {
          PUT THINGS IN ORDER\n\
          {linking}\n\
          YOUR NOTES\n\
-         Before you end a turn the person began, keep what they decided and each lasting rule, in \
-         their words: `{volee} note \"<what they decided>\"`, or `{volee} note \"nothing to \
-         keep\"`. A fresh conversation, if yours grows heavy, starts from these notes alone.\n\n\
+         Only when volee asks for your notes, keep what the person decided and each lasting \
+         rule, in their words: `{volee} note \"<what they decided>\"`, or `{volee} note \
+         \"nothing to keep\"`.\n\n\
          YOUR FIRST TURN: TAKE STOCK, THEN PROPOSE\n\
          Do not wait to be asked. Your first message from the person is a short request to take \
          stock and tidy up (\"Take stock of my projects and propose a tidy-up.\"), or nothing at \
@@ -204,12 +204,12 @@ mod tests {
     #[test]
     fn it_keeps_notes_of_what_the_person_decided() {
         let text = text();
-        assert!(text.contains("YOUR NOTES\nBefore you end a turn the person began"));
+        assert!(text.contains("YOUR NOTES\nOnly when volee asks for your notes, keep"));
         assert!(text.contains("`volee note \"<what they decided>\"`"));
         assert!(text.contains("`volee note \"nothing to keep\"`"));
-        // Three lines of a terminal, heading apart.
+        // Two lines of a terminal, heading apart: nothing is asked at each turn.
         let notes = text.split("YOUR NOTES\n").nth(1).unwrap();
-        assert!(notes.split("\n\n").next().unwrap().len() < 300);
+        assert!(notes.split("\n\n").next().unwrap().len() < 200);
     }
 
     #[test]

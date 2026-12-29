@@ -73,6 +73,9 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         AgainDone::NAME => ToItsEnd("an agent started again"),
         tune::TuneAsk::NAME => ToItsEnd("a change of the settings of an agent"),
         tune::TuneCancel::NAME => ToItsEnd("letting a change of settings go"),
+        volee_proto::fresh::FreshReplace::NAME => ToItsEnd("a fresh conversation for a lead"),
+        volee_proto::fresh::FreshBack::NAME => ToItsEnd("the way back of a fresh lead"),
+        volee_proto::fresh::FreshNote::NAME => ToItsEnd("a note of a lead"),
         // The disk and the settings.
         settings::SettingsSet::NAME => ToItsEnd("a setting"),
         volee_proto::practice::PracticeSet::NAME

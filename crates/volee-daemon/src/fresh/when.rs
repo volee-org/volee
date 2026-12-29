@@ -55,6 +55,11 @@ pub(crate) struct Facts {
     pub(crate) model: Option<String>,
     /// The state of its cache now.
     pub(crate) cache: Option<CacheState>,
+    /// When it last answered, how long its cache lives after an answer, and when
+    /// it turns cold: each as it was read, or `None`.
+    pub(crate) answered_at: Option<i64>,
+    pub(crate) lifetime_ms: Option<i64>,
+    pub(crate) cold_at: Option<i64>,
 
     pub(crate) rest: Rest,
     /// Its last words read as a wait for the person (ADR 0065): a guess that holds
@@ -120,6 +125,8 @@ pub(crate) enum Refusal {
     RunsWith(String),
     /// It asks something.
     Asks,
+    /// Its last words read as a wait for the person: a guess (ADR 0065).
+    SeemsToAsk,
     /// This agent asks it something.
     IsAsked(String),
     /// A change of its settings waits for the person.
@@ -158,6 +165,9 @@ impl Refusal {
                 )
             }
             Self::Asks => "not replaced: it asks something".to_owned(),
+            Self::SeemsToAsk => "not replaced: it seems to wait for you (read in its last \
+                                 words, a guess). Answer it, or write to it"
+                .to_owned(),
             Self::IsAsked(agent) => format!("not replaced: {agent} asks it something"),
             Self::ChangeWaits => {
                 "not replaced: a change of its settings waits for your yes".to_owned()
@@ -172,8 +182,7 @@ impl Refusal {
                 let word = word.map_or_else(String::new, |at| format!(" ({})", when(at)));
                 format!(
                     "not replaced: its notes are older than your last word to it{word}, or it has \
-                     none. What you decided since would be lost. It writes them at the end of its \
-                     next turn"
+                     none. What you decided since would be lost"
                 )
             }
             Self::Mode(moved) => format!(
@@ -250,6 +259,36 @@ pub(crate) fn judge(facts: &Facts, values: &Values, quiet_ms: i64) -> Verdict {
     }
 }
 
+/// The size of a lead that only its notes hold back: every other condition
+/// holds, and it is heavy, or would be once its cache is cold.
+pub(crate) fn only_notes(facts: &Facts, values: &Values, quiet_ms: i64) -> Option<u64> {
+    let size = facts.tokens?;
+    let ratio = Ratio::of(facts.model.as_deref());
+    let from = values.heavy_from(ratio, facts.window, CacheState::Cold);
+    let notes = matches!(refusal(facts, quiet_ms), Some(Refusal::Notes(_)));
+    (size >= from && notes).then_some(size)
+}
+
+/// Whether its cache is warm for sure: a note is asked of no other lead.
+pub(crate) fn is_warm(facts: &Facts) -> bool {
+    facts.cache == Some(CacheState::Warm)
+}
+
+/// Whether the lead is late in its rest and still warm: it has rested for the
+/// share of the lifetime of its cache that `note_late` says, and the cache does
+/// not turn cold within `note_before_cold_ms`. Each time was read: one that is
+/// missing, or a look that comes after that window, and nothing is asked.
+pub(crate) fn late_and_warm(facts: &Facts, values: &Values) -> bool {
+    let (Some(answered), Some(lifetime), Some(cold_at)) =
+        (facts.answered_at, facts.lifetime_ms, facts.cold_at)
+    else {
+        return false;
+    };
+    let (part, of) = values.note_late;
+    let from = answered + lifetime / of.max(1) * part;
+    is_warm(facts) && facts.now >= from && facts.now < cold_at - values.note_before_cold_ms
+}
+
 /// The first condition of a heavy lead that does not hold.
 pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     if !facts.ours {
@@ -262,7 +301,7 @@ pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     match facts.rest {
         Rest::Works => return Some(Refusal::Works),
         Rest::Asks => return Some(Refusal::Asks),
-        Rest::Rests if facts.waits_in_words => return Some(Refusal::Asks),
+        Rest::Rests if facts.waits_in_words => return Some(Refusal::SeemsToAsk),
         Rest::Rests => {}
     }
     // 3. Nothing runs with it.
@@ -448,7 +487,9 @@ mod tests {
         assert_eq!(said(&asks), "not replaced: it asks something");
         assert!(!asks.passes());
         // A wait read in its last words is a guess, and holds it all the same.
-        assert_eq!(refused(|f| f.waits_in_words = true), Refusal::Asks);
+        let seems = refused(|f| f.waits_in_words = true);
+        assert_eq!(seems, Refusal::SeemsToAsk);
+        assert!(said(&seems).contains("a guess") && !seems.passes());
         let asked = refused(|f| f.asked_by = Some("builder".to_owned()));
         assert_eq!(said(&asked), "not replaced: builder asks it something");
         let change = refused(|f| f.change_waits = true);
@@ -546,7 +587,7 @@ mod tests {
         assert_eq!(
             sentence,
             "not replaced: its notes are older than your last word to it (at 7), or it has none. \
-             What you decided since would be lost. It writes them at the end of its next turn"
+             What you decided since would be lost"
         );
         let unreadable = refused(|f| f.notes = Notes::Unreadable);
         assert_eq!(unreadable, Refusal::Unread("when its notes were written"));
@@ -597,5 +638,85 @@ mod tests {
             "its conversation is 260k and its cache is cold: its next turn writes all of it again"
         );
         assert!(heavy_words(1_200_000, Moment::Warm).starts_with("its conversation is 1.2M:"));
+    }
+
+    /// A lead whose notes are older than the person's last word, and nothing else.
+    fn stale(tokens: u64, cache: CacheState) -> Facts {
+        let mut facts = ready();
+        facts.tokens = Some(tokens);
+        facts.cache = Some(cache);
+        facts.notes = Notes::Written {
+            file: NOW - 3 * HOUR,
+            hook: Some(NOW - 3 * HOUR),
+        };
+        facts
+    }
+
+    #[test]
+    fn only_its_notes_hold_a_lead_from_the_cold_size() {
+        let values = Values::default();
+        let only = |facts: &Facts| only_notes(facts, &values, HOUR);
+        // Warm and between the two sizes: not heavy yet, and it would be once cold.
+        let between = stale(130_000, CacheState::Warm);
+        assert_eq!(judged(&between), Verdict::Light);
+        assert_eq!(only(&between), Some(130_000));
+        assert_eq!(only(&stale(100_000, CacheState::Warm)), None);
+        // Its notes are up to date, or something else holds it: nothing to ask.
+        let mut noted = ready();
+        noted.tokens = Some(130_000);
+        assert_eq!(only(&noted), None);
+        for change in [
+            (|f| f.rest = Rest::Works) as fn(&mut Facts),
+            |f| f.asked_by = Some("w1".to_owned()),
+            |f| f.shown = Some(true),
+            |f| f.prompted_at = Some(NOW - 60_000),
+            |f| f.in_flight = true,
+            |f| f.background = false,
+        ] {
+            let mut held = stale(260_000, CacheState::Warm);
+            change(&mut held);
+            assert_eq!(only(&held), None, "{held:?}");
+        }
+        let mut unmeasured = stale(260_000, CacheState::Warm);
+        unmeasured.tokens = None;
+        assert_eq!(only(&unmeasured), None);
+    }
+
+    #[test]
+    fn a_note_is_asked_late_in_a_rest_and_only_while_warm() {
+        let values = Values::default();
+        let at = |rested: i64, cache: CacheState| {
+            let mut facts = stale(130_000, cache);
+            facts.answered_at = Some(NOW - rested);
+            facts.lifetime_ms = Some(HOUR);
+            facts.cold_at = Some(NOW - rested + HOUR);
+            facts
+        };
+        let minute = 60_000;
+        assert!(!late_and_warm(&at(10 * minute, CacheState::Warm), &values));
+        assert!(!late_and_warm(&at(39 * minute, CacheState::Warm), &values));
+        assert!(late_and_warm(&at(40 * minute, CacheState::Warm), &values));
+        assert!(late_and_warm(&at(58 * minute, CacheState::Warm), &values));
+        // Too close to the end, or after it: the look came too late.
+        assert!(!late_and_warm(
+            &at(59 * minute + 1, CacheState::Warm),
+            &values
+        ));
+        assert!(!late_and_warm(&at(61 * minute, CacheState::Cold), &values));
+        assert!(!late_and_warm(
+            &at(45 * minute, CacheState::Unknown),
+            &values
+        ));
+        // A time that was not read is not taken as true.
+        for forget in [
+            (|f| f.answered_at = None) as fn(&mut Facts),
+            |f| f.lifetime_ms = None,
+            |f| f.cold_at = None,
+        ] {
+            let mut facts = at(45 * minute, CacheState::Warm);
+            forget(&mut facts);
+            assert!(!late_and_warm(&facts, &values));
+        }
+        assert!(is_warm(&at(0, CacheState::Warm)) && !is_warm(&at(0, CacheState::Unknown)));
     }
 }

@@ -2043,6 +2043,8 @@ impl Sources {
         let roles = roles::read(roles_file);
         if crate::follow::Ways::read(&store).names_the_past(&launches, &roles) {
             crate::follow::carry(&store, dir).map_err(warn).ok();
+        } else {
+            crate::follow::carry_late(&store).map_err(warn).ok();
         }
         // What was listed before may be over.
         let (Some(at), None) = (now.view.updated_at, &now.view.error) else {
