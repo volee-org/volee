@@ -90,6 +90,11 @@ when there is no room, and to see what is running in the tree, but not what has 
    from one start to the next. When the oak has no room for a mission on its side, it puts it on
    the other one in its own drawing, for that moment: nothing is written, and the cards do not
    move. When the oak shows a mission before the tree does, the side it chose is kept for both.
+   At the first start after an older volee, its oak gives the sides. If it has several missions,
+   all on one side, that half would stay empty for good: only then, once, every mission is given
+   a side again by the rule above, and the oak follows. An oak with all of its missions on one
+   side is set aside at the next starts too when the kept sides have them on both. So one that
+   put them there for want of room is drawn afresh at the next start.
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.
