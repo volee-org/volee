@@ -20,6 +20,8 @@ pub struct CheckRun {
     pub session_id: String,
     /// The tool call, as Claude Code names it.
     pub call_id: String,
+    /// The root of the worktree it ran in.
+    pub folder: String,
     /// The check as it was declared then.
     pub command: String,
     /// When it started, in milliseconds since the Unix epoch.
@@ -36,21 +38,22 @@ pub struct CheckRun {
     pub tree: Option<String>,
 }
 
-const COLUMNS: &str =
-    "repo, session_id, call_id, command, started_at, ended_at, ended, code, tree_before, tree";
+const COLUMNS: &str = "repo, session_id, call_id, folder, command, started_at, ended_at, ended, code, tree_before, \
+     tree";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<CheckRun> {
     Ok(CheckRun {
         repo: row.get(0)?,
         session_id: row.get(1)?,
         call_id: row.get(2)?,
-        command: row.get(3)?,
-        started_at: row.get(4)?,
-        ended_at: row.get(5)?,
-        ended: row.get(6)?,
-        code: row.get(7)?,
-        tree_before: row.get(8)?,
-        tree: row.get(9)?,
+        folder: row.get(3)?,
+        command: row.get(4)?,
+        started_at: row.get(5)?,
+        ended_at: row.get(6)?,
+        ended: row.get(7)?,
+        code: row.get(8)?,
+        tree_before: row.get(9)?,
+        tree: row.get(10)?,
     })
 }
 
@@ -59,8 +62,9 @@ impl Store {
     pub fn put_check_run(&self, run: &CheckRun) -> Result<(), StoreError> {
         let transaction = self.connection.unchecked_transaction()?;
         transaction.execute(
-            "INSERT INTO check_runs (repo, session_id, call_id, command, started_at, ended_at, \
-             ended, code, tree_before, tree) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) \
+            "INSERT INTO check_runs (repo, session_id, call_id, folder, command, started_at, \
+             ended_at, ended, code, tree_before, tree) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) \
              ON CONFLICT (session_id, call_id) DO UPDATE SET ended_at = excluded.ended_at, \
              ended = excluded.ended, code = excluded.code, \
              tree_before = excluded.tree_before, tree = excluded.tree",
@@ -68,6 +72,7 @@ impl Store {
                 run.repo,
                 run.session_id,
                 run.call_id,
+                run.folder,
                 run.command,
                 run.started_at,
                 run.ended_at,
@@ -119,6 +124,7 @@ mod tests {
             repo: "/work/shop".to_owned(),
             session_id: session.to_owned(),
             call_id: call.to_owned(),
+            folder: "/work/shop".to_owned(),
             command: command.to_owned(),
             started_at: 1,
             ended_at: None,

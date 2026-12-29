@@ -292,7 +292,7 @@ fn every_package(words: &[String]) -> bool {
     options.any(|word| matches!(word.as_str(), "--workspace" | "--all"))
 }
 
-fn assigns(word: &str) -> bool {
+pub(crate) fn assigns(word: &str) -> bool {
     word.split_once('=').is_some_and(|(name, _)| {
         !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     })
@@ -300,7 +300,7 @@ fn assigns(word: &str) -> bool {
 
 /// Whether an assignment changes nothing of the tests: the variables of the list,
 /// and a folder more to find programs in.
-fn harmless(word: &str) -> bool {
+pub(crate) fn harmless(word: &str) -> bool {
     assigns(word)
         && word.split_once('=').is_some_and(|(name, value)| {
             HARMLESS.contains(&name) || name == "PATH" && value.ends_with(":$PATH")
@@ -397,7 +397,7 @@ fn names_tests(word: &str) -> bool {
 
 /// The commands of a line in their words, and whether only `&&` is between them,
 /// with nothing the shell reads as more than words.
-fn split(line: &str) -> (Vec<Vec<String>>, bool) {
+pub(crate) fn split(line: &str) -> (Vec<Vec<String>>, bool) {
     let mut found: Vec<Vec<String>> = Vec::new();
     let mut words: Vec<String> = Vec::new();
     let mut word: Option<String> = None;

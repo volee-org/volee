@@ -280,6 +280,7 @@ const MIGRATIONS: &[&str] = &[
         repo        TEXT NOT NULL,
         session_id  TEXT NOT NULL,
         call_id     TEXT NOT NULL,
+        folder      TEXT NOT NULL,
         command     TEXT NOT NULL,
         started_at  INTEGER NOT NULL,
         ended_at    INTEGER,
