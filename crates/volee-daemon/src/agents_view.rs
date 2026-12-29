@@ -642,6 +642,7 @@ impl Agents {
         about: &About,
     ) -> Result<AgentsView, DaemonError> {
         let called = Instant::now();
+        let _acting = self.repos.acting();
         let known = async {
             let unknown = |newest: &Newest| newest.error.is_some() || newest.listing.is_none();
             if unknown(&self.newest()) {
@@ -681,7 +682,12 @@ impl Agents {
                 }
                 again = self.repos.urge(&folders, call, said);
                 drop(inner);
-                if !again && ended.changed().await.is_err() {
+                if again {
+                    continue;
+                }
+                // Woken by a run that ends, or to see whether git hangs where it waits.
+                let woken = tokio::time::timeout(self.repos.looks_again(), ended.changed());
+                if matches!(woken.await, Ok(Err(_))) {
                     return Err(self.no_answer(about));
                 }
             }
