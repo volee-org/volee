@@ -158,7 +158,10 @@ when there is no room, and to see what is running in the tree, but not what has 
     are compared, not the faint ones, which are all far from them: a green or a yellow frame
     always tells a state. A test measures both in each theme. A state is always written with a
     word or a sign as well, never told by a colour alone, and where a card is narrow the word of
-    an agent that waits is the last thing to go: the name is cut before it, then the marks.
+    an agent that waits is the last thing to go: the name is cut before it, then the marks. A
+    preparation has a shorter word that says the same (`prep 6 s`, `your yes?`, `no start`): it
+    comes before a name is cut, since two missions that begin alike looked the same beside
+    `preparing 6 s`.
 14. **What runs is shown under the card of who launched it**: commands, subagents, monitors,
     programs left on their own. Three lines at most, each with a name a person understands and since
     when. The name is the description the agent gave, else the program and its own argument

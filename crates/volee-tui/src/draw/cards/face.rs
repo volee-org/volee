@@ -605,7 +605,11 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
     // Beside the whole name if it can be, else beside what is left of it; the sign
     // alone comes last.
     let cut = if tells { least } else { name.width() };
+    // A preparation has a shorter word that says the same: it comes before a name
+    // cut short, which then has all the room that is left.
+    let brief = agent.preparation.as_ref().map(|_| &ways[2]);
     let state = (ways[..2].iter().find(|state| leaves(state, name.width())))
+        .or_else(|| brief.filter(|state| leaves(state, cut)))
         .or_else(|| ways[1..3].iter().find(|state| leaves(state, cut)))
         .unwrap_or(&ways[3]);
     let right = taken(marks, state).min(room);
