@@ -120,15 +120,8 @@ It also says how late a state reaches the interface, with 12 then 40 agents (`--
 To measure something else than the tree, add a line to `SCENES` in `perf.py`: a function that opens it
 on an interface that is ready. `perf_selftest.py` checks what it concludes, on invented measures.
 
-## Which ones a change asks for
-
-`python3 journeys/choice.py --since v0.30.0` says which journeys the changes since a version ask for,
-and why. It plays nothing. The rule leaves a journey out only when nothing that changed can be seen by
-one: pages, tests, the version number. What merges, removes, answers a permission or writes settings
-is played even then. `choice_selftest.py` checks the rule on invented changes.
-
-Tried on the ten versions from 0.24.0 to 0.30.0, it asks for every journey each time: it says when a
-gate may be made shorter, and a version of volee has not been such a case yet.
+A gate plays every journey, whatever changed. A rule that leaves out those no change can reach was
+tried on the ten versions from 0.24.0 to 0.30.0: it asked for every journey each time.
 
 ## What each covers
 

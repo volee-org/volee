@@ -48,7 +48,7 @@ def run(j):
         return J.read_text(calls).splitlines() if os.path.exists(calls) else []
 
     agent = j.agent("w", TASK.format(name=name), mode="acceptEdits",
-                    extra=["-w", j.prefix + "-w", "--allowedTools", "Bash(git:*)"])
+                    extra=["-w", j.prefix + "-w", "--allowedTools", "Bash"])
     ui = j.interface()
     j.require("the worker commits on its own branch", j.wait(committed, 120, 1), committed())
     j.require("it finishes its turn", j.wait(agent.resting, 90, 1))
