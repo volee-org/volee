@@ -51,8 +51,8 @@ volee asks an agent to quit:
 - when its settings change, for a few seconds.
 
 When Claude Code starts a copy of a session instead of resuming it, volee stops that copy at once.
-When a mission is closed, the programs it left are asked one by one, only those proven to come from
-its agents.
+When a mission is closed, or an agent is ended because its work is delivered, the programs left running are
+asked to stop too, one by one, and only those proven to come from these agents.
 
 ## A project's own rules
 

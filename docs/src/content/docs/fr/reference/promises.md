@@ -52,8 +52,8 @@ volee demande à un agent de se fermer :
 - quand ses réglages changent, le temps de le relancer.
 
 Quand Claude Code démarre une copie d'une session au lieu de la reprendre, volee arrête aussitôt
-cette copie. Quand une mission est close, volee demande aussi aux programmes laissés par ses agents de
-s'arrêter, un par un, mais seulement s'il a la preuve qu'ils viennent d'eux.
+cette copie. Quand une mission est close, ou qu'un agent est arrêté parce que son travail est livré, volee demande aussi
+aux programmes laissés de s'arrêter, un par un, mais seulement s'il a la preuve qu'ils viennent de ces agents.
 
 ## Les règles d'un projet
 

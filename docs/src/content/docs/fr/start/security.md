@@ -140,7 +140,7 @@ anglais).
 - **Il n'arrête jamais un agent de force.** Il lui demande de se fermer, sur votre ordre. Dans quatre cas,
   il le fait sans vous le demander :
   - Claude Code a démarré par erreur une copie d'une session : volee arrête cette copie ;
-  - le travail d'un agent est livré, et l'agent qui le dirige le dit ;
+  - le travail d'un agent est livré, et l'agent qui le dirige le dit : il est arrêté, avec les programmes qu'il a laissés ;
   - un lead change le modèle ou l'effort d'un agent, qui reprend ensuite la même conversation ;
   - un lead clôt une mission : ses agents sont arrêtés, avec les programmes qu'ils ont laissés.
 

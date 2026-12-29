@@ -126,7 +126,7 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
 - **It never cuts an agent by force.** It asks the agent to quit, when you say so. In four cases it does
   so without asking you:
   - Claude Code started a copy of a session by mistake: volee stops the copy;
-  - the work of an agent is delivered, and the agent in charge of it says so;
+  - the work of an agent is delivered, and the agent in charge of it says so: it stops, with the programs it left;
   - a lead changes the model or the effort of an agent, which comes back on the same conversation;
   - a lead closes a mission: its agents stop, with the programs they left.
 
