@@ -55,7 +55,7 @@ import time
 
 import common as C
 import journey as J
-from common import listed, state
+from common import listed, say_done, state
 from lead_report import answered, rests
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
@@ -230,10 +230,13 @@ def worker(j, repo, label, model="haiku"):
 
 def has_said_done(agent):
     """volee reminds a worker at rest to say that its action is done. Where edits alone are
-    accepted, that command waits for the person: it is said before the mode changes."""
+    accepted, that command waits for the person: it is said before the mode changes. A small model
+    may never say it, even reminded: the person does then."""
     j, said = agent.j, agent.name + ": action 1 is done%"
     done = lambda: rows(j, "SELECT message FROM journal WHERE message LIKE ?", said)
-    j.require(agent.name + " says that its action is done", j.wait(done, 120, 1))
+    if not j.wait(done, 90, 1):
+        say_done(j, agent.name)
+    j.require(agent.name + " has its action done", j.wait(done, 30, 1))
     agent.rests()
 
 

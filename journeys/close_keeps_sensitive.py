@@ -26,7 +26,7 @@ import time
 import common as C
 import journey as J
 import ours
-from common import launch, listed, new_lead, rest_for_good
+from common import launch, listed, new_lead, rest_for_good, say_done
 from worktrees import row_of, select, unfold
 
 FILES = 3
@@ -125,6 +125,8 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
         [git("rev-list", "--count", "main.." + branch_of(m)).stdout.strip() for m in missions])
     rest_for_good(j, "the missions rest for good, their coordinators told of their workers",
                   missions + workers, workers)
+    for mission in missions:
+        say_done(j, mission)
 
     # ---- what a person leaves behind -----------------------------------------------
     def lab(mission):
