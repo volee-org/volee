@@ -15,6 +15,7 @@
 //! deleted, nothing is merged or published, and no agent that works is stopped.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -24,10 +25,13 @@ use volee_proto::ui::Snapshot;
 
 use crate::actions::Actions;
 use crate::acts::now_ms;
+use crate::missions::finished::CLOSE_AFTER_MS;
 use crate::practice::Offer;
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
+
+mod close;
 
 /// How often the facts are looked at when nothing changes: time alone makes a
 /// wait old.
@@ -39,19 +43,23 @@ const LOOK: Duration = Duration::from_secs(60);
 pub(crate) struct Values {
     /// `guessed_wait_old`: from when a guessed wait is old.
     pub(crate) guessed_wait_old_ms: i64,
+    /// `close_after`: how long a mission stays finished before it is closed.
+    pub(crate) close_after_ms: i64,
 }
 
 impl Default for Values {
     fn default() -> Self {
         Self {
             guessed_wait_old_ms: GUESSED_WAIT_OLD_MS,
+            close_after_ms: CLOSE_AFTER_MS,
         }
     }
 }
 
 impl Values {
     /// The defaults, but for what a trial lowers through the environment of
-    /// the daemon: `VOLEE_GUESSED_WAIT_OLD_SECS`. Read once, when it starts.
+    /// the daemon: `VOLEE_GUESSED_WAIT_OLD_SECS` and `VOLEE_CLOSE_AFTER_SECS`.
+    /// Read once, when it starts.
     pub(crate) fn read(variable: impl Fn(&str) -> Option<String>) -> Self {
         let seconds = |name: &str| {
             let seconds = variable(name)?.trim().parse::<u64>().ok()?;
@@ -61,6 +69,9 @@ impl Values {
         if let Some(old) = seconds("VOLEE_GUESSED_WAIT_OLD_SECS") {
             values.guessed_wait_old_ms = old;
         }
+        if let Some(after) = seconds("VOLEE_CLOSE_AFTER_SECS") {
+            values.close_after_ms = after;
+        }
         values
     }
 }
@@ -69,6 +80,11 @@ pub(crate) struct Service {
     shared: Arc<Shared>,
     actions: Arc<Actions>,
     values: Values,
+    /// This program, to run the close of the person; none when it cannot be
+    /// told, and then no mission is closed or proposed.
+    program: Option<PathBuf>,
+    /// What was asked of the close, by mission.
+    closes: Mutex<close::Closes>,
     /// The agents whose old wait is offered as an advice, by session.
     offered: Mutex<HashSet<String>>,
 }
@@ -87,6 +103,8 @@ pub(crate) async fn watch(
         shared,
         actions,
         values: Values::read(|name| std::env::var(name).ok()),
+        program: std::env::current_exe().ok(),
+        closes: Mutex::default(),
         offered: Mutex::default(),
     });
     loop {
@@ -129,6 +147,7 @@ impl Service {
             return;
         };
         self.old_waits(&snapshot);
+        self.finished_missions(&snapshot);
     }
 
     /// The guessed waits that grew old (ADR 0079, 5.13).
@@ -218,6 +237,12 @@ mod tests {
         let lowered =
             Values::read(|name| (name == "VOLEE_GUESSED_WAIT_OLD_SECS").then(|| " 30 ".to_owned()));
         assert_eq!(lowered.guessed_wait_old_ms, 30_000);
+        assert_eq!(lowered.close_after_ms, 10 * 60 * 1000);
+        let both = Values::read(|_| Some("5".to_owned()));
+        assert_eq!(
+            (both.guessed_wait_old_ms, both.close_after_ms),
+            (5_000, 5_000)
+        );
         let wrong = Values::read(|_| Some("soon".to_owned()));
         assert_eq!(wrong, Values::default());
     }

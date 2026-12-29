@@ -25,10 +25,10 @@ expression: "screen(&mut app, width, height)"
 │     ║    a coordinator for one wor…   proposes         everything │ project, then everything. A practice you   ║min  ┃
 │     ║    automatic merge              proposes         everything │ set apart on its line wins over all        ║min  ┃
 │     ║    old guessed waits            does it          everything │ three.                                     ║n ─╮ ┃
-│     ║                                                             │                                            ║   │ ┃
-╰─ ? k║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-╭─ api║    a heavy session              builder       refused twice │                                            ║   │ ┃
-│ ◉ pe║                                                             │                                            ║   │ ┃
+│     ║    close a finished mission     proposes         everything │                                            ║   │ ┃
+╰─ ? k║                                                             │                                            ║   │ ┃
+╭─ api║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+│ ◉ pe║    a heavy session              builder       refused twice │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃

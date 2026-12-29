@@ -23,19 +23,33 @@ pub(crate) async fn list(all: bool, json: bool) -> Result<()> {
     Ok(())
 }
 
+/// How `volee mission close` was asked.
+#[derive(Debug, Default)]
+pub(crate) struct How {
+    pub(crate) summary: Option<String>,
+    pub(crate) dry_run: bool,
+    pub(crate) json: bool,
+    pub(crate) remove: Vec<String>,
+    pub(crate) frozen: bool,
+    pub(crate) undone: Vec<u32>,
+    /// Only when it is entirely over (`--finished`), and what it may do then.
+    pub(crate) finished: Option<volee_tui::close::finished::Asked>,
+}
+
 /// `volee mission close`: the same rule and the same tidying as `space a c`
 /// (ADR 0028). The refusal goes to stderr with a non-zero exit. When an agent
 /// runs it, that agent is named in the journal and is never stopped itself.
-pub(crate) async fn close(
-    name: String,
-    summary: Option<String>,
-    dry_run: bool,
-    json: bool,
-    remove: Vec<String>,
-    frozen: bool,
-    undone: Vec<u32>,
-) -> Result<()> {
+pub(crate) async fn close(name: String, how: How) -> Result<()> {
     use anyhow::{Context, bail};
+    let How {
+        summary,
+        dry_run,
+        json,
+        remove,
+        frozen,
+        undone,
+        finished,
+    } = how;
     let snapshot = snapshot().await?;
     let name = volee_proto::mission::identity(&snapshot.missions, &name).to_owned();
     if !snapshot
@@ -70,6 +84,16 @@ pub(crate) async fn close(
         // The refusal is for people: the lines say why.
         Err(lines) => bail!("{}", lines.join("\n")),
     };
+    // Entirely over, or nothing at all: judged on the plan, before anybody is stopped.
+    if let Some(asked) = finished {
+        let why = volee_tui::close::finished::refusals(&plan, &snapshot, asked);
+        if !why.is_empty() {
+            bail!(
+                "{}",
+                volee_tui::close::finished::refusal(&name, &why).join("\n")
+            );
+        }
+    }
     let report = if dry_run {
         plan.expected()
     } else {

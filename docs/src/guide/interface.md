@@ -1138,6 +1138,19 @@ It is refused, with the reason, while an agent of the mission, or a subagent of
 one, is working or waits for you. Finished work does not hold it open: closing
 does not ask you to have read it, because nothing that landed nowhere is lost.
 
+A mission that is finished can be closed without you, by the setting of [good
+practice](configuration.md) named `close_finished`. Finished means: every action of it is
+done, the version it prepares is published, none of its agents works, asks or seems to
+wait, no message is on its way to one, and nothing changed in it for ten minutes. With
+`propose`, an advice offers to close it, and its yes closes it as `space a c` does, the
+agents of it that rest included. Set apart by its name to `look_after`, volee closes it
+itself after those ten minutes, and only when it is entirely over: as soon as a worktree
+would stay (a change that is not committed, a branch that is not in its base, files git
+ignores, a build among them), an agent would be left, or an agent of it is still there,
+nothing at all is done and the Journal says why, once. By itself volee stops nobody. The
+Journal says what was closed and removed, and History (`H`) keeps the mission. A general
+position never closes a mission: under it, the close is proposed.
+
 It is refused too, and no agent is stopped, when nobody can say what would be lost:
 
 - **A repository does not answer** (git or GitHub). The refusal names it: a disk or

@@ -7,6 +7,7 @@ mod alive;
 mod closes;
 mod door;
 mod facts;
+pub(crate) mod finished;
 mod keep;
 mod launched;
 mod names;

@@ -1041,6 +1041,16 @@ enum MissionCommand {
         /// The refusal names them; one that is not named here still blocks.
         #[arg(long, value_name = "NUMBERS", value_delimiter = ',')]
         undone: Vec<u32>,
+        /// Close it only when it is entirely over: refuse, and change nothing,
+        /// as soon as a worktree would stay, an agent would be left, an action
+        /// is not done or a consent is needed. What volee runs when it closes
+        /// a finished mission by itself.
+        #[arg(long, conflicts_with_all = ["remove", "frozen", "undone"])]
+        finished: bool,
+        /// With `--finished`: refuse also when an agent would have to be
+        /// stopped.
+        #[arg(long, requires = "finished")]
+        stop_nobody: bool,
     },
 }
 
@@ -1241,7 +1251,23 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             remove,
             frozen,
             undone,
-        } => cmd::mission::close(name, summary, dry_run, json, remove, frozen, undone).await,
+            finished,
+            stop_nobody,
+        } => {
+            let finished = finished.then_some(volee_tui::close::finished::Asked {
+                stops: !stop_nobody,
+            });
+            let how = cmd::mission::How {
+                summary,
+                dry_run,
+                json,
+                remove,
+                frozen,
+                undone,
+                finished,
+            };
+            cmd::mission::close(name, how).await
+        }
     }
 }
 

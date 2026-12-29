@@ -120,6 +120,8 @@ pub const COORDINATOR_WORTH: &str = "coordinator_worth";
 pub const AUTO_MERGE: &str = "auto_merge";
 /// Guessed waits that grew old are set aside.
 pub const OLD_GUESSED_WAITS: &str = "old_guessed_waits";
+/// A mission that is finished is closed.
+pub const CLOSE_FINISHED: &str = "close_finished";
 
 /// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
@@ -136,6 +138,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(COORDINATOR_WORTH, Class::Advised, true),
     practice(AUTO_MERGE, Class::Advised, true),
     practice(OLD_GUESSED_WAITS, Class::OnByDefault, false),
+    practice(CLOSE_FINISHED, Class::Advised, true),
 ];
 
 /// The practice named `name`.
@@ -620,7 +623,7 @@ mod tests {
     fn the_names_are_those_of_the_decision_and_none_is_twice() {
         let mut names: Vec<&str> = PRACTICES.iter().map(|practice| practice.name).collect();
         let all = names.len();
-        assert!(all >= 13, "a practice is never taken away: {all}");
+        assert!(all >= 14, "a practice is never taken away: {all}");
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), all);
