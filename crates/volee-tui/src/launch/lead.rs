@@ -42,11 +42,11 @@ pub(super) fn link_commands(volee: &str) -> String {
     format!(
         "Put a session in its place (it changes only how volee lists it; nothing is typed in). \
          <session> is an id, the start of an id or a name:\n\
-         \x20 {volee} link <session> worker --mission <name>      a worker of that mission\n\
-         \x20 {volee} link <session> worker --lead <lead>          a worker straight under that lead\n\
-         \x20 {volee} link <session> mission <name> [--lead <lead>] [--objective <text>]   its coordinator\n\
-         \x20 {volee} link <session> lead                          make it a lead\n\
-         \x20 {volee} link <session> alone                         on its own (also how you unlink)\n"
+         \x20 {volee} link <session> worker --mission <name>\n\
+         \x20 {volee} link <session> worker --lead <lead>\n\
+         \x20 {volee} link <session> mission <name> [--lead <lead>] [--objective <text>]\n\
+         \x20 {volee} link <session> lead\n\
+         \x20 {volee} link <session> alone     on its own (also how you unlink)\n"
     )
 }
 
@@ -114,11 +114,11 @@ mod tests {
     fn it_names_every_role() {
         let text = text();
         for role in [
-            "lead:",
-            "coordinator:",
-            "worker:",
-            "subagent:",
-            "on its own:",
+            "lead (you)",
+            "coordinator (",
+            "worker (",
+            "subagent (",
+            "on its own (",
         ] {
             assert!(text.contains(role), "{role}");
         }
@@ -166,7 +166,9 @@ mod tests {
     fn nothing_is_deleted_without_a_yes_and_questions_have_choices() {
         let text = text();
         assert!(text.contains("never delete anything without the person's yes"));
-        assert!(text.contains("goes through the question tool (AskUserQuestion), with its choices written"));
+        assert!(text.contains(
+            "goes through the question tool (AskUserQuestion), with its choices written"
+        ));
         assert!(text.contains("recommended one first"));
         assert!(text.contains("never forbid it the question tool, in a task or a message"));
         assert!(text.contains("never carries words for you"));

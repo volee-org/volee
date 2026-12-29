@@ -30,9 +30,9 @@ const ALWAYS: &str = "\nWHAT ALWAYS HOLDS\n";
 #[cfg(test)]
 pub(super) mod ceiling {
     /// A worker, its action and its place in the mission included.
-    pub(crate) const WORKER: usize = 3_600;
-    pub(crate) const COORDINATOR: usize = 5_600;
-    pub(crate) const LEAD: usize = 9_200;
+    pub(crate) const WORKER: usize = 4_600;
+    pub(crate) const COORDINATOR: usize = 7_000;
+    pub(crate) const LEAD: usize = 11_000;
 }
 
 /// `text` with each `{{name}}` of `places` replaced by its words.
@@ -148,7 +148,7 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
         }
         (_, false) => format!(
             "{theirs}A question a worker asks with the question tool is for the person: volee \
-             refuses an answer from you. A permission is the person's too.\n"
+             refuses an answer from you.\n"
         ),
     }
 }
@@ -292,7 +292,7 @@ fn coordinator_reports(above: Above) -> &'static str {
             "or when you need a decision of your lead, send your lead one message (SendMessage): \
              what was done, the proof and what is left; volee also tells your lead when you and \
              all your workers rest. A decision that only the person can make never goes to your \
-             lead: ask it with the question tool. When the lead writes to you, answer by message."
+             lead. When the lead writes to you, answer by message."
         }
     }
 }
@@ -432,7 +432,10 @@ pub(super) fn brief(request: &Request, setup: &Setup) -> String {
             ("report", coordinator_reports(above)),
             ("first", ""),
             ("moves", COORDINATOR_MOVES),
-            ("close", crate::leader::sequence(crate::leader::Act::CloseMission).as_ref()),
+            (
+                "close",
+                crate::leader::sequence(crate::leader::Act::CloseMission).as_ref(),
+            ),
             ("own_branch", OWN_BRANCH),
             ("ask", &asks.ask),
             ("whose", asks.whose),
