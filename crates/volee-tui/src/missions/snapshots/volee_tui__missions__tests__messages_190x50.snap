@@ -2,31 +2,31 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                                    REPOSITORY CHANGES         BRANCH                CTX  MODEL     ┃
-│   ◆ lead                     ○ │┃ ▾ ◆ lead            ○ idle       5 min   missions 4  workers 2                           shop                       main                  38%  Opus 5.5  ┃
-│                                │┃ ├── ◆ login-times   ✓ to read    6 min   How long does a login last? · 1 done · 3 next   shop-web                                         38%  Opus 5.5  ┃
-│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗ 38%  Opus 5.5  ┃
-│▸  ◆ checkout-sl║  ▌ For you  1 to read     Between agents                                                                                             tab the other part  ║                ┃
+ VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃   NAME              STATE         SINCE   WHAT IT DOES                                   REPOSITORY CHANGES         BRANCH                CTX  MODEL     ┃
+│   ◆ lead                     ○ │┃ ▾ ◆ lead            ○ idle        5 min   missions 4  workers 2                          shop                       main                  38%  Opus 5.5  ┃
+│                                │┃ ├── ◆ login-times   ✓ finished    6 min   How long does a login last? · 1 done · 3 next  shop-web                                         38%  Opus 5.5  ┃
+│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗ 38%  Opus 5.5  ┃
+│▸  ◆ checkout-sl║  ▌ For you  1 finished     Between agents                                                                                            tab the other part  ║                ┃
 │   ◆ volee 0.25.║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║ 38%  Opus 5.5  ┃
-│   ◆ login-times║   TO READ · 1                                 │    ^>     login-times · mission · shop-web                                                               ║                ┃
+│   ◆ login-times║   FINISHED · 1 · nobody waits for an answer   │    ^>     login-times · mission · shop-web                                                               ║                ┃
 │   ◆ search-cart║  ▌  ^>   ✓ login-times                 6 min  │    LT     ✓ has finished · 6 min                                                                         ║ 38%  Opus 5.5  ┃
-│                ║  ▌  LT   How long does a login last?          │                                                                                                          ║ 38%  Opus 5.5  ┃
+│                ║  ▌  LT   said what came of an action          │                                                                                                          ║ 38%  Opus 5.5  ┃
 │                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │ How long does a login last?                                                                              ║                ┃
+│                ║                                               │ Finished, nobody waits for an answer: it said what came of « How long does a login last? ». Read it,     ║                ┃
+│                ║                                               │ keep it for later, or say you saw it.                                                                    ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │    1 Read the result                                                                                     ║                ┃
 │                ║                                               │      It opens here.                                                                                      ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │    2 Keep it for later                                                                                   ║                ┃
+│                ║                                               │      It stays in this list.                                                                              ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │    3 Seen: put it away                                                                                   ║                ┃
+│                ║                                               │      It leaves this list and the counts. The mission keeps the result.                                   ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │    i write to it                                                                                         ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
@@ -46,9 +46,9 @@ expression: shown
 │ where    a term║                                               │                                                                                                          ║                ┃
 │ ◇ product reads║                                               │                                                                                                          ║                ┃
 │                ║                                               │ This just came: read it first.                                                                           ║                ┃
-│                ╚═ 1 choose   i write   o its conversation   tab between agents ═══════════════════════════════════════════════════════════════════════════════════════════╝                ┃
+│                ╚═ ↑↓ 1-3 choose   i write   o its conversation   tab between agents ══════════════════════════════════════════════════════════════════════════════════════╝                ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  d diff  o result ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

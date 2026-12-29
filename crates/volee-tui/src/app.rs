@@ -172,7 +172,7 @@ impl Status {
     /// The same, where there is room to say what is to read.
     pub(crate) fn said(self) -> String {
         match self {
-            Self::Result => "result to read".to_owned(),
+            Self::Result => "finished, with a result".to_owned(),
             _ => self.words(),
         }
     }
@@ -189,8 +189,8 @@ impl Status {
             Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
             Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::AsksAbove => "asked above".to_owned(),
-            Self::Finished => "finished".to_owned(),
-            Self::Result => "to read".to_owned(),
+            // One word for both: nobody waits for an answer.
+            Self::Finished | Self::Result => "finished".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
@@ -353,6 +353,8 @@ pub enum Effect {
     CloseOver(Vec<crate::close::Plan>, Vec<String>),
     /// Ask the daemon.
     Call(Call),
+    /// Put this text in the clipboard.
+    Copy(String),
     /// Prepare a worktree, or read what prepares it.
     Prepare(crate::prepare::Ask),
     /// Write the theme chosen.
@@ -557,7 +559,7 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
 
 /// What a digit says on the tree and on the list: short, it has the bottom line
 /// of the smallest screen.
-const DIGIT: &str = "No numbered list here. M Messages, J Journal, W Worktrees.";
+const DIGIT: &str = "No list here. M Messages, J Journal, W Worktrees, H History.";
 
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
@@ -597,7 +599,11 @@ impl App {
         self.take_settings(&mut snapshot.settings);
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
+        let closed_now = self.closed_since(&snapshot);
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.say_what_was_left(&closed_now);
+        // A result that is open closes with its mission.
+        self.settle_entry();
         self.opinions.clone_from(&self.snapshot.opinions);
         self.hide_what_is_set_aside();
         self.follow_sessions();
@@ -780,8 +786,8 @@ impl App {
             return waits;
         }
         if !agent.alive {
-            // What it left is still to read, whether it runs or not.
-            return if agent.finished {
+            // What it left is still there, whether it runs or not.
+            return if agent.finished && !self.is_seen(agent) {
                 Status::Finished
             } else if self.has_result(agent) {
                 Status::Result
@@ -805,7 +811,7 @@ impl App {
             _ if agent.quota.is_some_and(|q| q.state == QuotaState::Back) => Status::Waiting,
             _ if agent.quota.is_some() => Status::Quota,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
-            _ if agent.finished => Status::Finished,
+            _ if agent.finished && !self.is_seen(agent) => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
@@ -889,7 +895,9 @@ impl App {
         let waiting = agents
             .iter()
             .filter(|a| there(a) && self.status(a).waits_for_you());
-        let to_read = agents.iter().filter(|a| self.own_status(a).is_to_read());
+        let to_read = agents
+            .iter()
+            .filter(|a| self.own_status(a).is_to_read() && !self.put_away(a));
         (waiting.count(), to_read.count())
     }
 
@@ -945,7 +953,116 @@ impl App {
 
     /// Whether the agent would be listed without the filter.
     pub(crate) fn listed(&self, agent: &UiAgent) -> bool {
-        self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
+        (self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone)
+            && !self.put_away(agent)
+    }
+
+    /// The missions that are open here and closed in `next`: closed just now,
+    /// by the person, a lead or a shell.
+    fn closed_since(&self, next: &Snapshot) -> Vec<String> {
+        let open = |card: &&MissionCard| card.closed_on.is_none();
+        let was_open = self.snapshot.missions.iter().filter(open);
+        was_open
+            .filter(|card| {
+                let mut named = next.missions.iter().filter(|m| m.name == card.name);
+                named.clone().any(|m| m.closed_on.is_some()) && named.all(|m| m.closed_on.is_some())
+            })
+            .map(|card| card.name.clone())
+            .collect()
+    }
+
+    /// Says once, when a mission is closed, who it left with work nothing proves
+    /// to be in its base, and where they are now: they leave the tree with it.
+    fn say_what_was_left(&mut self, closed: &[String]) {
+        for mission in closed {
+            let left = self.snapshot.agents.iter();
+            let left = left.filter(|a| self.put_away(a) && self.left_by(a) == Some(mission));
+            let names: Vec<String> = left.map(Self::name).collect();
+            if names.is_empty() {
+                continue;
+            }
+            let called = self.mission_called(mission).to_owned();
+            let whose = if names.len() == 1 {
+                "Its work is"
+            } else {
+                "Their work is"
+            };
+            self.hear(Report {
+                title: format!("{called} is closed"),
+                lines: vec![
+                    format!(
+                        "It left {}. {whose} not proven to be in its base.",
+                        names.join(", ")
+                    ),
+                    format!("Nothing is lost: W, under « left by {called} », until you decide."),
+                    "H has the mission and its result.".to_owned(),
+                ],
+            });
+        }
+    }
+
+    /// What the finished work of `agent` is now: its commits and its lines. The
+    /// same work has the same mark, and work that changed has another.
+    fn work_mark(agent: &UiAgent) -> String {
+        let changes = agent.changes.unwrap_or_default();
+        let (ahead, files) = (changes.ahead, changes.files);
+        let (plus, minus) = (changes.insertions, changes.deletions);
+        let branch = agent.branch.as_deref().unwrap_or_default();
+        format!("{branch} {ahead} {files} +{plus} -{minus}")
+    }
+
+    /// Whether the person said they saw the finished work of `agent`, as it is
+    /// now. Work that changed since is new.
+    pub(crate) fn is_seen(&self, agent: &UiAgent) -> bool {
+        let seen = self.kept.seen.get(&agent.session_id);
+        seen.is_some_and(|mark| *mark == Self::work_mark(agent))
+    }
+
+    /// The person saw the finished work of `session`: it leaves what is listed
+    /// as finished and the counts, until its work changes. Its worktree is in
+    /// Worktrees as long as nothing proves that its work is in its base.
+    pub(crate) fn see(&mut self, session: &str) -> bool {
+        let Some(agent) = self.agent(session) else {
+            return false;
+        };
+        let (mission, result) = (agent.mission.clone(), self.has_result(agent));
+        let finished = agent.finished;
+        let mark = Self::work_mark(agent);
+        if finished {
+            // Marks of sessions that are gone are of no use to anybody.
+            let there = |id: &String| self.snapshot.agents.iter().any(|a| a.session_id == *id);
+            let gone: Vec<String> = self
+                .kept
+                .seen
+                .keys()
+                .filter(|id| !there(id))
+                .cloned()
+                .collect();
+            for id in gone {
+                self.kept.seen.remove(&id);
+            }
+            self.kept.seen.insert(session.to_owned(), mark);
+        }
+        // What came of an action is read as it is when it is opened.
+        if let Some(mission) = mission.filter(|_| result) {
+            let cards = &self.snapshot.missions;
+            let card = cards.iter().find(|card| card.name == mission);
+            let newest = card
+                .and_then(|card| self.result_to_read(card))
+                .map(|a| a.id);
+            if let Some(id) = newest {
+                self.result_is_read(&mission, id);
+            }
+        }
+        finished || result
+    }
+
+    /// Whether a closed mission left it, and it neither runs nor waits for the
+    /// person: it is nowhere on the screen of the work in progress. History has
+    /// its mission, and Worktrees its work while nothing proves that it is in
+    /// its base.
+    pub(crate) fn put_away(&self, agent: &UiAgent) -> bool {
+        !agent.alive && self.left_by(agent).is_some() && !self.own_status(agent).waits_for_you()
     }
 
     /// Whether the agent keeps its place, running or not: a lead, or somebody of
@@ -959,42 +1076,26 @@ impl App {
             && (matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some())
     }
 
-    /// The closed missions that match the filter, the newest first, then those
-    /// only an agent they left names, which the daemon no longer sends.
+    /// What the leads that are gone left, by lead. Nothing of a closed mission
+    /// is here: its line is in History, and what it left in Worktrees.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
         let mut left: BTreeMap<Left<'_>, Vec<&UiAgent>> = BTreeMap::new();
         for agent in self.snapshot.agents.iter().filter(|a| self.shown(a)) {
-            if let Some(from) = self.left_under(agent) {
+            if let Some(from @ Left::Lead(_)) = self.left_under(agent) {
                 left.entry(from).or_default().push(agent);
             }
         }
         for agents in left.values_mut() {
             agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
         }
-        let mut closed = Vec::new();
-        for card in &self.snapshot.missions {
-            if card.closed_on.is_none() {
-                continue;
-            }
-            // Two missions of one name: the last one has them.
-            let from = Left::Mission(&card.name);
-            let agents = left.remove(&from).unwrap_or_default();
-            let named = [card.name.as_str(), card.called()];
-            let named = named.iter().any(|name| self.filter.names(name));
-            if !agents.is_empty() || named {
-                closed.push(ClosedMission {
-                    from,
-                    card: Some(card),
-                    agents,
-                });
-            }
-        }
-        closed.extend(left.into_iter().map(|(from, agents)| ClosedMission {
-            from,
-            card: None,
-            agents,
-        }));
-        closed
+        let groups = left.into_iter();
+        groups
+            .map(|(from, agents)| ClosedMission {
+                from,
+                card: None,
+                agents,
+            })
+            .collect()
     }
 
     /// How many of them are missions, and leads that are gone, in words:

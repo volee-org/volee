@@ -501,7 +501,7 @@ impl Player {
             What::Working => format!("{name} went back to work"),
             What::Resting if !self.eggs.contains(&n) => format!("{name} rests"),
             What::Left => format!("{name} left"),
-            _ => format!("{name} finished: to read"),
+            _ => format!("{name} finished"),
         })
     }
 
@@ -755,7 +755,7 @@ mod tests {
                 "api committed: feat: a",
                 "api waited for you: Which?",
                 "api went back to work",
-                "own finished: to read",
+                "own finished",
                 "api to chief: Done.",
                 "api: its work was merged",
                 "m was closed: Shipped.",

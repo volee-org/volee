@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
+ VOLEE   ✓ 1 finished
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
 ┃       ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮       ┃
 ┃       │ missions 4  workers 2                                    38% │       ┃
 ┃       │ shop                                                         │       ┃
@@ -19,7 +19,7 @@ expression: shown
 ┃  │ +84 −12 ↑2                  38% │  ┃   ┊ ╰──────────────────────────────╯ ┃
 ┃  ╰─────────────────────────────────╯  ┃   ┊ ╭─ index ─ ● working · 20 min ─╮ ┃
 ┃                                       ┃   •┈│ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
-┃  ╭─ ◆ login-times ───── ✓ to read ─╮  ┃     │ Opus 5.5                     │ ┃
+┃  ╭─ ◆ login-times ──── ✓ finished ─╮  ┃     │ Opus 5.5                     │ ┃
 ┃  │ How long does a login last?     │┈┈┃     ╰──────────────────────────────╯ ┃
 ┃  │ 1 done · 3 next             38% │                                         ┃
 ┃  ╰─────────────────────────────────╯                                         ┃

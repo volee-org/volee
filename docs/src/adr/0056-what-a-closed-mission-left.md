@@ -1,6 +1,8 @@
 # 0056. What a closed mission left is listed under it
 
-- Status: Accepted
+- Status: Accepted. Amended by
+  [0082](0082-closed-missions-have-a-page-of-their-own.md): what a closed mission left
+  is in Worktrees, and the mission in History; nothing of it is in the rail or the list.
 - Date: 2026-12-25
 
 ## Context

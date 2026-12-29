@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/draw/table/tests.rs
 expression: "lines.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders               ◐ 1 opinion   ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders              ◐ 1 opinion   ✓ 1 finished
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 14  waits for you 1  at work 9  to read 1  opinion 1  / ━┓
+┏ Tree  List  v ━ all 14  waits for you 1  at work 9  finished 1  / ━━━━━━━━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
 ┃ ▾ ◆ lead-shop               ◉ 1 waits       41 min  missions 2  workers 9    ┃
 ┃ ├─▾ ◆ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃

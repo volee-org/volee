@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ✓ 1 to read
+ VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  to read 1  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
 │   ◆ lead-shop          ○ │┃   │ missions 2  workers 3                                    38% │   ┃
 │                          │┃   │ shop                                                         │   ┃
@@ -12,15 +12,15 @@ expression: "screen(&mut app, 100, 30)"
 │  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
 │▸ ║                                                                                            ║┓ ┃
 │  ║  Needs your confirmation: checkout is listed as working, but it ended its turn and every   ║┃ ┃
-│  ║  worker has finished: it seems frozen. It is closed past only with `--frozen`, or Enter    ║┃ ┃
-│ ▾║  in the window.                                                                            ║┛ ┃
+│ ▾║  worker has finished: it seems frozen. It is closed past only with `--frozen`, or Enter    ║┃ ┃
+│  ║  in the window.                                                                            ║┛ ┃
 │  ║  Not touched: checkout: not here                                                           ║╮ ┃
 │  ║  Not touched: api-orders: not here                                                         ║│ ┃
 │  ║  Not touched: docs-api: not here                                                           ║│ ┃
 ╰─ ║                                                                                            ║╯ ┃
 ╭─ ║  The mission is marked closed, with today's date and this line:                            ║╮ ┃
 │ ●║  │ Sell more than one thing per cart▏                                                      ║│ ┃
-│ r║  No other branch is deleted. A worker that stays is listed under this mission.             ║│ ┃
+│ r║  No other branch is deleted. A worker that stays is in Worktrees, left by this mission.    ║│ ┃
 │ b║                                                                                            ║╯ ┃
 │ m║  ↵ close   ^u clear   esc cancel                                                           ║╮ ┃
 │ r║                                                                                            ║│ ┃

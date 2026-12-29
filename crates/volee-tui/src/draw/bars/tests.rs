@@ -59,7 +59,7 @@ fn the_top_line_names_who_waits_first_at_every_size() {
             assert!(top.contains('◐'), "{size:?}: {top}");
         }
         if size.0 >= 200 {
-            let read = format!("✓ {} to read", to_read.len());
+            let read = format!("✓ {} finished", to_read.len());
             assert!(top.contains(&read), "{size:?}: {top}");
             assert!(top.contains("at work"), "{size:?}: {top}");
         }

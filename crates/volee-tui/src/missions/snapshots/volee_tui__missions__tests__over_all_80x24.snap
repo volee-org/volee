@@ -3,7 +3,7 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next
-┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
+┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 0  repo…  / ━━━━━┓
 ┃  ╭─ ◆ login-times ──── ◌ to close ─╮     ┏━ ◆ search-cart ━━━━ ○ to close ━┓ ┃
 ┃  │ How long does a login last?     │     ┃ Search inside the cart          ┃ ┃
 ┃  │ 1 done · 3 proposed             │     ┃ 2 done                          ┃ ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   No numbered list here. M Messages, J Journal, W Worktrees.
+ TREE   No list here. M Messages, J Journal, W Worktrees, H History.

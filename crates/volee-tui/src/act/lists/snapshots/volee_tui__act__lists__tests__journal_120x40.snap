@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/act/lists/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
-│ ▾ ╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
+│ ▾ ╔═ Journal ═ M Messages ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
 │   ║  40 entries                                                                                            ▾ 12  ║   ┃
 │   ║    ✓ <1 m    merge    you   shop-web       feat/checkout-with-a-rath… Entry 0: the work was read whole, th…  ║   ┃
 │ ▾ ║    ✓ 7 min   answer   lead  shop-web       feat/checkout-with-a-rath… Entry 1: the work was read whole, th…  ║   ┃
@@ -41,4 +41,4 @@ expression: shown
 │ ct║  stays until the mission is closed. …                                                                        ║   ┃
 │ wh╚═ ↵ all of it   / filter   j k choose   g G ends ═════════════════════════════════════════════════════════════╝   ┃
 ╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- JOURNAL   esc back to the tree  │ M Messages 2  W Worktrees  │ ? keys
+ JOURNAL   esc back to the tree  │ M Messages 2  W Worktrees  H History  │ ? keys

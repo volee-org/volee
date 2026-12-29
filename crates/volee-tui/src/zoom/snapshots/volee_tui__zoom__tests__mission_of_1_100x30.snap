@@ -3,7 +3,7 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 1  to read 0  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 1  finished 0  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  No action yet · a asks for one                                      ┃
 │   ◆ lead               ○ │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │                          │┃ ┃ ● 1 at work                                                      ┃ ┃

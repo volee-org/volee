@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 2 to read                                                                                                                                                  2 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 2 finished                                                                                                                                                 2 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  volee 0.25.1 · Fixes after 0.25.0                                                                                                opened by lead, 03:00  ┃
 │   ◆ lead                     ○ │┃  mission/volee-0.25.1  Not published yet.                                                                                                  volee → main  ┃
 │                                │┃                                                                                                                                                          ┃
@@ -35,7 +35,7 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
 ╭─ volee 0.25.1 ─────────────────╮┃                                                                                                                                                          ┃
-│ ✓ result to read · 12 min      │┃                                                                                                                                                          ┃
+│ ✓ finished, with a result · 1… │┃                                                                                                                                                          ┃
 │ ✓ Two birds on one branch      │┃                                                                                                                                                          ┃
 │ Fixed, with a test.            │┃                                                                                                                                                          ┃
 │ Mission: Fixes after 0.25.0    │┃                                                                                                                                                          ┃
@@ -51,4 +51,4 @@ expression: shown
 │                                │┃  esc  Wait                    the next fix joins this version                                                                                            ┃
 │                                │┃  ↵ view the agent   o whole result   w write to it   esc back                                                                                            ┃
 ╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

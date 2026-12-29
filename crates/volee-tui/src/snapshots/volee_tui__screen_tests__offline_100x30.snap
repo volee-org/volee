@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  daemon unreachable since 2 min ago · shown: the last picture · reconnecting
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
 │   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
 │                          │┃   │ shop                                                         │   ┃
@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
 ╰ M answer ────────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- OFFLINE   v list  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ OFFLINE   M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

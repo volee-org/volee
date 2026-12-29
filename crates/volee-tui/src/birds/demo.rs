@@ -237,7 +237,7 @@ pub fn line(scene: &Scene) -> Line {
         },
         counts: [
             count(State::Waiting, "waiting", hue::RED),
-            count(State::Finished, "to read", hue::YELLOW),
+            count(State::Finished, "finished", hue::YELLOW),
             count(State::Blocked, "blocked", hue::PEACH),
         ]
         .into_iter()

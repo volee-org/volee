@@ -2079,7 +2079,7 @@ impl Scene {
             out.push(fact('≡', STRAW[4], &commits, String::new()));
         }
         match b.state {
-            State::Finished => out.push(fact('○', hue::YELLOW, "work to read", String::new())),
+            State::Finished => out.push(fact('○', hue::YELLOW, "finished work", String::new())),
             State::Published => out.push(fact('✓', hue::TEAL, "work merged", String::new())),
             _ => {}
         }

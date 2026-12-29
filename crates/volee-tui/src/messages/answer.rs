@@ -400,9 +400,39 @@ impl App {
             Go::Merge => self.act_key(KeyCode::Char('m').into()).flatten(),
             Go::Fix => self.act_key(KeyCode::Char('f').into()).flatten(),
             Go::Open => self.converse(&item.session.clone(), ViewMode::Normal),
+            Go::Later => {
+                let next = self.after_answer();
+                self.come_to(next);
+                self.mention(format!(
+                    "Kept for later: {} stays under what is finished.",
+                    item.name
+                ));
+                None
+            }
+            Go::Seen => {
+                self.saw(item);
+                None
+            }
             Go::NotWaiting(_) => self.set_aside(item),
             _ => self.answers(item),
         }
+    }
+
+    /// The person saw the finished work of `item`: it leaves the list.
+    fn saw(&mut self, item: &Item) {
+        let lines = self.lines_here();
+        let at = lines.iter().position(|line| *line == item.line);
+        self.inbox.place = at.unwrap_or(0);
+        if !self.see(&item.session) {
+            self.say(format!("{} has no finished work now.", item.name));
+            return;
+        }
+        let next = self.after_answer();
+        self.come_to(next);
+        self.mention(format!(
+            "Seen: {} left this list. W has its worktree while its work is not in its base.",
+            item.name
+        ));
     }
 
     /// Sends the answer to `item`, or keeps it when other questions are asked

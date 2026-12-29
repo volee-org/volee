@@ -540,6 +540,7 @@ impl App {
             | Call::Work(_)
             | Call::MergeRead(_)
             | Call::Journal
+            | Call::Past(..)
             | Call::Between(_)
             | Call::Output(_)
             | Call::Tails(_)

@@ -406,7 +406,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  it sleeps, z             at rest", text),
         ("  red, it flaps            waits for you", text),
         ("  its feathers on end      failed", text),
-        ("  an egg in the nest       finished, to read", text),
+        ("  an egg in the nest       finished: nobody waits", text),
         ("  a chick, half a shell    its work is in the base", text),
         ("  a little one in a nest   something it launched", text),
         (
@@ -490,7 +490,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  M  J  W      Messages, Journal, Worktrees: open, close",
+            "  M  J  W  H   Messages, Journal, Worktrees, History: open, close",
             text,
         ),
         (

@@ -1,5 +1,5 @@
 //! What the person decides, in the window that closes a mission, of the work
-//! nothing proves (ADR 0058). Without a decision it stays, under the mission.
+//! nothing proves (ADR 0058). Without a decision it stays, in Worktrees.
 //!
 //! A branch is never deleted here: a worktree goes, its branch stays.
 
@@ -61,7 +61,7 @@ impl Fate {
     #[must_use]
     pub fn words(&self, mission: &str) -> String {
         match self {
-            Self::Stays => format!("stays, under {mission}"),
+            Self::Stays => format!("stays, in Worktrees, left by {mission}"),
             Self::Agreed(proof) => format!("remove its worktree: {proof}"),
             Self::Taken(taken) => format!("remove its worktree: {}", taken.words()),
             Self::Aside => "set aside: remove its worktree".to_owned(),
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(
             words,
             [
-                "stays, under shop",
+                "stays, in Worktrees, left by shop",
                 "remove its worktree: taken over (deduced) by ui",
                 "set aside: remove its worktree",
                 "remove its worktree: taken over (noted) by docs",

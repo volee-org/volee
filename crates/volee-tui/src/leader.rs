@@ -291,6 +291,12 @@ pub(crate) const ROOT: &[Entry] = &[
         "what each one weighs, and tidying",
         Act::Open(Drawer::Worktrees),
     ),
+    go(
+        'H',
+        "History",
+        "the closed missions, and their result",
+        Act::Open(Drawer::History),
+    ),
     go('v', "tree or list", "the same agents, as a list", Act::Turn),
     go('/', "filter", "who the tree shows (also /)", Act::Filter),
     go('q', "quit", "the daemon keeps running", Act::Quit),

@@ -1648,7 +1648,7 @@ fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
     let (frame, _, _) = colors(&mut app, "chief-00");
     assert_ne!(frame, theme::GREEN.into());
     let shown = text(&draws(&mut app, (200, 56)));
-    assert!(shown.contains("to read · 1 at work"), "{shown}");
+    assert!(shown.contains("finished · 1 at work"), "{shown}");
     // Once they all rest, it is finished, in green.
     for agent in &mut machine.agents {
         if agent.parent.as_deref() == Some("chief-00") {

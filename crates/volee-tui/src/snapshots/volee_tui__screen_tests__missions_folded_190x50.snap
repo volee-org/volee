@@ -1,21 +1,21 @@
 ---
 source: crates/volee-tui/src/screen_tests.rs
-expression: folded
+expression: work
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  2 at work · 2 missions
+ VOLEE   ✓ 1 finished                                                                                                                                                 2 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮                                             ┃
 │   ◆ lead-shop                ○ │┃                                             │ missions 2  workers 3                                        │                                             ┃
 │                                │┃                                             │ shop                                                         │                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
 │   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
 │▸  ◆ checkout                 ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
-│   ▸ closed (2)                 │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                       ╭─ ◆ auth-refactor ──── ● working ─╮  ┃  ┏━ ◆ checkout ━━━ ○ idle · 12 min ━┓   ╭─ api-orders ─ ○ idle · 12 min ─╮ ┃
 │                                │┃                                       │ shop-api                         │┈┈┃┈┈┃ Sell more than one thing per     ┃┈•┈│ +212 −18 ↑3                    │ ┃
@@ -51,4 +51,4 @@ expression: folded
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

@@ -49,7 +49,7 @@ pub(crate) fn inbox(snapshot: Snapshot) -> App {
     app
 }
 
-fn later(app: &mut App, ms: i64) {
+pub(super) fn later(app: &mut App, ms: i64) {
     screen(app, USUAL);
     app.now += ms;
     screen(app, USUAL);
@@ -69,7 +69,7 @@ fn digit(app: &mut App, c: char) -> Option<Effect> {
 }
 
 /// Chooses with `c`, then sends.
-fn answer(app: &mut App, c: char) -> Option<Effect> {
+pub(super) fn answer(app: &mut App, c: char) -> Option<Effect> {
     assert_eq!(digit(app, c), None, "choosing sends nothing");
     key(app, KeyCode::Enter)
 }
@@ -95,7 +95,7 @@ fn allow() -> Decision {
     Decision::Allow { suggestion: None }
 }
 
-fn select(app: &mut App, session: &str) {
+pub(super) fn select(app: &mut App, session: &str) {
     app.come_to(Some(session.to_owned()));
     later(app, READ_MS);
 }

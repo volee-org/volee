@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 2 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  / ━━━━━┓
+ VOLEE   ✓ 2 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 2  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  volee 0.25.1 · Fixes after 0.25.0            opened by lead, 03:00  ┃
 │   ◆ lead               ○ │┃  mission/volee-0.25.1  Published, 0.25.1.              volee → main  ┃
 │                          │┃                                                                      ┃
@@ -18,7 +18,7 @@ expression: shown
 │                          │┃                                                                      ┃
 ╰─ ? keys ─────────────────╯┃                                                                      ┃
 ╭─ volee 0.25.1 ───────────╮┃                                                                      ┃
-│ ✓ result to read · 12 m… │┃                                                                      ┃
+│ ✓ finished, with a resu… │┃                                                                      ┃
 │ ✓ Two birds on one       │┃                                                                      ┃
 │ branch                   │┃                                                                      ┃
 │ Fixed, with a test.      │┃                                                                      ┃

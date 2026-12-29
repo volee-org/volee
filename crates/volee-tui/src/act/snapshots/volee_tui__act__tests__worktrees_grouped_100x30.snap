@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
-╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
+╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════ esc close ═╗
 ║  6 worktrees · 3 can go                                                                          ║
 ║    ▾ checkout                                                                                    ║
 ║      shop                                                                                        ║
@@ -31,4 +31,4 @@ expression: screen(&mut app)
 ║  against main                                                                                    ║
 ║  can go: merged into main                                                                        ║
 ╚═ ↵ all of it   c remove   p prepare   C remove the 3 that can go   / filter   j k choose ════════╝
- WORKTREES   esc back to the tree  │ M Messages 2  J Journal  │ ? keys
+ WORKTREES   esc back to the tree  │ M Messages 2  J Journal  H History  │ ? keys

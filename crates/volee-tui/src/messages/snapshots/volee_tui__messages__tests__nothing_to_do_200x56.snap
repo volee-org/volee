@@ -3,14 +3,14 @@ source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ✓ nothing waits for you                                                                                                                                                4 at work · 3 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead ─────────────────────────────────── ○ idle · 50 min ─╮                                                  ┃
 │   ◆ lead                     ○ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
 │                                │┃                                                  │ work                                                         │                                                  ┃
 │ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
 │   ◆ birds-nests              ● │┃                                                  │ Opus 5.5                                                     │                                                  ┃
 │   ◆ shop-design              ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
-│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  ▌ For you  nothing waits     Between agents                                                                                         tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃
@@ -57,4 +57,4 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 ╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/act/history/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ ◇ 2 without a role · L links them
+╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════ esc close ═╗
+║  3 closed missions                                                                               ║
+║  ╔═ cart, closed 2026-12-27 ══════════════════════════════════════════════════════════════════╗  ║
+║  ║                                                                                            ║  ║
+║  ║  shop-web, shop-api · v1.4.0 #212 · by cart, web-cart, api-cart · closed by lead-shop      ║  ║
+║  ║                                                                                            ║  ║
+║  ║  Sell more than one thing                                                                  ║  ║
+║  ║                                                                                            ║  ║
+║  ║  WHERE TO READ IT                                                                          ║  ║
+║  ║  v1.4.0  https://example.org/shop/web/releases/tag/v1.4.0                                  ║  ║
+║  ║  #212  https://example.org/shop/web/pull/212                                               ║  ║
+║  ║                                                                                            ║  ║
+║  ║  WHEN IT WAS CLOSED                                                                        ║  ║
+║  ║  Released, and the old cart is gone.                                                       ║  ║
+║  ║                                                                                            ║  ║
+║  ║  WHAT WAS DONE                                                                             ║  ║
+║  ║  1. A cart holds more than one thing                                                       ║  ║
+║  ║     Done in 4 commits, tests green. (web-cart)                                             ║  ║
+║  ║  2. Tell the stock                                                                         ║  ║
+║  ║     Nobody said it was done.                                                               ║  ║
+║  ║                                                                                            ║  ║
+║  ║  ↑↓ scroll   y copy the link   esc back to the list                                        ║  ║
+║  ║                                                                                            ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ║
+║  Sell more than one thing                                                                        ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ READ   esc back

@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME                         STATE           SINCE   WHAT IT DOES                            REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
 │   ◆ lead-shop                ◉ │┃ ▾ ◆ lead-shop                  ◉ 1 waits       41 min  missions 2  workers 3                   shop                       main            38%  Opus 5.5  ┃
 │                                │┃ ├─▾ ◆ checkout                 ◉ 1 waits       12 min  Sell more than one thing per cart       shop                       main            38%  Opus 5.5  ┃
@@ -51,4 +51,4 @@ expression: "screen(&mut app, width, height)"
 │ where    a terminal            │┃                                                                                                                                                          ┃
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  v tree  / filter  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ LIST   ↵ open  v tree  / filter  │ M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

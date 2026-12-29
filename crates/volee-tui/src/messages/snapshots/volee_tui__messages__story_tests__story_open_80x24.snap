@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1       ✓ 2 to read
-╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1      ✓ 2 finished
+╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
 ║    For you   ▌ Between agents  11 messages · 1 not delivered                 ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║    All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1    / filter   ║

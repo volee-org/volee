@@ -94,11 +94,29 @@ impl App {
         let (closed, summary) = (plan.mission.clone(), summary.to_owned());
         let stopped: Vec<String> = plan.stop.iter().map(|s| s.session.clone()).collect();
         let gone: Vec<std::path::PathBuf> = plan.tidy.iter().map(|t| t.path.clone()).collect();
+        let now = self.now;
         self.changed(|snapshot, _| {
+            let of_it = |a: &&UiAgent| a.mission.as_deref() == Some(closed.as_str());
+            let agents: Vec<&UiAgent> = snapshot.agents.iter().filter(of_it).collect();
+            let history = volee_proto::history::Closed {
+                repos: agents
+                    .iter()
+                    .filter_map(|a| a.repo.clone())
+                    .take(1)
+                    .collect(),
+                by: agents.iter().map(|a| Self::name(a)).collect(),
+                ..volee_proto::history::Closed::default()
+            };
             for mission in snapshot.missions.iter_mut().filter(|m| m.name == closed) {
                 mission.closed_on = Some("today".to_owned());
+                mission.closed_at = Some(now);
                 mission.summary = Some(summary.clone());
+                mission.history = Some(history.clone());
             }
+            // The newest first, after the open ones.
+            snapshot
+                .missions
+                .sort_by_key(|m| std::cmp::Reverse(m.closed_at.unwrap_or(i64::MAX)));
             for agent in &mut snapshot.agents {
                 if agent.mission.as_deref() == Some(closed.as_str()) {
                     agent.alive = agent.alive && !stopped.contains(&agent.session_id);
@@ -205,6 +223,10 @@ impl App {
                             Open::Editor(_) => "Here volee opens your editor on the file.",
                         }],
                     );
+                    None
+                }
+                Effect::Copy(_) => {
+                    self.says("copy", &["Here volee puts the link in your clipboard."]);
                     None
                 }
                 Effect::Look(_) => {
@@ -469,6 +491,14 @@ impl App {
             Call::Output(asked) => {
                 let read = scene::output(self.now, asked.from.is_some());
                 self.reply(Reply::Output(asked.session, asked.id, Ok(read)))
+            }
+            Call::Past(name, closed_at) => {
+                let closed = self.snapshot.missions.iter();
+                let mut closed =
+                    closed.filter(|m| m.name == name && m.closed_at == Some(closed_at));
+                let whole = closed.find_map(|m| m.history.clone()).unwrap_or_default();
+                // The demo keeps the whole of it in its snapshot.
+                self.reply(Reply::Past(name, closed_at, Ok(whole)))
             }
             Call::Between(_) => {
                 let said = scene::between(self.now);

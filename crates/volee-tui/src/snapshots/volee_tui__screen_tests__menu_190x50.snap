@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
 │   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
 │                                │┃                                             │ shop                                                         │                                             ┃
@@ -32,18 +32,18 @@ expression: "screen(&mut app, width, height)"
 │                                │┃    ╭─ nightly-deps ───── ● working ─╮   ╭─ try-ratatui ───────── ○ idle ─╮                                          •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    │ deps                           │   │ Try ratatui widgets on a       │                                          ┊ │ Documents the orders endpoints │ ┃
 │                                │┃    │ ctx ▰▰▰▱▱▱▱▱ 38%               │   │ scratch project                │                                          ┊ │ docs/orders                    │ ┃
-│                                │┃    │ Opus 5.5                       │   │ main                           │                                          ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╰────────────────────────────────╯   ╰────────────────────────────────╯               ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│                                │┃                                                                                          ║                                                              ║┃
+│                                │┃    │ Opus 5.5                       │   │ main                           │               ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│                                │┃    ╰────────────────────────────────╯   ╰────────────────────────────────╯               ║                                                              ║┃
 │                                │┃                                                                                          ║  a agents…        lead, mission, link, end                   ║┃
-╰─ ? keys ───────────────────────╯┃                                                                                          ║  g git…           changes, review, fix, merge                ║┃
-╭─ api-orders ───────────────────╮┃                                                                                          ║  o open           everything volee knows of it               ║┃
-│ ◉ permission · 12 min          │┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
-│ Bash  pytest tests/orders -q   │┃                                                                                          ║  , settings       who decides, sound, theme (also ,)         ║┃
-│ Run the order tests            │┃                                                                                          ║  k keys           every key of this screen (also ?)          ║┃
-│ repo     shop-api              │┃                                                                                          ║  M Messages       who waits for you, and answering           ║┃
-│ branch   feat/orders           │┃                                                                                          ║  J Journal        what happened, the newest first            ║┃
-│ changes  +212 −18 ↑3           │┃                                                                                          ║  W Worktrees      what each one weighs, and tidying          ║┃
+│                                │┃                                                                                          ║  g git…           changes, review, fix, merge                ║┃
+╰─ ? keys ───────────────────────╯┃                                                                                          ║  o open           everything volee knows of it               ║┃
+╭─ api-orders ───────────────────╮┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
+│ ◉ permission · 12 min          │┃                                                                                          ║  , settings       who decides, sound, theme (also ,)         ║┃
+│ Bash  pytest tests/orders -q   │┃                                                                                          ║  k keys           every key of this screen (also ?)          ║┃
+│ Run the order tests            │┃                                                                                          ║  M Messages       who waits for you, and answering           ║┃
+│ repo     shop-api              │┃                                                                                          ║  J Journal        what happened, the newest first            ║┃
+│ branch   feat/orders           │┃                                                                                          ║  W Worktrees      what each one weighs, and tidying          ║┃
+│ changes  +212 −18 ↑3           │┃                                                                                          ║  H History        the closed missions, and their result      ║┃
 │ mission  checkout              │┃                                                                                          ║  v tree or list   the same agents, as a list                 ║┃
 │ role     worker                │┃                                                                                          ║  / filter         who the tree shows (also /)                ║┃
 │ model    Opus 5.5              │┃                                                                                          ║  q quit           the daemon keeps running                   ║┃

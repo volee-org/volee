@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
+ VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ T╔═ close mission checkout? ══════════════════════════════════════════════╗━━┓
 ┃  ║                                                                        ║  ┃
@@ -14,12 +14,12 @@ expression: shown
 ┃  ║  ▸ remove its worktree: taken over (deduced) by feat/cart              ║╯ ┃
 ┃  ║  web-checkout: no proof that its work landed: no merged pull request   ║┓ ┃
 ┃  ║  holds it.                                                             ║┃ ┃
-┃  ║    stays, under checkout                                               ║┛ ┃
+┃  ║    stays, in Worktrees, left by checkout                               ║┛ ┃
 ┃  ║                                                                        ║╮ ┃
 ┃  ║  The mission is marked closed, with today's date and this line:        ║│ ┃
 ┃  ║  │ Sell more than one thing▏                                           ║╯ ┃
-┃  ║  No other branch is deleted. A worker that stays is listed under this  ║╮ ┃
-┃  ║  mission.                                                              ║│ ┃
+┃  ║  No other branch is deleted. A worker that stays is in Worktrees,      ║╮ ┃
+┃  ║  left by this mission.                                                 ║│ ┃
 ┃  ║                                                                        ║╯ ┃
 ┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
 ┃  ║                                                                        ║  ┃

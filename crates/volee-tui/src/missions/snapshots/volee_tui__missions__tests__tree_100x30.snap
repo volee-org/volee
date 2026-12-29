@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮   ┃
 │   ◆ lead               ○ │┃   │ missions 4  workers 2                                        │   ┃
 │                          │┃   │ shop                                                         │   ┃
@@ -22,7 +22,7 @@ expression: shown
 │ repo     shop-api        │┃  │ 1 done · 1 doing · 1 next   │  ┃   ┊ ╰──────────────────────────╯ ┃
 │ branch   mission/checko… │┃  ╰─────────────────────────────╯  ┃   ┊ ╭─ index ────── ● working ─╮ ┃
 │ changes  +36 −8 ↑1       │┃                                   ┃   •┈│ ctx ▰▰▰▱▱▱▱▱ 38%         │ ┃
-│ mission  checkout-slow   │┃  ╭─ ◆ login-times ─ ✓ to read ─╮  ┃     │ Opus 5.5                 │ ┃
+│ mission  checkout-slow   │┃  ╭─ ◆ login-times ─── ✓ 6 min ─╮  ┃     │ Opus 5.5                 │ ┃
 │ role     mission         │┃  │ How long does a login last? │┈┈┃     ╰──────────────────────────╯ ┃
 │ model    Opus 5.5        │┃  │ 1 done · 3 next         38% │                                     ┃
 │ ctx      38%             │┃  │ shop-web                    │                                     ┃

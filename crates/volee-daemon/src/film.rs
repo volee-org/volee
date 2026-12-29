@@ -627,6 +627,7 @@ mod tests {
             closed_at: 500,
             objective: None,
             closed_on: String::new(),
+            detail: None,
         };
         store.close_mission(&closed, &[], &[]).unwrap();
         put(&store, "api", 600, "SessionEnd", &json!({}));

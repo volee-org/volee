@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ✓ 1 to read
+ VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃  ┏━ web-checkout ━━━━ ◌ ended ━┓                                     ┃
-│   ◆ lead-shop          ○ │┃  ┃ Last did: changes           ┃                                     ┃
-│                          │┃  ┃ CartPage.tsx                ┃                                     ┃
-│ ▾ MISSIONS ───────────── │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
-│   ◆ auth-refactor      ● │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
-│   ▾ closed (1)           │┃  ┃ feat/checkout               ┃                                     ┃
-│     2026-12-23 checkout  │┃  ┃ ctx ▰▰▱▱▱▱▱▱ 22%            ┃                                     ┃
-│  ╔═ tidy what checkout left? ═════════════════════════════════════════════════════════════════╗  ┃
-│▸ ║                                                                                            ║  ┃
-│  ║  Would remove the worktree of: web-checkout.                                               ║  ┃
-│ ▾║  Keeps the branch feat/checkout: volee has no record that it created it.                   ║  ┃
-│  ║  Would delete the local branch worktree-web-checkout: merged into main.                    ║  ┃
-╰─ ║                                                                                            ║  ┃
-╭─ ║  ↵ tidy   esc cancel                                                                       ║  ┃
-│ ◌║                                                                                            ║  ┃
-│ r╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│ branch   feat/checkout   │┃                                                                      ┃
-│ changes  +96 −4 ↑1       │┃                                                                      ┃
-│ left by  the mission ch… │┃                                                                      ┃
-│ role     worker          │┃                                                                      ┃
-│ model    Opus 5.5        │┃                                                                      ┃
-│ ctx      22%             │┃                                                                      ┃
-│                          │┃                                                                      ┃
-│                          │┃                                                                      ┃
-│                          │┃                                                                      ┃
-╰ d diff  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════ esc close ═╗
+║  1 closed mission                                                                                ║
+║  ▸ 2026-12-23 checkout                                                                           ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║  ╔═ tidy what checkout left? ═════════════════════════════════════════════════════════════════╗  ║
+║  ║                                                                                            ║  ║
+║  ║  Would remove the worktree of: web-checkout.                                               ║  ║
+║  ║  Keeps the branch feat/checkout: volee has no record that it created it.                   ║  ║
+║  ║  Would delete the local branch worktree-web-checkout: merged into main.                    ║  ║
+║  ║                                                                                            ║  ║
+║  ║  ↵ tidy   esc cancel                                                                       ║  ║
+║  ║                                                                                            ║  ║
+║  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  Closed by a volee that kept only this line of it.                                               ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
  CONFIRM   ↵ close   esc cancel

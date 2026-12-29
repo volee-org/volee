@@ -238,6 +238,10 @@ pub struct MissionCard {
     /// Whoever asked for it coordinates it: no agent was started for that.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_session: bool,
+    /// What it was when it was closed, for the page History. `None` while it is
+    /// open, and for one closed by a volee that kept none of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<crate::history::Closed>,
 }
 
 /// Where an agent stands in the tree of work.

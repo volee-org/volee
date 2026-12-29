@@ -69,6 +69,10 @@ pub(crate) enum Go {
     Read,
     Fix,
     Open,
+    /// Finished work stays in the list, for later.
+    Later,
+    /// The person saw finished work: it leaves the list and the counts.
+    Seen,
     /// It does not wait for the person: the wait that began then.
     NotWaiting(i64),
 }
@@ -129,6 +133,8 @@ pub(crate) struct Item {
     pub(crate) ends: Option<i64>,
     /// Lines added, lines removed, and the rest in words.
     pub(crate) delta: Option<(String, String, String)>,
+    /// Why finished work is in the list, in a few words; empty for the rest.
+    pub(crate) there: String,
     /// What to look at, for an opinion.
     pub(crate) look: Option<String>,
     /// The questions, when there are several, and the one on screen: past the
@@ -638,20 +644,38 @@ impl App {
     fn finished_item(&self, item: &mut Item, agent: &UiAgent) {
         item.kind = Kind::ToRead;
         let about = agent.description.as_ref().map(|d| honest(&d.text));
+        let later = || choice("Keep it for later", "It stays in this list.", Go::Later);
         if !agent.finished || agent.place == Place::Mission {
             let left = honest(&self.left_to_read(agent));
             item.title = about.unwrap_or_else(|| left.clone());
-            item.ask = left;
-            item.choices = vec![choice("Read the result", "It opens here.", Go::Read)];
+            item.there = String::from("said what came of an action");
+            item.ask = format!(
+                "Finished, nobody waits for an answer: it said what came of « {left} ». Read it, \
+                 keep it for later, or say you saw it."
+            );
+            item.choices = vec![
+                choice("Read the result", "It opens here.", Go::Read),
+                later(),
+                choice(
+                    "Seen: put it away",
+                    "It leaves this list and the counts. The mission keeps the result.",
+                    Go::Seen,
+                ),
+            ];
             return;
         }
         let base = agent.base.clone().unwrap_or_else(|| "its base".to_owned());
-        item.title = about
-            .clone()
-            .unwrap_or_else(|| "Its work is to read".to_owned());
-        item.ask = about.map_or_else(
-            || "It has finished. Its work is to read.".to_owned(),
-            |about| format!("It has finished: {about}"),
+        item.title = about.unwrap_or_else(|| "Its work is finished".to_owned());
+        let ahead = agent.changes.map_or(0, |changes| changes.ahead);
+        item.there = match ahead {
+            0 => format!("wrote, nothing committed for {base}"),
+            1 => format!("1 commit is not in {base}"),
+            n => format!("{n} commits are not in {base}"),
+        };
+        item.ask = format!(
+            "Finished, nobody waits for an answer: {}. Merge it, ask for a correction, keep it \
+             for later, or say you saw it.",
+            item.there
         );
         let changes = agent.changes;
         if let Some(changes) = changes {
@@ -682,6 +706,15 @@ impl App {
                 "You write what is wrong, on the next screen.",
                 Go::Fix,
             ),
+            later(),
+            choice(
+                "Seen: put it away",
+                format!(
+                    "It leaves this list and the counts. Its worktree stays in Worktrees \
+                     until its work is in {base}."
+                ),
+                Go::Seen,
+            ),
         ];
     }
 }
@@ -704,6 +737,7 @@ impl Item {
             since: None,
             ends: None,
             delta: None,
+            there: String::new(),
             look: None,
             tabs: Vec::new(),
             step: 0,

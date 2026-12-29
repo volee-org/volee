@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                        ✓ 2 to read   1 at work · 3 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                       ✓ 2 finished   1 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead ────────────────────────────────── ◉ 3 workers wait ─╮                                                  ┃
 │   ◆ lead                     ◉ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
 │                                │┃                                                  │ work                                                         │                                                  ┃
 │ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
 │   ◆ birds-nests              ◉ │┃                                                  │ Opus 5.5                                                     │                                                  ┃
 │   ◆ shop-design              ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
-│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
-│                     ║    For you  3 to answer · 2 to read   ▌ Between agents  11 messages · 1 not delivered                                                tab the other part  ║                     ┃
+│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║    For you  3 to answer · 2 finished   ▌ Between agents  11 messages · 1 not delivered                                               tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║                     review-daemon ⇄ volee-0-25-0                                                                       esc the story                     ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃

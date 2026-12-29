@@ -4,18 +4,18 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  finished 0  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  ┏━ web-checkout ━━━━ ◌ ended ━┓                                     ┃
 │   ◆ lead-shop          ○ │┃  ┃ Last did: changes           ┃                                     ┃
 │                          │┃  ┃ CartPage.tsx                ┃                                     ┃
 │ ▾ MISSIONS ───────────── │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
 │   ◆ auth-refactor      ● │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
-│   ▾ closed (1)           │┃  ┃ feat/checkout               ┃                                     ┃
+│   ▾ former leads (1)     │┃  ┃ feat/checkout               ┃                                     ┃
 │  ╔═ set this work aside? ═════════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│▸ ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                    ║  ┃
-│  ║  2 commits that main does not have. Nothing proves that this work landed.                  ║  ┃
-│ ▾║  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no   ║  ┃
+│▸ ║                                                                                            ║  ┃
+│  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                    ║  ┃
+│ ▾║  2 commits that main does not have. Nothing proves that this work landed.                  ║  ┃
+│  ║  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no   ║  ┃
 │  ║  commit is lost. The daemon checks again first.                                            ║  ┃
 ╰─ ║  To take it up again (the Journal keeps it): git worktree add                              ║  ┃
 ╭─ ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                      ║  ┃
@@ -23,7 +23,7 @@ expression: shown
 │ r║  y set aside   esc cancel                                                                  ║  ┃
 │ b║                                                                                            ║  ┃
 │ c╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│ left by  the mission ch… │┃                                                                      ┃
+│ left by  the former lea… │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      22%             │┃                                                                      ┃
