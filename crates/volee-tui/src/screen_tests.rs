@@ -433,6 +433,93 @@ fn the_launch_window_says_what_it_proposes_and_what_depth_costs() {
     }
 }
 
+/// The advice of a launch (ADR 0079): the reason of the model with the key that
+/// keeps the person's own, how many agents work above the named value, and a
+/// file another action names. Nothing of it where the person said "never".
+#[test]
+fn the_launch_window_gives_its_advice_and_never_shows_nothing() {
+    use volee_core::practice::{Entry, Position, Scope, Source};
+    let with = |position| {
+        let mut snapshot = snapshot();
+        snapshot.practice.known = true;
+        snapshot.practice.said.known = volee_core::practice::KNOWN;
+        snapshot.practice.said.entries = vec![Entry {
+            scope: Scope::All,
+            practice: None,
+            position,
+            source: Source::Chosen,
+            config: None,
+        }];
+        for agent in snapshot.agents.iter_mut().filter(|agent| agent.alive) {
+            agent.state = Some(AgentState::Working);
+        }
+        let mut mission = MissionCard {
+            name: "refunds".to_owned(),
+            ..MissionCard::default()
+        };
+        mission.trees.push(volee_proto::work::TreeCard {
+            repo: "/work/shop-api".into(),
+            ..volee_proto::work::TreeCard::default()
+        });
+        mission.actions.push(volee_proto::work::Action {
+            id: 2,
+            goal: "Rewrite src/cart.rs and its tests".to_owned(),
+            state: volee_proto::work::Step::Doing,
+            ..volee_proto::work::Action::default()
+        });
+        snapshot.missions.push(mission);
+        let mut app = new("volee-dev");
+        app.now = NOW;
+        app.inside = Some("rex");
+        app.take(snapshot);
+        app.launching = launching();
+        let api = crate::launch::Repo::at(std::path::Path::new("/work/shop-api"));
+        app.launching.repos.push(api);
+        app
+    };
+    for (width, height) in [(200, 56), (80, 24)] {
+        let mut app = with(Position::Propose);
+        screen(&mut app, width, height);
+        space(&mut app, "aw");
+        app.paste("Add a total to src/cart.rs");
+        let shown = screen(&mut app, width, height);
+        for said in [
+            "best: writes code · d keeps your own",
+            "! src/cart.rs is also named in action 2 of refunds",
+            "above 3",
+        ] {
+            assert!(shown.contains(said), "{said}: {shown}");
+        }
+        assert!(shown.contains("↵ launch"), "the keys stay: {shown}");
+        insta::assert_snapshot!(format!("launch_advice_{width}x{height}"), shown);
+        // One key on the model keeps the person's own, and gives it back.
+        press(
+            &mut app,
+            &[KeyCode::BackTab, KeyCode::BackTab, KeyCode::BackTab],
+        );
+        press(&mut app, &[KeyCode::Char('d')]);
+        let own = screen(&mut app, width, height);
+        assert!(own.contains("▸ model        ‹ default ›"), "{own}");
+        assert!(own.contains("‹ default ›   your own"), "{own}");
+        assert!(!own.contains("best: writes code"), "{own}");
+        press(&mut app, &[KeyCode::Char('d')]);
+        assert!(screen(&mut app, width, height).contains("best: writes code"));
+
+        // "never": the person's own default, no reason, no count; the notice
+        // of a common file is forced, and stays.
+        let mut app = with(Position::Never);
+        screen(&mut app, width, height);
+        space(&mut app, "aw");
+        app.paste("Add a total to src/cart.rs");
+        let shown = screen(&mut app, width, height);
+        for absent in ["best: writes code", "above 3", "d keeps your own"] {
+            assert!(!shown.contains(absent), "{absent}: {shown}");
+        }
+        assert!(shown.contains("model        ‹ default ›"), "{shown}");
+        assert!(shown.contains("! src/cart.rs is also named"), "{shown}");
+    }
+}
+
 #[test]
 fn filter_hidden_and_quit() {
     let mut app = app();

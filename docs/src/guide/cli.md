@@ -174,6 +174,36 @@ that needs several agents or repositories. `mission` and `lead` also take `--mod
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
 `--permission-mode` (`manual`, `acceptEdits`, `auto` or `plan`), and `--lead-answers yes|no`
 for a worker or a mission, are yours: volee refuses them from an agent.
+`--questions-first`, for a worker or a mission whose task is vague, is off unless you
+give it: the agent first asks its questions with the question tool, each with the answer
+it advises, then works. The launch form has the same box, `questions`.
+
+At a launch volee says what it has to say, and refuses nothing: the reason of the model it
+chose from the words of the task; how many agents already work when this one makes more
+than three, since each draws on the same quota; and a file that the task names and that an
+action somebody does in the same repository names too. Each follows `volee practice`
+(`model_by_task`, `agents_at_once`): `never` says nothing, and then the model is your own
+default. The notice of a common file is always given. Only paths written in the tasks are
+compared: nothing is guessed from a subject.
+
+### Your own instructions per role
+
+```sh
+volee instructions                              # the files there are, and how long
+volee instructions show worker --repo api       # the whole text a worker would get now
+```
+
+A lead, a coordinator and a worker each get a brief from volee. You add your own, in files
+you write beside `config.lua`: `instructions/lead.md`, `instructions/coordinator.md` and
+`instructions/worker.md` for all your projects, then
+`instructions/projects/<project>/coordinator.md` and `worker.md` for one. Your words are the
+first thing the agent reads, the general file then the project's, whole and as written.
+volee writes none of these files, and reads none from a repository. What always holds (your
+own yes for a push, a publication, an installation or a loss; the question tool; never wait
+in a loop) is said last in every brief and no file changes it. A change reaches an agent at
+its next launch only: one that runs keeps what it started with. A file volee cannot read as
+text refuses the launch and names the file. An agent may read the text of its own role only
+([ADR 0078](../adr/0078-each-role-has-instructions-of-its-own.md)).
 
 A name is never used twice: nothing starts, the reason is printed and the exit
 code is not zero when the name of a worker is a live worker's in that repository

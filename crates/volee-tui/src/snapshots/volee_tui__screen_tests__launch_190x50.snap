@@ -22,17 +22,17 @@ expression: shown
 │                                │┃              ║    name         checkout-slow   from your words                                          ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃              ║    agents       ‹ one ›   or a coordinator that starts several                           ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃              ║    under        ‹ nobody ›                                                               ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
-│                                │┃              ║    model        ‹ opus ›   best: looks at something                                      ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃              ║    model        ‹ opus ›   best: looks at something · d keeps your own                   ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
-│                                │┃              ║                                                                                          ║─────────┘ ┊   ◇ cart totals             2 min  ┃
-│                                │┃              ║  One agent does it all. No branch is shown until it writes something.                    ║           ┊   ◎ watch the build         4 min  ┃
-│                                │┃              ║                                                                                          ║           ┊   ▷ cargo test --workspace  5 min  ┃
-│                                │┃              ║  WILL RUN  opens here, in volee: a Claude background session                             ║           ┊                                    ┃
-│                                │┃              ║    claude --bg -w checkout-slow --name checkout-slow --model opus --effort medium        ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃              ║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║           •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    On their o║    the cart queries'                                                                     ║           ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    ╭╌ nightly║    ctrl+o the whole command                                                              ║           ┊ │ docs/orders                    │ ┃
-│                                │┃    ╎ deps    ║                                                                                          ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃              ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║─────────┘ ┊   ◇ cart totals             2 min  ┃
+│                                │┃              ║                                                                                          ║           ┊   ◎ watch the build         4 min  ┃
+│                                │┃              ║  One agent does it all. No branch is shown until it writes something.                    ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║                                                                                          ║           ┊                                    ┃
+│                                │┃              ║  WILL RUN  opens here, in volee: a Claude background session                             ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃              ║    claude --bg -w checkout-slow --name checkout-slow --model opus --effort medium        ║           •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their o║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║           ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ nightly║    the cart queries'                                                                     ║           ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps    ║    ctrl+o the whole command                                                              ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │                                │┃    ╎ ctx ▰▰▰▱║                                                                                          ║           ┊ │ Haiku 4.5                      │ ┃
 │                                │┃    ╎ Opus 5.5║                                                                                          ║           ┊ ╰────────────────────────────────╯ ┃
 │                                │┃    ╰╌╌╌╌╌╌╌╌╌║                                                                                          ║           ┊                                    ┃

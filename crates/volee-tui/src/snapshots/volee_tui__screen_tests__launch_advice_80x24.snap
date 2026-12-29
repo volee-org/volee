@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║  ▸ what         Add a total to src/cart.rs▏                                ║┓
+┃║    repository   ‹ shop-api ›   /work/shop-api                              ║┃
+┃║    name         add-total-src-cart   from your words                       ║┃
+┃║    agents       ‹ one ›   or a coordinator that starts several             ║┃
+┃║    under        ‹ nobody ›                                                 ║┃
+┃║    model        ‹ opus ›   best: writes code · d keeps your own            ║┃
+┃║    effort       ‹ medium ›                                                 ║┃
+┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
+┃║    ! src/cart.rs is also named in action 2 of refunds: two agents on one   ║┃
+┃║      file overwrite each other, so say whose it is                         ║┃
+┃║    ! 8 agents work now, this makes 9, above 3: each one draws on the same  ║┃
+┃║      quota                                                                 ║┃
+┃║                                                                            ║┃
+┃║  One agent does it all. No branch is shown until it writes something.      ║┃
+┃║                                                                            ║┃
+┃║  WILL RUN  claude --bg -w add-total-src-cart --name add-total-src-cart…    ║┃
+┃║            ctrl+o the whole command                                        ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  tab next field   ↵ launch   esc cancel                                    ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

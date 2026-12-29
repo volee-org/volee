@@ -1601,14 +1601,16 @@ impl App {
                 .map(|r| r.name.clone())
         });
         let home = self.launching.env.get("HOME").cloned().unwrap_or_default();
-        Form::new(
+        let mut form = Form::new(
             repos,
             parents,
             repo.as_deref(),
             Path::new(&home),
             &self.launching.here,
             self.launching.models.clone(),
-        )
+        );
+        form.set_around(launch::advice::Around::of(&self.snapshot));
+        form
     }
 
     /// Opens the window that links the selected session.

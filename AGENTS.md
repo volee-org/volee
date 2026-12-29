@@ -160,6 +160,12 @@ installs nothing, says what is missing, and runs no test.
   link or a frame, call `draw::cards::coat`. What an agent wants from the person comes
   before its colour on the frame of its card, and is always also a word or a sign
   (ADR 0071). Red is only for who waits and for what failed.
+- The brief of each role is one Markdown file of `crates/volee-tui/src/launch/briefs`
+  (ADR 0078), under a ceiling in characters that a test keeps: who adds a line removes
+  another, or raises the ceiling in the open. "What always holds" is its last part. The
+  person's own instructions are read at a launch from the folder `instructions` beside
+  `config.lua` only, put first and never rewritten; volee writes none, reads none from a
+  repository, and sends nothing to a running agent when one changes.
 - A mission has one branch per repository (ADR 0050): the daemon makes
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through

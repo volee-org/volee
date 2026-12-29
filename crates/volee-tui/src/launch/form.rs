@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::KeyCode;
 
+use super::advice::{self, Advice, Around};
 use super::paths::{self, Suggestion};
 use super::{ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, Repo, Request, Taken};
 use crate::missions::choice;
@@ -38,6 +39,8 @@ pub(crate) enum Field {
     Effort,
     WorkerModel,
     WorkerEffort,
+    /// Questions first: off unless ticked.
+    Questions,
 }
 
 /// What a key asked for.
@@ -75,6 +78,8 @@ pub struct Form {
     pub(crate) suggestion: usize,
     /// Whether a typed repository is listed in `repos.json` when launched.
     pub(crate) remember: bool,
+    /// Whether the agent first asks its questions; off unless ticked.
+    pub(crate) questions: bool,
     /// Repositories of a mission added by their path in this dialog.
     pub(crate) added: Vec<PathBuf>,
     pub(crate) home: PathBuf,
@@ -97,6 +102,12 @@ pub struct Form {
     pub(crate) measured: bool,
     /// The whole command is read, instead of the fields.
     pub(crate) whole: bool,
+    /// The person keeps their own model and effort: what Claude Code has for
+    /// them, whatever the words say.
+    pub(crate) own: bool,
+    /// What is around the launch, for its advice (ADR 0079): the person's
+    /// setting and what runs now.
+    pub(crate) around: Around,
     /// Why the last Enter was refused.
     pub(crate) refused: Option<String>,
     /// A free name offered after a refusal for a name in use: Tab takes it.
@@ -174,7 +185,19 @@ impl Form {
                 choice::name_from(&self.task)
             };
         }
-        let choice = self.choice_of_words();
+        // "never" for this practice, or the person's key: their own default.
+        let follows = !self.own && self.around.follows_the_words(&self.place());
+        let choice = self.choice_of_words().filter(|_| follows);
+        let lead = self.kind == Kind::Lead;
+        if !follows && !lead {
+            if !self.modelled {
+                self.model = at(&self.models, "default");
+            }
+            if !self.measured {
+                self.effort = at(&choice::EFFORTS, "default");
+            }
+            return;
+        }
         if !self.modelled {
             let (best, light) = &self.tiers;
             let model = choice.map_or("sonnet", |c| choice::model(&c, best, light));
@@ -183,6 +206,63 @@ impl Form {
         if !self.measured {
             self.effort = at(&choice::EFFORTS, choice.map_or("medium", |c| c.effort));
         }
+    }
+
+    /// The project and the mission the launch is in, as far as the form says.
+    fn place(&self) -> volee_core::practice::Place<'_> {
+        let project = match self.kind {
+            Kind::Worker => self.repo.and_then(|at| self.repos.get(at)),
+            Kind::Mission | Kind::Lead => None,
+        };
+        let mission = self.under.checked_sub(1).and_then(|at| {
+            let missions = &self.parents.missions;
+            (self.kind == Kind::Worker)
+                .then(|| missions.get(at).map(|(name, _)| name.as_str()))
+                .flatten()
+        });
+        volee_core::practice::Place {
+            project: project.map(|repo| repo.name.as_str()),
+            mission,
+        }
+    }
+
+    /// Whether the model and the effort shown are what the words propose.
+    pub(crate) fn follows_the_words(&self) -> bool {
+        !self.own && self.kind != Kind::Lead && self.around.follows_the_words(&self.place())
+    }
+
+    /// Takes what the words say of the facts around the launch, once it is
+    /// opened: the person's setting may ask for their own default.
+    pub(crate) fn set_around(&mut self, around: Around) {
+        self.around = around;
+        self.follow_the_words();
+    }
+
+    /// What volee says of this launch before it starts, never imposed.
+    pub(crate) fn advice(&self) -> Vec<Advice> {
+        let request = self.request();
+        let repos: Vec<PathBuf> = request.repos.iter().map(|r| r.path.clone()).collect();
+        let place = self.place();
+        let starts = usize::from(self.kind != Kind::Lead && !repos.is_empty());
+        advice::advice(
+            &advice::Launch {
+                task: &self.task,
+                repos: &repos,
+                project: place.project,
+                mission: place.mission,
+                starts,
+            },
+            &self.around,
+        )
+    }
+
+    /// One key on the model or the effort: the person keeps their own, and
+    /// the same key gives the proposal back.
+    fn keep_own(&mut self) {
+        self.own = !self.own;
+        self.modelled = false;
+        self.measured = false;
+        self.follow_the_words();
     }
 
     /// One agent, or a coordinator: what was chosen stays, in the fields of
@@ -254,6 +334,7 @@ impl Form {
                 Field::Under,
                 Field::Model,
                 Field::Effort,
+                Field::Questions,
             ],
             Kind::Mission => vec![
                 Field::Task,
@@ -265,6 +346,7 @@ impl Form {
                 Field::Effort,
                 Field::WorkerModel,
                 Field::WorkerEffort,
+                Field::Questions,
             ],
             Kind::Lead => vec![
                 Field::Name,
@@ -395,7 +477,10 @@ impl Form {
                 });
             }
             Field::Repositories => self.tick = turn(self.tick, by, self.repos.len() + 1),
-            Field::Under => self.under = turn(self.under, by, self.unders().len() + 1),
+            Field::Under => {
+                self.under = turn(self.under, by, self.unders().len() + 1);
+                self.follow_the_words();
+            }
             Field::Model => {
                 self.model = turn(self.model, by, self.models.len());
                 self.modelled = true;
@@ -410,6 +495,7 @@ impl Form {
             Field::WorkerEffort => {
                 self.worker_effort = turn(self.worker_effort, by, self.worker_efforts().len());
             }
+            Field::Questions => self.questions = !self.questions,
             Field::Name | Field::Task | Field::Path | Field::Remember => {}
         }
     }
@@ -468,6 +554,8 @@ impl Form {
                 }
             }
             KeyCode::Char(' ') if on == Field::Remember => self.remember = !self.remember,
+            KeyCode::Char(' ') if on == Field::Questions => self.questions = !self.questions,
+            KeyCode::Char('d') if matches!(on, Field::Model | Field::Effort) => self.keep_own(),
             KeyCode::Char(c) => match on {
                 Field::Name => {
                     // The first letter takes the place of what was proposed.
@@ -592,6 +680,7 @@ impl Form {
             action: None,
             words: None,
             from_outside: false,
+            questions_first: self.questions && self.kind != Kind::Lead,
         }
     }
 
@@ -756,6 +845,22 @@ mod tests {
         let request = form.request();
         assert_eq!(request.worker_model.as_deref(), Some("sonnet"));
         assert_eq!(request.worker_effort.as_deref(), Some("medium"));
+    }
+
+    #[test]
+    fn questions_first_is_off_until_the_person_ticks_it() {
+        let mut form = form();
+        assert!(!form.request().questions_first);
+        go_to(&mut form, Field::Questions);
+        keys(&mut form, &[KeyCode::Char(' ')]);
+        assert!(form.request().questions_first);
+        keys(&mut form, &[KeyCode::Right]);
+        assert!(!form.request().questions_first);
+        // A lead has no such field, and asks nothing first.
+        form.questions = true;
+        form.open_as(Kind::Lead);
+        assert!(!form.fields().contains(&Field::Questions));
+        assert!(!form.request().questions_first);
     }
 
     #[test]

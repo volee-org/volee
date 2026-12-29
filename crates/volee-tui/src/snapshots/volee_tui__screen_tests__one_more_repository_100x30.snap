@@ -13,18 +13,18 @@ expression: shown
 │   ║    name                                                                                  ║─┐ ┃
 │   ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║ │ ┃
 │ ▾ ║    under        ‹ nobody ›                                                               ║ │ ┃
-│   ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║─┘ ┃
+│   ║    coordinator  ‹ opus ›   best: coordinates a mission · d keeps your own                ║─┘ ┃
 │   ║    effort       ‹ medium ›                                                               ║━┓ ┃
 │   ║    its agents   ‹ sonnet ›                                                               ║ ┃ ┃
 │   ║    their effort ‹ medium ›                                                               ║ ┃ ┃
-╰─ ?║    [x] remember the repositories added by their path                                     ║━┛ ┃
-╭─ a║                                                                                          ║─╮ ┃
-│ ◉ ║  The coordinator splits it, starts one agent per action and reports.                     ║ │ ┃
-│ Ba║  Each agent spends your quota.                                                           ║ │ ┃
-│ te║                                                                                          ║─╯ ┃
-│ Ru║  WILL RUN  '' --bg --name name --model opus --effort medium --append-system-prompt-fil…  ║─╮ ┃
-│ re║            ctrl+o the whole command                                                      ║ │ ┃
-│ br║                                                                                          ║ │ ┃
+╰─ ?║    questions    [ ] first   it asks its questions first, each with an advised answer     ║━┛ ┃
+╭─ a║    [x] remember the repositories added by their path                                     ║─╮ ┃
+│ ◉ ║                                                                                          ║ │ ┃
+│ Ba║  The coordinator splits it, starts one agent per action and reports.                     ║ │ ┃
+│ te║  Each agent spends your quota.                                                           ║─╯ ┃
+│ Ru║                                                                                          ║─╮ ┃
+│ re║  WILL RUN  '' --bg --name name --model opus --effort medium --append-system-prompt-fil…  ║ │ ┃
+│ br║            ctrl+o the whole command                                                      ║ │ ┃
 │ ch║                                                                                          ║─╯ ┃
 │ mi║  path of one more repository   ↵ launch   tab next field   esc cancel                    ║   ┃
 │ ro║                                                                                          ║   ┃

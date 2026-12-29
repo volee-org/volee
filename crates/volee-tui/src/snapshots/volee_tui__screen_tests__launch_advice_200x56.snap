@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                                   7 at work · 3 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 9  waits for you 1  at work 7  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead-shop ══════════════════════ ● working · 41 min ═╗                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  ║ missions 2  workers 3                                        ║                                                  ┃
+│                                │┃                                                  ║ shop                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ auth-refactor            ● │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ checkout                 ◉ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
+│   ▣ refunds                  ○ │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                                  ┃                                                                                 ┃
+│   ● nightly-deps             ● │┃                                                                                  ┃                                                                                 ┃
+│   ● try-ratatui              ● │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                   ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗● working ─┐   ┏━ api-orders ━━━━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                   ║                                                                                          ║ per cart  │┈•┈┃ Bash: pytest tests/orders -q      ┃ ┃
+│                                │┃                   ║  ▸ what         Add a total to src/cart.rs▏                                              ║           │ ┊ ┃ +212 −18 ↑3                       ┃ ┃
+│                                │┃                   ║    repository   ‹ shop-api ›   /work/shop-api                                            ║p-web      │ ┊ ┃ Builds the orders API behind the… ┃ ┃
+│                                │┃                   ║    name         add-total-src-cart   from your words                                     ║           │ ┊ ┃ feat/orders                       ┃ ┃
+│                                │┃                   ║    agents       ‹ one ›   or a coordinator that starts several                           ║           │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
+│                                │┃                   ║    under        ‹ nobody ›                                                               ║───────────┘ ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━┛ ┃
+│                                │┃                   ║    model        ‹ opus ›   best: writes code · d keeps your own                          ║             ┊   ◇ cart totals                2 min  ┃
+│                                │┃                   ║    effort       ‹ medium ›                                                               ║             ┊   ◎ watch the build            4 min  ┃
+│                                │┃                   ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║             ┊   ▷ cargo test --workspace     5 min  ┃
+│                                │┃                   ║    ! src/cart.rs is also named in action 2 of refunds: two agents on one file overwrite  ║             ┊                                       ┃
+│                                │┃                   ║      each other, so say whose it is                                                      ║             ┊ ╭─ docs-api ─── ● working · 26 min ─╮ ┃
+│                                │┃                   ║    ! 8 agents work now, this makes 9, above 3: each one draws on the same quota          ║             •┈│ +40 −0 ↑1                         │ ┃
+│                                │┃                   ║                                                                                          ║             ┊ │ Documents the orders endpoints    │ ┃
+│                                │┃                   ║  One agent does it all. No branch is shown until it writes something.                    ║             ┊ │ docs/orders                       │ ┃
+│                                │┃                   ║                                                                                          ║             ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                  │ ┃
+│                                │┃                   ║  WILL RUN  opens here, in volee: a Claude background session                             ║             ┊ │ Haiku 4.5                         │ ┃
+│                                │┃                   ║    claude --bg -w add-total-src-cart --name add-total-src-cart --model opus --effort     ║             ┊ ╰───────────────────────────────────╯ ┃
+│                                │┃                   ║    medium --append-system-prompt-file 'add-total-src-cart-….md' -- 'Add a total to       ║             ┊                                       ┃
+│                                │┃                   ║    src/cart.rs'                                                                          ║             ┊                                       ┃
+│                                │┃                   ║    ctrl+o the whole command                                                              ║             ┊                                       ┃
+│                                │┃                   ║                                                                                          ║             ┊                                       ┃
+╰─ ? keys ───────────────────────╯┃                   ║  tab next field   ↵ launch   esc cancel                                                  ║             ┊ ╭─ web-checkout ──────── ● working ─╮ ┃
+╭─ api-orders ───────────────────╮┃                   ║                                                                                          ║             •┈│ changes CartPage.tsx              │ ┃
+│ ◉ permission · 12 min          │┃                   ╚══════════════════════════════════════════════════════════════════════════════════════════╝               │ +96 −4 ↑1                         │ ┃
+│ Bash  pytest tests/orders -q   │┃                                                                                                                              │ Rebuilds the checkout page        │ ┃
+│ Run the order tests            │┃                                                                                                                              │ feat/checkout                     │ ┃
+│ repo     shop-api              │┃   On their own ────────────────────────────────────────────────────────────────                                              │ ctx ▰▰▱▱▱▱▱▱ 22%                  │ ┃
+│ branch   feat/orders           │┃   ╭╌ nightly-deps ╌╌ ● working · 1 h ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ● working ╌╮                                              │ Opus 5.5                          │ ┃
+│ changes  +212 −18 ↑3           │┃   ╎ deps                              ╎   ╎ Try ratatui widgets on a scratch  ╎                                              ╰───────────────────────────────────╯ ┃
+│ mission  checkout              │┃   ╎ ctx ▰▰▰▱▱▱▱▱ 38%                  ╎   ╎ project                           ╎                                                                                    ┃
+│ role     worker                │┃   ╎ Opus 5.5                          ╎   ╎ main                              ╎                                                                                    ┃
+│ model    Opus 5.5              │┃   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                                                                    ┃
+│ ctx      38%                   │┃                                                                                                                                                                    ┃
+│ where    a terminal            │┃                                                                                                                                                                    ┃
+│ ◇ cart totals                  │┃                                                                                                                                                                    ┃
+│ ▷ cargo test --workspace       │┃                                                                                                                                                                    ┃
+│ ◎ watch the build              │┃                                                                                                                                                                    ┃
+│ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ NEW   esc close

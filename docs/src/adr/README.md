@@ -79,6 +79,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
 | [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
 | [0074](0074-what-a-command-writes-is-shown.md) | What a command writes is shown, live |
+| [0078](0078-each-role-has-instructions-of-its-own.md) | Each role has instructions of its own (proposed) |
 | [0079](0079-volee-looks-after-good-practice.md) | volee looks after good practice, and has no opinion on how somebody works (proposed) |
 | [0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md) | A lead that has grown heavy is replaced by a fresh one (proposed) |
 | [0081](0081-what-the-setup-session-reads-is-enforced.md) | What the session of the guided start reads is enforced by a hook of volee (proposed) |

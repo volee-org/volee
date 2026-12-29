@@ -14,12 +14,12 @@ expression: "screen(&mut app, 100, 30)"
 │   ║    under        ‹ nobody ›                                                               ║ │ ┃
 │ ▾ ║    model        ‹ opus ›                                                                 ║ │ ┃
 │   ║    effort       ‹ medium ›                                                               ║─┘ ┃
-│   ║                                                                                          ║━┓ ┃
-│   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
+│   ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║━┓ ┃
 │   ║                                                                                          ║ ┃ ┃
-╰─ ?║  WILL RUN  claude --bg -w name --name name --model opus --effort medium…                 ║━┛ ┃
-╭─ a║            ctrl+o the whole command                                                      ║─╮ ┃
-│ ◉ ║                                                                                          ║ │ ┃
+│   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
+╰─ ?║                                                                                          ║━┛ ┃
+╭─ a║  WILL RUN  claude --bg -w name --name name --model opus --effort medium…                 ║─╮ ┃
+│ ◉ ║            ctrl+o the whole command                                                      ║ │ ┃
 │ Ba║                                                                                          ║ │ ┃
 │ te║                                                                                          ║─╯ ┃
 │ Ru║                                                                                          ║─╮ ┃
