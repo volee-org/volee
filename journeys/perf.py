@@ -40,6 +40,8 @@ import perfkit
 
 SIZES = (4, 16, 40)
 REST, WORK = 8, 16
+# How long the time from a hook to the screen is taken, once the rest is measured.
+PROBED = 6
 # In all, building left out: nothing is measured again past it.
 BUDGET = 10 * 60
 # The part of the machine others may use while a window is measured.
@@ -75,6 +77,11 @@ MEASURES = {
     "to screen": Measure("from a hook to the screen, median", "ms", 0.25, 40),
     "ls": Measure("volee ls --json, median", "ms", 0.30, 5.0),
     "stored": Measure("database, per event", "B", 0.05, 100),
+    # What both were given, which must be the same: no bound, `same_load` says when it is not.
+    "load hooks": Measure("the work given, hooks", "", None, None),
+    "load pictures": Measure("the work given, pictures read", "", None, None),
+    "load bytes": Measure("the work given, per hook", "B", None, None),
+    "stored events": Measure("database, events kept", "", None, None),
     # The real `claude` uses more of the processor each time than the one of the run does.
     "rest listings": Measure("claude agents, asked at rest", "/min", 0.30, 6.0),
     "work listings": Measure("claude agents, asked at work", "/min", 0.30, 15.0),
@@ -173,12 +180,12 @@ def working(bench, agents):
 
 
 def shown(bench, wanted=2):
-    """The agents whose last command can be read on screen: on them, a hook is timed up to it. With
-    many agents the tree may only name them: the details of the selected one are then opened."""
-    for key in (None, "o"):
-        if key:
-            bench.tmux("send-keys", "-t", "perf", key)
-            time.sleep(1)
+    """The agents whose last command can be read on screen: on them, a hook is timed up to it.
+    What volee knows of the selected one is opened first, in any version: a tree that shows the
+    commands by itself would else be measured against one that does not, behind what is open."""
+    bench.tmux("send-keys", "-t", "perf", "o")
+    for _ in range(2):
+        time.sleep(1)
         seen, asked = bench.written(), {}
         for agent in bench.agents:
             mark, said = agent.ask_shown()
@@ -191,7 +198,12 @@ def shown(bench, wanted=2):
 
 
 def load(binary, count, scene, work):
-    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`."""
+    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`.
+
+    The work is the same for any binary: every agent does it, on the scene as it was opened, and
+    nothing in it depends on what a binary shows. The time from a hook to the screen is taken
+    after, with what volee knows of an agent open, which shows its last command in any version:
+    what that sends and opens is in no other measure."""
     rng, found = random.Random(count), {}
     with perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
@@ -205,18 +217,13 @@ def load(binary, count, scene, work):
         rest = window.end()
 
         working(bench, bench.agents)
-        probes = shown(bench)
-        others = [agent for agent in bench.agents if agent not in probes]
-        planned = work_plan(bench, others, WORK, rng)
-        waits, times = [], []
+        planned = work_plan(bench, bench.agents, WORK, rng)
+        waits = []
         window = Window(bench)
         playing = threading.Thread(target=lambda: waits.extend(bench.play(planned)))
         playing.start()
-        turn = 0
         while playing.is_alive():
             window.sample()
-            times.append(bench.time_to_screen(probes[turn % len(probes)]))
-            turn += 1
             time.sleep(rng.uniform(0.5, 0.9))
         playing.join()
         worked = window.end()
@@ -229,6 +236,17 @@ def load(binary, count, scene, work):
             bench.run(bench.binary, "ls", "--json")
             listed.append((time.perf_counter() - began) * 1000)
         events, stored = bench.stored()
+
+        probes = shown(bench)
+        others = [agent for agent in bench.agents if agent not in probes]
+        playing = threading.Thread(target=bench.play, args=(work_plan(bench, others, PROBED, rng),))
+        playing.start()
+        times, turn = [], 0
+        while playing.is_alive():
+            times.append(bench.time_to_screen(probes[turn % len(probes)]))
+            turn += 1
+            time.sleep(rng.uniform(0.2, 0.4))
+        playing.join()
 
     seen = [one for one in times if one is not None]
     if len(seen) < len(times) * 0.8:
@@ -251,6 +269,10 @@ def load(binary, count, scene, work):
         "to screen": statistics.median(seen),
         "ls": statistics.median(listed),
         "stored": stored / events,
+        "load hooks": len(planned),
+        "load pictures": sum(b'"image/png"' in body for _, _, _, body in planned),
+        "load bytes": sum(len(body) for _, _, _, body in planned) / len(planned),
+        "stored events": events,
     })
     for place, who in enumerate(("daemon", "interface")):
         found[who + " memory peak"] = worked["peak"][place]
@@ -342,6 +364,20 @@ def quiet_load(binary, count, scene, work, say):
     raise TooBusy
 
 
+class NotTheSameLoad(Exception):
+    """The two binaries were not given the same work: no measure of one says anything of the other."""
+
+
+def same_load(runs):
+    """Raises when a turn was given another work than the others with as many agents."""
+    for size, measures in runs.items():
+        for name in ("load hooks", "load pictures", "load bytes", "stored events"):
+            before, after = measures[name]
+            if len(set(before + after)) != 1:
+                raise NotTheSameLoad("{} agents, {}: {} before, {} for this one".format(
+                    size, MEASURES[name].what, before, after))
+
+
 def judge(name, before, after):
     """`(change, worse)` of one measure, from the turns of each binary."""
     was, now = statistics.fmean(before), statistics.fmean(after)
@@ -378,6 +414,7 @@ def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
         if worse(size) and time.time() - began + 2 * longest < budget:
             say("  worse with {} agents ({}): once more".format(size, ", ".join(worse(size))))
             turn(size)
+    same_load(runs)
     return runs, {size: worse(size) for size in sizes}
 
 
