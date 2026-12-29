@@ -28,7 +28,7 @@ fn launcher(app: &App) -> String {
 fn opened() -> App {
     let mut app = app();
     app.selected = Some(launcher(&app));
-    let asked = key(&mut app, KeyCode::Char('R'));
+    let asked = key(&mut app, KeyCode::Char('O'));
     assert_eq!(app.overlay, Some(Overlay::Output));
     assert!(
         matches!(asked, Some(Effect::Call(Call::Output(_)))),
@@ -212,7 +212,7 @@ fn an_agent_that_launched_nothing_says_so_and_opens_nothing() {
         .iter()
         .find(|agent| agent.drones.is_empty());
     app.selected = Some(alone.unwrap().session_id.clone());
-    assert_eq!(key(&mut app, KeyCode::Char('R')), None);
+    assert_eq!(key(&mut app, KeyCode::Char('O')), None);
     assert_eq!(app.overlay, None);
     assert!(screen(&mut app, 120, 40).contains("launched nothing"));
 }
@@ -222,7 +222,7 @@ fn tab_goes_round_and_esc_gives_the_screen_back_as_it_was() {
     let mut app = app();
     app.selected = Some(launcher(&app));
     let before = screen(&mut app, 120, 40);
-    key(&mut app, KeyCode::Char('R'));
+    key(&mut app, KeyCode::Char('O'));
     let first = app.output.id.clone();
     let count = listed(app.agent(&app.output.session).unwrap()).len();
     for _ in 0..count {
@@ -262,7 +262,7 @@ fn it_opens_on_a_failure_not_taken_up_then_on_what_runs() {
     let mut app = app();
     let session = launcher(&app);
     app.selected = Some(session.clone());
-    key(&mut app, KeyCode::Char('R'));
+    key(&mut app, KeyCode::Char('O'));
     let first = app.output_drone().unwrap();
     assert_eq!(first.ended_at, None, "nothing failed: the first that runs");
     key(&mut app, KeyCode::Esc);
@@ -279,7 +279,7 @@ fn it_opens_on_a_failure_not_taken_up_then_on_what_runs() {
         .iter_mut()
         .find(|a| a.session_id == session);
     agent.unwrap().drones.push(failed);
-    key(&mut app, KeyCode::Char('R'));
+    key(&mut app, KeyCode::Char('O'));
     assert_eq!(app.output.id, "failed");
 }
 
@@ -464,4 +464,16 @@ fn the_page_of_a_mission_says_the_last_lines_under_what_its_agent_runs() {
     let drawn = screen(&mut app, 190, 50);
     assert!(drawn.contains("test orders::case_009 ... ok"), "{drawn}");
     assert!(drawn.contains("last line 4 s ago"), "{drawn}");
+}
+
+#[test]
+fn r_is_left_free_out_of_the_work_screen() {
+    let mut app = app();
+    app.selected = Some(launcher(&app));
+    let asked = key(&mut app, KeyCode::Char('R'));
+    assert_ne!(app.overlay, Some(Overlay::Output));
+    assert!(
+        !matches!(asked, Some(Effect::Call(Call::Output(_)))),
+        "{asked:?}"
+    );
 }
