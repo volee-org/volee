@@ -42,7 +42,7 @@ a copy got another, empty folder. Who empties it was not found.
 
 | Condition | The fact | Where it is read today |
 | --- | --- | --- |
-| It is heavy | the size of its last request against `heavy_session` (ADR 0079, from study c) | `crates/volee-daemon/src/transcript.rs:468-492` |
+| It is heavy | the size of its last request against `heavy_session` (ADR 0079, from study c): 250k or 300k by the model, two thirds of the auto-compact window, and any size above 120k once its cache is cold | `crates/volee-daemon/src/transcript.rs:468-492` |
 | It rests | its state is idle or done; no turn, no subagent | `Busy::of`, `crates/volee-proto/src/tune.rs:468-483` |
 | Nothing runs with it | no entry in `background_tasks` of its last `Stop`, none in `session_crons`, no program proven to be its own | `crates/volee-daemon/src/digest.rs:741`, `ends_with` in `crates/volee-daemon/src/tune.rs:303-317`; `session_crons` is not read yet |
 | No question waits | no card of its own, no question of an agent under it that it was told of and has not answered, no change of settings that waits for a yes | the decisions of the snapshot, same function |
@@ -71,6 +71,15 @@ A fact that cannot be read is not taken as true. A Claude Code that does not giv
 The last words of the lead count for nothing here, and a wait read in them (ADR 0065)
 holds the replacement as a question does.
 
+**The cheapest moment is heavy and cold.** By study c, once a session has rested past
+the lifetime of its cache (55 minutes where it lives one hour, 4 where it lives five),
+going on writes the whole context again at its next request, and a fresh start costs
+less from the first request for any size above 120k. Nothing is thrown away either: no
+warm cache is left behind. So under `look_after` volee waits for that moment when it
+can, and replaces a warm lead only on the person's yes to the advice. The lifetime is
+read, never assumed (ADR 0079, named values). One measure stands behind the lead itself,
+and it is one session: the study says so.
+
 ### 2. The summary: who writes it, and what it costs
 
 Three ways, compared on what is known. S is the size of the lead's context, which is at
@@ -78,7 +87,8 @@ least `heavy_session` by the first condition.
 
 | | Its last turn writes it | volee builds it from what it stores | Claude Code's compact summary (`PostCompact`) |
 | --- | --- | --- | --- |
-| Cost in tokens | one request of size S, read from the cache if it is warm, written again in full if it is cold | none | one compaction, a request of at least S; nothing more if Claude Code compacted by itself |
+| Cost in tokens, cache warm | one request that reads S | none | one compaction, a request of at least S; nothing more if Claude Code compacted by itself |
+| Cost in tokens, cache cold (the cheapest moment to replace) | S written again in full, at the cache-write price: 40 to 80 times the warm request, which is the whole saving of the replacement | none | the same rewrite |
 | Needs | a message from volee to the lead, of a kind volee does not send today, and a turn nobody asked for | nothing new | a compaction that happened; none can be asked |
 | What it knows | everything said in the conversation | what volee recorded: missions, actions, roles, agents and their state, questions, messages the person wrote from volee, the Journal | what a model kept of the conversation |
 | What it misses | whatever the model leaves out, unseen | what was only said in the lead's terminal | the same, and it is as old as the last compaction |
@@ -100,6 +110,9 @@ decision is:
   stores what the file says.
 - **The last turn is the person's choice**, on the advice only ("with its own words"),
   with S and the cache state shown before the yes. volee never asks for it by itself.
+  Once the lead is cold it is not offered as the default: the summary cannot be asked of
+  the old lead without paying the rewrite that the replacement is there to avoid, so it
+  comes from what volee already has, and from the notes.
 - **A compact summary is added when one exists**, with its date. volee asks for none.
 
 What the summary says, in this order: the missions under the lead and the state of each
@@ -291,8 +304,8 @@ there is neither advice nor replacement.
 
 | Name | What it bounds | From |
 | --- | --- | --- |
-| `heavy_session` | the size from which a lead is called heavy | ADR 0079, study c |
-| `quiet_before_replace` | how long since the person last wrote to it | a trial; no value is proposed here |
+| `heavy_session` | the size from which a lead is called heavy: 250k (300k where writing costs 80 times reading), two thirds of the auto-compact window, any size above 120k once the cache is cold | ADR 0079, study c. Medium for the size; firm for cold against warm (37,000 requests). For a lead it rests on one session with 1,976 requests: "one session is not a distribution", and what a lead must read again may be far above what was assumed |
+| `quiet_before_replace` | how long since the person last wrote to it | under `look_after`, the lifetime of the cache as read (55 minutes of rest where it lives one hour): the quiet and the cheapest moment are then the same fact. On a yes to the advice, no value from the figures: a trial |
 
 ## Consequences
 
@@ -311,7 +324,8 @@ there is neither advice nor replacement.
 - Words typed and not sent in a session opened from `claude agents` are not seen, as in
   ADR 0067, and would be lost.
 
-Only a trial can settle:
+This record stays Proposed: no lead was replaced to see, and no threshold here was
+checked by doing the thing. Only a trial can settle:
 
 1. whether `claude --bg` starts, with no prompt and at rest, under a name a listed session
    already has;
@@ -327,7 +341,11 @@ Only a trial can settle:
    `claude stop`;
 6. whether a fresh lead reads its handover from one line of its brief, and how often;
 7. what a last turn leaves out of a summary, against what volee builds, on real leads;
-8. the `/clear` door: the notice with the path at the first hook, and the mode after it.
+8. the `/clear` door: the notice with the path at the first hook, and the mode after it;
+9. what a fresh lead reads again in its first turns, against the 0 to 60k the figures
+   assumed for a worker, and so whether 250k is the right size for a lead at all;
+10. whether a lead replaced cold, with no words of its own in the summary, loses a
+    decision that its notes did not hold.
 
 ## Alternatives considered
 

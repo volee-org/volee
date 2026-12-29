@@ -168,6 +168,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   Claude Platform on AWS and a gateway set with `ANTHROPIC_BASE_URL`; whether usage
   credits past a plan's limit change the answer; and the models that lose the cache are
   not listed, they are every model the exception does not name.
+- What a change of model costs, as a formula: the whole context, written again at the
+  cache-write price of the new model. In the 15 changes study c found, all 15 were
+  written again, and one cost what 38 ordinary requests cost. So volee says the price
+  (the size of the context times that write price, or `estimated_cache_write_usd`)
+  before any change of model that is asked, and never changes one to save.
 - So volee treats a change of effort as costly, like a change of model: it is never done
   to save, and its price is said first. It says "the cache is kept" only when it has read
   both the model, as one the exception names, and the setup, as one of the first two; it
@@ -288,6 +293,20 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   say what and end your turn; volee wakes you". It is volee's own text, and it is what
   makes a wake possible: a turn that has not ended cannot be woken.
 
+**5.11 A coordinator for a single worker (`coordinator_worth`).**
+- Page: none. It is in study c: over 6 missions with one worker the coordinator cost 43 %
+  on top of its worker (from 32 to 89 %), and over 8 missions with two or three workers
+  a quarter of the mission (13 to 52 %). Its price does not follow the number of workers.
+  A wake costs the same at a coordinator and at a lead of the same weight, so tokens
+  give it back only under a lead much heavier than itself.
+- Fact: the number of agents the launch plans for the mission, known before it starts.
+- What volee says, at launch only: "one worker: a coordinator adds about four tenths to
+  the cost of this mission, by what was measured on few missions. Start the worker under
+  the lead instead?" What a coordinator brings beyond tokens (a lead that stays free,
+  decisions taken, checks done) is in no figure, and the line says so.
+- Class: **advised**, and never a refusal: the launch goes on as asked on any answer but
+  yes. Six and eight missions are few; the ranges are wide.
+
 ### 6. What is left to Claude Code, and what only volee sees
 
 Claude Code already advises inside one session, with a key to apply it: `/usage` lists
@@ -316,6 +335,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.8 right window | no | Claude Code only |
 | 5.9 quota stops | no | Claude Code and its plans only |
 | 5.10 a command that only waits | yes | hooks for Claude Code; nothing elsewhere yet |
+| 5.11 a coordinator for one worker | yes | volee's own |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -332,19 +352,76 @@ and with `never` volee is a viewer that shows right numbers.
 
 ### Named values
 
-All from study c. The names are provisional.
+Filled from study c, which measured the transcripts of one repository: 183 main sessions
+and 432 subagents, 44,623 requests, one person, mostly one model, an auto-compact window
+of 367k, every cache write a one-hour write. Each value is a measured price put into a
+formula and set against a measured distribution. **None was checked by doing the thing.**
+The names are provisional, and every value is a default the person can change.
 
-| Name | What it bounds |
+One ratio carries most of them: what writing a token to the cache costs against reading
+it, on the public price list. It was 20, 40 and 80 for the small, the middle and large,
+and the largest model when the study was written. A rule counted in requests depends on
+that ratio and not on the price.
+
+**`heavy_session` is a rule, not one number.** It uses four things volee knows: the model,
+the auto-compact window, whether the next action is of the same mission, and the rest
+since the last answer.
+
+| What volee reads | A session is called heavy from |
 | --- | --- |
-| `heavy_session` | the size, or the share of the auto-compact window, from which a session is called heavy |
-| `wake_worth` | the size of a parent and the state of its cache from which a report that asks nothing is held |
-| `report_group_window` | how long reports for one parent are gathered |
-| `report_hold_max` | the longest a held report waits |
-| `agents_at_once` | the count beyond which a launch asks |
-| `brief_max_lines` | the length a brief of volee must not pass, and the length from which a person's file is advised on |
-| `quota_near` | the share of a quota window from which the number of agents is advised on |
-| `advice_gap` | the least time between two pieces of advice |
-| `wait_too_long` | how long a command that only waits may run before the notice |
+| the next action is of the same mission; ratio 40 (the current large and middle models) | 250k |
+| the same; ratio 80 | 300k |
+| the same; ratio 20 | 200k |
+| the next action is unrelated to the last (another mission, or none) | 150k (200k at ratio 80) |
+| the cache is cold: the rest since the last answer is past its lifetime | any size above 120k |
+| the auto-compact window is not the one measured | the same as a share: two thirds of the window (four fifths at ratio 80) |
+
+How solid: medium, in the study's words. The prices and the formula are firm; the value
+moves from 150k to 300k with what must be read again, "which nothing measures
+beforehand". It rests on 129 to 169 sessions for the requests a session still makes once
+it reaches a size, 67 and 94 starts of a session, and 498 compactions. The threshold is
+the size at which a fresh start costs less for three sessions out of four. It says when
+the fresh start is cheaper in tokens, never whether it is as good.
+
+**`wake_worth` is the state of the cache, not a size.** A report that asks nothing never
+wakes a parent whose cache is cold, at any size above 120k: the first request of a cold
+wake cost 28 times that of a warm one (234 cold wakes against 5,018 warm ones; 40 and 80
+by the price list). How solid: firm for cold against warm. When the cache is warm the
+figures give no threshold of size: the price of a wake rises in a straight line with the
+context. So a warm parent is not spared for its size; its reports are only grouped.
+
+**`report_group_window`: 5 minutes.** Replayed on 5,252 wakes, a hold of 5 minutes merges
+52 % of them, 10 minutes adds 10 %, and 2 minutes merges 36 % for somebody who wants less
+delay. How solid: medium. The curve is firm; what it saves is not, because the transcripts
+do not say which messages could wait, and what a delay costs the work is not in them.
+
+**`report_hold_max` is not a duration.** A held report leaves at the latest before its
+parent has rested 55 minutes, when its cache was warm as the report arrived: past the
+lifetime the wake is the cold one. How solid: firm for the 55 minutes (37,000 requests:
+0.7 % written again up to 55 minutes of rest, 78 % at 60 to 65, all of them after). For a
+parent that is already cold the figures give no bound: the price no longer grows with the
+wait, so the report rides on its next turn.
+
+**The lifetime must be read, not assumed.** Every "55 minutes" here, and the cold line of
+`heavy_session`, come from a cache that lives one hour. Where it lives five minutes (an
+API key, a cloud provider, usage credits past a plan's limit:
+<https://code.claude.com/docs/en/prompt-caching>), each becomes 4 minutes: grouping over 5 minutes would then make every wake a cold
+one, so the window shrinks under the lifetime too. volee reads the lifetime from what
+Claude Code states (`prompt_cache` of the status line, `cache_ttl` and
+`prompt_cache_likely_expired` of the hooks that carry them, the kind of the cache writes
+in the transcript). When it cannot, it holds nothing and calls nothing cold.
+
+**Four values the figures do not give.**
+
+| Name | What the figures say | Where the default comes from |
+| --- | --- | --- |
+| `agents_at_once` | no cliff: the price per agent and per hour rises up to 4 or 5 agents at once and stays flat after (887 slots of 10 minutes) | the pages' "3-5" (neither contradicted nor confirmed), then the person's choice; no value is claimed as measured |
+| `brief_max_lines` | none in lines: usage counts tokens and cannot split the start of a session into its files. Only the price of a line that every request carries | the pages' 200 lines for a file of the person; for volee's own briefs, a count of them as they are |
+| `quota_near` | none: no transcript carries a quota | the `rate_limits` of a status line (5.9), and the person's choice of a share; without that number, no advice |
+| `advice_gap` | none as a duration. Most turns start above the sizes of `heavy_session`, so an advice tied to size and repeated on a clock would be true at most rests of most agents | not a clock: an advice is tied to an event, said once per agent and per crossing of a threshold, and again only after a compaction and a new crossing |
+
+**`wait_too_long`** (5.10): study c did not measure it. The default is the person's
+choice, and the first trial says where a build stops looking like a wait.
 
 ## Consequences
 
@@ -368,6 +445,14 @@ All from study c. The names are provisional.
   stops the growth where it starts, and the sentence in every brief about waiting
   (5.10). Then the notice of 5.10 and the hooks that are not read yet. Then the held
   reports (5.3), which need the sizes of 5.1. The fresh lead (ADR 0080) comes last.
+- This record stays Proposed. Only a trial can confirm, since no threshold was checked
+  by doing the thing: that a fresh agent at `heavy_session` does the next action as
+  well, and what it must read again; that a report held 5 minutes leaves no worker
+  waiting for an answer it needed; that the lifetime of the cache can be read on every
+  kind of account, and that a subagent's is what the page says; that a mission of one
+  worker under the lead goes as well as under a coordinator; that the quota weighs a
+  cache write against a read as the price list does, on which every ratio here rests;
+  and where `wait_too_long` and `agents_at_once` should sit.
 - Open, to be settled by a trial and not by this text: whether a status line runs in a
   session with no terminal; whether the hook answers at a compaction reach the agent with
   volee's hooks as installed; what `crossSessionInbound` set to `hold` does to a wake by
@@ -375,7 +460,7 @@ All from study c. The names are provisional.
 
 ## Alternatives considered
 
-- **One setting per practice, asked one by one.** Ten questions at the first start is a
+- **One setting per practice, asked one by one.** Eleven questions at the first start is a
   way of working imposed by a form. One question, with an exception per practice for who
   looks for it.
 - **A new person starts on `propose` or `never`, never on `look_after`.** It was the first
