@@ -37,6 +37,7 @@ pub mod mission;
 pub mod notice;
 pub mod paths;
 pub mod plumage;
+pub mod practice;
 pub mod prepare;
 pub mod questions;
 pub mod records;
