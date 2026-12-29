@@ -677,8 +677,9 @@ fn an_action_nobody_has_is_a_line_with_what_to_do_of_it() {
         assert!(shown.contains("◌ 3 actions nobody does"), "{shown}");
         assert!(shown.contains("NOBODY DOES IT · 3"), "{shown}");
         assert!(shown.contains("nobody does: Draw the nests"), "{shown}");
+        // The start of the words the daemon has for it (`NEVER_CAME`).
         assert!(
-            shown.contains("the new agent asked for never came"),
+            shown.contains("volee has not heard from the new"),
             "{shown}"
         );
         assert!(!shown.contains("TO ANSWER"), "{shown}");
