@@ -1,0 +1,504 @@
+//! `volee review <agent>`: the change of an agent's branch as a pull request
+//! shows it (ADR 0084), from a shell. The tree of its files in reading order,
+//! with its groups and its counts; with `--file`, the diff of one of them.
+//! It only reads: nothing is marked, sent or merged.
+
+use std::fmt::Write as _;
+
+use anyhow::Result;
+use volee_proto::change::{
+    ChangeTree, File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, Status, Tree,
+    TreeParams, folders,
+};
+use volee_proto::methods::Empty;
+use volee_proto::ui::UiSubscribe;
+
+use super::lead_acts::session;
+use crate::connect::connect_or_start;
+use crate::text::{one_line, printable};
+
+/// How many folded files are named on the line of their group.
+const NAMED_WHEN_FOLDED: usize = 3;
+
+/// What `volee review` was asked.
+#[derive(Debug, clap::Args)]
+pub(crate) struct Asked {
+    /// The agent: its name, or the start of its session id.
+    pub(crate) agent: String,
+    /// Print the diff of this file of the change, not the tree.
+    #[arg(long, value_name = "PATH")]
+    pub(crate) file: Option<String>,
+    /// Print what the daemon answers, as JSON.
+    #[arg(long)]
+    pub(crate) json: bool,
+    /// List every file: unfold the lock files, the generated files and the
+    /// folders of a large change.
+    #[arg(long, conflicts_with = "file")]
+    pub(crate) all: bool,
+    /// Only what changed after this commit, given by its whole name.
+    #[arg(long, value_name = "COMMIT")]
+    pub(crate) since: Option<String>,
+    /// With --file: the first line to print, counted over the diff.
+    #[arg(long, default_value_t = 0, requires = "file", value_name = "LINE")]
+    pub(crate) offset: u32,
+    /// With --file: how many lines to print at most; 0 for all of them.
+    #[arg(long, requires = "file", value_name = "COUNT")]
+    pub(crate) lines: Option<u32>,
+}
+
+pub(crate) async fn run(asked: Asked) -> Result<()> {
+    let client = connect_or_start().await?;
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    let session_id = session(&snapshot.agents, &asked.agent)?;
+    let tree = client
+        .call::<Tree>(TreeParams {
+            session_id: session_id.clone(),
+            since: asked.since.clone(),
+            to: None,
+            uncounted: false,
+        })
+        .await?;
+    let Some(path) = &asked.file else {
+        if asked.json {
+            println!("{}", serde_json::to_string_pretty(&tree)?);
+        } else {
+            print!("{}", tree_text(&tree, &asked.agent, asked.all));
+        }
+        return Ok(());
+    };
+    // The two commits of the tree: the diff is of the change it listed.
+    let diff = client
+        .call::<File>(FileParams {
+            session_id,
+            path: path.clone(),
+            from: Some(tree.from.clone()),
+            to: Some(tree.to.clone()),
+            offset: asked.offset,
+            lines: asked.lines,
+            context: None,
+        })
+        .await?;
+    if asked.json {
+        println!("{}", serde_json::to_string_pretty(&diff)?);
+    } else {
+        print!("{}", file_text(&diff, &asked.agent));
+    }
+    Ok(())
+}
+
+/// `3 files`, `1 file`.
+fn files(count: u32) -> String {
+    match count {
+        1 => "1 file".to_owned(),
+        n => format!("{n} files"),
+    }
+}
+
+/// `+12 −3`; nothing for what has no lines.
+fn counts(added: Option<u32>, removed: Option<u32>) -> String {
+    match (added, removed) {
+        (Some(added), Some(removed)) => format!("+{added} \u{2212}{removed}"),
+        _ => String::new(),
+    }
+}
+
+/// The first seven characters of a commit.
+fn short(commit: &str) -> &str {
+    commit.get(..7).unwrap_or(commit)
+}
+
+/// What is said of a file after its path.
+fn said_of(file: &FileChange, with_reason: bool) -> String {
+    let mut said = Vec::new();
+    if let Some(old) = &file.old_path {
+        let how = match file.status {
+            Status::Copied => "copied from",
+            _ => "was",
+        };
+        said.push(format!("{how} {}", one_line(old)));
+    }
+    if file.binary {
+        said.push("binary".to_owned());
+    }
+    if let Some(mode) = &file.mode {
+        said.push(format!("mode {} to {}", mode.old, mode.new));
+    }
+    if file.edited {
+        said.push("edited, not committed".to_owned());
+    }
+    if with_reason && let Some(reason) = &file.reason {
+        said.push(one_line(reason).into_owned());
+    }
+    said.join(", ")
+}
+
+/// One group of the tree: its title and its counts, then its files, or one
+/// line when it is folded, or its folders when the change is large.
+fn group_text(text: &mut String, tree: &ChangeTree, group: &GroupCount, width: usize, all: bool) {
+    let inside: Vec<&FileChange> = tree
+        .files
+        .iter()
+        .filter(|file| file.group == group.group)
+        .collect();
+    let _ = write!(
+        text,
+        "\n{}  {}  {}",
+        group.group.title(),
+        files(group.files),
+        counts(Some(group.added), Some(group.removed))
+    );
+    if group.folded && !all {
+        let named: Vec<String> = inside
+            .iter()
+            .take(NAMED_WHEN_FOLDED)
+            .map(|file| {
+                let why = file.reason.as_deref().unwrap_or("folded");
+                format!("{} ({})", one_line(&file.path), one_line(why))
+            })
+            .collect();
+        let more = match inside.len().saturating_sub(NAMED_WHEN_FOLDED) {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        let _ = writeln!(text, "  folded: {}{more}", named.join(", "));
+        return;
+    }
+    text.push('\n');
+    if tree.folders_folded && !all {
+        for folder in folders(&inside, 2) {
+            let path = match folder.path.as_str() {
+                "" => ".".to_owned(),
+                path => format!("{}/", one_line(path)),
+            };
+            let _ = writeln!(
+                text,
+                "  {path:<width$}  {}  {}",
+                files(folder.files),
+                counts(Some(folder.added), Some(folder.removed))
+            );
+        }
+        return;
+    }
+    for file in inside {
+        let line = format!(
+            "  {} {:<width$}  {:<10} {}",
+            file.status.letter(),
+            one_line(&file.path),
+            counts(file.added, file.removed),
+            said_of(file, group.group != Group::Code)
+        );
+        let _ = writeln!(text, "{}", line.trim_end());
+    }
+}
+
+/// The tree as text: one line of counts, then each group with its files.
+/// Folded groups hold on one line, and so do the folders of a large change,
+/// unless `all`.
+pub(crate) fn tree_text(tree: &ChangeTree, who: &str, all: bool) -> String {
+    let mut text = String::new();
+    let total = tree.counts;
+    let what = if tree.since {
+        "what changed since"
+    } else {
+        "against"
+    };
+    let from = if tree.since {
+        short(&tree.from).to_owned()
+    } else {
+        format!("{} ({})", one_line(&tree.base), short(&tree.from))
+    };
+    let _ = writeln!(
+        text,
+        "{} {what} {from}, at {}",
+        one_line(who),
+        short(&tree.to)
+    );
+    let mut first = vec![files(total.files)];
+    if !tree.uncounted {
+        first.push(counts(Some(total.added), Some(total.removed)));
+    }
+    if total.folded > 0 {
+        first.push(format!("{} folded", total.folded));
+    }
+    if total.binary > 0 {
+        first.push(format!("{} binary", total.binary));
+    }
+    if total.edited > 0 {
+        first.push(format!("{} edited, not committed", total.edited));
+    }
+    if tree.left_out > 0 {
+        first.push(format!("{} not listed", tree.left_out));
+    }
+    let _ = writeln!(text, "{}", first.join("  "));
+    for note in &tree.notes {
+        let _ = writeln!(text, "note: {}", one_line(note));
+    }
+    if tree.files.is_empty() {
+        text.push_str("Nothing changed.\n");
+    }
+    let width = tree
+        .files
+        .iter()
+        .map(|file| file.path.chars().count())
+        .max()
+        .unwrap_or(0)
+        .min(72);
+    for group in &tree.groups {
+        group_text(&mut text, tree, group, width, all);
+    }
+    if !tree.uncommitted.is_empty() {
+        let _ = writeln!(text, "\nEdited in the worktree, in no commit of the change");
+        for path in &tree.uncommitted {
+            let _ = writeln!(text, "  {}", one_line(path));
+        }
+    }
+    if tree.folders_folded && !all {
+        let _ = writeln!(
+            text,
+            "\nMore than {} files: the folders are folded. --all lists every file.",
+            tree.limits.files_unfolded
+        );
+    }
+    text
+}
+
+/// The diff of one file as text: what it is, then its lines with their
+/// numbers in the old and in the new file.
+pub(crate) fn file_text(diff: &FileDiff, who: &str) -> String {
+    let mut text = String::new();
+    let file = &diff.file;
+    let mut first = vec![
+        format!("{} {}", file.status.letter(), one_line(&file.path)),
+        counts(file.added, file.removed),
+        file.group.title().to_owned(),
+    ];
+    first.push(said_of(file, true));
+    first.retain(|part| !part.is_empty());
+    let _ = writeln!(text, "{}", first.join("  "));
+    for note in &diff.notes {
+        let _ = writeln!(text, "{}", one_line(note));
+    }
+    let last = diff
+        .hunks
+        .iter()
+        .flat_map(|hunk| &hunk.lines)
+        .filter_map(|line| line.old.max(line.new))
+        .max()
+        .unwrap_or(0);
+    let width = last.to_string().len();
+    let number = |n: Option<u32>| n.map_or_else(String::new, |n| n.to_string());
+    for hunk in &diff.hunks {
+        if !hunk.continued {
+            let _ = writeln!(
+                text,
+                "@@ -{},{} +{},{} @@ {}",
+                hunk.old_start,
+                hunk.old_lines,
+                hunk.new_start,
+                hunk.new_lines,
+                one_line(hunk.section.as_deref().unwrap_or(""))
+            );
+        }
+        for line in &hunk.lines {
+            let sign = match line.kind {
+                LineKind::Unknown => '?',
+                kind => kind.sign(),
+            };
+            let _ = write!(
+                text,
+                "{:>width$} {:>width$} {sign} {}",
+                number(line.old),
+                number(line.new),
+                printable(&line.text).replace('\n', " ")
+            );
+            if line.clipped > 0 {
+                let _ = write!(text, " [{} more bytes]", line.clipped);
+            }
+            text.push('\n');
+            if line.no_newline {
+                let _ = writeln!(text, "{:>width$} {:>width$}   (no end of line)", "", "");
+            }
+        }
+    }
+    if let Some(rest) = diff.rest {
+        let _ = writeln!(
+            text,
+            "{} more lines: {} review {} --file {} --offset {}",
+            rest.lines,
+            super::name(),
+            one_line(who),
+            one_line(&file.path),
+            rest.offset
+        );
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::change::{Counts, Hunk, Limits, Line, ModeChange, Rest};
+
+    use super::*;
+
+    fn file(path: &str, group: Group, added: u32, removed: u32) -> FileChange {
+        FileChange {
+            path: path.to_owned(),
+            status: Status::Modified,
+            added: Some(added),
+            removed: Some(removed),
+            group,
+            ..FileChange::default()
+        }
+    }
+
+    fn tree(files: Vec<FileChange>) -> ChangeTree {
+        let (files, groups, counts) = volee_core::reading::arrange(files);
+        ChangeTree {
+            base: "main".to_owned(),
+            from: "a".repeat(40),
+            to: "b".repeat(40),
+            files,
+            groups,
+            counts,
+            ..ChangeTree::default()
+        }
+    }
+
+    #[test]
+    fn the_tree_is_printed_by_group_with_its_counts() {
+        let mut renamed = file("src/new.rs", Group::Code, 0, 0);
+        renamed.status = Status::Renamed;
+        renamed.old_path = Some("src/old.rs".to_owned());
+        let mut script = file("run.sh", Group::Code, 0, 0);
+        script.mode = Some(ModeChange {
+            old: "100644".to_owned(),
+            new: "100755".to_owned(),
+        });
+        let mut logo = file("logo.png", Group::Code, 0, 0);
+        (logo.added, logo.removed, logo.binary) = (None, None, true);
+        let mut test = file("tests/api.rs", Group::Tests, 40, 2);
+        test.status = Status::Added;
+        test.reason = Some("in a folder named tests".to_owned());
+        test.edited = true;
+        let mut lock = file("Cargo.lock", Group::Lock, 300, 12);
+        lock.reason = Some("lock file".to_owned());
+        let seen = tree_text(
+            &tree(vec![
+                renamed,
+                script,
+                logo,
+                test,
+                lock,
+                file("src/lib.rs", Group::Code, 3, 1),
+            ]),
+            "invoices",
+            false,
+        );
+        assert_eq!(
+            seen,
+            "invoices against main (aaaaaaa), at bbbbbbb\n\
+             6 files  +343 \u{2212}15  1 folded  1 binary  1 edited, not committed\n\
+             \n\
+             Tests  1 file  +40 \u{2212}2\n\
+             \x20 A tests/api.rs  +40 \u{2212}2     edited, not committed, in a folder named tests\n\
+             \n\
+             Code  4 files  +3 \u{2212}1\n\
+             \x20 M logo.png                 binary\n\
+             \x20 M run.sh        +0 \u{2212}0      mode 100644 to 100755\n\
+             \x20 M src/lib.rs    +3 \u{2212}1\n\
+             \x20 R src/new.rs    +0 \u{2212}0      was src/old.rs\n\
+             \n\
+             Lock files  1 file  +300 \u{2212}12  folded: Cargo.lock (lock file)\n"
+        );
+    }
+
+    #[test]
+    fn a_large_change_shows_its_folders_until_all_is_asked() {
+        let files: Vec<FileChange> = (0..6)
+            .map(|n| file(&format!("crates/p{}/src/f{n}.rs", n % 2), Group::Code, 2, 1))
+            .collect();
+        let mut large = tree(files);
+        large.folders_folded = true;
+        large.limits = Limits {
+            files_unfolded: 5,
+            ..Limits::default()
+        };
+        let seen = tree_text(&large, "big", false);
+        let folder = seen.lines().find(|line| line.starts_with("  crates/p0/ "));
+        assert!(
+            folder.is_some_and(|line| line.ends_with("  3 files  +6 \u{2212}3")),
+            "{seen}"
+        );
+        assert!(seen.contains("More than 5 files: the folders are folded."));
+        assert!(!seen.contains("f0.rs"));
+        let all = tree_text(&large, "big", true);
+        assert!(
+            all.contains("  M crates/p0/src/f0.rs  +2 \u{2212}1\n"),
+            "{all}"
+        );
+    }
+
+    #[test]
+    fn what_is_edited_and_what_git_said_are_printed() {
+        let mut since = tree(Vec::new());
+        since.since = true;
+        since.notes = vec!["renames were not looked for".to_owned()];
+        since.uncommitted = vec!["notes.txt".to_owned()];
+        since.counts = Counts {
+            edited: 1,
+            ..Counts::default()
+        };
+        since.groups = Vec::<GroupCount>::new();
+        let seen = tree_text(&since, "a", false);
+        assert!(seen.starts_with("a what changed since aaaaaaa, at bbbbbbb\n"));
+        assert!(seen.contains("note: renames were not looked for\nNothing changed.\n"));
+        assert!(seen.contains("in no commit of the change\n  notes.txt\n"));
+    }
+
+    #[test]
+    fn a_diff_is_printed_with_both_numbers_and_what_is_left() {
+        let line = |kind, old, new, text: &str| Line {
+            kind,
+            old,
+            new,
+            text: text.to_owned(),
+            ..Line::default()
+        };
+        let mut escape = line(LineKind::Added, None, Some(101), "new \u{1b}[31mred");
+        escape.clipped = 12;
+        let mut last = line(LineKind::Removed, Some(100), None, "old");
+        last.no_newline = true;
+        let diff = FileDiff {
+            file: file("src/lib.rs", Group::Code, 1, 1),
+            hunks: vec![Hunk {
+                old_start: 99,
+                old_lines: 2,
+                new_start: 99,
+                new_lines: 2,
+                section: Some("fn main() {".to_owned()),
+                lines: vec![
+                    line(LineKind::Context, Some(99), Some(99), "keep"),
+                    last,
+                    escape,
+                ],
+                continued: false,
+            }],
+            lines: 500,
+            rest: Some(Rest {
+                offset: 3,
+                lines: 497,
+            }),
+            ..FileDiff::default()
+        };
+        assert_eq!(
+            file_text(&diff, "invoices"),
+            "M src/lib.rs  +1 \u{2212}1  Code\n\
+             @@ -99,2 +99,2 @@ fn main() {\n\
+             \x2099  99   keep\n\
+             100     - old\n\
+             \x20         (no end of line)\n\
+             \x20   101 + new [31mred [12 more bytes]\n\
+             497 more lines: volee review invoices --file src/lib.rs --offset 3\n"
+        );
+    }
+}

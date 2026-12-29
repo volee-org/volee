@@ -29,6 +29,11 @@ pub struct TreeParams {
     /// tip; absent, the tip of the branch now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
+    /// Do not count the lines of each file: the tree of a large change
+    /// then comes about ten times sooner, and says it is not counted. The
+    /// counts are asked again, without this.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncounted: bool,
 }
 
 /// Parameters of [`File`].
