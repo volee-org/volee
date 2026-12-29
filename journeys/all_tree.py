@@ -92,7 +92,7 @@ def run(j):
             j.wait(lambda: column(ui, one.name), 10), ui.screen())
     ui.keys("g", "Down")
     j.check("once elsewhere, the fold of before is there",
-            ui.sees(coord.name + " · 2 agents, 1 waits"), ui.screen())
+            ui.sees(coord.name + " +2 ◉1", "1 under it waits for you"), ui.screen())
 
     # ---- the filter, then open ----------------------------------------------------------
     ui.keys("/")
