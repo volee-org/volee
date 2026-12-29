@@ -20,6 +20,9 @@ async function copy(b) {
   word.textContent = ok ? t('Copied', 'Copié') : t('Selected: copy it', 'Sélectionné : copiez-le');
   say(word.textContent); clearTimeout(b._to); b._to = setTimeout(() => { word.textContent = b._word; }, 2400);
 }
+/** Calls `f` when a box changes size, in the next frame: a page that changes its own height while the
+    browser measures it is an error in some browsers. */
+export const sized = (f) => { let asked = 0; return new ResizeObserver(() => { asked ||= requestAnimationFrame(() => { asked = 0; f(); }); }); };
 /** One polite voice for everything a screen reader must hear. */
 export function say(s) { const v = $('#voice'); v.textContent = ''; setTimeout(() => { v.textContent = s; }, 30); }
 
