@@ -2,15 +2,17 @@
 //! detected, looks at the disk with the person, asks when it hesitates and
 //! types each project as a proposed command, which the person runs.
 //!
-//! It is started with no edit tool and in manual permission mode. It gets no
-//! hook settings: its permission requests stay in its own terminal, and it
-//! needs no daemon.
+//! It is started in manual permission mode with four tools (`--tools`: a shell,
+//! Read, Glob and the question tool), no MCP server, and a `PreToolUse` hook of
+//! volee given for this session only (`--settings`, a file in volee's state:
+//! nothing is written in a settings file of the person). The hook lets through
+//! the two commands of volee, a plain `ls`, Glob under the home and the marks of
+//! a project, and refuses everything else, whatever the person's own settings
+//! allow (ADR 0081, `volee_setup::reads`). It needs no daemon.
 //!
 //! Its two commands of volee are allowed for this session only
-//! (`--allowedTools`, nothing is written in a settings file): `setup --detect`
-//! only reads, and `propose` only types, so the person's Enter is the one
-//! agreement left. Claude Code still asks for every other command, also one
-//! chained to an allowed one.
+//! (`--allowedTools`): `setup --detect` only reads, and `propose` only types, so
+//! the person's Enter is the one agreement left.
 
 use std::fmt::Write as _;
 use std::io;
@@ -20,6 +22,7 @@ use std::process::{Command, ExitStatus};
 use volee_config::with_tilde;
 use volee_mux::{Multiplexer, Shown, Vars};
 use volee_setup::Detection;
+use volee_setup::reads::{self, MARKS};
 
 use super::run::{SETTLE, about_a_session, background, spoken, write_brief};
 use super::{Done, forwarded};
@@ -146,8 +149,11 @@ pub struct SetupSession {
     pub model: String,
     /// Where it starts: the directory the person stands in.
     pub cwd: PathBuf,
-    /// Where its instructions are written.
+    /// Where its instructions are written. Its settings, which hold the hook
+    /// of what it reads, are written beside them.
     pub brief: PathBuf,
+    /// The home of the person: what is read is under it.
+    pub home: PathBuf,
     /// The words the session runs volee with, quoted for a shell.
     pub volee: String,
     /// The words the person's shell needs to run the same volee on the same
@@ -162,23 +168,9 @@ pub struct SetupSession {
     pub exit: Exit,
 }
 
-/// The files volee allows the session to read without a question: the marks of a project.
-/// Not a wall: Claude Code also reads the folder it starts in, and what the person's own
-/// settings allow.
-const READABLE: [&str; 9] = [
-    "CLAUDE.md",
-    "AGENTS.md",
-    "GEMINI.md",
-    "README*",
-    ".git/HEAD",
-    "package.json",
-    "Cargo.toml",
-    "pyproject.toml",
-    "go.mod",
-];
-
 /// What the session can never read, asked or not: keys, credentials, the
 /// configuration of the machine, Claude Code's own folder, environment files.
+/// A second wall behind the hook, which refuses them first (ADR 0081).
 ///
 /// A pattern with no `~` is read from the directory the session works in, so
 /// `**/.env*` alone does not close an environment file of another folder of
@@ -218,8 +210,35 @@ impl SetupSession {
             "Bash(ls *)".to_owned(),
             "Glob".to_owned(),
         ];
-        rules.extend(READABLE.iter().map(|mark| format!("Read(~/**/{mark})")));
+        rules.extend(MARKS.iter().map(|mark| format!("Read(~/**/{mark})")));
         rules
+    }
+
+    /// Where the settings of the session are written: beside its instructions.
+    pub fn settings_file(&self) -> PathBuf {
+        self.brief.with_extension("settings.json")
+    }
+
+    /// The command of the hook every tool call of the session goes through
+    /// first: this volee, told the home and the words the session runs it with.
+    fn hook(&self) -> String {
+        let volee = &self.volee;
+        let home = volee_mux::shell::quote(&self.home.display().to_string());
+        format!("{volee} hook reads {home} {volee}")
+    }
+
+    /// The settings given to this session alone: the hook, and no MCP tool.
+    pub fn settings(&self) -> String {
+        let mut settings = reads::settings(&self.hook());
+        settings["permissions"] = serde_json::json!({ "deny": ["mcp__*"] });
+        settings.to_string()
+    }
+
+    /// Writes what the session is started with: its instructions and its
+    /// settings. Without the settings it has no hook, so it is not started.
+    fn write(&self) -> Result<(), String> {
+        write_brief(&self.brief, &self.instructions())?;
+        write_brief(&self.settings_file(), &self.settings())
     }
 
     /// `claude` and its arguments.
@@ -234,6 +253,11 @@ impl SetupSession {
             "manual".to_owned(),
             // `=`: it takes several values and would swallow the prompt.
             "--disallowedTools=Edit,Write,NotebookEdit".to_owned(),
+            // The only tools it has; the hook of its settings judges each call.
+            format!("--tools={}", reads::TOOLS.join(",")),
+            "--strict-mcp-config".to_owned(),
+            "--settings".to_owned(),
+            self.settings_file().display().to_string(),
         ];
         // What holds secrets stays closed, whatever is allowed.
         argv.extend(
@@ -285,19 +309,26 @@ no file.
 
 {found}
 
-## Read these, and nothing else without saying why first
+## What you may read: volee enforces it
+
+Every tool call of yours goes through a check of volee first. It lets through exactly this, and \
+refuses everything else, whatever the person's own settings allow:
 
 - The detection above, and again when you check your work: `{volee} setup --detect --json`
-- The disk, read only, to complete the list of projects, without being asked each time: your \
-the Glob tool anywhere under the home, which asks nothing: to find repositories glob \
-`<folder>/*/.git/HEAD` and `<folder>/*/*/.git/HEAD` (a plain `ls` of a folder asks the person, so do \
-not), and Read for the marks of a project only: CLAUDE.md, \
-AGENTS.md, GEMINI.md, README*, .git/HEAD, package.json, Cargo.toml, pyproject.toml, go.mod. \
-Read nothing else, and stay out of keys, credentials, `.env` files and `~/.config`: do not try. Never call a tool of an MCP server. \
-Nothing else is allowed, and a shell loop, `cd`, `;`, `&&`, a pipe or a `for` always stops to ask the person: use one simple command per call, or better the Glob tool, which asks nothing. No `find`, no `cat`. Look in the folders where the person works (the \
-paths above show where), never the whole disk, never `node_modules`, `Library` or hidden \
-folders. Say what you are looking at in one short line, not before each command.
-- Never read `~/.claude`: volee has read the names of its folders for you, nothing more.
+- The names of files and folders, to complete the list of projects: the Glob tool under the home \
+when you have it (to find repositories glob `<folder>/*/.git/HEAD` and `<folder>/*/*/.git/HEAD`), \
+or a plain `ls <folder>`. One simple command per call: a pipe, `;`, `&&`, a redirection, `$`, \
+`cd`, a loop, `find`, `cat` or `grep` is refused.
+- Read, for the marks of a project only, under the home: CLAUDE.md, AGENTS.md, GEMINI.md, \
+README*, .git/HEAD, package.json, Cargo.toml, pyproject.toml, go.mod. Any other file is refused, \
+and so is a mark inside `~/.claude`, `~/.ssh`, `~/.config` or `~/Library`, or one that is a link \
+to another file.
+
+When something is refused, do not try another way: say in one short line to the person what was \
+refused, and go on. They can add a project themselves on volee's screen. Look in the folders \
+where the person works (the paths above show where), never the whole disk, never `node_modules`, \
+`Library` or hidden folders. Say what you are looking at in one short line, not before each \
+command.
 
 ## Write here
 
@@ -330,7 +361,7 @@ read (its name, its folder, a worktree of a mission, who started it):
 `--session <name> --role <lead|coordinator|worker|alone> [--under <mission>] [--harness <ai>] \
 --because <a few words>`
 
-Sessions of other AIs (Codex, OpenCode, Gemini...) count too: `ps` shows them, give them a role the \
+Sessions of other AIs (Codex, OpenCode, Gemini...) count too when the detection shows them: give them a role the \
 same way and name their AI with `--harness`. When nothing ties a session to anything, propose \
 `alone`; never invent a lead, a coordinator or a mission that does not exist: `--under` names a \
 mission you SAW (in the registry, in a worktree or in the sessions list), never one made up from a \
@@ -373,7 +404,7 @@ End with this exact next step for the person, on its own line, and write nothing
             },
             open: None,
         };
-        if let Err(why) = write_brief(&self.brief, &self.instructions()) {
+        if let Err(why) = self.write() {
             return done(false, vec![why]);
         }
         let mut words = vec!["/usr/bin/env".to_owned()];
@@ -420,7 +451,7 @@ End with this exact next step for the person, on its own line, and write nothing
             },
             open: None,
         };
-        if let Err(why) = write_brief(&self.brief, &self.instructions()) {
+        if let Err(why) = self.write() {
             return failed(why);
         }
         let env: Vec<(String, String)> = forwarded(&self.env);
@@ -446,7 +477,7 @@ End with this exact next step for the person, on its own line, and write nothing
     /// Runs the session in this terminal, when there is no multiplexer, and
     /// waits for it.
     pub fn run_here(&self) -> io::Result<ExitStatus> {
-        write_brief(&self.brief, &self.instructions()).map_err(io::Error::other)?;
+        self.write().map_err(io::Error::other)?;
         let argv = self.argv();
         let mut command = Command::new(&argv[0]);
         command.args(&argv[1..]).current_dir(&self.cwd);
@@ -467,6 +498,7 @@ mod tests {
             model: SETUP_MODEL.to_owned(),
             cwd: PathBuf::from("/code/api"),
             brief: PathBuf::from("/state/briefs/setup.md"),
+            home: PathBuf::from("/home/p q"),
             volee: "volee".to_owned(),
             typed: "env VOLEE_CONFIG_DIR=/tmp/c volee".to_owned(),
             found: "- Claude Code 2.1.347".to_owned(),
@@ -502,6 +534,52 @@ mod tests {
                 "Find my projects and list them in volee.",
             ]
         );
+    }
+
+    #[test]
+    fn it_has_four_tools_no_mcp_server_and_the_hook_of_what_it_reads() {
+        let mut wrapped = session();
+        wrapped.volee = "'/a b/volee'".to_owned();
+        let argv = wrapped.argv();
+        assert!(argv.contains(&"--tools=Bash,Read,Glob,AskUserQuestion".to_owned()));
+        assert!(argv.contains(&"--strict-mcp-config".to_owned()));
+        let at = argv.iter().position(|word| word == "--settings").unwrap();
+        assert_eq!(argv[at + 1], "/state/briefs/setup.settings.json");
+        // Nothing drops the person's own settings: volee's hooks of the account stay.
+        assert!(
+            !argv
+                .iter()
+                .any(|word| word.starts_with("--setting-sources"))
+        );
+        let settings: serde_json::Value = serde_json::from_str(&wrapped.settings()).unwrap();
+        let hook = &settings["hooks"]["PreToolUse"][0]["hooks"][0];
+        assert_eq!(
+            hook["command"],
+            "'/a b/volee' hook reads '/home/p q' '/a b/volee'"
+        );
+        assert_eq!(hook["onFailure"], "block");
+        assert_eq!(settings["permissions"]["deny"][0], "mcp__*");
+        // The words of the hook are the ones the fence is given.
+        let words = reads::plain_words(hook["command"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            words,
+            ["/a b/volee", "hook", "reads", "/home/p q", "/a b/volee"]
+        );
+    }
+
+    #[test]
+    fn the_instructions_say_what_is_enforced_and_no_longer_contradict_themselves() {
+        let text = session().instructions();
+        assert!(text.contains("refuses everything else, whatever the person's own settings allow"));
+        assert!(text.contains("say in one short line to the person what was"));
+        for gone in [
+            "You may read anywhere",
+            "without being asked each time",
+            "always stops to ask the person",
+            "`ps` shows them",
+        ] {
+            assert!(!text.contains(gone), "{gone}");
+        }
     }
 
     #[test]
@@ -570,7 +648,7 @@ mod tests {
             "- coordinator: the Claude session that runs a mission",
             "- lead: a Claude session the person talks to",
             "## What volee already found\n\n- Claude Code 2.1.347",
-            "## Read these, and nothing else without saying why first",
+            "## What you may read: volee enforces it",
             "never the whole disk, never `node_modules`",
             "## Write here",
             "hand over the WHOLE list in one command, once",

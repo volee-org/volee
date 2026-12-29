@@ -59,13 +59,11 @@ session starts once they close it. volee never answers for them and never writes
   asked, by two rules given with `--allowedTools`: one reads and the other only
   types, so the person's Enter is the agreement. Nothing is written in a
   settings file, and any other command, also one chained to these, still asks.
-- What that session reads is asked of it, not enforced. volee allows it the marks of a
-  project without a question and refuses it keys, credentials, `.env` files and
-  `~/.config`, with rules of Claude Code. Those rules do not cover every command (a search
-  of a whole folder), Claude Code reads the folder a session starts in without asking, and
-  the rules of the person's own settings are added. So the screens say: volee asks it to
-  read only the marks of projects, nothing prevents it from reading more, and `m` does the
-  step with no AI. A real wall is still to do.
+- What that session reads was asked of it, not enforced, until
+  [0081](0081-what-the-setup-session-reads-is-enforced.md) (proposed): it now has four
+  tools, no MCP server, and a hook of volee that lets through its two commands, a plain
+  `ls`, Glob under the home and the marks of a project, and refuses everything else,
+  whatever the person's own settings allow. `m` still does the step with no AI.
 - `volee demo` shows the interface on invented data, with no daemon, no Claude
   Code and no cost, and says it is a demo on every screen.
 

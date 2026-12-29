@@ -30,7 +30,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-daemon` | The daemon: hook server, agents view, held decisions, rules host, review, actions (`actions/`), the work screen (`work/`), the socket |
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
-| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
+| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022); and `reads`: what the session of the guided start may do without the person, the rule of its hook (ADR 0081, proposed) |
 | `crates/volee-prepare` | What prepares a new worktree (ADR 0053): the guess from the lock files, what the person's yes binds, one bounded command and its group, what is free and what folders weigh |
 | `crates/volee-sound` | The sound played when an agent needs the person: settings (`config.lua` over `sound.json`), system sounds, the player (ADR 0032) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |

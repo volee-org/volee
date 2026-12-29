@@ -1,4 +1,4 @@
-//! `volee hook`: hidden. Three kinds of caller.
+//! `volee hook`: hidden. Four kinds of caller.
 //!
 //! - `volee hook <Event>` and `volee hook decide <Tool>` are the hooks that
 //!   `volee agents setup` writes into an agent's settings. The command reads
@@ -11,6 +11,9 @@
 //! - `volee hook came <launch>` is in the settings of one launch: it says to the
 //!   daemon, on its socket, that the agent of that launch came (ADR 0059). The
 //!   socket tells the daemon which program calls; the hook server cannot.
+//! - `volee hook reads <home> <volee...>` is in the settings of the session of
+//!   the guided start, and only there: it judges each tool call of that session
+//!   by itself and exits 2 to block one (ADR 0081).
 //! - Anything else (`hook stop --agent x`) is a hook of an earlier volee that
 //!   a session still calls: the payload is read and the command succeeds in
 //!   silence, because an unknown command would exit 2, which Claude Code
@@ -94,6 +97,11 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .lock()
         .take(MAX_PAYLOAD)
         .read_to_end(&mut payload);
+    if let [reads, home, volee @ ..] = args
+        && reads == "reads"
+    {
+        return judge_a_read(home, volee, &payload);
+    }
     if let [came, launch] = args
         && came == "came"
     {
@@ -110,6 +118,23 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         let _ = out.flush();
     }
     ExitCode::SUCCESS
+}
+
+/// The hook of the session of the guided start (ADR 0081): lets a tool call go
+/// on to Claude Code's own rules, or blocks it and says why on the standard
+/// error, which the session reads. Never asks the daemon: it works with none.
+fn judge_a_read(home: &str, volee: &[String], payload: &[u8]) -> ExitCode {
+    let fence = volee_setup::reads::Fence {
+        home: home.into(),
+        volee: volee.to_vec(),
+    };
+    match fence.answer(payload) {
+        volee_setup::reads::Verdict::Pass => ExitCode::SUCCESS,
+        volee_setup::reads::Verdict::Refuse(why) => {
+            let _ = writeln!(std::io::stderr().lock(), "{why}");
+            ExitCode::from(volee_setup::reads::BLOCKS)
+        }
+    }
 }
 
 /// Says that the agent of `launch` came. With no daemon, or an older one, nothing: the

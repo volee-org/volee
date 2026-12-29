@@ -51,6 +51,14 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
 - volee writes Claude Code settings only with
   `volee agents setup`, or when you agree to it in the guided start, and only
   its own entries. `volee doctor` writes nothing.
+- The session of the guided start has four tools and no MCP server, and a hook of
+  volee judges each of its tool calls before your own settings are read: it lists
+  folders, reads the files that describe a project under your home (`README*`,
+  `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.git/HEAD`, `package.json`, `Cargo.toml`,
+  `pyproject.toml`, `go.mod`, symbolic links followed first) and runs two volee
+  commands. Anything else is refused, and a hook that fails refuses. It does see the
+  names of files and folders, it reads those files whole, and settings imposed by an
+  organisation can turn hooks off.
 - The daemon starts no agent and types into no terminal. The client starts an
   agent when you, or a lead you started, ask. A command volee proposes is typed
   at a prompt and not run. In the live view, your keys go to the agent's pane

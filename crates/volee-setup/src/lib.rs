@@ -12,6 +12,7 @@ pub mod ais;
 pub mod hooks;
 mod machine;
 pub mod proposal;
+pub mod reads;
 mod repositories;
 pub mod roles;
 #[cfg(test)]
