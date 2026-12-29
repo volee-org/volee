@@ -59,7 +59,8 @@ pub(crate) async fn set_aside(
     peer: Option<u32>,
     params: SetAside,
 ) -> Result<Aside, DaemonError> {
-    let (caller, snapshot) = match acts::caller_now(shared, peer, params.by.clone()).await {
+    let about = crate::agents_view::About::Folder(params.path.clone());
+    let (caller, snapshot) = match acts::caller_now(shared, peer, params.by.clone(), &about).await {
         Ok(now) => now,
         // Its worktree goes: never on what git said before.
         Err(why) => return Ok(no(why)),

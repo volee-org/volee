@@ -414,6 +414,24 @@ fn a_question_volee_never_held_is_said_with_where_to_answer() {
     assert_eq!(file.record(found, true, NOW).len(), 1);
 }
 
+/// The report leaves, without the numbers of before.
+#[test]
+fn the_work_of_a_silent_repository_is_reported_as_not_known() {
+    let mut worker = rested("api", "coord", 30_000);
+    worker.git_silence = Some(volee_proto::reread::GitSilence::default());
+    let found = events(
+        &mission_tree(worker),
+        &no_stops(),
+        &HashSet::new(),
+        "volee",
+        NOW,
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    let text = &found[0].text;
+    assert!(text.contains(volee_proto::reread::NOT_READ), "{text}");
+    assert!(!text.contains("+184"), "{text}");
+}
+
 #[test]
 fn a_permission_is_told_but_never_wakes_by_itself() {
     let mut waiting = agent(

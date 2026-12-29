@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Amends: [0041](0041-keys-follow-what-is-seen.md)
+- Completed by [0083](0083-an-act-reads-again-before-it-acts.md): the merge window opens again
+  when a fact it names appeared since.
 
 ## Context
 

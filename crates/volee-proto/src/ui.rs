@@ -394,6 +394,10 @@ pub struct UiAgent {
     pub merged_into: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
+    /// Since when git does not say what its work is: the numbers are of before, and
+    /// nothing acts on them (ADR 0083).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_silence: Option<crate::reread::GitSilence>,
     /// Whether it moved since git was read: its numbers are of before. Never sent:
     /// what the daemon does by itself waits for them.
     #[serde(skip)]

@@ -16,23 +16,23 @@ use tokio::net::UnixListener;
 use tokio::sync::mpsc::UnboundedReceiver;
 use volee_core::harness::SessionKey;
 use volee_core::reconcile::ListedSession;
-use volee_core::state::AgentState;
+use volee_core::state::{AgentState, InputRequest};
 use volee_daemon::{
     AgentsViewConfig, Chime, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig,
     ManualClock,
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Fix, FixParams, ListWorktrees, Merge, MergeParams, SetAside, TidyWorktree, WorktreesList,
-    WorktreesSetAside, WorktreesTidy,
+    AgentRef, Fix, FixParams, JournalLine, JournalList, JournalParams, ListWorktrees, Merge,
+    MergeParams, SetAside, TidyWorktree, WorkGet, WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
-use volee_proto::records::{EndingParams, RecordsEnding};
+use volee_proto::records::{EndingParams, LaunchRecord, RecordsEnding};
 use volee_proto::rpc::Notification;
 use volee_proto::trees::{MissionRelease, ReleaseParams};
-use volee_proto::ui::{Snapshot, UiAgent, UiSubscribe};
+use volee_proto::ui::{Place, Snapshot, UiAgent, UiSubscribe};
 use volee_sound::Kind;
 use volee_store::{NewHookEvent, Store};
 
@@ -61,7 +61,10 @@ fn start() -> World {
 
 /// One agent at work in a worktree with a commit to read, seen by the daemon, which
 /// waits for git for `patience` before it refuses an act, and stops a git command after
-/// `stopped`. git does not answer from the start when it is `held`.
+/// `stopped`. In a folder with a file `<folder>.hold` beside it, git hangs, and with
+/// `<folder>.broken` it fails to say what is not committed. git does not answer from the
+/// start when it is `held`. With `<folder>.slow`, git takes that many seconds to say what
+/// changed there, and always says it.
 fn start_with(patience: Duration, stopped: Duration, held: bool) -> World {
     start_ruled(patience, stopped, held, None)
 }
@@ -83,7 +86,12 @@ fn start_ruled(patience: Duration, stopped: Duration, mute: bool, rules: Option<
     let hold = root.join("hold");
     let program = root.join("held-git");
     let script = format!(
-        "#!/bin/sh\nwhile [ -e '{}' ]; do sleep 0.02; done\nexec git \"$@\"\n",
+        "#!/bin/sh\nwhile [ -e '{}' ] || [ -e \"$2.hold\" ]; do sleep 0.02; done\n\
+         case \" $* \" in *' status '*) [ -e \"$2.slow\" ] && \
+         echo >> \"$2.asked\" && sleep \"$(cat \"$2.slow\")\";; esac\n\
+         case \" $* \" in *' ls-files --others '*) \
+         [ -e \"$2.broken\" ] && echo 'fatal: it broke' >&2 && exit 128;; esac\n\
+         exec git \"$@\"\n",
         hold.display()
     );
     std::fs::write(&program, script).unwrap();
@@ -387,7 +395,8 @@ async fn nothing_is_merged_of_an_agent_that_went_back_to_work() {
 
 /// git hangs, and what it said before is that the work is finished.
 async fn silent() -> (World, Client, UnboundedReceiver<Notification>) {
-    let world = start_with(Duration::from_millis(300), LONG, false);
+    // Enough for git on a loaded machine, once it answers again.
+    let world = start_with(Duration::from_secs(3), LONG, false);
     let (client, mut updates) = world.interface().await;
     world.stops(AFTER + 100, "Done.");
     until(&mut updates, |agent| agent.finished).await;
@@ -503,6 +512,346 @@ async fn nothing_is_merged_once_git_was_stopped_for_being_silent() {
     world.let_git_go();
 }
 
+/// How long git is given in the tests where it is given up on.
+const SHORT: Duration = Duration::from_secs(2);
+
+fn silent_since(agent: &UiAgent) -> bool {
+    agent.git_silence.is_some()
+}
+
+#[tokio::test]
+async fn finished_work_stays_to_read_while_git_is_silent_and_nothing_merges_it() {
+    let world = start_with(LONG, SHORT, false);
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    let shown = until(&mut updates, silent_since).await;
+    let agent = one(&shown);
+    let silence = agent.git_silence.clone().unwrap();
+    assert_eq!(silence.repo, "alpha");
+    assert!(silence.known && !silence.fails, "{silence:?}");
+    assert!(agent.finished, "it is still there to be read");
+    assert_eq!(agent.changes.map(|c| c.ahead), Some(1));
+
+    let merged = world.merge().await;
+    assert!(!merged.ok);
+    assert!(merged.message.contains("git could not read"), "{merged:?}");
+    assert!(!world.has_landed());
+
+    // It does more, which nobody can read.
+    world.starts_again(AFTER + 200);
+    until(&mut updates, works).await;
+    world.stops(AFTER + 300, "Done.");
+    let shown = until(&mut updates, |agent| rests(agent) && silent_since(agent)).await;
+    assert!(!one(&shown).finished, "that work was not read");
+
+    world.let_git_go();
+    until(&mut updates, |a| !silent_since(a) && a.finished).await;
+    assert!(world.merge().await.ok);
+}
+
+/// How long volee waits for git before it refuses an act, out of the tests.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// The work is finished, and from now on git takes `seconds` for each answer.
+async fn slow(seconds: &str) -> (World, Client) {
+    let world = start_with(PATIENCE, LONG, false);
+    let (client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    std::fs::write(world.worktree.with_extension("slow"), seconds).unwrap();
+    for _ in 0..TRIES {
+        if world.asked() > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(world.asked() > 0);
+    (world, client)
+}
+
+impl World {
+    /// How often git was slow.
+    fn asked(&self) -> usize {
+        let asked = std::fs::read_to_string(self.worktree.with_extension("asked"));
+        asked.map_or(0, |asked| asked.lines().count())
+    }
+}
+
+/// Slow is not silent: git answers each time, later than a reading waits for it.
+#[tokio::test]
+async fn acts_go_where_git_is_slow_and_answers() {
+    let (world, client) = slow("2.5").await;
+    let dry = MergeParams {
+        dry_run: true,
+        ..world.merging()
+    };
+    let checked = client.call::<Merge>(dry).await.unwrap();
+    assert!(checked.ok, "{checked:?}");
+
+    let released = client.call::<MissionRelease>(ReleaseParams {
+        session_id: ID.to_owned(),
+        ..ReleaseParams::default()
+    });
+    let aside = client.call::<WorktreesSetAside>(SetAside {
+        path: world.worktree.clone(),
+        ..SetAside::default()
+    });
+    let tidied = client.call::<WorktreesTidy>(TidyWorktree {
+        dry_run: true,
+        ..world.tidying()
+    });
+    let (released, aside, tidied) = tokio::join!(released, aside, tidied);
+    // Each is judged: this one is of no mission, and its work is not merged.
+    let said = [
+        released.unwrap().message,
+        aside.unwrap().message,
+        tidied.unwrap().message,
+    ];
+    for said in said {
+        assert!(!said.contains("answer"), "{said}");
+    }
+
+    let merged = world.merge().await;
+    assert!(merged.ok, "{merged:?}");
+    assert!(world.has_landed());
+}
+
+#[tokio::test]
+async fn a_merge_goes_where_git_takes_eight_seconds() {
+    let (world, _client) = slow("8").await;
+    let merged = world.merge().await;
+    assert!(merged.ok, "{merged:?}");
+    assert!(world.has_landed());
+}
+
+/// With nobody who asks for anything.
+#[tokio::test]
+async fn git_does_not_run_all_the_time_where_it_is_slow() {
+    let (world, _client) = slow("2.5").await;
+    let before = world.asked();
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    let asked = world.asked() - before;
+    // Without a rest, seven or eight.
+    assert!((1..=4).contains(&asked), "{asked} times in 20 seconds");
+}
+
+#[tokio::test]
+async fn a_repository_git_never_read_says_so() {
+    let world = start_with(LONG, SHORT, true);
+    let mut client = common::client(&world.socket).await;
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let shown = until(&mut updates, silent_since).await;
+    let agent = one(&shown);
+    assert!(!agent.git_silence.as_ref().unwrap().known);
+    assert!(agent.changes.is_none() && !agent.finished);
+    world.let_git_go();
+    until(&mut updates, |a| !silent_since(a) && a.branch.is_some()).await;
+}
+
+/// The agent a closed mission left in the worktree, whose session ended long ago.
+const LEFT: &str = "55555555-2222-4333-8444-555555555555";
+
+impl World {
+    fn left_by_a_closed_mission(&self) {
+        let record = LaunchRecord {
+            id: "left".to_owned(),
+            kind: Place::Worker,
+            name: "left".to_owned(),
+            session_id: Some(LEFT.to_owned()),
+            left_by: Some("refunds".to_owned()),
+            cwd: self.worktree.clone(),
+            ..LaunchRecord::default()
+        };
+        let body = serde_json::to_string(&record).unwrap();
+        self.store.put_launch("left", &body, 1).unwrap();
+        let at = self.worktree.to_str().unwrap();
+        let ended = NewHookEvent {
+            received_at: 2,
+            event: "SessionEnd".to_owned(),
+            session_id: Some(LEFT.to_owned()),
+            cwd: Some(at.to_owned()),
+            payload: format!(
+                r#"{{"hook_event_name":"SessionEnd","session_id":"{LEFT}","cwd":"{at}","reason":"other"}}"#
+            ),
+        };
+        self.store.append_hook_event(&ended).unwrap();
+    }
+}
+
+/// Whether its work landed is not known while git says nothing: what a closed mission
+/// left comes back to the list for work that is not merged, never for a silence.
+#[tokio::test]
+async fn what_a_closed_mission_left_does_not_come_back_while_git_is_silent() {
+    let world = start_with(LONG, SHORT, true);
+    world.left_by_a_closed_mission();
+
+    let mut client = common::client(&world.socket).await;
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    // Until `is`, and whether it was in the list at any time before.
+    let mut watch = async |what: &str, is: fn(&UiAgent) -> bool| {
+        let mut listed = false;
+        let seen = async {
+            loop {
+                let shown = read(updates.recv().await.unwrap());
+                let Some(left) = shown.agents.iter().find(|a| a.session_id == LEFT) else {
+                    continue;
+                };
+                if is(left) {
+                    return left.kept;
+                }
+                listed |= left.kept;
+            }
+        };
+        let last = tokio::time::timeout(LONG, seen).await;
+        (listed, last.unwrap_or_else(|_| panic!("never: {what}")))
+    };
+    let silent = watch("git is silent from the start", silent_since).await;
+    assert_eq!(silent, (false, false), "it came back before git was read");
+    world.let_git_go();
+    let (_, there) = watch("its work is read", |a| a.changes.is_some()).await;
+    assert!(there, "it has work that is not merged");
+
+    let merge = ["merge", "--quiet", "--no-ff", "--no-edit", "feat/invoices"];
+    git(&world.repo, &merge);
+    watch("its work landed", |a| !a.kept).await;
+    world.hold_git();
+    let silent = watch("git is silent again", silent_since).await;
+    assert_eq!(silent, (false, false), "it came back for a silence");
+    world.let_git_go();
+}
+
+/// An error is an answer: it may last, and work nobody could read is not hidden.
+#[tokio::test]
+async fn what_a_closed_mission_left_is_shown_when_the_sessions_cannot_be_listed() {
+    let world = start_with(LONG, SHORT, false);
+    world.harness.fail(true);
+    world.left_by_a_closed_mission();
+    let mut client = common::client(&world.socket).await;
+    let mut updates = client.take_notifications().unwrap();
+    // What the interface is told first may say it already.
+    let mut shown = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let kept = |shown: &Snapshot| {
+        let mut agents = shown.agents.iter();
+        agents.any(|agent| agent.session_id == LEFT && agent.kept)
+    };
+    let listed = async {
+        while !kept(&shown) {
+            shown = read(updates.recv().await.unwrap());
+        }
+    };
+    let listed = tokio::time::timeout(LONG, listed).await;
+    listed.expect("it is never shown");
+    assert!(shown.error.is_some(), "{shown:?}");
+}
+
+/// git is only given up on after half a minute: nobody waits that long to be told.
+#[tokio::test]
+async fn a_question_git_leaves_open_is_said_before_it_is_given_up_on() {
+    let world = start();
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    let shown = until(&mut updates, silent_since).await;
+    assert!(one(&shown).finished && one(&shown).git_silence.as_ref().unwrap().known);
+    world.let_git_go();
+    until(&mut updates, |agent| !silent_since(agent)).await;
+}
+
+/// One repository hangs, and the agents of the others are read and merged as ever.
+#[tokio::test]
+async fn a_repository_that_hangs_holds_back_no_act_in_another_one() {
+    const SILENT: &str = "44444444-2222-4333-8444-555555555555";
+    let world = start_with(Duration::from_secs(10), LONG, false);
+    let (client, mut updates) = world.interface().await;
+    let beta = world.repo.with_file_name("beta");
+    repository(&beta);
+    std::fs::write(beta.with_extension("hold"), "").unwrap();
+    let silent = ListedSession {
+        alive: true,
+        ..ListedSession::new(SessionKey::claude(SILENT), &beta, AgentState::Idle)
+    };
+    let both = |state| {
+        world
+            .harness
+            .set(vec![world.session(ID, state), silent.clone()]);
+    };
+    both(AgentState::Working);
+    let marked = async {
+        loop {
+            let shown = read(updates.recv().await.unwrap());
+            let its = shown.agents.iter().find(|a| a.session_id == SILENT);
+            if let Some(silence) = its.and_then(|agent| agent.git_silence.clone()) {
+                assert!(!silent_since(one(&shown)), "the other one answers");
+                return silence;
+            }
+        }
+    };
+    let silence = tokio::time::timeout(Duration::from_secs(60), marked).await;
+    let silence = silence.expect("the silent one is never marked");
+    assert_eq!((silence.repo.as_str(), silence.known), ("beta", false));
+
+    world.says("Stop", AFTER + 100, "Done.");
+    both(AgentState::Idle);
+    until(&mut updates, |agent| agent.finished).await;
+    let merging = MergeParams {
+        session_id: SILENT.to_owned(),
+        tip: "0".repeat(40),
+        ..world.merging()
+    };
+    let asked = std::time::Instant::now();
+    let refused = client.call::<Merge>(merging);
+    let (refused, merged) = tokio::join!(refused, async { (world.merge().await, asked.elapsed()) });
+    let (merged, took) = merged;
+    assert!(merged.ok, "{merged:?}");
+    assert!(
+        took < Duration::from_secs(9),
+        "it waited for beta: {took:?}"
+    );
+    let refused = refused.unwrap();
+    assert!(!refused.ok && refused.message.contains("beta does not answer"));
+    std::fs::remove_file(beta.with_extension("hold")).unwrap();
+}
+
+/// A merge that failed is not tried again: none is tried while git is silent.
+#[tokio::test]
+async fn the_rules_wait_for_a_silent_repository() {
+    const OTHER: &str = "33333333-2222-4333-8444-555555555555";
+    let rules = "return { auto_merge_repos = { '{REPO}' }, \
+                 auto_merge = function() return true, 'any' end }";
+    let world = start_ruled(LONG, SHORT, false, Some(rules));
+    let both = |mine, other| {
+        let sessions = vec![world.session(ID, mine), world.session(OTHER, other)];
+        world.harness.set(sessions);
+    };
+    let (_client, mut updates) = world.interface().await;
+    both(AgentState::Working, AgentState::Working);
+    let joined = async { while read(updates.recv().await.unwrap()).agents.len() < 2 {} };
+    let joined = tokio::time::timeout(Duration::from_secs(60), joined).await;
+    joined.expect("the other one shows");
+    world.says("Stop", AFTER + 100, "Done.");
+    both(AgentState::Idle, AgentState::Working);
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    until(&mut updates, silent_since).await;
+    both(AgentState::Idle, AgentState::Idle);
+    // Long enough for git to be given up on for both.
+    tokio::time::sleep(SHORT * 6).await;
+    assert!(!world.has_landed());
+    world.let_git_go();
+    for _ in 0..TRIES {
+        if world.has_landed() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("never merged once git answers");
+}
+
 /// Claude Code does not say which sessions run: the daemon says no before whoever
 /// asked gives up waiting.
 #[tokio::test]
@@ -582,6 +931,113 @@ async fn a_start_shows_who_is_there_before_git_answers() {
     assert_eq!(one(&shown).branch.as_deref(), Some("feat/invoices"));
 }
 
+const ANY: &str = "return { auto_merge_repos = { '{REPO}' }, \
+                   auto_merge = function() return true, 'any' end }";
+
+/// What the Journal has once it has something.
+async fn journal(client: &Client) -> Vec<JournalLine> {
+    for _ in 0..TRIES {
+        let params = JournalParams {
+            before: None,
+            limit: 50,
+        };
+        let said = client.call::<JournalList>(params).await.unwrap().entries;
+        if !said.is_empty() {
+            return said;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the Journal says nothing");
+}
+
+async fn left_open(client: &Client) -> Vec<String> {
+    let agent = AgentRef {
+        session_id: ID.to_owned(),
+    };
+    client.call::<WorkGet>(agent).await.unwrap().open_points
+}
+
+impl World {
+    async fn lands(&self) {
+        for _ in 0..TRIES {
+            if self.has_landed() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never merged");
+    }
+
+    /// The work is finished, and what the rules allow is held: what the Journal says, and
+    /// the first line of what the screen of the work shows as left open. Still so, once
+    /// it was looked at again.
+    async fn is_held(&self) -> (String, String) {
+        let (client, mut updates) = self.interface().await;
+        self.stops(AFTER + 100, "Done.");
+        until(&mut updates, |agent| agent.finished).await;
+        journal(&client).await;
+        tokio::time::sleep(Duration::from_secs(6)).await;
+        let said = journal(&client).await;
+        assert_eq!(said.len(), 1, "once for a tip and a reason: {said:?}");
+        assert!(!said[0].ok && said[0].automatic && !self.has_landed());
+        let shown = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        assert!(one(&shown).finished, "it is still there to be read");
+        let open = left_open(&client).await.remove(0);
+        (said[0].message.clone(), open)
+    }
+}
+
+/// A file nobody committed is not in what is merged: volee does not merge by itself
+/// before somebody says what becomes of it.
+#[tokio::test]
+async fn the_rules_wait_for_what_is_not_committed() {
+    let world = start_ruled(LONG, LONG, false, Some(ANY));
+    let stray = world.worktree.join("notes \u{1b}[31mred.txt");
+    std::fs::write(&stray, "to sort\n").unwrap();
+    let (said, open) = world.is_held().await;
+    let files = "1 file is not committed in the worktree of billing.";
+    let nothing = "Not merged automatically, nothing changed";
+    assert!(said.starts_with(&format!("{nothing}: {files}")), "{said}");
+    assert!(!said.contains("notes"), "the repository chose that name");
+    assert_eq!(open, format!("Not merged automatically: {files}"));
+    std::fs::remove_file(stray).unwrap();
+    // On the same tip: being held was no attempt.
+    world.lands().await;
+    let client = common::client(&world.socket).await;
+    let open = left_open(&client).await;
+    assert!(!open.iter().any(|point| point.contains("automatically")));
+}
+
+#[tokio::test]
+async fn an_ignored_file_holds_no_merge() {
+    let world = start_ruled(LONG, LONG, false, Some(ANY));
+    std::fs::write(world.repo.join(".git/info/exclude"), "*.log\n").unwrap();
+    std::fs::write(world.worktree.join("build.log"), "built\n").unwrap();
+    let (client, _updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    world.lands().await;
+    let kinds: Vec<_> = journal(&client).await.into_iter().map(|e| e.kind).collect();
+    assert_eq!(kinds, ["merge"]);
+}
+
+#[tokio::test]
+async fn the_rules_merge_nothing_that_cannot_be_read_again() {
+    let world = start_ruled(LONG, LONG, false, Some(ANY));
+    let broken = world.worktree.with_extension("broken");
+    std::fs::write(&broken, "").unwrap();
+    let (said, open) = world.is_held().await;
+    assert!(
+        said.contains("the work of billing could not be read again (") && said.contains("it broke"),
+        "{said}"
+    );
+    assert!(
+        open.contains("this work could not be read again ("),
+        "{open}"
+    );
+    std::fs::remove_file(broken).unwrap();
+    world.lands().await;
+}
+
 /// The rules merge by themselves, with nobody to see that the work goes on.
 #[tokio::test]
 async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
@@ -593,7 +1049,7 @@ async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
         let sessions = vec![world.session(ID, mine), world.session(OTHER, other)];
         world.harness.set(sessions);
     };
-    let (_client, mut updates) = world.interface().await;
+    let (client, mut updates) = world.interface().await;
     both(AgentState::Working, AgentState::Working);
     let joined = async { while read(updates.recv().await.unwrap()).agents.len() < 2 {} };
     let joined = tokio::time::timeout(Duration::from_secs(60), joined).await;
@@ -603,6 +1059,34 @@ async fn the_rules_merge_nothing_while_another_one_works_in_the_folder() {
     until(&mut updates, |agent| agent.finished).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(!world.has_landed(), "the other one still works there");
+    let said = journal(&client).await;
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0]
+            .message
+            .contains(": billing is working. volee looks again")
+    );
+    let first = async || left_open(&client).await.remove(0);
+    let nothing = "Not merged automatically: billing";
+    assert_eq!(first().await, format!("{nothing} is working."));
+
+    // It waits for the person, and so does the merge: it says so too.
+    let request = InputRequest::Permission { tool: None };
+    both(AgentState::Idle, AgentState::NeedsInput { request });
+    let mut asks = None;
+    for _ in 0..TRIES {
+        let said = journal(&client).await;
+        asks = said.into_iter().find(|entry| entry.kind == "held-asks");
+        if asks.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let asks = asks.expect("the Journal says why").message;
+    assert!(asks.contains(": billing waits for an answer."), "{asks}");
+    let said = first().await;
+    assert_eq!(said, format!("{nothing} waits for an answer."));
+    assert!(!world.has_landed());
 
     // A merge that failed is not tried again: none was.
     both(AgentState::Idle, AgentState::Idle);

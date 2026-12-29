@@ -1,6 +1,7 @@
 # 0052. The agents that were cut are resumed when the person says so
 
-- Status: Accepted.
+- Status: Accepted. A worker is read again before it is said to have nothing left:
+  [0083](0083-an-act-reads-again-before-it-acts.md).
 - Date: 2026-12-25
 
 ## Context

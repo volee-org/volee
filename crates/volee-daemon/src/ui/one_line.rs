@@ -76,7 +76,7 @@ fn read(workers: usize, linked: &[&str], ended: &[&str]) -> Snapshot {
         let agent = agents.iter_mut().find(|a| a.session_id == session);
         agent.expect("listed").role_source = Some(RoleSource::Launched);
     }
-    records::keep(&known, &mut agents, &|_| true);
+    records::keep(&known, &mut agents, false, &|_| true);
     let mut missions = records::open_missions(&launches);
     roles::apply(&file, &mut agents, &mut missions);
     Snapshot {

@@ -270,13 +270,15 @@ impl Actions {
         }
         // The same questions as the merge, and nothing is merged: a red or an
         // unknown check gives no advice.
-        let would = self.merge(agent, By::Rule(reason), true);
+        let would = self.merge(agent, By::Rule(reason), tip, true);
         if !would.ok {
             return;
         }
         let project = target.repo_name.clone();
         (self.proposed()).insert(agent.session_id.clone(), (project.clone(), tip.to_owned()));
         let (actions, card, why) = (Arc::clone(self), agent.clone(), reason.to_owned());
+        // The yes answers the commit the advice was about, and no other (ADR 0083).
+        let judged = tip.to_owned();
         let name = agent.name.clone().unwrap_or_else(|| target.branch.clone());
         practices.offer(Offer {
             practice: AUTO_MERGE,
@@ -296,7 +298,7 @@ impl Actions {
             yes: Some((
                 format!("merges {} into {} now", target.branch, target.base),
                 Arc::new(move || {
-                    let done = actions.merge(&card, By::Advice(&why), false);
+                    let done = actions.merge(&card, By::Advice(&why), &judged, false);
                     if done.ok {
                         let undo = "To undo it: revert that merge on its base";
                         Ok(format!("{} {undo}", done.message))

@@ -233,7 +233,8 @@ pub(crate) async fn release(
     // stay half released.
     let (caller, snapshot) = match params.step {
         ReleaseStep::Check | ReleaseStep::Ends => {
-            match crate::acts::caller_now(shared, peer, params.by.clone()).await {
+            let about = crate::agents_view::About::Agent(params.session_id.clone());
+            match crate::acts::caller_now(shared, peer, params.by.clone(), &about).await {
                 Ok(now) => now,
                 Err(why) => {
                     return Ok(Release {
