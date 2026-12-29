@@ -115,6 +115,10 @@ a repository's own file cannot list itself. For an unlisted repository the
 card says "auto merge not enabled for this repo". Write each path in full:
 `~` is not expanded here.
 
+**Before you list one:** a check that GitHub lists more than a minute after all the
+others passed is not waited for. Make it a required check there, and GitHub refuses the
+merge until it passes.
+
 ```lua
 return {
   auto_merge_repos = { "/home/me/code/docs" },
