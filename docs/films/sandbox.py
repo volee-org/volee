@@ -81,6 +81,7 @@ class Sandbox:
         """The first start, as the page says it: an empty folder, `claude` typed there once, yes, `/exit`.
         `model` is the one of the AI that looks for the projects."""
         self.j.env["VOLEE_SETUP_MODEL"] = model
+        self.j._write_wrapper()
         place = self._path(folder)
         os.makedirs(place)
         self.j.roots.append(place)
