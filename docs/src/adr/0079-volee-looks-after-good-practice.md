@@ -405,7 +405,8 @@ wait, so the report rides on its next turn.
 **The lifetime must be read, not assumed.** Every "55 minutes" here, and the cold line of
 `heavy_session`, come from a cache that lives one hour. Where it lives five minutes (an
 API key, a cloud provider, usage credits past a plan's limit:
-<https://code.claude.com/docs/en/prompt-caching>), each becomes 4 minutes: grouping over 5 minutes would then make every wake a cold
+<https://code.claude.com/docs/en/prompt-caching>), each becomes 4 minutes:
+grouping over 5 minutes would then make every wake a cold
 one, so the window shrinks under the lifetime too. volee reads the lifetime from what
 Claude Code states (`prompt_cache` of the status line, `cache_ttl` and
 `prompt_cache_likely_expired` of the hooks that carry them, the kind of the cache writes
