@@ -204,6 +204,60 @@ under an idle card in the tree. See
 `best` and `light` are what volee chooses between when a launch names no model
 ([how it chooses](cli.md#the-model-and-the-effort)).
 
+## practice
+
+What volee does of good practice by itself
+([ADR 0079](../adr/0079-volee-looks-after-good-practice.md)): one position, among three.
+
+| Position | What volee does |
+| --- | --- |
+| `look_after` | What costs you nothing, said in the Journal with how to undo it. What has a cost is still only proposed. |
+| `propose` | Nothing by itself: it advises at a calm moment, and one key does it. |
+| `never` | Nothing is done, nothing is said. |
+
+It is asked once, in the guided start; somebody who updates is asked once in the
+interface, and until they answer volee does and says nothing new. It is changed in
+[the window](interface.md#good-practice), or written here:
+
+```lua
+practice = {
+  position = "propose",                    -- for everything
+  apart = { quiet_reports = "never" },     -- one practice, by its name
+  projects = {
+    docs = "look_after",                   -- a project, by its name in volee
+    api = { position = "never", apart = { auto_merge = "look_after" } },
+  },
+  missions = { ["big-move"] = "never" },   -- a mission, by its name
+}
+```
+
+The narrowest wins: a mission, then its project, then everything. A practice set apart by
+its name wins over the position of a scope, even a narrower one; between two that name
+it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
+`check_in_brief`, `agents_at_once`, `short_instructions`, `coordinator_worth`,
+`quota_stop` and `auto_merge`. `same_file` and `long_wait` protect the work and
+`right_window` is a display: no position turns them off.
+
+As for every setting, what you choose in volee wins over the line, and `r` goes back to
+it. What you choose goes to `settings.json`, under `practice`. Only you change it, from
+the interface: no agent does.
+
+Two things are never done under a general position. `short_instructions` and
+`coordinator_worth` are advice only. `auto_merge` is done only where it is set apart by
+its name, or in a repository that `auto_merge_repos` of your
+[rules](../reference/rules.md) lists, and with every limit of
+[the automatic merge](decisions.md). Whatever you choose, volee never deletes work,
+merges on red or publishes without your yes.
+
+A practice added by a later version is proposed, not done, to somebody who answered
+before it existed in the interface. A position written here covers what comes later.
+
+An advice you answer "not now" twice, for the same agent, project or mission, is not said
+again. The window lists what was silenced, and `g` gives it back.
+
+In volee 0.32.0 the setting, the question and the window are there, and the practices
+come to follow them one after the other: until one does, its line says what it will do.
+
 ## reports
 
 | Key | Default | Meaning |

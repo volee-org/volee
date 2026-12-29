@@ -1127,7 +1127,7 @@ volee says why. Selected, they are drawn together in the Tree.
 
 ## The settings of an agent
 
-Select it, press `,` then `tab`, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
+Select it, press `,` then `tab` twice, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
 its lead answers its questions for you. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
@@ -1400,6 +1400,30 @@ remind you that Claude Code may still ask you before a merge: its permissions ar
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
 `volee demo` opens the window too, and keeps nothing.
+
+### Good practice
+
+`tab` in the settings goes to **good practice**: what volee does by itself
+([how it is chosen](configuration.md#practice)). The first line is the position, for
+everything; `s` goes to the project, then to the mission, of the agent you are on. Under
+it, one line per practice: what volee does here (`does it`, `proposes`,
+`nothing`, `always` for what protects the work), and where that comes from
+(`everything`, `project`, `mission`, `apart` when the practice was named, `config.lua`,
+`rules.lua`, `not chosen`). On the right, or under the list on a narrow screen: what
+will happen, with an example, and why. The line of the automatic merge says its limit.
+
+| Keys | Effect |
+| --- | --- |
+| `↑↓` | Another line |
+| `←→`, `space` | On the first line, the position of the scope. On a practice, sets it apart in this scope. |
+| `r` | Take your choice away |
+| `s` | Another scope: everything, the project, the mission |
+| `g` | On an advice that is no longer said: give it back |
+| `tab` | The settings of the agent, then those of volee |
+
+Somebody who had volee before this setting is asked once, at a calm moment, with the
+cursor on "volee proposes". `↵` keeps the line, `esc` leaves it for the window. Until an
+answer, volee does and says nothing new.
 
 ## Themes
 

@@ -23,6 +23,6 @@ expression: "screen(app, width, height)"
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
-┃║  ↑↓ line   ←→ change   tab agent   esc close                               ║┃
+┃║  ↑↓ line   ←→ change   tab next   esc close                                ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
  SETTINGS   esc close

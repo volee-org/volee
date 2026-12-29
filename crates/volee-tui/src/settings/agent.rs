@@ -351,8 +351,13 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     };
     let wide = area.width >= 110;
     let size = if wide { (104, 26) } else { (78, 22) };
-    let tabs = ["settings of volee", &format!("settings of {called}")];
-    let whole = frame(buffer, area, size, &tabs, 1);
+    let called = format!("settings of {called}");
+    let practice = (app.snapshot.practice.known).then_some(super::practice::TAB);
+    let tabs: Vec<&str> = (["settings of volee"].into_iter())
+        .chain(practice)
+        .chain([called.as_str()])
+        .collect();
+    let whole = frame(buffer, area, size, &tabs, tabs.len() - 1);
     if whole.width < 24 || whole.height < 8 {
         return;
     }

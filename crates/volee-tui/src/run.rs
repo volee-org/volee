@@ -638,6 +638,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 Some(Effect::Setting(params)) => {
                     ask_setting(params, &options.socket, &way, &sender);
                 }
+                Some(Effect::Practice(ask)) => {
+                    crate::settings::practice::send(ask, &options.socket, way.carry(None, &sender));
+                }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
                     let held = held(options, &home);
@@ -2134,6 +2137,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, way: &Way, sender: &Sender<Messag
                         let outcome = match &task {
                             Task::Config => host.write_config().map(drop),
                             Task::Review(on) => host.write_review(*on),
+                            Task::Practice(position) => host.write_practice(*position),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),

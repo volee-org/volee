@@ -10,6 +10,7 @@ pub mod chord;
 pub mod delivery;
 pub mod finished;
 pub mod harness;
+pub mod practice;
 pub mod reconcile;
 pub mod state;
 pub mod time;

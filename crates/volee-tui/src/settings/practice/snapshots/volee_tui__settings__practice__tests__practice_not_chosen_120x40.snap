@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ ╔═ settings of volee ═ good practice ═ settings of api-orders ═════════════════════════════════════════════╗     ┃
+│     ║                                                             │                                            ║     ┃
+│ ▾ MI║  FOR EVERYTHING ─────────────────────────────────────────── │ what volee does by itself, for everything  ║     ┃
+│   ◆ ║  ▸ what volee does            ‹ not chosen ›     asked once │                                            ║     ┃
+│   ◆ ║                                                             │ Not chosen yet: volee does and says        ║     ┃
+│     ║  THE PRACTICES ──────────────────────────────────────────── │ nothing new until you choose.              ║     ┃
+│ ▾ ON║    a heavy session              nothing          not chosen │                                            ║s ─╮ ┃
+│   ⠋ ║    a model by kind of task      nothing          not chosen │ Whatever you choose, volee never deletes   ║   │ ┃
+│   ○ ║    quiet reports                nothing          not chosen │ work, merges on red or publishes without   ║   │ ┃
+│     ║    a check in each brief        nothing          not chosen │ your yes.                                  ║   │ ┃
+│     ║    agents at once               nothing          not chosen │                                            ║   │ ┃
+│     ║    two agents on one file       always    protects the work │ The narrowest wins: a mission, then its    ║───╯ ┃
+│     ║    instructions too long        nothing          not chosen │ project, then everything. A practice you   ║n ━┓ ┃
+│     ║    the right percentage         shown                a fact │ set apart on its line wins over all        ║8% ┃ ┃
+│     ║    a stop by the quota          nothing          not chosen │ three.                                     ║━━━┛ ┃
+│     ║    a command that only waits    always    protects the work │                                            ║min  ┃
+│     ║    a coordinator for one wor…   nothing          not chosen │                                            ║min  ┃
+│     ║    automatic merge              nothing          not chosen │                                            ║min  ┃
+│     ║                                                             │                                            ║n ─╮ ┃
+│     ║                                                             │                                            ║   │ ┃
+╰─ ? k║                                                             │                                            ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║                                                             │                                            ║   │ ┃
+│ Wait║                                                             │                                            ║───╯ ┃
+│ its ║                                                             │                                            ║n ─╮ ┃
+│ repo║                                                             │                                            ║   │ ┃
+│ bran║                                                             │                                            ║2% │ ┃
+│ chan║                                                             │                                            ║   │ ┃
+│ miss║                                                             │                                            ║   │ ┃
+│ role║                                                                                                          ║───╯ ┃
+│ mode║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close                                      ║     ┃
+│ ctx ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+│ where    a terminal      │┃                                                                                          ┃
+│ ◇ cart totals            │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

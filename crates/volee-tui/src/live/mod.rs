@@ -723,6 +723,9 @@ impl App {
             (Some(Overlay::AgentSettings(window)), code) if plain && code != KeyCode::Char('q') => {
                 return self.agent_settings_key(*window, code);
             }
+            (Some(Overlay::Practice(window)), code) if plain && code != KeyCode::Char('q') => {
+                return self.practice_key(window, code);
+            }
             (Some(Overlay::Help), KeyCode::Down | KeyCode::Char('j')) => self.help_scroll += 1,
             (Some(Overlay::Help), KeyCode::Up | KeyCode::Char('k')) => {
                 self.help_scroll = self.help_scroll.saturating_sub(1);

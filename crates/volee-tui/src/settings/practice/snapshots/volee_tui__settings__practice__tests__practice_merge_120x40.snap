@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ ╔═ settings of volee ═ good practice ═ settings of api-orders ═════════════════════════════════════════════╗     ┃
+│     ║                                                             │                                            ║     ┃
+│ ▾ MI║  FOR EVERYTHING ─────────────────────────────────────────── │ automatic merge                            ║     ┃
+│   ◆ ║    what volee does              looks after     chosen here │                                            ║     ┃
+│   ◆ ║                                                             │ Finished work whose checks all pass is     ║     ┃
+│     ║  THE PRACTICES ──────────────────────────────────────────── │ merged without a key. It is done only      ║     ┃
+│ ▾ ON║    a heavy session              does it          everything │ where you set it apart, project by         ║s ─╮ ┃
+│   ⠋ ║    a model by kind of task      does it          everything │ project.                                   ║   │ ┃
+│   ○ ║    quiet reports                nothing   apart, everything │                                            ║   │ ┃
+│     ║    a check in each brief        does it          everything │ Here: Finished work waits for you, and m   ║   │ ┃
+│     ║    agents at once               does it          everything │ merges it.                                 ║   │ ┃
+│     ║    two agents on one file       always    protects the work │                                            ║───╯ ┃
+│     ║    instructions too long        proposes         everything │ Why: chosen for everything, in volee.      ║n ━┓ ┃
+│     ║    the right percentage         shown                a fact │                                            ║8% ┃ ┃
+│     ║    a stop by the quota          does it          everything │ Its limit: a check registered more than a  ║━━━┛ ┃
+│     ║    a command that only waits    always    protects the work │ minute after all the others passed is not  ║min  ┃
+│     ║    a coordinator for one wor…   proposes         everything │ waited for, unless GitHub requires it.     ║min  ┃
+│     ║  ▸ automatic merge            ‹ proposes ›       everything │ Never while a check is red or unknown,     ║min  ┃
+│     ║                                                             │ and never work that a rule marks as        ║n ─╮ ┃
+│     ║  NO LONGER SAID ─────────────────────────────────────────── │ risky.                                     ║   │ ┃
+╰─ ? k║    a heavy session              builder       refused twice │                                            ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║                                                             │                                            ║   │ ┃
+│ Wait║                                                             │                                            ║───╯ ┃
+│ its ║                                                             │                                            ║n ─╮ ┃
+│ repo║                                                             │                                            ║   │ ┃
+│ bran║                                                             │                                            ║2% │ ┃
+│ chan║                                                             │                                            ║   │ ┃
+│ miss║                                                             │                                            ║   │ ┃
+│ role║                                                                                                          ║───╯ ┃
+│ mode║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close                                      ║     ┃
+│ ctx ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+│ where    a terminal      │┃                                                                                          ┃
+│ ◇ cart totals            │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

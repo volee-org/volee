@@ -37,6 +37,7 @@ fn same_beside_agents(a: &Snapshot, b: &Snapshot) -> bool {
         && a.rested == b.rested
         && a.lead_answers == b.lead_answers
         && a.settings == b.settings
+        && a.practice == b.practice
         && a.lead_first == b.lead_first
         && a.disk_low == b.disk_low
         && a.unreadable == b.unreadable
@@ -80,6 +81,15 @@ mod tests {
             finished: true,
             ..UiAgent::default()
         }
+    }
+
+    #[test]
+    fn a_change_of_what_volee_does_by_itself_is_a_change_to_show() {
+        let before = Snapshot::default();
+        let mut after = Snapshot::default();
+        after.practice.said.asked = true;
+        assert!(!same(&before, &after) && !looks_the_same(&before, &after));
+        assert!(looks_the_same(&before, &before.clone()));
     }
 
     #[test]

@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ auth-refactor            ⠋ │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ checkout              ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════╗                           ┃
+│                           ║                                                                   │                                                                ║                           ┃
+│ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ automatic merge                                                ║                           ┃
+│   ⠋ nightly-deps          ║    what volee does              looks after           chosen here │                                                                ║                           ┃
+│   ○ try-ratatui           ║                                                                   │ Finished work whose checks all pass is merged without a key.   ║                           ┃
+│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ It is done only where you set it apart, project by project.    ║                           ┃
+│                           ║    a heavy session              does it                everything │                                                                ║                           ┃
+│                           ║    a model by kind of task      does it                everything │ Here: Finished work waits for you, and m merges it.            ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║    quiet reports                nothing         apart, everything │                                                                ║18 ↑3                    ┃ ┃
+│                           ║    a check in each brief        does it                everything │ Why: chosen for everything, in volee.                          ║ the orders API behind … ┃ ┃
+│                           ║    agents at once               does it                everything │                                                                ║rders                    ┃ ┃
+│                           ║    two agents on one file       always          protects the work │ Its limit: a check registered more than a minute after all     ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║    instructions too long        proposes               everything │ the others passed is not waited for, unless GitHub requires    ║.5                       ┃ ┃
+│                           ║    the right percentage         shown                      a fact │ it. Never while a check is red or unknown, and never work      ║m · M answer · o detail ━┛ ┃
+│                           ║    a stop by the quota          does it                everything │ that a rule marks as risky.                                    ║ totals             2 min  ┃
+│                           ║    a command that only waits    always          protects the work │                                                                ║h the build         4 min  ┃
+│                           ║    a coordinator for one wor…   proposes               everything │                                                                ║o test --workspace  5 min  ┃
+│                           ║  ▸ automatic merge            ‹ proposes ›             everything │                                                                ║                           ┃
+│                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║ ↑1                      │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║nts the orders endpoints │ ┃
+│                           ║                                                                   │                                                                ║rders                    │ ┃
+│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║                                                                   │                                                                ║4.5                      │ ┃
+│                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
+│                           ║                                                                   │                                                                ║                           ┃
+╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
+╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
+│ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃
+│ Waits for permission, in i║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
+│ terminal.                 ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
+│ repo     shop-api         ║                                                                                                                                    ║ ↑1                      │ ┃
+│ branch   feat/orders      ║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close                                                                ║ds the checkout page     │ ┃
+│ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close
