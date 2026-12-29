@@ -40,6 +40,8 @@ import perfkit
 
 SIZES = (4, 16, 40)
 REST, WORK = 8, 16
+# How long the time from a hook to the screen is taken, once the rest is measured.
+PROBED = 6
 # In all, building left out: nothing is measured again past it.
 BUDGET = 10 * 60
 # The part of the machine others may use while a window is measured.
@@ -62,6 +64,8 @@ MEASURES = {
     "work interface cpu": Measure("interface at work, processor", "ms/s", 0.25, 5.0),
     "work interface instructions": Measure("interface at work, instructions", "M/s", 0.10, 10),
     "work written": Measure("interface at work, written", "B/s", 0.10, 500),
+    # How often it draws: with the two lines above, whether it draws more often or more each time.
+    "work drawings": Measure("interface at work, drawings", "/s", None, None),
     "daemon memory peak": Measure("daemon, the most memory it took", "MB", 0.20, 3.0),
     "daemon memory start": Measure("daemon, memory before the work", "MB", 0.20, 3.0),
     "daemon memory end": Measure("daemon, memory after the work", "MB", 0.20, 3.0),
@@ -75,6 +79,11 @@ MEASURES = {
     "to screen": Measure("from a hook to the screen, median", "ms", 0.25, 40),
     "ls": Measure("volee ls --json, median", "ms", 0.30, 5.0),
     "stored": Measure("database, per event", "B", 0.05, 100),
+    # What both were given, which must be the same: no bound, `same_load` says when it is not.
+    "load hooks": Measure("the work given, hooks", "", None, None),
+    "load pictures": Measure("the work given, pictures read", "", None, None),
+    "load bytes": Measure("the work given, per hook", "B", None, None),
+    "stored events": Measure("database, events kept", "", None, None),
     # The real `claude` uses more of the processor each time than the one of the run does.
     "rest listings": Measure("claude agents, asked at rest", "/min", 0.30, 6.0),
     "work listings": Measure("claude agents, asked at work", "/min", 0.30, 15.0),
@@ -137,6 +146,30 @@ class Window:
                 "written": (written - was_written) / seconds, "others": max(0.0, others)}
 
 
+class Drawings(threading.Thread):
+    """Counts how often the interface writes to its terminal: what it writes after it wrote nothing
+    for four milliseconds is another drawing. Two that are closer count for one."""
+
+    def __init__(self, bench):
+        super().__init__(daemon=True)
+        self.bench, self.count, self.over = bench, 0, threading.Event()
+
+    def run(self):
+        size, last = self.bench.written(), 0.0
+        while not self.over.is_set():
+            now, at = self.bench.written(), time.perf_counter()
+            if now != size:
+                if at - last > 0.004:
+                    self.count += 1
+                size, last = now, at
+            time.sleep(0.001)
+
+    def end(self):
+        self.over.set()
+        self.join()
+        return self.count
+
+
 def work_plan(bench, agents, seconds, rng):
     """What `agents` send in a window: a call every two or three seconds each, its result a
     moment later. Made before the window, so that making it is not measured."""
@@ -151,11 +184,14 @@ def work_plan(bench, agents, seconds, rng):
 
 
 def ready(bench):
-    """Waits until the interface shows agents and nothing moves any more."""
-    until, last = time.time() + 30, None
+    """Waits until the interface shows agents and nothing moved for longer than the daemon takes
+    to ask again who is there: what git says of the last folders comes with a later answer, and
+    would be drawn in the window that measures the rest."""
+    until, last, still = time.time() + 60, None, 0
     while time.time() < until:
         screen = re.sub(r"\d+", "", bench.screen())
-        if "agent-" in screen and screen == last:
+        still = still + 1 if screen == last else 0
+        if "agent-" in screen and still >= 7:
             return
         last = screen
         time.sleep(1)
@@ -173,12 +209,12 @@ def working(bench, agents):
 
 
 def shown(bench, wanted=2):
-    """The agents whose last command can be read on screen: on them, a hook is timed up to it. With
-    many agents the tree may only name them: the details of the selected one are then opened."""
-    for key in (None, "o"):
-        if key:
-            bench.tmux("send-keys", "-t", "perf", key)
-            time.sleep(1)
+    """The agents whose last command can be read on screen: on them, a hook is timed up to it.
+    What volee knows of the selected one is opened first, in any version: a tree that shows the
+    commands by itself would else be measured against one that does not, behind what is open."""
+    bench.tmux("send-keys", "-t", "perf", "o")
+    for _ in range(2):
+        time.sleep(1)
         seen, asked = bench.written(), {}
         for agent in bench.agents:
             mark, said = agent.ask_shown()
@@ -191,7 +227,12 @@ def shown(bench, wanted=2):
 
 
 def load(binary, count, scene, work):
-    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`."""
+    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`.
+
+    The work is the same for any binary: every agent does it, on the scene as it was opened, and
+    nothing in it depends on what a binary shows. The time from a hook to the screen is taken
+    after, with what volee knows of an agent open, which shows its last command in any version:
+    what that sends and opens is in no other measure."""
     rng, found = random.Random(count), {}
     with perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
@@ -199,26 +240,23 @@ def load(binary, count, scene, work):
         bench.start_interface()
         ready(bench)
         scene.opens(bench)
-        time.sleep(4)
+        time.sleep(1)
         window = Window(bench)
         time.sleep(REST)
         rest = window.end()
 
         working(bench, bench.agents)
-        probes = shown(bench)
-        others = [agent for agent in bench.agents if agent not in probes]
-        planned = work_plan(bench, others, WORK, rng)
-        waits, times = [], []
-        window = Window(bench)
+        planned = work_plan(bench, bench.agents, WORK, rng)
+        waits = []
+        window, drawings, began = Window(bench), Drawings(bench), time.time()
+        drawings.start()
         playing = threading.Thread(target=lambda: waits.extend(bench.play(planned)))
         playing.start()
-        turn = 0
         while playing.is_alive():
             window.sample()
-            times.append(bench.time_to_screen(probes[turn % len(probes)]))
-            turn += 1
             time.sleep(rng.uniform(0.5, 0.9))
         playing.join()
+        drawn = drawings.end() / (time.time() - began)
         worked = window.end()
         if len(waits) != len(planned):
             raise RuntimeError("{} hooks of {} were answered".format(len(waits), len(planned)))
@@ -229,6 +267,17 @@ def load(binary, count, scene, work):
             bench.run(bench.binary, "ls", "--json")
             listed.append((time.perf_counter() - began) * 1000)
         events, stored = bench.stored()
+
+        probes = shown(bench)
+        others = [agent for agent in bench.agents if agent not in probes]
+        playing = threading.Thread(target=bench.play, args=(work_plan(bench, others, PROBED, rng),))
+        playing.start()
+        times, turn = [], 0
+        while playing.is_alive():
+            times.append(bench.time_to_screen(probes[turn % len(probes)]))
+            turn += 1
+            time.sleep(rng.uniform(0.2, 0.4))
+        playing.join()
 
     seen = [one for one in times if one is not None]
     if len(seen) < len(times) * 0.8:
@@ -246,11 +295,16 @@ def load(binary, count, scene, work):
         "work interface cpu": worked["interface"]["cpu"] * 1000,
         "work interface instructions": worked["interface"]["instructions"],
         "work written": worked["written"],
+        "work drawings": drawn,
         "hook median": statistics.median(waits),
         "hook slowest": waits[min(len(waits) - 1, int(len(waits) * 0.99))],
         "to screen": statistics.median(seen),
         "ls": statistics.median(listed),
         "stored": stored / events,
+        "load hooks": len(planned),
+        "load pictures": sum(b'"image/png"' in body for _, _, _, body in planned),
+        "load bytes": sum(len(body) for _, _, _, body in planned) / len(planned),
+        "stored events": events,
     })
     for place, who in enumerate(("daemon", "interface")):
         found[who + " memory peak"] = worked["peak"][place]
@@ -342,6 +396,20 @@ def quiet_load(binary, count, scene, work, say):
     raise TooBusy
 
 
+class NotTheSameLoad(Exception):
+    """The two binaries were not given the same work: no measure of one says anything of the other."""
+
+
+def same_load(runs):
+    """Raises when a turn was given another work than the others with as many agents."""
+    for size, measures in runs.items():
+        for name in ("load hooks", "load pictures", "load bytes", "stored events"):
+            before, after = measures[name]
+            if len(set(before + after)) != 1:
+                raise NotTheSameLoad("{} agents, {}: {} before, {} for this one".format(
+                    size, MEASURES[name].what, before, after))
+
+
 def judge(name, before, after):
     """`(change, worse)` of one measure, from the turns of each binary."""
     was, now = statistics.fmean(before), statistics.fmean(after)
@@ -378,6 +446,7 @@ def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
         if worse(size) and time.time() - began + 2 * longest < budget:
             say("  worse with {} agents ({}): once more".format(size, ", ".join(worse(size))))
             turn(size)
+    same_load(runs)
     return runs, {size: worse(size) for size in sizes}
 
 
