@@ -598,3 +598,17 @@ async fn the_stop_of_volee_holds_no_merge_in_the_journal() {
     assert_eq!(work.journal(), Vec::<String>::new());
     assert!(work.actions.waiting().is_empty());
 }
+
+#[tokio::test]
+async fn a_wait_that_is_due_stays_until_a_turn_that_looks_at_everything() {
+    let work = Finished::new().await;
+    let key = (work.repo.to_string_lossy().into_owned(), work.tip.clone());
+    let long_ago = Instant::now().checked_sub(LOOK_AGAIN).unwrap();
+    work.actions.waits().insert(key.clone(), long_ago);
+    // A turn for another repository, or for the merges that are held.
+    work.actions.look_again(false);
+    assert!(work.actions.waits().contains_key(&key), "nobody looked");
+    assert_eq!(work.actions.next_look(), Some(Duration::ZERO), "at once");
+    work.actions.look_again(true);
+    assert!(work.actions.waits().is_empty());
+}

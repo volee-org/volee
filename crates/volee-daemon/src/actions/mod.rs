@@ -974,10 +974,15 @@ impl Actions {
         self.waits.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Lets the merges that waited long enough be looked at again.
-    fn look_again(&self) {
-        self.waits()
-            .retain(|_, looked| looked.elapsed() < self.look_again);
+    /// Lets the merges that waited long enough be looked at again, in a turn that looks at
+    /// the `whole` of the finished work. One that looks at a single repository, or at the
+    /// merges that are held, would forget the wait of a merge it does not look at, which
+    /// nothing would wake any more: its time stays due, and the next turn is its own.
+    fn look_again(&self, whole: bool) {
+        if whole {
+            self.waits()
+                .retain(|_, looked| looked.elapsed() < self.look_again);
+        }
     }
 
     /// In how long the first of the merges that wait is to be looked at again.
@@ -1446,7 +1451,7 @@ pub(crate) async fn watch_auto_merge(
     let handle = tokio::runtime::Handle::current();
     loop {
         let (only, held) = (over.take(), std::mem::take(&mut held_only));
-        actions.look_again();
+        actions.look_again(only.is_none() && !held);
         // Work that moved since git was read is not finished in it.
         if let Some(Now {
             mut view, unread, ..
