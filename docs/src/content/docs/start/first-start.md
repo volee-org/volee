@@ -63,7 +63,7 @@ it asks you, three questions at most. Or it decides alone, and gives its reason.
 is written before your `↵` on that list.
 
 ![On the screen choose your AI, Claude Code is selected, and Enter opens its session. The session has finished: it proposes shop-api, shop-web and shop-docs, and sets old-test aside, because its README says it is an unused copy. Ctrl+q twice brings back volee, on the screen your projects: three are ticked, old-test has a cross. Enter validates, and the screen your sessions follows.](../../../../public/films/first-start.webp)
-*The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders.*
+*You choose the AI, it proposes three projects and sets one aside, and you validate the list. The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders.*
 
 **The session opens for reading**: the bottom line says *NORMAL*, and your keys stay with volee. To answer one of its
 questions, press `i` first, then answer. `↵` alone does nothing there.

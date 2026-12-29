@@ -66,7 +66,7 @@ liste, et `ctrl+q` vous ramène dans volee, où vous la lisez : une fois si vous
 écrit. Dans les deux cas, rien n'est écrit avant votre `↵` sur cette liste.
 
 ![Sur l'écran choose your AI, Claude Code est sélectionné, et Entrée ouvre sa session. La session a fini : elle propose shop-api, shop-web et shop-docs, et met old-test à part, parce que son README dit que c'est une copie qui ne sert plus. Ctrl+q deux fois ramène dans volee, sur l'écran your projects : trois projets sont cochés, old-test porte une croix. Entrée valide, et l'écran your sessions suit.](../../../../../public/films/first-start.webp)
-*L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers.*
+*Vous choisissez l'IA, elle propose trois projets et en écarte un, puis vous validez la liste. L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers.*
 
 **La session s'ouvre en lecture** : la ligne du bas dit *NORMAL*, et vos touches restent à volee. Pour répondre à l'une de
 ses questions, tapez d'abord `i`, puis répondez. `↵` seul n'y fait rien.
