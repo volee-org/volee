@@ -651,34 +651,42 @@ async fn a_repository_git_never_read_says_so() {
     until(&mut updates, |a| !silent_since(a) && a.branch.is_some()).await;
 }
 
+/// The agent a closed mission left in the worktree, whose session ended long ago.
+const LEFT: &str = "55555555-2222-4333-8444-555555555555";
+
+impl World {
+    fn left_by_a_closed_mission(&self) {
+        let record = LaunchRecord {
+            id: "left".to_owned(),
+            kind: Place::Worker,
+            name: "left".to_owned(),
+            session_id: Some(LEFT.to_owned()),
+            left_by: Some("refunds".to_owned()),
+            cwd: self.worktree.clone(),
+            ..LaunchRecord::default()
+        };
+        let body = serde_json::to_string(&record).unwrap();
+        self.store.put_launch("left", &body, 1).unwrap();
+        let at = self.worktree.to_str().unwrap();
+        let ended = NewHookEvent {
+            received_at: 2,
+            event: "SessionEnd".to_owned(),
+            session_id: Some(LEFT.to_owned()),
+            cwd: Some(at.to_owned()),
+            payload: format!(
+                r#"{{"hook_event_name":"SessionEnd","session_id":"{LEFT}","cwd":"{at}","reason":"other"}}"#
+            ),
+        };
+        self.store.append_hook_event(&ended).unwrap();
+    }
+}
+
 /// Whether its work landed is not known while git says nothing: what a closed mission
 /// left comes back to the list for work that is not merged, never for a silence.
 #[tokio::test]
 async fn what_a_closed_mission_left_does_not_come_back_while_git_is_silent() {
-    const LEFT: &str = "55555555-2222-4333-8444-555555555555";
     let world = start_with(LONG, SHORT, true);
-    let record = LaunchRecord {
-        id: "left".to_owned(),
-        kind: Place::Worker,
-        name: "left".to_owned(),
-        session_id: Some(LEFT.to_owned()),
-        left_by: Some("refunds".to_owned()),
-        cwd: world.worktree.clone(),
-        ..LaunchRecord::default()
-    };
-    let body = serde_json::to_string(&record).unwrap();
-    world.store.put_launch("left", &body, 1).unwrap();
-    let at = world.worktree.to_str().unwrap();
-    let ended = NewHookEvent {
-        received_at: 2,
-        event: "SessionEnd".to_owned(),
-        session_id: Some(LEFT.to_owned()),
-        cwd: Some(at.to_owned()),
-        payload: format!(
-            r#"{{"hook_event_name":"SessionEnd","session_id":"{LEFT}","cwd":"{at}","reason":"other"}}"#
-        ),
-    };
-    world.store.append_hook_event(&ended).unwrap();
+    world.left_by_a_closed_mission();
 
     let mut client = common::client(&world.socket).await;
     let mut updates = client.take_notifications().unwrap();
@@ -714,6 +722,29 @@ async fn what_a_closed_mission_left_does_not_come_back_while_git_is_silent() {
     let silent = watch("git is silent again", silent_since).await;
     assert_eq!(silent, (false, false), "it came back for a silence");
     world.let_git_go();
+}
+
+/// An error is an answer: it may last, and work nobody could read is not hidden.
+#[tokio::test]
+async fn what_a_closed_mission_left_is_shown_when_the_sessions_cannot_be_listed() {
+    let world = start_with(LONG, SHORT, false);
+    world.harness.fail(true);
+    world.left_by_a_closed_mission();
+    let mut client = common::client(&world.socket).await;
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let shown = async {
+        loop {
+            let shown = read(updates.recv().await.unwrap());
+            let mut agents = shown.agents.iter();
+            if agents.any(|agent| agent.session_id == LEFT && agent.kept) {
+                return shown;
+            }
+        }
+    };
+    let shown = tokio::time::timeout(LONG, shown).await;
+    let shown = shown.expect("it is never shown");
+    assert!(shown.error.is_some() && shown.unread, "{shown:?}");
 }
 
 /// git is only given up on after half a minute: nobody waits that long to be told.

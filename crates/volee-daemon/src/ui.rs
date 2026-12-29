@@ -2114,7 +2114,9 @@ impl Sources {
         for (agent, folder) in agents.iter_mut().zip(&folders) {
             agent.real_folder = links.get(folder).cloned();
         }
-        records::keep(&known, &mut agents, &|agent| {
+        // The sessions could not be listed, so git was asked nothing.
+        let failed = !now.whole && now.view.error.is_some();
+        records::keep(&known, &mut agents, failed, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
             crate::agents_view::git_root(agent.folder())
                 .is_some_and(|top| top.join(".git").is_file())

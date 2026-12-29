@@ -64,10 +64,13 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
 /// one, and until its work is proven merged with nothing uncommitted: after
 /// that, nothing of it is left to look at. Worktrees still lists the worktree.
 /// Until git answered for it once, nobody knows whether its work landed: it does not come
-/// back for that time, nor when git is silent about work that was proven merged.
+/// back for that time, nor when git is silent about work that was proven merged. An error
+/// is an answer, and one may last: `failed` says that nothing could be read at all. Work
+/// that nobody could read is shown.
 pub(super) fn keep(
     records: &[LaunchRecord],
     agents: &mut [UiAgent],
+    failed: bool,
     in_worktree: &dyn Fn(&UiAgent) -> bool,
 ) {
     let kept: BTreeSet<String> = lasting(records)
@@ -77,7 +80,7 @@ pub(super) fn keep(
                 // Read elsewhere, they say nothing of its work.
                 && agent.worked_in.is_none();
             let silent = agent.git_silence.as_ref().is_some_and(|it| !it.fails);
-            let read = agent.changes.is_some() || !(agent.unread || silent);
+            let read = failed || agent.changes.is_some() || !(agent.unread || silent);
             record.left_by.is_none() || (read && in_worktree(agent) && !landed)
         })
         .map(|(_, agent)| agent.session_id.clone())
