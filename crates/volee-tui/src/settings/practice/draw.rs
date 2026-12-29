@@ -460,7 +460,7 @@ pub(crate) fn positions(buffer: &mut Buffer, room: Rect, at: usize, roomy: bool)
 pub(crate) fn draw_question(question: Question, buffer: &mut Buffer, area: Rect) {
     let roomy = area.height >= 36;
     let width = 78.min(area.width.saturating_sub(2));
-    let height = (if roomy { 26 } else { 20 }).min(area.height.saturating_sub(2));
+    let height = (if roomy { 30 } else { 20 }).min(area.height.saturating_sub(2));
     let at = Rect::new(
         area.x + (area.width - width) / 2,
         area.y + (area.height - height) / 2,
