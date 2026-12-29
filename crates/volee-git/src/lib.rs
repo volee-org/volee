@@ -79,6 +79,7 @@ mod held;
 mod hidden;
 mod mission;
 mod parse;
+pub mod parts;
 mod place;
 mod refs;
 mod remote;

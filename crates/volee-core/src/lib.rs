@@ -12,6 +12,7 @@ pub mod chord;
 pub mod delivery;
 pub mod finished;
 pub mod harness;
+pub mod parts;
 pub mod practice;
 pub mod reading;
 pub mod reconcile;

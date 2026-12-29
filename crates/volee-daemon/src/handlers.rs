@@ -155,6 +155,10 @@ pub(crate) async fn dispatch(
         volee_proto::change::Tree::NAME => respond(
             crate::work::change::tree(shared, parse::<volee_proto::change::Tree>(params)?).await,
         ),
+        volee_proto::change::TouchedParts::NAME => respond(
+            crate::work::change::parts(shared, parse::<volee_proto::change::TouchedParts>(params)?)
+                .await,
+        ),
         volee_proto::change::File::NAME => respond(
             crate::work::change::file(shared, parse::<volee_proto::change::File>(params)?).await,
         ),

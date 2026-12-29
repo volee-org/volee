@@ -7,8 +7,8 @@ use std::fmt::Write as _;
 
 use anyhow::Result;
 use volee_proto::change::{
-    ChangeTree, File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, Status, Tree,
-    TreeParams, folders,
+    ChangeTree, File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange,
+    Parts, PartsParams, Status, TouchedParts, Tree, TreeParams, folders,
 };
 use volee_proto::methods::Empty;
 use volee_proto::ui::UiSubscribe;
@@ -35,6 +35,10 @@ pub(crate) struct Asked {
     /// folders of a large change.
     #[arg(long, conflicts_with = "file")]
     pub(crate) all: bool,
+    /// Print the parts of the repository the change touches and the links
+    /// between them, not the tree.
+    #[arg(long, conflicts_with_all = ["file", "all"])]
+    pub(crate) parts: bool,
     /// Only what changed after this commit, given by its whole name.
     #[arg(long, value_name = "COMMIT")]
     pub(crate) since: Option<String>,
@@ -58,6 +62,21 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
             uncounted: false,
         })
         .await?;
+    if asked.parts {
+        let parts = client
+            .call::<TouchedParts>(PartsParams {
+                session_id,
+                from: Some(tree.from.clone()),
+                to: Some(tree.to.clone()),
+            })
+            .await?;
+        if asked.json {
+            println!("{}", serde_json::to_string_pretty(&parts)?);
+        } else {
+            print!("{}", parts_text(&parts, &asked.agent));
+        }
+        return Ok(());
+    }
     let Some(path) = &asked.file else {
         if asked.json {
             println!("{}", serde_json::to_string_pretty(&tree)?);
@@ -262,6 +281,82 @@ pub(crate) fn tree_text(tree: &ChangeTree, who: &str, all: bool) -> String {
     text
 }
 
+/// The parts a change touches as text: each with its counts, then the links
+/// between them, those the change adds or removes marked.
+pub(crate) fn parts_text(parts: &Parts, who: &str) -> String {
+    let mut text = String::new();
+    let _ = writeln!(
+        text,
+        "{}: {} touched of {} declared, at {}",
+        one_line(who),
+        match parts.touched {
+            1 => "1 part".to_owned(),
+            n => format!("{n} parts"),
+        },
+        parts.declared,
+        short(&parts.to)
+    );
+    for note in &parts.notes {
+        let _ = writeln!(text, "note: {}", one_line(note));
+    }
+    let width = parts
+        .parts
+        .iter()
+        .map(|part| part.name.chars().count())
+        .max()
+        .unwrap_or(0);
+    for part in &parts.parts {
+        let mut said = vec![if part.files == 0 {
+            "not touched".to_owned()
+        } else {
+            format!(
+                "{}  {}",
+                files(part.files),
+                counts(Some(part.added), Some(part.removed))
+            )
+        }];
+        if part.new {
+            said.push("new".to_owned());
+        }
+        if part.gone {
+            said.push("removed".to_owned());
+        }
+        let folder = match part.path.as_str() {
+            "" => ".".to_owned(),
+            path => one_line(path).into_owned(),
+        };
+        let _ = writeln!(
+            text,
+            "  {:<width$}  {}  ({folder})",
+            one_line(&part.name),
+            said.join(", ")
+        );
+    }
+    if parts.outside > 0 {
+        let _ = writeln!(text, "  {} in no part", files(parts.outside));
+    }
+    if !parts.links.is_empty() {
+        text.push_str("\nLinks\n");
+    }
+    for link in &parts.links {
+        let change = match link.change {
+            LinkChange::Added => "  added by this change",
+            LinkChange::Removed => "  removed by this change",
+            LinkChange::Kept | LinkChange::Unknown => "",
+        };
+        let _ = writeln!(
+            text,
+            "  {} needs {}{change}",
+            one_line(&link.from),
+            one_line(&link.to)
+        );
+    }
+    if !parts.worth_drawing() {
+        text.push_str("One part and no link that changes: nothing to draw.\n");
+    }
+    text
+}
+
 /// The diff of one file as text: what it is, then its lines with their
 /// numbers in the old and in the new file.
 pub(crate) fn file_text(diff: &FileDiff, who: &str) -> String {
@@ -453,6 +548,56 @@ mod tests {
         assert!(seen.starts_with("a what changed since aaaaaaa, at bbbbbbb\n"));
         assert!(seen.contains("note: renames were not looked for\nNothing changed.\n"));
         assert!(seen.contains("in no commit of the change\n  notes.txt\n"));
+    }
+
+    #[test]
+    fn the_parts_are_printed_with_their_links() {
+        use volee_proto::change::{Link, Part};
+
+        let part = |name: &str, files: u32, added: u32| Part {
+            name: name.to_owned(),
+            path: format!("crates/{name}"),
+            files,
+            added,
+            ..Part::default()
+        };
+        let link = |from: &str, to: &str, change| Link {
+            from: from.to_owned(),
+            to: to.to_owned(),
+            change,
+        };
+        let mut new = part("mux", 4, 120);
+        new.new = true;
+        let parts = Parts {
+            to: "b".repeat(40),
+            parts: vec![new, part("cli", 1, 2), part("core", 0, 0)],
+            links: vec![
+                link("cli", "core", LinkChange::Kept),
+                link("mux", "core", LinkChange::Added),
+            ],
+            declared: 12,
+            touched: 2,
+            outside: 1,
+            ..Parts::default()
+        };
+        assert_eq!(
+            parts_text(&parts, "invoices"),
+            "invoices: 2 parts touched of 12 declared, at bbbbbbb\n\
+             \x20 mux   4 files  +120 \u{2212}0, new  (crates/mux)\n\
+             \x20 cli   1 file  +2 \u{2212}0  (crates/cli)\n\
+             \x20 core  not touched  (crates/core)\n\
+             \x20 1 file in no part\n\
+             \nLinks\n\
+             \x20 cli needs core\n\
+             \x20 mux needs core  added by this change\n"
+        );
+        let one = Parts {
+            touched: 1,
+            declared: 1,
+            parts: vec![part("cli", 1, 2)],
+            ..Parts::default()
+        };
+        assert!(parts_text(&one, "a").ends_with("nothing to draw.\n"));
     }
 
     #[test]
