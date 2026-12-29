@@ -95,6 +95,10 @@ pub(crate) async fn dispatch(
             missions::resolve(shared, &mut params.mission);
             respond(missions::act(shared, peer, params).await)
         }
+        volee_proto::history::MissionPast::NAME => {
+            let params = parse::<volee_proto::history::MissionPast>(params)?;
+            respond(crate::ui::mission_past(shared, params).await)
+        }
         volee_proto::work::MissionRename::NAME => {
             let params = parse::<volee_proto::work::MissionRename>(params)?;
             respond(missions::rename(shared, peer, params).await)

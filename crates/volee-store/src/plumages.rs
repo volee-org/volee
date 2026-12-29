@@ -117,6 +117,7 @@ mod tests {
             summary: "done".to_owned(),
             closed_at: 2,
             closed_on: String::new(),
+            detail: None,
         };
         store.close_mission(&closed, &[], &[]).unwrap();
         let kept = store.plumage_of("s").unwrap().unwrap();

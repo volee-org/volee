@@ -7,6 +7,28 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::methods::Method;
+
+/// All that is kept of one closed mission: what an interface reads when the
+/// person opens its line. The snapshot has only [`Closed::line`] of each.
+#[derive(Debug, Clone, Copy)]
+pub struct MissionPast;
+
+impl Method for MissionPast {
+    const NAME: &'static str = "missions.past";
+    type Params = PastParams;
+    type Output = Closed;
+}
+
+/// Parameters of [`MissionPast`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PastParams {
+    /// The name it was opened with.
+    pub name: String,
+    /// When it was closed: two missions may have had one name.
+    pub closed_at: i64,
+}
+
 /// What a mission was when it was closed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Closed {
@@ -62,10 +84,23 @@ pub struct Done {
 }
 
 impl Closed {
-    /// The version or the first pull request, for one line: `v0.31.0`, `#234`.
+    /// The release or the first pull request, for one line: `v0.31.0`, `#234`.
+    /// Else the version it prepared, which never went out.
     #[must_use]
     pub fn mark(&self) -> Option<&str> {
-        self.links.first().map(|link| link.label.as_str())
+        let link = self.links.first().map(|link| link.label.as_str());
+        link.or(self.version.as_deref())
+    }
+
+    /// What one line of History needs, without what only the opened mission
+    /// shows: the snapshot carries fifty of them at each change.
+    #[must_use]
+    pub fn line(&self) -> Self {
+        Self {
+            report: None,
+            actions: Vec::new(),
+            ..self.clone()
+        }
     }
 
     /// The first address there is, to copy.
@@ -101,5 +136,23 @@ mod tests {
         };
         assert_eq!(closed.mark(), Some("v1.2.0"));
         assert_eq!(closed.address(), Some("https://e.org/pull/7"));
+        let prepared = Closed {
+            version: Some("1.3.0".to_owned()),
+            ..Closed::default()
+        };
+        assert_eq!(prepared.mark(), Some("1.3.0"));
+    }
+
+    #[test]
+    fn a_line_leaves_out_what_only_the_opened_mission_shows() {
+        let closed = Closed {
+            repos: vec!["shop".to_owned()],
+            report: Some("All of it.".to_owned()),
+            actions: vec![Done::default()],
+            ..Closed::default()
+        };
+        let line = closed.line();
+        assert_eq!((line.report, line.actions.len()), (None, 0));
+        assert_eq!(line.repos, closed.repos);
     }
 }
