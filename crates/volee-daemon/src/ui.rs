@@ -6,6 +6,8 @@
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
 mod born;
+#[cfg(test)]
+mod one_line;
 mod plumage;
 pub(crate) mod programs;
 mod real;
