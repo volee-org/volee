@@ -23,6 +23,8 @@ pub(crate) enum Act {
     NewLead,
     Link,
     Unlink,
+    /// A fresh conversation for a heavy lead, or back to its earlier one.
+    Fresh,
     TellRole,
     SendReports,
     Write,
@@ -66,6 +68,7 @@ impl Act {
             Self::NewWorker | Self::NewMission | Self::NewLead => Do::New,
             Self::Link => Do::Link,
             Self::Unlink => Do::Unlink,
+            Self::Fresh => Do::Fresh,
             Self::TellRole => Do::TellRole,
             Self::SendReports => Do::SendReports,
             Self::Write => Do::Write,
@@ -192,6 +195,12 @@ const AGENTS: &[Entry] = &[
     ),
     go('a', "link…", "put the selected one under a lead", Act::Link),
     go('u', "unlink", "back to: on its own", Act::Unlink),
+    go(
+        'f',
+        "fresh conversation",
+        "for a heavy lead, or back to its earlier one (asks)",
+        Act::Fresh,
+    ),
     go(
         't',
         "tell its role",
