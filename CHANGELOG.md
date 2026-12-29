@@ -7,6 +7,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.31.0] - 2026-12-29
+
+The new tree. A trunk in the middle, your lead on top, a branch for each mission, and every agent on a card that keeps its place whatever it does. Under a card you read what the agent runs. The list is the same tree, put in lines. And 0.31.0 holds what 0.30.1 and 0.30.2 would have been: neither was published.
+
+Upgrading:
+
+- **The database does not change**: 0.30.0 opens the one of 0.31.0. To go back, still stop the daemon and copy `~/.local/state/volee/daemon` before you install (see "Going back to an older version" in the guide): 0.30.0 does not know what 0.31.0 writes when you choose a setting over a line of `config.lua`, and that choice does not count there. An install made with 0.31.0 also has the automatic review on again under 0.30.0.
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **The column ROLE is gone from the list**. The role is read where the row is: under which lead, under which mission, or under ON THEIR OWN. `◆` is before the name of what leads, a lead or a mission, and the panel under the rail says the role of the selected row in words.
+- **Your hands have a few things to learn**:
+  - `0` no longer does anything on the tree: volee does not switch to the overview by itself any more. The overview stays until `+`, from one start to the next.
+  - `s` changes the order of the list.
+  - In the settings, `r` takes your choice away: back to what `config.lua` says, or to the default.
+- **On a narrow card, the word of an agent that waits for you comes before its name**: at 80x24 a long name is cut beside `permission`. The whole name is in the rail and in the list (`v`).
+- **The tree draws cards at every size, where 0.30.0 fell back to the overview, and cards cost more to draw**: with 40 agents all at work, the interface takes about 3.9% of a processor core against 2.6%, with 16 about 2.7% against 1.6%, and with 4 about 1.8% against 1.2%. From the cards, `-` gives the overview, which costs what it did and stays from one start to the next. `animations = false`, or the line of the settings (`,`), brings 40 agents down to about 1.7%. The daemon, the database and a screen at rest cost what they did.
+- **The automatic review is off until you choose it, on a new install**: it uses your quota. An install that already runs keeps it on.
+
+### Added
+
+- **tui**: Read what an agent runs under its card, by a clear name: what the agent said the command is for, or else its program and what it works on. Three lines at most, with since when. What has ended goes away, and a failure gives its exit code (`failed, exit 2`) and stays in red until the agent launches something else or ends its turn
+- **tui**: Zoom on an agent (`+`) to see what has finished, how and when, then its last actions, when there is room for them
+- **tui**: Tell whose mission is whose under several leads: select a lead and its missions and their agents light up, select an agent and its way up to its lead does. Nobody moves, only colours change
+- **tui**: Sort the list with `s`: most urgent first, latest first, by name. It orders neighbours only, so a family is never split, and an agent goes up with the most urgent under it. The lower edge of the frame says the order, and volee keeps it from one start to the next
+- **tui**: Read in the list what each agent does or is for, in a column of its own, and what it runs on the rows under it
+- **tui**: Set aside a wait that volee only guessed with `x` from the open conversation too. A key that only works in the tree says so
+- **tui**: Read in the settings, while your lead may answer for you, that Claude Code may still ask you before a merge. `volee doctor` says it too
+- **daemon**: See the command an agent waits for among what it runs, and no more only those it left in the background
+
+### Changed
+
+- **tui**: Draw the tree around a trunk at every width: the lead on top, each mission on one side of the trunk, its coordinator beside it and its agents further out. Under 100 columns it was an indented list
+- **tui**: Keep every card in its place: it depends on who is there and on the size of the screen, never on what an agent does. A mission keeps its side from one start to the next and has the same one on the great oak, a new one goes under the others of its side, and the first one takes the half the sessions on their own are not on
+- **tui**: Share the sides out again once, at the first start after an older volee that had left every mission on one side
+- **tui**: Make room before scrolling: the cards get shorter together, the curve then the model go first, then the missions that rest become one card, and only then does the tree scroll, with `▴ 2 more` and `▾ 5 more` on the frame
+- **tui**: Go closer with `+` and back with `-`, from the overview to the cards, then into a lead, a mission or a worker. A mission that is zoomed has all that is of its coordinator above its agents
+- **tui**: Say the state on the frame of a card with a word or a sign, never with a colour alone: red when the agent waits for you, yellow when it asks for an opinion, green when its work is finished, else its own colour
+- **tui**: Say what is being prepared with a shorter word on a narrow card, before its name is cut: `prep 6 s`, `your yes?`, `no start`. The name then has all the room that is left
+- **tui**: Draw the list as the tree put in lines: a branch before each name, down to what an agent runs. Only the name moves with the depth, and every other column is at the same place on every row
+- **tui**: Say on a folded row of the list what it hides: `+3` agents, `◉1` that waits for you, `◐1` that would like an opinion, `▷2` things it runs
+- **tui**: Let whole columns leave the list on a narrow screen, the model first and what the agent does last. The name, the state and since when stay, and a name too long loses its middle, not its end
+- **tui**: Show a command as it was typed only in a request for permission. It may hold a password or a token, and the names volee gives in its place leave out options, paths, variables and addresses. What the agent itself says of its command is shown as it wrote it
+- **tui**: Start the AI session of the guided start in an empty folder of volee's own, wherever you typed `volee`. When Claude Code asks whether you trust that folder, volee shows its whole reason and `t` opens the question inside volee: answer, close, and the session starts. volee never answers for you
+- **tui**: Change every setting in volee, even one written in `config.lua`: your choice wins, both values are shown, and `r` goes back to the file, which volee never writes
+- **daemon**: Make an automatic merge wait for the checks of the pull request: it is refused when a check fails or cannot be read, and happens once the running ones pass. Your lead is held to the same. Right after a push, volee waits two minutes before it says that a project has no checks. A merge you ask for does not change
+- **daemon**: Read passing checks twice, a minute apart, before an automatic merge. The Journal says once that it waits for the second reading
+- **daemon**: Leave the automatic review off until you choose it, on a new install: it uses your quota. An install that already runs keeps it on
+- **daemon**: Say how a command ended only when something told it: done, failed, or `stopped`. When nothing did, volee says `ended`, and no more that it went well
+- **cli**: Say what volee is in one sentence, the same in `volee --help`, the README and the welcome screen
+
+### Fixed
+
+- **tui**: Stop saying a mission finished, in green, while one of its agents still works: it says `1 finished · 1 working`, or `3 at work` when its coordinator has ended its own turn, and `finished` only once nobody works there. The list says the same
+- **tui**: Keep a mission one line and one card when the session of the coordinator linked to it ended, or when two coordinators are linked to it: it is counted once, and its agents stay under it. The other coordinator is under the first one, as one of its agents, with its own branch and how many of its own agents work
+- **tui**: Stop saying that the AI session of the guided start cannot read anything but your projects: volee asks it to read little, nothing prevents it from reading more with your rights and settings, and `m` does that step by hand
+- **tui**: Stop saying on the bottom line that the request is gone after a merge from Messages. When a finished work leaves Messages for another reason, volee says what became of it
+- **tui**: Select with a click a row of the list that the filter only keeps to show where a match is
+- **tui**: Give its egg to the bird of an agent whose result is to read, even without a commit, and do not put to sleep one that asked its lead
+- **tui**: Do not show in the Journal of the demo a kind of entry the real one never writes
+- **daemon**: Do not bring back to the list, for the time git is read, agents that ended long ago, after volee is updated or restarted
+- **daemon**: End a command that you cut with `esc` a few seconds after you cut it. Claude Code tells nobody, so volee looks at the programs of the machine, and says `ended`
+- **daemon**: Say `stopped`, and when, for a background command that the agent stopped itself
+- **daemon**: Do not call failed a command that ended after you pressed the left arrow. Claude Code loses its exit code then, and volee says `ended`
+
+### Known limits
+
+- What the AI of the guided start may read is asked, not enforced.
+- A check listed for the first time more than a minute after all the others passed is not waited for, unless GitHub requires it.
+- After the left arrow in a session that has no role in volee, the command it left in the background goes on, but volee no longer shows it.
+- The zoom on the other coordinator of a mission still shows the actions of that mission. In the tree, an agent it launched hangs from the same line as it does, and reads as if it were under the first coordinator.
+- When a coordinator has something for you to read while its agents work, the list says only `1 at work`. The tree says both where there is room.
+- The side of the sessions on their own is kept when none is left. Close them all, launch your first mission, then open a session on its own: both may be on the same half.
+
 ## [0.30.0] - 2026-12-28
 
 One screen. The tree of your agents is always there, and Messages, the Journal and the Worktrees open over it: `esc` brings you back exactly where you were. In Messages you choose, then you send, and nothing leaves by mistake. And an agent that ends its turn with a question no longer waits for you in silence.
@@ -1368,6 +1440,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.31.0]: https://github.com/volee-org/volee/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/volee-org/volee/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/volee-org/volee/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/volee-org/volee/compare/v0.27.0...v0.28.0
