@@ -92,7 +92,7 @@ pub(crate) enum Go {
     /// It does not wait for the person: the wait that began then.
     NotWaiting(i64),
     /// Its turn was cut: it is told to go on.
-    GoOn,
+    Resume,
     /// A new agent is launched for the action.
     Launch,
     /// The action goes to an agent that is free.
@@ -625,15 +625,15 @@ impl App {
             Status::Interrupted => {
                 item.kind = Kind::Interrupted;
                 item.since = agent.interrupted;
-                item.title = "interrupted: tell it to go on?".to_owned();
-                item.ask = INTERRUPTED.to_owned();
-                item.why = "Its turn was cut (esc in its terminal), and nothing came after. \
-                            volee does not start it by itself."
-                    .to_owned();
+                "interrupted: tell it to go on?".clone_into(&mut item.title);
+                INTERRUPTED.clone_into(&mut item.ask);
+                "Its turn was cut (esc in its terminal), and nothing came after. volee does not \
+                 start it by itself."
+                    .clone_into(&mut item.why);
                 item.choices = vec![choice(
                     "Tell it to go on",
                     "A message of yours starts its turn again.",
-                    Go::GoOn,
+                    Go::Resume,
                 )];
                 self.aside(&mut item, agent);
             }

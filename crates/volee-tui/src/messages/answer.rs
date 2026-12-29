@@ -422,7 +422,7 @@ impl App {
                 None
             }
             Go::NotWaiting(_) => self.set_aside(item),
-            Go::GoOn => {
+            Go::Resume => {
                 self.inbox.done = Some(item.subject());
                 self.tell_to_go_on(&item.session)
             }

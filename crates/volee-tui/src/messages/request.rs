@@ -727,7 +727,7 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
                 | Go::Fix
                 | Go::Later
                 | Go::Seen
-                | Go::GoOn
+                | Go::Resume
                 | Go::NotWaiting(_)
                 | Go::Launch
                 | Go::Give

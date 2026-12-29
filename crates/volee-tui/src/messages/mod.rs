@@ -432,17 +432,16 @@ impl App {
     fn verb(&self, item: &Item) -> &'static str {
         match item.chosen() {
             Chosen::One(at) => match item.choices[at].go {
-                Go::Read | Go::Open => return "open",
+                Go::Read | Go::Open | Go::Release => return "open",
                 Go::Merge => return "read, then merge",
                 Go::Fix => return "write",
                 Go::Later => return "keep for later",
                 Go::Seen => return "put away",
                 Go::NotWaiting(_) => return "set aside",
-                Go::GoOn => return "tell it",
+                Go::Resume => return "tell it",
                 Go::Launch => return "launch",
                 Go::Give => return "give it",
                 Go::Drop => return "drop it",
-                Go::Release => return "open",
                 _ => {}
             },
             Chosen::All => return "send",
