@@ -14,6 +14,8 @@ mod theme;
 pub(crate) mod view;
 
 #[cfg(test)]
+mod refused_tests;
+#[cfg(test)]
 pub(crate) mod tests;
 
 use std::collections::HashMap;
@@ -161,6 +163,8 @@ pub(crate) enum Outcome {
     Demo,
     /// Ask the machine.
     Ask(Ask),
+    /// Open a program in volee's own terminal, over the setup.
+    Terminal(crate::terminal::Attach),
     /// Open the AI's session again, in volee's own terminal.
     Reopen(crate::terminal::Attach),
 }
@@ -237,6 +241,10 @@ pub struct Wizard {
     watching: bool,
     /// The AI's session as it was opened, to open it again.
     pub(crate) reopen: Option<crate::terminal::Attach>,
+    /// The AI's session did not start: `t` opens Claude Code where it would.
+    pub(crate) refused: bool,
+    /// Claude Code is open for that: the session starts again once it is closed.
+    pub(crate) asking: bool,
     /// How many times the session was looked at without being listed.
     pub(crate) unlisted_looks: u32,
     /// The lead that was started, for the last screen.
@@ -286,6 +294,8 @@ impl Wizard {
             sessions_done: false,
             watching: false,
             reopen: None,
+            refused: false,
+            asking: false,
             unlisted_looks: 0,
             lead_started: None,
             lead_pending: None,
@@ -371,6 +381,7 @@ impl Wizard {
             }
             // The session works: volee follows it.
             Reply::Claude(Ok(launched)) => {
+                self.refused = false;
                 self.told = launched.lines;
                 self.step = Step::Following;
                 self.cursor = 0;
@@ -380,7 +391,14 @@ impl Wizard {
                 Some(Ask::Follow)
             }
             Reply::Claude(Err(why)) => {
-                self.note = Some(why);
+                self.refused = true;
+                // On as many lines as it takes, whatever its own were.
+                let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+                self.note = Some(format!(
+                    "The session did not start. {why} · t opens Claude Code in that folder, \
+                     in volee: answer what it asks, close it, and the session starts. m goes \
+                     on without an AI."
+                ));
                 None
             }
             Reply::Followed(progress) => {
@@ -798,6 +816,13 @@ impl Wizard {
             (Step::Choices, KeyCode::Char('o')) => self.read_whole(host),
             (Step::Choices, KeyCode::Enter) => self.prompt = Some(Prompt::Write),
             (Step::Ai, KeyCode::Enter) => return self.start_session(),
+            (Step::Ai, KeyCode::Char('t')) if self.refused => match host.ask_there() {
+                Ok(attach) => {
+                    self.asking = true;
+                    return Outcome::Terminal(attach);
+                }
+                Err(why) => self.note = Some(why),
+            },
             (Step::Ai, KeyCode::Char('m')) => {
                 self.step = Step::Projects;
                 self.cursor = 0;

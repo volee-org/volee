@@ -254,6 +254,24 @@ fn back_key() -> String {
         .to_string()
 }
 
+/// The folder the setup session starts in: volee's own, with nothing in it. Claude Code
+/// reads the one it starts in without asking, and asks about it once, not once for each
+/// place volee is typed in.
+fn first_start() -> Result<PathBuf> {
+    let folder = paths()?.state_dir.join("first-start");
+    std::fs::create_dir_all(&folder)
+        .with_context(|| format!("cannot make {}", folder.display()))?;
+    Ok(folder)
+}
+
+/// The Claude Code found, by its path when it has one.
+fn claude_of(input: &Input, found: &Detection) -> String {
+    volee_mux::find_program(&found.claude.program, &input.env).map_or_else(
+        || found.claude.program.clone(),
+        |path| path.display().to_string(),
+    )
+}
+
 /// The setup session, before anything happens.
 fn session(input: Input, found: &Detection, model: String, exit: Exit) -> Result<SetupSession> {
     // A new session starts from nothing: what an earlier one proposed is gone.
@@ -261,14 +279,12 @@ fn session(input: Input, found: &Detection, model: String, exit: Exit) -> Result
         volee_setup::proposal::clear(state_dir);
     }
     let (volee, typed) = typed_of(&input)?;
-    let claude = volee_mux::find_program(&found.claude.program, &input.env).map_or_else(
-        || found.claude.program.clone(),
-        |path| path.display().to_string(),
-    );
+    let cwd = first_start()?;
+    let claude = claude_of(&input, found);
     Ok(SetupSession {
         claude,
         model,
-        cwd: input.cwd,
+        cwd,
         brief: paths()?
             .state_dir
             .join("briefs")
@@ -302,6 +318,17 @@ pub(crate) fn start() -> Result<volee_tui::Launched> {
         lines: done.report.lines,
         attach: done.open,
     })
+}
+
+/// Claude Code in the folder of that session, for volee's own terminal: it asks there
+/// what its background has no terminal to ask in, and the person answers.
+pub(crate) fn ask_there() -> Result<volee_tui::Attach> {
+    let (input, found) = look()?;
+    supported(&found)?;
+    Ok(volee_tui::claude_there(
+        &claude_of(&input, &found),
+        &first_start()?,
+    ))
 }
 
 /// `volee setup`: shows what was found, asks, then opens the session.

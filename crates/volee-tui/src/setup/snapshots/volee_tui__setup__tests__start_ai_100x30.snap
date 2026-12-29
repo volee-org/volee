@@ -23,8 +23,8 @@ expression: "screen(&mut app, 100, 30)"
   ┃  of keys, credentials, .env files and ~/.config. It has no tool to edit                      ┃
   ┃  files; Claude Code asks before a command, unless your settings allow                        ┃
   ┃  it. volee follows the session here. It uses your account's quota.                           ┃
+  ┃  It starts in an empty folder of volee's own: Claude Code asks once if you trust it.         ┃
   ┃  m  no AI: tick the projects yourself                                                        ┃
-  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

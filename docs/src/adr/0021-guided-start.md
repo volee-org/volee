@@ -29,6 +29,15 @@ A person with no AI ticks the projects volee saw (`m`). No key leaves a
 project out of the hooks: there is none per project any more, and unticking a
 project in the list is enough.
 
+The session starts in an empty folder of volee's own, `first-start` in the state
+directory, and no longer where the person typed `volee`: Claude Code reads the
+folder it starts in without asking, and asks once per folder whether it is trusted.
+In its background it has no terminal to ask in and does not start. volee then shows
+what it said, whole, matching none of its words, and opens nothing by itself: `t`
+opens `claude /exit` there, in a terminal of volee's own, the person answers, and the
+session starts once they close it. volee never answers for them and never writes
+`~/.claude.json`.
+
 ## Decision (0.18, where not replaced above)
 
 - The first run without a `config.lua` opens the setup once: it looks, shows

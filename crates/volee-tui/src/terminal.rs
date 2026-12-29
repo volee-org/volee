@@ -51,6 +51,15 @@ pub fn attach_background(
     }
 }
 
+/// `claude` in `folder`, in a terminal of volee's own that ends with it: it asks there
+/// what it has to ask, then `/exit` ends it, before it says anything to a model.
+#[must_use]
+pub fn claude_there(claude: &str, folder: &Path) -> Attach {
+    let mut attach = attach_background(claude, "", folder, "Claude Code", None);
+    attach.program.argv = vec![claude.to_owned(), "/exit".to_owned()];
+    attach
+}
+
 /// The variables of the process that are about a Claude Code session of its
 /// own (volee started from inside one).
 pub(crate) fn client_session_variables() -> Vec<String> {

@@ -45,7 +45,11 @@ where you are.
    the review wins. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
-   in this version. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
+   in this version. The session starts in an empty folder of volee's own
+   (`first-start`, in its state directory), wherever you typed `volee`. Claude Code
+   does not start one in a folder you never said you trust: volee then shows its
+   reason whole, and `t` opens Claude Code there, in volee, for you to answer. Close
+   it, and the session starts. volee never answers for you. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
    following the session), with a prompt that gives it what volee found. volee asks it
    to read only the marks of projects (`README`, `CLAUDE.md`, `package.json` and the like)
    and to stay out of keys, credentials, `.env` files and `~/.config`. Nothing prevents it
