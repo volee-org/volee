@@ -77,6 +77,12 @@ async fn agents_that_ended_do_not_come_back_until_git_is_read() {
     let store = Store::open(&database).unwrap();
     left(&repo, &store, "landed");
     left(&repo, &store, "unmerged");
+    // The daemon of before saw its commit, which proves the merge once it is in the base.
+    let tip = common::git(&repo, &["rev-parse", "landed"]);
+    let at = repo.to_string_lossy();
+    store
+        .set_unmerged_tip(&at, "landed", Some(tip.trim()), 1)
+        .unwrap();
     common::git(
         &repo,
         &["merge", "--quiet", "--no-ff", "--no-edit", "landed"],
