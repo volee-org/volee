@@ -9,10 +9,37 @@ keeps the account, the files and the daemon of the person out of reach.
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../journeys"))
+import fence  # noqa: E402
 import journey as J  # noqa: E402
 import nomux  # noqa: E402
+
+REPOSITORY = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
+# All that a trial may read in the home of the person: this checkout, the programs, the test token,
+# and the files whose prints the harness compares.
+NEEDED = [REPOSITORY, *J.INSTALLED_FILES, J.TOKEN_DIR, J.ACCOUNT_SETTINGS,
+          *(os.path.join(J.REAL_HOME, ".local", name) for name in ("bin", "share/claude"))]
+
+
+def closed(protected, tag, canary, allowed=(), rules=fence.rules):
+    """The fence of the journeys, and one thing more: the home of the person cannot be read. An agent
+    that looks for projects finds those of the trial, and no other."""
+    more = ["(deny file-read-data (subpath {}) (with no-log))".format(fence.quoted(fence.real(J.REAL_HOME)))]
+    more += ["(allow file-read-data (subpath {}))".format(fence.quoted(fence.real(path))) for path in NEEDED]
+    return rules(protected, tag, canary, allowed) + "\n".join(more) + "\n"
+
+
+fence.rules = closed
+
+
+def refused(path):
+    try:
+        os.listdir(path)
+    except PermissionError:
+        return True
+    return False
 
 # What the agents may do without asking: change the files of their own copy, commit, and tell volee.
 MAY = ["Edit", "Write", "Read"] + ["Bash({}:*)".format(word) for word in (
@@ -22,6 +49,7 @@ MAY = ["Edit", "Write", "Read"] + ["Bash({}:*)".format(word) for word in (
 class Sandbox:
     def __init__(self, j):
         self.j = j
+        self.place = j.home
 
     def _git(self, project, *args):
         done = self.j.run(["git", "-C", self._path(project), *args], env=self.j.env)
@@ -32,11 +60,9 @@ class Sandbox:
     def _path(self, project):
         return os.path.join(self.j.home, project)
 
-    def project(self, name, files):
-        """A project in the home folder of the trial, that volee knows."""
+    def project(self, name, files, known=True):
+        """A project in the home folder of the trial. volee knows it, or has to find it."""
         os.makedirs(self._path(name))
-        may = {"includeCoAuthoredBy": False, "permissions": {"allow": MAY + ["Bash({}:*)".format(self.j.binary)]}}
-        J.write_text(os.path.join(self.j.claude_config, "settings.json"), json.dumps(may))
         for file, text in files.items():
             J.write_text(os.path.join(self._path(name), file), text)
         self._git(name, "init", "-q", "-b", "main")
@@ -44,7 +70,44 @@ class Sandbox:
         self.j.roots.append(self._path(name))
         self.j._write_allowed()
         J.write_claude_json(self.j.claude_config, self.j.roots)
-        self._volee("repos", "add", self._path(name))
+        if known:
+            may = {"includeCoAuthoredBy": False, "permissions": {"allow": MAY + ["Bash({}:*)".format(self.j.binary)]}}
+            J.write_text(os.path.join(self.j.claude_config, "settings.json"), json.dumps(may))
+            self._volee("repos", "add", self._path(name))
+
+    def starts_in(self, folder):
+        """The first start, as the page says it: an empty folder, `claude` typed there once, yes, `/exit`."""
+        place = self._path(folder)
+        os.makedirs(place)
+        self.j.roots.append(place)
+        self.j._write_allowed()
+        # Claude Code has been told to trust no folder yet.
+        J.write_text(os.path.join(self.j.claude_config, ".claude.json"),
+                     json.dumps({"hasCompletedOnboarding": True, "theme": "dark"}))
+        pane = self.j.window(["sh", "-c", "claude; echo claude-ended; exec sleep 600"], cwd=place, cols=100, rows=40, name="claude")
+        if not pane.sees("trust", timeout=40):
+            raise RuntimeError("no question of trust: " + pane.screen())
+        # The first answer is to leave.
+        pane.keys("Down", "Enter")
+        self.j.wait(lambda: "trust" not in pane.screen(), 20)
+        time.sleep(3)
+        pane.type("/exit")
+        pane.keys("Enter")
+        if not pane.sees("claude-ended", timeout=20):
+            raise RuntimeError("/exit did not end it: " + pane.screen())
+        self.place = place
+        # As on a machine where volee was never started.
+        os.remove(self.j.config_file)
+
+    def quiet(self):
+        """Once volee wrote its choices: no sound and no notification of a trial."""
+        self.j.config()
+
+    def proposed(self):
+        """Until the AI of the first start has handed over its list, and rests."""
+        file = os.path.join(self.j.state_dir, "setup-proposal.json")
+        if not self.j.wait(lambda: os.path.exists(file) and self._rests("volee setup"), 150, 1):
+            raise RuntimeError("no list was handed over")
 
     def commit(self, project, files, message):
         """What somebody else commits in the project."""
@@ -77,7 +140,7 @@ class Sandbox:
         """volee, in a terminal of its own: where to read it."""
         J.write_text(os.path.join(self.j.config_dir, "tui.json"),
                      json.dumps({"theme": theme, "background": "theme"}))
-        pane = nomux.interface(self.j, cwd=self.j.home, cols=columns, rows=rows)
+        pane = nomux.interface(self.j, cwd=self.place, cols=columns, rows=rows)
         self.j.tmux("set", "-g", "status", "off")
         self.j.tmux("set", "-sg", "escape-time", "0")
         self.j.tmux("resize-window", "-t", pane.window, "-x", str(columns), "-y", str(rows))
@@ -91,6 +154,10 @@ class Sandbox:
 
 
 def run(j):
+    j.require("the home of the person cannot be read", all(map(refused, (
+        J.REAL_HOME, os.path.join(J.REAL_HOME, "Documents"), os.path.join(J.REAL_HOME, "Developer")))))
+    # `~` is the home of the trial for the agents too, where the journeys leave them the person's.
+    J.render_shim(j.claude_program, j.claude_real, os.path.join(j.workdir, "allowed.json"), j.workdir, home=j.home)
     # The names of the agents are read in the films: they carry no mark of the journeys.
     j.prefix = ""
     j._write_allowed()
