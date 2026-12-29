@@ -2,7 +2,7 @@
 //! does not answer, only the work of that repository waits.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tokio::task::{Id, JoinSet};
 use volee_proto::methods::AgentCard;
@@ -18,10 +18,13 @@ pub(crate) struct ByRepo {
 
 impl ByRepo {
     /// Does `work` on the cards of each repository. Where it is still at it, not twice:
-    /// [`Self::over`] says when to look again.
+    /// [`Self::over`] says when to look again, and in which `only` one. Asking for all of
+    /// them then would mark as changed each one that is still at it, which names the first
+    /// one again when it is over: two repositories would be looked at in turn for ever.
     pub(crate) fn each(
         &mut self,
         cards: Vec<AgentCard>,
+        only: Option<&Path>,
         work: impl Fn(&[AgentCard]) + Clone + Send + 'static,
     ) {
         let mut repos: HashMap<PathBuf, Vec<AgentCard>> = HashMap::new();
@@ -31,6 +34,9 @@ impl ByRepo {
             repos.entry(root).or_default().push(card);
         }
         for (root, cards) in repos {
+            if only.is_some_and(|only| only != root) {
+                continue;
+            }
             if self.busy.values().any(|busy| *busy == root) {
                 self.skipped.insert(root);
                 continue;
@@ -41,8 +47,9 @@ impl ByRepo {
         }
     }
 
-    /// Waits until it is over in a repository whose agents changed meanwhile.
-    pub(crate) async fn over(&mut self) {
+    /// Waits until it is over in a repository whose agents changed meanwhile, and names
+    /// it: the only one to look at again.
+    pub(crate) async fn over(&mut self) -> PathBuf {
         loop {
             let id = match self.tasks.join_next_with_id().await {
                 Some(Ok((id, ()))) => id,
@@ -52,9 +59,10 @@ impl ByRepo {
                 }
                 None => std::future::pending().await,
             };
-            let root = self.busy.remove(&id);
-            if root.is_some_and(|root| self.skipped.remove(&root)) {
-                return;
+            if let Some(root) = self.busy.remove(&id)
+                && self.skipped.remove(&root)
+            {
+                return root;
             }
         }
     }
@@ -62,6 +70,7 @@ impl ByRepo {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -105,15 +114,40 @@ mod tests {
             done.send(repo).unwrap();
         };
         let next = || seen.recv_timeout(Duration::from_secs(10)).unwrap();
-        by_repo.each(vec![card("silent"), card("shop")], work.clone());
+        by_repo.each(vec![card("silent"), card("shop")], None, work.clone());
         assert_eq!(next(), "shop");
         let soon = tokio::time::timeout(Duration::from_millis(200), by_repo.over()).await;
         assert!(soon.is_err(), "nothing changed in the shop");
-        by_repo.each(vec![card("silent"), card("shop")], work);
+        by_repo.each(vec![card("silent"), card("shop")], None, work);
         assert_eq!(next(), "shop");
         go.send(()).unwrap();
         assert_eq!(next(), "silent");
         let over = tokio::time::timeout(Duration::from_secs(10), by_repo.over()).await;
-        assert!(over.is_ok(), "the silent one was asked for twice");
+        assert_eq!(over.ok(), Some(PathBuf::from("silent")), "asked for twice");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_that_changed_meanwhile_are_each_looked_at_once_more_and_no_more() {
+        let mut by_repo = ByRepo::default();
+        let looks = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&looks);
+        let work = move |_: &[AgentCard]| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(30));
+        };
+        let both = || vec![card("site"), card("shop")];
+        by_repo.each(both(), None, work.clone());
+        // Something changed while both are at it.
+        by_repo.each(both(), None, work.clone());
+        // As what volee does by itself goes: again where it is over, and only there.
+        let a_second = tokio::time::sleep(Duration::from_secs(1));
+        tokio::pin!(a_second);
+        loop {
+            tokio::select! {
+                root = by_repo.over() => by_repo.each(both(), Some(&root), work.clone()),
+                () = &mut a_second => break,
+            }
+        }
+        assert_eq!(looks.load(Ordering::SeqCst), 4, "once, and once more, each");
     }
 }

@@ -138,6 +138,9 @@ pub(crate) struct Actions {
     /// Since when the program of each of these sessions cannot be read.
     unread: Mutex<HashMap<String, i64>>,
     counter: AtomicU64,
+    /// How often the rules were asked about a finished work: each time asks git.
+    #[cfg(test)]
+    looks: std::sync::atomic::AtomicUsize,
     /// The tips a rule would merge once their checks are over, by repository, and when
     /// it last looked.
     waits: Mutex<HashMap<(String, String), Instant>>,
@@ -513,6 +516,8 @@ impl Actions {
             handing: Handing::default(),
             unread: Mutex::default(),
             counter: AtomicU64::new(0),
+            #[cfg(test)]
+            looks: std::sync::atomic::AtomicUsize::new(0),
             waits: Mutex::default(),
             look_again: LOOK_AGAIN,
         })
@@ -816,6 +821,8 @@ impl Actions {
     /// What the rules let volee merge by itself of the work of `agent`: its target, its tip
     /// and the reason.
     fn allowed(&self, agent: &AgentCard) -> Option<(Target, String, String)> {
+        #[cfg(test)]
+        self.looks.fetch_add(1, Ordering::SeqCst);
         if matches!(agent.state, AgentState::Working) {
             return None;
         }
@@ -1434,8 +1441,10 @@ pub(crate) async fn watch_auto_merge(
     // The rules changing (auto_merge turned on) is a reason to look again.
     let mut rules = actions.assessments.rules().subscribe();
     let mut merging = ByRepo::default();
+    let mut over: Option<PathBuf> = None;
     let handle = tokio::runtime::Handle::current();
     loop {
+        let only = over.take();
         actions.look_again();
         // Work that moved since git was read is not finished in it.
         if let Some(Now {
@@ -1448,14 +1457,14 @@ pub(crate) async fn watch_auto_merge(
                 .retain(|agent| !unread.contains(&agent.session_id));
             let (actions, stopping) = (Arc::clone(&actions), stop.clone());
             let handle = handle.clone();
-            merging.each(view.agents, move |cards| {
+            merging.each(view.agents, only.as_deref(), move |cards| {
                 actions.merge_by_rules(&handle, cards, &stopping);
             });
         }
         let waits = !actions.waiting().is_empty();
         let next = actions.next_look();
         tokio::select! {
-            () = merging.over() => {}
+            root = merging.over() => over = Some(root),
             // Nothing says that a file is gone, nor that git answers again.
             () = tokio::time::sleep(LOOKS_AGAIN), if waits => {}
             moved = revisions.changed() => if moved.is_err() { return },

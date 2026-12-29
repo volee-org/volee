@@ -890,7 +890,9 @@ pub(crate) async fn watch_finished(
     let mut revisions = agents.subscribe();
     let handle = tokio::runtime::Handle::current();
     let mut looking = ByRepo::default();
+    let mut over: Option<PathBuf> = None;
     loop {
+        let only = over.take();
         // Work that moved since git was read is not finished in it.
         if let Some(Now {
             mut view, unread, ..
@@ -900,12 +902,12 @@ pub(crate) async fn watch_finished(
             view.agents
                 .retain(|card| card.finished_work && card.alive && read(card));
             let (reviews, handle) = (Arc::clone(&reviews), handle.clone());
-            looking.each(view.agents, move |cards| {
+            looking.each(view.agents, only.as_deref(), move |cards| {
                 reviews.review_finished(&handle, cards);
             });
         }
         tokio::select! {
-            () = looking.over() => {}
+            root = looking.over() => over = Some(root),
             moved = revisions.changed() => if moved.is_err() { return },
             _ = stop.changed() => return,
         }
