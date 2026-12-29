@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
+│                    ╔═  good practice  ══════════════════════════════════════════════════════════╗      │             ┃
+│ ▾ MISSIONS ────────║                                                                            ║      │             ┃
+│   ◆ auth-refactor  ║  Good practice with your agents: what does volee do by itself?             ║      │             ┃
+│   ◆ checkout       ║  New in this version. Until you answer, nothing changes: volee does and    ║──────╯             ┃
+│                    ║  says nothing new.                                                         ║                    ┃
+│ ▾ ON THEIR OWN ────║                                                                            ║◉ 1 worker waits ─╮ ┃
+│   ⠋ nightly-deps   ║    volee looks after it                                                    ║hing per cart     │ ┃
+│   ○ try-ratatui    ║      It does what costs you nothing, and tells you in the Journal with     ║ · 1 working      │ ┃
+│                    ║      how to undo it.                                                       ║ shop-web         │ ┃
+│                    ║      e.g. A report that asks nothing waits for your lead's next turn       ║                  │ ┃
+│                    ║      instead of waking it.                                                 ║──────────────────╯ ┃
+│                    ║                                                                            ║ ▷1 ◉ permission ━┓ ┃
+│                    ║  ▸ volee proposes                                                          ║              38% ┃ ┃
+│                    ║      It does nothing by itself: it advises at a calm moment, and one key   ║r · o detail ━━━━━┛ ┃
+│                    ║      does it.                                                              ║             2 min  ┃
+│                    ║      e.g. "3 reports woke your lead in 5 minutes: group them? y yes  n     ║             4 min  ┃
+│                    ║      not now  a always"                                                    ║rkspace      5 min  ┃
+│                    ║                                                                            ║inished · 26 min ─╮ ┃
+│                    ║    never                                                                   ║                  │ ┃
+╰─ ? keys ───────────║      Nothing is done, nothing is said. volee shows your agents and right   ║ers endpoints     │ ┃
+╭─ api-orders ───────║      numbers.                                                              ║                  │ ┃
+│ ◉ permission · 12 m║      e.g. Reports, models and merges stay exactly as you drive them.       ║                  │ ┃
+│ Waits for permissio║                                                                            ║──────────────────╯ ┃
+│ its terminal.      ║  Whatever you choose, volee never deletes work, merges on red or           ║ working · 3 min ─╮ ┃
+│ repo     shop-api  ║  publishes without your yes.                                               ║tsx               │ ┃
+│ branch   feat/order║  You change it in the settings (,), for everything, a project or a         ║              22% │ ┃
+│ changes  +212 −18 ↑║  mission.                                                                  ║kout page         │ ┃
+│ mission  checkout  ║                                                                            ║                  │ ┃
+│ role     worker    ║  ↑↓ choose   ↵ keep   esc not now                                          ║──────────────────╯ ┃
+│ model    Opus 5.5  ╚════════════════════════════════════════════════════════════════════════════╝                    ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+│ ◇ cart totals            │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

@@ -39,6 +39,7 @@ pub mod mission;
 pub mod notice;
 pub mod paths;
 pub mod plumage;
+pub mod practice;
 pub mod prepare;
 pub mod questions;
 pub mod records;
@@ -51,6 +52,7 @@ pub mod tune;
 pub mod ui;
 pub mod waits;
 pub mod web;
+pub mod weight;
 pub mod work;
 
 pub use paths::command_name;

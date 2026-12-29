@@ -33,6 +33,7 @@ use volee_proto::rpc::Notification;
 use volee_proto::ui::{
     AgentPanes, Drone, DroneEnd, DroneSource, PaneParams, Place, Snapshot, UiSubscribe,
 };
+use volee_proto::weight::{CacheState, QuotaState, WindowKind, WindowSource};
 
 const TOKEN: &str = "ui-test-token";
 
@@ -87,7 +88,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(
         project.join("s-worker.jsonl"),
-        r#"{"type":"assistant","isSidechain":false,"message":{"model":"claude-haiku-4-5","usage":{"input_tokens":20000}}}
+        r#"{"type":"assistant","isSidechain":false,"timestamp":"2020-01-01T00:00:00Z","message":{"model":"claude-haiku-4-5","usage":{"input_tokens":20000,"cache_creation":{"ephemeral_1h_input_tokens":5}}}}
 "#,
     )
     .unwrap();
@@ -165,7 +166,14 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
     let worker = worker.expect("the listed session");
     assert_eq!(worker.name.as_deref(), Some("api"));
     assert_eq!(worker.model.as_deref(), Some("Haiku 4.5"));
-    assert_eq!(worker.context_percent, Some(10));
+    // Nothing stated its window yet: its tokens, and no share that would be a guess.
+    assert_eq!(worker.context_percent, None);
+    assert_eq!(worker.context_tokens, Some(20_000));
+    assert_eq!(worker.context_window, None);
+    // Its last answer is years old and its cache lives an hour.
+    let cache = worker.cache.expect("a transcript with a cache write");
+    assert_eq!(cache.state, CacheState::Cold);
+    assert_eq!(cache.lifetime_secs, Some(3_600));
     assert_eq!(worker.since, None, "no hook said since when");
     let lead = first.agents.iter().find(|a| a.session_id == "s-lead");
     assert_eq!(lead.unwrap().place, Place::Lead);
@@ -190,6 +198,62 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
             .iter()
             .any(|a| a.parent.as_deref() == Some("s-lead"))
     );
+
+    // A hook states the context window of the model: the share is of the
+    // auto-compact window, which no settings file names here.
+    post(
+        addr,
+        "PreToolUse",
+        "",
+        &json!({"hook_event_name": "PreToolUse", "session_id": "s-worker",
+                "tool_name": "Read", "tool_input": {"file_path": "/work/a"},
+                "context_window": {"context_window_size": 1_000_000}}),
+    )
+    .await;
+    let weighed = until(&mut updates, |s| {
+        let worker = s.agents.iter().find(|a| a.session_id == "s-worker");
+        worker.is_some_and(|a| a.context_percent == Some(5))
+    })
+    .await;
+    let worker = weighed.agents.iter().find(|a| a.session_id == "s-worker");
+    let window = worker.unwrap().context_window.unwrap();
+    assert_eq!(
+        (window.tokens, window.kind, window.source),
+        (400_000, WindowKind::AutoCompact, WindowSource::Default)
+    );
+
+    // A usage limit stops the turn of the lead: it waits for the quota, it did
+    // not fail.
+    post(
+        addr,
+        "StopFailure",
+        "",
+        &json!({"hook_event_name": "StopFailure", "session_id": "s-lead",
+                "error": "rate_limit"}),
+    )
+    .await;
+    let limited = until(&mut updates, |s| {
+        let lead = s.agents.iter().find(|a| a.session_id == "s-lead");
+        lead.is_some_and(|a| a.quota.is_some())
+    })
+    .await;
+    let lead = limited.agents.iter().find(|a| a.session_id == "s-lead");
+    let lead = lead.unwrap();
+    assert_eq!(lead.state, Some(AgentState::Idle));
+    assert_eq!(lead.quota.unwrap().state, QuotaState::Waiting);
+    post(
+        addr,
+        "Notification",
+        "",
+        &json!({"hook_event_name": "Notification", "session_id": "s-lead",
+                "notification_type": "quota_auto_resume_fired"}),
+    )
+    .await;
+    until(&mut updates, |s| {
+        let lead = s.agents.iter().find(|a| a.session_id == "s-lead");
+        lead.is_some_and(|a| a.quota.is_none())
+    })
+    .await;
 
     let subagent = |event: &str| {
         json!({"hook_event_name": event, "session_id": "s-worker",

@@ -117,6 +117,8 @@ pub enum Call {
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
+    /// Send now the reports volee holds for a session.
+    SendReports(String),
     /// The session does not wait for the person: the wait that began then.
     NotWaiting(String, i64),
     /// Write to a session: the words, and the key of this message.
@@ -168,6 +170,8 @@ pub enum Reply {
     },
     /// A setting was changed, or why it was not.
     Setting(Acted),
+    /// What volee does of good practice was changed, or why it was not.
+    Practice(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
     /// The settings of an agent, or why they are not read.
@@ -1862,6 +1866,7 @@ impl App {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
             Reply::Setting(said) => return self.setting_said(&said),
+            Reply::Practice(said) => self.practice_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
             Reply::Tuning(session, read) => self.tuning_read(&session, read),

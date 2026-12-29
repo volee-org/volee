@@ -238,6 +238,10 @@ impl App {
                     ok: true,
                     message: String::new(),
                 }),
+                Effect::Practice(ask) => {
+                    crate::settings::practice::pretend(&mut self.snapshot.practice, ask);
+                    None
+                }
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)
@@ -449,6 +453,10 @@ impl App {
                 let done = self.done("link", format!("Linked: {said}."));
                 done.or(moved)
             }
+            Call::SendReports(_) => self.done(
+                "send held reports",
+                "Sent (demo: nothing is sent).".to_owned(),
+            ),
             Call::TellRole(_) => self.done(
                 "tell its role",
                 "Told on its socket (demo: nothing is sent).".to_owned(),

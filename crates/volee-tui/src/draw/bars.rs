@@ -484,7 +484,15 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::New(_))) => ("NEW", theme::YELLOW),
         (_, Some(Overlay::Themes(_))) => ("THEME", theme::YELLOW),
         (_, Some(Overlay::Wait(_))) => ("BIRDS", theme::YELLOW),
-        (_, Some(Overlay::Settings(_) | Overlay::AgentSettings(_))) => ("SETTINGS", theme::YELLOW),
+        (
+            _,
+            Some(
+                Overlay::Settings(_)
+                | Overlay::AgentSettings(_)
+                | Overlay::Practice(_)
+                | Overlay::PracticeQuestion(_),
+            ),
+        ) => ("SETTINGS", theme::YELLOW),
         (_, Some(Overlay::Sound(_))) => ("SOUND", theme::YELLOW),
         (_, Some(Overlay::Leader(_))) => ("MENU", theme::YELLOW),
         (_, Some(Overlay::Link(_))) => ("LINK", theme::YELLOW),

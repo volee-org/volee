@@ -65,6 +65,26 @@ feeling here.
   up the others. The question asked stays one.
 - The choice is the person's: it lives in the file volee writes (ADR 0066), under
   `config.lua` for who wants it in Lua, and no agent changes it.
+- **Set apart wins over a scope.** A practice set apart by its name wins over the
+  position of a scope, even of a narrower one: "never merge by itself", said for
+  everything, is not undone by a project set to `look_after`. Between two of the same
+  kind the narrowest wins. The position of a scope does what is on by default and only
+  proposes what is advised; a practice set to `look_after` by its name is done, which is
+  what "always" writes.
+- **How the files say it.** Both say it under `practice`: one word for everything, or
+  `position`, `apart` (practices by name), `projects` and `missions` (scopes by name,
+  each a word or a table of its own). Each position follows the order of ADR 0066 by
+  itself: chosen in volee over the line of `config.lua`, then that line, then chosen
+  while there was none. `settings.json` also keeps `known`, the list of practices that
+  was there when the question was answered, and `asked`, once the question was put to
+  somebody who updated. A position written in `config.lua` answers the question and
+  covers every later list. A word that is not understood is said in the window and costs
+  no other line. When `config.lua` does not load or `settings.json` cannot be read,
+  nothing can be told: volee does nothing new and says which file.
+- **One function decides** (`volee_core::practice`): for a practice, its side (what volee
+  does by itself, or its advice) and a place (project, mission), it answers do, propose
+  or nothing, and why. What section 2 lists is not behind it at all: no answer of that
+  function is a yes for one of those acts.
 
 ### 2. What is never automatic
 
@@ -140,6 +160,18 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   role, the mission and the action in hand ("Use a `SessionStart` hook with a `compact`
   matcher to re-inject critical context after every compaction.", same page).
 - Class: the fresh agent is **advised**. The two hook answers are **on by default**.
+- What is kept: numbers and states. The size comes with the time of the last answer;
+  the lifetime of the cache is the kind of the newest cache write of the main thread in
+  the transcript (`usage.cache_creation`: a one-hour or a five-minute write; when a reply
+  wrote both, the shorter). The state of the cache is `warm` until that lifetime has
+  passed since the last answer, `cold` after, and `unknown` when no write or no time
+  could be read: nothing is assumed from the kind of account. A resume that says
+  `prompt_cache_likely_expired` says `cold` until the next answer. The interface names
+  the source beside the state. `PostCompact` carries the summary of the conversation
+  (`compact_summary`) and `PreCompact` the words given to `/compact`
+  (`custom_instructions`): the daemon drops both before the event is stored, and keeps
+  only that a compaction happened, when, and who decided it. So nothing in volee holds
+  that summary, and what a fresh agent needs is written by volee, not taken from it.
 - Not said when Claude Code is about to do it: an idle session on the one-hour cache
   compacts by itself.
 
@@ -191,6 +223,26 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   report that needs the parent wakes it. A held report is shown as held, with one key to
   send it now, and none is held longer than `report_hold_max`. Which size and which cache
   state make a wake dear is `wake_worth`. All three from study c.
+- Which reports ask nothing, a fixed list and no model: a question only the person
+  answers (held, or asked in the agent's terminal), a turn that ended on a wait for the
+  person with no action done and nothing asked above, and the report of a stop by the
+  quota (5.9). The end of a turn, a failure, a message to a stopped parent, a
+  coordinator that rests, a question the lead may answer and a report nobody could hear
+  need the parent. A permission and a question the lead answers already woke nobody.
+- A report that needs the parent is never delayed: it leaves as in 0.31 and takes along
+  what waits. Only the reports that ask nothing are grouped or held.
+- A held report is never given up while its parent exists, and is not passed to the lead
+  above after a day: that would wake a second session for news that asks nothing. The
+  Journal says once, after 24 hours, that it still waits. With its parent gone, it
+  follows the rule of any report (ADR 0030).
+- Nothing is lost: the hold is written in the file of the reports, so a held report
+  survives the daemon, and it leaves once, with the proof ADR 0030 asks. The key that
+  sends it now only frees it: the same wake carries it.
+- Under `propose` nothing is held. The wake leaves as in 0.31, and its line in the
+  Journal carries the advice: what the wake asked (nothing), the state of the cache, and
+  where to turn the practice on. Once a day per parent at most, and not at all once the
+  advice was refused twice for that agent. It is a line of the Journal, not a card with
+  three answers yet: that comes with the advice of section 4.
 - Class: **on by default**. Off, reports leave as they do in 0.31.
 
 **5.4 A check that passes or fails, in each brief (`check_in_brief`).**
@@ -249,6 +301,23 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   auto-compact is on.
 - Lever: none is needed, it is a display. When the window is not known, the card shows
   tokens and no percentage.
+- The order of trust, and the source is shown each time in the detail of the agent.
+  First what Claude Code states in a hook input: the context window of the model
+  (`PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` from 2.1.345). Without it
+  nothing is said, since every other window is capped at that one. Then a settings file
+  in force: the auto-compact window (`CLAUDE_CODE_AUTO_COMPACT_WINDOW` in its `env`, a
+  window saved for the model under `modelSettings`, `autoCompactWindow`), the whole
+  window when `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is set without one, or auto-compaction
+  turned off (`DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT`, `autoCompactEnabled`), and then
+  the share is of the whole window. Then Claude Code's default, by the page, for a model
+  of one million tokens only: 400k. Any other case, and a value volee does not
+  understand: tokens, and no percentage.
+- The settings files are the person's, and this reading is narrow: the project's
+  `.claude/settings.local.json` and `.claude/settings.json`, then the account's, the first
+  that names a key wins; only those keys are read, nothing else of a file is kept, shown
+  or logged, and a file that cannot be read says nothing. Two things are out of reach and
+  are said here: managed settings, and a variable set in the shell that started the
+  session. Where one of them names a window, the share shown is of the wrong one.
 - Class: none. It is a fact, shown to everybody.
 
 **5.9 Quota stops (`quota_stop`).**
@@ -261,6 +330,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   `rate_limits.seven_day.used_percentage` and their `resets_at`.
 - Lever: volee's own display and wake rule. Such an agent is shown as waiting for the
   quota, not as failed, and its parent is not woken to be told that there is no quota.
+- Three states, each from one hook: the turn stopped at a limit (`StopFailure`,
+  `rate_limit`); the limit was reset while the machine slept and Claude Code waits for a
+  key in its terminal (`quota_auto_resume_stale`); Claude Code will not go on by itself
+  (`quota_auto_resume_disabled`). `quota_auto_resume_fired`, a prompt, a tool call or a
+  new start ends the wait. No hook says when the limit resets, so no time is shown.
 - Class: the display is a fact. Holding the report is **on by default**. "The quota is
   near, and N agents work" (`quota_near`, from study c) is **advised**, and exists only
   where the percentage is known.
@@ -390,6 +464,10 @@ by the price list). How solid: firm for cold against warm. When the cache is war
 figures give no threshold of size: the price of a wake rises in a straight line with the
 context. So a warm parent is not spared for its size; its reports are only grouped.
 
+A cache that could not be read is taken as cold only under a conversation of 120k
+tokens or more; under a lighter one, or when the size is unknown too, there is no fact
+and the report leaves as in 0.31.
+
 **`report_group_window`: 5 minutes.** Replayed on 5,252 wakes, a hold of 5 minutes merges
 52 % of them, 10 minutes adds 10 %, and 2 minutes merges 36 % for somebody who wants less
 delay. How solid: medium. The curve is firm; what it saves is not, because the transcripts
@@ -432,7 +510,9 @@ choice, and the first trial says where a build stops looking like a wait.
   they had.
 - volee needs facts it does not read today: the `PostCompact` and `InstructionsLoaded`
   hooks are to be registered, and the `SessionStart`, `Stop` and `PreCompact` inputs it
-  already receives are to be read.
+  already receives are to be read. A connection written before has sixteen events and not
+  eighteen: until `volee agents setup` is run again, such a session says its compactions
+  by `SessionStart` alone and loads its instructions unseen.
 - Reusing a free agent for the next action stops being the only way. The fresh agent is an
   advice, so a mission keeps one agent unless the person says yes.
 - A held report is a new way to be late. It is shown, bounded, and one key sends it.

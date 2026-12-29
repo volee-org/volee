@@ -49,6 +49,11 @@ use crate::delegation;
 use crate::digest::{Digest, Wrote};
 use crate::missions::{cited, inline, whose};
 
+pub(crate) mod quiet;
+
+use quiet::{Mode, Quiet, Verdict};
+use volee_proto::report::Held;
+
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
 
@@ -125,6 +130,9 @@ pub(crate) enum What {
     MissionRests,
     /// A report could not reach a coordinator: its lead hears of it instead.
     Unheard,
+    /// A usage limit stopped its turn: it waits, and nothing failed (ADR 0079,
+    /// 5.9).
+    Quota,
 }
 
 impl What {
@@ -132,8 +140,22 @@ impl What {
     /// person's to give, and a question its lead may answer is the lead's: the
     /// parent hears of it at its next turn, or with the next report that wakes
     /// it.
+    ///
+    /// A stop by the quota wakes nobody either: a parent woken to hear that there
+    /// is no quota spends what is left of it, and can do nothing.
     pub(crate) const fn wakes(self) -> bool {
-        !matches!(self, Self::Permission | Self::QuestionToLead)
+        !matches!(self, Self::Permission | Self::QuestionToLead | Self::Quota)
+    }
+
+    /// Whether a report of this kind asks its parent anything, as a rule: there
+    /// is something for it to do or to answer. [`Event::asks`] says it for one
+    /// event, which knows more (a turn that ended on a wait for the person asks
+    /// the parent nothing).
+    pub(crate) const fn asks(self) -> bool {
+        matches!(
+            self,
+            Self::Ended | Self::Failed | Self::Wrote | Self::MissionRests | Self::Unheard
+        )
     }
 }
 
@@ -161,6 +183,9 @@ pub(crate) struct Event {
     /// For a question its terminal asks: when the child last ended a turn or
     /// was given a prompt.
     pub(crate) turned: Option<i64>,
+    /// Whether it asks the parent anything (ADR 0079, 5.3): one that does not
+    /// is not worth a cold wake.
+    pub(crate) asks: bool,
 }
 
 impl Report {
@@ -210,6 +235,27 @@ pub(crate) struct Report {
     /// When the hold of that card ends.
     #[serde(default)]
     pub(crate) held_until: Option<i64>,
+    /// Whether it asks the parent anything. A report made before 0.32 says
+    /// nothing, and is taken as asking: it leaves as it would have.
+    #[serde(default = "yes")]
+    pub(crate) asks: bool,
+    /// The person asked to send it now: nothing holds it any more.
+    #[serde(default)]
+    pub(crate) urged: bool,
+    /// volee holds it now instead of waking its parent (ADR 0079, 5.3), and
+    /// how: written at each look, so that the interface reads it here.
+    #[serde(default)]
+    pub(crate) quiet: Option<Held>,
+    /// When volee first held it, said once in the Journal.
+    #[serde(default)]
+    pub(crate) quiet_at: Option<i64>,
+    /// The Journal said that it still waits after a day, once.
+    #[serde(default)]
+    pub(crate) still_said: bool,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 /// A mission being closed: its agents are stopped one after the other, and
@@ -607,6 +653,14 @@ fn waits_on(snapshot: &Snapshot, child: &UiAgent) -> &'static str {
     }
 }
 
+/// Whether the turn `child` ended leaves nothing to the agent above it: it waits
+/// for the person, and asked nothing above. The parent is told to give it
+/// nothing until then.
+fn only_waits(snapshot: &Snapshot, child: &UiAgent) -> bool {
+    let asks_above = child.asks_above.as_ref().is_some_and(|asked| !asked.offer);
+    !asks_above && (child.waits_for_person.is_some() || unanswered(snapshot, child).is_some())
+}
+
 /// The action that `child` does, with no result yet.
 fn in_hand<'a>(mission: &'a MissionCard, child: &UiAgent) -> Option<&'a Action> {
     let its = |a: &&Action| {
@@ -714,6 +768,7 @@ pub(crate) fn events(
             rested: None,
             held_until: None,
             turned: None,
+            asks: what.asks(),
             key,
             parent: parent.session_id.clone(),
             parent_name: parent.name.clone(),
@@ -797,6 +852,8 @@ pub(crate) fn events(
                     found.push(Event {
                         parent: lead.session_id.clone(),
                         parent_name: lead.name.clone(),
+                        // Its answer is awaited.
+                        asks: true,
                         ..event(
                             format!("ql:{}", card.id),
                             What::Question,
@@ -836,6 +893,23 @@ pub(crate) fn events(
                     ),
                 )),
             }
+        }
+        // A usage limit stopped its turn: it neither failed nor ended it, and the
+        // agent above can do nothing for it.
+        if let Some(quota) = child.quota {
+            found.push(Event {
+                at: quota.since,
+                ..event(
+                    format!("quota:{}:{}", child.session_id, quota.since),
+                    What::Quota,
+                    format!("{name} waits for the quota"),
+                    format!(
+                        "The {who} waits for {}. It did not fail and its work is not lost;                          you have nothing to do for it, and no agent has more quota than it.",
+                        quota.words()
+                    ),
+                )
+            });
+            continue;
         }
         match child.state.as_ref() {
             // A question no card holds (its hold ran out, or volee never saw
@@ -974,13 +1048,17 @@ pub(crate) fn events(
                 let _ = write!(text, " Its last words: \"{words}\"");
             }
             text.push_str(waits_on(snapshot, child));
-            text.push_str(&actions_of(snapshot, child, facts, program));
-            found.push(event(
-                format!("e:{}:{}", child.session_id, turn_of(child)),
-                What::Ended,
-                line,
-                text,
-            ));
+            let actions = actions_of(snapshot, child, facts, program);
+            text.push_str(&actions);
+            found.push(Event {
+                asks: !(actions.is_empty() && only_waits(snapshot, child)),
+                ..event(
+                    format!("e:{}:{}", child.session_id, turn_of(child)),
+                    What::Ended,
+                    line,
+                    text,
+                )
+            });
         }
         // The person cleared it in the middle of an action, and said nothing to it
         // since: volee neither reminds it nor gives the action up.
@@ -1041,12 +1119,15 @@ pub(crate) fn events(
                         let _ = write!(text, " Its last words: \"{words}\"");
                     }
                     text.push_str(waits_on(snapshot, child));
-                    found.push(event(
-                        format!("e:{}:{}", child.session_id, turn_of(child)),
-                        What::MissionRests,
-                        line,
-                        text,
-                    ));
+                    found.push(Event {
+                        asks: !only_waits(snapshot, child),
+                        ..event(
+                            format!("e:{}:{}", child.session_id, turn_of(child)),
+                            What::MissionRests,
+                            line,
+                            text,
+                        )
+                    });
                 }
                 continue;
             }
@@ -1080,6 +1161,7 @@ pub(crate) fn events(
                 text.push_str(waits_on(snapshot, child));
                 found.push(Event {
                     rested: Some((latest, mine)),
+                    asks: !only_waits(snapshot, child),
                     ..event(
                         format!("m:{}:{latest}", child.session_id),
                         What::MissionRests,
@@ -1532,6 +1614,11 @@ impl File {
             let report = Report {
                 card,
                 held_until: event.held_until,
+                asks: event.asks,
+                urged: false,
+                quiet: None,
+                quiet_at: None,
+                still_said: false,
                 id: format!("r{}", self.counter),
                 key: event.key.clone(),
                 parent: event.parent,
@@ -1582,12 +1669,95 @@ impl File {
             .collect()
     }
 
-    /// Whom to wake now, and what to give up. `parents` says what each
-    /// parent with waiting reports is; `wake` is the person's setting.
+    /// What the practice of the quiet reports says of those that wait for
+    /// `parent`, at rest: how they are held, or `None` when they leave as before.
+    pub(crate) fn quiet_of(&self, parent: &str, quiet: &Quiet, now: i64) -> Option<Held> {
+        let wakers = self
+            .reports
+            .iter()
+            .filter(|r| r.parent == parent && self.ready(r, now) && (r.what.wakes() || r.urged));
+        let oldest = wakers.clone().map(|r| r.created_at).min()?;
+        let needed = wakers.clone().any(|r| r.asks || r.urged);
+        match quiet::judge(&quiet.weighs(parent), needed, oldest, now) {
+            Verdict::Hold(held) => Some(held),
+            Verdict::Go => None,
+        }
+    }
+
+    /// Writes on each report whether volee holds it now, for the parents at
+    /// rest that it would wake. Returns those it holds for the first time, those
+    /// it still holds after a day (said once), and whether anything changed.
+    pub(crate) fn mark_quiet(
+        &mut self,
+        parents: &HashMap<String, Parent>,
+        wake: bool,
+        quiet: &Quiet,
+        now: i64,
+    ) -> ((Vec<Report>, Vec<Report>), bool) {
+        let held: HashMap<&str, Held> = parents
+            .iter()
+            .filter(|(parent, _)| wake && quiet.mode_for(parent) == Mode::Do)
+            .filter(|(_, state)| matches!(state, Parent::Rests | Parent::Stopped))
+            .filter_map(|(parent, _)| Some((parent.as_str(), self.quiet_of(parent, quiet, now)?)))
+            .collect();
+        let held: HashMap<String, Held> =
+            held.into_iter().map(|(p, h)| (p.to_owned(), h)).collect();
+        let (mut first, mut still, mut changed) = (Vec::new(), Vec::new(), false);
+        for report in &mut self.reports {
+            let waits = report.state == NoticeState::Waiting && report.what.wakes();
+            let now_held = held.get(&report.parent).copied().filter(|_| waits);
+            if report.quiet != now_held {
+                report.quiet = now_held;
+                changed = true;
+            }
+            if now_held.is_some() && report.quiet_at.is_none() {
+                report.quiet_at = Some(now);
+                changed = true;
+                first.push(report.clone());
+            }
+            if now_held.is_some() && !report.still_said && now - report.created_at >= WAITS_MS {
+                report.still_said = true;
+                changed = true;
+                still.push(report.clone());
+            }
+        }
+        ((first, still), changed)
+    }
+
+    /// The person asks to send now what waits for `parent`: nothing holds it
+    /// any more. How many reports that frees.
+    pub(crate) fn urge(&mut self, parent: &str) -> usize {
+        let mut freed = 0;
+        for report in &mut self.reports {
+            if report.parent == parent && report.state == NoticeState::Waiting && !report.urged {
+                report.urged = true;
+                report.quiet = None;
+                freed += 1;
+            }
+        }
+        freed
+    }
+
+    /// Whom to wake now, and what to give up, as before the practice of the
+    /// quiet reports.
+    #[cfg(test)]
     pub(crate) fn plan(
         &self,
         parents: &HashMap<String, Parent>,
         wake: bool,
+        now: i64,
+    ) -> Vec<Step> {
+        self.plan_quiet(parents, wake, &Quiet::default(), now)
+    }
+
+    /// Whom to wake now, and what to give up. `parents` says what each
+    /// parent with waiting reports is; `wake` is the person's setting, and
+    /// `quiet` what a wake costs and whether volee may hold one.
+    pub(crate) fn plan_quiet(
+        &self,
+        parents: &HashMap<String, Parent>,
+        wake: bool,
+        quiet: &Quiet,
         now: i64,
     ) -> Vec<Step> {
         let mut by_parent: BTreeMap<&str, Vec<&Report>> = BTreeMap::new();
@@ -1596,9 +1766,13 @@ impl File {
         }
         let mut steps = Vec::new();
         for (parent, reports) in by_parent {
+            // One that asks nothing is never given up while its parent exists: it
+            // is held, shown, and leaves with the next turn.
+            let does = quiet.mode_for(parent) == Mode::Do;
+            let kept = |r: &Report| does && !r.asks && r.what.wakes();
             let (old, fresh): (Vec<&Report>, Vec<&Report>) = reports
                 .into_iter()
-                .partition(|r| now - r.created_at >= WAITS_MS);
+                .partition(|r| now - r.created_at >= WAITS_MS && !kept(r));
             if !old.is_empty() {
                 steps.push(Step::GiveUp {
                     ids: old.iter().map(|r| r.id.clone()).collect(),
@@ -1621,7 +1795,10 @@ impl File {
                         .to_owned(),
                 }),
                 Parent::Rests | Parent::Stopped => {
-                    if !wake || !fresh.iter().any(|r| r.what.wakes()) {
+                    if !wake || !fresh.iter().any(|r| r.what.wakes() || r.urged) {
+                        continue;
+                    }
+                    if does && self.quiet_of(parent, quiet, now).is_some() {
                         continue;
                     }
                     let newest = fresh.iter().map(|r| r.created_at).max().unwrap_or(now);
@@ -1649,7 +1826,7 @@ impl File {
             .filter(|r| ids.contains(&r.id) && self.ready(r, now))
             .cloned()
             .collect();
-        if !left.iter().any(|r| r.what.wakes()) {
+        if !left.iter().any(|r| r.what.wakes() || r.urged) {
             return Vec::new();
         }
         self.wakes.insert(parent.to_owned(), now);
@@ -1676,6 +1853,7 @@ impl File {
                 report.delivered_at = Some(now);
                 report.why = None;
                 report.sending_until = None;
+                report.quiet = None;
             }
         }
     }
@@ -1766,7 +1944,8 @@ impl File {
     pub(crate) fn view(&self, parent: &str, now: i64) -> Option<ReportView> {
         let newest = self.reports.iter().rev().find(|r| r.parent == parent)?;
         let waiting = self.waiting_for(parent).len();
-        let state = if newest.state == NoticeState::Waiting && now - newest.created_at >= WAITS_MS {
+        let late = now - newest.created_at >= WAITS_MS && newest.quiet.is_none();
+        let state = if newest.state == NoticeState::Waiting && late {
             NoticeState::NotDelivered
         } else {
             newest.state
@@ -1778,6 +1957,7 @@ impl File {
             via: newest.via.clone(),
             why: newest.why.clone(),
             waiting,
+            held: self.waiting_for(parent).iter().find_map(|r| r.quiet),
         })
     }
 }
@@ -2025,6 +2205,7 @@ pub(crate) struct Watcher {
     pub(crate) database: PathBuf,
     pub(crate) live: Arc<crate::settings::Live>,
     pub(crate) delegation: Arc<delegation::Setting>,
+    pub(crate) practices: Arc<crate::practice::Practices>,
     pub(crate) actions: Arc<crate::actions::Actions>,
     pub(crate) agents: Arc<crate::agents_view::Agents>,
     pub(crate) snapshots: watch::Receiver<Option<Arc<Snapshot>>>,
@@ -2038,6 +2219,33 @@ fn now_ms() -> i64 {
         })
 }
 
+/// What the person chose for the quiet reports where `parent` works (ADR 0079):
+/// volee holds them, only says what it would have held, or leaves them as before.
+/// An advice refused twice for this agent is not said again.
+fn mode_of(practices: &crate::practice::Practices, snapshot: &Snapshot, parent: &str) -> Mode {
+    use volee_core::practice::{Part, Place, QUIET_REPORTS, Subject, Verdict, find};
+    let Some(practice) = find(QUIET_REPORTS) else {
+        return Mode::Off;
+    };
+    let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
+    let place = Place {
+        project: agent.and_then(|a| a.repo.as_deref()),
+        mission: agent.and_then(|a| a.mission.as_deref()),
+    };
+    let subject = Subject::Agent(parent.to_owned());
+    match practices
+        .stance(practice, Part::Act, &place, Some(&subject))
+        .verdict
+    {
+        Verdict::Do => Mode::Do,
+        Verdict::Propose => Mode::Propose,
+        Verdict::Nothing => Mode::Off,
+    }
+}
+
+/// How often the advice of the quiet reports is said for one parent.
+const ADVICE_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
+
 /// What the watcher remembers beside the file, for when it cannot be written.
 #[derive(Default)]
 struct Memory {
@@ -2045,6 +2253,8 @@ struct Memory {
     wakes: HashMap<String, i64>,
     /// How a wake ended, not written yet.
     unsaved: Vec<Ended>,
+    /// When the advice of the quiet reports was last said, by parent.
+    advised: HashMap<String, i64>,
 }
 
 /// How a wake ended.
@@ -2092,6 +2302,56 @@ pub(crate) async fn ending(
     })
     .await
     .map_err(std::io::Error::other)?
+}
+
+/// `reports.send_now`: the person sends now what volee holds for one agent. The
+/// reports are only freed here: the round that follows wakes their parent as it
+/// does for any report, once, with its proof.
+pub(crate) async fn send_now(
+    shared: &Arc<crate::server::Shared>,
+    params: volee_proto::report::SendNowParams,
+) -> Result<volee_proto::report::SendNow, crate::error::DaemonError> {
+    use crate::error::DaemonError;
+    let Some(path) = crate::ui::reports_file(shared) else {
+        return Err(DaemonError::Unavailable(
+            "the reports are not kept here".to_owned(),
+        ));
+    };
+    let ui = shared.ui.get();
+    let snapshot = ui.and_then(|ui| ui.with_roles()).unwrap_or_default();
+    let said = params.agent.trim();
+    let mut found = snapshot.agents.iter().filter(|a| {
+        a.session_id == said
+            || a.name.as_deref() == Some(said)
+            || (said.len() >= 4 && a.session_id.starts_with(said))
+    });
+    let (Some(agent), None) = (found.next(), found.next()) else {
+        return Err(DaemonError::InvalidParams(format!(
+            "no agent, or more than one, is called \"{said}\""
+        )));
+    };
+    let (session, name) = (agent.session_id.clone(), name_of(agent));
+    let freed = tokio::task::spawn_blocking(move || {
+        update(&path, |file| {
+            let freed = file.urge(&session);
+            (freed, freed > 0)
+        })
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
+    if let Some(ui) = ui {
+        ui.look_again();
+    }
+    let message = match freed {
+        0 => format!("No report waits for {name}."),
+        1 => format!("1 report leaves for {name} now."),
+        n => format!("{n} reports leave for {name} now."),
+    };
+    Ok(volee_proto::report::SendNow {
+        reports: freed,
+        message,
+    })
 }
 
 /// Takes back what waits about the agents of a mission now closed.
@@ -2144,6 +2404,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
         }
         were_off |= !settings.enabled;
         if let Some(snapshot) = snapshot.filter(|_| !were_off) {
+            let practices = Arc::clone(&watcher.practices);
             let (path, store, actions, agents, program, wake, delegation) = (
                 watcher.path.clone(),
                 Arc::clone(&store),
@@ -2167,6 +2428,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
                     &program,
                     wake,
                     delegation.on(),
+                    &practices,
                     &latest,
                     &stopping,
                     &mut memory.lock().unwrap_or_else(PoisonError::into_inner),
@@ -2253,6 +2515,7 @@ fn round(
     program: &str,
     wake: bool,
     lead_answers: bool,
+    practices: &crate::practice::Practices,
     latest: &watch::Receiver<Option<Arc<Snapshot>>>,
     stop: &watch::Receiver<bool>,
     memory: &mut Memory,
@@ -2318,6 +2581,7 @@ fn round(
         };
         let waits = crate::missions::wait_for_an_agent(&whole, &launches, mission);
         if !waits.is_empty() {
+            event.asks = true;
             let _ = write!(
                 event.text,
                 " Waiting for a new agent, which volee does not start alone: {} ({program} mission \
@@ -2382,7 +2646,34 @@ fn round(
             (r.parent.clone(), state)
         })
         .collect();
-    for step in file.plan(&parents, wake, now) {
+    let mut quiet = Quiet::of(Mode::Off, snapshot, now);
+    quiet.modes = parents
+        .keys()
+        .map(|parent| (parent.clone(), mode_of(practices, snapshot, parent)))
+        .collect();
+    let (held, still) =
+        update(path, |file| file.mark_quiet(&parents, wake, &quiet, now)).unwrap_or_default();
+    for report in &still {
+        let parent = report.parent_name.as_deref().unwrap_or(&report.parent);
+        let said = format!(
+            "still held after a day: it asks nothing, and leaves with the next turn of its \
+             parent. To send it now: {program} report now {}",
+            volee_mux::shell::quote(parent)
+        );
+        note(actions, report, now, true, &said);
+    }
+    for report in &held {
+        let Some(how) = report.quiet else { continue };
+        let parent = report.parent_name.as_deref().unwrap_or(&report.parent);
+        let said = format!(
+            "held: {}. To send it now: {program} report now {}",
+            how.words(now),
+            volee_mux::shell::quote(parent)
+        );
+        note(actions, report, now, true, &said);
+    }
+    let file = read(path);
+    for step in file.plan_quiet(&parents, wake, &quiet, now) {
         match step {
             Step::GiveUp { ids, why } => {
                 let Ok(gone) = update(path, |file| {
@@ -2429,6 +2720,16 @@ fn round(
                 {
                     continue;
                 }
+                // Under "volee proposes" nothing is held: the wake leaves as before,
+                // and the Journal says what holding it would have spared.
+                let spared = (quiet.mode_for(&parent) == Mode::Propose)
+                    .then(|| read(path).quiet_of(&parent, &quiet, now))
+                    .flatten()
+                    .filter(|held| held.until.is_none())
+                    .filter(|_| {
+                        let last = memory.advised.get(&parent).copied().unwrap_or(i64::MIN);
+                        now.saturating_sub(last) >= ADVICE_EVERY_MS
+                    });
                 let Ok((taken, reports)) = update(path, |file| {
                     let mut fresh = fresh.clone();
                     ways_of(store).on(&mut fresh);
@@ -2445,6 +2746,20 @@ fn round(
                 }
                 if reports.is_empty() {
                     continue;
+                }
+                if let (Some(held), Some(report)) = (spared, reports.first()) {
+                    memory.advised.insert(parent.clone(), now);
+                    let why = match held.why {
+                        volee_proto::report::HeldWhy::Cold => "its cache is cold",
+                        _ => "its cache could not be read and its conversation is heavy",
+                    };
+                    let said = format!(
+                        "advice: this wake asks its parent nothing, and {why}, so its whole \
+                         conversation is written again. volee can hold such reports until its \
+                         next turn: set `quiet_reports` to \"volee looks after it\" in the \
+                         settings (,)"
+                    );
+                    note(actions, report, now, true, &said);
                 }
                 memory.wakes.insert(parent, now);
                 let ended = Ended {
@@ -2602,6 +2917,7 @@ fn escalate(unheard: &[Report], snapshot: &Snapshot, now: i64) -> Vec<Event> {
                 rested: None,
                 held_until: None,
                 turned: None,
+                asks: true,
             })
         })
         .collect()

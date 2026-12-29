@@ -5,6 +5,7 @@ use volee_proto::notice::NoticeState;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use super::*;
+use volee_proto::report::HeldWhy;
 
 const NOW: i64 = 10_000_000;
 
@@ -812,6 +813,11 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         sending_until: None,
         card: None,
         held_until: None,
+        asks: what.asks(),
+        urged: false,
+        quiet: None,
+        quiet_at: None,
+        still_said: false,
     });
     id
 }
@@ -1904,4 +1910,247 @@ fn an_agent_cleared_in_the_middle_of_an_action_is_told_once_to_the_one_above() {
     };
     quiet(&tree(AgentState::Idle, silent), cleared());
     quiet(&tree(AgentState::Idle, Action::default()), cleared());
+}
+
+/// The practice, for one parent whose cache is in `cache`.
+fn quiet_for(parent: &str, cache: volee_proto::weight::CacheState, tokens: u64) -> Quiet {
+    let weighs = quiet::Weighs {
+        cache,
+        lifetime_ms: Some(3_600_000),
+        answered_at: Some(NOW - 60_000),
+        tokens: Some(tokens),
+    };
+    Quiet {
+        mode: Mode::Do,
+        modes: HashMap::new(),
+        parents: HashMap::from([(parent.to_owned(), weighs)]),
+    }
+}
+
+/// Nobody is woken.
+const NOBODY: [String; 0] = [];
+
+fn woken(file: &File, quiet: &Quiet, now: i64) -> Vec<String> {
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    let steps = file.plan_quiet(&parents, true, quiet, now);
+    steps
+        .into_iter()
+        .flat_map(|step| match step {
+            Step::Wake { ids, .. } => ids,
+            Step::GiveUp { .. } => Vec::new(),
+        })
+        .collect()
+}
+
+#[test]
+fn each_kind_of_report_says_whether_it_asks_its_parent_anything() {
+    use What::{Ended, Failed, MissionRests, Permission, Question, QuestionToLead, Quota};
+    for what in [Ended, Failed, What::Wrote, MissionRests, What::Unheard] {
+        assert!(what.asks(), "{what:?}");
+    }
+    for what in [Question, QuestionToLead, Permission, Quota] {
+        assert!(!what.asks(), "{what:?}");
+    }
+    // A stop by the quota wakes nobody, whatever the person chose.
+    assert!(!Quota.wakes());
+}
+
+#[test]
+fn a_report_that_asks_nothing_does_not_wake_a_cold_parent() {
+    use volee_proto::weight::CacheState::{Cold, Unknown, Warm};
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Question);
+    let later = NOW + WAKE_EVERY_MS;
+    // As before the practice, it wakes it.
+    assert_eq!(
+        woken(&file, &Quiet::default(), later),
+        std::slice::from_ref(&id)
+    );
+    // Cold: it waits for the next turn, a day if need be.
+    let cold = quiet_for("coord", Cold, 10_000);
+    assert_eq!(woken(&file, &cold, later), NOBODY);
+    assert_eq!(woken(&file, &cold, NOW + 2 * WAITS_MS), NOBODY);
+    let held = file.quiet_of("coord", &cold, later).unwrap();
+    assert_eq!((held.until, held.why), (None, HeldWhy::Cold));
+    // Not read under a heavy conversation: the same. Under a light one: it goes.
+    let heavy = quiet_for("coord", Unknown, quiet::HEAVY_TOKENS);
+    assert_eq!(woken(&file, &heavy, later), NOBODY);
+    let light = quiet_for("coord", Unknown, 20_000);
+    assert_eq!(woken(&file, &light, later), std::slice::from_ref(&id));
+    // Warm: it waits the window, then goes.
+    let warm = quiet_for("coord", Warm, 300_000);
+    assert_eq!(woken(&file, &warm, later), NOBODY);
+    assert_eq!(woken(&file, &warm, NOW + quiet::GROUP_WINDOW_MS), [id]);
+}
+
+#[test]
+fn a_report_that_needs_the_parent_wakes_it_and_takes_the_held_ones_along() {
+    use volee_proto::weight::CacheState::Cold;
+    let mut file = File::default();
+    let quiet = waiting(&mut file, "coord", NOW, What::Question);
+    let cold = quiet_for("coord", Cold, 500_000);
+    let later = NOW + WAKE_EVERY_MS;
+    assert_eq!(woken(&file, &cold, later), NOBODY);
+    let needs = waiting(&mut file, "coord", later, What::Failed);
+    // As before the practice: five seconds after the newest, all together.
+    assert_eq!(woken(&file, &cold, later + GROUP_MS - 1), NOBODY);
+    assert_eq!(woken(&file, &cold, later + GROUP_MS), [quiet, needs]);
+    assert_eq!(file.quiet_of("coord", &cold, later + GROUP_MS), None);
+}
+
+#[test]
+fn the_reports_that_ask_nothing_go_together_within_the_window() {
+    use volee_proto::weight::CacheState::Warm;
+    let mut file = File::default();
+    let warm = quiet_for("coord", Warm, 300_000);
+    let first = waiting(&mut file, "coord", NOW, What::Question);
+    let second = waiting(&mut file, "coord", NOW + 120_000, What::Question);
+    let third = waiting(&mut file, "coord", NOW + 240_000, What::Question);
+    assert_eq!(woken(&file, &warm, NOW + 250_000), NOBODY);
+    // One wake for the three, five minutes after the first.
+    let all = woken(&file, &warm, NOW + quiet::GROUP_WINDOW_MS);
+    assert_eq!(all, [first, second, third]);
+}
+
+#[test]
+fn a_held_report_is_shown_as_held_and_one_word_of_the_person_sends_it() {
+    use volee_proto::weight::CacheState::Cold;
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Question);
+    let cold = quiet_for("coord", Cold, 500_000);
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    let later = NOW + WAKE_EVERY_MS;
+    // Said once: the second look holds it still, and says nothing new.
+    let ((first, still), changed) = file.mark_quiet(&parents, true, &cold, later);
+    assert_eq!((first.len(), still.len(), changed), (1, 0, true));
+    assert!(!file.mark_quiet(&parents, true, &cold, later + 1).1);
+    // After a day it is neither given up nor said undelivered: the Journal says
+    // once that it still waits.
+    let mut day = file.clone();
+    let ((_, still), _) = day.mark_quiet(&parents, true, &cold, NOW + WAITS_MS);
+    assert_eq!(still.len(), 1);
+    assert!(!day.mark_quiet(&parents, true, &cold, NOW + WAITS_MS + 1).1);
+    assert_eq!(
+        day.plan_quiet(&parents, true, &cold, NOW + WAITS_MS),
+        Vec::new()
+    );
+    let seen = day.view("coord", NOW + WAITS_MS).unwrap();
+    assert_eq!(seen.state, NoticeState::Waiting);
+    // Its parent gone, it follows the rule of any report.
+    let gone = HashMap::from([("coord".to_owned(), Parent::Gone)]);
+    let steps = day.plan_quiet(&gone, true, &cold, NOW + WAITS_MS);
+    assert!(matches!(steps[..], [Step::GiveUp { .. }]));
+    let view = file.view("coord", later).unwrap();
+    assert_eq!(view.held.map(|held| held.why), Some(HeldWhy::Cold));
+    assert!(view.words().starts_with("report held"));
+    // It survives the daemon: the file says it.
+    let kept: File = serde_json::from_str(&serde_json::to_string(&file).unwrap()).unwrap();
+    assert_eq!(kept, file);
+    // The person sends it now: it leaves once.
+    assert_eq!(file.urge("coord"), 1);
+    assert_eq!(file.urge("coord"), 0);
+    assert_eq!(file.view("coord", later).unwrap().held, None);
+    assert_eq!(woken(&file, &cold, later), std::slice::from_ref(&id));
+    let left = file.depart("coord", std::slice::from_ref(&id), later);
+    assert_eq!(left.len(), 1);
+    assert_eq!(woken(&file, &cold, later + 1), NOBODY);
+    file.delivered(&[id], "socket", later);
+    assert_eq!(
+        woken(&file, &cold, later + SENDING_MS + WAKE_EVERY_MS),
+        NOBODY
+    );
+}
+
+#[test]
+fn nothing_is_held_for_a_parent_that_works_or_when_the_practice_is_off() {
+    use volee_proto::weight::CacheState::Cold;
+    let mut file = File::default();
+    waiting(&mut file, "coord", NOW, What::Question);
+    let cold = quiet_for("coord", Cold, 500_000);
+    let busy = HashMap::from([("coord".to_owned(), Parent::Busy)]);
+    assert!(!file.mark_quiet(&busy, true, &cold, NOW + 1).1);
+    let rests = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    let off = Quiet {
+        mode: Mode::Off,
+        ..cold.clone()
+    };
+    assert!(!file.mark_quiet(&rests, true, &off, NOW + 1).1);
+    // With the wake off nothing wakes anyway: nothing to hold.
+    assert!(!file.mark_quiet(&rests, false, &cold, NOW + 1).1);
+    // A report of before 0.32 says nothing of what it asks: it leaves as it would have.
+    let old: Report = serde_json::from_value(serde_json::json!({"id": "old", "parent": "coord",
+        "child": "c", "what": "question", "summary": "", "text": "", "created_at": NOW,
+        "state": "waiting"}))
+    .unwrap();
+    assert!(old.asks && !old.urged && old.quiet.is_none());
+}
+
+#[test]
+fn an_agent_the_quota_stopped_makes_one_report_that_wakes_nobody() {
+    use volee_proto::weight::{QuotaState, QuotaWait};
+    let mut worker = rested("api", "coord", 60_000);
+    worker.quota = Some(QuotaWait {
+        since: NOW - 60_000,
+        state: QuotaState::Waiting,
+    });
+    let tree = snapshot(vec![
+        agent("coord", Place::Mission, None, AgentState::Idle),
+        worker,
+    ]);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    // Neither a failure nor the end of a turn.
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].what, What::Quota);
+    assert!(!found[0].asks);
+    assert!(found[0].text.contains("did not fail"));
+    let mut file = File::default();
+    let added = file.record(found, true, NOW);
+    assert_eq!(added.len(), 1);
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    assert_eq!(file.plan(&parents, true, NOW + WAKE_EVERY_MS), Vec::new());
+    // The next turn of its parent reads it.
+    assert!(file.take("coord", "PreToolUse", "volee", NOW + 1).is_some());
+}
+
+#[test]
+fn a_turn_that_ends_on_a_wait_for_the_person_asks_the_parent_nothing() {
+    let mut worker = rested("api", "coord", 60_000);
+    let plain = |worker: &UiAgent| {
+        let tree = snapshot(vec![
+            agent("coord", Place::Mission, None, AgentState::Idle),
+            worker.clone(),
+        ]);
+        let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        assert_eq!(found.len(), 1, "{found:?}");
+        found[0].asks
+    };
+    // Its work is done: the agent above has the next step to give.
+    assert!(plain(&worker));
+    worker.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+        since: NOW - 60_000,
+        why: "which name do you want".to_owned(),
+        declared: true,
+    });
+    assert!(!plain(&worker));
+}
+
+#[test]
+fn the_setting_is_read_where_each_parent_works() {
+    use volee_proto::weight::CacheState::Cold;
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Question);
+    let later = NOW + WAKE_EVERY_MS;
+    // Held for all, but this mission was set apart: it leaves as before.
+    let mut apart = quiet_for("coord", Cold, 500_000);
+    apart.modes.insert("coord".to_owned(), Mode::Propose);
+    assert_eq!(woken(&file, &apart, later), std::slice::from_ref(&id));
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    assert!(!file.mark_quiet(&parents, true, &apart, later).1);
+    // What holding it would have spared is still known, for the advice.
+    assert!(file.quiet_of("coord", &apart, later).is_some());
+    // Off for all, on for this one.
+    let mut only = quiet_for("coord", Cold, 500_000);
+    only.mode = Mode::Off;
+    only.modes.insert("coord".to_owned(), Mode::Do);
+    assert_eq!(woken(&file, &only, later), NOBODY);
 }

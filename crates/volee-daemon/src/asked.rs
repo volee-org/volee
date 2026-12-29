@@ -69,11 +69,18 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         RecordsPut::NAME | RecordsClose::NAME | LaunchStarts::NAME => ToItsEnd("a launch"),
         RecordsCloseMission::NAME => ToItsEnd("closing a mission"),
         RecordsEnding::NAME => ToItsEnd("ending an agent"),
+        volee_proto::report::ReportsSendNow::NAME => ToItsEnd("sending held reports now"),
         AgainDone::NAME => ToItsEnd("an agent started again"),
         tune::TuneAsk::NAME => ToItsEnd("a change of the settings of an agent"),
         tune::TuneCancel::NAME => ToItsEnd("letting a change of settings go"),
         // The disk and the settings.
         settings::SettingsSet::NAME => ToItsEnd("a setting"),
+        volee_proto::practice::PracticeSet::NAME
+        | volee_proto::practice::PracticeAsked::NAME
+        | volee_proto::practice::PracticeGiveBack::NAME
+        | volee_proto::practice::PracticeNotNow::NAME => {
+            ToItsEnd("what volee does of good practice")
+        }
         act::WorktreesTidy::NAME => ToItsEnd("tidying a worktree"),
         act::WorktreesSetAside::NAME => ToItsEnd("setting a work aside"),
         disk::DiskClean::NAME => ToItsEnd("making room on the disk"),
@@ -105,6 +112,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | act::EditorCommand::NAME
         | act::UiSettings::NAME
         | settings::SettingsList::NAME
+        | volee_proto::practice::PracticeStance::NAME
         | tune::TuneRead::NAME
         | act::JournalList::NAME
         | act::WorktreesList::NAME
@@ -394,5 +402,15 @@ mod tests {
         assert!(!ok && said.ends_with("NOT done: refused"), "{said}");
         assert!(ended("a role", &Ok(Value::Null)).0);
         assert_eq!(fate_of("no.such"), None);
+        // A method with no fate is answered "unknown method" before the dispatch.
+        for method in [
+            volee_proto::practice::PracticeSet::NAME,
+            volee_proto::practice::PracticeAsked::NAME,
+            volee_proto::practice::PracticeGiveBack::NAME,
+            volee_proto::practice::PracticeNotNow::NAME,
+            volee_proto::practice::PracticeStance::NAME,
+        ] {
+            assert!(fate_of(method).is_some(), "{method}");
+        }
     }
 }

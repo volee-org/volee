@@ -86,6 +86,7 @@ one is back already.
 ```sh
 volee ls [--json]                  # the agents, those that need you first
 volee anomalies [--json]           # what volee finds wrong by itself
+volee report now <agent>           # send now the reports volee holds for an agent
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission show <name> [--json] # what it has to do: each action, its state, its result

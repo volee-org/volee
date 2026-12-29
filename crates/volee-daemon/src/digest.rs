@@ -26,6 +26,7 @@ use volee_store::{HookEvent, Store, StoreError};
 use crate::waits::{self, Asked, Opener};
 
 pub(crate) mod lately;
+pub(crate) mod weight;
 pub(crate) mod words;
 
 /// How many of the newest messages sent are kept.
@@ -276,6 +277,8 @@ pub(crate) struct Digest {
     pub(crate) waits: Option<waits::Said>,
     /// The question of its question tool that nothing answered.
     pub(crate) asked: Option<Asked>,
+    /// What its hooks say of the weight of its conversation (ADR 0079).
+    pub(crate) weight: weight::Weight,
     /// Who started the turn that runs, or the last one.
     opened_by: Opener,
     /// Whether that turn runs.
@@ -440,6 +443,7 @@ impl Digest {
             return;
         }
         self.note_lately(&event.event, &payload, at);
+        self.weight.take(&event.event, &payload, at);
         self.runs_with.take(event, &payload);
         self.note_waits(&event.event, &payload, event.seq, at);
         self.note_failure(&event.event, &payload, at);
@@ -478,6 +482,9 @@ impl Digest {
     /// Whether the last turn failed.
     fn note_failure(&mut self, event: &str, payload: &Value, at: i64) {
         match event {
+            // A usage limit stopped it: it waits for the quota, and did not fail
+            // (ADR 0079, 5.9). `weight` keeps that wait.
+            "StopFailure" if text(payload, "error") == Some("rate_limit") => self.failed = None,
             "StopFailure" => {
                 self.failed = Some(Failure {
                     kind: text(payload, "error").map(line),

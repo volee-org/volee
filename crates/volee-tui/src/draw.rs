@@ -16,6 +16,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::letters::LetterState;
 use volee_proto::ui::{OnMission, Place, UiAgent};
+use volee_proto::weight::CacheState;
 
 pub(crate) use bars::leaving_words;
 
@@ -355,7 +356,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::InWords { .. }
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
-        Status::AsksAbove => theme::YELLOW.into(),
+        Status::AsksAbove | Status::Quota => theme::YELLOW.into(),
         Status::Finished | Status::Result => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
         Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
@@ -712,10 +713,69 @@ pub(crate) fn since(app: &App, agent: &UiAgent) -> String {
     agent.since.map(|at| age(app.now - at)).unwrap_or_default()
 }
 
+/// How full its context is: a share of the window that matters, and its tokens
+/// alone when that window is not known. Never a share of a guessed window
+/// (ADR 0079, 5.8).
 pub(crate) fn percent(agent: &UiAgent) -> String {
-    agent
-        .context_percent
-        .map_or_else(|| "?".to_owned(), |p| format!("{p}%"))
+    match (agent.context_percent, agent.context_tokens) {
+        (Some(share), _) => format!("{share}%"),
+        (None, Some(count)) => volee_proto::weight::tokens(count),
+        (None, None) => "?".to_owned(),
+    }
+}
+
+/// Whether anything is known of the size of its context.
+pub(crate) fn weighs(agent: &UiAgent) -> bool {
+    agent.context_percent.is_some() || agent.context_tokens.is_some()
+}
+
+/// The state of its cache in one quiet word, when it is known.
+pub(crate) fn cache_word(app: &App, agent: &UiAgent) -> Option<&'static str> {
+    let state = agent.cache?.at(app.now);
+    (state != CacheState::Unknown).then(|| state.word())
+}
+
+/// Its size and the state of its cache, for a card: `38% cold`, `152k warm`.
+pub(crate) fn weight(app: &App, agent: &UiAgent) -> String {
+    match cache_word(app, agent) {
+        Some(word) => format!("{} {word}", percent(agent)),
+        None => percent(agent),
+    }
+}
+
+/// The same for the detail of an agent, with the window and where it was read:
+/// `38% of 400k, the auto-compact window (Claude Code's default) · 152k`.
+pub(crate) fn context_line(agent: &UiAgent) -> String {
+    let count = agent.context_tokens.map(volee_proto::weight::tokens);
+    match (agent.context_percent, agent.context_window, count) {
+        (Some(share), Some(window), Some(count)) => {
+            format!("{share}% of {} · {count} tokens", window.words())
+        }
+        (Some(share), _, _) => format!("{share}%"),
+        (None, _, Some(count)) => format!("{count} tokens, window not known: no share"),
+        (None, _, None) => "?".to_owned(),
+    }
+}
+
+/// The facts of its conversation that have a line of their own in the detail:
+/// the cache, the last resume, the compactions, the instruction files.
+pub(crate) fn weight_facts(app: &App, agent: &UiAgent) -> [(&'static str, String); 4] {
+    let cache = agent.cache.map(|cache| cache.words(app.now));
+    let resumed = agent.resumed.map(|resumed| resumed.words());
+    let compacted = agent.compacted.map(|compacted| {
+        let ago = age(app.now - compacted.last_at);
+        format!("{}, {ago} ago", compacted.words())
+    });
+    let loaded = agent.instructions.map(|count| match count {
+        1 => "1 instruction file".to_owned(),
+        n => format!("{n} instruction files"),
+    });
+    [
+        ("cache", cache.unwrap_or_default()),
+        ("resumed", resumed.unwrap_or_default()),
+        ("compacted", compacted.unwrap_or_default()),
+        ("loaded", loaded.unwrap_or_default()),
+    ]
 }
 
 /// The repository, or the directory of a session outside any.

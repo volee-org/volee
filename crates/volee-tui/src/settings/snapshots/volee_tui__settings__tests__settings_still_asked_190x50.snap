@@ -42,7 +42,7 @@ expression: shown
 │ Bash  pytest tests/orders ║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
 │ Run the order tests       ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
 │ repo     shop-api         ║                                                                                                                                    ║ ↑1                      │ ┃
-│ branch   feat/orders      ║  ↑↓ line   ←→ change   e open it   tab agent   esc close                                                                           ║ds the checkout page     │ ┃
+│ branch   feat/orders      ║  ↑↓ line   ←→ change   e open it   tab next   esc close                                                                            ║ds the checkout page     │ ┃
 │ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃
 │ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
 │ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃

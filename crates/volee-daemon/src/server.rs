@@ -88,6 +88,9 @@ pub(crate) struct Shared {
     pub(crate) settings: volee_config::Config,
     /// The settings the person changes in volee, read live (ADR 0066).
     pub(crate) live: Arc<crate::settings::Live>,
+    /// What volee does of good practice by itself (ADR 0079): what every
+    /// automatism asks before it does or says anything unasked.
+    pub(crate) practice: Arc<crate::practice::Practices>,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
@@ -192,7 +195,14 @@ impl Daemon {
             &config.evidence.settings,
             Some(volee_store::Store::open(&config.paths.database())?),
         ));
+        let listed = Arc::clone(&rules);
+        let practice = Arc::new(crate::practice::Practices::new(
+            config.paths.config_file(),
+            Box::new(move || listed.info(None).auto_merge_repos),
+            Some(volee_store::Store::open(&config.paths.database())?),
+        ));
         let shared = Arc::new(Shared {
+            practice,
             started_at: config.clock.now(),
             clock: config.clock,
             questions,
@@ -612,6 +622,7 @@ fn spawn_reports(
             database: database.to_path_buf(),
             live: Arc::clone(&shared.live),
             delegation: Arc::clone(&shared.delegation),
+            practices: Arc::clone(&shared.practice),
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),
             snapshots: ui.snapshots(),

@@ -638,6 +638,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 Some(Effect::Setting(params)) => {
                     ask_setting(params, &options.socket, &way, &sender);
                 }
+                Some(Effect::Practice(ask)) => {
+                    crate::settings::practice::send(ask, &options.socket, way.carry(None, &sender));
+                }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
                     let held = held(options, &home);
@@ -1390,6 +1393,18 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     ),
                 },
             }),
+            Call::SendReports(session) => blocking::call::<volee_proto::report::ReportsSendNow>(
+                &socket,
+                volee_proto::report::SendNowParams { agent: session },
+                Duration::from_secs(10),
+            )
+            .map(|done| Reply::Acted {
+                title: "send held reports",
+                acted: Acted {
+                    ok: done.reports > 0,
+                    message: done.message,
+                },
+            }),
             Call::TellRole(session) => blocking::call::<volee_proto::notice::RolesTell>(
                 &socket,
                 volee_proto::notice::TellParams {
@@ -2136,6 +2151,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, way: &Way, sender: &Sender<Messag
                         let outcome = match &task {
                             Task::Config => host.write_config().map(drop),
                             Task::Review(on) => host.write_review(*on),
+                            Task::Practice(position) => host.write_practice(*position),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),

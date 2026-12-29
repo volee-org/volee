@@ -37,6 +37,37 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
 
+### How full a conversation is
+
+A card says how full the conversation of its agent is, as numbers volee read and never as
+a guess.
+
+- **The percentage is of the window that matters.** Claude Code compacts a conversation
+  near its auto-compact window, well before the context window of the model is full: by
+  default near 400k tokens on a model of one million. `ctx 38%` is the share of that
+  window. When auto-compaction is off, it is the share of the whole window. The detail of
+  the agent (`o`) names the window and where it was read: `stated by Claude Code` (a hook
+  of the session), `from your settings` (the project's `.claude/settings.local.json` and
+  `.claude/settings.json`, then your account's) or `Claude Code's default`.
+- **Tokens alone when the window is not known**: `ctx 152k`, with no percentage. That is
+  the case before the first tool call of a session, with a Claude Code older than
+  2.1.345, and for a model whose default window the documentation does not give.
+- **One quiet word for the cache**: `warm` while the last answer is younger than the
+  lifetime of the prompt cache, `cold` after, when the next request writes the whole
+  conversation again. The lifetime is read in the transcript (a one-hour or a
+  five-minute write), never assumed from the kind of account. The detail says `unknown`
+  when it could not be read.
+- The detail also says what Claude Code stated when the session was last resumed (how
+  much is read again, whether the cache had expired, what writing it again costs), how
+  many times the conversation was compacted, and how many instruction files it loaded.
+
+volee does not read managed settings, nor a variable set in the shell that started the
+session: a window named only there is not seen.
+
+An agent whose turn a usage limit stopped says `waits for quota` (`◔`), not `failed`:
+nothing is asked of you. When the limit was reset while the machine slept, Claude Code
+waits for a key in its terminal, and the card says that it waits for you.
+
 ### When nothing waits for you
 
 With no agent, the Tree says so: what will show up there (a permission to
@@ -373,6 +404,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
+| `space a h` | Send now the [reports volee holds](#reports-that-ask-nothing) for the selected agent |
 | `space a t` | Tell it the role that waits, now |
 | `space a n` | [Give the mission another name](#another-name-for-a-mission) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
@@ -467,6 +499,37 @@ line (*report waits*, *report delivered (socket)*, *report NOT delivered
 delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
+
+An agent a usage limit stopped makes one report that says so and wakes nobody: no
+agent has more quota than it, and a parent woken to hear it would spend what is left.
+
+#### Reports that ask nothing
+
+Waking an agent at rest sends its whole conversation again, and when its prompt cache
+is cold that conversation is written again at full price. So volee tells apart the
+reports that need the agent above (the end of a turn, a failure, a message, a question
+it may answer) from those that ask it nothing: a question only you answer, a turn that
+ended on a wait for you. When volee looks after good practice:
+
+- a report that needs the agent wakes it as before, and takes along what waits;
+- a report that asks nothing never wakes an agent whose cache is cold, nor one whose
+  cache could not be read under a conversation of 120k tokens or more: it goes with its
+  next turn. It is never given up while that agent exists;
+- to an agent whose cache is warm, the reports that ask nothing wait five minutes and
+  go together, and leave before the cache ends (after 55 minutes of rest for a cache
+  that lives one hour, 4 for one that lives five minutes: the lifetime is read in the
+  transcript, see [how full a conversation is](#how-full-a-conversation-is)).
+
+A held report is shown as held: the `report` line of the agent it is for says *report
+held*, and the Journal says each hold, why, and how to send it. `space a h` on that
+agent, or `volee report now <agent>`, sends now what volee holds for it. The rule is
+fixed: no model decides what waits.
+
+Under *volee proposes* nothing is held: the report leaves as before, and the Journal
+line of that wake says, once a day for one agent at most, what holding it would have
+spared and where to turn the practice on (`quiet_reports`, in the settings). Under
+*never*, reports leave as before and nothing is said. The setting is read where the
+agent that gets the report works: for all, for its project, for its mission.
 
 ## Writing to an agent
 
@@ -1076,7 +1139,7 @@ volee says why. Selected, they are drawn together in the Tree.
 
 ## The settings of an agent
 
-Select it, press `,` then `tab`, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
+Select it, press `,` then `tab` twice, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
 its lead answers its questions for you. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
@@ -1349,6 +1412,30 @@ remind you that Claude Code may still ask you before a merge: its permissions ar
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
 `volee demo` opens the window too, and keeps nothing.
+
+### Good practice
+
+`tab` in the settings goes to **good practice**: what volee does by itself
+([how it is chosen](configuration.md#practice)). The first line is the position, for
+everything; `s` goes to the project, then to the mission, of the agent you are on. Under
+it, one line per practice: what volee does here (`does it`, `proposes`,
+`nothing`, `always` for what protects the work), and where that comes from
+(`everything`, `project`, `mission`, `apart` when the practice was named, `config.lua`,
+`rules.lua`, `not chosen`). On the right, or under the list on a narrow screen: what
+will happen, with an example, and why. The line of the automatic merge says its limit.
+
+| Keys | Effect |
+| --- | --- |
+| `↑↓` | Another line |
+| `←→`, `space` | On the first line, the position of the scope. On a practice, sets it apart in this scope. |
+| `r` | Take your choice away |
+| `s` | Another scope: everything, the project, the mission |
+| `g` | On an advice that is no longer said: give it back |
+| `tab` | The settings of the agent, then those of volee |
+
+Somebody who had volee before this setting is asked once, at a calm moment, with the
+cursor on "volee proposes". `↵` keeps the line, `esc` leaves it for the window. Until an
+answer, volee does and says nothing new.
 
 ## Themes
 

@@ -4,8 +4,8 @@
 
 A Claude Code session that volee sees through `claude agents --json`: in a
 terminal or in the background. It has a name, a state, a repository, a branch,
-the [base](#base) of that branch, its model and how much of its context it has
-used (read from its transcript, so an estimate). volee recognises a session by
+the [base](#base) of that branch, its model and how full its conversation is
+(see [the interface](interface.md#how-full-a-conversation-is)). volee recognises a session by
 its id, not by the terminal or the process it is in. A `claude -p` run is not an
 agent: Claude Code does not list it.
 

@@ -200,6 +200,21 @@ impl SetupHost for Host {
         if done.ok { Ok(()) } else { Err(done.message) }
     }
 
+    fn write_practice(&self, position: volee_core::practice::Position) -> Result<(), String> {
+        use volee_proto::practice::{PracticeSet, Scope, SetParams};
+        let done = volee_proto::blocking::call::<PracticeSet>(
+            &self.paths.socket,
+            SetParams {
+                scope: Scope::All,
+                practice: None,
+                position: Some(position),
+            },
+            std::time::Duration::from_secs(10),
+        )
+        .map_err(|e| format!("the daemon did not answer: {e}"))?;
+        if done.ok { Ok(()) } else { Err(done.message) }
+    }
+
     fn write_theme(&self, chosen: &settings::Settings) -> Result<(), String> {
         let file = super::theme::file(&self.paths);
         let written = volee_config::Config::load(&self.paths.config_file(), &home()).ok();

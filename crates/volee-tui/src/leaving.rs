@@ -291,6 +291,7 @@ fn why_not(message: &Message) -> Option<String> {
             Reply::Sent { acted, .. }
             | Reply::Acted { acted, .. }
             | Reply::Setting(acted)
+            | Reply::Practice(acted)
             | Reply::Tuned(_, acted)
             | Reply::LetterBack(_, _, acted)
             | Reply::Prepare(Ok(Said::Done(acted))) => refused(acted),
@@ -584,6 +585,9 @@ impl App {
                 self.whose(session)
             )),
             Call::Link(session, _) => Deed::asked(format!("the role of {}", self.whose(session))),
+            Call::SendReports(session) => {
+                Deed::asked(format!("the held reports of {}, sent", self.whose(session)))
+            }
             Call::TellRole(session) => {
                 Deed::asked(format!("its role, told to {}", self.whose(session)))
             }

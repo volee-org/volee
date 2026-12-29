@@ -182,7 +182,9 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     };
     let agent = (app.acted_on())
         .map(|agent| format!("settings of {}", volee_proto::mission::display_name(agent)));
+    let practice = (app.snapshot.practice.known).then_some(super::practice::TAB);
     let tabs: Vec<&str> = (["settings of volee"].into_iter())
+        .chain(practice)
         .chain(agent.as_deref())
         .collect();
     let whole = frame(buffer, area, size, &tabs, 0);
@@ -234,7 +236,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         let asked = app.snapshot.still_asked();
         let asked = asked.filter(|_| current.key == ANSWERS);
         detail(buffer, room, current, asked, beside);
-        foot(buffer, whole, current, agent.is_some());
+        foot(buffer, whole, current, agent.is_some(), practice.is_some());
     }
     if let Some((kept, text)) = &window.said {
         let color = if *kept { theme::GREEN } else { theme::YELLOW };
@@ -467,7 +469,7 @@ fn asks(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
 }
 
 /// The keys that do something on this line.
-fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool) {
+fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool, practice: bool) {
     let mut line = vec!["↑↓ line"];
     if setting.refused.is_none() {
         line.push("←→ change");
@@ -485,8 +487,8 @@ fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool) {
     if is_heard(&setting.key) {
         line.push("p hear it");
     }
-    if agent {
-        line.push("tab agent");
+    if agent || practice {
+        line.push("tab next");
     }
     line.push("esc close");
     let room = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);

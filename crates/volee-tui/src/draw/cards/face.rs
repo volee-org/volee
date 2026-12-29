@@ -13,7 +13,9 @@ use super::coat::{bright, coat, pale};
 use super::{Window, gauge, leads_what, offer, subagent_mark};
 use crate::app::{App, Status};
 use crate::draw::windows::wrap;
-use crate::draw::{Frame, age, aside, color, fit, glyph, percent, place_of, put, sentences, since};
+use crate::draw::{
+    Frame, age, aside, color, fit, glyph, place_of, put, sentences, since, weighs, weight,
+};
 use crate::launched;
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -235,7 +237,7 @@ impl<'a> Face<'a> {
             purpose: lines(&texts.purpose),
             counts: !texts.counts.is_empty(),
             diff: !texts.diff.is_empty(),
-            percent: agent.context_percent.is_some(),
+            percent: weighs(agent),
             branch: !texts.branch.is_empty(),
             model: !texts.model.is_empty(),
             curve: !texts.curve.is_empty(),
@@ -368,12 +370,12 @@ impl<'a> Face<'a> {
             put(&mut own, 2, y, text, &rest, fg(theme::DIM));
             y += 1;
         }
-        let known = self.agent.context_percent.is_some();
+        let known = weighs(self.agent);
         let beside = self.said.beside_percent().filter(|_| known);
         for &(what, lines) in &self.said.inside {
             let (words, style) = self.line(what);
             let mut room = text;
-            let share = percent(self.agent);
+            let share = weight(app, self.agent);
             let long = size(i32::try_from(share.width()).unwrap_or(0));
             // It is worth less than the line it is on: it never cuts it.
             if beside == Some(what) && words.width() + share.width() < usize::from(text) {
@@ -382,10 +384,13 @@ impl<'a> Face<'a> {
                 room = room.saturating_sub(long + 1);
             }
             let words = match what {
+                // A gauge is of a window that is known: without it, the tokens alone.
+                What::Gauge if self.agent.context_percent.is_none() => {
+                    vec![format!("ctx {share}")]
+                }
                 What::Gauge => vec![format!(
-                    "ctx {} {}",
+                    "ctx {} {share}",
                     gauge(self.agent.context_percent, if width > 44 { 12 } else { 8 }),
-                    percent(self.agent)
                 )],
                 What::Curve => {
                     // The newest is at the right.
@@ -526,6 +531,9 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
     } else if (status, over) == (Status::AsksAbove, false) {
         // The sign is that of one that waits for the person: only the word tells.
         format!("{sign} asked")
+    } else if (status, over) == (Status::Quota, false) {
+        // Its sign is its own, and new: the word says what holds it.
+        format!("{sign} quota")
     } else if age.is_empty() || over || status.waits_for_you() {
         sign.to_owned()
     } else {

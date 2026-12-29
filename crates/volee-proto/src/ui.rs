@@ -142,6 +142,9 @@ pub struct Snapshot {
     /// The settings of volee (ADR 0066): each interface follows them at once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<crate::settings::Setting>,
+    /// What volee does of good practice by itself (ADR 0079), as the person set it.
+    #[serde(default)]
+    pub practice: crate::practice::View,
     /// The held questions their lead has first (ADR 0031), by id, and until
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -392,11 +395,33 @@ pub struct UiAgent {
     pub unread: bool,
     /// The model's short name, such as `Opus 5.5`.
     pub model: Option<String>,
-    /// How much of the context window the last reply used, estimated.
+    /// The share of [`Self::context_window`] the last reply read, 0 to 100. `None`
+    /// when that window is not known: no share is guessed (ADR 0079, 5.8).
     pub context_percent: Option<u8>,
     /// The tokens the last reply read: its whole conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_tokens: Option<u64>,
+    /// The window `context_percent` is a share of: the auto-compact window when
+    /// auto-compaction is on, and where it was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<crate::weight::ContextWindow>,
+    /// The state of its prompt cache, once it answered: warm, cold or unknown,
+    /// and where that was read (ADR 0079, 5.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache: Option<crate::weight::Cache>,
+    /// What Claude Code said of its conversation when it was last resumed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumed: Option<crate::weight::Resumed>,
+    /// How many times its conversation was compacted, and when last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compacted: Option<crate::weight::Compacted>,
+    /// How many instruction files its session loaded, by what its hooks said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<u32>,
+    /// A usage limit stopped its turn: it waits for the quota, it did not fail
+    /// (ADR 0079, 5.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quota: Option<crate::weight::QuotaWait>,
     /// What it launched and that runs or just ended, oldest first: its
     /// subagents, background commands, monitors and programs. All that runs, the
     /// failures it did not take up ([`Drone::stays`]) and the last [`ENDED`] that

@@ -14,6 +14,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
 use volee_proto::tune::Change;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::weight::QuotaState;
 
 use crate::act::{Act, Call, Open};
 use crate::can::Do;
@@ -150,6 +151,9 @@ pub enum Status {
     Idle,
     /// Ended with an error.
     Failed,
+    /// A usage limit stopped its turn: it waits for the quota, it did not fail
+    /// (ADR 0079, 5.9).
+    Quota,
     /// At rest, its work merged.
     Merged,
     /// Its process ended.
@@ -193,6 +197,7 @@ impl Status {
             Self::Merged => "merged".to_owned(),
             Self::Idle => "idle".to_owned(),
             Self::Failed => "failed".to_owned(),
+            Self::Quota => "waits for quota".to_owned(),
             Self::Gone => "ended".to_owned(),
         }
     }
@@ -209,6 +214,7 @@ impl Status {
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
+            Self::Quota => "◔",
             Self::Gone => "◌",
         }
     }
@@ -225,9 +231,10 @@ impl Status {
             Self::Result => 6,
             Self::Working => 7,
             Self::Waits(_) => 8,
-            Self::Merged => 9,
-            Self::Idle => 10,
-            Self::Gone => 11,
+            Self::Quota => 9,
+            Self::Merged => 10,
+            Self::Idle => 11,
+            Self::Gone => 12,
         }
     }
 }
@@ -265,6 +272,10 @@ pub enum Overlay {
     Settings(crate::settings::Window),
     /// The settings of one agent.
     AgentSettings(Box<crate::settings::agent::Window>),
+    /// What volee does of good practice by itself (ADR 0079).
+    Practice(crate::settings::practice::Window),
+    /// The same, asked once of somebody who updated.
+    PracticeQuestion(crate::settings::practice::Question),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -352,6 +363,8 @@ pub enum Effect {
     KeepWait(crate::idle::After),
     /// Ask the daemon to change a setting.
     Setting(volee_proto::settings::SetParams),
+    /// Ask the daemon to change what volee does of good practice.
+    Practice(crate::settings::practice::Ask),
     /// Write the sound chosen.
     KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
@@ -591,6 +604,7 @@ impl App {
         self.follow_missions(missions);
         self.follow_selected(on);
         self.connection = Connection::Online;
+        self.ask_practice_once();
         self.talk_is_old();
         self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -786,6 +800,10 @@ impl App {
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
+            // The limit was reset and Claude Code waits for a key in its terminal:
+            // that is the person's. Before, nobody can do anything.
+            _ if agent.quota.is_some_and(|q| q.state == QuotaState::Back) => Status::Waiting,
+            _ if agent.quota.is_some() => Status::Quota,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
             _ if agent.finished => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
@@ -1556,6 +1574,10 @@ impl App {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
             }
+            Act::SendReports => {
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::SendReports(session)));
+            }
             Act::SetAside => return self.ask_aside(),
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),
@@ -1645,6 +1667,10 @@ impl App {
         }
         wizard.review =
             volee_proto::settings::find(&self.snapshot.settings, "review.auto").cloned();
+        let practice = &self.snapshot.practice;
+        wizard.ask_practice(
+            practice.known && !practice.said.answered() && practice.said.unreadable.is_none(),
+        );
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -2007,6 +2033,12 @@ impl App {
         }
         if let Some(Overlay::AgentSettings(window)) = self.overlay.clone() {
             return self.agent_settings_key(*window, key.code);
+        }
+        if let Some(Overlay::Practice(window)) = self.overlay.clone() {
+            return self.practice_key(window, key.code);
+        }
+        if let Some(Overlay::PracticeQuestion(question)) = self.overlay {
+            return self.practice_question_key(question, key.code);
         }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);

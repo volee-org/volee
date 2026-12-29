@@ -125,6 +125,13 @@ pub(crate) async fn dispatch(
             missions::resolve_some(shared, &mut params.mission);
             respond(crate::ui::ending(shared, peer, params).await)
         }
+        volee_proto::report::ReportsSendNow::NAME => respond(
+            crate::reports::send_now(
+                shared,
+                parse::<volee_proto::report::ReportsSendNow>(params)?,
+            )
+            .await,
+        ),
         RecordsClose::NAME => {
             respond(missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await)
         }
@@ -194,6 +201,25 @@ pub(crate) async fn dispatch(
         volee_proto::settings::SettingsSet::NAME => {
             let params = parse::<volee_proto::settings::SettingsSet>(params)?;
             respond(crate::settings::set(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeSet::NAME => {
+            let params = parse::<volee_proto::practice::PracticeSet>(params)?;
+            respond(crate::practice::set(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeAsked::NAME => {
+            respond(crate::practice::asked(shared, peer).await)
+        }
+        volee_proto::practice::PracticeGiveBack::NAME => {
+            let params = parse::<volee_proto::practice::PracticeGiveBack>(params)?;
+            respond(crate::practice::give_back(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeNotNow::NAME => {
+            let params = parse::<volee_proto::practice::PracticeNotNow>(params)?;
+            respond(crate::practice::not_now(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeStance::NAME => {
+            let params = parse::<volee_proto::practice::PracticeStance>(params)?;
+            respond(crate::practice::stance(shared, params).await)
         }
         volee_proto::conversation::ConversationTail::NAME => {
             let params = parse::<volee_proto::conversation::ConversationTail>(params)?;
