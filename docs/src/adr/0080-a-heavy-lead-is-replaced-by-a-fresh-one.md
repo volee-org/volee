@@ -271,6 +271,8 @@ volee does not replace, and says, in the line of the lead and in the Journal:
 
 - "not replaced: something still runs with it (<what>), and would end with it";
 - "not replaced: it asks something, or <agent> asks it something";
+- "not replaced: it seems to wait for you (read in its last words, a guess). Answer it, or
+  write to it";
 - "not replaced: you are writing to it" (a terminal shows it, or a draft is kept);
 - "not replaced: a message to it is on its way and not proven yet";
 - "not replaced: its notes are older than your last word to it (<when>), or it has none.

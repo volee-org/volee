@@ -125,6 +125,8 @@ pub(crate) enum Refusal {
     RunsWith(String),
     /// It asks something.
     Asks,
+    /// Its last words read as a wait for the person: a guess (ADR 0065).
+    SeemsToAsk,
     /// This agent asks it something.
     IsAsked(String),
     /// A change of its settings waits for the person.
@@ -163,6 +165,9 @@ impl Refusal {
                 )
             }
             Self::Asks => "not replaced: it asks something".to_owned(),
+            Self::SeemsToAsk => "not replaced: it seems to wait for you (read in its last \
+                                 words, a guess). Answer it, or write to it"
+                .to_owned(),
             Self::IsAsked(agent) => format!("not replaced: {agent} asks it something"),
             Self::ChangeWaits => {
                 "not replaced: a change of its settings waits for your yes".to_owned()
@@ -296,7 +301,7 @@ pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     match facts.rest {
         Rest::Works => return Some(Refusal::Works),
         Rest::Asks => return Some(Refusal::Asks),
-        Rest::Rests if facts.waits_in_words => return Some(Refusal::Asks),
+        Rest::Rests if facts.waits_in_words => return Some(Refusal::SeemsToAsk),
         Rest::Rests => {}
     }
     // 3. Nothing runs with it.
@@ -482,7 +487,9 @@ mod tests {
         assert_eq!(said(&asks), "not replaced: it asks something");
         assert!(!asks.passes());
         // A wait read in its last words is a guess, and holds it all the same.
-        assert_eq!(refused(|f| f.waits_in_words = true), Refusal::Asks);
+        let seems = refused(|f| f.waits_in_words = true);
+        assert_eq!(seems, Refusal::SeemsToAsk);
+        assert!(said(&seems).contains("a guess") && !seems.passes());
         let asked = refused(|f| f.asked_by = Some("builder".to_owned()));
         assert_eq!(said(&asked), "not replaced: builder asks it something");
         let change = refused(|f| f.change_waits = true);
