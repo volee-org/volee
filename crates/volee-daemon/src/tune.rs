@@ -11,6 +11,7 @@ mod claude;
 mod kept;
 mod plan;
 mod service;
+pub(crate) mod temporary;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -18,7 +19,7 @@ use std::sync::Arc;
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
 use volee_proto::tune::{
-    Busy, EFFORTS, Ends, Field, MODES, ModeMoved, Setting, Source, Wanted, Way,
+    Busy, EFFORTS, Ends, Field, MODES, ModeMoved, Setting, Source, Temporary, Wanted, Way,
 };
 use volee_proto::ui::{DroneSource, Place, Snapshot, UiAgent};
 
@@ -289,12 +290,13 @@ pub(crate) fn fixed(
 }
 
 /// How the conversation goes on. The same session only when volee wrote down
-/// that it launched it without `-w`: taking a session out of Claude Code's list
-/// also removes the worktree it made. In doubt, a copy.
-pub(crate) fn way(record: &LaunchRecord) -> Way {
-    match record.in_worktree {
-        Some(false) => Way::Same,
-        Some(true) | None => Way::Copy,
+/// that it launched it without `-w`, and knows that it has no temporary file:
+/// taking a session out of Claude Code's list also removes the worktree it made,
+/// and the folder of its temporary files. In doubt, a copy, which removes nothing.
+pub(crate) fn way(record: &LaunchRecord, temporary: &Temporary) -> Way {
+    match (record.in_worktree, temporary) {
+        (Some(false), Temporary::Empty) => Way::Same,
+        _ => Way::Copy,
     }
 }
 

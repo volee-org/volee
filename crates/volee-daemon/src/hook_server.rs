@@ -168,6 +168,7 @@ async fn hook(
     }
     if event.event == "SessionStart" {
         add_pane_variables(&mut event.payload, &headers);
+        add_job_dir(&mut event.payload, &headers);
     }
     let store = Arc::clone(&shared.store);
     let name = event.event.clone();
@@ -456,6 +457,23 @@ fn add_pane_variables(payload: &mut String, headers: &HeaderMap) {
     }
 }
 
+/// Puts the folder Claude Code gave the session for its temporary files, which the
+/// `SessionStart` command sends as a header, into the stored payload, under
+/// `volee_job_dir`. Only a whole path: anything else is not kept.
+fn add_job_dir(payload: &mut String, headers: &HeaderMap) {
+    let folder = headers
+        .get(volee_proto::tune::JOB_DIR_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .filter(|folder| std::path::Path::new(folder).is_absolute());
+    let Some(folder) = folder else {
+        return;
+    };
+    if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(payload) {
+        fields.insert("volee_job_dir".to_owned(), folder.into());
+        *payload = serde_json::Value::Object(fields).to_string();
+    }
+}
+
 /// The `PreToolUse` of `AskUserQuestion`, held for an answer. It is not
 /// stored: the generic `PreToolUse` hook of the same call is.
 async fn decide(
@@ -576,6 +594,27 @@ fn now_millis() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_folder_a_start_names_is_kept_only_as_a_whole_path() {
+        let with = |folder: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(volee_proto::tune::JOB_DIR_HEADER, folder.parse().unwrap());
+            let mut payload = r#"{"session_id":"s1"}"#.to_owned();
+            add_job_dir(&mut payload, &headers);
+            let payload: serde_json::Value = serde_json::from_str(&payload).unwrap();
+            payload.get("volee_job_dir").cloned()
+        };
+        assert_eq!(
+            with("/home/p/.claude/jobs/0a1b2c3d"),
+            Some("/home/p/.claude/jobs/0a1b2c3d".into())
+        );
+        assert_eq!(with("jobs/0a1b2c3d"), None);
+        // No header: the payload is left as it came.
+        let mut payload = r#"{"session_id":"s1"}"#.to_owned();
+        add_job_dir(&mut payload, &HeaderMap::new());
+        assert_eq!(payload, r#"{"session_id":"s1"}"#);
+    }
 
     #[test]
     fn the_payload_names_the_event_the_session_and_the_directory() {

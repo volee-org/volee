@@ -86,8 +86,13 @@ installs nothing, says what is missing, and runs no test.
 - Keep functions pure where you can and push IO to the edges; the domain is
   tested without IO.
 - Never parse Claude Code internal files (`~/.claude/jobs`, `~/.claude/sessions`).
-  Use hooks, `claude agents --json` and documented commands (ADR 0003). Two
-  exceptions. The guided start's detection reads the *names* of the folders of
+  Use hooks, `claude agents --json` and documented commands (ADR 0003). Three
+  exceptions. Before a change of settings that runs `claude rm`, the daemon counts the
+  entries of the temporary folder of that session (`$CLAUDE_JOB_DIR/tmp`), in
+  `crates/volee-daemon/src/tune/temporary.rs` only: the path comes only from the
+  variable Claude Code gives the session's hook, no name and no content is read, shown,
+  logged or stored, nothing is written there, and a folder it cannot know or count is
+  taken as not empty (ADR 0067). The guided start's detection reads the *names* of the folders of
   `~/.claude/projects` (never their content) to find the places Claude Code
   worked in, in `crates/volee-setup/src/ais.rs` only (ADR 0023). Transcripts
   are read only by

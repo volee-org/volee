@@ -198,6 +198,14 @@ fn post(port: u16, token: &str, target: &Target, payload: &[u8], parent: u32) ->
             }
         }
     }
+    if target.path == "/hooks/SessionStart" {
+        // Where Claude Code keeps the temporary files of a background session: the
+        // daemon counts what is there before a change of settings (ADR 0067).
+        let folder = std::env::var("CLAUDE_JOB_DIR").ok();
+        if let Some(folder) = folder.filter(|folder| header_safe(folder)) {
+            let _ = write!(head, "{}: {folder}\r\n", volee_proto::tune::JOB_DIR_HEADER);
+        }
+    }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes()).ok()?;
     stream.write_all(payload).ok()?;

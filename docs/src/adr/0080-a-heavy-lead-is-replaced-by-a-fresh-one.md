@@ -34,7 +34,8 @@ replace, and says why.
 Two things seen in 0.30.0 frame it. A change of settings is already a stop and a start by
 the daemon, with a role that follows (ADR 0067). And that same change lost a draft: an
 agent resumed under the same id found its `$CLAUDE_JOB_DIR/tmp` empty, and one resumed as
-a copy got another, empty folder. Who empties it was not found.
+a copy got another, empty folder. Found since, by reading the code and the pages: it was
+volee, through `claude rm` (see "What is carried", and ADR 0067).
 
 ## Decision
 
@@ -203,14 +204,22 @@ is an advice under every position: "its handover is ready, type `/clear` in its 
 | Questions under it | each card stays where it is; the fresh lead is the lead above | each is a line of the handover, with its id |
 | Its right to answer and to merge for the person | what was chosen for one agent follows it (`tune::carry`, `follow/mod.rs:366`) | the same value read on the fresh session; a right moves and never widens |
 | Its settings | the options of its launch | its first turn says its model, effort and mode |
-| Its temporary files | they are not moved: the old session is stopped, never removed, so its folder is left as it is, and the handover names its path | the entries are counted before step 5 and after step 9, by name and number, never by content |
+| Its temporary files | they are not moved: the old session is stopped, never removed (`claude rm` is what removes the folder, and the fresh lead never runs it), so its folder is left as it is, and the handover names its path | the entries are counted before step 5 and after step 9, by number only: no name and no content is read (`crates/volee-daemon/src/tune/temporary.rs`, ADR 0067) |
 | Its conversation | it stays in Claude Code, stopped and listed | `claude attach` opens it; the key of section 5 resumes it |
 
-The folder of temporary files is the one thing here volee does not know how to read today:
-the path is a variable of the session (`CLAUDE_JOB_DIR`), which volee takes out of what it
-starts (`crates/volee-harness/src/claude.rs:50-69`) and never reads. Until a trial says how
-it can be known, and what empties it, the lead is replaced only when no such folder can be
-in play, and otherwise the refusal below is said.
+What empties that folder was found for 0.32.0. Claude Code removes it "when the session
+is deleted" (<https://code.claude.com/docs/en/agent-view>), that is by `claude rm`; a
+change of settings in the same session ran `claude rm`, and that is how a draft was lost
+on 0.30.0. A copy never emptied anything: it simply gets another folder. A fresh lead is
+in the case of the copy: the old session is stopped and never removed, so its folder
+stays, and the fresh session gets a new, empty one.
+
+The path is known the same way as for a change of settings: the `SessionStart` hook of the
+old lead runs with its `CLAUDE_JOB_DIR`, the hook relays it, and the daemon keeps it with
+the session (ADR 0067, with the limits of that narrow exception). So the handover can
+name the folder and count what it holds. For a lead whose last start said no folder (one
+started by 0.31.0 or earlier, or by a Claude Code that gives none), volee cannot tell:
+the refusal below is said, until its next start says one.
 
 volee does not replace, and says, in the line of the lead and in the Journal:
 
@@ -336,9 +345,14 @@ checked by doing the thing. Only a trial can settle:
    and whether workers name their lead by name or by id;
 4. whether `background_tasks` and `session_crons` are in the `Stop` input of a background
    session, and what an empty list looks like;
-5. how the folder of temporary files can be known without reading Claude Code's own
-   files, what empties it (`claude rm`, a resume, a stop), and whether it survives
-   `claude stop`;
+5. the folder of temporary files. Settled by reading, for 0.32.0: `claude rm` empties it
+   (the pages say so, and volee ran it in a change of settings in the same session); the
+   path is the `CLAUDE_JOB_DIR` the session's own `SessionStart` hook runs with, relayed to
+   the daemon, so no file of Claude Code is read to know it. Left to the trial: that a
+   background session does give that variable to its hooks, that the folder is named by
+   the start of the session's id (volee takes it only then), and that it survives
+   `claude stop` and a later `claude --bg --resume` of the old session, as it did the one
+   time it was seen;
 6. whether a fresh lead reads its handover from one line of its brief, and how often;
 7. what a last turn leaves out of a summary, against what volee builds, on real leads;
 8. the `/clear` door: the notice with the path at the first hook, and the mode after it;

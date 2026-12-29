@@ -712,6 +712,13 @@ fn what_happens(
     // Said whatever is open: volee does not see every terminal that shows it.
     let lost = "Lost: what is typed in its prompt and not sent.";
     text.say(("!", bold(theme::PEACH)), lost, fg(theme::PEACH));
+    if let Some(files) = tuning.temporary.said(tuning.way) {
+        text.say(
+            ("!", bold(theme::PEACH)),
+            &format!("{files}."),
+            fg(theme::PEACH),
+        );
+    }
     if wanted.model.is_some() {
         let long = tuning.context_tokens.map_or_else(
             || "its whole conversation".to_owned(),

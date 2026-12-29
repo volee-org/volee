@@ -14,6 +14,7 @@ use serde_json::Value;
 use volee_git::Git;
 use volee_mux::{exec, process};
 use volee_proto::records::LaunchRecord;
+use volee_proto::tune::Temporary;
 
 use super::change::{Answer, Hands, NotStarted, Plan, Row};
 use crate::actions::fix::PATIENCE;
@@ -197,6 +198,10 @@ impl Hands for Claude {
     fn forget(&self, session: &str) -> Result<(), String> {
         self.run(&["rm", short(session)], Path::new("/"))
             .map(|_| ())
+    }
+
+    fn temporary(&self, plan: &Plan) -> Temporary {
+        super::temporary::of(&plan.session, plan.job_dir.as_deref())
     }
 
     fn answer_file(&self, plan: &Plan) -> PathBuf {

@@ -16,7 +16,7 @@ use volee_proto::methods::AgentCard;
 use volee_proto::mission::display_name;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::tune::{
-    AskParams, Busy, CancelParams, Change, ModeMoved, Progress, Tuning, Wanted, Way,
+    AskParams, Busy, CancelParams, Change, ModeMoved, Progress, Temporary, Tuning, Wanted, Way,
 };
 use volee_proto::ui::{Snapshot, UiAgent};
 use volee_store::NewJournalEntry;
@@ -147,6 +147,18 @@ pub(crate) async fn lead_answers_now(
 }
 
 /// `tune.read`.
+/// What a copy is told at its next hook, when the session it goes on from left
+/// temporary files in `folder`: Claude Code gave the copy another folder, empty.
+fn files_stayed(count: usize, folder: &Path) -> String {
+    format!(
+        "From volee: your settings were changed, so you go on in a copy of your conversation. \
+         Claude Code gave this copy a new, empty folder for temporary files ($CLAUDE_JOB_DIR). \
+         What you wrote before the change is untouched in {} ({count} at its first level): \
+         read it from there, or copy what you still need.",
+        folder.display()
+    )
+}
+
 pub(crate) async fn read(shared: &Arc<Shared>, params: AgentRef) -> Result<Tuning, DaemonError> {
     let path = file(shared)?;
     let store = crate::ui::launch_store(shared)?;
@@ -161,6 +173,7 @@ pub(crate) async fn read(shared: &Arc<Shared>, params: AgentRef) -> Result<Tunin
         let (agent, record) = (&known.agent, known.record.as_ref());
         let own = own_answers(&kept, &session, record);
         let mode_moved = known.moved(&kept);
+        let temporary = super::temporary::of(&session, known.digest.job_dir.as_deref());
         Ok(Tuning {
             settings: values(
                 &snapshot,
@@ -171,7 +184,8 @@ pub(crate) async fn read(shared: &Arc<Shared>, params: AgentRef) -> Result<Tunin
                 (general, own),
             ),
             name: display_name(agent),
-            way: record.map_or(Way::Copy, way),
+            way: record.map_or(Way::Copy, |record| way(record, &temporary)),
+            temporary,
             context_tokens: agent.context_tokens,
             ends_with_it: ends_with(agent),
             mode_moved,
@@ -976,6 +990,7 @@ impl Tuner {
                 .and_then(|i| Some(&*i.as_ref()?.main_checkout)),
             // None: it was launched without a file of its own.
             settings: settings.is_file().then_some(settings),
+            job_dir: known.digest.job_dir.clone(),
         };
         let mut plan = plan::plan(&known.agent, record, &ground, &now, &new)?;
         // Its own worktree is on the branch it was on when it was stopped.
@@ -1067,6 +1082,7 @@ impl Tuner {
         // Where it runs now, what it was given there, and what to say.
         let (at, gets, progress) = match end {
             End::Back(new) => {
+                self.say_where_its_files_are(&plan, &new);
                 let progress = match &entry.undo {
                     Some(undo) => Progress::Failed {
                         why: undo.why.clone(),
@@ -1145,6 +1161,25 @@ impl Tuner {
 
     /// Tells the person, once, that nobody sees what became of an agent, when
     /// that lasts. Its step stays, it stays held, and it is looked for again.
+    /// Tells the copy `new` where the temporary files of the session of `plan`
+    /// stayed, when it left some: nothing is moved, the old session is only stopped.
+    fn say_where_its_files_are(&self, plan: &Plan, new: &str) {
+        if plan.way != Way::Copy || new == plan.session {
+            return;
+        }
+        let left = super::temporary::of(&plan.session, plan.job_dir.as_deref());
+        let Temporary::Holds { count, folder } = left else {
+            return;
+        };
+        let aside = crate::asides::Aside {
+            session: new.to_owned(),
+            text: files_stayed(count, &folder),
+            at: now_ms(),
+            about: Some("temporary-files".to_owned()),
+        };
+        crate::asides::put(&self.path.with_file_name(crate::asides::FILE), aside);
+    }
+
     fn doubt(&self, session: &str, name: &str, doubt: &str) {
         if !self.is_long(session) {
             return;

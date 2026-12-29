@@ -992,3 +992,20 @@ fn a_session_woken_in_the_background_is_still_of_its_worktree() {
     events.push(at(5, "SessionStart", "resume", "/w/web"));
     assert_eq!(of(&events).started_in.as_deref(), Some("/w/web"));
 }
+
+/// Where Claude Code keeps the temporary files of the session, for a change of
+/// settings (ADR 0067): what its last start said, and nothing older.
+#[test]
+fn the_folder_of_its_temporary_files_is_the_one_its_last_start_said() {
+    let mut digest = Digest::default();
+    digest.take(&event(
+        1,
+        "SessionStart",
+        &json!({"volee_job_dir": "/jobs/0a1b2c3d"}),
+    ));
+    digest.take(&event(2, "UserPromptSubmit", &json!({"prompt": "go"})));
+    assert_eq!(digest.job_dir.as_deref(), Some("/jobs/0a1b2c3d"));
+    // Started again where Claude Code gives none: the old one is not its own now.
+    digest.take(&event(3, "SessionStart", &json!({})));
+    assert_eq!(digest.job_dir, None);
+}

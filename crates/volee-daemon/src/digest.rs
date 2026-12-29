@@ -220,6 +220,9 @@ pub(crate) struct Digest {
     pub(crate) pane: BTreeMap<String, String>,
     /// When that start was: its program, `PPID` there, ran by then.
     pub(crate) pane_at: Option<i64>,
+    /// The folder Claude Code gave it for its temporary files, as its last start
+    /// said it; `None` when that start said none.
+    pub(crate) job_dir: Option<String>,
     pub(crate) model: Option<String>,
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
@@ -615,6 +618,8 @@ impl Digest {
             self.pane = serde_json::from_value(pane.clone()).unwrap_or_default();
             self.pane_at = Some(at);
         }
+        // Each start says its own: the one of an earlier start is not this one's.
+        self.job_dir = text(payload, "volee_job_dir").map(str::to_owned);
     }
 
     fn prompt(&mut self, payload: &Value, main: bool, at: i64) {

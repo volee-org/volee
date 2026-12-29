@@ -161,9 +161,31 @@ fn only_a_launch_written_without_a_worktree_keeps_its_session() {
         in_worktree,
         ..LaunchRecord::default()
     };
-    assert_eq!(way(&written(Some(false))), Way::Same);
-    assert_eq!(way(&written(Some(true))), Way::Copy);
-    assert_eq!(way(&written(None)), Way::Copy, "in doubt, a copy");
+    let empty = Temporary::Empty;
+    assert_eq!(way(&written(Some(false)), &empty), Way::Same);
+    assert_eq!(way(&written(Some(true)), &empty), Way::Copy);
+    assert_eq!(way(&written(None), &empty), Way::Copy, "in doubt, a copy");
+}
+
+/// Taking a session out of Claude Code's list removes its temporary files with it.
+#[test]
+fn a_session_that_may_hold_temporary_files_goes_on_in_a_copy() {
+    let launched_without_a_worktree = LaunchRecord {
+        in_worktree: Some(false),
+        ..LaunchRecord::default()
+    };
+    let holds = Temporary::Holds {
+        count: 1,
+        folder: "/jobs/0a1b2c3d/tmp".into(),
+    };
+    for temporary in [holds, Temporary::Unknown] {
+        let way = way(&launched_without_a_worktree, &temporary);
+        assert_eq!(way, Way::Copy, "{temporary:?}");
+        // And the one who asks is told before their yes, without a name of a file.
+        let said = temporary.said(way).unwrap();
+        assert!(said.contains("stay") && said.contains("copy"), "{said}");
+    }
+    assert_eq!(Temporary::Empty.said(Way::Same), None);
 }
 
 #[test]

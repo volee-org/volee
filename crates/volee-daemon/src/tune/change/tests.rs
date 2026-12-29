@@ -45,6 +45,8 @@ struct Fake {
     given_up_at: Option<usize>,
     /// How many times it was looked for.
     looks: Cell<usize>,
+    /// How many temporary files it wrote since the change was planned.
+    wrote: Cell<usize>,
 }
 
 impl Fake {
@@ -139,6 +141,16 @@ impl Hands for Fake {
         self.rows.borrow_mut().retain(|row| row.session != session);
         self.do_it(format!("rm {session}"));
         Ok(())
+    }
+
+    fn temporary(&self, _: &Plan) -> Temporary {
+        match self.wrote.get() {
+            0 => Temporary::Empty,
+            count => Temporary::Holds {
+                count,
+                folder: "/jobs/first000/tmp".into(),
+            },
+        }
     }
 
     fn answer_file(&self, plan: &Plan) -> PathBuf {
@@ -790,4 +802,23 @@ fn a_put_back_that_nobody_saw_is_looked_at_again_and_not_made_twice() {
     assert_eq!(from(Stage::Restoring), silent);
     assert_eq!(from(Stage::Restoring), put_back);
     assert_eq!(fake.did(), "stop first000, start new, start");
+}
+
+/// `claude rm` removes the temporary files of a session with it.
+#[test]
+fn a_session_that_wrote_temporary_files_since_is_never_taken_out_of_the_list() {
+    let fake = Fake::with("first000", true);
+    fake.wrote.set(1);
+    let (end, noted) = run(&fake, Way::Same, Stage::Untouched);
+    // Stopped, never removed, and started again as it was, under its own id.
+    assert!(!fake.did().contains("rm "), "{}", fake.did());
+    assert_eq!(fake.did(), "stop first000, start");
+    assert_eq!(fake.running(), ["first000"]);
+    let End::Failed(why, at) = end else {
+        panic!("{end:?}");
+    };
+    assert!(why.contains("temporary files"), "{why}");
+    assert!(why.contains("Nothing was removed"), "{why}");
+    assert_eq!(at.as_deref(), Some("first000"));
+    assert!(noted.contains(&Stage::Restoring), "{noted:?}");
 }

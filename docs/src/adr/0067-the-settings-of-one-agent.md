@@ -127,6 +127,28 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   launched the agent without `-w`: a stop, `claude rm`, a start. With `-w`, or in any
   doubt, a copy with `-w` given again, and **never `claude rm`**. No force option is ever
   given. Leads and coordinators keep their id; workers go on in a copy.
+- **`claude rm` only when the agent has no temporary file** (added for 0.32.0). Claude
+  Code gives each background session a folder (`CLAUDE_JOB_DIR`, `~/.claude/jobs/<id>`),
+  and its `tmp` is "Removed when the session is deleted"
+  (<https://code.claude.com/docs/en/agent-view>): the `claude rm` of a change in the same
+  session removed it, and a draft was lost that way on 0.30.0. So the same id needs one
+  more thing: volee knows that folder and its `tmp` holds nothing, or is not there. When it
+  holds something, or volee cannot tell, the agent goes on in a copy, which removes
+  nothing: the old session is only stopped and its folder is left as it is. The window and
+  `volee tune` say it before the yes, and the copy is told at its next hook where its
+  files stayed, since Claude Code gives it another folder, empty. The folder is looked at
+  again right before `claude rm`: an agent that wrote there since is started again as it
+  was, nothing removed, and the change is said to have failed with that reason.
+- **Looking in that folder is a narrow exception** to "volee reads none of Claude Code's
+  own files" ([0003](0003-claude-code-integration.md)), like the names of
+  [0023](0023-the-ais-of-the-machine.md). Its limits: the path is the one Claude Code gave
+  the `SessionStart` hook of that session in its `CLAUDE_JOB_DIR` variable, which the hook
+  relays, never one volee builds; it is taken only when the name of the folder starts the
+  id of the session, since a process can carry the variables of another session; the
+  entries of its `tmp` are counted at the first level, and no name and no content is read,
+  shown, logged or stored; a folder that is not known or cannot be counted is taken as not
+  empty; volee writes, moves and removes nothing there
+  (`crates/volee-daemon/src/tune/temporary.rs`, and nowhere else).
 - **An agent is one, whatever its session.** Its launch, role, mission, workers, reports
   and messages move to the copy before anything that was held is handed over. The old
   session is no agent any more: it is not shown, resumed, woken or written to, and does
@@ -179,6 +201,14 @@ document. A release of it can change that: the start is checked against its list
 session that is not the one expected is not followed.
 
 A message handed over but not proven when the agent stops stays on the old session.
+
+**Leads and coordinators now go on in a copy more often**: whenever they hold a temporary
+file, and always when their session started before volee relayed the folder (an agent
+launched by 0.31.0 or earlier, until its next start). Each such change leaves one stopped
+session in Claude Code's list. That the variable reaches the hook of a background session,
+and that the folder of a stopped session stays until `claude rm`, is read in the pages and
+seen once on 0.30.0, not yet proven by a trial with a real session: until it is, the
+doubt goes to the copy, which loses nothing.
 
 **Words typed and not sent** in the prompt of the agent, in a terminal that shows it, are lost
 (measured, 3 times out of 3). The window and `volee tune` say so before the yes, whatever is

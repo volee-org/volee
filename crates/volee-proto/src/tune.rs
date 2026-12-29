@@ -119,6 +119,58 @@ pub enum Way {
     Copy,
 }
 
+/// The header by which a `SessionStart` hook says the folder Claude Code gave its
+/// session for its temporary files (`CLAUDE_JOB_DIR`), when it gave one. It is not
+/// one of the pane variables: those are handed to what volee launches, and this one
+/// never is.
+pub const JOB_DIR_HEADER: &str = "x-volee-job-dir";
+
+/// What volee knows of the folder Claude Code gives a background session for its
+/// temporary files (`$CLAUDE_JOB_DIR/tmp`). Claude Code removes it with the session
+/// when the session is taken out of its list, which a change in the same session
+/// does: so only an agent whose folder is known and empty goes on in the same
+/// session (ADR 0067). Entries are counted, never named nor read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", tag = "known")]
+pub enum Temporary {
+    /// Nothing says where the folder is, or it could not be counted: it is
+    /// taken as holding something.
+    #[default]
+    Unknown,
+    /// It is known, and holds nothing.
+    Empty,
+    /// It holds `count` entries, in `folder`.
+    Holds {
+        /// How many entries, at the first level.
+        count: usize,
+        /// The folder, as Claude Code named it.
+        folder: std::path::PathBuf,
+    },
+}
+
+impl Temporary {
+    /// What a change does to these files, as the one who asks is told before
+    /// their yes; `None` when there is nothing to say. `way` is how the
+    /// conversation goes on.
+    #[must_use]
+    pub fn said(&self, way: Way) -> Option<String> {
+        match (self, way) {
+            // The same session only ever goes with an empty folder.
+            (_, Way::Same) | (Self::Empty, Way::Copy) => None,
+            (Self::Holds { count, folder }, Way::Copy) => Some(format!(
+                "Its temporary files ({count} in {}) stay there, with the old session: its \
+                 copy gets an empty folder of its own, and is told where they are",
+                folder.display()
+            )),
+            (Self::Unknown, Way::Copy) => Some(
+                "Its temporary files ($CLAUDE_JOB_DIR/tmp), if it wrote some, stay with the \
+                 old session: its copy gets an empty folder of its own"
+                    .to_owned(),
+            ),
+        }
+    }
+}
+
 /// The settings of one agent.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tuning {
@@ -140,6 +192,9 @@ pub struct Tuning {
     /// Its permission mode was changed in its session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode_moved: Option<ModeMoved>,
+    /// What is known of its temporary files, which decides [`Tuning::way`].
+    #[serde(default)]
+    pub temporary: Temporary,
     /// The newest change asked for it.
     #[serde(default)]
     pub change: Option<Change>,

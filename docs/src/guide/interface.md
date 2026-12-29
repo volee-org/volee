@@ -1085,6 +1085,11 @@ starts it again on its conversation, a few seconds later. The window says before
 - what is kept: its conversation, name, mission, branch and waiting messages;
 - what is lost: words typed in its prompt and not sent, in any terminal that shows it. Send
   them or copy them first;
+- its temporary files (`$CLAUDE_JOB_DIR/tmp`): Claude Code removes them with a session
+  that is taken out of its list, so volee does that only when it knows the folder is
+  empty. Otherwise the agent goes on in a copy of its conversation, the files stay where
+  they are with the old session, the window says so with their number and their folder,
+  and the copy is told where they are;
 - what it costs: another model reads the whole conversation once without its cache;
 - what ends with it: a server or a command it left running. What only carries its mark,
   with no program above it that is the agent, is said apart: `Not sure that it is its
