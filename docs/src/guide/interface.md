@@ -27,7 +27,7 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
   Under 100 columns it is a panel over the tree, opened with `tab`.
 - **Under the rail**, always in the same place: what the selected agent asks, or the few
   facts volee has on it. Without a rail, its card says it.
-- **The tree**, or [the list](#all-as-a-tree) of the same agents: `v` goes from one to the
+- **The tree**, or [the list](#all-as-a-list) of the same agents: `v` goes from one to the
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
 - **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
@@ -85,9 +85,10 @@ Everywhere:
 
 | Key | Effect |
 | --- | --- |
-| `↑↓←→` or `hjkl` | Move, along the links of the tree |
+| `↑↓←→` or `hjkl` | Move, along the links of the tree; in the list, `←` and `→` [fold and unfold](#all-as-a-list) |
 | `g`, `G` | First, last |
 | `v` | The tree as a list, and back |
+| `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
 | `M`, `J`, `W` | [The three windows](#the-three-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
@@ -204,8 +205,9 @@ you as for a question:
 | `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
 
 `w` answers it without opening it, `o` opens its conversation. `x` says that it does not
-wait for you: the line goes, until the agent says it again in a later turn. `x` works on a
-guess, and on what an agent asked or said before its session ended: it may never be there
+wait for you: the line goes at once, until the agent says it again in a later turn, and
+volee says `Set aside`. In the conversation of the agent, in NORMAL, `x` does the same.
+It works on a guess, and on what an agent asked or said before its session ended: it may never be there
 again to take an answer. A wait ends when you speak to the agent, from volee or in its terminal. A guess
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
@@ -257,28 +259,45 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
 | Level | What it shows |
 | --- | --- |
 | Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
-| Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
+| Cards | The lead on top, a trunk in the middle, and each mission on one side of it, with its agents further out. A card says what the agent is for, what it does and what it runs. Where volee opens |
 | Zoom | A lead with all its missions, or the selected mission with its workers under it, on larger cards that say [in sentences](#what-a-zoom-says) where each one is, then **all** that still runs. On a worker, its card larger still, under its mission. A mission that has actions shows [them](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
-- `-` goes back out. `esc` leaves a zoom too.
-- When the cards do not fit in the width, or the list in the height, volee shows the
-  overview by itself, and its first line says why, with the key that shows them all the
-  same: `21 agents, too wide as cards here: + shows the cards` (`+` and `-` wait half a
-  second after that). The line goes once you choose. Once you press `+`
-  or `-` between the two, your choice holds, from one start to the next. `0` lets
-  volee choose again.
-- In the overview and in a zoom, the arrows follow the drawing: `←` and `→` to the mission or the card beside, `↑` and
-  `↓` along a column, then through what does not fit. Agents that are out of sight,
-  or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below, `◂` and `▸`
-  beside. It turns red when some of them wait for you: `▾ 31 more · 1 waits`.
+- `-` goes back out. `esc` leaves a zoom too. The overview stays until `+`, from one start
+  to the next.
+- The arrows follow the drawing: `←` and `→` to the card beside, `↑` and `↓` along a column.
+
+**An agent keeps its place.** The place depends on who is there and on the size of the
+screen, never on what an agent does. A mission keeps its side from one start to the next, and
+has the same one on the [great oak](birds.md). A new mission goes under the others of its side. The sides are
+shared out again only once, at the first start after a volee older than 0.31.0, when it had left
+all the missions on one side.
+
+**When room is short**, the cards get shorter together, and the least useful line goes first:
+the curve, then the model. Then missions that rest become one card, those that rest for the
+longest first; select an agent of such a mission, in the rail for example, and it opens
+again. Only then does the tree scroll, up and down, with the wheel or the arrows. The frame counts
+the agents out of sight, `▴ 2 more` above and `▾ 5 more` below, and turns red when some of
+them wait for you: `▾ 31 more · 1 waits`.
+
+**What runs is under the card of whoever launched it**, three lines at most, with its name and since when.
+What has ended goes away. A failure stays, in red, until the agent launches something else or
+ends its turn.
+
+**A mission is said finished, in green, only once nobody works in it.** Until then it has the
+sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
+short; `3 at work` when its coordinator has finished its own turn, or `to read · 3 at work` where
+there is room.
+
+**With several leads**, the selection says whose mission is whose. Select a lead, and its missions
+and their agents light up. Select an agent, and its way up to its lead does.
 
 On a lead, the zoom shows all its missions, each on a card with what it is for, how far it
-is and who works there; `+` on one of them goes into it. The selected card says its own keys on
-its lower edge (`+ zoom · o detail · ↵ open`), and the frame says them where there is no card;
-one that would do nothing is not there. For a list with every detail on one
-line per agent, see [the list](#all-as-a-tree).
+is and who works there, those that wait for you first; `+` on one of them goes into it. The
+selected card says its own keys on its lower edge (`+ zoom · o detail · ↵ open`), and the frame
+says them where there is no card; one that would do nothing is not there. For every agent on
+one line, see [the list](#all-as-a-list).
 
 ### What a zoom says
 
@@ -305,25 +324,35 @@ says what the others do. A line that would say nothing is not there. When someth
 fit, `↓` reads on and the frame counts what is out of sight. All of it is what volee already
 knows: no model writes it.
 
-## All, as a tree
+## All, as a list
 
-`v` turns the tree into a list, and back: the leads with their missions and workers under them, then the
-sessions ON THEIR OWN. Only the name moves with the depth: the columns stay.
+`v` turns the tree into a list, and back: the leads with their missions and workers under
+them, then the sessions ON THEIR OWN. Only the name moves with the depth: every other column
+is at the same place on every row.
 
-- `←` folds a row, `→` unfolds it. On a row with nothing under it, `←` goes to
-  the one above. The heading ON THEIR OWN folds too.
-- A folded row says how many agents it hides (`· 3 agents`, or `+3` without
-  room). When one of them waits for you, the row turns red and says it.
-- Among neighbours the most urgent comes first, and a branch where someone waits
-  before the others. The sessions on their own come up too when one of them waits.
-- In a narrow terminal the columns go one by one, the name last.
-- The selected agent is never hidden: a fold that holds it is shown open while it
-  is selected.
-- `/` shows each match with what is above it, greyed, even inside a fold; `←` and
-  `→` change no fold meanwhile.
+- `s` changes the order, and the lower edge of the frame says which one: most urgent first,
+  latest first (whose state changed last), by name. It orders neighbours only, so a family
+  is never split: an agent goes up with the most urgent, or the latest, of those under it.
+  The sessions on their own come up too when one of them waits for you.
+- `h` or `←` folds a row, then goes to the one it is under. `l` or `→` unfolds it, then goes
+  to the first one under it. A click on `▾` or `▸` does the same as folding.
+- A folded row says what it hides: `+3` agents, `◉1` that waits for you, `◐1` that would like
+  an opinion, or `▷2` things it runs.
+- What an agent runs is under it, with how it ended when it failed (`✗ failed, exit 101`).
+  It is there to read only: a click selects the agent.
+- A mission whose coordinator rests, or has finished, while others work says how many: `● 3 at work`.
+- `◐` beside the state: the agent would like an opinion, and goes on without it.
+- In a narrow terminal the columns go one by one, the model first and what it does last. The
+  name, the state and since when stay. A long name loses its middle. What git says of an
+  agent is then in its detail: `space o`.
+- The wheel scrolls, and nothing else: the selection stays, and the next key shows it again.
+- The selected agent is never hidden: a fold that holds it is shown open while it is selected.
+- `/` shows each match with what is above it, greyed and not counted, even inside a fold.
+  The arrows pass over what is greyed, a click selects it. Nothing folds meanwhile.
 
-What is folded is kept in `view.json`, in volee's
-[state directory](installation.md), from one start to the next.
+The order and what is folded are kept in `view.json`, in volee's
+[state directory](installation.md), from one start to the next. `volee ls` prints the same
+whatever the order of the screen.
 
 ## The menu
 
@@ -635,11 +664,14 @@ opens in INSERT.
 | `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
+| `x` | It does not wait for me: sets aside what volee [only guessed](#an-agent-that-waits-in-its-words), as in the tree |
 | `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
 | `?` | These keys |
+
+Another key of the tree, such as `m` or `w`, does nothing here, and volee says so.
 
 In INSERT, `esc` and `ctrl+c` go to the agent like the rest. Only `ctrl+q` is
 volee's ([`view.back`](configuration.md#view) changes the key): it goes back to
@@ -1289,14 +1321,14 @@ screen.
 | --- | --- |
 | `↑↓` | Another line |
 | `←→`, `space` | Change it. It holds at once, in every open interface. |
-| `r` | Back to its default, when you chose it |
+| `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
 | `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
-A line that `config.lua` sets does not change here: the window shows what is written
-there, to remove or to edit. Letting the lead answer for you asks `y` first, and says
+A line that `config.lua` sets changes here like any other: what you choose wins over it.
+The window then says both, and `r` goes back to what the file says. Letting the lead answer for you asks `y` first, and says
 what the lead can never do. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 

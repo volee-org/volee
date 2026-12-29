@@ -127,10 +127,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
 /// The agents not whole on screen on one side, how many of them wait for the
 /// person, and how many would like an opinion.
 #[derive(Clone, Copy, Default)]
-struct Gone {
-    agents: usize,
-    waits: usize,
-    opinions: usize,
+pub(super) struct Gone {
+    pub(super) agents: usize,
+    pub(super) waits: usize,
+    pub(super) opinions: usize,
 }
 
 impl Gone {
@@ -170,9 +170,9 @@ impl Gone {
 
 /// What a view leaves out of sight.
 #[derive(Clone, Copy, Default)]
-struct Out {
-    above: Gone,
-    below: Gone,
+pub(super) struct Out {
+    pub(super) above: Gone,
+    pub(super) below: Gone,
 }
 
 impl Out {
@@ -198,7 +198,7 @@ impl Out {
     }
 
     /// The columns its words take on the lower edge.
-    fn low(self) -> u16 {
+    pub(super) fn low(self) -> u16 {
         let text = self.below.words("▾", u16::MAX);
         text.map_or(0, |text| u16::try_from(text.width()).unwrap_or(0) + 1)
     }
@@ -206,7 +206,7 @@ impl Out {
 
 /// How many agents are out of sight, on the edges of the frame; returns the
 /// width taken on the lower one, where `kept` is left free when it can be.
-fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16 {
+pub(super) fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16 {
     let long = |text: &str| u16::try_from(text.width()).unwrap_or(0);
     // Over the end of a long title: the count matters more.
     if let Some(text) = out.above.words("▴", area.width.saturating_sub(12)) {
@@ -592,13 +592,20 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let window = window(inside, top);
     // A card is measured before the links are drawn, on screen or not: they start
     // under it.
-    let faces: HashMap<&str, Face> = plan
+    let mut faces: HashMap<&str, Face> = plan
         .slots
         .iter()
         .filter_map(|slot| Some((slot.id, Face::of(here, slot)?)))
         .collect();
     let branches = Branches::of(plan, &faces);
-    branches.draw(here, &window, buffer, plan);
+    let chosen = here.selected.as_deref();
+    let lit = chosen.map_or_else(Default::default, |id| plan.lineage(id));
+    for id in &lit {
+        if let Some(face) = faces.get_mut(id) {
+            face.light();
+        }
+    }
+    branches.draw(here, &window, buffer, plan, &lit);
     if here.animates() {
         for message in &here.motion.packets {
             let ends = plan.slot(&message.from).zip(plan.slot(&message.to));

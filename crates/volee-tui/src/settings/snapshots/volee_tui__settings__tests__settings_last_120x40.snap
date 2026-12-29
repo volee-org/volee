@@ -9,7 +9,7 @@ expression: "screen(app, width, height)"
 │   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ plumage                                    ║     ┃
-│   ◆ ║    the lead answers for me      on               config.lua │                                            ║     ┃
+│   ◆ ║    the lead answers for me      off             chosen here │                                            ║     ┃
 │   ◆ ║    automatic review             on                  default │ How the birds are drawn, the same          ║     ┃
 │     ║    reports                      wake                default │ everywhere.                                ║     ┃
 │ ▾ ON║                                                             │                                            ║s ─╮ ┃

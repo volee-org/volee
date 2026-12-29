@@ -14,7 +14,7 @@ use volee_proto::ui::{Place, UiAgent};
 
 use crate::act::Mode;
 use crate::app::{App, CLOSED, Connection, Overlay, Report, Status, Zone};
-use crate::drawer::Drawer;
+use crate::drawer::{Drawer, Shape};
 
 /// Why nothing goes to the daemon.
 pub(crate) const UNREACHABLE: &str = "The daemon is unreachable: nothing can be asked of it now.";
@@ -92,6 +92,8 @@ pub(crate) enum Do {
     Hidden,
     /// `/`.
     Filter,
+    /// `s` in the list: another order.
+    Sort,
     /// `+` and `-` in the Tree.
     ZoomIn,
     ZoomOut,
@@ -161,6 +163,7 @@ impl App {
             Do::Open
                 | Do::Hidden
                 | Do::Filter
+                | Do::Sort
                 | Do::Setup
                 | Do::Demo
                 | Do::ZoomIn
@@ -434,6 +437,12 @@ impl App {
                 }
                 Ok(())
             }
+            Do::Sort => match (self.shape, self.drawer()) {
+                (Shape::Tree, _) => no("Only the list sorts: v turns the tree into it."),
+                // Behind a window, the rows would move unseen.
+                (Shape::List, None) if self.act.mode == Mode::None => Ok(()),
+                (Shape::List, _) => no("The list sorts, not this window: esc goes back."),
+            },
         }
     }
 
@@ -872,6 +881,7 @@ mod tests {
         ('p', &["p view in"], Do::There),
         ('.', &[". show"], Do::Hidden),
         ('/', &["/ Filter"], Do::Filter),
+        ('s', &["s most urgent first"], Do::Sort),
         ('Z', &["Z ignore"], Do::Ignore),
         ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
         ('-', &["- overview", "- back"], Do::ZoomOut),
@@ -924,6 +934,7 @@ mod tests {
                     'd' if app.drawn(Drawer::Worktrees) => &Do::RowDiff,
                     'e' if app.drawn(Drawer::Worktrees) => &Do::RowEdit,
                     'Z' if app.drawn(Drawer::Worktrees) => &Do::RowsClean,
+                    's' if app.drawn(Drawer::Worktrees) => &Do::RowAside,
                     _ => what,
                 };
                 let text = screen(&mut app);

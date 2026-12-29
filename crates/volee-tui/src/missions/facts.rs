@@ -662,22 +662,41 @@ impl App {
         if waiting > 0 {
             return Status::Waits(waiting);
         }
-        [Status::Finished, Status::Result, Status::Working]
+        // While one of them works the mission is not finished: what is to read is
+        // counted beside, see `first_of_all`.
+        [Status::Working, Status::Finished, Status::Result]
             .into_iter()
             .find(|s| states.contains(s))
             .unwrap_or(Status::Idle)
     }
 
-    /// How many agents of a mission work while whoever coordinates it rests: the
-    /// mission is not idle then. `None` when its own state says more.
-    pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<usize> {
-        let rests = matches!(self.status(mission), Status::Idle | Status::Merged);
+    /// `1 finished`: what comes first in a mission without a coordinator where others
+    /// still work, for where its whole count has no room. With its count it does not
+    /// say that the mission is finished, and what is for the person is before who works.
+    pub(crate) fn first_of_all(&self, node: &UiAgent) -> Option<String> {
+        if !is_node(node) || self.state_of_all(node) != Status::Working {
+            return None;
+        }
+        let first = self.sums(node).into_iter().next()?;
+        (!first.ends_with(&Status::Working.words())).then_some(first)
+    }
+
+    /// `3 at work`: how many agents of a mission work while whoever coordinates it
+    /// rests, or has ended its turn with something to read. The mission is neither
+    /// idle nor finished then, and every place says it with the sign and the color
+    /// of [`Status::Working`]. `None` when its own state says more.
+    pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<String> {
+        let rests = matches!(
+            self.status(mission),
+            Status::Idle | Status::Merged | Status::Finished | Status::Result
+        );
         if !rests || !self.is_mission(mission) || is_node(mission) {
             return None;
         }
         let under = self.under(&mission.session_id);
         let works = |a: &&&UiAgent| self.own_status(a) == Status::Working;
-        Some(under.iter().filter(works).count()).filter(|working| *working > 0)
+        let working = under.iter().filter(works).count();
+        (working > 0).then(|| format!("{working} at work"))
     }
 
     /// The same in words, the most urgent first: `1 waits · 2 working · 1 idle`.

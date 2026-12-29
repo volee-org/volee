@@ -5,24 +5,24 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 3  repo…  / ━━━━━┓
-┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
+┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
+┃ ▾ ◆ lead-shop               ◉ 1 waits       41 min  missions 2  workers 4    ┃
+┃ ├─▾ ◆ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃
+┃ │ ├─▾ api-orders            ◉ permission    12 min  Bash: pytest tests/orde… ┃
+┃ │ │ ├── cart totals         ◇ runs          2 min   Explore                  ┃
+┃ │ │ ├── watch the build     ◎ runs          4 min   compiling volee-daemon   ┃
+┃ │ │ ├── cargo test --works… ▷ runs          5 min   cargo test --workspace   ┃
+┃ │ │ ╰── gate.sh             ▫ runs          30 min  left on its own          ┃
+┃ │ ├── docs-api              ✓ finished      26 min  Documents the orders en… ┃
+┃ │ ╰── web-checkout          ● working       3 min   changes CartPage.tsx     ┃
+┃ ├── ◆ auth-refactor         ● working       7 min                            ┃
+┃ ╰─▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                      ┃
+┃▌  ╰── old-under             ✓ finished      26 min  Documents the orders en… ┃
+┃ ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                        ┃
+┃ ╰── old-alone               ✓ finished      26 min  Documents the orders en… ┃
+┃ ▾ ON THEIR OWN                                                               ┃
+┃ ├── nightly-deps            ● working       1 h                              ┃
+┃ ╰── try-ratatui             ○ idle          52 min  Try ratatui widgets on … ┃
 ┃                                                                              ┃
-┃  ▾ ◆ lead-shop         1 waits      41 min  shop       38%                   ┃
-┃    ▾ ◆ checkout        1 waits      12 min  shop       38%                   ┃
-┃        ◉ api-orders    permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
-┃        ✓ docs-api      finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
-┃        ● web-checkout  working      3 min   shop-web   22%   +96 −4 ↑1       ┃
-┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
-┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                     ┃
-┃▸       ✓ old-under     finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
-┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                       ┃
-┃      ✓ old-alone       finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
-┃  ▾ ON THEIR OWN                                                              ┃
-┃      ● nightly-deps    working      1 h     shop       38%                   ┃
-┃      ○ try-ratatui     idle         52 min  sandbox    ?                     ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

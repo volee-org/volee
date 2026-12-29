@@ -1,6 +1,6 @@
 //! `view.json`, what volee remembers of the views from one start to the
-//! next: tree or list, the detail of the tree, what is folded in the list, and which results of
-//! missions the person read. It is state, not configuration: losing it loses nothing that matters.
+//! next: tree or list, the detail of the tree, how the list is sorted and what is folded in it,
+//! and which results of missions the person read. It is state, not configuration: losing it loses nothing that matters.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -25,6 +25,32 @@ pub enum Detail {
     Cards,
 }
 
+/// The order of the list, among the agents under the same one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sort {
+    /// Who needs the person most.
+    #[default]
+    Urgency,
+    /// Whose state changed last.
+    Latest,
+    /// By name.
+    Name,
+}
+
+impl Sort {
+    /// In the order the key goes through them.
+    pub(crate) const ALL: [Self; 3] = [Self::Urgency, Self::Latest, Self::Name];
+
+    /// What the file calls it.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Urgency => "urgency",
+            Self::Latest => "latest",
+            Self::Name => "name",
+        }
+    }
+}
+
 /// What the file says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kept {
@@ -32,6 +58,8 @@ pub struct Kept {
     pub shape: Option<Shape>,
     /// The detail chosen for the Tree; `None` lets volee choose.
     pub detail: Option<Detail>,
+    /// The order of the list.
+    pub sort: Sort,
     /// The rows folded in All: sessions, and the heading of those on their own.
     pub folded: BTreeSet<String>,
     /// For each mission, when what the person last read of it was done, in
@@ -61,6 +89,11 @@ pub fn load(path: &Path) -> Kept {
             Some("cards") => Some(Detail::Cards),
             _ => None,
         },
+        sort: map
+            .get("sort")
+            .and_then(Value::as_str)
+            .and_then(|word| Sort::ALL.into_iter().find(|sort| sort.word() == word))
+            .unwrap_or_default(),
         folded: map
             .get("folded")
             .and_then(Value::as_array)
@@ -90,8 +123,8 @@ pub fn save(path: &Path, kept: &Kept) -> io::Result<()> {
         Shape::List => "list",
     });
     let mut text = serde_json::to_string_pretty(&json!({
-        "shape": shape, "detail": detail, "folded": kept.folded, "read": kept.read,
-        "full": kept.full,
+        "shape": shape, "detail": detail, "sort": kept.sort.word(),
+        "folded": kept.folded, "read": kept.read, "full": kept.full,
     }))?;
     text.push('\n');
     if let Some(dir) = path.parent() {
@@ -136,6 +169,11 @@ mod tests {
                     Detail::Cards => Shape::Tree,
                 }),
                 detail,
+                sort: match detail {
+                    None => Sort::Urgency,
+                    Some(Detail::Overview) => Sort::Latest,
+                    Some(Detail::Cards) => Sort::Name,
+                },
                 read: BTreeMap::from([("mission-a".to_owned(), 12)]),
                 full: detail.is_none(),
                 folded: ["lead".to_owned(), "mission".to_owned()].into(),
@@ -163,6 +201,26 @@ mod tests {
             assert_eq!(kept.shape, None, "{shape}");
             assert_eq!(kept.detail, Some(Detail::Cards), "{shape}");
             assert!(kept.full && kept.folded.contains("lead"), "{shape}");
+        }
+    }
+
+    /// A file of 0.30 has no order, and one of a later version may have another.
+    #[test]
+    fn an_order_that_is_missing_or_unknown_is_urgency_and_leaves_the_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE);
+        for (sort, read) in [
+            ("", Sort::Urgency),
+            (r#""sort": "colour","#, Sort::Urgency),
+            (r#""sort": 3,"#, Sort::Urgency),
+            (r#""sort": "name","#, Sort::Name),
+        ] {
+            let text = format!(r#"{{ {sort} "shape": "list", "folded": ["lead"] }}"#);
+            std::fs::write(&file, text).unwrap();
+            let kept = load(&file);
+            assert_eq!(kept.sort, read, "{sort}");
+            assert_eq!(kept.shape, Some(Shape::List), "{sort}");
+            assert!(kept.folded.contains("lead"), "{sort}");
         }
     }
 

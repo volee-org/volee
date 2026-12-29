@@ -9,7 +9,7 @@ expression: shown
 ┃       │ missions 2  workers 3                                    38% │       ┃
 ┃       ╰──────────────────────────────────────────────────────────────╯       ┃
 ┃                                       ┃                                      ┃
-┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ── ○ idle · 12 min ─╮ ┃
+┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ────── ● 1 at work ─╮ ┃
 ┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
 ┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
 ┃                                           ┊ ╭─ api-orders ───── ▷4 ○ idle ─╮ ┃

@@ -4,18 +4,18 @@ expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                                      1 at work
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ ON THEIR OWN ─────────────── │┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                            ┃
-│▸  ◉ api-orders               ◉ │┃                                                                                                                                                          ┃
-│   ○ try-ratatui              ○ │┃▸   ◉ api-orders                  on its own permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                        ┃
-│   ● web-checkout             ● │┃    ● web-checkout                on its own working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                          ┃
-│                                │┃    ○ try-ratatui                 on its own idle         52 min  sandbox         main                           ?                                        ┃
+│ ▾ ON THEIR OWN ─────────────── │┃   NAME                     STATE           SINCE   WHAT IT DOES                                REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
+│▸  ◉ api-orders               ◉ │┃▌▾ api-orders               ◉ permission    12 min  Bash: pytest tests/orders -q                shop-api   +212 −18 ↑3     feat/orders     38%  Opus 5.5  ┃
+│   ○ try-ratatui              ○ │┃ ├── cart totals            ◇ runs          2 min   Explore                                                                                               ┃
+│   ● web-checkout             ● │┃ ├── watch the build        ◎ runs          4 min   compiling volee-daemon                                                                                ┃
+│                                │┃ ├── cargo test --workspace ▷ runs          5 min                                                                                                         ┃
+│                                │┃ ╰── gate.sh                ▫ runs          30 min  left on its own                                                                                       ┃
+│                                │┃   web-checkout             ● working       3 min   changes CartPage.tsx                        shop-web   +96 −4 ↑1       feat/checkout   22%  Opus 5.5  ┃
+│                                │┃   try-ratatui              ○ idle          52 min  Try ratatui widgets on a scratch project    sandbox                    main            ?              ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃  These are your Claude Code sessions, started as usual. When one needs you it turns red: M                                                               ┃
 │                                │┃  answers it, ↵ shows its screen.                                                                                                                         ┃
 │                                │┃  ␣ a w starts an agent that volee can follow; L puts a session under a lead or a mission.                                                                ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -50,5 +50,5 @@ expression: "screen(&mut app, width, height)"
 │ ◎ watch the build              │┃                                                                                                                                                          ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ M answer  ↵ open  d diff ──────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open  d diff ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  v tree  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

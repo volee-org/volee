@@ -15,7 +15,6 @@ volee writes are those of the journey's home, never the person's. No agent, no s
 
     python3 journeys/setup_screens.py
 """
-import hashlib
 import json
 import os
 import re
@@ -42,14 +41,6 @@ def line_of(ui, needle):
     return ""
 
 
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
-
-
 def make_repository(j, parent, name, marks=()):
     path = os.path.join(parent, name)
     os.makedirs(path)
@@ -72,7 +63,7 @@ def run(j):
     account = os.path.join(j.home, ".claude", "settings.json")
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
 
     near = os.path.join(j.home, "code")
     far = os.path.join(j.home, "elsewhere")
@@ -203,8 +194,11 @@ def run(j):
     # ---- the AIs --------------------------------------------------------------------------------------------
     j.check("the AIs are listed, Claude Code first",
             ui.sees("THE AIS OF THIS MACHINE", "Claude Code", "volee works with it"), ui.screen()[-600:])
-    ui.keys("Down", "Enter")
-    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."))
+    ui.keys("Down")
+    j.check("the cursor goes to Codex", j.wait(
+        lambda: any("▸" in line and "Codex" in line for line in ui.screen().splitlines()), 5), ui.screen())
+    ui.keys("Enter")
+    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."), ui.screen())
 
     # ---- by hand: the projects -----------------------------------------------------------------------------
     ui.keys("m")
@@ -278,4 +272,5 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("setup-screens", run, description=__doc__)
+    # volee finds a folder of the history again by listing each one above it.
+    J.main("setup-screens", run, lists_tmp=True, description=__doc__)

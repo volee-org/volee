@@ -10,14 +10,14 @@ expression: "screen(&mut app, 190, 50)"
 │                                │┃                                             │ shop                                                         │                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
 │   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│   ◆ checkout                 ● │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃        ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗                                          ┃
 │                                │┃        ║                                                                                                      ║                                          ┃
 │                                │┃        ║  ○ idle  ·  mission checkout                                                            context 38%  ║                                          ┃
-│                                │┃        ║                                                                                                      ║n ─╮   ┏━ api-orders ━ ○ idle · 12 min ━┓ ┃
+│                                │┃        ║                                                                                                      ║k ─╮   ┏━ api-orders ━ ○ idle · 12 min ━┓ ┃
 │                                │┃        ║                          today                to apply                                               ║   │┈•┈┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃        ║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║   │ ┊ ┃ Builds the orders API behind   ┃ ┃
 │                                │┃        ║    effort                high                 high                                                   ║e  │ ┊ ┃ the cart                       ┃ ┃

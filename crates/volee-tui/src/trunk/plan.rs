@@ -218,6 +218,10 @@ impl Kept {
     /// Gives a side to every team that has none: the one with fewer agents, the
     /// largest team first. It is the rule of the great oak of the birds. A team
     /// that comes goes under those of its side, and nobody else moves.
+    ///
+    /// The sessions on their own do not count for a team: they come and go, or get a
+    /// role, and the missions that came meanwhile would all be on the other side for
+    /// good.
     pub(crate) fn seat(&mut self, who: &Who) {
         let mut weights = [0usize; 2];
         let mut new: Vec<&Team> = Vec::new();
@@ -226,10 +230,6 @@ impl Kept {
                 Some(side) => weights[index(side)] += 1 + team.workers.len(),
                 None => new.push(team),
             }
-        }
-        let own = (!who.alone.is_empty()).then(|| 1 + who.alone.len());
-        if let (Some(side), Some(own)) = (self.alone, own) {
-            weights[index(side)] += own;
         }
         new.sort_by_key(|t| std::cmp::Reverse(t.workers.len()));
         let mut turn = Side::Right;
@@ -254,8 +254,8 @@ impl Kept {
             };
             keys.push(team.key.to_owned());
         }
-        if let (None, Some(own)) = (self.alone, own) {
-            self.alone = Some(lighter(&mut weights, own));
+        if self.alone.is_none() && !who.alone.is_empty() {
+            self.alone = Some(lighter(&mut weights, 1 + who.alone.len()));
         }
     }
 }

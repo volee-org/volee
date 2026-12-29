@@ -196,10 +196,11 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
                 lines.push((app.work_of(agent, u16::MAX), theme::GREEN.into()));
             }
-            lines.push((
-                "Waits for its next instruction.".to_owned(),
-                theme::DIM.into(),
-            ));
+            let rests = match app.at_work(agent) {
+                Some(_) => "Its coordinator waits for its next instruction.",
+                None => "Waits for its next instruction.",
+            };
+            lines.push((rests.to_owned(), theme::DIM.into()));
         }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
         Status::Gone => {
@@ -404,11 +405,19 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     } else {
         app.preparing(agent).unwrap_or_else(|| status.said())
     };
-    let mut head = format!("{} {said}", super::glyph(app, status));
-    if !age.is_empty() {
-        head = format!("{head} · {age}");
-    }
-    let mut lines: Vec<Said> = vec![(head, color(status))];
+    let head = if let Some(words) = app.at_work(agent) {
+        let sign = super::glyph(app, Status::Working);
+        (format!("{sign} {words}"), color(Status::Working))
+    } else if age.is_empty() {
+        (
+            format!("{} {said}", super::glyph(app, status)),
+            color(status),
+        )
+    } else {
+        let sign = super::glyph(app, status);
+        (format!("{sign} {said} · {age}"), color(status))
+    };
+    let mut lines: Vec<Said> = vec![head];
     if let Some(letter) = crate::write::news(agent, app.now) {
         let words = format!("✉ {}", letter.words());
         lines.push((words, crate::write::color(letter)));

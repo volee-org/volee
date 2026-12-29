@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 import fakeclaude
 import journey as J
@@ -284,6 +285,20 @@ class Bench:
         self.ask("records.put", dict({"id": agent.session, "kind": kind, "name": agent.name,
                                       "session_id": agent.session, "cwd": agent.cwd,
                                       "task": "Do the part of " + agent.name}, **more))
+
+    def launch(self, name, repository, **more):
+        """A worker as `volee launch worker` starts one: the daemon gives it its place on the
+        branch of its mission, it starts there, and then volee is told its session."""
+        said = dict({"id": str(uuid.uuid4()), "kind": "worker", "name": name, "cwd": repository,
+                     "task": "Do the part of " + name, "parent": self.lead.session}, **more)
+        given = self.ask("mission.seat", said)
+        seat = given["seat"]
+        if seat["own"]:  # `claude -w` makes that one.
+            self.work.git(repository, "worktree", "add", "-q", "-b", "worktree-" + name,
+                          seat["folder"], seat["branch"])
+        agent = self.add(seat["folder"], name)
+        self.ask("records.put", dict(given, session_id=agent.session))
+        return agent
 
     def mission(self, name, cwd):
         self.ask("records.put", {"id": name, "kind": "mission", "name": name, "session_id": name,

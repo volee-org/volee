@@ -95,3 +95,4 @@ pub use chime::Setup as SoundSetup;
 pub use leaving::{Closed, Unconfirmed};
 pub use run::{Options, RunError, demo, run};
 pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};
+pub use terminal::{Attach, claude_there};

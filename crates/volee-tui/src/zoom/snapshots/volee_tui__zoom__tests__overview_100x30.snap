@@ -7,12 +7,12 @@ expression: "screen(&mut app, size)"
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃                   ▸◆ lead-shop  ●                                    ┃
 │▸  ◆ lead-shop          ● │┃ ┌─────────────┬────────────┴──────────┐                              ┃
-│                          │┃ │  ◆ mission-billing  ○     ◆ mission-mobile  ○                      ┃
+│                          │┃ │  ◆ mission-billing  ●     ◆ mission-mobile  ●                      ┃
 │ ▾ MISSIONS ───────────── │┃ │    ├─ ● invoices ▷1         ├─ ● offline-cart ▷3                   ┃
-│   ◆ mission-billing    ○ │┃ │    ├─ ● receipts ▷3         ├─ ● onboarding ▷1                     ┃
-│   ◆ mission-mobile     ○ │┃ │    └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2                   ┃
-│   ◆ mission-search     ○ │┃ └────────────┐                                                       ┃
-│                          │┃    ◆ mission-search  ○                                               ┃
+│   ◆ mission-billing    ● │┃ │    ├─ ● receipts ▷3         ├─ ● onboarding ▷1                     ┃
+│   ◆ mission-mobile     ● │┃ │    └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2                   ┃
+│   ◆ mission-search     ● │┃ └────────────┐                                                       ┃
+│                          │┃    ◆ mission-search  ●                                               ┃
 │ ▾ ON THEIR OWN ───────── │┃      ├─ ● index ▷1                                                   ┃
 │   ○ nightly-deps       ○ │┃      ├─ ✓ results-page ▷2                                            ┃
 │   ○ try-ratatui        ○ │┃      └─ ● typo-tolerance ▷3                                          ┃

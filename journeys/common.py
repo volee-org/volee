@@ -304,7 +304,7 @@ def inside(ui):
 def selected(ui):
     """The name on the row the cursor is on in the list, cut as it is there, or ''."""
     for line in view(ui):
-        if line.startswith("▸"):
+        if line.startswith(("▸", "▌")):
             return next((word for word in line[1:].split() if len(word) > 1), "")
     return ""
 

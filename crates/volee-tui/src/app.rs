@@ -489,6 +489,8 @@ pub struct App {
     pub(crate) width: u16,
     /// The zoom of the Tree, and where it is drawn.
     pub(crate) zoom: crate::zoom::Zoom,
+    /// Where the list was last scrolled to.
+    pub(crate) roll: crate::rows::Roll,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
     /// What clicks do on what the screen always has, as last drawn.
@@ -578,6 +580,7 @@ impl App {
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
         self.opinions.clone_from(&self.snapshot.opinions);
+        self.hide_what_is_set_aside();
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
@@ -801,6 +804,7 @@ impl App {
             return format!("asked {}", self.above_it(agent));
         }
         self.preparing_short(agent)
+            .or_else(|| self.first_of_all(agent))
             .unwrap_or_else(|| status.words())
     }
 
@@ -1644,6 +1648,7 @@ impl App {
             Outcome::Quit => Some(Effect::Quit),
             Outcome::Demo => Some(Effect::Demo),
             Outcome::Ask(ask) => Some(Effect::Setup(ask)),
+            Outcome::Terminal(attach) => Some(self.open_terminal(attach, None)),
             Outcome::Reopen(attach) => Some(self.open_terminal(attach, Some(Ask::Follow))),
         }
     }
@@ -1770,7 +1775,12 @@ impl App {
         {
             self.overlay = None;
         }
+        // Claude Code did not open: nothing was closed, so nothing starts again.
+        let asked = self.live.is_some();
         let mut effect = self.take_key(key);
+        if effect.is_none() && self.live.is_none() {
+            effect = self.start_the_session_again(asked);
+        }
         if effect == Some(Effect::Quit)
             && !told
             && let Some(undone) = self.undone()
@@ -1786,6 +1796,18 @@ impl App {
         self.note_confirm();
         self.carry_the_hold();
         effect
+    }
+
+    /// The person closed Claude Code, opened so that it could ask what it had to: the
+    /// session of the setup starts again.
+    fn start_the_session_again(&mut self, closed: bool) -> Option<Effect> {
+        let wizard = self.setup.as_mut()?;
+        if !std::mem::take(&mut wizard.asking) || !closed {
+            return None;
+        }
+        wizard.busy = true;
+        wizard.note = Some("Starting the session again…".to_owned());
+        Some(Effect::Setup(Ask::Claude))
     }
 
     /// What quitting now would leave undone: the interface asks for it one after
@@ -2077,6 +2099,10 @@ impl App {
                 }
                 Err(why) => self.say(why),
             },
+            KeyCode::Char('s') => match self.can_press(Do::Sort) {
+                Ok(()) => self.sort_next(),
+                Err(why) => self.say(why),
+            },
             // Never refused, whatever the list: what follows is a text, and
             // its letters would act as keys.
             KeyCode::Char('/') if self.drawer().is_none() => self.open_sift(None),
@@ -2206,6 +2232,8 @@ impl App {
                 }
                 if self.uncovered(Shape::Tree) {
                     self.turn_tree(down);
+                } else if self.uncovered(Shape::List) {
+                    self.turn_list(down);
                 } else {
                     self.step(if down { 1 } else { -1 });
                 }

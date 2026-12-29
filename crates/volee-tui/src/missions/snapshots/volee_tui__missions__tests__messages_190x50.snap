@@ -4,15 +4,15 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                            ┃
-│   ◆ lead                     ○ │┃                                                                                                                                                          ┃
-│                                │┃  ▾ ◆ lead                        lead       idle         5 min   shop            main                Opus 5.5   38%                                      ┃
-│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│ ▾ LEADS ────────────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                                    REPOSITORY CHANGES         BRANCH                CTX  MODEL     ┃
+│   ◆ lead                     ○ │┃ ▾ ◆ lead            ○ idle       5 min   missions 4  workers 2                           shop                       main                  38%  Opus 5.5  ┃
+│                                │┃ ├── ◆ login-times   ✓ to read    6 min   How long does a login last? · 1 done · 3 next   shop-web                                         38%  Opus 5.5  ┃
+│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗ 38%  Opus 5.5  ┃
 │▸  ◆ checkout-sl║  ▌ For you  1 to read     Between agents                                                                                             tab the other part  ║                ┃
-│   ◆ volee 0.25.║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
+│   ◆ volee 0.25.║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║ 38%  Opus 5.5  ┃
 │   ◆ login-times║   TO READ · 1                                 │    ->     login-times · mission · shop-web                                                               ║                ┃
-│   ◆ search-cart║  ▌  ->   ✓ login-times                 6 min  │    LT     ✓ has finished · 6 min                                                                         ║                ┃
-│                ║  ▌  LT   How long does a login last?          │                                                                                                          ║                ┃
+│   ◆ search-cart║  ▌  ->   ✓ login-times                 6 min  │    LT     ✓ has finished · 6 min                                                                         ║ 38%  Opus 5.5  ┃
+│                ║  ▌  LT   How long does a login last?          │                                                                                                          ║ 38%  Opus 5.5  ┃
 │                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │ How long does a login last?                                                                              ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
@@ -50,5 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o result ──────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff  o result ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

@@ -13,7 +13,7 @@ expression: "screen(app, width, height)"
 │   ◆ checkout              ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ plumage                                                        ║                           ┃
-│   ⠋ nightly-deps          ║    the lead answers for me      on                     config.lua │                                                                ║                           ┃
+│   ⠋ nightly-deps          ║    the lead answers for me      off                   chosen here │                                                                ║                           ┃
 │   ○ try-ratatui           ║    automatic review             on                        default │ How the birds are drawn, the same everywhere.                  ║                           ┃
 │                           ║    reports                      wake                      default │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃

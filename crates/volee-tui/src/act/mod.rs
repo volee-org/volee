@@ -25,7 +25,7 @@ use volee_proto::act::{
     Acted, Decision, EditorParams, JournalLine, ReviewView, Settings, WorkView, WorktreeList,
 };
 use volee_proto::letters::LetterSent;
-use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
+use volee_proto::ui::{AsksAbove, DecisionCard, DecisionKind, UiAgent, WaitsForPerson};
 
 pub(crate) use again::Named;
 
@@ -40,6 +40,9 @@ const WORK_PACE_MS: i64 = 5_000;
 /// No key decides anything this long after a request appears or changes
 /// under the cursor: it was meant for what was there before.
 pub(crate) const GUARD_MS: i64 = 500;
+/// How long a wait set aside stays out of what the daemon sends: longer than its
+/// call may take, so that the answer always finds it.
+const QUIET_MS: i64 = 12_000;
 /// In Worktrees: removes the builds of the one under the cursor.
 const BUILDS: char = 'z';
 /// The same, of all those no agent is in.
@@ -442,8 +445,24 @@ pub struct Act {
     pub(crate) cursor: usize,
     /// How far a long text is scrolled.
     pub(crate) scroll: u16,
+    /// The waits just set aside.
+    set_aside: Vec<Quiet>,
     /// What is being done, so that it is not asked twice.
     pub(crate) busy: Option<&'static str>,
+}
+
+/// A wait the person just set aside, kept until the daemon surely knows.
+#[derive(Clone, Debug)]
+struct Quiet {
+    name: String,
+    session: String,
+    since: i64,
+    until: i64,
+    /// The daemon said that it did it.
+    taken: bool,
+    /// What was taken away, to give back if it is refused.
+    wait: Option<WaitsForPerson>,
+    above: Option<AsksAbove>,
 }
 
 /// The questions of a card: text, header, options, several allowed.
@@ -1300,10 +1319,8 @@ impl App {
             Ok(()) if what == Do::NotWaiting => {
                 let agent = self.agent_here().ok()?;
                 let since = self.may_set_aside(agent)?;
-                Some(Effect::Call(Call::NotWaiting(
-                    agent.session_id.clone(),
-                    since,
-                )))
+                let session = agent.session_id.clone();
+                Some(self.not_waiting(session, since))
             }
             Ok(()) => self.work_key(c),
             Err(why) => {
@@ -1703,6 +1720,70 @@ impl App {
         }
     }
 
+    /// `x`: `session` does not wait for the person since `since`. The screen says so
+    /// now, and takes it back if the daemon does not.
+    pub(crate) fn not_waiting(&mut self, session: String, since: i64) -> Effect {
+        if let Some(agent) = self.agent(&session) {
+            self.act.set_aside.push(Quiet {
+                name: Self::name(agent),
+                session: session.clone(),
+                since,
+                until: self.now + QUIET_MS,
+                taken: false,
+                wait: None,
+                above: None,
+            });
+            self.hide_what_is_set_aside();
+        }
+        Effect::Call(Call::NotWaiting(session, since))
+    }
+
+    /// Takes the waits just set aside out of the snapshot: one that was on its way
+    /// before the daemon knew still has them.
+    pub(crate) fn hide_what_is_set_aside(&mut self) {
+        let now = self.now;
+        self.act.set_aside.retain(|quiet| now < quiet.until);
+        for quiet in &mut self.act.set_aside {
+            let mut agents = self.snapshot.agents.iter_mut();
+            let Some(agent) = agents.find(|agent| agent.session_id == quiet.session) else {
+                continue;
+            };
+            let since = quiet.since;
+            let wait = agent.waits_for_person.take_if(|wait| wait.since == since);
+            quiet.wait = wait.or(quiet.wait.take());
+            let above = agent.asks_above.take_if(|asked| asked.since == since);
+            quiet.above = above.or(quiet.above.take());
+        }
+    }
+
+    /// What the daemon said of the oldest wait set aside.
+    fn aside_said(&mut self, ok: bool) {
+        if ok {
+            let mut asked = self.act.set_aside.iter_mut();
+            let Some(quiet) = asked.find(|quiet| !quiet.taken) else {
+                return;
+            };
+            quiet.taken = true;
+            let name = quiet.name.clone();
+            self.mention(format!("Set aside: {name} does not wait for you."));
+            return;
+        }
+        let quiet = std::mem::take(&mut self.act.set_aside);
+        let (taken, refused): (Vec<_>, Vec<_>) = quiet.into_iter().partition(|quiet| quiet.taken);
+        self.act.set_aside = taken;
+        if refused.is_empty() {
+            return;
+        }
+        for quiet in refused {
+            let mut agents = self.snapshot.agents.iter_mut();
+            if let Some(agent) = agents.find(|agent| agent.session_id == quiet.session) {
+                agent.waits_for_person = agent.waits_for_person.take().or(quiet.wait);
+                agent.asks_above = agent.asks_above.take().or(quiet.above);
+            }
+        }
+        self.arm();
+    }
+
     /// What came of an action, with the text it took if it was refused.
     fn acted(
         &mut self,
@@ -1713,6 +1794,9 @@ impl App {
         self.act.busy = None;
         if !acted.ok {
             self.acted_on_nothing();
+        }
+        if title == "wait" {
+            self.aside_said(acted.ok);
         }
         if title == "resume" {
             self.act.resuming = false;
@@ -1866,6 +1950,7 @@ impl App {
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.acted_on_nothing();
+                self.aside_said(false);
                 self.act.removing = None;
                 self.act.reading = false;
                 self.act.weighing = false;

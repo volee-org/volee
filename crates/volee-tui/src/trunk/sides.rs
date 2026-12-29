@@ -48,6 +48,19 @@ impl Kept {
         }
     }
 
+    /// Whether it has several missions, all on one side.
+    fn leaves_a_half_empty(&self) -> bool {
+        let (left, right) = (self.left.len(), self.right.len());
+        left.min(right) == 0 && left.max(right) > 1
+    }
+
+    /// Whether the missions of `birds` are on both sides here.
+    fn parts(&self, birds: &Self) -> bool {
+        let keys = || birds.left.iter().chain(&birds.right);
+        let has = |side| keys().any(|key| self.side_of(key) == Some(side));
+        has(Side::Left) && has(Side::Right)
+    }
+
     /// Adds what only `more` knows, under those of its side. What is here stays.
     fn join(&mut self, more: &Self) {
         let here = self.left.iter().chain(&self.right);
@@ -188,10 +201,22 @@ fn of_the_oak(tree: Option<&str>) -> Kept {
 }
 
 /// Begins with the sides of the last window.
+///
+/// The tree of a volee before 0.31 may have every mission on one side, with the
+/// sessions on their own in front of them. As the cards have these on one side too,
+/// a half of the screen would stay empty for good: that tree is set aside, once, and
+/// every mission gets a side by the rule of today.
 pub(crate) fn begin(app: &mut App, view: &Path) {
+    let first = !view.with_file_name(FILE).exists();
     let written = read(view).unwrap_or_default();
     let mut sides = written.clone();
-    sides.join(&of_the_birds(view));
+    let birds = of_the_birds(view);
+    // At the next starts too, until the birds are shown and leave a newer tree.
+    if birds.leaves_a_half_empty() && (first || written.parts(&birds)) {
+        app.aviary.begin(None);
+    } else {
+        sides.join(&birds);
+    }
     app.zoom.sides = sides;
     app.zoom.written = written;
 }

@@ -26,7 +26,7 @@ pub(crate) const TRIAL: &str = "VOLEE_BIRDS_AFTER_MS";
 /// How long before they come, and who said so.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Waits {
-    /// What `config.lua` says: it wins.
+    /// What `config.lua` says, unless one was chosen over it.
     pub(crate) config: Option<After>,
     /// What was chosen here.
     pub(crate) chosen: Option<After>,
@@ -234,11 +234,12 @@ impl App {
             }
             KeyCode::Enter => {
                 self.overlay = None;
-                if let Some(said) = self.waits_elsewhere() {
-                    self.say(format!("not kept: {said}, which wins"));
+                let after = After::CHOICES[window.at];
+                // Left as config.lua says: that is no choice.
+                if self.saver.waits.config == Some(after) {
                     return None;
                 }
-                let after = After::CHOICES[window.at];
+                self.saver.waits.config = None;
                 self.saver.waits.chosen = Some(after);
                 self.setting_kept("birds_after", after.written());
                 return Some(Effect::KeepWait(after));
@@ -267,7 +268,7 @@ pub(crate) fn draw(app: &App, window: Window, buffer: &mut Buffer, area: Rect) {
     );
     if let Some(said) = app.waits_elsewhere() {
         foot.extend(wrap(
-            &format!("{said}: it wins, ↵ will not keep yours."),
+            &format!("{said}: what you keep here wins over it."),
             inner,
         ));
     }
@@ -482,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn the_wait_is_chosen_from_the_menu_and_config_lua_wins() {
+    fn the_wait_is_chosen_from_the_menu_over_config_lua_too() {
         let mut app = app();
         for c in [' ', 'u', 'b'] {
             does(&mut app, &key(KeyCode::Char(c)));
@@ -504,9 +505,14 @@ mod tests {
             shown.contains(r#"config.lua sets birds_after = "never""#),
             "{shown}"
         );
-        does(&mut app, &key(KeyCode::Up));
+        // Left as it is, it is no choice.
         assert_eq!(does(&mut app, &key(KeyCode::Enter)), None);
         assert_eq!(app.idle_ms(), None);
+        app.choose_wait();
+        does(&mut app, &key(KeyCode::Up));
+        let kept = does(&mut app, &key(KeyCode::Enter));
+        assert_eq!(kept, Some(Effect::KeepWait(After::Minutes(30))));
+        assert!(app.idle_ms().is_some());
         // `b` shows them at once, as a key does.
         app.overlay = None;
         app.choose_wait();

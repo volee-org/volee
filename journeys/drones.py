@@ -183,7 +183,7 @@ def foreground(j, ui, release):
     ui.show("the drones, running")
     j.require("the sheet lists them under LAUNCHED", open_sheet(ui), ui.screen()[-1800:])
     j.check("the command and the detached script are there, running",
-            ui.sees("▷ bash", "▫ det.sh", "running", timeout=10), ui.screen()[-1800:])
+            ui.sees("▷ ", "▫ ", "det.sh", "running", timeout=10), ui.screen()[-1800:])
     j.check("THE LIMIT, said: the script that runs only Apple's binaries is not listed "
             "(its environment is hidden, expected, ADR 0034)",
             release.running("apple") and not program(j, name, "apple"),

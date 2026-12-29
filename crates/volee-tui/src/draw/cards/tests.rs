@@ -1509,6 +1509,23 @@ fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
         assert!(!tree.contains("idle"), "{keys}: {tree}");
     }
     assert!(!shown(&machine, "lead", "-").contains('○'));
+    // The rail, the detail under it and the sheet say the same.
+    let mut app = on("chief-02", machine.clone());
+    let buffer = draws(&mut app, (200, 56));
+    let left = Rect::new(0, 0, app.zoom.area.x, 56);
+    let rows: Vec<_> = (0..56).map(|y| row(&buffer, left, y)).collect();
+    let rail = rows.iter().find(|row| row.contains("◆ chief-02")).unwrap();
+    assert!(rail.contains('●') && !rail.contains('○'), "{rail}");
+    assert!(
+        rows.iter().any(|row| row.contains("● 3 at work")),
+        "{rows:#?}"
+    );
+    key(&mut app, KeyCode::Char('o'));
+    let buffer = draws(&mut app, (200, 56));
+    let whole = Rect::new(0, 0, 200, 56);
+    let mut sheet = (0..56).map(|y| row(&buffer, whole, y));
+    let state = sheet.find(|row| row.contains("state  ")).unwrap();
+    assert!(state.contains("● 3 at work"), "{state}");
     // Its agents at rest too, it is.
     for agent in &mut machine.agents {
         if agent.session_id.starts_with("hand-02") {
@@ -1518,4 +1535,129 @@ fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
     let tree = shown(&machine, "lead", "");
     assert!(!tree.contains("3 at work"), "{tree}");
     assert!(tree.contains("○ idle"), "{tree}");
+}
+
+/// Two leads, the first with the first mission and the second with the others.
+fn led_by_two(missions: usize) -> Snapshot {
+    let mut machine = busy(missions);
+    let mut second = machine.agents[0].clone();
+    (second.session_id, second.name) = ("other".to_owned(), Some("other".to_owned()));
+    machine.agents.insert(1, second);
+    for agent in &mut machine.agents {
+        if agent.place == Place::Mission && agent.session_id != "chief-00" {
+            agent.parent = Some("other".to_owned());
+        }
+    }
+    machine
+}
+
+#[test]
+fn under_two_leads_the_lineage_of_the_selected_one_is_lit_and_nobody_moves() {
+    use super::coat::bright;
+    let size = (200, 56);
+    let drawn = |selected: &str| {
+        let mut app = on(selected, led_by_two(3));
+        let buffer = draws(&mut app, size);
+        let places: Vec<_> = ids(&app).iter().map(|id| card(&app, id)).collect();
+        (app, buffer, places)
+    };
+    let (_, _, places) = drawn("lead");
+    let cases: [(&str, &[&str], &[&str]); 3] = [
+        (
+            "lead",
+            &["chief-00", "hand-00-0"],
+            &["chief-01", "hand-01-0", "other"],
+        ),
+        (
+            "other",
+            &["chief-01", "hand-02-1"],
+            &["chief-00", "hand-00-0", "lead"],
+        ),
+        (
+            "hand-01-0",
+            &["chief-01", "other"],
+            &["hand-01-1", "chief-02", "lead"],
+        ),
+    ];
+    for (selected, lit, not) in cases {
+        let (app, buffer, now) = drawn(selected);
+        assert_eq!(now, places, "{selected}");
+        let frame = |id: &str| {
+            let at = card(&app, id).unwrap();
+            buffer[(at.x, at.y + 1)].fg
+        };
+        let agent = |id: &str| app.agent(id).unwrap();
+        for id in lit {
+            assert_eq!(frame(id), bright(agent(id)), "{id}, {selected} is selected");
+            assert_ne!(bright(agent(id)), pale(agent(id)), "{id}");
+        }
+        for id in not {
+            assert_eq!(frame(id), pale(agent(id)), "{id}, {selected} is selected");
+        }
+        // So is the way to them on the trunk, and not all of it.
+        let trunk = |lit: bool| {
+            let color: Color = if lit { theme::LAVENDER } else { theme::FAINT }.into();
+            let mut cells = buffer.content.iter();
+            cells.any(|cell| "┣┫┗┛".contains(cell.symbol()) && cell.fg == color)
+        };
+        assert!(trunk(true) && trunk(false), "{selected}");
+    }
+}
+
+#[test]
+fn a_state_speaks_before_the_lineage_on_a_frame() {
+    let mut machine = led_by_two(2);
+    let waits = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    waits.unwrap().state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut app = on("lead", machine);
+    let (frame, _, _) = colors(&mut app, "hand-00-0");
+    assert_eq!(frame, theme::RED.into());
+}
+
+/// A coordinator that ended its turn with something to read, while one of its agents
+/// works: the mission is not said finished, its frame is not green, and what is to
+/// read is still said where there is room.
+#[test]
+fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
+    let mut machine = led_by_two(2);
+    let chief = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "chief-00");
+    let chief = chief.unwrap();
+    (chief.finished, chief.state) = (true, Some(Idle));
+    // A short name: both are said only where the frame has room for them.
+    chief.name = Some("c0".to_owned());
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    hand.unwrap().state = Some(Working);
+    let mut app = on("lead", machine.clone());
+    let chief = app.agent("chief-00").unwrap().clone();
+    assert_eq!(app.status(&chief), Status::Finished);
+    assert!(
+        app.at_work(&chief)
+            .is_some_and(|said| said.ends_with("at work"))
+    );
+    let (frame, _, _) = colors(&mut app, "chief-00");
+    assert_ne!(frame, theme::GREEN.into());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(shown.contains("to read · 1 at work"), "{shown}");
+    // Once they all rest, it is finished, in green.
+    for agent in &mut machine.agents {
+        if agent.parent.as_deref() == Some("chief-00") {
+            agent.state = Some(Idle);
+        }
+    }
+    let mut app = on("lead", machine);
+    let chief = app.agent("chief-00").unwrap().clone();
+    assert_eq!(app.at_work(&chief), None);
+    let (frame, _, _) = colors(&mut app, "chief-00");
+    assert_eq!(frame, theme::GREEN.into());
 }

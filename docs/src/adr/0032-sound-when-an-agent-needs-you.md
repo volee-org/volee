@@ -69,7 +69,8 @@ keeps (`tui.json`) with `config.lua` winning key by key.
   name, player, question, permission, opinion, finished }`), `volee sound set`, and the
   sound window of the interface (`space u n`), which can play the sound of a
   line (`p`). The last two write `sound.json` beside `config.lua`; a key that
-  `config.lua` sets wins and is marked as such. The daemon reads both at each
+  `config.lua` sets is marked as such, and what is chosen over it wins since
+  [0066](0066-settings-volee-writes.md). The daemon reads both at each
   sound, so a change needs no restart.
 - **A new crate, `volee-sound`.** The daemon, the command line and the interface
   all need the same settings, the same list of sounds and the same player.

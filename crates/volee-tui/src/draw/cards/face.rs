@@ -9,7 +9,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::tune::Change;
 use volee_proto::ui::{Drone, Place, UiAgent};
 
-use super::coat::{coat, pale};
+use super::coat::{bright, coat, pale};
 use super::{Window, gauge, leads_what, offer, subagent_mark};
 use crate::app::{App, Status};
 use crate::draw::windows::wrap;
@@ -40,6 +40,8 @@ pub(super) struct Face<'a> {
     programs: Vec<&'a Drone>,
     /// The agents its team is made of, when it stands for them.
     hides: usize,
+    /// On the lineage of the selected agent.
+    lit: bool,
 }
 
 /// What each line would say; empty when there is nothing to say.
@@ -73,14 +75,14 @@ fn cut(text: &str, width: usize, lines: usize) -> Vec<String> {
 }
 
 /// Words of an agent on one line, as long as a card can say.
-fn plain(text: &str) -> String {
+pub(in crate::draw) fn plain(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     words.join(" ").chars().take(READ).collect()
 }
 
 /// The question that waits for the person. Without its words, the frame has said
 /// all volee knows of it: what the agent does is worth more.
-fn question(app: &App, agent: &UiAgent) -> Option<String> {
+pub(in crate::draw) fn question(app: &App, agent: &UiAgent) -> Option<String> {
     let own = app.own_status(agent);
     if !own.waits_for_you() || own == Status::Failed {
         return None;
@@ -101,7 +103,7 @@ fn question(app: &App, agent: &UiAgent) -> Option<String> {
 }
 
 /// What it does now; at rest, the last thing it said, else the last it did.
-fn doing(app: &App, agent: &UiAgent) -> Option<String> {
+pub(in crate::draw) fn doing(app: &App, agent: &UiAgent) -> Option<String> {
     if let Some(view) = &agent.preparation {
         // It did not start: what it waits for is known.
         return Some(crate::prepare::step(view));
@@ -137,18 +139,20 @@ pub(crate) fn does_or_asks<'a>(
     Some((plain(&does), false))
 }
 
-/// What it works for: the goal of the mission, or its own task.
-fn purpose(app: &App, agent: &UiAgent) -> Option<String> {
+/// What it works for: the goal of the mission, or its own task. Nothing when that is
+/// only its name, which is on the frame: a session linked by hand, that was given none.
+pub(crate) fn purpose(app: &App, agent: &UiAgent) -> Option<String> {
     let goal = app.card_of(agent).and_then(|card| card.objective.clone());
     let goal = goal.or_else(|| agent.objective.clone());
     let goal = goal.map(|goal| sentences::first_sentence(&goal));
     goal.filter(|goal| !goal.is_empty())
         .or_else(|| agent.description.as_ref().map(|d| d.text.clone()))
+        .filter(|goal| *goal != app.title(agent) && *goal != App::name(agent))
 }
 
 /// How many agents work, wait or rest under it; for a mission with one agent, how
 /// far its actions are.
-fn counts(app: &App, agent: &UiAgent, width: usize) -> String {
+pub(in crate::draw) fn counts(app: &App, agent: &UiAgent, width: usize) -> String {
     if agent.place == Place::Lead {
         return leads_what(app, agent);
     }
@@ -272,7 +276,14 @@ impl<'a> Face<'a> {
             texts,
             programs,
             hides,
+            lit: false,
         })
+    }
+
+    /// Its frame has the whole color of its agent: it is on the lineage of the
+    /// selected one.
+    pub(super) fn light(&mut self) {
+        self.lit = true;
     }
 
     /// The rows of the card, its frame included.
@@ -344,7 +355,7 @@ impl<'a> Face<'a> {
         let (width, height) = (size(slot.width), size(self.height()));
         let mut own = Buffer::empty(Rect::new(0, 0, width, height));
         let marks = self.marks();
-        framed(app, &mut own, self.agent, &marks);
+        framed(app, &mut own, self.agent, &marks, self.lit);
         let text = width.saturating_sub(4);
         let mut y = 1;
         let mut joints = Vec::new();
@@ -468,10 +479,16 @@ fn beside(slot: &Slot, drop: Option<i32>) -> (i32, i32) {
 /// How the state is said on a frame, from the longest to a sign alone. It is
 /// never said by a color only.
 fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
-    if let Some(working) = app.at_work(agent) {
+    if let Some(words) = app.at_work(agent) {
         let sign = glyph(app, Status::Working);
-        let long = format!("{sign} {working} at work");
-        return [long.clone(), long.clone(), long, sign.to_owned()];
+        let long = format!("{sign} {words}");
+        // What its coordinator left to read is not hidden by who works.
+        let both = if status.is_to_read() {
+            format!("{sign} {} · {words}", Status::Result.words())
+        } else {
+            long.clone()
+        };
+        return [both, long.clone(), long, sign.to_owned()];
     }
     let sign = glyph(app, status);
     let words = app.words(agent, status);
@@ -517,22 +534,29 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
 }
 
 /// The color of the frame: what the agent wants from the person, else that it is
-/// selected, else its own, fainter.
-fn edge(app: &App, agent: &UiAgent, status: Status) -> Color {
+/// selected, else its own, fainter unless it is `lit`.
+fn edge(app: &App, agent: &UiAgent, status: Status, lit: bool) -> Color {
     let call = app.call_on_frame(agent, status);
     match call {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),
         Some(call) => call,
-        None if status.is_to_read() && !app.was_opened(&agent.session_id) => theme::GREEN.into(),
+        // Green says that a work is finished: not while somebody works in the mission.
+        None if status.is_to_read()
+            && app.at_work(agent).is_none()
+            && !app.was_opened(&agent.session_id) =>
+        {
+            theme::GREEN.into()
+        }
         None if Some(&agent.session_id) == app.selected.as_ref() => theme::LAVENDER.into(),
+        None if lit => bright(agent),
         None => pale(agent),
     }
 }
 
 /// The frame of a card, drawn on all of `own`: the name at the left in the color
 /// of the agent, then `marks` and the state at the right.
-fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)]) {
+fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)], lit: bool) {
     let status = app.status(agent);
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let area = own.area;
@@ -542,7 +566,7 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
         Frame::Plain
     };
     aside(own, area, "", frame);
-    super::border(own, edge(app, agent, status));
+    super::border(own, edge(app, agent, status, lit));
     let name = if app.leads(agent) {
         format!("◆ {}", app.title(agent))
     } else {

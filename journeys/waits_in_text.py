@@ -5,7 +5,8 @@ One haiku is told to reply with « J'attends ton accord pour publier. » and not
 no interface open one sound plays, once, and once more a minute later (`remind_after = 1`),
 then never again. The interface counts the agent among those that wait and shows its
 sentence; `w` writes the answer, which reaches it as the person's, and it no longer waits.
-It says it again: `x` sets that aside, and nothing reaches the agent. A second agent runs
+It says it again: `x` sets that aside, and nothing reaches the agent; the same from its
+conversation, where volee says what the key did. A second agent runs
 `volee waits`: it is shown as said, not guessed, and `x` does nothing on it. Then a
 question is held while the daemon is restarted: volee still shows it, says that only the
 agent's terminal takes the answer; `i` on it, in Messages, opens that terminal in volee, in
@@ -31,6 +32,7 @@ import time
 
 import common as C
 import journey as J
+import livekit as K
 import nomux as N
 import ours
 from clear_keeps_role import rows
@@ -146,6 +148,32 @@ def run(j):
     time.sleep(5)
     j.check("nothing was written to the agent", len(agent.prompts()) == before,
             agent.prompts()[-1:])
+
+    # ---- the same key, from its conversation --------------------------------------------------------
+    since = wait["since"]
+    j.require("the person writes again, and it says it a third time",
+              j.volee("tell", agent.name, SAY).returncode == 0 and says_it(j, agent, 3),
+              agent.pane.screen()[-400:])
+    j.require("it seems to wait again", j.wait(lambda: wait_of(j, agent).get("since", 0) > since, 30, 1),
+              wait_of(j, agent))
+    before = len(agent.prompts())
+    j.require("Enter opens its conversation, in NORMAL", K.open_view(j, ui, agent))
+    time.sleep(1)  # A key typed as the window comes is dropped.
+    ui.keys("x", pause=0)
+    j.check("x sets it aside there too, and volee says so",
+            ui.sees("Set aside: " + agent.name + " does not wait for you", timeout=20), ui.screen())
+    j.check("it waits no more", j.wait(lambda: not wait_of(j, agent), 20, 1), wait_of(j, agent))
+    time.sleep(1)
+    ui.keys("x", pause=0)
+    j.check("once more, volee says that there is nothing to set aside",
+            ui.sees("Nothing to set aside", timeout=20), ui.screen())
+    time.sleep(1)
+    ui.keys("m", pause=0)
+    j.check("a key of the tree says where it works", ui.sees("m works in the tree, not here", timeout=5),
+            ui.screen())
+    j.check("none of these keys reached the agent", N.mode(ui, agent.name) == "NORMAL"
+            and len(agent.prompts()) == before, agent.prompts()[-1:])
+    j.require("esc goes back to the tree", N.leave(ui, agent.name) and C.up(ui), ui.screen())
 
     # ---- 4. said, not guessed --------------------------------------------------------------------
     said = j.agent("said", "Use the Bash tool to run exactly the command of the next line, once, "
