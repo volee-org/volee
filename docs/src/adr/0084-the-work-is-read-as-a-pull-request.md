@@ -1,0 +1,126 @@
+# 0084. The work is read in volee as a pull request is read
+
+- Status: Proposed. Replaces one point of [0012](0012-finished-work.md) ("The diff is
+  read in the person's own tool; volee draws none"), amends
+  [0039](0039-a-popup-for-the-diff.md) (the popup stays, as the way to the person's own
+  tool) and [0011](0011-pre-review.md) (a finding is placed at its line when the line
+  is proven). Builds on [0013](0013-merge-and-fix-requests.md) and
+  [0051](0051-writing-to-an-agent.md) (a fix request) and on
+  [0060](0060-one-frame-for-every-window.md).
+- Date: 2026-12-29
+
+## Context
+
+Agents write more than a person can read. The person still has to read it, and volee
+gives them a flat list of files and a diff tool in a popup. The tool draws well, but
+volee does not know which line is under the eyes: it cannot keep what was read, put a
+remark on a line, show a finding where it applies, nor say what changed since.
+
+What others do well, read in their pages on 2026-12-29:
+
+- **GitHub and GitLab**: a tree of the files, a "Viewed" mark that a later change takes
+  off, comments held until they are sent together, generated files folded. GitHub
+  loads 400 lines of a file by itself and stops at 300 files and 20,000 lines
+  (<https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits>).
+- **delta**: the best drawing of a diff in a terminal (side by side, words that
+  changed, syntax). No tree, no state.
+- **lazygit, diffview.nvim**: a tree and a diff, staging, history. No remark, no mark.
+- **tuicr**: the closest. Marks files read, remarks on lines, numbered text copied for
+  an agent. It does not know the agent, its answer to each remark, the AI review, the
+  proof of the check, nor what changed since the last reading.
+- **difftastic**: a diff that follows the syntax.
+
+## Decision
+
+**volee draws the change itself, in one window, and knows what is on each line.**
+
+1. **A tree beside the diff.** Added, changed, deleted, renamed, lines added and
+   removed. The daemon reads the tree in one git command and each file's diff when it
+   is opened.
+2. **An order that helps**, by fixed tables of names that the person can change: tests,
+   then interfaces and data (schemas, migrations, API descriptions), then code, then
+   configuration. Generated and lock files are folded on one line and counted apart;
+   they are known by `linguist-generated` or `gitlab-generated` in `.gitattributes`
+   and by the lock file names volee already knows. One key gives the plain tree.
+3. **Moving**: file by file, change by change, by keyboard and by mouse.
+4. **A file is marked read**, and stays so until it changes: the mark is the pair of
+   its contents before and after (two git object names), kept on this machine. "3 of
+   12 files read".
+5. **A remark** on a line, a file or the whole change, kept as a draft. All of them
+   leave together as one fix request, numbered, each with its file, line and the line
+   quoted. The agent answers each with `volee remark <number> fixed|refused "<why>"`,
+   typed in its own session like `volee done`. volee shows what the agent said, and one
+   fact beside it: whether those lines changed since. The person closes a remark or
+   sends it again. A remark the agent did not answer says so.
+6. **Since my last reading.** volee keeps the commit that was read when remarks were
+   sent or the window closed. After a fix, the window opens on what changed since, and
+   one key gives the whole change again. When that commit is gone (history rewritten),
+   volee says so, and compares file by file with the contents that were read.
+7. **A finding of the AI review is shown at its line** when the file has not changed
+   since the review and the line is in the change; otherwise at its file, or in the
+   list. It is always labelled an opinion, and one key turns it into a remark.
+8. **The proof of the check** of 0.32.0 is in the first line of the window (tested on
+   this result, changed since the test, never tested), on the files that changed since
+   the test, and in the confirmation of the merge.
+9. **A diagram only when it helps**, on one key, never by itself:
+   - *The parts touched*, drawn by volee from git and from the manifests of a
+     workspace: which parts, how much, the links they declare, the link this change
+     adds. No model, no cost, exact. Not offered when one part is touched.
+   - *A drawing of a flow*, asked by the person, drawn by the same read-only session
+     as the review (ADR 0011). The model answers a list of steps, each with a file, a
+     line and a name. **volee checks every one**: the file is there at that commit and
+     the name is on that line. A link that is not found is drawn dotted and counted:
+     "AI drawing, an opinion: 7 of 8 links found in the code". Its price is said before
+     it is asked, and it is kept per commit.
+   - **Drawn in characters.** An image depends on the terminal application and on what
+     the multiplexer lets through; a page in a browser leaves the terminal and does not
+     follow over ssh. One key writes the diagram as Mermaid text, to open where the
+     person wants.
+10. **Two sizes.** Wide: the tree, the diff, and the work beside them. Under 120
+    columns: the diff alone, the tree on one key, the same keys.
+11. **Large changes stay fast.** Only the visible lines are drawn. A file's diff is
+    read when it is opened, and cut after a named number of lines with "load the rest".
+    Above a named number of files the folders start folded. The values are measured
+    before they are set.
+12. **The person's own tool stays one key away** for the file under the cursor: the
+    popup of ADR 0039, their editor, the pull request in the browser.
+
+## Limits
+
+- No syntax colours in this version: added, removed, and the words that changed.
+- The order rests on names. A file in the wrong group is moved by a setting, not by a
+  model.
+- "Fixed" is what the agent said. The fact beside it proves that lines changed, not
+  that the remark is answered.
+- A checked drawing has links that exist. It can still leave out the one that matters.
+- Marks and remarks live on one machine, for one person.
+
+## What volee leaves to others
+
+Staging, commits and rebases (lazygit). Editing, going to a definition (the editor,
+diffview). A diff that follows the syntax (difftastic). Discussion between several
+people, suggestions applied in one click, approvals, the checks of the forge (the forge;
+tuicr posts remarks there). volee reads the work of an agent before a merge, and sends
+remarks back to that agent.
+
+## Consequences
+
+- volee draws a diff: a new part to keep, and the point of ADR 0012 that refused it is
+  replaced. What is gained cannot be had from outside a tool.
+- One new command for agents (`volee remark`), one line in the fix request that names it.
+- The store keeps marks, remarks and the commit last read.
+- This record stays Proposed until the person chose between the two screens of the
+  mock-ups and a change of a thousand files was read without a wait.
+
+## Alternatives considered
+
+- **Keep delta in the popup and add a tree around it.** volee would not know the line,
+  so no remark, no finding in place, no mark that follows the file.
+- **Drive tuicr or diffview.** One more program to install, and its state is not
+  volee's: the answers of the agent and the proof of the check would live elsewhere.
+- **Post remarks on the pull request.** Needs a forge. May come as an option.
+- **Images for diagrams.** Three protocols, none everywhere, and volee's own terminals
+  pass no image (ADR 0039).
+- **Let the agent draw its own diagram in its report.** Not checked, and paid in the
+  heaviest context there is.
+- **A page in the browser for the whole review.** The person asked for a terminal tool.

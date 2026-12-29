@@ -79,6 +79,8 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
 | [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
 | [0074](0074-what-a-command-writes-is-shown.md) | What a command writes is shown, live |
+| [0083](0083-a-project-is-checked-and-prepared-on-a-yes.md) | A project is checked by facts, and prepared for agents only on a yes (proposed) |
+| [0084](0084-the-work-is-read-as-a-pull-request.md) | The work is read in volee as a pull request is read (proposed) |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

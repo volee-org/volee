@@ -103,6 +103,8 @@
   - [0072. An agent can ask what you think, and go on](adr/0072-an-agent-asks-what-you-think.md)
   - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
   - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
+  - [0083. A project is checked by facts, and prepared for agents only on a yes](adr/0083-a-project-is-checked-and-prepared-on-a-yes.md)
+  - [0084. The work is read in volee as a pull request is read](adr/0084-the-work-is-read-as-a-pull-request.md)
   - [Template](adr/template.md)
 
 # Project
