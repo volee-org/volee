@@ -265,7 +265,7 @@ impl App {
             ));
             return None;
         };
-        self.output = Shown::of(&agent.session_id, &first.id);
+        *self.output = Shown::of(&agent.session_id, &first.id);
         self.overlay = Some(Overlay::Output);
         self.next_output()
     }
@@ -280,7 +280,7 @@ impl App {
         let id = all[usize::try_from(to).ok()?].id.clone();
         if id != self.output.id {
             let session = self.output.session.clone();
-            self.output = Shown::of(&session, &id);
+            *self.output = Shown::of(&session, &id);
         }
         self.next_output()
     }
@@ -292,7 +292,7 @@ impl App {
             KeyCode::Esc | KeyCode::Char('q') => {
                 // What was under the window is as it was left.
                 self.overlay = None;
-                self.output = Shown::default();
+                *self.output = Shown::default();
             }
             KeyCode::Tab | KeyCode::Right | KeyCode::Char('l') => return self.output_turn(1),
             KeyCode::BackTab | KeyCode::Left | KeyCode::Char('h') => {
@@ -310,7 +310,7 @@ impl App {
             KeyCode::Char('o') | KeyCode::Enter => {
                 let session = self.output.session.clone();
                 self.overlay = None;
-                self.output = Shown::default();
+                *self.output = Shown::default();
                 return self.view_agent(session, crate::live::ViewMode::Normal);
             }
             _ => {}

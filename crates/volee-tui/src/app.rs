@@ -476,9 +476,9 @@ pub struct App {
     /// The second tab of Messages.
     pub(crate) talk: crate::talk::Talk,
     /// The last lines of what runs, for the zoom.
-    pub(crate) last: crate::output::Last,
+    pub(crate) last: Box<crate::output::Last>,
     /// The window of what an agent launched.
-    pub(crate) output: crate::output::Shown,
+    pub(crate) output: Box<crate::output::Shown>,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
     /// What was under the button when it went down: the click is for that,
