@@ -65,7 +65,7 @@ def run(j):
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
     C.to_list(ui)
     j.check("the list has it, as a mission", j.wait(
-        lambda: any(worker in line and "mission" in line for line in C.view(ui)), 15), ui.screen())
+        lambda: any(worker in line and ("◆" in line or "mission" in line) for line in C.view(ui)), 15), ui.screen())
 
     # ---- a lead whose workers are haiku and low ----------------------------------
     C.to_tree(ui)

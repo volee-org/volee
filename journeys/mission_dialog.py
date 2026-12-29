@@ -64,6 +64,8 @@ def run(j):
     agents = j.wait(tree, 240, 2)
     j.require("volee lists the lead, the coordinator and the worker", agents,
               sorted(listed(j)))
+    # Claude Code may list it a moment before volee knows who started it.
+    agents = j.wait(lambda: listed(j).get(worker, {}).get("parent") and tree(), 15, 1) or agents
     boss, coordinator, working = agents[lead], agents[mission], agents[worker]
     j.ids.append(working["session_id"])
     j._write_allowed()

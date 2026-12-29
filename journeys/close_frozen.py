@@ -47,6 +47,8 @@ def run(j):
         found = listed(j)
         return found if all(n in found for n in (lead, mission, worker)) else None
     found = j.wait(agents, 240, 2)
+    # Claude Code may list the worker a moment before volee knows whose it is.
+    j.wait(lambda: listed(j).get(worker, {}).get("mission") == mission, 15, 0.5)
     j.require("volee lists the lead, the coordinator and the worker", found, sorted(listed(j)))
     for name in (mission, worker):
         j.ids.append(found[name]["session_id"])

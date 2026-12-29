@@ -177,7 +177,7 @@ class Install:
 
     def tui_window(self, extra=None):
         """`volee` in a window, with this home and only the variables named."""
-        pairs = ["HOME=" + self.home, "PATH=" + self.env["PATH"], "TERM=xterm-256color",
+        pairs = ["HOME=" + self.home, "PATH=" + self.env["PATH"], "TERM=xterm-256color", "TMPDIR=" + self.env["TMPDIR"],
                  "LANG=en_US.UTF-8"] + ["{}={}".format(k, v) for k, v in (extra or {}).items()]
         script = '"$0" "$@"; echo "volee-ended $?"; exec sleep 600'
         return self.j.window(["env", "-i", *pairs, "sh", "-c", script, self.volee_path],

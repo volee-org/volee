@@ -437,9 +437,16 @@ class Addresses:
                 there = set()
             for name in set(self.made) - there:
                 self._remove(name)
-            for name in there - set(self.made):
+            for name in there:
                 own, address = os.path.join(self.folder, name), os.path.join(SOCKETS, name)
                 try:
+                    if name in self.made:
+                        now = os.stat(own)
+                        if now.st_ino != self.made[name]:
+                            self._remove(name)  # Another one was made there since.
+                        elif now.st_mode & 0o777 != 0o700:
+                            os.chmod(own, 0o700)  # Claude Code gave it its own mode after us.
+                        continue
                     if os.stat(own).st_mode & 0o777 != 0o600:
                         continue  # Claude Code is still making it.
                     os.chmod(own, 0o700)
@@ -1045,8 +1052,10 @@ class Journey:
                    "[init]\n\tdefaultBranch = main\n")
         write_text(os.path.join(self.home, ".config", "git", "ignore"),
                    "**/.claude/settings.local.json\n")
-        # The shells a person types in: their PATH is that of the machine, and no first question.
-        path = 'export PATH={}\n'.format(shlex.quote(self.person.get("PATH", "")))
+        # The shells a person types in: the PATH of the machine after the commands of the run, for
+        # `claude` is the shim there too, and no first question.
+        path = 'export PATH={}\n'.format(shlex.quote(os.pathsep.join(
+            [os.path.join(self.workdir, "bin"), self.person.get("PATH", "")])))
         for name in (".zshrc", ".profile", ".bash_profile"):
             write_text(os.path.join(self.home, name), path)
         write_text(os.path.join(self.home, ".config", "fish", "config.fish"), "set -g fish_greeting\n" + path)
@@ -1772,6 +1781,10 @@ def main(name, run, sandbox=None, description=None, rex=False, lists_tmp=False):
     sys.stderr = Redactor(sys.stderr, SECRET[0])
     binary = os.path.abspath(args.volee) if args.volee else build()
     journey = Journey(name, binary, model=args.model, keep=args.keep)
+    # What the journey runs by itself, git and a compiler among them, is at home there too: the
+    # settings and the temporary files of the person are closed.
+    os.environ.update(TMPDIR=journey.person["TMPDIR"], PATH=journey.person["PATH"],
+                      GIT_CONFIG_GLOBAL=os.path.join(journey.home, ".gitconfig"))
     started = time.time()
     stopped = play(journey, run, sandbox, args.keep)
     lines, status = verdict(name, journey.results, time.time() - started, stopped)

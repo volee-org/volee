@@ -57,7 +57,9 @@ def build_older(workdir):
     text = J.read_text(manifest)
     # The package version and the versions the crates ask of each other.
     current = re.search(r'(?m)^version = "([0-9.]+)"', text).group(1)
-    lowered = text.replace('"{}"'.format(current), '"0.0.1"')
+    lowered = "".join(line.replace('"{}"'.format(current), '"0.0.1"')
+                      if line.startswith("version") or "path =" in line else line  # Not a crate of somebody.
+                      for line in text.splitlines(True))
     J.write_text(manifest, lowered)
     target = os.path.join(tempfile.gettempdir(), "volee-journeys-older-target")
     env = dict(J.cargo_path(J.clean_environment()), CARGO_TARGET_DIR=target)

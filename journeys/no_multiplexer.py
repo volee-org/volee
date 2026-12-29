@@ -63,7 +63,7 @@ def run(j):
     j.check("it ran it in the background, with the setup's arguments (--bg, a name, a model)",
             "--bg" in call and "--model" in call, N.show_arguments(call))
     N.check_run_daemon(j)
-    session = j.wait(lambda: N.find_session(j, SETUP, sandbox, before), 60, 1)
+    session = j.wait(lambda: N.setup_session(j, before), 60, 1)
     j.require("Claude Code lists the setup session", session)
     N.adopt_id(j, session)
     j.check("it is a background session, with a live process",
