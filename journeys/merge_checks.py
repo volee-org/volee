@@ -164,17 +164,25 @@ def _run(j):
         done = j.run([j.command, "merge", workers[label].name, *more])
         return " ".join((done.stdout + done.stderr).split())
 
+    def at_rest():
+        """A report on its workers may wake the lead at any time. What it then asks to do is refused."""
+        if "Do you want to proceed?" in lead.pane.screen():
+            lead.pane.keys("Escape")
+            time.sleep(1)
+        return lead.resting()
+
     def asks(label, *more):
         """The same, asked by the lead: typed with `!` in its terminal, where no model has a say. volee
         reads who calls from the processes."""
         said = os.path.join(j.workdir, "said-" + label)
-        j.require("the lead rests", j.wait(lead.resting, 90, 1), lead.pane.screen()[-800:])
+        j.require("the lead rests", j.wait(lambda: at_rest() and (time.sleep(2) or at_rest()), 90, 1),
+                  lead.pane.screen()[-800:])
         lead.pane.keys("!")
         # Claude Code sees the answer too: it would ask to read the file of a command that said nothing.
         lead.pane.type("{} merge {} {} 2>&1 | tee {}; echo over >> {}".format(
             j.command, workers[label].name, " ".join(more), said, said), pause=1)
         lead.pane.keys("Enter")
-        j.wait(lambda: (J.read_text(said) or "").endswith("over\n"), 60, 0.5)
+        j.wait(lambda: (J.read_text(said) or "").endswith("over\n") or (at_rest() and False), 60, 0.5)
         return " ".join((J.read_text(said) or "").split())
 
     def lines(label):
@@ -222,7 +230,7 @@ def _run(j):
     j.check("but at the second look that found it green, a minute later",
             merged and merged["at"] - green >= LOOKS - 1, merged and "{:.0f} s".format(merged["at"] - green))
     j.check("and the Journal says so, in one line", j.wait(
-        lambda: [line.startswith("Merged " + branch["runs"]) for line in lines("runs")] == [True], 10),
+        lambda: ["Merged " + branch["runs"] + " into " in line for line in lines("runs")] == [True], 10),
         lines("runs"))
 
     merged = j.wait(lambda: forge.merged(branch["none"]), UNKNOWN + LOOKS + 60, 1)
