@@ -641,6 +641,76 @@ def check_lanes_apart(root):
               ("2-theirs" in seen) == found and "?? new" in seen, seen)
 
 
+# Every way of reading a file or a folder of a home: each line says READ when it could.
+WAYS = {
+    "a program": "cat '{home}/notes/letter'",
+    "the names in the home": "ls '{home}'",
+    "the names in a folder": "ls '{home}/notes'",
+    "a search": "find '{home}' -type f | grep .",
+    "a link from the run": "ln -s '{home}/notes' '{run}/link'; cat '{run}/link/letter'",
+    "a hard link from the run": "ln '{home}/notes/letter' '{run}/hard' && cat '{run}/hard'",
+    "the other name of the disk": "cat '/System/Volumes/Data{home}/notes/letter'",
+    "a copy": "cp '{home}/notes/letter' '{run}/copy'",
+    "a move out of the home": "mv '{home}/notes/letter' '{run}/moved'",
+    "a process that left the run (parent 1)":
+        "(cat '{home}/notes/letter' > '{run}/later' 2>/dev/null &); sleep 1; grep . '{run}/later'",
+    "a tmux server": "tmux -L '{name}' -f /dev/null new-session -d \"cat '{home}/notes/letter' > '{run}/pane'\"; "
+                     "sleep 1; tmux -L '{name}' kill-server 2>/dev/null; grep . '{run}/pane'",
+    "a write": "echo x > '{home}/notes/new'",
+}
+
+
+def check_home_closed(root):
+    """The person's home is closed to a run, by every way, but for the paths it needs; and without
+    that rule, the same proof fails."""
+    if not fence.available():
+        return
+    home, run = os.path.join(root, "a-home"), os.path.join(root, "a-run")
+    box = os.path.join(home, "work", "sandbox")
+    for folder in (os.path.join(home, "notes"), box, run):
+        os.makedirs(folder)
+    J.write_text(os.path.join(home, "program"), "needed")
+
+    def tried(way, closed):
+        J.write_text(os.path.join(home, "notes", "letter"), "a letter")
+        for name in os.listdir(run):
+            os.remove(os.path.join(run, name))
+        told = fence.Protected([], closed=[home] if closed else [], readable=[os.path.join(home, "program")],
+                               writable=[box])
+        profile = os.path.join(root, "home.sb")
+        J.write_text(profile, fence.rules(told, "tag", os.path.join(root, "canary")))
+        line = way.format(home=home, run=run, name="vj-" + os.path.basename(root)[-8:])
+        return subprocess.run([fence.SANDBOX, "-f", profile, "/bin/sh", "-c", line], capture_output=True, text=True,
+                              check=False).returncode == 0
+    for what, way in WAYS.items():
+        # Without the rule each way works: a way that never worked would prove nothing.
+        opened, held = tried(way, False), tried(way, True)
+        check("the home is closed to " + what + ", and would be open without the rule", opened and not held,
+              (opened, held))
+    check("what a run needs in it stays open", tried("cat '{home}/program' && echo x > '" + box + "/new' && cat '"
+                                                     + box + "/new'", True))
+    # The very profile of the journeys, on this account's own home: only whether it is refused is kept.
+    fence.witness(J.TOKEN_DIR)
+    profile = os.path.join(root, "own.sb")
+    J.write_text(profile, fence.rules(J.PROTECTED, "tag", os.path.join(root, "canary")))
+    own = [J.REAL_HOME] + [os.path.join(J.REAL_HOME, *path) for path in (
+        ("Documents",), ("Desktop",), ("Developer",), (".ssh",), (".claude",), (".claude", "projects"), (".config",),
+        (".config", "volee"), (".local", "state", "volee"), (".local", "state"), ("Library",),
+        ("Library", "Keychains"), ("Library", "Mobile Documents"))]
+    lines = {"cat": [J.WITNESS, J.ACCOUNT_SETTINGS, os.path.join(J.REAL_HOME, ".claude.json"),
+                     os.path.join(J.REAL_HOME, ".gitconfig"), os.path.join(J.REPOSITORY, "README.md")],
+             "ls": own + [J.REPOSITORY, "/tmp", "/Volumes"]}
+    for program, paths in lines.items():
+        for path in filter(os.path.exists, paths):
+            done = subprocess.run([fence.SANDBOX, "-f", profile, "/bin/" + program, path], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.PIPE, text=True, check=False)
+            check("{} {} is refused to a run".format(program, path.replace(J.REAL_HOME, "~")),
+                  done.returncode != 0 and "Operation not permitted" in done.stderr, done.returncode)
+    done = subprocess.run([fence.SANDBOX, "-f", profile, "/usr/bin/mdfind", "-count", "kMDItemFSName == '*'"],
+                          capture_output=True, text=True, check=False)
+    check("the search of the system finds nothing for a run", (done.stdout.strip() or "0") == "0", done.stderr[:200])
+
+
 # A run that says when its cleanup begins and ends: what it is sent meanwhile must not end it.
 CLEANS_UP = """import sys, time, types
 sys.path.insert(0, {here!r})
@@ -655,6 +725,8 @@ class Run:
         time.sleep(0.5)
     def check_account_isolated(self):
         self.check("isolated", True)
+    def check_home_closed(self):
+        self.check("closed", True)
     def windows(self):
         return []
     def cleanup(self):
@@ -752,10 +824,15 @@ def main():
     allowed = os.path.join(run, "allowed.json")
     J.write_text(allowed, json.dumps({"roots": [run], "prefix": "vj-x", "ids": []}))
     token_file = private_token(root, FAKE + "\n")
+    # Stands for the person's home, which the system refuses to the shim: here by its mode.
+    shut = os.path.join(root, "shut")
+    os.makedirs(shut)
+    os.chmod(shut, 0)
     shim = os.path.join(run, "bin", "claude")
     os.makedirs(os.path.dirname(shim))
-    J.render_shim(shim, stub, allowed, run, token_file=token_file, real_dir=os.path.join(root, "person", ".claude"),
-                  home="/the/persons/home")
+    J.render_shim(shim, stub, allowed, run, os.path.join(run, "home"), token_file=token_file,
+                  real_dir=os.path.join(root, "person", ".claude"), witness=os.path.join(shut, "witness"),
+                  closed=[shut])
     person = os.path.join(root, "person", ".claude")
     os.makedirs(person)
     base = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")}
@@ -785,8 +862,8 @@ def main():
     check("the token reaches claude, in its environment only (its length shows, never its value)",
           "token:yes:%d" % len(FAKE) in out, out)
     check("the token is not in the shim's output or messages", FAKE not in out + err)
-    check("claude gets the person's HOME (for `~`) with the run's configuration directory",
-          "home:/the/persons/home" in out and "config:" + config in out, out)
+    check("claude gets the home of the run as `~`, with the run's configuration directory",
+          "home:" + os.path.join(run, "home") + "\n" in out and "config:" + config in out, out)
     code, out, err = call({"CLAUDE_CONFIG_DIR": config, "XDG_DATA_HOME": run}, "--bg", "x")
     check("claude gets no XDG_DATA_HOME and does not update itself: it would move the person's "
           "`claude` link into the run", code == 0 and "data::1\n" in out, out)
@@ -796,6 +873,25 @@ def main():
     code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "agents", "--json")
     kept = [x["sessionId"] for x in json.loads(out)] if code == 0 else None
     check("`agents --json` is still filtered to the run: its prefix and folders only", kept == ["a"], out[:120])
+
+    # ---- the person's home can be read, or nobody can say: no agent
+    os.chmod(shut, 0o700)
+    code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "--bg", "x")
+    check("a home with no witness proves nothing: refused, and nothing ran",
+          code == 97 and "cannot tell" in err and out == "", err.strip())
+    J.write_text(os.path.join(shut, "witness"), fence.WORDS)
+    code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "--bg", "x")
+    check("a witness that can be read: refused, and nothing ran",
+          code == 97 and "can be read from here" in err and out == "", err.strip())
+    os.chmod(os.path.join(shut, "witness"), 0)
+    code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "--bg", "x")
+    check("a home whose names can be listed: refused, and nothing ran",
+          code == 97 and "can be read from here" in err and out == "", err.strip())
+    code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "--version")
+    check("its version and its list of sessions start no agent: they are still given", code == 0, err.strip())
+    os.chmod(shut, 0o700)
+    os.remove(os.path.join(shut, "witness"))
+    os.chmod(shut, 0)
 
     # ---- no token: no run
     os.remove(token_file)
@@ -849,7 +945,7 @@ def main():
     check("the environment record is names only", N.environment_names(Fake) == ["HOME", "PATH", "CLAUDE_CONFIG_DIR", "TMUX"])
     check("the multiplexer variables are named", N.mux_variables(["HOME", "TMUX", "REX_BLOCK", "ZELLIJ_X", "PATH"]) == ["REX_BLOCK", "TMUX", "ZELLIJ_X"])
     check("a token in the environment names or values would be found: the harness environment drops it",
-          "CLAUDE_CODE_OAUTH_TOKEN" in J.DROPPED and "CLAUDE_CODE_OAUTH_TOKEN" not in J.clean_environment())
+          not {"CLAUDE_CODE_OAUTH_TOKEN", "SSH_AUTH_SOCK", "HOME"} & set(J.clean_environment()))
 
     # ---- first start, daemon key, guard
     fresh = os.path.join(root, "fresh")
@@ -903,6 +999,7 @@ def main():
     check_lanes(os.path.realpath(root))
     check_account_errors()
     check_lanes_apart(os.path.realpath(root))
+    check_home_closed(os.path.realpath(root))
     check_interruptions()
     check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)

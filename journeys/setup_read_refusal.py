@@ -38,7 +38,7 @@ def run(j, nomux=False):
     N.log_claude(j)
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
     j.require("the journey's daemon starts", j.start_daemon())
     os.remove(j.config_file)
 

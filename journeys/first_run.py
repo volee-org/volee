@@ -9,7 +9,6 @@ No model is asked anything: one idle haiku session is there to be found.
     python3 journeys/first_run.py
 """
 import glob
-import hashlib
 import json
 import os
 import time
@@ -18,14 +17,6 @@ import re
 import common as C
 import journey as J
 import nomux as N
-
-
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
 
 
 def run(j):
@@ -37,7 +28,7 @@ def run(j):
     account = os.path.join(j.home, ".claude", "settings.json")
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
     repos_file = os.path.join(j.config_dir, "repos.json")
 
     # An empty home has no config.lua, so its daemon would listen on volee's default

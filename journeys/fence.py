@@ -4,7 +4,9 @@ they use, and it is told apart from the person, who may use both at the same tim
 On macOS the whole journey runs under `sandbox-exec`: itself, and all it starts, even what
 detaches (a tmux server, Claude Code's background service). Everything is allowed but what
 `rules` denies: writing to the protected files, calling the person's own daemons, running their
-volee, sending a signal to a process of theirs. The system refuses the act itself and logs it
+volee, sending a signal to a process of theirs. Nor can it read their home: not a file, not the
+names in a folder, but for the few paths `J.readable` names. The agents of a journey are real ones,
+and what they read goes to a model. The system refuses the act itself and logs it
 with the tag of the run, the program and the file. `run` stays outside, reads that log and
 stops the journey at the first refusal. What the person does has no tag: it stops nothing.
 
@@ -29,6 +31,8 @@ SANDBOX = "/usr/bin/sandbox-exec"
 LOG = "/usr/bin/log"
 # Says to a journey that it runs inside, and which file it may try to write to prove it.
 VARIABLE = "VOLEE_JOURNEY_FENCE"
+# What the file says that nothing inside may read (see `witness`).
+WORDS = "The journeys must not be able to read this file.\n"
 REFUSED = re.compile(r"Sandbox: (.+?)\((\d+)\) deny\(\d+\) (.+)$")
 
 
@@ -49,7 +53,8 @@ def inside(pid=None):
 class Protected:
     """What a run may not touch."""
 
-    def __init__(self, files, prefixes=(), sockets=(), programs=(), unlisted=()):
+    def __init__(self, files, prefixes=(), sockets=(), programs=(), unlisted=(), closed=(), readable=(),
+                 writable=(), secret=()):
         self.files = list(files)        # Files and folders, with all they hold.
         self.prefixes = list(prefixes)  # Every path that starts so.
         self.sockets = list(sockets)
@@ -57,6 +62,14 @@ class Protected:
         # Folders whose names cannot be listed: what does not know a name in there cannot find
         # it. Refused in silence, for a program that lists one does nothing wrong.
         self.unlisted = list(unlisted)
+        # Folders nobody inside reads, nor lists, nor writes in, but for the paths, files or folders,
+        # of `readable` and of `writable`. Refused in silence: a program that looks for its
+        # settings does nothing wrong. A `stat` still says that a path is there, and its size.
+        self.closed = list(closed)
+        self.readable = list(readable)
+        self.writable = list(writable)
+        # Every path that matches one of these is closed too.
+        self.secret = list(secret)
 
 
 def quoted(text):
@@ -72,6 +85,22 @@ def rules(protected, tag, canary, allowed=()):
     """The profile given to `sandbox-exec`. The last rule that matches wins."""
     told = " (with message {}))".format(quoted(tag))
     lines = ["(version 1)", "(allow default)"]
+    quiet = " (with no-log))"
+    for path in protected.closed:
+        lines += ["(deny file-read-data file-read-xattr file-write* (subpath {})".format(quoted(real(path))) + quiet]
+    for expression in protected.secret:
+        lines.append('(deny file-read-data (regex #"{}")'.format(expression) + quiet)
+    for path in protected.readable + protected.writable:
+        # In the very words of the refusal: a wider one does not lift it.
+        lines.append("(allow file-read-data file-read-xattr (subpath {}))".format(quoted(real(path))))
+    for path in protected.writable:
+        lines.append("(allow file-write* (subpath {}))".format(quoted(real(path))))
+    if protected.closed:
+        # What answers for a file without opening it: the search of the system, the other
+        # applications (`open`, Apple events), and the agent that holds the keys of the person.
+        lines += ['(deny mach-lookup (global-name-regex #"^com\\.apple\\.metadata\\.mds")' + quiet,
+                  "(deny lsopen" + quiet, "(deny appleevent-send" + quiet,
+                  '(deny network-outbound (regex #"^/private/tmp/com\\.apple\\.launchd\\.")' + quiet]
     for path in protected.files + [canary]:
         lines.append("(deny file-write* (subpath {})".format(quoted(real(path))) + told)
     for path in protected.prefixes:
@@ -89,7 +118,7 @@ def rules(protected, tag, canary, allowed=()):
     # `ps` runs with the rights of root, which a sandbox refuses. It writes nothing.
     lines.append('(allow process-exec* (literal "/bin/ps") (with no-sandbox))')
     # Where the caller asked for the proofs, even when that is below a protected folder.
-    lines += ["(allow file-write* (subpath {}))".format(quoted(real(path))) for path in allowed]
+    lines += ["(allow file-read-data file-read-xattr file-write* (subpath {}))".format(quoted(real(path))) for path in allowed]
     return "\n".join(lines) + "\n"
 
 
@@ -121,6 +150,19 @@ def try_canary():
             return False
     except PermissionError:
         return True
+
+
+def witness(folder):
+    """Outside: a file of the person's home that anybody may read, whose name goes to the run. What
+    cannot read it inside is refused by the system, and not for want of a file."""
+    path = os.path.join(folder, "witness")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as file:
+        file.write(WORDS)
+    with open(path, encoding="utf-8") as file:
+        if file.read() != WORDS:
+            raise SystemExit("the witness {} cannot be read back: nothing was run".format(path))
+    return path
 
 
 def run(command, protected, allowed=(), say=print, env=None, **options):

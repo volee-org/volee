@@ -18,7 +18,7 @@ import common as C
 import journey as J
 from common import REST, listed, state
 from resume import running
-from stale_window import LOOK, SIZES, build_older, install, resize, version_of
+from stale_window import LOOK, SIZES, build_older, install, older_first, resize, version_of
 
 COMMAND = "volee daemon stop && volee daemon start"
 
@@ -101,4 +101,5 @@ def run(j):
 
 
 if __name__ == "__main__":
+    older_first()
     J.main("older-daemon", run, sandbox="alpha", description=__doc__)

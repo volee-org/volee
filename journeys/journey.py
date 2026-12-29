@@ -75,6 +75,8 @@ ACCOUNT = "the test account answered: "
 # the environment of that one call. Never printed, logged, or written to a proof.
 TOKEN_DIR = os.path.join(REAL_HOME, ".local", "state", "volee-journeys")
 TOKEN_FILE = os.path.join(TOKEN_DIR, "claude-oauth-token")
+# In the person's home, and closed to the run: see `fence.witness`.
+WITNESS = os.path.join(TOKEN_DIR, "witness")
 # Claude Code's background daemon of an account: /tmp/cc-daemon-<uid>/<sha256(config dir)[:8]>.
 DAEMON_ROOT = "/tmp/cc-daemon-" + str(os.getuid())
 
@@ -94,9 +96,29 @@ def daemon_key(config_dir):
 REAL_DAEMON_KEY = daemon_key(CLAUDE_DIR)
 
 
-def protected(home, sockets=(), unlisted=()):
+def readable(home, binaries=()):
+    """The only paths of the person's home, `home`, that a journey and its agents can read. Each is
+    here because something does not start without it; nothing of the person's is among them."""
+    found = [os.path.join(home, ".local", "bin", "claude"),  # A link to the next one.
+             os.path.join(home, ".local", "share", "claude", "versions"),
+             os.path.join(home, ".bun", "bin", "bun"),       # For `prepare`: a program.
+             os.path.dirname(os.path.abspath(__file__)),     # The journeys, which are public.
+             os.path.join(REPOSITORY, "Cargo.toml"),         # The version `cli` expects.
+             TOKEN_FILE]                                     # The run's own account: agents have it.
+    return found + [os.path.realpath(path) for path in binaries if path]
+
+
+def tried():
+    """The volee programs a run is given, by its words and by its environment."""
+    words = sys.argv[1:]
+    given = [word.split("=", 1)[1] for word in words if word.startswith("--volee=")]
+    given += [after for word, after in zip(words, words[1:]) if word == "--volee"]
+    return given + [os.environ.get("VOLEE_JOURNEY_OLDER")]
+
+
+def protected(home, sockets=(), unlisted=(), **more):
     """What a journey can neither write to, call nor run while it is inside the fence, for the
-    person whose home is `home`."""
+    person whose home is `home`. `more` says what it cannot read (`fence.Protected`)."""
     def at(*path):
         return os.path.join(home, *path)
     return fence.Protected(
@@ -107,7 +129,7 @@ def protected(home, sockets=(), unlisted=()):
                at(".local", "bin"), at(".local", "share", "claude")],
         # `.claude.json`, its lock and its backups.
         prefixes=[at(".claude.json")],
-        sockets=sockets, unlisted=unlisted,
+        sockets=sockets, unlisted=unlisted, **more,
         programs=[at(".local", "bin", "volee"), at(".local", "volee-v2", "bin", "volee"),
                   at(".local", "volee-v2", "bin", "volee2")])
 
@@ -116,8 +138,14 @@ def protected(home, sockets=(), unlisted=()):
 # daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
 # whose path it knows without a list. In a lane, neither are the copies of the sandboxes made for
 # the other lanes: an agent that looks for projects proposed those, and they go with their journey.
+# Every home of the machine is closed, and the other disks. So are the outputs that Claude Code
+# keeps in /tmp for the sessions of the person: its folders are named after where they work.
+HOMES = os.path.dirname(REAL_HOME)
+SESSIONS = "^/private/tmp/claude-{}/{}".format(os.getuid(), re.escape(re.sub(r"[^A-Za-z0-9]", "-", REAL_HOME)))
 PROTECTED = protected(REAL_HOME, sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
-                      unlisted=[DAEMON_ROOT] + ([os.path.dirname(SANDBOXES)] if os.environ.get(LANE) else []))
+                      unlisted=[DAEMON_ROOT, "/tmp"] + ([os.path.dirname(SANDBOXES)] if os.environ.get(LANE) else []),
+                      closed=[HOMES, "/Volumes"], readable=readable(REAL_HOME, tried()), writable=[SANDBOXES],
+                      secret=[SESSIONS])
 
 
 def claude_install(home):
@@ -133,16 +161,10 @@ def claude_install(home):
     return found
 
 
-DROPPED = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_JOB_DIR", "CLAUDE_ENV_FILE",
-           "CLAUDE_PROJECT_DIR", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_AGENT",
-           "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
-           "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH",
-           "CLAUDE_CODE_HOST_SHORT_TEMP_DIRS", "CLAUDE_CODE_MESSAGING_SOCKET",
-           "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED",
-           "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_SSE_PORT", "TMUX", "TMUX_PANE",
-           "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "GHOSTTY_SURFACE_ID",
-           "ITERM_SESSION_ID", "KITTY_WINDOW_ID", "WEZTERM_PANE", "NO_COLOR")
-DROPPED_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ", "VOLEE_", "XDG_")
+# All that a run gets of the environment it was started from: anything else may be a secret of the
+# person, or say which session, pane or terminal this is.
+KEPT = ("PATH", "LANG", "USER", "LOGNAME", "SHELL", "TMPDIR", "COLORTERM", "DEVELOPER_DIR",
+        "__CF_USER_TEXT_ENCODING")
 
 # Key names a journey uses, and what tmux and Rex call them. Any other name, such as a
 # letter, is passed as it is.
@@ -161,6 +183,7 @@ SHIM = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 REAL, ALLOWED, RUN_ROOT = {real!r}, {allowed!r}, {run_root!r}
 REAL_DIR, TOKEN_FILE, HOME = {real_dir!r}, {token_file!r}, {home!r}
+WITNESS, CLOSED = {witness!r}, {closed!r}
 def refuse(why):
     sys.stderr.write("journeys shim: refused: " + why + "\n")
     sys.exit(97)
@@ -179,15 +202,32 @@ except OSError:
     token = ""
 if not token:
     refuse("no test token (" + TOKEN_FILE + "): the journeys never fall back to the person's account")
-# HOME is the person's, so that `~` in a rule or a path means what it means to them (the
-# folders a setup session looks in). Its account is not: that is CLAUDE_CONFIG_DIR, the run's,
-# which Claude Code uses for .claude.json, settings, transcripts and daemon (measured: with a
-# HOME of its own files and this variable set, none of them is read or written).
+# Before every session: the system refuses this very process, and so all it becomes, a file of the
+# person's home and the names in it. Read, absent or unsure: no agent.
+def read(path):
+    with open(path, encoding="utf-8") as file:
+        file.read()
+def must_refuse(act, path):
+    try:
+        act(path)
+    except PermissionError:
+        return
+    except OSError as error:
+        refuse("cannot tell whether the person's home is closed (" + str(error) + ")")
+    refuse("the person's home can be read from here (" + path + "): no agent is started")
+if sys.argv[1:2] != ["agents"] and sys.argv[1:] != ["--version"]:
+    must_refuse(read, WITNESS)
+    for folder in CLOSED:
+        must_refuse(os.listdir, folder)
+# HOME is the run's: `~` is a home made for the journey, and its account is CLAUDE_CONFIG_DIR,
+# which Claude Code uses for .claude.json, settings, transcripts and daemon.
 # No XDG_* either: with an XDG_DATA_HOME of its own, Claude Code installs itself there and
 # points the person's ~/.local/bin/claude at it (seen with 2.1.358). And no update nor install.
 env = {{name: value for name, value in os.environ.items() if not name.startswith("XDG_")}}
 env.update(CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME, DISABLE_UPDATES="1", DISABLE_AUTOUPDATER="1")
 args = sys.argv[1:]
+if os.environ.get("VJ_PROOF"):  # What a session could do, asked by the run without a model.
+    os.execve("/bin/sh", ["/bin/sh", "-c", os.environ["VJ_PROOF"]], env)
 if args[:1] != ["agents"] or "--json" not in args or os.environ.get("VJ_UNFILTERED"):
     os.execve(REAL, [REAL] + args, env)
 done = subprocess.run([REAL] + args, env=env, stdout=subprocess.PIPE)
@@ -204,12 +244,14 @@ print(json.dumps([session for session in json.loads(done.stdout or b"[]") if our
 '''
 
 
-def render_shim(path, real, allowed, run_root, token_file=None, real_dir=None, home=None):
+def render_shim(path, real, allowed, run_root, home, token_file=None, real_dir=None, witness=None, closed=None):
     """Writes the shim to `path`: it runs `real` (a claude program) for a run whose files are
-    under `run_root`."""
+    under `run_root` and whose home is `home`, once the file `witness` and the names in `closed` are
+    refused to it."""
     write_text(path, SHIM.format(real=real, allowed=allowed, run_root=os.path.realpath(run_root),
                                  real_dir=real_dir or CLAUDE_DIR,
-                                 token_file=token_file or TOKEN_FILE, home=home or REAL_HOME))
+                                 token_file=token_file or TOKEN_FILE, home=home,
+                                 witness=witness or WITNESS, closed=[REAL_HOME] if closed is None else closed))
     os.chmod(path, 0o755)
 
 
@@ -296,8 +338,7 @@ def check_sources(sources):
 
 def clean_environment():
     """The environment of a shell that belongs to no agent, pane or volee."""
-    env = {key: value for key, value in os.environ.items()
-           if key not in DROPPED and not key.startswith(DROPPED_PREFIXES)}
+    env = {key: value for key, value in os.environ.items() if key in KEPT or key.startswith("LC_")}
     env["TERM"] = "xterm-256color"
     env.setdefault("LANG", "en_US.UTF-8")
     return env
@@ -876,14 +917,15 @@ class Journey:
         self.hooks_json = None
         self.ids = []
         self.roots = [self.workdir]
-        # The person's own shell: for Claude Code, git and the multiplexers.
-        self.person = clean_environment()
+        self.home = os.path.join(self.workdir, "home")
+        # A shell as a person has one, in the home of the run: for Claude Code, git and the
+        # multiplexers.
+        self.person = dict(clean_environment(), HOME=self.home)
         self.binary = os.path.abspath(binary)
         self.port = free_port()
         self.config_dir = os.path.join(self.workdir, "config")
         self.state_dir = os.path.join(self.workdir, "state")
         self.socket = os.path.join(self.workdir, "s.sock")
-        self.home = os.path.join(self.workdir, "home")
         # The configuration directory of Claude Code, of volee and of every claude the run
         # starts: the run's own. Its `.claude.json`, settings, transcripts and background
         # daemon (keyed by this path) never meet the person's.
@@ -916,6 +958,11 @@ class Journey:
                    "[init]\n\tdefaultBranch = main\n")
         write_text(os.path.join(self.home, ".config", "git", "ignore"),
                    "**/.claude/settings.local.json\n")
+        # The shells a person types in: their PATH is that of the machine, and no first question.
+        path = 'export PATH={}\n'.format(shlex.quote(self.person.get("PATH", "")))
+        for name in (".zshrc", ".profile", ".bash_profile"):
+            write_text(os.path.join(self.home, name), path)
+        write_text(os.path.join(self.home, ".config", "fish", "config.fish"), "set -g fish_greeting\n" + path)
         real = shutil.which("claude", path=self.person.get("PATH"))
         if not real:
             raise SystemExit("claude is not on the PATH")
@@ -925,7 +972,7 @@ class Journey:
         # configuration that is not the run's.
         self.claude_program = os.path.join(bin_dir, "claude")
         render_shim(self.claude_program, real, os.path.join(self.workdir, "allowed.json"),
-                    self.workdir)
+                    self.workdir, self.home)
         self._write_allowed()
 
     def _make_claude_config(self):
@@ -948,6 +995,31 @@ class Journey:
         self.require("the account file volee sees is the run's own, never the real one",
                      seen and os.path.realpath(seen) != real
                      and os.path.realpath(seen).startswith(self.workdir + os.sep), seen)
+
+    def check_home_closed(self):
+        """What a session could read of the person's home: nothing. Asked by the way of a session, the
+        same program, environment and window, with a shell in place of Claude Code. The journey
+        ends if it is not so, before any agent."""
+        out = os.path.join(self.workdir, "proof")
+        places = [REAL_HOME] + [os.path.join(REAL_HOME, *path) for path in (
+            ("Documents",), ("Developer",), (".ssh",), (".claude",), (".claude", "projects"), (".config",),
+            (".local", "state", "volee"), ("Library", "Keychains"))]
+        there = [path for path in places if os.path.exists(path)]
+        script = ["echo home:$HOME", "cat {} && echo READ".format(shlex.quote(WITNESS))]
+        script += ["ls {} >/dev/null && echo READ".format(shlex.quote(path)) for path in there]
+        script += ["cat {} >/dev/null && echo READ".format(shlex.quote(path)) for path in (
+            ACCOUNT_SETTINGS, os.path.join(REAL_HOME, ".claude.json"), os.path.join(REAL_HOME, ".gitconfig"))
+            if os.path.exists(path)]
+        pane = self.window(["/usr/bin/env", "VJ_PROOF=(" + "; ".join(script) + "; echo over) > " + out + " 2>&1",
+                            self.claude_program], name="proof")
+        self.wait(lambda: "over\n" in (read_text(out) or ""), 30)
+        said = read_text(out) or pane.screen()
+        self.tmux("kill-server")  # The windows of the journey are its own only.
+        self.tmux_started = False
+        asked = len(script) - 1
+        self.require("the person's home is closed to every session: {} reads refused by the system".format(asked),
+                     "home:" + self.home + "\n" in said and "READ" not in said and fence.WORDS.strip() not in said
+                     and said.count("Operation not permitted") == asked and said.endswith("over\n"), said)
 
     def _write_allowed(self):
         write_text(os.path.join(self.workdir, "allowed.json"),
@@ -1531,6 +1603,7 @@ def play(journey, run, sandbox=None, keep=False):
     interruptions.watch()
     try:
         journey.check_account_isolated()
+        journey.check_home_closed()
         # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
         # usual one is taken by a run that is going on.
         sandbox = sandbox and os.environ.get("VOLEE_JOURNEY_SANDBOX") or sandbox
@@ -1577,6 +1650,10 @@ def main(name, run, sandbox=None, description=None, rex=False):
         proofs = os.environ.get("VOLEE_JOURNEY_PROOFS")
         if proofs:
             os.makedirs(proofs, exist_ok=True)
+        if not args.volee:  # Nothing is built inside: neither the sources nor cargo can be read.
+            sys.argv += ["--volee", build()]
+            PROTECTED.readable.append(os.path.realpath(sys.argv[-1]))
+        fence.witness(TOKEN_DIR)
         sys.stdout.flush()
         sys.exit(fence.run([sys.executable] + sys.argv, PROTECTED, [proofs] if proofs else []))
     elif os.environ.get("VOLEE_JOURNEY_UNFENCED") != "1":
@@ -1604,8 +1681,12 @@ def main(name, run, sandbox=None, description=None, rex=False):
 
 
 def digest(path):
-    """A short print of a file's content, to say it did not change."""
-    text = read_text(path)
+    """A short print of a file's content, to say it did not change; None when there is none, or when
+    the fence refuses to read it, as it does for all that is the person's."""
+    try:
+        text = read_text(path)
+    except PermissionError:
+        return None
     return None if text is None else hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
