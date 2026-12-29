@@ -5,6 +5,9 @@ description: Lire ce qu'un agent a fait, lui demander une correction s'il le fau
 
 ## Ouvrir un travail fini
 
+<!-- re-read with the next release: on the new tree, the state is on the frame of the card, and a mission is green
+only once nobody works there. To check: "select the agent marked with a green ✓". -->
+
 La ligne du haut dit `1 to read` (1 à lire). Il y a deux façons de l'ouvrir :
 
 - Dans Messages (`M`, c'est-à-dire `maj` et `m`), il est sous **TO READ** (à lire), ou c'est un `✓` dans la rangée du haut d'un terminal étroit. *Merge it* (le fusionner) ouvre
@@ -43,8 +46,7 @@ que le changement est juste. Vous le jugez plus élevé ? Changez-le avec `R`.
 Tapez `r`. Une deuxième IA lit le changement, et ses remarques s'affichent sous **AI review**, au
 même endroit. Ce n'est qu'un avis : il ne bloque rien, et il peut laisser passer une erreur.
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 Cette relecture envoie le changement à Anthropic et utilise votre quota Claude. **Tant que vous n'en avez
 pas décidé autrement, volee relit aussi chaque travail fini sans que vous le demandiez.** Vous choisissez au
@@ -64,7 +66,7 @@ Si l'écran dit *not delivered* (pas remis), rien n'est parti, et votre texte es
 
 ## Fusionner
 
-<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too.
 -->
 
 **Votre projet est chez un hébergeur de code ?** Il faut d'abord une pull request ouverte. Un agent lancé
@@ -128,6 +130,13 @@ Si vous avez choisi des couleurs pour delta ou pour le diff dans vos réglages g
 </details>
 
 <details><summary>Laisser volee fusionner de lui-même</summary>
+
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. -->
 
 C'est désactivé pour tous les projets. Vous l'activez dans un [fichier de règles](../reference/rules.md), projet
 par projet. Avec les règles d'origine, seul un changement à faible risque est fusionné. Vos propres règles

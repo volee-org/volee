@@ -49,8 +49,7 @@ Pour reprendre sans volee une conversation arrêtée, tapez `claude --resume` da
 
 ## Choisir ce que fait volee
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 | Quoi | Au départ | Pour le changer |
 | --- | --- | --- |

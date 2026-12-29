@@ -98,6 +98,9 @@ bird](../reference/signs.md#the-state-of-an-agent).
 
 ## Who is who
 
+<!-- re-read with the next release: a mission keeps its side of the trunk from one start to the next, and has the same
+one on the great oak as on the tree. -->
+
 The size shows the role.
 
 | Picture | The bird | Your agent |

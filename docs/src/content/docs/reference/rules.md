@@ -164,6 +164,14 @@ half a second, 10 million steps or 16 MB of memory is stopped.
 
 ## Merge by itself
 
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. To check: "It happens once, when the agent
+finished". -->
+
 volee never merges without you, unless you ask for it twice, in **your own** file: with a rule, and
 with the list of the projects where it may.
 

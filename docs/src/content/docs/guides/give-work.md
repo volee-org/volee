@@ -72,6 +72,10 @@ text is kept.
 
 ## Give the next step
 
+<!-- re-read with the next release: `+` goes closer step by step: from the overview to the cards, then into the agent,
+where volee shows what has finished, how and when, then its last actions. To check: "`+` on its card shows its
+actions". -->
+
 What you ask an agent is an **action**: one item on the list of its mission. When it ends, the top line
 says `1 to read`, even if there is nothing to merge, such as an answer to a question. `o` opens the result
 and what could come next.

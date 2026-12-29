@@ -41,8 +41,7 @@ it](#what-it-can-read) from opening it with a command.
 Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
 is in the First steps. No AI has been used yet.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review may
-be off at first on a new installation (the words are not fixed). When config.lua sets it, the guided start will say
+<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. When config.lua sets it, the guided start will say
 "config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
 
 :::caution
@@ -102,15 +101,18 @@ It has no tool to edit files; Claude Code asks before a command, unless your set
 session here. It uses your account's quota."
 "m  no AI: tick the projects yourself"
 At 80x24: the first three lines, then "↓ 5 more below".
-Not decided: the line "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.", and what a
-newcomer would then see after ↵: "The session did not start. Workspace not trusted. Run `claude` in <folder>/first-start
-once and accept the trust prompt, then retry. · t opens Claude Code in that folder, in volee: answer what it asks, close
-it, and the session starts. m goes on without an AI.", with the keys "↵ start it again   t open Claude Code there   m by
-hand   c check again   esc skip". t opens "Trust this folder?" in volee, with "No, exit" chosen already; after the
-answer, a window says "the program ended · … esc closes"; after esc the session starts by itself if the answer was yes.
-The page would then say: press t once, and volee never answers in your place. -->
+The session starts in an empty folder of volee's own, wherever volee was typed: "It starts in an empty folder of
+volee's own: Claude Code asks once if you trust it." When Claude Code does not start it, the screen says "Not started
+yet. Claude Code says: <the whole reason of Claude Code> · It often asks you to trust volee's empty folder first: t
+opens Claude Code there, in volee. Answer, close it, and the session starts. m goes on without an AI." The reason seen
+for real: "Workspace not trusted. Run `claude` in <folder>/first-start once and accept the trust prompt, then retry."
+The keys: "↵ start it again   t open Claude Code there   m by hand   c check again   esc skip". t opens "Trust this
+folder?" in volee, with "No, exit" chosen already; after the answer, a window says "the program ended · … esc closes".
+Seen for real: No brings back to that screen, Yes starts the session. Not seen: that screen at 80x24. The page will
+say: press t once, and volee never answers in your place. -->
 
-<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
+<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
+folder of volee's own. -->
 
 **So the first time, type `volee` in an empty folder**: there is nothing in it to read. You lose nothing, since the search
 for your projects starts from your home folder wherever you type it.

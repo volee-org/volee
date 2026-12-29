@@ -56,6 +56,9 @@ volee daemon stop && volee daemon start
 
 ## `↵` does not show the conversation
 
+<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
+command it left in the background goes on, and volee no longer shows it. -->
+
 The agent runs in a plain terminal window, where volee cannot show it. Go to that terminal and
 press `←` on its empty prompt: Claude Code moves it to the background, and `↵` then opens it.
 

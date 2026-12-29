@@ -67,8 +67,7 @@ With `,`, or with `volee config set <name> <value>`.
 | `birds_after` | After how many minutes [the birds](../guides/birds.md) come: 1, 5, 10, 30 or `never` | 5 |
 | `birds.feathers` | `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 To turn the automatic review off, for example:
 

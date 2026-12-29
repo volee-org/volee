@@ -41,9 +41,16 @@ cp -Rp ~/.config/volee ~/volee-config-0.29.0
 **Ne copiez jamais vers un nom qui existe déjà** : la nouvelle copie irait à l'intérieur de l'ancienne sans
 avertissement, et c'est l'ancienne que vous retrouveriez en revenant en arrière.
 
+<!-- re-read with the next release: the next release does not change the database: its number does not join this list.
+-->
+
 Les versions qui changent la base sont 0.22.0, 0.23.0, 0.24.0, 0.26.0 et 0.30.0.
 
 ## Revenir à une version plus ancienne
+
+<!-- re-read with the next release: going back from the next release: still stop the daemon and copy the folder first.
+The version before does not know a setting chosen in volee over a line of config.lua, so that choice does not count
+there; and an installation made with the next release has the automatic review on again under the version before. -->
 
 1. Fermez tous les volee, puis arrêtez le daemon : `volee daemon stop`.
 2. Si une des versions ci-dessus est entre les deux, remettez vos copies à la place des deux dossiers. Ici, de la 0.30.0 à

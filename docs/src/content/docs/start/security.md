@@ -8,6 +8,13 @@ This page is about volee with Claude Code.
 
 ## In short
 
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. -->
+
 | Your question | The answer |
 | --- | --- |
 | Can it allow a command without me? | **No.** Silence is never a yes, and when an agent tries to answer for you, volee refuses |
@@ -44,8 +51,7 @@ small model; a review reads the whole change. When you change the model of an ag
 conversation is sent again, one time: the longer it is, the more quota that uses.
 
 <!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the
-automatic review may be off at first on a new installation. The words are not fixed. -->
+r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 The review and the reports are in volee's settings: press `,`. The change counts immediately. The
 descriptions are turned off in `~/.config/volee/config.lua`, then with `volee daemon

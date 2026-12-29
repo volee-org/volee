@@ -7,6 +7,14 @@ You see a sign or a word beside an agent, and you wonder what it means. Look for
 
 ## The state of an agent
 
+<!-- re-read with the next release: the frame of a card says the state with a word or a sign, never with a colour
+alone: red when the agent waits for you, yellow when it asks for an opinion, green when its work is finished. On a
+narrow card, the word of an agent that waits for you comes before its name. A mission says "finished", in green, only
+once nobody works there: before, "1 finished · 1 working", or "3 at work" when its coordinator ended its own turn. A
+folded row of the list says what it hides: "+3" agents, "◉1" that waits, "◐1" that would like an opinion, "▷2" things
+it runs. The list has no column for the role, and ◆ is before the name of a lead or a mission. Known limit: when a
+coordinator has something to read while its agents work, the list says only "1 at work". -->
+
 One table for both screens: the tree of your agents, and [the birds](../guides/birds.md).
 
 | On the tree | What it means | Its bird | You |
@@ -40,6 +48,8 @@ goes on. A `✉`: a message for it has not arrived yet, and in red, one that cou
 
 *to close* says that its mission is over: [put it away](../guides/tidy-up.md#close-a-mission) when you like.
 
+<!-- re-read with the next release: on a narrow card these words get shorter: "prep 6 s", "your yes?", "no start". -->
+
 While volee [prepares its copy](../guides/give-work.md#know-where-it-works), an agent has not started:
 
 | Word | What it means |
@@ -49,6 +59,14 @@ While volee [prepares its copy](../guides/give-work.md#know-where-it-works), an 
 | *did not start* | A command failed. `↵` shows why, and what you can do |
 
 ## What an agent launched
+
+<!-- re-read with the next release: what an agent runs is read under its card and in the list, by a clear name (what
+the agent said the command is for, or its program and what it works on), three lines at most, with since when. What
+has ended goes away. A failure says "failed, exit 2" and stays in red until the agent launches something else or ends
+its turn. volee says "stopped" for a command the agent stopped itself, and "ended" when nothing told how it ended. A
+command the agent waits for is shown too, no more only those left in the background. The command as it was typed is
+shown only in a request for permission. To check: "One that failed has a ✗". Known limit: after the left arrow in a
+session that has no role in volee, the command it left in the background goes on, and volee no longer shows it. -->
 
 They are under the agent, on its card.
 

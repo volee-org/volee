@@ -33,8 +33,7 @@ among these trials. [How volee is tested](../project/how-volee-is-tested.md)
 
 ## Does it send my code somewhere?
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 volee has no server and no account. But it runs `claude`, with your own Claude account. The
 start of each agent's task goes to Anthropic, to write the line that says what

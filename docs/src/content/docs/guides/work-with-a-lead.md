@@ -40,6 +40,11 @@ of them does, tell the lead too.
 
 ## Follow without reading everything
 
+<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
+each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
+card, what the agent runs. A narrow terminal no longer shows an indented list. With several leads, selecting a lead
+lights up its missions and their agents, and selecting an agent lights its way up to its lead. -->
+
 The tree shows who works for whom: the lead, its missions, their agents.
 
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
@@ -76,7 +81,7 @@ Or you tell the lead to: "merge the refunds mission", then "close it".
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
 
-<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too. A lead is held to the checks as an automatic merge is: refused when a check fails or cannot be read, and right after a push volee waits two minutes before it says that a project has no checks. To check: "When volee sees no check at all, the lead may merge".
 -->
 
 **volee refuses a lead's merge** when the last tests failed, or while the checks of the pull request fail

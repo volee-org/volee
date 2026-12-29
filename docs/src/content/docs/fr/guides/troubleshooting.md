@@ -57,6 +57,9 @@ volee daemon stop && volee daemon start
 
 ## `↵` ne montre pas la conversation
 
+<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
+command it left in the background goes on, and volee no longer shows it. -->
+
 L'agent tourne dans une fenêtre de terminal ordinaire, où volee ne peut pas le montrer. Allez dans ce terminal et
 tapez `←` quand la zone de saisie est vide : Claude Code le passe en arrière-plan, et `↵` peut alors l'ouvrir.
 

@@ -68,8 +68,7 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | `birds_after` | Au bout de combien de minutes viennent [les oiseaux](../guides/birds.md) : 1, 5, 10, 30 ou `never` | 5 |
 | `birds.feathers` | `swallow` (hirondelle), `pompon` ou `nightingale` (rossignol). Pas dans `config.lua` | `swallow` |
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 Par exemple, pour éteindre la relecture automatique :
 

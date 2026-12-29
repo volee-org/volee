@@ -127,6 +127,14 @@ agents were each made alone, by `make.mjs`.
       away with the defect it describes, or with the advice the mark names when its condition came true, `re-read` is tried again on the new version. No mark is left after. A mark
       often quotes the new words of the screen: check them on the screen, not on the mark. `SECURITY.md` is read
       again whole, and the home page too (`docs/src/front/texts`), which has no mark.
+      Today: 58 marks in each language, in 26 pages, 5 of them `remove`, and 3 in `SECURITY.md`. The pages with the
+      most: `start/first-steps`, `guides/read-and-merge`, `guides/make-it-yours`, `reference/signs`, `reference/keys`.
+- [ ] **When the tree changes**, every film that shows it is made again, with its text and its caption. The tree is
+      the subject of `tree` (`start/what-volee-is`, `guides/roles`), `look-around` and `launch` (`start/first-steps`,
+      `guides/give-work`), `mission-start`, `mission-actions` and `deliver` (`guides/run-a-mission`), and `talk`
+      (`guides/give-work`). It is at the start or the end of `answer-a-permission` and its GIF in the README, `close`,
+      `worktrees`, `journal`, `settings` and `theme`, and `fix`, `merge`, `conflict` and `conflict-solved` pass
+      through it. `first-start` is made again when the screen of the AI changes its words.
 - [ ] **A new state of the birds.** When one appears, such as a bird that sits awake, it needs a take in `takes.mjs`, its
       picture and its card in `guides/birds`, and its row in `reference/signs`, in both languages. A state
       that means something new has its card and its row read again too.

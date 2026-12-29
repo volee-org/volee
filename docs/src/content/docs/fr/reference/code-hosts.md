@@ -50,6 +50,13 @@ fois `gh` connecté là-bas : `gh auth login --hostname <votre hébergeur>`. Nou
 
 ### État des vérifications
 
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. -->
+
 volee ne le montre pas : regardez la pull request avant de fusionner. Votre propre fusion, et une [fusion
 automatique](../guides/read-and-merge.md), n'attendent pas les vérifications, sauf si GitHub lui-même les
 exige. Un [lead](../guides/work-with-a-lead.md), lui, ne peut pas fusionner tant qu'elles échouent ou tournent encore.

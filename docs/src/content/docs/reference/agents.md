@@ -53,6 +53,9 @@ conversation.
 Claude Code can keep a session running with no terminal. What you start from volee runs
 that way, except in a [multiplexer](multiplexers.md), where it opens in a tab.
 
+<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
+command it left in the background goes on, and volee no longer shows it. -->
+
 A session you opened yourself in a plain terminal shows its state in volee. You can write to
 it with `w`, and answer it from Messages. To open its conversation there too, press `←` at its empty prompt: Claude Code moves
 it to the background. Then `↵` opens it in volee. In Rex, tmux, tuios or herdr, you do not

@@ -30,6 +30,12 @@ trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
 
 ## Voir où elle en est
 
+<!-- re-read with the next release: the state of a mission: "finished" only once nobody works there, else "1 finished
+· 1 working" or "3 at work". `+` goes closer step by step, and a mission that is zoomed has what is of its coordinator
+above its agents. A mission stays one line and one card when two coordinators are linked to it: the second is under
+the first, as one of its agents. Known limit: the zoom on that other coordinator still shows the actions of the
+mission. The films that show the tree are made again. -->
+
 `+` sur la mission montre ce qu'elle a à faire : ses **actions**.
 
 | Signe | L'action |

@@ -5,6 +5,9 @@ description: Read what an agent did, send it back, and merge it.
 
 ## Open finished work
 
+<!-- re-read with the next release: on the new tree, the state is on the frame of the card, and a mission is green
+only once nobody works there. To check: "select the agent marked with a green ✓". -->
+
 The top line says `1 to read`. Two ways in:
 
 - In Messages (`M`, that is `shift` and `m`), it is under **TO READ**, or a `✓` in the row at the top of a narrow terminal. *Merge it* opens the work first: nothing is merged
@@ -42,8 +45,7 @@ rule matched, not that the change is right. You think it is higher? `R` changes 
 `r` asks. A second AI reads the change, and what it finds is listed under **AI review**, in the
 same place. It is an opinion: it blocks nothing, and it may miss something.
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 It sends the change to Anthropic and uses your Claude quota. **It also runs by itself on each finished
 work, until you choose otherwise**: at the first start, or later with [the *automatic review* setting](../start/security.md#what-leaves-your-machine).
@@ -61,7 +63,7 @@ If the screen says *not delivered*, nothing was sent, and your text is there to 
 
 ## Merge
 
-<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too.
 -->
 
 **Is your project on a code host?** It takes an open pull request first. An agent started from volee is
@@ -123,6 +125,13 @@ If you chose colors for delta or for git's diff in your git settings, yours are 
 </details>
 
 <details><summary>Let volee merge by itself</summary>
+
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. -->
 
 Off, for every project. You turn it on in a [rules file](../reference/rules.md), project by project. With the
 usual rules, only a low risk change is merged; your own rules can allow more, never one rated

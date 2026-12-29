@@ -30,6 +30,12 @@ also told not to go over three workers at once without your yes. Each one uses y
 
 ## See where it is
 
+<!-- re-read with the next release: the state of a mission: "finished" only once nobody works there, else "1 finished
+· 1 working" or "3 at work". `+` goes closer step by step, and a mission that is zoomed has what is of its coordinator
+above its agents. A mission stays one line and one card when two coordinators are linked to it: the second is under
+the first, as one of its agents. Known limit: the zoom on that other coordinator still shows the actions of the
+mission. The films that show the tree are made again. -->
+
 `+` on the mission shows what it has to do: its **actions**.
 
 | Mark | The action |

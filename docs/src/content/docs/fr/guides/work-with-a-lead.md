@@ -43,6 +43,11 @@ ce que fait l'un d'eux, dites-le aussi au lead.
 
 ## Suivre sans tout lire
 
+<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
+each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
+card, what the agent runs. A narrow terminal no longer shows an indented list. With several leads, selecting a lead
+lights up its missions and their agents, and selecting an agent lights its way up to its lead. -->
+
 L'arbre montre qui travaille pour qui : le lead, ses missions, leurs agents.
 
 - **Le rouge veut toujours dire qu'on vous attend.** C'est à vous que s'adressent les demandes
@@ -80,7 +85,7 @@ Ou vous demandez au lead de le faire : « fusionne la mission des remboursements
 | Lancer un agent | Oui | Oui | **Oui** |
 | Lancer un lead | Oui | Oui | Non |
 
-<!-- re-read with the next release: a reminder that Claude Code can still ask before a merge. The words are not fixed.
+<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too. A lead is held to the checks as an automatic merge is: refused when a check fails or cannot be read, and right after a push volee waits two minutes before it says that a project has no checks. To check: "When volee sees no check at all, the lead may merge".
 -->
 
 **volee refuse la fusion à un lead** quand les derniers tests ont échoué, ou tant que les vérifications de la

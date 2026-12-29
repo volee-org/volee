@@ -38,6 +38,11 @@ volee demo
 This is the real interface, on invented agents. Answer them, open them, merge their work:
 none of it exists. The demo starts no agent and costs nothing.
 
+<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
+each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
+card, what the agent runs. A narrow terminal no longer shows an indented list. The films that show the tree are made
+again. -->
+
 The films of this guide are taken in a narrow terminal, so that you can read them on a phone. In a wider one, the
 same screens show more at once: your agents on the left, and a card for each of them in the tree.
 
@@ -51,7 +56,8 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 
 ## Open volee for the first time
 
-<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
+<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
+folder of volee's own. -->
 
 An AI can help on one of the screens. Begin in an empty folder, where there is nothing for it to read
 ([why](first-start.md#what-it-can-read)):
@@ -91,13 +97,15 @@ It has no tool to edit files; Claude Code asks before a command, unless your set
 session here. It uses your account's quota."
 "m  no AI: tick the projects yourself"
 At 80x24: the first three lines, then "↓ 5 more below".
-Not decided: the line "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.", and what a
-newcomer would then see after ↵: "The session did not start. Workspace not trusted. Run `claude` in <folder>/first-start
-once and accept the trust prompt, then retry. · t opens Claude Code in that folder, in volee: answer what it asks, close
-it, and the session starts. m goes on without an AI.", with the keys "↵ start it again   t open Claude Code there   m by
-hand   c check again   esc skip". t opens "Trust this folder?" in volee, with "No, exit" chosen already; after the
-answer, a window says "the program ended · … esc closes"; after esc the session starts by itself if the answer was yes.
-The page would then say: press t once, and volee never answers in your place. -->
+The session starts in an empty folder of volee's own, wherever volee was typed: "It starts in an empty folder of
+volee's own: Claude Code asks once if you trust it." When Claude Code does not start it, the screen says "Not started
+yet. Claude Code says: <the whole reason of Claude Code> · It often asks you to trust volee's empty folder first: t
+opens Claude Code there, in volee. Answer, close it, and the session starts. m goes on without an AI." The reason seen
+for real: "Workspace not trusted. Run `claude` in <folder>/first-start once and accept the trust prompt, then retry."
+The keys: "↵ start it again   t open Claude Code there   m by hand   c check again   esc skip". t opens "Trust this
+folder?" in volee, with "No, exit" chosen already; after the answer, a window says "the program ended · … esc closes".
+Seen for real: No brings back to that screen, Yes starts the session. Not seen: that screen at 80x24. The page will
+say: press t once, and volee never answers in your place. -->
 
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
@@ -116,8 +124,7 @@ account's hooks cover every session`.
 
 What does volee look at, and what can this AI read? [The first start](first-start.md), in detail.
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 `esc` leaves at any step, and `space`, `u`, `s` lets you change the list later. **If you leave before Your
 choices are written, the automatic review is on**: the changes of each finished work go to Anthropic,
@@ -129,6 +136,10 @@ would be written, `volee agents setup` writes it, and with `--project .` it does
 project you are in only.
 
 ## Read the screen
+
+<!-- re-read with the next release: the list is the tree put in lines: a branch before each name, no column for the
+role (it is read where the row is, and ◆ is before the name of what leads), and `s` changes its order. To check: "The
+tree shows only the group of the agent you selected", and the list hidden under 100 columns. -->
 
 - **The top line** names who waits for you, and since when. When nobody does, no agent is
   held up.

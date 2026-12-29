@@ -23,6 +23,11 @@ Une fenêtre qui vient de s'ouvrir ignore les touches un instant, pour éviter u
 
 ## L'arbre et la liste
 
+<!-- re-read with the next release: `0` does nothing on the tree any more: the overview stays until `+`, from one
+start to the next. `s` changes the order of the list: most urgent first, latest first, by name. `+` goes closer and
+`-` back: from the overview to the cards, then into a lead, a mission or a worker. In the list, `←` and `→` fold and
+unfold a row. `x` also works from the open conversation. -->
+
 | Touche | Ce qu'elle fait |
 | --- | --- |
 | `↑` `↓` `←` `→`, ou `k` `j` `h` `l` | Se déplacer |
@@ -97,7 +102,7 @@ posées que dans leur propre terminal. Cela vaut aussi pour les copies du projet
 | `espace q` | Quitte volee |
 
 <!-- re-read with the next release: in `?`, the key will read "x   it does not wait for you: sets a guess aside", and
-volee then says "Set aside: <name> does not wait for you." -->
+volee then says "Set aside: <name> does not wait for you." x will also work from the open conversation of the agent, in NORMAL, and a key that only works in the tree will say so. -->
 
 ## Conversation
 

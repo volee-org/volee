@@ -118,7 +118,7 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   - An agent that can run any command can still edit `config.lua`, whose word is yours.
     What prevents that is its permission mode or its sandbox, not volee.
     <!-- re-read with the next release: what is chosen in volee wins over config.lua, and
-    the automatic review may be off at first on a new installation. -->
+    the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
   - A program volee cannot identify, such as a script with no terminal, may change how
     volee looks and sounds, and no other setting.
 - **With no answer, volee decides nothing.** Claude Code asks in its own terminal.
@@ -131,6 +131,8 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
     on GitHub stop it. Before you turn it on, make these checks required there, for the base
     branch. A lead is refused while they fail or still run, but not when GitHub shows volee
     no check.
+    <!-- re-read with the next release: an automatic merge will wait for the checks of the pull
+    request, and a lead is held to the same. -->
   - A lead can merge the work of the agents under it, unless their last test run failed or
     volee only guessed the base branch. It is told to do so only when you ask, and volee cannot
     prove that you did: the journal says who merged.
@@ -175,6 +177,8 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
     reads one is not.
   - `m` on that screen does the step with no AI. Otherwise, the first time, start volee in
     an empty folder.
+    <!-- remove with the next release: the advice of the empty folder. The session starts in an
+    empty folder of volee's own. -->
 - **volee sends nothing to its authors, and never runs `git push`.** It runs `git fetch` and `gh`,
   with your sign-ins.
 - **volee opens a page or a file an agent gives you only when you ask.** It refuses an address

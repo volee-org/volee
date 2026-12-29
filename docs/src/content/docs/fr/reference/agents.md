@@ -51,6 +51,9 @@ agent lancé par volee, `,` puis `tab` change son mode : volee l'arrête, puis l
 Claude Code peut faire tourner une session sans terminal, en arrière-plan. C'est ainsi que tournent les
 agents que vous lancez depuis volee, sauf dans un [multiplexeur](multiplexers.md), où ils s'ouvrent dans un onglet.
 
+<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
+command it left in the background goes on, and volee no longer shows it. -->
+
 Une session que vous avez ouverte vous-même dans un terminal ordinaire montre son état dans volee. Vous pouvez lui
 écrire avec `w` et lui répondre depuis Messages. Pour ouvrir aussi sa conversation, allez dans son terminal et tapez
 `←` quand la zone de saisie est vide : Claude Code la passe en arrière-plan. Ensuite, `↵` l'ouvre dans volee. Dans Rex,

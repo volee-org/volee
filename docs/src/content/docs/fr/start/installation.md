@@ -112,7 +112,8 @@ peut pas marcher si une ligne dit `MISSING` (absent). Les autres manques ne l'en
 
 ## Relier votre agent
 
-<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
+<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
+folder of volee's own. -->
 
 **Vous n'avez rien à faire ici** : [la première fois que vous tapez `volee`](first-start.md), il le fait avec vous.
 Tapez-le dans un dossier vide : [les commandes à copier](first-steps.md#ouvrir-volee-pour-la-première-fois).

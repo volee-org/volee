@@ -8,6 +8,13 @@ Cette page parle de volee utilisé avec Claude Code.
 
 ## En bref
 
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. -->
+
 | Votre question | La réponse |
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Votre silence ne vaut jamais un oui, et si un agent essaie de répondre à votre place, volee refuse |
@@ -47,8 +54,7 @@ modèle d'un agent, toute sa conversation est renvoyée, une seule fois : plus e
 longue, plus elle utilise de quota.
 
 <!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the
-automatic review may be off at first on a new installation. The words are not fixed. -->
+r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 La relecture et les comptes rendus se règlent dans volee : tapez `,`. Le changement prend effet
 immédiatement. Les descriptions se désactivent dans `~/.config/volee/config.lua` ; lancez ensuite `volee

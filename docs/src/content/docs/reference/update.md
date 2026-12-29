@@ -41,9 +41,16 @@ cp -Rp ~/.config/volee ~/volee-config-0.29.0
 **Never copy to a name that exists already**: the new copy would go inside the old one, without a word,
 and going back would give you the old one.
 
+<!-- re-read with the next release: the next release does not change the database: its number does not join this list.
+-->
+
 The versions that change it are 0.22.0, 0.23.0, 0.24.0, 0.26.0 and 0.30.0.
 
 ## Going back to an older version
+
+<!-- re-read with the next release: going back from the next release: still stop the daemon and copy the folder first.
+The version before does not know a setting chosen in volee over a line of config.lua, so that choice does not count
+there; and an installation made with the next release has the automatic review on again under the version before. -->
 
 1. Close every volee, then stop the daemon: `volee daemon stop`.
 2. If one of the versions above is between the two, put your copies back in place of the two folders. Here, from 0.30.0 to 0.29.0. The first two names must

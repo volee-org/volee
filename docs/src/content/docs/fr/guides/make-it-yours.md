@@ -70,8 +70,7 @@ Pour choisir quand ils viennent, ou ne plus les voir : `espace`, `u`, `b`. Pour 
 
 ## Décider qui fait quoi sans vous
 
-<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
-fixed. -->
+<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 Ces lignes, sous **who decides** (qui décide), changent plus que l'apparence :
 

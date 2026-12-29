@@ -108,7 +108,7 @@ la conversation, telle que vous l'aviez laissée.
 
 <details><summary>Un agent attend, mais n’a rien demandé</summary>
 
-<!-- re-read with the next release: after x, volee will say "Set aside: <name> does not wait for you." -->
+<!-- re-read with the next release: after x, volee will say "Set aside: <name> does not wait for you." x will also work from the open conversation of the agent, in NORMAL, and a key that only works in the tree will say so. -->
 
 Certains agents finissent par « dites-moi quand je peux continuer », sans poser de vraie question. volee
 le lit dans leurs derniers mots, en anglais ou en français, et affiche *seems to wait for you* (semble

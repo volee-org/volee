@@ -164,6 +164,14 @@ dispose des modules Lua `table`, `string`, `utf8` et `math`, et de `os.time`, `o
 
 ## Fusionner tout seul
 
+<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
+check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
+that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
+held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
+advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
+the others passed is not waited for, unless the host requires it. To check: "It happens once, when the agent
+finished". -->
+
 volee ne fusionne jamais sans vous, sauf si vous le demandez deux fois, dans votre **propre** fichier : par une règle, et par
 la liste des projets où il en a le droit.
 

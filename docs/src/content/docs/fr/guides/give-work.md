@@ -76,6 +76,10 @@ d'envoyer, votre texte est gardé.
 
 ## Demander la suite
 
+<!-- re-read with the next release: `+` goes closer step by step: from the overview to the cards, then into the agent,
+where volee shows what has finished, how and when, then its last actions. To check: "`+` on its card shows its
+actions". -->
+
 Ce que vous demandez à un agent est une **action** : une ligne dans la liste de sa mission. Quand elle est
 faite, la ligne du haut dit `1 to read` (1 à lire), même s'il n'y a rien à fusionner, par exemple quand
 vous aviez posé une question. `o` ouvre le résultat et ce qui pourrait venir ensuite.

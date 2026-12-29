@@ -102,6 +102,9 @@ oiseau](../reference/signs.md#létat-dun-agent).
 
 ## Qui est qui
 
+<!-- re-read with the next release: a mission keeps its side of the trunk from one start to the next, and has the same
+one on the great oak as on the tree. -->
+
 La taille indique le rôle.
 
 | Image | L'oiseau | Votre agent |
