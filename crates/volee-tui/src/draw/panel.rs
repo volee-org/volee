@@ -407,6 +407,9 @@ fn asks(app: &App, agent: &UiAgent, status: Status) -> Vec<Said> {
         || app.may_set_aside(agent).is_some()
     {
         lines = about(app, agent);
+    } else if let Some(line) = crate::fresh::line(app, agent) {
+        // At rest too: it is where a heavy lead stands (ADR 0080).
+        lines.push((line, theme::DIM.into()));
     }
     if let Some(card) = app.opinion_of(agent) {
         let about = card.about.as_deref().unwrap_or("your opinion");

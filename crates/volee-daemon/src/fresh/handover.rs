@@ -120,6 +120,36 @@ pub(crate) fn brief_line(handover: &Path) -> String {
     )
 }
 
+/// The most of its notes a brief holds: the latest ones.
+const NOTES_IN_BRIEF: usize = 8_000;
+
+/// What ends the brief of a fresh lead: that it goes on, then its handover and
+/// its latest notes, whole. Seen for real: a lead told to read a file first does
+/// not always read it, and what is in its brief is always before it. `notes`:
+/// what its notes file says.
+pub(crate) fn brief_end(handover: &Path, text: &str, notes: &Path, said: &str) -> String {
+    let mut from = said.len().saturating_sub(NOTES_IN_BRIEF);
+    while !said.is_char_boundary(from) {
+        from += 1;
+    }
+    let cut = if from > 0 {
+        format!(" (the latest; the whole is the file {})", notes.display())
+    } else {
+        String::new()
+    };
+    format!(
+        "\n\n{GOES_ON}\n\
+         Your conversation had grown heavy and volee gave you a fresh one: same name, same role, \
+         same missions and agents. This is not your first turn: do not take stock again. What \
+         follows is your handover, as volee wrote it then (it is also the file {}), and then \
+         your own notes of what the person decided{cut}. Both are older than anything you are \
+         told from now on.\n\n{}\n\n# Your notes\n\n{}\n",
+        handover.display(),
+        text.trim(),
+        said[from..].trim()
+    )
+}
+
 /// Whether the hook `event` with `payload` says that the session read `file`.
 pub(crate) fn is_read_of(event: &str, payload: &Value, file: &Path) -> bool {
     let tool = payload.get("tool_name").and_then(Value::as_str);
@@ -552,6 +582,26 @@ mod tests {
     fn the_brief_of_a_fresh_lead_names_its_handover() {
         let line = brief_line(Path::new("/state/handovers/L-9.md"));
         assert!(line.contains("Your handover is the file /state/handovers/L-9.md: read it first"));
+    }
+
+    #[test]
+    fn the_brief_of_a_fresh_lead_holds_its_handover_and_its_latest_notes() {
+        let (file, notes) = (Path::new("/s/handovers/L-9.md"), Path::new("/s/notes/L.md"));
+        let end = brief_end(
+            file,
+            "# Handover\n\nmission billing\n",
+            notes,
+            "2026: blue\n",
+        );
+        assert!(end.starts_with(&format!("\n\n{GOES_ON}\n")));
+        assert!(end.contains("(it is also the file /s/handovers/L-9.md)"));
+        assert!(end.contains("# Handover\n\nmission billing\n\n# Your notes\n\n2026: blue\n"));
+        assert!(!end.contains("the whole is the file"));
+        // Long notes: the latest, cut where a character begins, and the file is named.
+        let long = "é".repeat(NOTES_IN_BRIEF) + "the last one";
+        let end = brief_end(file, "h", notes, &long);
+        assert!(end.contains("(the latest; the whole is the file /s/notes/L.md)"));
+        assert!(end.ends_with("the last one\n") && end.len() < NOTES_IN_BRIEF + 1_000);
     }
 
     #[test]

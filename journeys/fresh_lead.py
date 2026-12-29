@@ -11,7 +11,7 @@ writes them with `volee note`, and the replacement is made when it rests: Claude
 lists a new background session with the same name in the same folder, volee shows the lead in it
 with the worker still under it, the earlier session is stopped and still listed, and its
 transcript is still there. A message sent while the new session appears reaches the fresh lead,
-once. The fresh lead reads its handover. The worker is let go on, commits, and its report reaches
+once. The brief the fresh lead starts with holds its handover and its notes. The worker is let go on, commits, and its report reaches
 the fresh lead. Last, in the interface, the panel has the quiet line and the key of the menu
 says what going back costs before `y`: the lead is in its earlier session again, the fresh one
 stopped and listed. Proved by `volee ls --json`, `claude agents --json`, transcripts and git,
@@ -175,22 +175,33 @@ def run(j):
                 if a.get("name") == lead) == 1)
 
     # ---- nothing lost: the message of the middle, the handover, the worker's report ---------
-    j.check("the message sent in the middle reaches the fresh lead, which acts on it", j.wait(
-        lambda: os.path.exists(os.path.join(marks, "middle")), 240, 2),
+    j.check("the message sent in the middle reaches the fresh lead, once", j.wait(
+        lambda: len(turns_with(new, "/middle")) == 1, 240, 2),
         [e.get("type") for e in new.transcript()[-6:]])
-    j.check("it reached it once, and never the earlier session",
-            len(turns_with(new, "/middle")) == 1 and not turns_with(old, "/middle"),
-            (turns_with(new, "/middle"), turns_with(old, "/middle")))
+    j.check("and never the earlier session", not turns_with(old, "/middle"),
+            turns_with(old, "/middle"))
+    # What it does of it is the model's: a small one may doubt a message that volee relays.
+    j.say("the fresh lead acted on it: {}".format(
+        bool(j.wait(lambda: os.path.exists(os.path.join(marks, "middle")), 60, 2))))
     handovers = glob.glob(os.path.join(j.state_dir, "handovers", "*.md"))
     j.check("the handover, what the person wrote and the brief are files for the person only",
             len(handovers) == 3 and all(os.stat(p).st_mode & 0o077 == 0 for p in handovers),
             handovers)
-    j.check("the fresh lead read its handover: a Read of that file is in its transcript, and "
-            "its line says so", j.wait(
-                lambda: any("handovers" in json.dumps(c.get("input") or {})
-                            for c in new.tool_calls("Read"))
-                and fresh_of(j, lead).get("read") is True, 180, 2),
-            (fresh_of(j, lead), [c.get("input") for c in new.tool_calls("Read")]))
+    def text(path):
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    brief = next((text(p) for p in handovers if p.endswith("-brief.md")), "")
+    whole = next((text(p) for p in handovers if not p.endswith(("-brief.md", "-said.md"))), "?")
+    notes = "".join(text(p) for p in glob.glob(os.path.join(j.state_dir, "notes", "*.md")))
+    j.check("the brief the fresh lead starts with holds its handover and its notes, whole",
+            "YOU GO ON FROM AN EARLIER CONVERSATION" in brief and whole.strip() in brief
+            and notes.strip() and notes.strip() in brief, (len(brief), len(whole), len(notes)))
+    j.check("the handover names the worker under the lead and its mission",
+            worker in whole, whole[:600])
+    j.check("its line does not say that the handover is unread",
+            fresh_of(j, lead).get("read") is True, fresh_of(j, lead))
+    j.say("the fresh lead opened the handover file by itself: {}".format(any(
+        "handovers" in json.dumps(c.get("input") or {}) for c in new.tool_calls("Read"))))
     j.require("the fresh lead rests", rests(j, lead), state(listed(j).get(lead)))
     with open(os.path.join(marks, "go"), "w", encoding="utf-8"):
         pass
@@ -225,13 +236,12 @@ def run(j):
     j.check("the worker is under it again", j.wait(
         lambda: listed(j).get(worker, {}).get("parent") == old.session_id, 60, 2),
         listed(j).get(worker, {}).get("parent"))
-    j.check("the line is gone", j.wait(lambda: not fresh_of(j, lead), 60, 2), fresh_of(j, lead))
-    back = j.volee("tell", lead, "Run exactly this one Bash command, then end your turn: "
-                   "touch {}/back".format(marks), "--wait", "180")
-    j.check("a message after the way back reaches the earlier session, which acts on it",
-            back.returncode == 0 and j.wait(
-                lambda: os.path.exists(os.path.join(marks, "back")), 180, 2)
-            and turns_with(old, "/back"), (back.stdout[:300], back.stderr[:300]))
+    j.check("its line no longer says fresh: it is a heavy lead again, offered as before",
+            j.wait(lambda: fresh_of(j, lead).get("state") != "fresh", 60, 2), fresh_of(j, lead))
+    back = j.volee("tell", lead, "Reply with the single word plum.", "--wait", "180")
+    j.check("a message after the way back reaches the earlier session",
+            back.returncode == 0 and j.wait(lambda: turns_with(old, "plum"), 180, 2),
+            (back.stdout[:300], back.stderr[:300]))
     C.show(ui, "Journal")
     j.check("the Journal has the replacement and the way back",
             ui.sees("goes on in a fresh conversation", timeout=30)

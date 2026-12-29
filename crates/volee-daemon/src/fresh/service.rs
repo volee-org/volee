@@ -1069,7 +1069,8 @@ impl Service {
                     handover: plan.handover.clone(),
                     tokens,
                     options_before: plan.options_before.clone(),
-                    read_at: None,
+                    // It is in the brief it starts with.
+                    read_at: Some(now),
                     gone: false,
                 });
                 kept::lead(&self.path, key, |lead| {
@@ -1141,7 +1142,9 @@ impl Service {
         // A lead that was replaced before has the line of that time: only one is kept.
         let brief = brief.split(handover::GOES_ON).next().unwrap_or_default();
         let brief = brief.trim_end().to_owned();
-        let brief = brief + &handover::brief_line(&plan.handover);
+        // Its notes may be missing only on the way back, which writes no brief.
+        let notes = std::fs::read_to_string(paths.notes()).unwrap_or_default();
+        let brief = brief + &handover::brief_end(&plan.handover, &text, &paths.notes(), &notes);
         handover::write(&plan.brief, &brief).map_err(failed)
     }
 
@@ -1380,19 +1383,6 @@ impl Hands for RealHands<'_> {
             Via::Fresh
         };
         self.carry(plan, &plan.session, into, via, &plan.record_options)?;
-        if plan.earlier.is_none() {
-            // Its brief says it too: seen for real, one line of a brief is not
-            // always read first. This rides on its first hook, and starts no turn.
-            crate::asides::put(
-                &self.service.dir().join(crate::asides::FILE),
-                crate::asides::Aside {
-                    session: into.to_owned(),
-                    text: handover::brief_line(&plan.handover).trim().to_owned(),
-                    at: now_ms(),
-                    about: Some(KIND.to_owned()),
-                },
-            );
-        }
         if plan.earlier.is_some() {
             // The earlier conversation knows nothing of what happened since.
             let text = format!(

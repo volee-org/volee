@@ -139,8 +139,8 @@ decision is:
   - *Whose words they are, and who reads them.* The notes are the lead's own words, kept
     by volee. Only the lead itself can add one: the daemon checks who calls, and refuses
     the person's own terminal, a worker and a coordinator. Two readers: the fresh lead,
-    which is given the path, and the person, who can open the file. volee copies them
-    nowhere else, shows them on no screen and writes them in no log: the Journal says
+    which gets them in its brief with the path, and the person, who can open the file. volee
+    copies them nowhere else, shows them on no screen and writes them in no log: the Journal says
     "wrote a note of N bytes" and nothing more.
   - *Its limits.* 4,000 bytes a note, 256 KiB a file. Reached, the command says so and
     keeps nothing: a note too long is to be said in fewer words, and a file that is full
@@ -172,16 +172,21 @@ rest is read on need.
 
 What the fresh lead reads at its start, and from where:
 
-- **Its brief, in the system prompt**, as any lead (`--append-system-prompt-file`,
-  `crates/volee-tui/src/launch/mod.rs:949-952`), with one more line: it goes on from an
-  earlier conversation, and its handover is the file at that path, to read first. A
-  compaction does not summarise the system prompt, so the path is never lost.
-- **The handover, a file** in volee's state directory, readable by the person only.
+- **Its brief, in the system prompt**, as any lead (`--append-system-prompt-file`), with
+  one more part at its end: it goes on from an earlier conversation, then the handover
+  itself, whole, and its own latest notes (8,000 bytes at most; the file is named for the
+  rest). A compaction does not summarise the system prompt, so neither is ever lost. First
+  written as one line with the path, "to read first": in the trial a fresh lead answered
+  its first message without opening the file, so what it must know is put where it cannot
+  be missed. The brief is one more file of `handovers/`, for the person only, and it is
+  the one place where the notes are copied.
+- **The handover, a file** in volee's state directory, readable by the person only, with
+  the paths of what is not loaded: the whole notes, what the person wrote, the old id.
 - **Nothing as a first prompt.** The fresh lead starts at rest and spends nothing until
   something needs it. Its first turn is the first report or the person's next word.
-- **The proof that it read it**: a `PostToolUse` of the reading tool whose
-  `tool_input.file_path` is that file. Until then the line of the lead says "has not read
-  its handover yet".
+- **No proof of reading is needed**: the handover is in the prompt it starts with. What it
+  makes of it is not proven, here as for any brief. (A lead in a terminal, which gets only
+  the path after `/clear`, is the case left where the file must be opened.)
 
 ### 3. The handover, step by step
 
@@ -381,8 +386,8 @@ that one line changes and the rule above is the whole of it.
   the constant above holds) a heavy lead that can be replaced is one advice, withdrawn when
   it stops being true. Under every position the line of the lead (`UiAgent.fresh`) says
   where it stands: ready, with the size and whether it is cold; not replaced, with the
-  sentence of section 4; being replaced; fresh, with whether its handover was read; or
-  failed, with why.
+  sentence of section 4; being replaced; fresh; or failed, with why. It is shown at rest
+  too, in the panel of the lead.
 - **On a yes, the quiet asked** since the person's last word to the lead is two minutes
   (`quiet_on_a_yes`), not the lifetime of the cache: the person just said that they are
   done writing to it.
@@ -406,7 +411,7 @@ that one line changes and the rule above is the whole of it.
 
 All of the mechanism: a background session started with no prompt, `claude stop`, the
 list of `claude agents`, the `Stop` input and its two lists, the `prompt` of
-`UserPromptSubmit`, `PostToolUse` for the proof of reading, a stopped session that stays
+`UserPromptSubmit`, a stopped session that stays
 listed and can be resumed. For an agent of another program volee measures no size, so
 there is neither advice nor replacement.
 
