@@ -569,9 +569,15 @@ fn v_selects_in_what_was_written_and_y_copies_it() {
     let copied = key(&mut app, KeyCode::Char('y'));
     let texts: Vec<String> = lines(8..10).into_iter().map(|line| line.text).collect();
     assert_eq!(copied, Some(Effect::Copy(texts.join("\n"))));
-    // The window is still open, and the selection is over.
+    // The window is still open, the selection is over, and it says what was copied.
     assert_eq!(app.overlay, Some(Overlay::Output));
-    assert!(!screen(&mut app, 190, 50).contains("VISUAL"));
+    let after = screen(&mut app, 190, 50);
+    assert!(
+        !after.contains("VISUAL") && after.contains("Copied 2 lines."),
+        "{after}"
+    );
+    key(&mut app, KeyCode::Up);
+    assert!(!screen(&mut app, 190, 50).contains("Copied"));
 }
 
 #[test]

@@ -77,6 +77,8 @@ pub(crate) struct Shown {
     view: (usize, usize),
     /// The columns of the text, as last drawn.
     wide: usize,
+    /// What was just copied, said under the text until the next key.
+    copied: Option<String>,
     /// The selection being made with the keys of ADR 0073.
     selecting: Option<select::Selecting>,
 }
@@ -295,6 +297,7 @@ impl App {
 
     /// A key in the window. Nothing here reaches the command.
     pub(crate) fn output_key(&mut self, code: KeyCode, ctrl: bool) -> Option<Effect> {
+        self.output.copied = None;
         if self.output.selecting.is_some() {
             return self.output_selecting_key(code, ctrl);
         }

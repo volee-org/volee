@@ -158,7 +158,7 @@ impl App {
                 } else {
                     format!("{lines} lines")
                 };
-                self.say(format!("Copied {lines}."));
+                self.output.copied = Some(format!("Copied {lines}."));
                 return Some(Effect::Copy(copied));
             }
             KeyCode::Char('v') if !ctrl => {

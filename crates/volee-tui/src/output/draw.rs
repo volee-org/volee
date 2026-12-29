@@ -228,6 +228,9 @@ fn written(
         (Some(_), 1) => "↓ 1 new line · G goes back to the end".to_owned(),
         (Some(_), new) => format!("↓ {new} new lines · G goes back to the end"),
     };
+    if let Some(copied) = &app.output.copied {
+        under = format!("{copied} {under}");
+    }
     if said.left_out > 0 && first == 0 {
         let left_out = said.left_out.div_ceil(1024);
         under = format!("{under} · the first {left_out} KB were left out");
