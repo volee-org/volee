@@ -106,10 +106,13 @@ pub(crate) fn written_at(file: &Path) -> std::io::Result<Option<i64>> {
     Ok(Some(i64::try_from(millis).unwrap_or(i64::MAX)))
 }
 
+/// How the one more line of the brief starts: a brief has it once.
+pub(crate) const GOES_ON: &str = "YOU GO ON FROM AN EARLIER CONVERSATION";
+
 /// The one more line of the brief of a fresh lead.
 pub(crate) fn brief_line(handover: &Path) -> String {
     format!(
-        "\n\nYOU GO ON FROM AN EARLIER CONVERSATION\n\
+        "\n\n{GOES_ON}\n\
          Your conversation had grown heavy and volee gave you a fresh one: same name, same role, \
          same missions and agents. Your handover is the file {}: read it first, with the Read \
          tool, before you answer anything. This is not your first turn: do not take stock again.\n",
@@ -180,6 +183,7 @@ fn state(agent: &UiAgent) -> String {
 
 /// The handover of the lead of the session `lead`, as `snapshot` and the
 /// `journal` (newest first) say it.
+#[allow(clippy::too_many_lines)] // One document, written in the order it is read.
 pub(crate) fn text(
     snapshot: &Snapshot,
     lead: &str,

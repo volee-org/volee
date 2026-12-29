@@ -4,14 +4,9 @@
 
 use volee_proto::weight::CacheState;
 
-/// **The one line a quality trial changes.** Nobody proved yet that a fresh lead
-/// works as well as the one it replaces: until a trial has, a lead is replaced
-/// only on the person's yes, and "volee looks after it" stays an advice.
-pub(crate) const ONLY_ON_A_YES: bool = true;
-
-/// Why, in the one sentence the settings window says.
-pub(crate) const WHY_ONLY_ON_A_YES: &str = "volee asks before it gives a lead a fresh conversation, even when it looks after the \
-     rest: nobody has proven yet that a fresh lead works as well as the one it replaces";
+/// The one line a quality trial changes, and its sentence for the settings
+/// window: they live where an interface reads them too.
+pub(crate) use volee_proto::fresh::ONLY_ON_A_YES;
 
 /// What writing a token to the cache costs against reading it, for the model of
 /// a session (ADR 0079, named values).

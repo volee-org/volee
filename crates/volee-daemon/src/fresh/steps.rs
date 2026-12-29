@@ -53,6 +53,8 @@ pub(crate) struct Plan {
     pub(crate) options: Vec<String>,
     /// The options written on its launch once it is done.
     pub(crate) record_options: Vec<String>,
+    /// The options its launch had, written again when everything is put back.
+    pub(crate) options_before: Vec<String>,
     /// The files written for the fresh lead.
     pub(crate) handover: PathBuf,
     pub(crate) said: PathBuf,

@@ -6,11 +6,10 @@
 //! the sizes and the one line a quality trial changes; [`handover`] writes what
 //! the fresh lead starts from.
 
-// Judged here, read and done in the parts that follow.
-#![allow(dead_code)]
-
 pub(crate) mod count;
 pub(crate) mod handover;
+pub(crate) mod kept;
+pub(crate) mod service;
 pub(crate) mod steps;
 pub(crate) mod values;
 pub(crate) mod when;
