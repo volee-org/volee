@@ -31,6 +31,8 @@ pub(crate) struct Ask {
     /// Refuse a pull request whose checks did not pass, or are not known, whatever
     /// the forge would accept.
     pub(crate) checks_passed: bool,
+    /// Wait for checks that pass to have been read twice: nobody looks at this merge.
+    pub(crate) checks_twice: bool,
     /// Check, and merge nothing.
     pub(crate) dry_run: bool,
 }
@@ -176,7 +178,11 @@ fn may_merge(pull_request: &PullRequest, target: &Target, ask: Ask) -> Result<()
     }
     let checks = format!("the checks of the pull request #{number}");
     match pull_request.checks {
-        ChecksState::None | ChecksState::Passing => Ok(()),
+        ChecksState::PassingOnce if ask.checks_twice => Err(NotMerged::Waits(format!(
+            "{checks} pass, but another one may not be listed yet: volee reads them once more \
+             in a minute"
+        ))),
+        ChecksState::None | ChecksState::PassingOnce | ChecksState::Passing => Ok(()),
         ChecksState::Failing => Err(NotMerged::Refused(format!("{checks} fail"))),
         ChecksState::Unread => Err(NotMerged::Refused(format!(
             "{checks} could not be read, which does not mean that there are none"
@@ -500,7 +506,7 @@ mod tests {
         with_origin(&target);
         let lead = Ask {
             checks_passed: true,
-            dry_run: false,
+            ..Ask::default()
         };
         let mut forge = FakeForge::new(PrState::Open);
         for (checks, says) in [

@@ -261,7 +261,8 @@ impl Drop for Running {
     }
 }
 
-const EVERY: [ChecksState; 6] = [
+const EVERY: [ChecksState; 7] = [
+    ChecksState::PassingOnce,
     ChecksState::Passing,
     ChecksState::None,
     ChecksState::Failing,
@@ -288,6 +289,7 @@ fn merges(checks: ChecksState, checks_passed: bool) -> Result<(), merge::NotMerg
         let ask = merge::Ask {
             checks_passed,
             dry_run,
+            ..merge::Ask::default()
         };
         let said = merge::merge(&git, Some(&forge), None, &target, ask);
         let count = usize::from(said.is_ok() && !dry_run);
@@ -310,7 +312,7 @@ fn a_lead_merges_only_with_checks_that_pass_or_that_do_not_exist() {
     for checks in EVERY {
         let said = merges(checks, true);
         let as_expected = match (checks, &said) {
-            (ChecksState::Passing | ChecksState::None, Ok(())) => true,
+            (ChecksState::Passing | ChecksState::PassingOnce | ChecksState::None, Ok(())) => true,
             (ChecksState::Failing, Err(Refused(why))) => why.contains("#7 fail"),
             (ChecksState::Unread, Err(Refused(why))) => why.contains("could not be read"),
             (ChecksState::Pending, Err(Waits(why))) => why.contains("still run"),
@@ -351,7 +353,11 @@ async fn a_rule_refuses_checks_that_fail_or_were_not_read_and_says_it_once() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rule_waits_for_the_checks_without_a_word_then_merges_once() {
-    for checks in [ChecksState::Pending, ChecksState::Unknown] {
+    for checks in [
+        ChecksState::Pending,
+        ChecksState::Unknown,
+        ChecksState::PassingOnce,
+    ] {
         let daemon = Running::start(checks);
         // Nothing else moves: only the wait makes it look again.
         daemon
@@ -373,16 +379,19 @@ async fn a_rule_waits_for_the_checks_without_a_word_then_merges_once() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rule_that_waited_refuses_checks_that_end_up_failing() {
-    let daemon = Running::start(ChecksState::Pending);
-    daemon
-        .until("never looked", |now| {
-            now.forge.asked.load(Ordering::SeqCst) > 0
-        })
-        .await;
-    daemon.forge.now(ChecksState::Failing);
-    let line = daemon.said().await;
-    assert!(!line.ok && line.message.contains("#7 fail"), "{line:?}");
-    assert_eq!(daemon.forge.merges(), 0);
+    // Those that ran, or one that was not listed when the others passed.
+    for checks in [ChecksState::Pending, ChecksState::PassingOnce] {
+        let daemon = Running::start(checks);
+        daemon
+            .until("never looked", |now| {
+                now.forge.asked.load(Ordering::SeqCst) > 0
+            })
+            .await;
+        daemon.forge.now(ChecksState::Failing);
+        let line = daemon.said().await;
+        assert!(!line.ok && line.message.contains("#7 fail"), "{line:?}");
+        assert_eq!(daemon.forge.merges(), 0);
+    }
 }
 
 /// The agents change all the time: that is no reason to ask the forge each time.

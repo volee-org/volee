@@ -674,6 +674,7 @@ impl Actions {
             &target,
             merge::Ask {
                 checks_passed: !matches!(by, By::Person),
+                checks_twice: matches!(by, By::Rule(_)),
                 dry_run,
             },
         );

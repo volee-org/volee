@@ -158,7 +158,10 @@ a rule.
 It also needs the checks of the pull request. While they run, volee waits and looks
 again every minute. When they fail, or cannot be read, it does not merge and the Journal
 says why: the merge is then yours. Right after a push the host may not list any check
-yet, so volee says that there are none only after two minutes. A merge you ask for
+yet, so volee says that there are none only after two minutes. For the same reason,
+checks that pass are read a second time, a minute later, before the merge. If a check
+may start long after the others, make it a required one on GitHub: volee never passes
+over those. A merge you ask for
 yourself is not held by the checks.
 
 ## Asking for a fix
