@@ -380,6 +380,11 @@ pub struct UiAgent {
     pub base_source: Option<String>,
     /// What git says of the branch against its base.
     pub changes: Option<Changes>,
+    /// Whether its finished work is what the declared check passed on (ADR
+    /// 0079, 5.4); `None` while it has none, or from a daemon that does not
+    /// say.
+    #[serde(default)]
+    pub proof: Option<crate::act::ProofView>,
     /// The commit that was merged into `base`, when the branch is merged and
     /// still points at it.
     #[serde(default)]

@@ -428,6 +428,36 @@ pub struct ChangedFile {
     pub deletions: u32,
 }
 
+/// Whether what is delivered is what the declared check passed on (ADR 0079,
+/// 5.4). volee saw the check run; it never ran it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProofView {
+    /// `tested`, `changed`, `failed`, `never` or `unknown`.
+    pub key: String,
+    /// One line: the agreed word, then what it rests on.
+    pub says: String,
+}
+
+impl ProofView {
+    /// The agreed word alone: `tested on this result`, `never tested`...
+    #[must_use]
+    pub fn word(&self) -> &str {
+        self.says.split(':').next().unwrap_or_default()
+    }
+
+    /// One short word, for a card or a narrow column.
+    #[must_use]
+    pub fn short(&self) -> &'static str {
+        match self.key.as_str() {
+            "tested" => "tested",
+            "changed" => "changed",
+            "failed" => "failed",
+            "never" => "untested",
+            _ => "unknown",
+        }
+    }
+}
+
 /// An agent's finished work.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkView {
@@ -461,6 +491,10 @@ pub struct WorkView {
     pub files: Vec<ChangedFile>,
     /// Whether tests ran, in words.
     pub tests: String,
+    /// Whether this very tip is what the declared check passed on; `None`
+    /// from a daemon that does not say.
+    #[serde(default)]
+    pub proof: Option<ProofView>,
     /// The risk, when the rules could say.
     pub risk: Option<Risk>,
     /// The review of this tip.

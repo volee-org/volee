@@ -426,6 +426,7 @@ pub(super) fn works() -> BTreeMap<String, WorkView> {
             file("guide/install.md", 3, 3),
         ],
         tests: "The link checker ran and passed.".to_owned(),
+        proof: None,
         risk: Some(Risk {
             level: "low".to_owned(),
             reasons: words(&["only documentation files changed"]),

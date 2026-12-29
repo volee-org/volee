@@ -133,6 +133,11 @@ impl GitCli {
         self.runner.request(dir, self.timeout)
     }
 
+    /// A command in `dir` with a time limit of its own.
+    pub(crate) fn runner_request<'a>(&'a self, dir: &'a Path, limit: Duration) -> Request<'a> {
+        self.runner.request(dir, limit)
+    }
+
     /// A command in `dir` that writes to the repository.
     pub(crate) fn write<'a>(&'a self, dir: &'a Path) -> Request<'a> {
         self.runner.request(dir, self.write_timeout)

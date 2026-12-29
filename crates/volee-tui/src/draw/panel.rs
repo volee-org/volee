@@ -347,6 +347,16 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
             text,
         ),
         ("changes", app.changes_of(agent, changes), text),
+        // Whether its finished work is what its check passed on (ADR 0079).
+        (
+            "proof",
+            (agent.proof.as_ref()).map_or_else(String::new, |proof| proof.short().to_owned()),
+            match agent.proof.as_ref().map(|proof| proof.key.as_str()) {
+                Some("tested") => theme::GREEN.into(),
+                Some("failed") => theme::RED.into(),
+                _ => theme::PEACH.into(),
+            },
+        ),
         ("mission", app.mission_named(agent).to_owned(), text),
         (
             "left by",

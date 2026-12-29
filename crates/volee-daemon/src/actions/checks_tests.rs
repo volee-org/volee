@@ -188,6 +188,7 @@ impl Running {
                 base: Some("main".to_owned()),
                 merge: None,
                 versions: None,
+                check: None,
             },
         );
         let forge = Arc::new(Says::new(checks));
