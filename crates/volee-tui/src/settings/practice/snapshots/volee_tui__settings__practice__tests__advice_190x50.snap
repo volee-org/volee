@@ -5,37 +5,37 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  advice: builder is done: fix/cart can merge into main · it passes what a merge asks (low risk), and only waits for your key · ! answers · ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
-│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ auth-refactor            ⠋ │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             •                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ⠋ nightly-deps             ⠋ │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                       ╭─ ◆ auth-refactor ──── ⠋ working ─╮  •  ╭─ ◆ checkout ── ◉ 1 worker waits ─╮   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                                       ┌─ ▣ auth-refactor ──── ⠋ working ─┐  •  ┌─ ▣ MISSION checkout ─ ◉ 1 waits ─┐   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
 │                                │┃                                       │ shop-api                         │┈┈┃┈┈│ Sell more than one thing per     │••┈┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃                      ╔═  advice  ═══════════════════════════════════════════════════════════════╗                 │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                      ║                                                                          ║shed · 1 working │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃                      ║  About builder, in shop                                                  ║ocs, shop-web    │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃                      ║  practice: auto_merge                                                    ║                 │ ┊ ┃ Opus 5.5                       ┃ ┃
 │                                │┃                      ║                                                                          ║                 │ • ┗━ + zoom · M answer · o detail ━┛ ┃
-│                                │┃                      ║  Seen: builder is done: fix/cart can merge into main.                    ║─────────────────╯ ┊   ◆ cart totals             2 min  ┃
+│                                │┃                      ║  Seen: builder is done: fix/cart can merge into main.                    ║─────────────────┘ ┊   ◆ cart totals             2 min  ┃
 │                                │┃                      ║  Why: it passes what a merge asks (low risk), and only waits for your    ║                   ┊   ◎ watch the build         4 min  ┃
 │                                │┃                      ║  key.                                                                    ║                   ┊   ▶ cargo test --workspace  5 min  ┃
 │                                │┃                      ║                                                                          ║                   ┊                                    ┃
 │                                │┃                      ║  y  yes: volee merges fix/cart into main now.                            ║                   ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ╭─ nightly-deps ──║  a  always: volee looks after it by itself, for the project shop.        ║                   •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    │ deps            ║  n  not now: a second one for this project ends this advice.             ║                   ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    │ ctx ▰▰▰▱▱▱▱▱ 38%║                                                                          ║                   ┊ │ docs/orders                    │ ┃
-│                                │┃    │ Opus 5.5        ║  y yes   n not now   a always   esc later                                ║                   ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╰─────────────────╚══════════════════════════════════════════════════════════════════════════╝                   ┊ │ Haiku 4.5                      │ ┃
-│                                │┃                                                                                                                     ┊ ╰────────────────────────────────╯ ┃
-│                                │┃                                                                                                                     •                                    ┃
+│                                │┃                      ║  a  always: volee looks after it by itself, for the project shop.        ║                   •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their own ─────║  n  not now: a second one for this project ends this advice.             ║                   ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ nightly-deps ╌╌║                                                                          ║                   ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps            ║  y yes   n not now   a always   esc later                                ║                   ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%╚══════════════════════════════════════════════════════════════════════════╝                   ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎                                          ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                          •                                    ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
 ╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ◉ permission · 12 min          │┃                                                                                                                     ┊                                    ┃
