@@ -116,7 +116,11 @@ async fn agents_that_ended_do_not_come_back_until_git_is_read() {
     let mut client = Client::connect(&socket).await.unwrap();
     let mut updates = client.take_notifications().unwrap();
     let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    assert!(first.unread, "git was not read yet");
+    // git was not read yet: nothing says what became of their work.
+    assert!(
+        first.agents.iter().all(|a| a.changes.is_none()),
+        "{first:?}"
+    );
     assert_eq!(listed(&first), Vec::<&str>::new());
     // Then those that have something left, or that git cannot read, are there, and the
     // other never is.
@@ -127,7 +131,7 @@ async fn agents_that_ended_do_not_come_back_until_git_is_read() {
             assert!(!listed(&snapshot).contains(&"landed"), "{snapshot:?}");
             let mut there = listed(&snapshot);
             there.sort_unstable();
-            if !snapshot.unread && there == ["refused", "unmerged"] {
+            if there == ["refused", "unmerged"] {
                 return;
             }
         }
