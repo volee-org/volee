@@ -6,8 +6,10 @@ use volee_core::state::AgentState::{Idle, Working};
 use volee_proto::act::JournalLine;
 use volee_proto::plumage::{Hue, Plumage};
 use volee_proto::ui::{
-    DecisionCard, DecisionKind, DescribedBy, Place, Snapshot, Suggestion, UiAgent, WaitsForPerson,
+    DecisionCard, DecisionKind, DescribedBy, MissionCard, Place, Snapshot, Suggestion, UiAgent,
+    WaitsForPerson,
 };
+use volee_proto::work::{Action, Asker, NEVER_CAME};
 
 use crate::fixture::{NOW, agent, changes, described, minutes};
 
@@ -244,6 +246,55 @@ pub(crate) fn asked_above() -> Snapshot {
         });
         agent.parent = Some("volee-0-25-0".to_owned());
     }
+    snapshot
+}
+
+/// The same agent, cut after the person told it something.
+pub(crate) fn interrupted() -> Snapshot {
+    let mut snapshot = in_words(false);
+    if let Some(agent) = snapshot.agents.get_mut(3) {
+        agent.waits_for_person = None;
+        agent.interrupted = Some(minutes(7));
+    }
+    snapshot
+}
+
+/// The same night, and a mission with three actions whose agents never came: one
+/// asked of anybody, one that names a model nobody runs on, and a release. The fourth
+/// only waits.
+pub(crate) fn nobody_came() -> Snapshot {
+    let mut snapshot = night();
+    snapshot.decisions.clear();
+    let action = |id: u32, goal: &str| Action {
+        id,
+        goal: goal.to_owned(),
+        started_by: Some(Asker::person()),
+        started_at: Some(minutes(9)),
+        missed: Some(NEVER_CAME.to_owned()),
+        lost_at: Some(minutes(9)),
+        // Its coordinator was told, and did nothing.
+        nobody_at: Some(minutes(6)),
+        ..Action::default()
+    };
+    let named = Action {
+        model: Some("haiku".to_owned()),
+        // Its launch is still open: it names who never came.
+        agent: Some("l-lost".to_owned()),
+        ..action(2, "Tidy the notes")
+    };
+    let release = Action {
+        release: true,
+        ..action(3, "Release 0.26.0")
+    };
+    let waits = Action {
+        missed: None,
+        ..action(4, "Draw the owl")
+    };
+    snapshot.missions = vec![MissionCard {
+        name: BIRDS.to_owned(),
+        actions: vec![action(1, "Draw the nests"), named, release, waits],
+        ..MissionCard::default()
+    }];
     snapshot
 }
 

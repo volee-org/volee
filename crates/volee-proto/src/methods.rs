@@ -169,6 +169,9 @@ pub struct AgentCard {
     /// The question its turn ended with, while the agent above it has it first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asks_above: Option<crate::ui::AsksAbove>,
+    /// When its turn was cut after the person told it something, and it did not go on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interrupted: Option<i64>,
     /// The repository it works in, when its directory is in one.
     pub repo: Option<RepoFacts>,
     /// What git says of its branch, when it has one.

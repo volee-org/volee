@@ -179,6 +179,59 @@ fn after_a_report_only_its_last_message_counts() {
     }
 }
 
+/// The transcript says when the turn was cut, the hooks that the person spoke in it.
+#[test]
+fn an_agent_cut_after_what_the_person_said_is_shown_until_it_goes_on() {
+    const NOW: i64 = 1_000_000;
+    let shown = |session: &Session, cut: i64, state: AgentState, kept: &Kept| {
+        let mut agent = Session::agent(state);
+        agent.interrupted = Some(cut);
+        let mut agents = vec![agent];
+        let digest = Arc::new(session.digest.clone());
+        let scene = Scene {
+            decisions: &[],
+            settled: &[],
+            kept,
+            missions: &[],
+            closed: &|_| false,
+            digest: &|_| Arc::clone(&digest),
+            started: &|_| None,
+            letter: &|_| None,
+            asked: &|_| None,
+            now: NOW,
+        };
+        mark(&mut agents, &scene);
+        assert_eq!(agents[0].waits_for_person, None, "it calls with no sound");
+        agents[0].interrupted
+    };
+    let cut = NOW - 2 * CUT_MS;
+    let none = Kept::default();
+    let mut session = Session::default();
+    session
+        .prompt("Your task: the orders.")
+        .says("Sorted.")
+        .prompt("and the refunds?");
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), Some(cut));
+    // They may still be writing what comes next.
+    assert_eq!(shown(&session, NOW - 1000, AgentState::Idle, &none), None);
+    // It goes on.
+    assert_eq!(shown(&session, cut, AgentState::Working, &none), None);
+    // They set it aside.
+    let mut kept = Kept::default();
+    kept.aside.insert("s".to_owned(), cut);
+    assert_eq!(shown(&session, cut, AgentState::Idle, &kept), None);
+    session.says("Sorted too.");
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), None);
+    // What they cut was for another agent.
+    session.prompt(&from_agent("The pages are done."));
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), None);
+    // They had chosen an answer in it.
+    session
+        .asks()
+        .hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), Some(cut));
+}
+
 #[test]
 fn a_turn_the_person_cut_still_owes_them_an_answer() {
     const READY: &str = "Ready. I wait for your approval.";
@@ -802,6 +855,7 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
             finished_work: false,
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
         };
         AgentsView {
             updated_at: Some(volee_core::time::Timestamp::from_millis(20_000)),

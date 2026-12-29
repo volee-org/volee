@@ -3921,6 +3921,13 @@ async fn an_agent_that_read_something_else_first_is_never_stopped() {
     is_of(&world, "b").await;
     let reads = |prompt: &'static str| common::reads(&world.client, "typed", "typed", prompt);
     assert_eq!(reads("Look at this first").await, None);
+    // Written once the hook is answered.
+    for _ in 0..TRIES {
+        if written(&world, "typed").0.first_turn.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     let first = written(&world, "typed").0.first_turn;
     assert_eq!(first.as_ref().unwrap().session, "typed");
     assert_eq!(begins(&world, "typed").await, None);

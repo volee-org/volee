@@ -417,6 +417,9 @@ impl Scene<'_> {
     }
 }
 
+/// How long after a turn was cut the person may still be writing what comes next.
+const CUT_MS: i64 = 60_000;
+
 /// Puts on each agent what it waits for, and gives the questions whose hold
 /// ended, the oldest first.
 pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
@@ -433,6 +436,7 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     for agent in agents {
         agent.waits_for_person = None;
         agent.asks_above = None;
+        let cut = agent.interrupted.take();
         let session = agent.session_id.as_str();
         let held =
             (scene.decisions.iter()).any(|d| d.session_id == session && !d.is_about_settings());
@@ -507,7 +511,15 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
                         why: wait.why,
                     });
                 }
-                wait => agent.waits_for_person = wait.map(|(wait, _)| wait),
+                Some((wait, false)) => agent.waits_for_person = Some(wait),
+                None => {
+                    let set_aside = scene.kept.aside.get(session);
+                    agent.interrupted = cut
+                        .filter(|at| {
+                            agent.alive && digest.owes_the_person() && set_aside != Some(at)
+                        })
+                        .filter(|at| scene.now - at >= CUT_MS);
+                }
             }
         }
     }
@@ -527,7 +539,7 @@ pub(crate) fn asked_by(decisions: &[DecisionCard], lapsed: &[Lapsed]) -> HashSet
 /// Claude Code only calls idle or ended.
 pub(crate) fn say_on(cards: &mut [AgentCard], snapshot: &Snapshot) {
     for card in cards {
-        card.asks_above = None;
+        (card.asks_above, card.interrupted) = (None, None);
         let ended = !card.alive;
         if !ended && !matches!(card.state, AgentState::Idle | AgentState::Done) {
             continue;
@@ -537,6 +549,7 @@ pub(crate) fn say_on(cards: &mut [AgentCard], snapshot: &Snapshot) {
             continue;
         };
         card.asks_above.clone_from(&agent.asks_above);
+        card.interrupted = agent.interrupted;
         card.waits_for_person = unanswered(snapshot, agent).map(|waits| match waits {
             Unanswered::Asked(asked) => WaitsForPerson {
                 since: asked.created_at,
@@ -904,7 +917,8 @@ pub(crate) async fn set_aside(
         .find(|a| a.session_id == params.session_id);
     let waits = agent.and_then(|a| {
         let above = || a.asks_above.as_ref().map(|asked| asked.since);
-        a.waits_for_person.as_ref().map(|w| w.since).or_else(above)
+        let said = a.waits_for_person.as_ref().map(|w| w.since);
+        said.or_else(above).or(a.interrupted)
     });
     let lapsed = snapshot
         .lapsed

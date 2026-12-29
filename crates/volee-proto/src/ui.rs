@@ -339,6 +339,11 @@ pub struct UiAgent {
     /// report on it. With no answer it becomes [`Self::waits_for_person`] (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asks_above: Option<AsksAbove>,
+    /// The person told it something, then its turn was cut, and it did not go on: when it
+    /// was cut, in milliseconds since the Unix epoch. It is shown, holds nothing and calls
+    /// without a sound (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interrupted: Option<i64>,
     /// Since when it has been in this state, in milliseconds since the Unix
     /// epoch, when known.
     pub since: Option<i64>,

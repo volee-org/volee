@@ -258,6 +258,18 @@ minutes, or when the one above has stopped. What an agent offers once its action
 stays in the list, and `x` takes it away. It is yours from the start when it names you, when
 it asks for your approval, or when you spoke to that agent last and cut its answer with `esc`.
 
+When you press `esc` while an agent does what you just told it, and it does not go on within a
+minute, its card and Messages say `interrupted`, without a sound: you may be writing what comes
+next. In Messages, `1` tells it to go on with what you last told it, and `2` or `x` sets the
+line aside. It goes by itself as soon as the agent works again.
+
+`NOBODY DOES IT`, in For you, holds the actions of your missions that a new agent was asked for,
+and that nobody has: that agent never came, or it is gone. The top line counts them. Each says
+what was asked and why, and offers to launch a new agent, to drop the action, or to give it to an
+agent that is free, when there is one. The release of a version opens its own window. volee gives
+none of them to an agent by itself, and they make no sound. Whoever is above the mission was just
+told: you see the action five minutes later, or at once when nobody is above.
+
 Until you answer, or set it aside, the next action it would get stays in the list, and the
 agent is neither reminded nor released. Another agent of the mission that is free goes on with
 its own.

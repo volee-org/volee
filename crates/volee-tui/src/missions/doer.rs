@@ -6,7 +6,7 @@ use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{Action, Origin, Step};
 
 use super::choice;
-use crate::app::App;
+use crate::app::{App, Status};
 
 /// Who would do an action.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,7 +45,7 @@ impl Doer {
 }
 
 /// `opus medium`.
-fn runs(model: Option<&str>, effort: Option<&str>) -> String {
+pub(crate) fn runs(model: Option<&str>, effort: Option<&str>) -> String {
     let words: Vec<&str> = model.into_iter().chain(effort).collect();
     words.join(" ")
 }
@@ -149,6 +149,36 @@ impl App {
                 why: choice.recognised.then_some(choice.reason),
             },
         }
+    }
+
+    /// The agents of a mission that could get `action` now, as far as this screen
+    /// knows: the daemon chooses among them, and may see that none is free.
+    pub(crate) fn free_for(&self, card: &MissionCard, action: &Action) -> Vec<&UiAgent> {
+        let named = |name: &Option<String>| {
+            let name = name.clone().filter(|n| !n.is_empty() && n != "default");
+            name.map(|name| name.to_lowercase())
+        };
+        let model = named(&action.model).map(|model| family(&model));
+        let effort = named(&action.effort);
+        let fits = |agent: &UiAgent| {
+            let runs = agent.model.as_deref().map(family);
+            (model.is_none() || runs == model) && (effort.is_none() || agent.effort == effort)
+        };
+        let holds = |agent: &UiAgent| {
+            let its = |a: &Action| a.holds_its_agent() && a.agent == agent.launch;
+            agent.launch.is_some() && card.actions.iter().any(its)
+        };
+        let rests = |agent: &UiAgent| {
+            matches!(
+                self.own_status(agent),
+                Status::Idle | Status::Finished | Status::Result | Status::Merged
+            )
+        };
+        let all = self.snapshot.agents.iter();
+        all.filter(|agent| super::facts::works_for(agent, card))
+            .filter(|agent| agent.alive && agent.ended.is_none() && rests(agent))
+            .filter(|agent| !holds(agent) && fits(agent))
+            .collect()
     }
 
     /// The same for an action of the list.

@@ -549,6 +549,34 @@ fn meta_of(tail: &[u8]) -> Option<Meta> {
     found
 }
 
+/// What Claude Code writes in place of the end of a turn that `esc` cut.
+const CUT: &str = "[Request interrupted by user";
+
+/// When the last turn of the session at `path` was cut, when nothing came after. A
+/// request taken back before the agent began has no such line.
+pub(crate) fn cut_at(path: &Path) -> Option<i64> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(size.saturating_sub(META_TAILS[0])))
+        .ok()?;
+    let mut bytes = Vec::new();
+    file.take(META_TAILS[0]).read_to_end(&mut bytes).ok()?;
+    cut_of(&bytes)
+}
+
+fn cut_of(tail: &[u8]) -> Option<i64> {
+    let last = tail.split(|byte| *byte == b'\n').rev().find_map(|line| {
+        let value: Value = serde_json::from_slice(line).ok()?;
+        let speaks = ["user", "assistant"].contains(&value.get("type")?.as_str()?);
+        let aside = value.get("isSidechain").and_then(Value::as_bool) == Some(true);
+        (speaks && !aside).then_some(value)
+    })?;
+    let blocks = last.get("message")?.get("content")?.as_array()?;
+    let text = blocks.last()?.get("text")?.as_str()?;
+    let cut = last.get("type")?.as_str()? == "user" && text.starts_with(CUT);
+    parse_time(last.get("timestamp")?.as_str()?).filter(|_| cut)
+}
+
 /// `claude-opus-5-5` is `Opus 5.5`; an id of another shape is shown without
 /// its `claude-` prefix.
 pub(crate) fn model_label(id: &str) -> String {
@@ -1950,5 +1978,37 @@ mod tests {
         // Written over again, shorter.
         std::fs::write(&path, format!("{line}\n")).unwrap();
         assert!(look().0);
+    }
+
+    /// The shapes Claude Code 2.1.358 writes, with a request taken back before the agent
+    /// began, which leaves no line.
+    #[test]
+    fn a_turn_is_cut_when_nothing_follows_the_line_that_says_so() {
+        const AT: &str = "2026-12-28T19:07:38.525Z";
+        let user = |text: &str| {
+            serde_json::json!({"type": "user", "timestamp": AT, "message": {"role": "user",
+                "content": [{"type": "text", "text": text}]}})
+            .to_string()
+        };
+        let other = r#"{"type":"tools-used"}"#.to_owned();
+        let side = user("Look").replacen('{', r#"{"isSidechain":true,"#, 1);
+        let typed = r#"{"type":"user","message":{"content":"Say ok."}}"#.to_owned();
+        let said = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}"#;
+        let cut = |lines: &[String]| cut_of(lines.join("\n").as_bytes());
+        for words in [
+            "[Request interrupted by user]",
+            "[Request interrupted by user for tool use]",
+        ] {
+            let line = user(words);
+            assert_eq!(cut(&[typed.clone(), line.clone()]), parse_time(AT));
+            assert_eq!(
+                cut(&[line.clone(), other.clone(), side.clone()]),
+                parse_time(AT)
+            );
+            assert_eq!(cut(&[line.clone(), typed.clone()]), None);
+            assert_eq!(cut(&[line, said.to_owned()]), None);
+        }
+        assert_eq!(cut(&[typed]), None);
+        assert_eq!(cut(&[]), None);
     }
 }

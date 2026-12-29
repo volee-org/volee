@@ -65,6 +65,7 @@ pub(crate) fn agent(cwd: &Path) -> AgentCard {
         hooks: HookFacts::default(),
         waits_for_person: None,
         asks_above: None,
+        interrupted: None,
         finished_work: false,
     }
 }
