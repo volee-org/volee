@@ -531,8 +531,7 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let setup = app.setup.as_ref().unwrap();
     assert!(setup.items.contains(&(Item::Review, true)));
     write_choices(&mut app, &host);
-    // It is on when nobody says otherwise: there is nothing to write.
-    assert_eq!(done(&host), ["config"]);
+    assert_eq!(done(&host), ["config", "review true"]);
 }
 
 #[test]
@@ -937,8 +936,8 @@ fn the_whole_file_popup_says_it_only_reads() {
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("any key closes"), "{shown}");
     assert!(
-        shown.contains("settings.json: review.auto = false"),
-        "{shown}"
+        !shown.contains("review.auto"),
+        "off already: nothing to write: {shown}"
     );
 }
 
