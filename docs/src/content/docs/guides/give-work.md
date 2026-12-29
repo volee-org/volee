@@ -13,7 +13,7 @@ description: Start an agent from volee, talk to it when you like, and give it th
 volee calls this a **mission**: a goal, and the agent that works on it. `tab` and
 the arrows change the rest: its name, its model, its effort (how long it thinks).
 
-<!-- re-read with 0.30.1: a first agent in a project that Claude Code does not trust. -->
+<!-- re-read with 0.30.2: a first agent in a project that Claude Code does not trust. -->
 
 The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation. If it does not
 start, and the reason is *Workspace not trusted*, type `claude` once in that project, say yes, and start again.

@@ -14,7 +14,7 @@ volee appelle cela une **mission** : un objectif, et l'agent qui y travaille. `t
 et les flèches changent le reste : son nom, son modèle, son niveau d'effort (le temps qu'il passe à
 réfléchir).
 
-<!-- re-read with 0.30.1: a first agent in a project that Claude Code does not trust. -->
+<!-- re-read with 0.30.2: a first agent in a project that Claude Code does not trust. -->
 
 La première fois dans un projet, votre agent peut demander si vous faites confiance au dossier.
 Répondez-lui dans sa conversation. S'il ne démarre pas et que la raison est *Workspace not trusted* (dossier non approuvé),

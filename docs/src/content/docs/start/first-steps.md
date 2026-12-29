@@ -51,7 +51,7 @@ the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift
 
 ## Open volee for the first time
 
-<!-- re-read with 0.30.1: where to type volee the first time. -->
+<!-- re-read with 0.30.2: where to type volee the first time. -->
 
 An AI can help on one of the screens. Begin in an empty folder, where there is nothing for it to read
 ([why](first-start.md#what-it-can-read)):
@@ -217,7 +217,7 @@ there](../reference/code-hosts.md#on-gitlab-or-another-host).
 now what the agent reported. Open it with `M`, `1`, `↵`, and `✓ merged` comes beside the agent.
 volee merges exactly what you read, and merging deletes no branch.
 
-<!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->
+<!-- remove with 0.30.2: the wrong words on the bottom line after a merge opened from Messages. -->
 
 With 0.30.0, the bottom line may say *That request is gone... Nothing was sent.* **Your work is merged all the
 same** if the window says `Merged`, or if the Journal (`J`) does.

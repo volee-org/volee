@@ -110,7 +110,7 @@ Only a line that says `MISSING` stops volee from working.
 
 ## Connect your agent
 
-<!-- re-read with 0.30.1: where to type volee the first time. -->
+<!-- re-read with 0.30.2: where to type volee the first time. -->
 
 **There is nothing to do here**: [the first time you type `volee`](first-start.md), it does this with you. Type it in
 an empty folder: [the commands to copy](first-steps.md#open-volee-for-the-first-time).
