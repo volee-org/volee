@@ -21,7 +21,7 @@ expression: shown
 │                                │┃              ║    name                                                                                  ║ per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
 │                                │┃              ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃              ║    under        ‹ nobody ›                                                               ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
-│                                │┃              ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃              ║    coordinator  ‹ opus ›   best: coordinates a mission · d keeps your own                ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃              ║    its agents   ‹ sonnet ›                                                               ║         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
 │                                │┃              ║    their effort ‹ medium ›                                                               ║─────────┘ ┊   ◇ cart totals             2 min  ┃

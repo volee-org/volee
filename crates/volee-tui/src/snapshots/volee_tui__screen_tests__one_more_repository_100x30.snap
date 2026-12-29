@@ -13,7 +13,7 @@ expression: shown
 │   ║    name                                                                                  ║─┐ ┃
 │   ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║ │ ┃
 │ ▾ ║    under        ‹ nobody ›                                                               ║ │ ┃
-│   ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║─┘ ┃
+│   ║    coordinator  ‹ opus ›   best: coordinates a mission · d keeps your own                ║─┘ ┃
 │   ║    effort       ‹ medium ›                                                               ║━┓ ┃
 │   ║    its agents   ‹ sonnet ›                                                               ║ ┃ ┃
 │   ║    their effort ‹ medium ›                                                               ║ ┃ ┃
