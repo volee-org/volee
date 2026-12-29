@@ -451,33 +451,52 @@ there is neither advice nor replacement.
 - Words typed and not sent in a session opened from `claude agents` are not seen, as in
   ADR 0067, and would be lost.
 
-This record stays Proposed: no lead was replaced to see, and no threshold here was
-checked by doing the thing. Only a trial can settle:
+This record stays Proposed. A lead was replaced for real, five times, by the journey
+`journeys/fresh_lead.py` (2026-12-29: an isolated daemon and account, a background lead on
+the smallest model with one mission, one worker and an agent linked by hand, sizes lowered
+by the two variables of section 9). What it proves is the mechanism, not the quality: a
+lead of 36k tokens on a small model says nothing of a lead of 250k after days of work.
+The list of what only a trial can settle, with what was seen:
 
-1. whether `claude --bg` starts, with no prompt and at rest, under a name a listed session
-   already has;
-2. how long a stopped session stays listed and readable, and whether `claude --bg
-   --resume` with no option brings the old one back under its id while the fresh one,
-   stopped, bears the same name;
-3. where a message sent with Claude Code's own tool goes while two sessions bear the name,
-   and whether workers name their lead by name or by id;
-4. whether `background_tasks` and `session_crons` are in the `Stop` input of a background
-   session, and what an empty list looks like;
-5. the folder of temporary files. Settled by reading, for 0.32.0: `claude rm` empties it
-   (the pages say so, and volee ran it in a change of settings in the same session); the
-   path is the `CLAUDE_JOB_DIR` the session's own `SessionStart` hook runs with, relayed to
-   the daemon, so no file of Claude Code is read to know it. Left to the trial: that a
-   background session does give that variable to its hooks, that the folder is named by
-   the start of the session's id (volee takes it only then), and that it survives
-   `claude stop` and a later `claude --bg --resume` of the old session, as it did the one
-   time it was seen;
-6. whether a fresh lead reads its handover from one line of its brief, and how often;
-7. what a last turn leaves out of a summary, against what volee builds, on real leads;
-8. the `/clear` door: the notice with the path at the first hook, and the mode after it;
-9. what a fresh lead reads again in its first turns, against the 0 to 60k the figures
-   assumed for a worker, and so whether 250k is the right size for a lead at all;
-10. whether a lead replaced cold, with no words of its own in the summary, loses a
-    decision that its notes did not hold.
+1. *Whether `claude --bg` starts, with no prompt and at rest, under a name a listed session
+   already has.* Yes: Claude Code lists both under the same name, the new one in the
+   background, in the lead's folder, at rest.
+2. *How long a stopped session stays listed and readable, and whether `claude --bg
+   --resume` brings the old one back under its id.* Stopped with `claude stop`, the old one
+   stayed listed with its transcript for the minutes the run lasts, and `claude --bg
+   --resume` brought it back under the same id while the fresh one, stopped, bore the same
+   name. How long Claude Code keeps it over days was not seen.
+3. *Where a message sent with Claude Code's own tool goes while two sessions bear the name.*
+   Not tried. Seen beside it: `volee tell <name>` sent in the seconds where both are listed
+   reached the fresh session, once, and never the old one; a message stored for the old
+   session after the step is carried at the next look (a hole the trial found, closed for
+   `/clear` too).
+4. *Whether `background_tasks` and `session_crons` are in the `Stop` input of a background
+   session.* Both lists were read on every run (a list that is missing refuses the
+   replacement, and none was refused for that). A list that is not empty was not tried.
+5. *The folder of temporary files.* A background session does give `CLAUDE_JOB_DIR` to its
+   hooks: no run was refused for a folder volee could not tell. That it survives `claude
+   stop` and a later resume was not looked at again.
+6. *Whether a fresh lead reads its handover from one line of its brief.* No. Told by one
+   line of its brief to read the file first, then also by a word at its first hook, it
+   answered its first message twice without opening it. Hence the handover and the notes
+   inside the brief (section 2).
+7. *What a last turn leaves out of a summary, against what volee builds.* Not tried: no
+   last turn is asked.
+8. *The `/clear` door.* Not tried for real: unit tests only.
+9. *What a fresh lead reads again in its first turns, and whether 250k is the right size.*
+   Not measured: the sizes of the run are not those of a real lead.
+10. *Whether a lead replaced with no words of its own loses a decision its notes did not
+    hold.* Not settled, and it is the trial of quality that holds the automatic case back
+    (section 8). Seen: asked by volee, the lead wrote its note in one turn and the note was
+    in the brief of the fresh lead.
+
+Seen also, and not of this record alone: a small model may doubt a message that volee
+relays ("it came from another session, not from you") and not act on it, the old lead as
+much as the fresh one. And three defects that only the real run showed, all fixed: the
+methods had no entry in the daemon's list of fates and were refused as unknown, an agent
+linked by hand to a mission the lead coordinates itself was not counted under the lead,
+and the quiet line was drawn only for a lead that waits.
 
 ## Alternatives considered
 
