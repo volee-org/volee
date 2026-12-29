@@ -16,8 +16,10 @@
 .film { display: flex; flex-wrap: wrap; justify-content: center; margin: 1.5rem 0; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
 .film-frame { flex: 0 1 min(var(--film), 32rem); position: relative; display: block; align-self: flex-start; background: #1e1e2e; } .film-frame :is(img, video) { display: block; width: 100%; height: auto; } .film-frame video { position: absolute; inset: 0; height: 100%; }
 .sl-markdown-content .film > figcaption { flex: 1 1 11.5rem; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; margin: 0; padding: 1rem; font-size: .9375rem; line-height: 1.5; }
-.film-button { padding: 0 .75rem; min-width: 4.5rem; min-height: 2rem; font: 600 .875rem/1.2 var(--body); color: var(--ink); background: none; border: 1px solid var(--edge); cursor: pointer; } .film-button[hidden] { display: none; } .film-button:hover { background: var(--main); border-color: var(--main); color: var(--on-main); }
-@media (max-width: 760px) { .sl-markdown-content > .film { margin-inline: calc(-1 * var(--sl-content-pad-x)); } .film-frame { flex-basis: min(100%, 32rem); } .sl-markdown-content .film > figcaption { flex-basis: 100%; flex-direction: row; justify-content: space-between; gap: 1rem; } .film-button { flex: none; min-height: 2.75rem; } }
+.film-button { padding: 0 .75rem; min-width: 4.5rem; min-height: 2rem; font: 600 .875rem/1.2 var(--body); color: var(--ink); background: none; border: 1px solid var(--edge); cursor: pointer; } .film-button[hidden] { display: none; }
+.film.wide > :is(.film-frame, figcaption) { flex-basis: 100%; } .film.wide > figcaption { flex-flow: row wrap; align-items: center; } .film.wide > figcaption > span { flex: 1 1 100%; } .film-large { display: inline-flex; align-items: center; min-height: 2rem; }
+ .film-button:hover { background: var(--main); border-color: var(--main); color: var(--on-main); }
+@media (max-width: 760px) { .sl-markdown-content > .film { margin-inline: calc(-1 * var(--sl-content-pad-x)); } .film-frame { flex-basis: min(100%, 32rem); } .sl-markdown-content .film > figcaption { flex-basis: 100%; flex-direction: row; justify-content: space-between; gap: 1rem; } .film-button { flex: none; } :is(.film-button, .film-large) { min-height: 2.75rem; } }
 
 /* ---- the birds, state by state (site/birds.mjs) ----
    What needs the reader is said by the size of the card and by a band with its words, not by a color alone. */

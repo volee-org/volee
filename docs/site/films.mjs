@@ -14,11 +14,13 @@ import { fileURLToPath } from 'node:url';
 import { imageMetadata } from 'astro/assets/utils';
 import { BASE } from './pages.mjs';
 
+/** A film of a whole screen is wider than the page: it takes the full width, and a link opens it large. */
+const WIDE = 1400;
 export const FILMS = fileURLToPath(new URL('../public/films/', import.meta.url));
 const KB = 1024, MOST = { webp: 150, webm: 1024, mp4: 1024 }, FILM = /^[a-z\d]+(-[a-z\d]+)*$/;
 const WORDS = {
-  en: { play: ['Play', 'Play the film'], pause: ['Pause', 'Pause the film'] },
-  fr: { play: ['Lire', 'Lire le film'], pause: ['Pause', 'Mettre le film en pause'] },
+  en: { play: ['Play', 'Play the film'], pause: ['Pause', 'Pause the film'], large: 'See it large' },
+  fr: { play: ['Lire', 'Lire le film'], pause: ['Pause', 'Mettre le film en pause'], large: 'Voir en grand' },
 };
 /** A browser that cannot read AV1 goes to the other file at once: it is told the whole kind. */
 export const AV1 = 'video/webm; codecs="av01.0.05M.08"';
@@ -45,11 +47,11 @@ export function film(node, ctx, file, lang, root) {
   const rest = node.children.filter((n, i) => i !== at && !(n.type === 'text' && !n.value.trim()) && n.type !== 'break');
   if (rest.length !== 1 || rest[0].type !== 'emphasis' || !ctx.textContent(rest[0]).trim()) wrong('needs its caption, alone on the next line: *What to look at.*');
   shown.add(name);
-  const { width, height } = sizes.get(name), { play, pause } = WORDS[lang], from = `${BASE}films/${name}`, size = `width="${width}" height="${height}"`, said = `alt="${escaped(alt)}"`;
+  const { width, height } = sizes.get(name), { play, pause, large } = WORDS[lang], wide = width > WIDE, from = `${BASE}films/${name}`, size = `width="${width}" height="${height}"`, said = `alt="${escaped(alt)}"`;
   const sources = `<source src="${from}.webm" type='${AV1}'><source src="${from}.mp4" type="video/mp4">`;
   const html = (value) => ({ type: 'html', value });
-  ctx.replaceNode(node, { type: 'paragraph', data: { hName: 'figure', hProperties: { className: ['film'], style: `--film: ${Math.round(width / 2)}px` } }, children: [
+  ctx.replaceNode(node, { type: 'paragraph', data: { hName: 'figure', hProperties: { className: wide ? ['film', 'wide'] : ['film'], style: `--film: ${Math.round(width / 2)}px` } }, children: [
     html(`<span class="film-frame not-content" data-film="${from}"><img src="${from}.webp" ${size} ${said} loading="lazy" decoding="async"><noscript><video controls loop muted playsinline preload="none" poster="${from}.webp" ${size} aria-label="${escaped(alt)}">${sources}</video></noscript></span>`),
-    { type: 'emphasis', data: { hName: 'figcaption' }, children: [{ type: 'emphasis', data: { hName: 'span' }, children: rest[0].children }, html(`<button class="film-button" type="button" hidden data-play="${play.join('|')}" data-pause="${pause.join('|')}" aria-label="${play[1]}">${play[0]}</button>`)] },
+    { type: 'emphasis', data: { hName: 'figcaption' }, children: [{ type: 'emphasis', data: { hName: 'span' }, children: rest[0].children }, html(`<button class="film-button" type="button" hidden data-play="${play.join('|')}" data-pause="${pause.join('|')}" aria-label="${play[1]}">${play[0]}</button>${wide ? `<a class="film-large" href="${from}.mp4">${large}</a>` : ''}`)] },
   ] });
 }
