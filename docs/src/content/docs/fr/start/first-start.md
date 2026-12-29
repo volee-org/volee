@@ -42,7 +42,9 @@ affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation. vole
 Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
 choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review may
+be off at first on a new installation (the words are not fixed). When config.lua sets it, the guided start will say
+"config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
 
 :::caution
 **Allez jusqu'à `↵` puis `y` sur l'écran *your choices* (vos choix) avant de quitter.** La relecture automatique, une

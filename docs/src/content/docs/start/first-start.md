@@ -41,7 +41,9 @@ it](#what-it-can-read) from opening it with a command.
 Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
 is in the First steps. No AI has been used yet.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review may
+be off at first on a new installation (the words are not fixed). When config.lua sets it, the guided start will say
+"config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
 
 :::caution
 **Go as far as `↵` then `y` on *your choices* before you leave.** The *automatic review*, a second AI that reads each

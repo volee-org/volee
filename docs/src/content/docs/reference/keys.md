@@ -98,6 +98,9 @@ back.
 | `space /` | Shows only some agents |
 | `space q` | Quits |
 
+<!-- re-read with the next release: in `?`, the key will read "x   it does not wait for you: sets a guess aside", and
+volee then says "Set aside: <name> does not wait for you." -->
+
 ## Conversation
 
 In NORMAL, the keys are volee's. In INSERT, every key goes to the agent.
@@ -122,6 +125,10 @@ In INSERT, `esc` and `ctrl+c` are the agent's: they interrupt it. Use `ctrl+q` t
 :::
 
 When the agent has left, `esc` closes, and `r` tries again to reach it.
+
+<!-- re-read with the next release: Messages and the conversation will say "docs-fix left this list: merged into
+main." (also ": working.", ": its mission is closed.", ": volee lists it no more."), and "m works in the tree, not
+here: esc goes back to it." -->
 
 ## Messages: For you
 
@@ -341,6 +348,11 @@ On an agent whose preparation waits or failed, `↵` opens a window:
 | `e` | Opens `config.lua` at the line that sets it |
 | `tab` | The settings of the agent you are on |
 | `esc`, `,` or `q` | Closes |
+
+<!-- re-read with the next release: the keys of the settings: "←→ change   e open it" on a line held by config.lua,
+"←→ change   r config.lua   e open it" on a line chosen over it, "r default" elsewhere. Going back with r to an "on"
+of config.lua for the lead will ask "Let the lead answer in your place, even to publish or to install?  y yes, I let
+it   esc no". -->
 
 ## Settings of an agent
 

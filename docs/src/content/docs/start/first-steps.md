@@ -105,6 +105,9 @@ account's hooks cover every session`.
 
 What does volee look at, and what can this AI read? [The first start](first-start.md), in detail.
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 `esc` leaves at any step, and `space`, `u`, `s` lets you change the list later. **If you leave before Your
 choices are written, the automatic review is on**: the changes of each finished work go to Anthropic,
 through your Claude account, and use your quota. To turn it off, press `,` and go to *automatic

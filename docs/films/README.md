@@ -113,8 +113,10 @@ a model, on the test account of the journeys.
       in English and in French: `git grep -n "public/films/" docs/src/content README.md`.
 - [ ] **The README.** Its tree is made by the command above. Its film is `answer-a-permission.gif`. Its oak comes from
       the site: build it, then `node assets/readme/build.mjs`.
-- [ ] **The marked passages.** `git grep -n "with the next release" docs/src/content`: `remove` goes away
-      with the defect it describes, `re-read` is tried again on the new version. No mark is left after.
+- [ ] **The marked passages.** `git grep -n "with the next release" docs/src/content SECURITY.md`: `remove` goes
+      away with the defect it describes, `re-read` is tried again on the new version. No mark is left after. A mark
+      often quotes the new words of the screen: check them on the screen, not on the mark. `SECURITY.md` is read
+      again whole, and the home page too (`docs/src/front/texts`), which has no mark.
 - [ ] **A new state of the birds.** When one appears, such as a bird that sits awake, it needs a take in `takes.mjs`, its
       picture and its card in `guides/birds`, and its row in `reference/signs`, in both languages. A state
       that means something new has its card and its row read again too.

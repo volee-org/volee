@@ -10,6 +10,12 @@ Tout marche sans aucun réglage. Pour changer quelque chose, il y a trois façon
 - **depuis un terminal** : `volee config set` change les mêmes réglages, sauf un ;
 - **dans un fichier**, `~/.config/volee/config.lua`. Il en propose davantage et l'emporte sur les deux autres.
 
+<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
+r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
+What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
+volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
+stays "r default". -->
+
 volee crée `config.lua` quand il n'y en a pas, pendant le premier démarrage ou avec `volee config init`. Il ne modifie
 jamais un fichier qui existe. Un réglage écrit dans ce fichier ne peut plus être changé dans volee, qui le dit sur sa
 ligne.
@@ -62,11 +68,20 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | `birds_after` | Au bout de combien de minutes viennent [les oiseaux](../guides/birds.md) : 1, 5, 10, 30 ou `never` | 5 |
 | `birds.feathers` | `swallow` (hirondelle), `pompon` ou `nightingale` (rossignol). Pas dans `config.lua` | `swallow` |
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 Par exemple, pour éteindre la relecture automatique :
 
 ```sh
 volee config set review.auto off
 ```
+
+<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
+line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The line "config.lua
+sets sound.volume, which wins: change it there" goes away: the setting changes, and `sound set` no longer refuses a
+key of config.lua. `volee sound status` will say "(config.lua holds the rest, key by key)". For the birds and their
+delay, the window will say "…: what you keep here wins over it." -->
 
 `volee config ls` affiche ces réglages et dit d'où vient chaque valeur. Aucun agent ne peut les changer : volee regarde
 qui l'appelle.

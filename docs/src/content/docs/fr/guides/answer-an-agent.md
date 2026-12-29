@@ -108,6 +108,8 @@ la conversation, telle que vous l'aviez laissée.
 
 <details><summary>Un agent attend, mais n’a rien demandé</summary>
 
+<!-- re-read with the next release: after x, volee will say "Set aside: <name> does not wait for you." -->
+
 Certains agents finissent par « dites-moi quand je peux continuer », sans poser de vraie question. volee
 le lit dans leurs derniers mots, en anglais ou en français, et affiche *seems to wait for you* (semble
 vous attendre). Si l'agent travaille pour un autre agent, celui-ci a cinq minutes pour répondre avant

@@ -102,6 +102,8 @@ it, and the last line says so. `esc` gives the conversation back as it was.
 
 <details><summary>An agent waits, but asked nothing</summary>
 
+<!-- re-read with the next release: after x, volee will say "Set aside: <name> does not wait for you." -->
+
 Some agents end with "tell me when I can go on" and no real question. volee reads it in their
 last words, in English or in French, and says *seems to wait for you*. If the agent works for another
 one, that one has five minutes to answer first. It is a guess. Open

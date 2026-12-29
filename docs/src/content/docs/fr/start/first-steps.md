@@ -113,6 +113,9 @@ dit `the account's hooks cover every session`.
 
 Que regarde volee, et que peut lire cette IA ? [Le premier démarrage](first-start.md) le dit en détail.
 
+<!-- re-read with the next release: the automatic review may be off at first on a new installation. The words are not
+fixed. -->
+
 Vous pouvez sortir à chaque étape avec `esc`. Pour changer la liste plus tard, tapez `espace`, `u`, `s`. **Si vous
 sortez avant d'avoir enregistré vos choix, la relecture automatique est activée** : les changements de
 chaque travail fini partent chez Anthropic, avec votre compte Claude, et comptent dans votre quota. Pour
