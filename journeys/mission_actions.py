@@ -2,7 +2,7 @@
 
 A repository of the run's own. `space a w` launches a mission that one agent does (haiku), from
 what is asked: it answers a question, writes nothing and proposes a next step with `volee done`.
-The mission is one line, `result to read`, with no branch. `o` shows the whole answer and the
+The mission is one line, `result finished`, with no branch. `o` shows the whole answer and the
 step on a digit; the digit starts it in the same session. The agent writes and commits: the
 branch is shown. The zoom lists both actions, `a` asks one more, which it gets and does, and the mission closes through
 its window, which keeps the commit. Proved by git, the transcript and `volee mission show`.
@@ -57,11 +57,11 @@ def run(j):
     session = launch(j, ui, name)
     j.require("volee lists its agent", j.wait(lambda: name in listed(j), 60), ui.screen())
     C.to_tree(ui)
-    j.require("the result is there to read", ui.sees("✓ 1 to read", timeout=180), shown())
+    j.require("the result is there to read", ui.sees("✓ 1 finished", timeout=180), shown())
     print(shown())
     screen = ui.screen()
     j.check("no branch is shown: it wrote nothing", "mission/" + name not in screen, screen)
-    sizes("the mission is one line", name, "✓ 1 to read")
+    sizes("the mission is one line", name, "✓ 1 finished")
 
     # ---- what came of it, and what comes next -----------------------------------------------
     j.require("the mission is selected", C.find(ui, name), ui.screen())
