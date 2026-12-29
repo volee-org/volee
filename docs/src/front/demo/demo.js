@@ -3,7 +3,7 @@
    focus, and Tab always leaves it.
    Two ways: the scroll plays (`hand` is off: the screen shows the state that Score
    gives for this place of the page, and no clock runs), or the person plays. */
-import { $, say, site, still } from '../scripts/base.js';
+import { $, say, site, sized, still } from '../scripts/base.js';
 import { Engine } from './engine.js';
 import { LED, bird, grain } from '../scripts/birds.js';
 import { PALETTES, fill } from './grid.js';
@@ -97,6 +97,6 @@ export const Demo = (() => {
     if (hand) { clock += by; E.tick(clock); } else if (still() || now - moved < 160) return; // nothing to turn, or the page moves: Play draws
     if (!still()) beat++; render();
   }
-  function begin() { const touch = matchMedia('(pointer: coarse), (max-width: 699px)'); const set = () => { pad.hidden = !touch.matches; had = ''; }; set(); touch.addEventListener('change', set); new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; }).observe(box); measure(); render(); new ResizeObserver(() => { if (box.clientHeight) { measure(); render(); } }).observe(box); site.on.theme.push(render); document.fonts?.ready.then(() => { measure(); render(); }); requestAnimationFrame(frame); }
+  function begin() { const touch = matchMedia('(pointer: coarse), (max-width: 699px)'); const set = () => { pad.hidden = !touch.matches; had = ''; }; set(); touch.addEventListener('change', set); new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; }).observe(box); measure(); render(); sized(() => { if (box.clientHeight) { measure(); render(); } }).observe(box); site.on.theme.push(render); document.fonts?.ready.then(() => { measure(); render(); }); requestAnimationFrame(frame); }
   return { E, begin, portraits, render, after, box, take, show, taken, moving: () => { moved = performance.now(); }, find: s => { if (!grid) return null; for (let y = 0; y < grid.h; y++) { const x = grid.cells.slice(y * grid.w, (y + 1) * grid.w).map(q => q.c).join('').indexOf(s); if (x >= 0) return { x: 8 + x * size.cw, y: 4 + y * size.ch, w: [...s].length * size.cw, h: size.ch }; } return null; }, get hand() { return hand; }, press: k => { E.press(k); render(); } };
 })();

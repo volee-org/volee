@@ -5,7 +5,7 @@
    gives each gesture the time to be seen. More than a step behind, it leaves out what is
    between: it goes to the start of the step the page is at. Out of sight, or after a link,
    it is there at once. */
-import { $, $$, calm, say, site, still } from './base.js';
+import { $, $$, calm, say, site, sized, still } from './base.js';
 import { Demo } from '../demo/demo.js';
 import { GUIDE } from '../demo/words.js';
 import { Score } from '../demo/score.js';
@@ -85,7 +85,7 @@ export const Play = (() => {
   }
   function begin() {
     place(); mode(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', resize); wide.addEventListener('change', mode); calm.addEventListener('change', mode);
-    new ResizeObserver(() => { place(); ask(); }).observe(document.body); site.on.theme.push(point); document.fonts?.ready.then(() => { place(); point(); });
+    sized(() => { place(); ask(); }).observe(document.body); site.on.theme.push(point); document.fonts?.ready.then(() => { place(); point(); });
     $('#try').addEventListener('click', open); $('#back').addEventListener('click', () => { back(); $('#try').focus({ preventScroll: true }); });
     $('#play').addEventListener('click', e => { e.preventDefault(); place(); scrollTo({ top, behavior: 'instant' }); if (Demo.hand && playing()) back(); follow(); open(); });
   }

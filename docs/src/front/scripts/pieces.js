@@ -1,6 +1,6 @@
 /* Pieces of the screen, further down the page: the same drawing as the demo, with its
    own state, cut where the text needs it. */
-import { $, $$, site } from './base.js';
+import { $, $$, site, sized } from './base.js';
 import { Demo } from '../demo/demo.js';
 import { Engine } from '../demo/engine.js';
 import { PALETTES } from '../demo/grid.js';
@@ -37,7 +37,7 @@ export const Pieces = (() => {
   }
   function begin() {
     const all = $$('[data-piece]'), go = () => all.forEach(draw); go(); site.on.theme.push(go);
-    const seen = new ResizeObserver(go); all.forEach(e => seen.observe(e)); document.fonts?.ready.then(() => { all.forEach(e => { e._k = ''; }); go(); });
+    const seen = sized(go); all.forEach(e => seen.observe(e)); document.fonts?.ready.then(() => { all.forEach(e => { e._k = ''; }); go(); });
   }
   return { begin };
 })();
