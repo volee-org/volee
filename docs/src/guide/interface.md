@@ -1301,7 +1301,8 @@ screen.
 
 A line that `config.lua` sets changes here like any other: what you choose wins over it.
 The window then says both, and `r` goes back to what the file says. Letting the lead answer for you asks `y` first, and says
-what the lead can never do. Everything else is in
+what the lead can never do. While you have a lead and it may answer, the line, and `volee doctor`,
+remind you that Claude Code may still ask you before a merge: its permissions are its own. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
 `volee demo` opens the window too, and keeps nothing.
