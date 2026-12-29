@@ -138,7 +138,9 @@ itself.
 The merge itself is the [merge of the work screen](../guide/decisions.md): a
 pull request through `gh` when the repository's `origin` is on GitHub (method from the
 repository's `merge` in `config.lua`), else a merge commit into the base in
-the main checkout, which must be clean. See
+the main checkout, which must be clean. A pull request is merged by a rule only when
+its checks pass, or when there are none: volee waits while they run, and refuses when
+they fail or cannot be read. See
 [ADR 0013](../adr/0013-merge-and-fix-requests.md).
 
 ### Editors

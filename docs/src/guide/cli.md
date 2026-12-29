@@ -366,8 +366,10 @@ exactly as `space g m` and `c` (in Worktrees) do: the same checks, and the
 branch stays. A worktree is given by its path, its folder or its branch. You
 can ask your lead to do it: typed by an agent, they are refused unless it is a
 lead and the agent, or the worktree, is under it. A lead is also refused what
-you would have to look at (a guessed base, failing tests or checks, files git
-ignores), with the key to do it yourself. The Journal names the lead
+you would have to look at (a guessed base, failing tests or checks, checks that
+could not be read, files git ignores), with the key to do it yourself. While checks
+run, or in the two minutes after a push when none is listed yet, it is told to ask
+again later. The Journal names the lead
 ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
 
 ```sh
