@@ -3671,12 +3671,12 @@ async fn still_has_it(world: &World, id: &str) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_agent_that_comes_after_its_client_gave_up_has_its_action() {
     let world = start().await;
-    let folder = about_to_start(&world, "unnamed").await;
+    about_to_start(&world, "unnamed").await;
     fails_to_start(&world, "unnamed", true).await;
     still_has_it(&world, "unnamed").await;
-    let pid = common::a_process();
-    world.list("unnamed", &folder, AgentState::Working, pid);
-    world.came("unnamed", pid).await;
+    // Nothing outside says which launch a session in the background is of: only the hook
+    // of its own settings does, with the task it reads.
+    assert_eq!(begins(&world, "unnamed").await, None);
     let doing = |m: &MissionCard| step(m, 2) == Some(Step::Doing);
     let card = world.mission("cart", doing).await;
     assert_eq!(of(&card, 2).agent.as_deref(), Some("unnamed"), "{card:?}");
@@ -3745,18 +3745,25 @@ async fn an_agent_that_comes_once_another_has_its_action_is_told_so() {
     under_boss(&world).await;
     let agent = world.act("cart", at_once(2)).await.launch.unwrap();
     let second = world.follow(*agent, "b", common::a_process()).await;
-    second.unwrap();
+    // It is named by its mission, whatever its launch is called.
+    let whose = format!("is {}'s now", second.unwrap().name);
     is_of(&world, "b").await;
     let told = begins(&world, "after-all").await.unwrap();
     assert!(
-        told.contains("is b's now. Do not do it: change nothing"),
+        told.contains(&format!("{whose}. Do not do it: change nothing")),
         "{told}"
     );
-    // Its session is known by now: it is told once.
+    // Its session is known once the daemon wrote that it read its task: it is told once.
+    for _ in 0..TRIES {
+        if written(&world, "after-all").0.first_turn.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     assert_eq!(begins(&world, "after-all").await, None);
     let late = said_to_boss(&world, "came too late").await;
     assert_eq!(late.len(), 1, "{late:#?}");
-    for name in ["\"after-all\" came too late", "is b's now"] {
+    for name in ["\"after-all\" came too late", whose.as_str()] {
         assert!(late[0].contains(name), "{}", late[0]);
     }
     is_of(&world, "b").await;
@@ -3840,7 +3847,8 @@ async fn an_agent_whose_action_was_dropped_changes_nothing() {
     assert!(world.act("cart", ask("Another")).await.ok);
     let told = begins(&world, "closed").await.unwrap();
     assert!(told.contains(dropped), "{told}");
-    let card = world.mission("cart", |_| true).await;
+    // The card of the mission follows what is written: the new action, not the old one.
+    let card = world.mission("cart", |m| of(m, 2).goal == "Another").await;
     assert_eq!(of(&card, 2).agent, None, "{card:?}");
 }
 
@@ -4182,12 +4190,11 @@ async fn gives_up_the_launch(world: &World, by_boss: bool) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn who_was_told_that_an_agent_is_lost_is_told_that_it_is_there() {
     let world = start().await;
-    let folder = launched_with_no_sign(&world).await;
+    launched_with_no_sign(&world).await;
     long_ago(&world).await;
     assert!(told_again(&world, 1).await.contains(NEVER_CAME));
-    let pid = common::a_process();
-    world.list("cart", &folder, AgentState::Idle, pid);
-    world.came("cart", pid).await;
+    // Its own hook says that it reads its task: nothing else tells whose session it is.
+    assert_eq!(begins(&world, "cart").await, None);
     let has = |m: &MissionCard| step(m, 1) == Some(Step::Doing);
     world.mission("cart", has).await;
     tokio::time::sleep(Duration::from_secs(6)).await;
@@ -4358,7 +4365,7 @@ async fn two_that_come_at_once_do_not_both_get_the_action() {
         }
         both => panic!("not one of them: {both:?}"),
     };
-    let card = world.mission("cart", |_| true).await;
+    let card = world.mission("cart", |m| of(m, 2).agent.is_some()).await;
     assert_eq!(of(&card, 2).agent.as_deref(), Some(has), "{card:?}");
 }
 

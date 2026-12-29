@@ -2704,9 +2704,16 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
     // Its task is an action of the mission, and nothing else changes.
     let noted = LaunchRecord {
         action: Some(1),
+        // Which action that is, told from any other of that number.
+        launched_for: given.launched_for.clone(),
         ..more
     };
     assert_eq!(given, noted, "launched as before");
+    let of = given
+        .launched_for
+        .as_ref()
+        .map(|of| (&*of.mission, of.action));
+    assert_eq!(of, Some(("s-coord", 1)));
     // Its workers leave when it is closed, as before.
     let refused = client
         .call::<MissionRelease>(ReleaseParams {
