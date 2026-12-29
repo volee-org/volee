@@ -5,23 +5,23 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead-shop          ● │┃                                                                      ┃
-│                          │┃  ▾ ◆ lead-shop       working    12 min shop     38%                  ┃
-│ ▾ MISSIONS ───────────── │┃    ▸ ◆ mission-b… +3 idle       9 min  shop     38%                  ┃
-│   ◆ mission-billing    ● │┃    ▾ ◆ mission-mobi… idle       9 min  shop     38%                  ┃
-│   ◆ mission-mobile     ● │┃        ✓ push-notic… finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
-│▸  ◆ mission-search     ● │┃        ● onboarding  working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
-│                          │┃        ● offline-ca… working    10 min shop-ios 38%  +132 −18 ↑2     ┃
-│ ▾ ON THEIR OWN ───────── │┃▸   ▸ ◆ mission-s… +3 idle       9 min  shop     38%                  ┃
-│   ○ nightly-deps       ○ │┃  ▾ ON THEIR OWN                                                      ┃
-│   ○ try-ratatui        ○ │┃      ○ nightly-deps  idle       52 min sandbox  38%                  ┃
-│                          │┃      ○ try-ratatui   idle       52 min sandbox  38%                  ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
-╭─ mission-search ─────────╮┃                                                                      ┃
-│ ● 2 at work              │┃                                                                      ┃
-│ repo     shop            │┃                                                                      ┃
-│ branch   main            │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   NAME                               STATE          SINCE            ┃
+│   ◆ lead-shop          ● │┃ ▾ ◆ lead-shop                        ● working      12 min           ┃
+│                          │┃ ├─▾ ◆ mission-mobile                 ● 2 at work                     ┃
+│ ▾ MISSIONS ───────────── │┃ │ ├─▾ push-notices                   ✓ finished     6 min            ┃
+│   ◆ mission-billing    ● │┃ │ │ ├── reads part 0 of push-notices ◇ runs         2 min            ┃
+│   ◆ mission-mobile     ● │┃ │ │ ╰── reads part 2 of push-notices ◇ runs         4 min            ┃
+│▸  ◆ mission-search     ● │┃ │ ├─▾ onboarding                     ● working      2 min            ┃
+│                          │┃ │ │ ╰── reads part 0 of onboarding   ◇ runs         2 min            ┃
+│ ▾ ON THEIR OWN ───────── │┃ │ ╰─▾ offline-cart                   ● working      10 min           ┃
+│   ○ nightly-deps       ○ │┃ │   ├── reads part 0 of offline-cart ◇ runs         2 min            ┃
+│   ○ try-ratatui        ○ │┃ │   ├── reads part 2 of offline-cart ◇ runs         4 min            ┃
+│                          │┃ │   ╰── reads part 4 of offline-cart ◇ runs         6 min            ┃
+╰─ ? keys ─────────────────╯┃▌├─▸ ◆ mission-search +3              ● 2 at work                     ┃
+╭─ mission-search ─────────╮┃ ╰─▸ ◆ mission-billing +3             ● 2 at work                     ┃
+│ ● 2 at work              │┃ ▾ ON THEIR OWN                                                       ┃
+│ repo     shop            │┃ ├── nightly-deps                     ○ idle         52 min           ┃
+│ branch   main            │┃ ╰── try-ratatui                      ○ idle         52 min           ┃
 │ mission  search          │┃                                                                      ┃
 │ role     mission         │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, width, height)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

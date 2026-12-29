@@ -5,14 +5,14 @@ expression: shown
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃      NAME            STATE      SINCE  REPO     CTX  CHANGES         ┃
-│   ◆ lead-shop          ○ │┃                                                                      ┃
-│                          │┃  ▾ ◆ lead-shop       idle       41 min shop     38%                  ┃
-│ ▾ MISSIONS ───────────── │┃      ◆ auth-refactor working    7 min  shop-api 38%                  ┃
-│   ◆ auth-refactor      ● │┃  ▾ ON THEIR OWN                                                      ┃
-│   ▸ closed (1)           │┃      ● nightly-deps  working    1 h    shop     38%                  ┃
-│                          │┃▸     ○ try-ratatui   idle       52 min sandbox  ?                    ┃
-│ ▾ ON THEIR OWN ───────── │┃  ▸ CLOSED MISSIONS · 1 agent                                         ┃
+│ ▾ LEADS ──────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                ┃
+│   ◆ lead-shop          ○ │┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0       ┃
+│                          │┃ ╰── ◆ auth-refactor ● working    7 min                               ┃
+│ ▾ MISSIONS ───────────── │┃ ▾ ON THEIR OWN                                                       ┃
+│   ◆ auth-refactor      ● │┃ ├── nightly-deps    ● working    1 h                                 ┃
+│   ▸ closed (1)           │┃▌╰── try-ratatui     ○ idle       52 min  Try ratatui widgets on a s… ┃
+│                          │┃ ▸ CLOSED MISSIONS · 1 agent                                          ┃
+│ ▾ ON THEIR OWN ───────── │┃                                                                      ┃
 │   ● nightly-deps       ● │┃                                                                      ┃
 │▸  ○ try-ratatui        ○ │┃                                                                      ┃
 │                          │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  v tree  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

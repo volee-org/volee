@@ -12,23 +12,23 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ auth-refa║    M  J  W      Messages, Journal, Worktrees: open, close          ║              ┃
 │   ◆ checkout ║    n  N         who waits for you: the next, the one before        ║ ◉ 1 waits ─╮ ┃
 │              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║ne thing p… │ ┃
-│ ▾ ON THEIR OW║    + -  . /     tree: closer, whole; show ended sessions; filter   ║shed · …    │ ┃
-│   ● nightly-d║    mouse        drag: copy a text   ctrl+click: open an address    ║────────────╯ ┃
-│   ○ try-ratat║    w  L  A  x   write; link; resume the cut; not waiting for me    ║permission ━┓ ┃
-│              ║    Z  P  z      ignore a project, list projects, take back         ║            ┃ ┃
-│              ║    space  ,     the menu: agents, git, interface; the settings     ║-q          ┃ ┃
-╰─ ? keys ─────║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║nswer ━━━━━━┛ ┃
-╭─ api-orders ─║    ␣ a c        close the mission of the agent selected            ║✓ finished ─╮ ┃
-│ ◉ permission ║    ␣ a k        end the agent selected (asks first)                ║        38% │ ┃
-│ Bash  pytest ║    ␣ u t        theme; u s: setup                                  ║ orders en… │ ┃
-│ tests/orders ║    q  ctrl+c    quit (the daemon keeps running)                    ║────────────╯ ┃
-│ Run the order║  A PERMISSION OR A QUESTION                                        ║ ─ ● 3 min ─╮ ┃
-│ repo     shop║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║age.tsx     │ ┃
-│ branch   feat║    ↵  i         send what is chosen; answer in your own words      ║        22% │ ┃
-│ changes  +212║    u            take the last answer back, for 5 seconds           ║────────────╯ ┃
-│ mission  chec║    ctrl-d -u    scroll what is long   h l  its questions           ║              ┃
-│ role     work║    e  x  c      an opinion: see it, set it aside; the context      ║              ┃
-│ model    Opus║  FINISHED WORK                                                     ║              ┃
+│ ▾ ON THEIR OW║    s            the list: most urgent, latest, by name             ║shed · …    │ ┃
+│   ● nightly-d║    + -  . /     tree: closer, whole; show ended sessions; filter   ║────────────╯ ┃
+│   ○ try-ratat║    mouse        drag: copy a text   ctrl+click: open an address    ║permission ━┓ ┃
+│              ║    w  L  A  x   write; link; resume the cut; not waiting for me    ║            ┃ ┃
+│              ║    Z  P  z      ignore a project, list projects, take back         ║-q          ┃ ┃
+╰─ ? keys ─────║    space  ,     the menu: agents, git, interface; the settings     ║nswer ━━━━━━┛ ┃
+╭─ api-orders ─║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║✓ finished ─╮ ┃
+│ ◉ permission ║    ␣ a c        close the mission of the agent selected            ║        38% │ ┃
+│ Bash  pytest ║    ␣ a k        end the agent selected (asks first)                ║ orders en… │ ┃
+│ tests/orders ║    ␣ u t        theme; u s: setup                                  ║────────────╯ ┃
+│ Run the order║    q  ctrl+c    quit (the daemon keeps running)                    ║ ─ ● 3 min ─╮ ┃
+│ repo     shop║  A PERMISSION OR A QUESTION                                        ║age.tsx     │ ┃
+│ branch   feat║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║        22% │ ┃
+│ changes  +212║    ↵  i         send what is chosen; answer in your own words      ║────────────╯ ┃
+│ mission  chec║    u            take the last answer back, for 5 seconds           ║              ┃
+│ role     work║    ctrl-d -u    scroll what is long   h l  its questions           ║              ┃
+│ model    Opus║    e  x  c      an opinion: see it, set it aside; the context      ║              ┃
 │ ctx      38% ║  ↑↓ jk more keys   esc close                                       ║              ┃
 ╰ M answer  ↵ o╚════════════════════════════════════════════════════════════════════╝den · . show ━┛
  KEYS   esc close
