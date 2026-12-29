@@ -3,7 +3,7 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next                                                                                                                             2 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                       ╭─ ◆ login-times ───── ◌ to close ─╮     ┏━ ◆ search-cart ━━━━━ ○ to close ━┓   ╭─ box ───────────── ◌ to close ─╮ ┃
 │   ◆ lead                     ○ │┃                                       │ How long does a login last?      │     ┃ Search inside the cart           ┃┈•┈│ shop-web                       │ ┃
 │                                │┃                                       │ 1 done · 3 proposed              │     ┃ 2 done                           ┃ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃

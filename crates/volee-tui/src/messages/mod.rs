@@ -426,6 +426,8 @@ impl App {
                 Go::Read | Go::Open => return "open",
                 Go::Merge => return "read, then merge",
                 Go::Fix => return "write",
+                Go::Later => return "keep for later",
+                Go::Seen => return "put away",
                 Go::NotWaiting(_) => return "set aside",
                 _ => {}
             },
@@ -581,6 +583,8 @@ pub(crate) fn fitted(mut keys: Vec<(u8, String)>, width: u16) -> String {
     line(&keys)
 }
 
+#[cfg(test)]
+mod finished_tests;
 #[cfg(test)]
 mod gone_tests;
 #[cfg(test)]

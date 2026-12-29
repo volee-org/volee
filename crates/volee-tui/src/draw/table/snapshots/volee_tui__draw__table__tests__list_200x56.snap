@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/draw/table/tests.rs
 expression: "lines.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                      ◐ web-checkout: your opinion   ✓ 1 to read   9 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                     ◐ web-checkout: your opinion   ✓ 1 finished   9 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 14  waits for you 1  at work 9  to read 1  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 14  waits for you 1  at work 9  finished 1  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME                                        STATE           SINCE   WHAT IT DOES                       REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
 │   ◆ lead-shop              ◐ ◉ │┃ ▾ ◆ lead-shop                                 ◉ 1 waits       41 min  missions 2  workers 9              shop                       main            38%  Opus 5.5  ┃
 │                                │┃ ├─▾ ◆ checkout                                ◉ 1 waits       12 min  Sell more than one thing per cart  shop                       main            38%  Opus 5.5  ┃

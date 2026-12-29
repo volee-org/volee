@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/popup.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─╔═ diff · web-checkout · against main ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗━━━━━━━━━┓
 │ ▾ LEADS║src/cart.rs                                                                                                                                                              ║         ┃

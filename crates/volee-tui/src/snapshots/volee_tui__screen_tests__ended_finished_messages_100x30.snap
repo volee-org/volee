@@ -2,22 +2,22 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 2 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 2 finished
  ◇ 2 without a role · L links them
 ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════ esc close ═╗
-║  ▌ For you  1 to answer · 2 to read     Between agents                       tab the other part  ║
+║  ▌ For you  1 to answer · 2 finished     Between agents                      tab the other part  ║
 ║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
 ║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
 ║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a permission · 12 min                 ║
 ║  ▌  AO   Bash: pytest…              │           its terminal asks too: the first answer wins     ║
 ║                                     │                                                            ║
-║   TO READ · 2                       │ It wants to run this command:                              ║
-║     ^>   ✓ docs-api         26 min  │                                                            ║
-║     DA   +40 −0 · 2 files · 1…      │  $ pytest tests/orders -q                                  ║
-║                                     │                                                            ║
-║     ^>   ✓ pay-worker       26 min  │ Run the order tests                                        ║
-║     PW   +40 −0 · 2 files · 1…      │                                                            ║
-║                                     │    1 Allow, this time only                                 ║
+║   FINISHED · 2                      │ It wants to run this command:                              ║
+║   nobody waits for an answer        │                                                            ║
+║     ^>   ✓ docs-api         26 min  │  $ pytest tests/orders -q                                  ║
+║     DA   1 commit is not in main    │                                                            ║
+║                                     │ Run the order tests                                        ║
+║     ^>   ✓ pay-worker       26 min  │                                                            ║
+║     PW   1 commit is not in main    │    1 Allow, this time only                                 ║
 ║                                     │                                                            ║
 ║                                     │    2 Deny                                                  ║
 ║                                     │                                                            ║

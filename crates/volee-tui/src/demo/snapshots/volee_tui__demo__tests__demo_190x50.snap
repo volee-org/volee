@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/demo/tests.rs
 expression: "screen(&mut demo, width, height)"
 ---
- VOLEE   ◉ 2 wait for you  refunds-api 2 min   search-spike 4 min                                                                                       ✓ 3 to read   3 at work · 4 missions
+ VOLEE   ◉ 2 wait for you  refunds-api 2 min   search-spike 4 min                                                                                      ✓ 3 finished   3 at work · 4 missions
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  finished 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────── ● working · 24 min ─╮                                             ┃
 │   ◆ lead                     ◉ │┃                                             │ Waits for the report of the refunds mission                  │                                             ┃
 │                                │┃                                             │ missions 2  workers 2                                        │                                             ┃
@@ -27,7 +27,7 @@ expression: "screen(&mut demo, width, height)"
 │                                │┃                                                                                │ Sonnet 5.5                       │ ┊   ▷ Run all the tests       2 min  ┃
 │                                │┃                                                                                ╰──────────────────────────────────╯ ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ refunds-web ────── ● working ─╮ ┃
-│                                │┃                                       ╭─ ◆ slow-cart ──────── ✓ to read ─╮                                          •┈│ Edit:                          │ ┃
+│                                │┃                                       ╭─ ◆ slow-cart ─────── ✓ finished ─╮                                          •┈│ Edit:                          │ ┃
 │                                │┃                                       │ Why is the cart slow?            │                                            │ src/orders/RefundButton.tsx    │ ┃
 │                                │┃                                       │ 1 done · 3 next                  │                                            │ +71 −5 ↑1                      │ ┃
 │                                │┃                                       │ web                              │                                            │ Adds a refund button to the    │ ┃
@@ -38,7 +38,7 @@ expression: "screen(&mut demo, width, height)"
 │                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
 ╭─ refunds-api ──────────────────╮┃                                                                                ╭─ notes ────── ○ idle · 52 min ─╮   ╭─ search-spike ──── ◉ question ─╮   ┃
-│ ◉ permission                   │┃                                       ╭─ ◆ web 1.4.1 ──────── ✓ to read ─╮     │ main                           │   │ Which search index should I    │   ┃
+│ ◉ permission                   │┃                                       ╭─ ◆ web 1.4.1 ─────── ✓ finished ─╮     │ main                           │   │ Which search index should I    │   ┃
 │ Bash  make migrate             │┃                                       │ Fixes after 1.4.0                │     │ ctx ▰▱▱▱▱▱▱▱ 12%               │   │ try first?                     │   ┃
 │ Apply the refunds table to the │┃                                       │ +62 −18 ↑2                       │     │ Haiku 4.5                      │   │ Try a search index on the      │   ┃
 │ local database                 │┃                                       │ 2 done                           │     ╰────────────────────────────────╯   │ orders                         │   ┃

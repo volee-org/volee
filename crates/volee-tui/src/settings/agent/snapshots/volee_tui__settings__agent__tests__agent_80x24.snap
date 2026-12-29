@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
- VOLEE   ✓ 1 to read
+ VOLEE   ✓ 1 finished
  ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
 ┏║  ○ idle  ·  mission checkout                                  context 38%  ║┓
 ┃║                                                                            ║┃

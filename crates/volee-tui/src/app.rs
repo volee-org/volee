@@ -172,7 +172,7 @@ impl Status {
     /// The same, where there is room to say what is to read.
     pub(crate) fn said(self) -> String {
         match self {
-            Self::Result => "result to read".to_owned(),
+            Self::Result => "finished, with a result".to_owned(),
             _ => self.words(),
         }
     }
@@ -190,7 +190,7 @@ impl Status {
             Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::AsksAbove => "asked above".to_owned(),
             Self::Finished => "finished".to_owned(),
-            Self::Result => "to read".to_owned(),
+            Self::Result => "finished".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
@@ -780,8 +780,8 @@ impl App {
             return waits;
         }
         if !agent.alive {
-            // What it left is still to read, whether it runs or not.
-            return if agent.finished {
+            // What it left is still there, whether it runs or not.
+            return if agent.finished && !self.is_seen(agent) {
                 Status::Finished
             } else if self.has_result(agent) {
                 Status::Result
@@ -805,7 +805,7 @@ impl App {
             _ if agent.quota.is_some_and(|q| q.state == QuotaState::Back) => Status::Waiting,
             _ if agent.quota.is_some() => Status::Quota,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
-            _ if agent.finished => Status::Finished,
+            _ if agent.finished && !self.is_seen(agent) => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
@@ -993,6 +993,62 @@ impl App {
                 ],
             });
         }
+    }
+
+    /// What the finished work of `agent` is now: its commits and its lines. The
+    /// same work has the same mark, and work that changed has another.
+    fn work_mark(agent: &UiAgent) -> String {
+        let changes = agent.changes.unwrap_or_default();
+        let (ahead, files) = (changes.ahead, changes.files);
+        let (plus, minus) = (changes.insertions, changes.deletions);
+        let branch = agent.branch.as_deref().unwrap_or_default();
+        format!("{branch} {ahead} {files} +{plus} -{minus}")
+    }
+
+    /// Whether the person said they saw the finished work of `agent`, as it is
+    /// now. Work that changed since is new.
+    pub(crate) fn is_seen(&self, agent: &UiAgent) -> bool {
+        let seen = self.kept.seen.get(&agent.session_id);
+        seen.is_some_and(|mark| *mark == Self::work_mark(agent))
+    }
+
+    /// The person saw the finished work of `session`: it leaves what is listed
+    /// as finished and the counts, until its work changes. Its worktree is in
+    /// Worktrees as long as nothing proves that its work is in its base.
+    pub(crate) fn see(&mut self, session: &str) -> bool {
+        let Some(agent) = self.agent(session) else {
+            return false;
+        };
+        let (mission, result) = (agent.mission.clone(), self.has_result(agent));
+        let finished = agent.finished;
+        let mark = Self::work_mark(agent);
+        if finished {
+            // Marks of sessions that are gone are of no use to anybody.
+            let there = |id: &String| self.snapshot.agents.iter().any(|a| a.session_id == *id);
+            let gone: Vec<String> = self
+                .kept
+                .seen
+                .keys()
+                .filter(|id| !there(id))
+                .cloned()
+                .collect();
+            for id in gone {
+                self.kept.seen.remove(&id);
+            }
+            self.kept.seen.insert(session.to_owned(), mark);
+        }
+        // What came of an action is read as it is when it is opened.
+        if let Some(mission) = mission.filter(|_| result) {
+            let cards = &self.snapshot.missions;
+            let card = cards.iter().find(|card| card.name == mission);
+            let newest = card
+                .and_then(|card| self.result_to_read(card))
+                .map(|a| a.id);
+            if let Some(id) = newest {
+                self.result_is_read(&mission, id);
+            }
+        }
+        finished || result
     }
 
     /// Whether a closed mission left it, and it neither runs nor waits for the

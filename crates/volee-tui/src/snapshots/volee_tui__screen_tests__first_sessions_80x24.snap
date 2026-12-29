@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders
-┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  repo…  / ━━━━━━┓
+┏ Tree  List  v ━ all 3  waits for you 1  at work 1  finished 0  repo…  / ━━━━━┓
 ┃   NAME                     STATE           SINCE   WHAT IT DOES              ┃
 ┃▌▾ api-orders               ◉ permission    12 min  Bash: pytest tests/order… ┃
 ┃ ├── cart totals            ◇ runs          2 min   Explore                   ┃

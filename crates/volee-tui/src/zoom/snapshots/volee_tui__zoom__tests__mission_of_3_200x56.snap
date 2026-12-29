@@ -3,7 +3,7 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: shown
 ---
  VOLEE   ◉ 1 waits for you  cart-tests 12 min                                                                                                                                    2 at work · 1 mission
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  No action yet · a asks for one                                                                                                                                    ┃
 │   ◆ lead                     ◉ │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
 │                                │┃                                ┃ ◉ 1 waits · 4 min                                                                                ┃                                ┃

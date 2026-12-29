@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "portable_paths(&shown, &name)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
   ┏━ your projects · space takes or leaves one ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃

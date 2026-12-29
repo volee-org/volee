@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/messages/finished_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1      ✓ 2 finished
+╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
+║  ▌ For you  3 to answer · 2 finished     Between agents                      ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ◉   ◉   ◉   ✓ absent-birds   ✓                                     n next  ║
+║                                                                              ║
+║     ^>     absent-birds · worker of birds-nests                              ║
+║     AB     ✓ has finished · 6 h                                              ║
+║            +32 −5 · 2 files · 1 commit                                       ║
+║                                                                              ║
+║  Finished, nobody waits for an answer: 1 commit is not in main. Merge it,    ║
+║  ask for a correction, keep it for later, or say you saw it.                 ║
+║                                                                              ║
+║     1 Merge it                                                               ║
+║     2 Read the change                                                        ║
+║     3 Ask for a correction                                                   ║
+║     4 Keep it for later                                                      ║
+║     5 Seen: put it away                                                      ║
+║     i write to it                                                            ║
+║                                                                              ║
+║                                                                              ║
+║  Choose with ↓ or a digit: nothing leaves without ↵.                         ║
+╚═ ↑↓ 1-5 choose   i write   d changes   n next, it comes back ════════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

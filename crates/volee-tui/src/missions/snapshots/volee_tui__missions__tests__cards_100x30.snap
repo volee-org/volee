@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  to read 1  / ━━━━━┓
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮   ┃
 │   ◆ lead               ○ │┃   │ missions 3  workers 0                                        │   ┃
 │                          │┃   │ shop                                                         │   ┃
@@ -18,11 +18,11 @@ expression: shown
 │                          │┃  │ +84 −12 ↑2                  │  ┃  │ +36 −8 ↑1               38% │ ┃
 ╰─ ? keys ─────────────────╯┃  │ 1 done · 1 doing · 1 next   │  ┃  │ Edit: src/cart/query.rs     │ ┃
 ╭─ login-times ────────────╮┃  │ volee                       │  ┃  │ 1 done · 1 doing · 2 next   │ ┃
-│ ✓ result to read · 6 min │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │  ┃  ╰─────────────────────────────╯ ┃
+│ ✓ finished, with a resu… │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │  ┃  ╰─────────────────────────────╯ ┃
 │ ✓ How long does a login  │┃  │ Opus 5.5                    │  ┃    ◇ product reads        1 min  ┃
 │ last?                    │┃  ╰─────────────────────────────╯  ┃                                  ┃
 │ Thirty days, renewed at  │┃                                   ┃                                  ┃
-│ each visit.              │┃                                   ┃  ┏━ ◆ login-times ━ ✓ to read ━┓ ┃
+│ each visit.              │┃                                   ┃  ┏━ ◆ login-times ━━━ ✓ 6 min ━┓ ┃
 │ The cookie is set in     │┃                                   ┃┈┈┃ How long does a login last? ┃ ┃
 │ `session.ts` with        │┃                                      ┃ 1 done · 3 next             ┃ ┃
 │ `maxAge` of thirty days. │┃                                      ┃ shop-web                    ┃ ┃

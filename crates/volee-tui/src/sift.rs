@@ -62,7 +62,7 @@ impl Filter {
             Self::All => "all".to_owned(),
             Self::Waits => "waits for you".to_owned(),
             Self::Working => "at work".to_owned(),
-            Self::ToRead => "to read".to_owned(),
+            Self::ToRead => "finished".to_owned(),
             Self::Opinion => "opinion".to_owned(),
             Self::Repository(name) => format!("repo {name}"),
             Self::Mission(name) => format!("mission {name}"),

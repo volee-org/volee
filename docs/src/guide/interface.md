@@ -10,7 +10,7 @@ The tree is the only screen. Everything else opens over it and gives it back exa
 as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 
 - **The top line** says who waits for you, by name and since when, then who would like
-  your opinion, how many finished ones are to read and how many are at work. When there is
+  your opinion, how many are finished that you did not see yet, and how many are at work. When there is
   no room, the names stay first and `+2` counts the others. With nobody waiting it says so,
   and `1 next` says that something you or an agent asked for did not start yet. It stays lit
   over a window, and a click on a name opens what that agent asks.
@@ -319,7 +319,7 @@ ends its turn.
 
 **A mission is said finished, in green, only once nobody works in it.** Until then it has the
 sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
-short; `3 at work` when its coordinator has finished its own turn, or `to read · 3 at work` where
+short; `3 at work` when its coordinator has finished its own turn, or `finished · 3 at work` where
 there is room.
 
 **With several leads**, the selection says whose mission is whose. Select a lead, and its missions
@@ -948,7 +948,7 @@ other key drops the offer.
 ## The actions of a mission
 
 A mission that one agent does is one card and one line: its name, its goal, the state
-of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `result to read`
+of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `finished, with a result`
 when one ended. `next` counts what was asked and what is proposed, never the release of a
 version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
 called a worker. Every open mission has one line. While no agent of it is there (the next one starts,

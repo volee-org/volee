@@ -31,7 +31,7 @@ when there is no room, and to see what is running in the tree, but not what has 
 ### One screen
 
 1. **The tree is always there.** `v` turns it into the list (All until now) and back; `/`
-   filters both: everything, who waits, at work, to read, a repository, a mission, a word.
+   filters both: everything, who waits, at work, finished, a repository, a mission, a word.
    The rail, the filter and the selected agent are the same in both.
 2. **Messages, Journal and Worktrees are windows over it**, `M`, `J` and `W`, in the frame
    of ADR 0060. One at a time, never a stack: a key of another window replaces the one that
@@ -42,7 +42,7 @@ when there is no room, and to see what is running in the tree, but not what has 
    History is a fourth one, `H`
    ([0082](0082-closed-missions-have-a-page-of-their-own.md)).
 3. **There is no menu at the top.** One line names who waits for the person, then says who would
-   like their opinion ([0072](0072-an-agent-asks-what-you-think.md)) and counts what is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
+   like their opinion ([0072](0072-an-agent-asks-what-you-think.md)) and counts what is finished and not seen ([0069](0069-messages-is-a-box-and-a-story.md)). It stays lit and clickable over a window. The bottom line always shows `M`, `J`
    and `W` with their names: that is where they are learned. In a conversation it says whose
    the keys are, and the keys are on the border of its window ([0064](0064-a-conversation-has-two-modes.md)).
 4. **The column « For you » goes away**: the top line and Messages said the same. The request
@@ -152,7 +152,7 @@ when there is no room, and to see what is running in the tree, but not what has 
     the same on its card, in its messages and among the birds. The frame is red when it waits
     for the person, yellow when it asks for an opinion, green when its work is finished. A
     mission is not finished while one of its agents works: it has the sign of work then, never a
-    green frame, and says what is to read with its count (`1 finished`, `to read · 1 at work`),
+    green frame, and says what is to read with its count (`1 finished`, `finished · 1 at work`),
     since a mission once said `finished`, in green, while an agent of it still worked. Red
     stays for who waits and for what failed: a colour that a theme draws too close to its red is
     not used on a card, name included. One that a theme draws close to its green or its yellow

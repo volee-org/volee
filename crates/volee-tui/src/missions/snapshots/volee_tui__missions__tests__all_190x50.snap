@@ -2,17 +2,17 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                                    REPOSITORY CHANGES         BRANCH                CTX  MODEL     ┃
-│   ◆ lead                     ○ │┃ ▾ ◆ lead            ○ idle       5 min   missions 4  workers 2                           shop                       main                  38%  Opus 5.5  ┃
-│                                │┃ ├── ◆ login-times   ✓ to read    6 min   How long does a login last? · 1 done · 3 next   shop-web                                         38%  Opus 5.5  ┃
-│ ▾ MISSIONS ─────────────────── │┃▌├─▾ ◆ checkout-slow ● working    4 min   Why is the checkout slow?                       shop-api   +36 −8 ↑1       mission/checkout-slow 38%  Opus 5.5  ┃
-│▸  ◆ checkout-slow     2 next ● │┃ │ ╰── product reads ◇ runs       1 min   Explore                                                                                                         ┃
-│   ◆ volee 0.25.1      1 next ● │┃ ├── ◆ volee 0.25.1  ● working    12 min  Fixes after 0.25.0 · 1 done · 1 doing · 1 next  volee      +84 −12 ↑2      mission/volee-0.25.1  38%  Opus 5.5  ┃
-│   ◆ login-times       3 next ○ │┃ ╰─▾ ◆ search-cart   ● working            Search inside the cart · 2 doing                shop-api                                                        ┃
-│   ◆ search-cart              ● │┃   ├── index         ● working    20 min                                                  shop-api   no commit       mission/search-cart   38%  Opus 5.5  ┃
-│                                │┃   ╰── box           ○ idle       3 min                                                   shop-web   no commit       mission/search-cart   38%  Opus 5.5  ┃
+ VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃   NAME              STATE         SINCE   WHAT IT DOES                                   REPOSITORY CHANGES         BRANCH                CTX  MODEL     ┃
+│   ◆ lead                     ○ │┃ ▾ ◆ lead            ○ idle        5 min   missions 4  workers 2                          shop                       main                  38%  Opus 5.5  ┃
+│                                │┃ ├── ◆ login-times   ✓ finished    6 min   How long does a login last? · 1 done · 3 next  shop-web                                         38%  Opus 5.5  ┃
+│ ▾ MISSIONS ─────────────────── │┃▌├─▾ ◆ checkout-slow ● working     4 min   Why is the checkout slow?                      shop-api   +36 −8 ↑1       mission/checkout-slow 38%  Opus 5.5  ┃
+│▸  ◆ checkout-slow     2 next ● │┃ │ ╰── product reads ◇ runs        1 min   Explore                                                                                                        ┃
+│   ◆ volee 0.25.1      1 next ● │┃ ├── ◆ volee 0.25.1  ● working     12 min  Fixes after 0.25.0 · 1 done · 1 doing · 1 next volee      +84 −12 ↑2      mission/volee-0.25.1  38%  Opus 5.5  ┃
+│   ◆ login-times       3 next ○ │┃ ╰─▾ ◆ search-cart   ● working             Search inside the cart · 2 doing               shop-api                                                        ┃
+│   ◆ search-cart              ● │┃   ├── index         ● working     20 min                                                 shop-api   no commit       mission/search-cart   38%  Opus 5.5  ┃
+│                                │┃   ╰── box           ○ idle        3 min                                                  shop-web   no commit       mission/search-cart   38%  Opus 5.5  ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

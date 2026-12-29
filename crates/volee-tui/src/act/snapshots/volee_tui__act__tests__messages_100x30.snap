@@ -2,19 +2,19 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════ esc close ═╗
-║  ▌ For you  1 to answer · 1 to read     Between agents                       tab the other part  ║
+║  ▌ For you  1 to answer · 1 finished     Between agents                      tab the other part  ║
 ║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
 ║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
 ║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a permission · 12 min                 ║
 ║  ▌  AO   Bash: pytest…              │           its terminal asks too: the first answer wins     ║
 ║                                     │                                                            ║
-║   TO READ · 1                       │ It wants to run this command:                              ║
-║     ^>   ✓ docs-api         26 min  │                                                            ║
-║     DA   +40 −0 · 2 files · 1…      │  $ pytest tests/orders -q                                  ║
-║                                     │                                                            ║
+║   FINISHED · 1                      │ It wants to run this command:                              ║
+║   nobody waits for an answer        │                                                            ║
+║     ^>   ✓ docs-api         26 min  │  $ pytest tests/orders -q                                  ║
+║     DA   1 commit is not in main    │                                                            ║
 ║                                     │ Run the order tests                                        ║
 ║                                     │                                                            ║
 ║                                     │    1 Allow, this time only                                 ║

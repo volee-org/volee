@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   web-checkout ✓ 1 to read
+ VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   +1          ✓ 1 finished
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  / ━━━━━━┓
+┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  / ━━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
 ┃ ▾ ON THEIR OWN                                                               ┃
 ┃ ├── try-ratatui             ◉ permission    52 min  Bash: pytest tests/orde… ┃

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  setup · nothing has been written
   ┏━ the colors of volee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                          ┃

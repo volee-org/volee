@@ -4,7 +4,7 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you                                                                                                                                       2 at work · 1 mission
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                                          REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
 │   ◆ lead-shop                ○ │┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0                                 shop                       main            38%  Opus 5.5  ┃
 │                                │┃ ╰── ◆ auth-refactor ● working    7 min                                                         shop-api                   main            38%  Opus 5.5  ┃

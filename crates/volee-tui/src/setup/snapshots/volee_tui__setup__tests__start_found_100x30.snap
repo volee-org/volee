@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/setup/tests.rs
 expression: found
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  setup · nothing has been written
   ┏━ welcome to volee · what it found ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  volee is the control tower for your coding agents: a coding agent orchestrator for your     ┃

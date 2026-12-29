@@ -105,7 +105,7 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let aside: &[String] = if read_first { &[] } else { &to_read };
     let mut right = counts(app, area.width, names.len(), aside);
     let head = match names.len() {
-        0 if read_first => format!("✓ {} to read", to_read.len()),
+        0 if read_first => format!("✓ {} finished", to_read.len()),
         0 => nobody(app),
         1 => "◉ 1 waits for you".to_owned(),
         many => format!("◉ {many} wait for you"),
@@ -189,7 +189,7 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     }
     if let Some(first) = to_read.first() {
         parts.push(Part::new(
-            format!("✓ {} to read", to_read.len()),
+            format!("✓ {} finished", to_read.len()),
             bold(theme::GREEN),
             Some(Press::Request(first.clone())),
         ));

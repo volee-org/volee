@@ -2,5 +2,5 @@
 source: crates/volee-tui/src/draw/bars/tests.rs
 expression: said
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui   +2          ◐ 1 opinion   ✓ 1 to read
+ VOLEE   ◉ 3 wait for you  try-ratatui   +2         ◐ 1 opinion   ✓ 1 finished
  TREE   M Messages 5  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

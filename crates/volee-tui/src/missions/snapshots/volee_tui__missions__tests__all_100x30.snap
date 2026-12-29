@@ -2,17 +2,17 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                ┃
-│   ◆ lead               ○ │┃ ▾ ◆ lead            ○ idle       5 min   missions 4  workers 2       ┃
-│                          │┃ ├── ◆ login-times   ✓ to read    6 min   How long does a login last? ┃
-│ ▾ MISSIONS ───────────── │┃▌├─▾ ◆ checkout-slow ● working    4 min   Why is the checkout slow?   ┃
-│▸  ◆ checkout-slow      ● │┃ │ ╰── product reads ◇ runs       1 min   Explore                     ┃
-│   ◆ volee 0.25.1       ● │┃ ├── ◆ volee 0.25.1  ● working    12 min  Fixes after 0.25.0          ┃
-│   ◆ login-times 3 next ○ │┃ ╰─▾ ◆ search-cart   ● working            Search inside the cart      ┃
-│   ◆ search-cart        ● │┃   ├── index         ● working    20 min                              ┃
-│                          │┃   ╰── box           ○ idle       3 min                               ┃
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   NAME              STATE         SINCE   WHAT IT DOES               ┃
+│   ◆ lead               ○ │┃ ▾ ◆ lead            ○ idle        5 min   missions 4  workers 2      ┃
+│                          │┃ ├── ◆ login-times   ✓ finished    6 min   How long does a login las… ┃
+│ ▾ MISSIONS ───────────── │┃▌├─▾ ◆ checkout-slow ● working     4 min   Why is the checkout slow?  ┃
+│▸  ◆ checkout-slow      ● │┃ │ ╰── product reads ◇ runs        1 min   Explore                    ┃
+│   ◆ volee 0.25.1       ● │┃ ├── ◆ volee 0.25.1  ● working     12 min  Fixes after 0.25.0         ┃
+│   ◆ login-times 3 next ○ │┃ ╰─▾ ◆ search-cart   ● working             Search inside the cart     ┃
+│   ◆ search-cart        ● │┃   ├── index         ● working     20 min                             ┃
+│                          │┃   ╰── box           ○ idle        3 min                              ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

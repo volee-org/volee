@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  2 at work · 3 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 finished                                                                                                                                                 2 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮                                             ┃
 │   ◆ lead                     ○ │┃                                             │ missions 3  workers 0                                        │                                             ┃
 │                                │┃                                             │ shop                                                         │                                             ┃
@@ -32,10 +32,10 @@ expression: shown
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                                                             ┃  ┏━ ◆ login-times ━━━━━━ ✓ result to read · 3 next ━┓                      ┃
+│                                │┃                                                                             ┃  ┏━ ◆ login-times ━━━━━━━━━━━━━━━━━━━━━ ✓ finished ━┓                      ┃
 ╰─ ? keys ───────────────────────╯┃                                                                             ┃┈┈┃ How long does a login last?                      ┃                      ┃
 ╭─ login-times ──────────────────╮┃                                                                                ┃ 1 done · 3 next                                  ┃                      ┃
-│ ✓ result to read · 6 min       │┃                                                                                ┃ shop-web                                         ┃                      ┃
+│ ✓ finished, with a result · 6… │┃                                                                                ┃ shop-web                                         ┃                      ┃
 │ ✓ How long does a login last?  │┃                                                                                ┃ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                             ┃                      ┃
 │ Thirty days, renewed at each   │┃                                                                                ┃ Opus 5.5                                         ┃                      ┃
 │ visit.                         │┃                                                                                ┗━ + zoom · o result · ↵ open ━━━━━━━━━━━━━━━━━━━━━┛                      ┃

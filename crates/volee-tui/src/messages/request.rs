@@ -718,7 +718,7 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
     };
     let here = matches!(
         does,
-        Some(Go::Read | Go::Open | Go::Merge | Go::Fix | Go::NotWaiting(_))
+        Some(Go::Read | Go::Open | Go::Merge | Go::Fix | Go::Later | Go::Seen | Go::NotWaiting(_))
     );
     if !here && item.card.is_some() && !app.inbox.read {
         return told("Read it to its end before you send: ctrl-d goes down.");

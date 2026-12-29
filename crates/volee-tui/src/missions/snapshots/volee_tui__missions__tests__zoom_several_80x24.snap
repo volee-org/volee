@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
+ VOLEE   ✓ 1 finished
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
 ┃  search-cart · Search inside the cart                  asked by lead, 07:40  ┃
 ┃  mission/search-cart                                        shop-api → main  ┃
 ┃                                                                              ┃

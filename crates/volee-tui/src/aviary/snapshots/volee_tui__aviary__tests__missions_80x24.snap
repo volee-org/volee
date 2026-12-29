@@ -4,7 +4,7 @@ expression: shown
 ---
   ○ lead  idle                                                                  
     ● checkout-slow  working                                                    
-▸   ✓ login-times  to read                                                      
+▸   ✓ login-times  finished                                                     
     search-cart                                                                 
       ○ box  idle                                                               
       ● index  working                                                          
@@ -25,4 +25,4 @@ expression: shown
                                                                                 
                                                                                 
                                                                                 
- BIRDS  login-times · under lead · to read
+ BIRDS  login-times · under lead · finished
