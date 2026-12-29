@@ -64,15 +64,23 @@ export const sideways = (page) => page.evaluate(() => {
   return out.length > 0 ? out.slice(0, 5) : [`the page is ${document.documentElement.scrollWidth} wide for ${width}`];
 });
 
-/** Down to the bottom, so that what waits for the scroll comes. */
-export async function toTheBottom(page) {
-  await page.evaluate(async () => {
-    const step = innerHeight * 0.8;
-    for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+/** Down to the bottom, so that what waits for the scroll comes. Each step waits for the browser to draw, and never
+    for long: a machine too busy to draw once made this wait for ever. Such a step is counted, and the test says so. */
+export async function toTheBottom(page, { frame = 2000 } = {}) {
+  const late = await page.evaluate(async (limit) => {
+    const step = Math.max(innerHeight, 320) * 0.8;
+    let late = 0;
+    for (let y = 0, steps = 0; y < document.documentElement.scrollHeight && steps < 500; y += step, steps += 1) {
       scrollTo({ top: y, behavior: "instant" });
-      await new Promise((next) => requestAnimationFrame(() => setTimeout(next, 10)));
+      await new Promise((next) => {
+        const gone = setTimeout(() => { late += 1; next(); }, limit);
+        requestAnimationFrame(() => setTimeout(() => { clearTimeout(gone); next(); }, 10));
+      });
     }
-  });
+    return late;
+  }, frame);
+  if (late > 0) test.info().annotations.push({ type: "slow", description: `${late} steps of the scroll were not drawn in ${frame} ms` });
+  return late;
 }
 
 /** What reads as English on this page. Words of the screen, of a command or marked as English are left out. */
