@@ -7,6 +7,7 @@ use volee_proto::ui::{MissionCard, Place, Snapshot};
 use crate::app::{App, CLOSED, Left, Section, Zone};
 use crate::drawer::Shape;
 use crate::screen_tests::{app, screen};
+use crate::sift::Filter;
 
 const LEFT: &str = "web-checkout";
 
@@ -138,9 +139,51 @@ fn the_tree_shows_all_that_one_mission_left() {
     }
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("left by  the mission faster-c"), "{shown}");
+    let group = crate::tree::group(&app).unwrap();
+    assert_eq!(group.what, "left by faster-cart");
     app.selected = Some(CLOSED.to_owned());
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains(" faster-cart "), "{shown}");
+}
+
+/// Nothing that a filter shows is left out of the screen in silence: neither what
+/// has no place in the tree, nor the tree when one group is alone on screen.
+#[test]
+fn a_filter_says_how_many_it_shows_that_are_not_on_screen() {
+    let cases = [
+        // `nightly-deps` is in the tree, what the mission left is not.
+        ("nightly-deps", "1 more outside the tree"),
+        // What the mission left is alone on screen.
+        (LEFT, "2 more outside this group"),
+    ];
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        for (selected, words) in cases {
+            let mut app = with(|s| {
+                for agent in &mut s.agents {
+                    agent.repo = Some("deps".to_owned());
+                }
+                s.agents
+                    .retain(|a| a.place != Place::Lead && a.place != Place::Mission);
+            });
+            app.sift(Filter::Repository("deps".to_owned()));
+            app.selected = Some(selected.to_owned());
+            app.put_shape(Shape::Tree);
+            let shown = screen(&mut app, width, height);
+            assert!(shown.contains(words) || width < 100, "{shown}");
+            let brief = if selected == LEFT { "2 more" } else { "1 more" };
+            assert!(shown.contains(brief), "{shown}");
+            assert!(shown.contains("v lists all"), "{shown}");
+            app.put_shape(Shape::List);
+            let shown = screen(&mut app, width, height);
+            assert!(!shown.contains("v lists all"), "{shown}");
+            for id in ["nightly-deps", "try-ratatui", LEFT] {
+                assert!(all(&app).contains(&id.to_owned()), "{id}: {shown}");
+            }
+            // Without a filter nothing is left out that the person asked for.
+            app.sift(Filter::All);
+            assert_eq!(crate::tree::elsewhere(&app), 0);
+        }
+    }
 }
 
 #[test]
@@ -210,13 +253,13 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     assert_eq!(ids, ["boss", LEFT]);
     // A filter that keeps the worker alone still shows it, with who is above it.
     let name = worker(&mut app.snapshot).name.clone().unwrap();
-    app.filter = crate::sift::Filter::Word(name);
+    app.filter = Filter::Word(name);
     app.selected = Some(LEFT.to_owned());
     let tree = crate::tree::rows(&app);
     let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
     assert_eq!(ids, ["boss", LEFT]);
     assert_eq!(crate::tree::elsewhere(&app), 0);
-    app.filter = crate::sift::Filter::default();
+    app.filter = Filter::default();
     app.selected = Some("try-ratatui".to_owned());
     assert_eq!(all(&app).last().unwrap(), "CLOSED+2");
     assert!(

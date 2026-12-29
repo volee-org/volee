@@ -19,10 +19,9 @@ use crate::act::{Act, Call, Open};
 use crate::can::Do;
 use crate::drawer::{Drawer, Shape};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
-use crate::layout::Way;
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
-use crate::zoom::Level;
+use crate::trunk::Way;
 
 /// The part of the screen the arrows move in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -619,7 +618,6 @@ impl App {
         // mission exists.
         if !self.opened && !self.urgent().is_empty() {
             self.opened = true;
-            self.zoom.opening = self.now + crate::zoom::OPENING_MS;
             let by_itself = if self.newcomer() {
                 Shape::List
             } else {
@@ -654,7 +652,7 @@ impl App {
         let listed = self.urgent();
         // A zoom stays on what it shows.
         let mut zoomed = self.zoom.on.iter().rev();
-        let zoomed = zoomed.find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
+        let zoomed = zoomed.find(|id| self.agent(id).is_some_and(|a| self.stands(a)));
         // What waits for the person first, else the neighbour of the one that
         // left, else the most urgent.
         let waiting = listed
@@ -1095,25 +1093,6 @@ impl App {
         ended + old
     }
 
-    /// What `.` would add, in words: `1 ended session`, `2 old subagents`.
-    pub(crate) fn hidden_words(&self) -> String {
-        let (ended, old) = self.hidden_parts();
-        let mut parts = Vec::new();
-        if ended > 0 {
-            parts.push(format!(
-                "{ended} ended session{}",
-                if ended == 1 { "" } else { "s" }
-            ));
-        }
-        if old > 0 {
-            parts.push(format!(
-                "{old} old launch{}",
-                if old == 1 { "" } else { "es" }
-            ));
-        }
-        parts.join(", ")
-    }
-
     /// The listed agents, the most urgent first, then the one that has been
     /// so the longest among those that wait, else the newest change.
     pub(crate) fn urgent(&self) -> Vec<&UiAgent> {
@@ -1176,7 +1155,6 @@ impl App {
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
 
-    /// The listed agents of a section of the rail, by name.
     /// The sessions with no role: on their own, and nobody said so.
     pub(crate) fn without_role(&self) -> Vec<&UiAgent> {
         self.snapshot
@@ -1186,12 +1164,14 @@ impl App {
             .collect()
     }
 
+    /// The listed agents of a section of the rail, by name. A filter keeps who is
+    /// above those it shows, as in the tree.
     pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
         let mut agents: Vec<&UiAgent> = self
             .snapshot
             .agents
             .iter()
-            .filter(|a| self.section_of(a) == Some(section) && self.shown(a))
+            .filter(|a| self.section_of(a) == Some(section) && self.stands(a))
             .collect();
         agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
         agents
@@ -1249,11 +1229,7 @@ impl App {
                     .map(|item| item.id)
                     .collect(),
                 (Some(Drawer::Messages), _) => self.requests(),
-                (None, Shape::Tree) if self.level() == Level::Zoom => self.zoomed(),
-                (None, Shape::Tree) => crate::tree::rows(self)
-                    .iter()
-                    .filter_map(|row| row.id.clone())
-                    .collect(),
+                (None, Shape::Tree) => self.on_the_canvas(),
                 _ => Vec::new(),
             },
         }
@@ -1298,50 +1274,17 @@ impl App {
         }
     }
 
-    /// Arrows in the Tree drawn as cards follow the links.
-    fn link_step(&mut self, key: KeyCode) {
-        let rows = crate::tree::rows(self);
-        let Some(at) = rows.iter().position(|r| r.id == self.selected) else {
-            self.jump(false);
-            return;
-        };
-        let depth = rows[at].depth;
-        let same = |row: &&crate::tree::Row| row.depth == depth && row.id.is_some();
-        let next = match key {
-            KeyCode::Up => rows[..at]
-                .iter()
-                .rev()
-                .find(|r| r.depth < depth && r.id.is_some()),
-            KeyCode::Down => rows[at + 1..]
-                .iter()
-                .take_while(|r| r.depth > depth)
-                .find(|r| r.depth == depth + 1 && r.id.is_some()),
-            KeyCode::Left => rows[..at].iter().rev().find(same),
-            KeyCode::Right => rows[at + 1..].iter().find(same),
-            _ => None,
-        };
-        if let Some(row) = next {
-            self.selected.clone_from(&row.id);
-        }
-    }
-
     fn arrow(&mut self, key: KeyCode) {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
         let tree = self.uncovered(Shape::Tree) && self.zone == Zone::View && !on_rail;
         let all = self.uncovered(Shape::List) && self.zone == Zone::View && !on_rail;
         if tree {
-            match (self.level(), key) {
-                (Level::Cards, _) => return self.link_step(key),
-                (Level::Overview | Level::Zoom, _) => {
-                    return self.walk(match key {
-                        KeyCode::Up => Way::Up,
-                        KeyCode::Down => Way::Down,
-                        KeyCode::Left => Way::Left,
-                        _ => Way::Right,
-                    });
-                }
-                _ => {}
-            }
+            return self.walk(match key {
+                KeyCode::Up => Way::Up,
+                KeyCode::Down => Way::Down,
+                KeyCode::Left => Way::Left,
+                _ => Way::Right,
+            });
         }
         match key {
             KeyCode::Up => self.step(-1),
@@ -1365,26 +1308,6 @@ impl App {
             }
             KeyCode::Left if all => self.fold(),
             KeyCode::Right if all => self.unfold(),
-            KeyCode::Left if tree => {
-                let parent = self
-                    .selected_agent()
-                    .and_then(|a| crate::tree::parent_of(self, a))
-                    .map(|a| a.session_id.clone());
-                if parent.is_some() {
-                    self.selected = parent;
-                }
-            }
-            KeyCode::Right if tree => {
-                let child = self.selected.as_ref().and_then(|id| {
-                    crate::tree::rows(self)
-                        .iter()
-                        .filter_map(|r| r.id.clone())
-                        .find(|child| self.agent(child).and_then(|a| a.parent.as_ref()) == Some(id))
-                });
-                if child.is_some() {
-                    self.selected = child;
-                }
-            }
             _ => {}
         }
     }
@@ -1489,7 +1412,7 @@ impl App {
 
     /// Opens the window that links the selected session.
     fn open_link(&mut self) {
-        let Some(agent) = self.selected_agent().filter(|a| self.shown(a)) else {
+        let Some(agent) = self.selected_agent().filter(|a| self.stands(a)) else {
             return;
         };
         let there = if agent.background {
@@ -1840,6 +1763,7 @@ impl App {
         if self.hasty(key) {
             return None;
         }
+        let bare = self.nothing_over();
         let told = std::mem::take(&mut self.act.leaving);
         // The second one leaves: it does not only close what the first one said.
         if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
@@ -1854,6 +1778,10 @@ impl App {
             self.act.leaving = true;
             self.told("still removing", &undone);
             effect = None;
+        }
+        // A window that opens or closes leaves the tree where the wheel put it.
+        if bare && self.nothing_over() {
+            self.zoom.turned = None;
         }
         self.note_confirm();
         self.carry_the_hold();
@@ -2117,7 +2045,7 @@ impl App {
                 Ok(()) => self.overlay = Some(Overlay::Card),
                 Err(why) => self.say(why),
             },
-            KeyCode::Char('1'..='9') => self.say(DIGIT.to_owned()),
+            KeyCode::Char('0'..='9') => self.say(DIGIT.to_owned()),
             KeyCode::Char('v') if self.drawer().is_none() => self.turn_over(),
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
@@ -2131,10 +2059,6 @@ impl App {
                 Ok(()) => self.zoom_out(),
                 Err(why) => self.say(why),
             },
-            KeyCode::Char('0') => match self.can_press(Do::ZoomAuto) {
-                Ok(()) => self.zoom_auto(),
-                Err(why) => self.say(why),
-            },
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
             // Under 100 columns the rail is a panel: `tab` opens it.
@@ -2144,7 +2068,13 @@ impl App {
             KeyCode::Tab => self.next_zone(1),
             KeyCode::BackTab => self.next_zone(-1),
             KeyCode::Char('.') => match self.can_press(Do::Hidden) {
-                Ok(()) => self.show_hidden = !self.show_hidden,
+                Ok(()) => {
+                    let why = self.unhides_nothing();
+                    self.show_hidden = !self.show_hidden;
+                    if let Some(why) = why {
+                        self.say(why);
+                    }
+                }
                 Err(why) => self.say(why),
             },
             // Never refused, whatever the list: what follows is a text, and
@@ -2262,6 +2192,7 @@ impl App {
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
+                    self.zoom.turned = None;
                 }
             }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
@@ -2273,11 +2204,8 @@ impl App {
                 if self.list_wheel(down) || self.wheel(down) {
                     return None;
                 }
-                if self.uncovered(Shape::Tree)
-                    && self.zone == Zone::View
-                    && matches!(self.level(), Level::Overview | Level::Zoom)
-                {
-                    self.walk(if down { Way::Down } else { Way::Up });
+                if self.uncovered(Shape::Tree) {
+                    self.turn_tree(down);
                 } else {
                     self.step(if down { 1 } else { -1 });
                 }

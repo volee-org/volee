@@ -31,8 +31,6 @@ pub(crate) const NARROW: u16 = 100;
 const WIDE: u16 = 160;
 /// From this many lines on, there is more room under the rail.
 const TALL: u16 = 48;
-/// From this many columns of view on, the Tree is drawn as cards.
-pub(crate) const CARDS: u16 = 100;
 
 /// Draws the whole screen.
 pub fn draw(app: &mut App, buffer: &mut Buffer) {
@@ -584,8 +582,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 }
                 let (badge, badge_color) = if app.calls(agent) {
                     ("◉", app.pulse(theme::RED.into(), 1_000))
-                } else if status == Status::Working {
-                    (app.spinner("●"), color(status))
+                } else if status == Status::Working || app.at_work(agent).is_some() {
+                    (app.spinner("●"), color(Status::Working))
                 } else if status == Status::AsksAbove {
                     (status.glyph(), color(status))
                 } else {

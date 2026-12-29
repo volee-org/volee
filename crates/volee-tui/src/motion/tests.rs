@@ -50,11 +50,12 @@ fn count(buffer: &Buffer, symbol: &str, color: Color) -> usize {
         .count()
 }
 
-/// The color of the top left corner of the card whose title is `name`.
+/// The color of the top left corner of the card whose title is `name`, in the
+/// tree: the rail has a panel of that title too.
 fn corner(buffer: &Buffer, name: &str) -> Color {
     let title: Vec<String> = format!(" {name} ").chars().map(String::from).collect();
     for y in 0..SIZE.1 {
-        for x in 2..SIZE.0 - 40 {
+        for x in 38..SIZE.0 - u16::try_from(title.len()).unwrap() {
             let here = title
                 .iter()
                 .enumerate()
@@ -240,12 +241,41 @@ fn an_agent_stopped_on_an_error_pulses_until_it_goes_on() {
             hex(corner(&buffer, "docs-api"))
         })
         .collect();
-    assert_eq!(shades, ["#8e6c84", "#f38ba8", "#8e6c84", "#f38ba8"]);
+    assert_eq!(shades, ["#cc7f9a", "#f38ba8", "#cc7f9a", "#f38ba8"]);
 
     // Its next turn clears it.
     app.take(failed(AgentState::Idle));
     frame_of(&mut app, NOW + 3_601_000);
     assert_eq!(app.frame(), None);
+}
+
+#[test]
+fn only_the_frame_of_a_card_keeps_more_of_its_color_when_it_pulses() {
+    let mut machine = quiet();
+    machine.agents[4].state = Some(AgentState::Failed);
+    let mut app = app(true, machine);
+    let (red, faint) = (Color::from(theme::RED), Color::from(theme::FAINT));
+    for (tenth, step) in [(0, 0.0), (2, 0.4), (3, 0.6), (5, 1.0)] {
+        app.now = NOW + tenth * 100;
+        let before = theme::mix(faint, red, 0.35 + 0.65 * step);
+        assert_eq!(app.pulse(red, 1_000), before, "at {tenth}");
+    }
+    let low = Color::Rgb(0x8e, 0x6c, 0x84);
+    let red_in = |buffer: &Buffer, area: Rect| {
+        let mut cells = area.positions();
+        cells.any(|at| buffer[at].fg == low && buffer[at].symbol() != " ")
+    };
+    // The header has a period of its own.
+    let top = NOW - NOW % 1_400;
+    let header = Rect::new(0, 0, SIZE.0, 1);
+    assert!(red_in(&frame_of(&mut app, top), header), "the header");
+    let tree = frame_of(&mut app, NOW);
+    assert_eq!(hex(corner(&tree, "docs-api")), "#cc7f9a");
+    assert!(red_in(&tree, Rect::new(0, 1, 36, SIZE.1 - 1)), "the rail");
+    app.key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE));
+    let list = frame_of(&mut app, NOW);
+    let table = Rect::new(40, 1, SIZE.0 - 40, SIZE.1 - 1);
+    assert!(red_in(&list, table), "the list");
 }
 
 #[test]

@@ -5,13 +5,13 @@ expression: "screen(&mut app, 100, 30)"
  VOLEE   ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ○ │┃ ▸ ● web-checkout                    worker      ◌ ended         22%  ┃
-│                          │┃                                                                      ┃
-│ ▾ MISSIONS ───────────── │┃                                                                      ┃
-│   ◆ auth-refactor      ● │┃                                                                      ┃
-│   ▾ closed (1)           │┃                                                                      ┃
-│     2026-12-23 checkout  │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃  ┏━ web-checkout ━━━━ ◌ ended ━┓                                     ┃
+│   ◆ lead-shop          ○ │┃  ┃ Last did: changes           ┃                                     ┃
+│                          │┃  ┃ CartPage.tsx                ┃                                     ┃
+│ ▾ MISSIONS ───────────── │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
+│   ◆ auth-refactor      ● │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
+│   ▾ closed (1)           │┃  ┃ feat/checkout               ┃                                     ┃
+│     2026-12-23 checkout  │┃  ┃ ctx ▰▰▱▱▱▱▱▱ 22%            ┃                                     ┃
 │  ╔═ tidy what checkout left? ═════════════════════════════════════════════════════════════════╗  ┃
 │▸ ║                                                                                            ║  ┃
 │  ║  Would remove the worktree of: web-checkout.                                               ║  ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, 100, 30)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ d diff  o detail ────────╯┗━ + zoom · o detail · - overview ━━━ 1 ended session hidden · . show ━┛
+╰ d diff  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  CONFIRM   ↵ close   esc cancel

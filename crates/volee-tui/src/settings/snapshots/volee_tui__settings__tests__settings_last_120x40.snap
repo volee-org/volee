@@ -5,40 +5,40 @@ expression: "screen(app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                                          ┃
-│   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗38%  ┃
-│     ║                                                             │                                            ║38%  ┃
-│ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ plumage                                    ║38%  ┃
-│   ◆ ║    the lead answers for me      on               config.lua │                                            ║38%  ┃
-│   ◆ ║    automatic review             on                  default │ How the birds are drawn, the same          ║in   ┃
-│     ║    reports                      wake                default │ everywhere.                                ║in   ┃
-│ ▾ ON║                                                             │                                            ║in   ┃
-│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║min  ┃
-│   ○ ║    sounds                       on                  default │                                            ║in   ┃
-│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║38%  ┃
-│     ║      a question                 Glass               default │                                            ║22%  ┃
-│     ║      a permission               Ping            chosen here │                                            ║     ┃
-│     ║      an opinion                 none                default │                                            ║     ┃
-│     ║      finished work              none                default │                                            ║     ┃
-│     ║    system notification          when unseen         default │                                            ║     ┃
-│     ║    remind me after              30 min              default │                                            ║     ┃
-│     ║    quiet hours                  none                default │                                            ║     ┃
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
-│     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
-│     ║    theme                        auto                default │                                            ║     ┃
-╰─ ? k║    animations                   on                  default │                                            ║     ┃
-╭─ api║    birds at rest                after 5 min         default │                                            ║     ┃
-│ ◉ pe║  ▸ plumage                    ‹ swallow ›           default │                                            ║     ┃
-│ Bash║                                                             │                                            ║     ┃
-│ test║                                                             │                                            ║     ┃
-│ Run ║                                                             │                                            ║     ┃
-│ repo║                                                             │                                            ║     ┃
-│ bran║                                                             │                                            ║     ┃
-│ chan║                                                             │                                            ║     ┃
-│ miss║                                                                                                          ║     ┃
+│ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ plumage                                    ║     ┃
+│   ◆ ║    the lead answers for me      on               config.lua │                                            ║     ┃
+│   ◆ ║    automatic review             on                  default │ How the birds are drawn, the same          ║     ┃
+│     ║    reports                      wake                default │ everywhere.                                ║     ┃
+│ ▾ ON║                                                             │                                            ║s ─╮ ┃
+│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
+│   ○ ║    sounds                       on                  default │                                            ║   │ ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║   │ ┃
+│     ║      a question                 Glass               default │                                            ║   │ ┃
+│     ║      a permission               Ping            chosen here │                                            ║───╯ ┃
+│     ║      an opinion                 none                default │                                            ║n ━┓ ┃
+│     ║      finished work              none                default │                                            ║   ┃ ┃
+│     ║    system notification          when unseen         default │                                            ║8% ┃ ┃
+│     ║    remind me after              30 min              default │                                            ║━━━┛ ┃
+│     ║    quiet hours                  none                default │                                            ║min  ┃
+│     ║                                                             │                                            ║min  ┃
+│     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║n ─╮ ┃
+│     ║    theme                        auto                default │                                            ║   │ ┃
+╰─ ? k║    animations                   on                  default │                                            ║   │ ┃
+╭─ api║    birds at rest                after 5 min         default │                                            ║   │ ┃
+│ ◉ pe║  ▸ plumage                    ‹ swallow ›           default │                                            ║   │ ┃
+│ Bash║                                                             │                                            ║───╯ ┃
+│ test║                                                             │                                            ║n ─╮ ┃
+│ Run ║                                                             │                                            ║   │ ┃
+│ repo║                                                             │                                            ║2% │ ┃
+│ bran║                                                             │                                            ║   │ ┃
+│ chan║                                                             │                                            ║   │ ┃
+│ miss║                                                                                                          ║───╯ ┃
 │ role║  ↑↓ line   ←→ change   tab agent   esc close                                                             ║     ┃
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  SETTINGS   esc close

@@ -334,26 +334,6 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
     walk.items
 }
 
-/// The tree the Tree shows, in its order, nothing folded.
-pub(crate) fn tree(app: &App) -> Vec<Item> {
-    crate::tree::rows(app)
-        .into_iter()
-        .filter_map(|row| {
-            let id = row.id?;
-            let agent = app.agent(&id);
-            Some(Item {
-                opinion: agent.is_some_and(|a| app.opinion_of(a).is_some()),
-                id,
-                depth: row.depth,
-                fold: None,
-                hidden: 0,
-                waiting: 0,
-                context: false,
-            })
-        })
-        .collect()
-}
-
 impl App {
     /// `←` in All: folds the row, or goes to what it is under.
     pub(crate) fn fold(&mut self) {

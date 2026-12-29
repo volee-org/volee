@@ -9,20 +9,20 @@ expression: shown
 ┃  ║  Would stop: checkout, api-orders, web-checkout, docs-api.             ║  ┃
 ┃  ║  Kept the worktree of docs-api (branch docs/orders): uncommitted       ║  ┃
 ┃  ║  changes.                                                              ║  ┃
-┃ ▸║  api-orders: no proof that its work landed: no merged pull request     ║  ┃
-┃  ║  holds it.                                                             ║  ┃
-┃  ║  ▸ remove its worktree: taken over (deduced) by feat/cart              ║  ┃
-┃  ║  web-checkout: no proof that its work landed: no merged pull request   ║  ┃
-┃  ║  holds it.                                                             ║  ┃
-┃  ║    stays, under checkout                                               ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
-┃  ║  │ Sell more than one thing▏                                           ║  ┃
-┃  ║  No other branch is deleted. A worker that stays is listed under this  ║  ┃
-┃  ║  mission.                                                              ║  ┃
-┃  ║                                                                        ║  ┃
+┃  ║  api-orders: no proof that its work landed: no merged pull request     ║╮ ┃
+┃  ║  holds it.                                                             ║│ ┃
+┃  ║  ▸ remove its worktree: taken over (deduced) by feat/cart              ║╯ ┃
+┃  ║  web-checkout: no proof that its work landed: no merged pull request   ║┓ ┃
+┃  ║  holds it.                                                             ║┃ ┃
+┃  ║    stays, under checkout                                               ║┛ ┃
+┃  ║                                                                        ║╮ ┃
+┃  ║  The mission is marked closed, with today's date and this line:        ║│ ┃
+┃  ║  │ Sell more than one thing▏                                           ║╯ ┃
+┃  ║  No other branch is deleted. A worker that stays is listed under this  ║╮ ┃
+┃  ║  mission.                                                              ║│ ┃
+┃  ║                                                                        ║╯ ┃
 ┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
-┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 1 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  CONFIRM   ↵ close   esc cancel

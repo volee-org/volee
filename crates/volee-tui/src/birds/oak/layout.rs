@@ -297,6 +297,8 @@ enum Sides {
     Fewer,
 }
 
+/// Lower than any bough: the height of one that comes, before it is placed.
+const BELOW: f64 = 1e6;
 /// How many cuts the trunk keeps.
 const CUTS: usize = 5;
 /// The age at which the bark has closed over one.
@@ -349,7 +351,17 @@ impl Layout {
         };
         let loose = [loosen(false), loosen(true)];
         let everybody = there.len();
-        let look = |n: usize, folded: bool, moved: usize| {
+        // The side a bough has on every screen, at its height when it was on that one. Whoever comes
+        // goes under those of the side, the largest first.
+        let shared = |i: usize| {
+            let g = groups[i];
+            let was = there.iter().find(|p| p.id == g.id);
+            let side = g.side.or(was.map(|p| p.side))?;
+            let at = was.filter(|p| p.side == side).map(|p| p.yc);
+            Some((side, at.unwrap_or(BELOW - g.workers.len() as f64)))
+        };
+        // `moved`: how many change side; none: all are on the side they have on every screen.
+        let look = |n: usize, folded: bool, moved: Option<usize>| {
             // Two boughs of a side are twelve steps apart at least: no need to try every size.
             if n as f64 > 2. * (hf / 12. + 1.) {
                 return None;
@@ -361,22 +373,30 @@ impl Layout {
                 .map(|(i, g)| team(i, g, folded))
                 .collect();
             let kept = |i: usize| {
+                let Some(moved) = moved else {
+                    return shared(i);
+                };
                 let p = there.iter().find(|p| p.id == groups[i].id)?;
                 (!loose[..moved].contains(&&*p.id)).then_some((p.side, p.yc))
             };
             let found = seek(wf, hf, leads, &teams, kept);
             // Before anybody changes side, whoever comes tries every place.
-            if found.is_none() && moved == 0 && !folded && everybody > 0 {
+            let first = moved.is_none() || moved == Some(0) && everybody > 0;
+            if found.is_none() && first && !folded {
                 return keep(wf, hf, leads, &teams, kept);
             }
             found
         };
         let all = groups.len();
-        let least =
-            |n: usize, folded: bool, from| (from..=everybody).find_map(|m| look(n, folded, m));
+        let least = |n: usize, folded: bool, from| {
+            (from..=everybody).find_map(|m| look(n, folded, Some(m)))
+        };
+        // When it does not fit, the sides of this tree are its own: the other screens do not move.
+        let told = groups.iter().any(|g| g.side.is_some());
+        let as_told = || told.then(|| look(all, false, None)).flatten();
         let found = match sides {
-            Sides::Firm => look(all, false, 0),
-            Sides::Least => least(all, false, 0),
+            Sides::Firm => as_told().or_else(|| look(all, false, Some(0))),
+            Sides::Least => as_told().or_else(|| least(all, false, 0)),
             Sides::Fewer => least(all, false, 1),
         };
         let folded = found.is_none();
@@ -385,8 +405,9 @@ impl Layout {
         let found = found.or_else(|| {
             let n = (0..=all)
                 .rev()
-                .find(|&n| look(n, true, everybody).is_some())?;
-            least(n, true, 0)
+                .find(|&n| look(n, true, Some(everybody)).is_some())?;
+            let as_told = told.then(|| look(n, true, None)).flatten();
+            as_told.or_else(|| least(n, true, 0))
         })?;
         let mut l = Self {
             w,
@@ -1004,6 +1025,13 @@ impl Layout {
         }
     }
 
+    /// The side of every bough, from the top.
+    pub(crate) fn sides(&self) -> Vec<(i32, String)> {
+        let mut parts: Vec<&Part> = self.parts.iter().collect();
+        parts.sort_by(|a, b| a.yc.total_cmp(&b.yc));
+        parts.iter().map(|p| (p.side, p.id.clone())).collect()
+    }
+
     /// The side with fewer birds, or both.
     fn lighter(&self) -> &'static [i32] {
         let count = |s: i32| -> usize {
@@ -1195,7 +1223,11 @@ impl Layout {
         let before = self.clone();
         let (mut groups, mut from_cut) = (Vec::new(), Vec::new());
         for g in &new {
-            let Some(p) = self.find_place(g, self.lighter()) else {
+            let on: &[i32] = match &g.side {
+                Some(side) => std::slice::from_ref(side),
+                None => self.lighter(),
+            };
+            let Some(p) = self.find_place(g, on) else {
                 // Folded, those who found a place take it, and the others are counted, unless the
                 // whole tree placed again would seat more of them.
                 let best = ideal.as_ref().is_none_or(|i| i.seats() <= self.seats());

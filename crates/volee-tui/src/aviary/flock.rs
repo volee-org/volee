@@ -3,11 +3,14 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
+use volee_proto::ui::{Drone, DroneSource, How, Place, UiAgent};
 
 use crate::app::{App, Status};
 use crate::birds::{Fate, Flock, Little, Member, Mission, State, Worker};
+use crate::launched;
 use crate::missions::facts::is_node;
+use crate::trunk::sides::OWN;
+use crate::trunk::{Kept, Side};
 
 /// How many agents outside a mission share a branch.
 const TOGETHER: usize = 3;
@@ -195,29 +198,20 @@ pub(super) fn guess(status: Status) -> Option<String> {
     matches!(status, Status::InWords { declared: false }).then(|| status.words())
 }
 
-/// Something `session` launched, with its command in clear when it is known.
+/// Something `session` launched, by the name a person understands.
 fn little(session: &str, drone: &Drone) -> Little {
-    let task = drone.task.as_deref().map(str::trim);
+    let name = launched::name(drone);
     let kind = drone.kind.trim();
-    let name = match task.filter(|t| !t.is_empty()) {
-        // What a subagent was asked says little without what it is.
-        Some(task) if drone.source == DroneSource::Subagent && !kind.is_empty() => {
-            format!("{kind}: {task}")
-        }
-        Some(task) => task.to_owned(),
-        None if !kind.is_empty() => kind.to_owned(),
-        None => match drone.source {
-            DroneSource::Subagent => "a subagent",
-            DroneSource::Command => "a command",
-            DroneSource::Monitor => "a monitor",
-            DroneSource::Program => "a program",
-        }
-        .to_owned(),
+    // What a subagent was asked says little without what it is.
+    let name = if drone.source == DroneSource::Subagent && !kind.is_empty() && kind != name {
+        format!("{kind}: {name}")
+    } else {
+        name
     };
-    let fate = match (drone.ended_at, drone.end) {
-        (None, _) => Fate::Running,
-        (Some(_), DroneEnd::Failed) => Fate::Failed,
-        (Some(_), DroneEnd::Done) => Fate::Ended,
+    let fate = match launched::how(drone) {
+        None => Fate::Running,
+        Some(How::Failed) => Fate::Failed,
+        Some(_) => Fate::Ended,
     };
     Little {
         id: format!("{session}/{}", drone.id),
@@ -228,12 +222,22 @@ fn little(session: &str, drone: &Drone) -> Little {
 }
 
 /// Everybody who has a bird now.
-pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
+pub(crate) fn of(app: &App, slots: &mut Slots) -> Flock {
     // Through a parent that is gone, a worker still finds its mission: the
     // records say it by name.
     let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));
     let birds = agents.map(|a| app.perched(a)).collect();
-    seated(birds, slots, |mission| shown(app, mission))
+    let mut flock = seated(birds, slots, |mission| shown(app, mission));
+    on_their_sides(&mut flock, &app.zoom.sides);
+    flock
+}
+
+/// Gives each branch the side it has in the Tree too. Of the sessions outside a mission, which are
+/// on one branch there, only the first ones have it.
+pub(super) fn on_their_sides(flock: &mut Flock, sides: &Kept) {
+    for mission in &mut flock.missions {
+        mission.side = sides.side_of(&mission.id).map(Side::sign);
+    }
 }
 
 /// The same birds, each on its branch. `called` gives the name of a mission to read.
@@ -261,7 +265,7 @@ pub(super) fn seated(
     for (branch, mut birds) in branches {
         let key = match &branch {
             Branch::Led(id) | Branch::Of(id) => id.clone(),
-            Branch::Own => "\u{1}own".to_owned(),
+            Branch::Own => OWN.to_owned(),
         };
         // Where the branch is born, and its name is there once.
         let chief = match branch {
@@ -304,6 +308,7 @@ pub(super) fn seated(
                 Some(chief) if chief.place == Place::Mission => chief.parent.clone(),
                 _ => chief.iter().chain(&birds).find_map(led_by),
             },
+            side: None,
         };
         if branch != Branch::Own {
             seated.push(mission(key, workers));
@@ -341,6 +346,8 @@ pub(super) fn shown(app: &App, mission: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use volee_proto::ui::DroneEnd;
+
     use super::*;
     use crate::birds::Scene;
 

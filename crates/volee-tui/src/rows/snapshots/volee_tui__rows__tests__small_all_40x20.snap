@@ -5,20 +5,20 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
-┃ 13 agents, too tall with details he… ┃
-┃      ▸◆ lead-shop  ●                 ┃
-┃ ┌────────────┤                       ┃
-┃ │  ◆ mission-billing  ○              ┃
-┃ │    ├─ ● invoices ▷1                ┃
-┃ │    ├─ ● receipts ▷3                ┃
-┃ │    └─ ✓ taxes ▷2                   ┃
-┃ ├───────────┐                        ┃
-┃ │  ◆ mission-mobile  ○               ┃
-┃ │    ├─ ● offline-cart ▷3            ┃
-┃ │    ├─ ● onboarding ▷1              ┃
-┃ │    └─ ✓ push-notices ▷2            ┃
-┃ └───────────┐                        ┃
-┃    ◆ mission-search  ○               ┃
-┃      ├─ ● index ▷1                   ┃
-┗━ + cards · o detail ━━ ▾ 2 more ━━━━━┛
+┃ ┏━ ◆ lead-shop ━━━━━━━━ ● working ━┓ ┃
+┃ ┃ missions 3  workers 9        38% ┃ ┃
+┃ ┗━ + zoom · o detail · ↵ open ━━━━━┛ ┃
+┃  ╭─ ◆ mi… ─ ● ─╮  ┃  ╭─ ◆ mi… ─ ● ─╮ ┃
+┃  │ Coordinate… │┈┈┃┈┈│ Coordinate… │ ┃
+┃  ╰─────────────╯  ┃  ╰─────────────╯ ┃
+┃  ╭─ o… ─ ● ─╮ ┊   ┃   ┊ ╭─ i… ─ ● ─╮ ┃
+┃  │ shop-ios │┈•   ┃   •┈│ shop-api │ ┃
+┃  ╰──────────╯ ┊   ┃   ┊ ╰──────────╯ ┃
+┃  ╭─ o… ─ ● ─╮ ┊   ┃   ┊ ╭─ r… ─ ● ─╮ ┃
+┃  │ shop-ios │┈•   ┃   •┈│ shop-web │ ┃
+┃  ╰──────────╯ ┊   ┃   ┊ ╰──────────╯ ┃
+┃  ╭─ p… ─ ✓ ─╮ ┊   ┃   ┊ ╭─ t… ─ ✓ ─╮ ┃
+┃  │ shop-api │┈•   ┃   •┈│ shop-api │ ┃
+┃  ╰──────────╯     ┃     ╰──────────╯ ┃
+┗━ - overview ━━ ▾ 6 more ━━━━━━━━━━━━━┛
  TREE   M Messages 3  J Journal

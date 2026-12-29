@@ -4,20 +4,20 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ✓ 1 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃                          ◆ mission-search  ○                         ┃
+│ ▾ LEADS ──────────────── │┃                         ◆ mission-search  ●                          ┃
 │   ◆ lead-shop          ● │┃                                   │                                  ┃
 │                          │┃ ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │ ▾ MISSIONS ───────────── │┃ ┃ ● working · 10 min                                               ┃ ┃
-│   ◆ mission-billing    ○ │┃ ┃ Builds the typo-tolerance of search                              ┃ ┃
+│   ◆ mission-billing    ● │┃ ┃ Builds the typo-tolerance of search                              ┃ ┃
 │   ◆ mission-docs       ○ │┃ ┃ 2 commits, not in main yet.                                      ┃ ┃
-│   ◆ mission-mobile     ○ │┃ ┃ ◇ subagent: reads part 0 of typo-tolerance                 2 min ┃ ┃
-│   ◆ mission-search     ○ │┃ ┃ ◇ subagent: reads part 2 of typo-tolerance                 4 min ┃ ┃
+│   ◆ mission-mobile     ● │┃ ┃ ◇ subagent: reads part 0 of typo-tolerance                 2 min ┃ ┃
+│   ◆ mission-search     ● │┃ ┃ ◇ subagent: reads part 2 of typo-tolerance                 4 min ┃ ┃
 │                          │┃ ┃ ◇ subagent: reads part 4 of typo-tolerance                 6 min ┃ ┃
-│                          │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│                          │┃                                                                      ┃
-│                          │┃                                                                      ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
-╭─ typo-tolerance ─────────╮┃                                                                      ┃
+│                          │┃ ┃ FINISHED                                                         ┃ ┃
+│                          │┃ ┃ ✓ subagent: reads part 1 of typo-tolerance     2 min · 1 min ago ┃ ┃
+│                          │┃ ┃ ✓ subagent: reads part 3 of typo-tolerance     2 min · 3 min ago ┃ ┃
+╰─ ? keys ─────────────────╯┃ ┃ ✓ subagent: reads part 5 of typo-tolerance     2 min · 5 min ago ┃ ┃
+╭─ typo-tolerance ─────────╮┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │ ● working · 10 min       │┃                                                                      ┃
 │ repo     shop-search     │┃                                                                      ┃
 │ branch   feat/typo-tole… │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, size)"
 │ ◇ reads part 0 of typo-… │┃                                                                      ┃
 │ ◇ reads part 2 of typo-… │┃                                                                      ┃
 │ ◇ reads part 4 of typo-… │┃                                                                      ┃
-╰ ↵ open  d diff ──────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff ──────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

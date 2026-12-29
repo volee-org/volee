@@ -1,6 +1,7 @@
 # 0054. The birds are a screen of their own, and draw only facts
 
-- Status: Accepted
+- Status: Accepted. Who chooses the side of a mission is amended by
+  [0071](0071-the-tree-is-the-only-screen.md), point 9.
 - Date: 2026-12-24
 
 ## Context
@@ -168,6 +169,12 @@ tree; one of another window size gives its cuts, and its sides by the same rule.
 what it tells, and a jump in it shows the tree of that moment without playing it. Only a mission that
 was closed by then has a cut, not one that had yet to begin. Of two windows the last one that
 changed has its tree kept; one that never showed the birds writes no `tree`, as another one may have kept a newer one.
+
+**The side is shared with the cards** (since 0.31.0, [ADR 0071](0071-the-tree-is-the-only-screen.md), point 9). It is
+in `sides.json`, beside the view file, and the oak is told it. The first time, the sides are those of the `tree` that
+0.29.0 wrote, so no mission moves. When everybody would have to be folded otherwise, a mission still goes to the other
+side here, for this drawing alone: the file and the cards do not change, and the next time the whole tree is drawn again
+with room for it, the mission is back on its side.
 
 ## What it costs
 

@@ -1136,6 +1136,18 @@ fn names_come_before_what_was_launched() {
         screen.contains("9 launched"),
         "the line says them all: {screen}"
     );
+
+    // What it does is in clear: a command may hold a secret.
+    let mut facts = app.snapshot.clone();
+    facts.decisions.clear();
+    let a = agent(&mut facts, app.selected.as_deref().unwrap_or_default());
+    a.state = Some(AgentState::Working);
+    a.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+    a.did = vec![crate::fixture::did(0, "runs curl")];
+    app.take(facts);
+    let screen = seen(&mut app, (160, 40));
+    assert!(screen.contains("9 launched · runs curl"), "{screen}");
+    assert!(!screen.contains("TOKEN"), "{screen}");
 }
 
 fn film_of(app: &mut App) -> Reel {

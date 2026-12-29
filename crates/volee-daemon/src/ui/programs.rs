@@ -12,7 +12,10 @@ use std::collections::{HashMap, HashSet};
 
 use volee_mux::process::{self, Row};
 use volee_proto::records::LAUNCH_VARIABLE;
-use volee_proto::ui::{Drone, DroneSource, Earlier};
+use volee_proto::ui::{Drone, DroneSource, Earlier, How};
+
+use crate::digest::lately::Front;
+use crate::digest::words;
 
 /// A program younger than this is not shown: the hooks and the wrappers of
 /// every tool call would flicker.
@@ -34,6 +37,41 @@ const NOISE: &[&str] = &[
     "ps",
     "lsof",
 ];
+
+/// How long after a command in front stopped its hook may still come, in milliseconds.
+const HOOK_LATE_MS: i64 = 3_000;
+
+/// Puts in `seen` what the agent waits for now, and what it waited for that stopped with
+/// `nobody` to say how: the person pressed `esc`. When it stopped is only known when
+/// the table was read a moment before, which `lately` says.
+pub(crate) fn wait(
+    seen: &mut Vec<Drone>,
+    mut waited: Vec<Drone>,
+    nobody: impl Fn(&str) -> bool,
+    lately: bool,
+    now_ms: i64,
+) {
+    for mut before in std::mem::take(seen) {
+        if let Some(front) = waited.iter_mut().find(|front| front.id == before.id) {
+            // Ages are whole seconds: it would begin at another moment each time.
+            front.started_at = before.started_at;
+        } else if nobody(&before.id) && (lately || before.ended_at.is_some()) {
+            before.ended_at.get_or_insert(now_ms);
+            before.how = Some(How::Unknown);
+            (before.command, before.shell) = (None, None);
+            waited.push(before);
+        }
+    }
+    *seen = waited;
+}
+
+/// Whether a command in front is shown: it runs, or it stopped long enough ago for its
+/// hook to have come.
+pub(crate) fn shows(front: &Drone, now_ms: i64) -> bool {
+    front
+        .ended_at
+        .is_none_or(|end| now_ms - end >= HOOK_LATE_MS)
+}
 
 /// One running program.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -225,6 +263,10 @@ fn is_shell_of(p: &Proc, command: &str) -> bool {
             .is_some_and(|(_, text)| bare(text).starts_with(&bare(command)))
 }
 
+fn started(p: &Proc, now_ms: i64) -> i64 {
+    now_ms - i64::try_from(p.age_s).unwrap_or(0) * 1000
+}
+
 impl<'a> Machine<'a> {
     pub(crate) fn new(procs: &'a [Proc], agents: impl IntoIterator<Item = u32>) -> Self {
         Self {
@@ -232,6 +274,47 @@ impl<'a> Machine<'a> {
             by_pid: procs.iter().map(|p| (p.pid, p)).collect(),
             agents: agents.into_iter().collect(),
         }
+    }
+
+    /// The commands of `open` that the agent of process `agent` waits for, each with the
+    /// shell it runs in: a shell of this agent that nothing else explains. Two calls
+    /// of the same command have a shell each.
+    pub(crate) fn in_front<'b>(
+        &self,
+        agent: Option<u32>,
+        open: impl Iterator<Item = &'b Front>,
+        now_ms: i64,
+    ) -> Vec<Drone> {
+        let Some(agent) = agent else {
+            return Vec::new();
+        };
+        let mut open: Vec<(&Front, &str)> = open
+            .filter_map(|front| Some((front, front.command.as_deref()?)))
+            .collect();
+        // The beginning of a command is found in it too: the longest choose first.
+        open.sort_by_key(|(_, command)| std::cmp::Reverse(command.len()));
+        let mut taken = HashSet::new();
+        let mut found = Vec::new();
+        for (front, command) in open {
+            let shells = self.procs.iter().filter(|p| {
+                !taken.contains(&p.pid)
+                    && self.agent_above(p) == Some(agent)
+                    // Ages are whole seconds, read at another moment.
+                    && started(p, now_ms) + 3000 >= front.at
+                    && is_shell_of(p, command)
+            });
+            // An older one may run the same command in the background.
+            if let Some(shell) = shells.min_by_key(|p| p.age_s) {
+                taken.insert(shell.pid);
+                found.push(Drone {
+                    started_at: started(shell, now_ms),
+                    command: Some(command.to_owned()),
+                    shell: Some(shell.pid),
+                    ..front.drone()
+                });
+            }
+        }
+        found
     }
 
     /// The parents of a program, the nearest first.
@@ -324,7 +407,7 @@ impl<'a> Machine<'a> {
             .pid
             .and_then(|pid| self.by_pid.get(&pid))
             .map(|p| p.age_s);
-        let started = |p: &Proc| now_ms - i64::try_from(p.age_s).unwrap_or(0) * 1000;
+        let started = |p: &Proc| started(p, now_ms);
         let launch = agent.launch.filter(|_| self.trusted(agent));
         // What an earlier session of it started was born under another program,
         // after the left arrow.
@@ -399,6 +482,7 @@ impl<'a> Machine<'a> {
                     id: p.pid.to_string(),
                     kind,
                     task,
+                    name: Some(words::of_process(&p.command)),
                     source: DroneSource::Program,
                     uncertain: self.agent_above(p).is_none(),
                     started_at: started(p),
@@ -420,14 +504,14 @@ const REMEMBERED_MS: i64 = 10 * 60 * 1000;
 pub(crate) fn follow(before: &mut Vec<Drone>, running: Vec<Drone>, now_ms: i64) {
     for drone in before.iter_mut() {
         if drone.ended_at.is_none() && !running.iter().any(|r| r.id == drone.id) {
-            drone.ended_at = Some(now_ms);
+            (drone.ended_at, drone.how) = (Some(now_ms), Some(How::Unknown));
         }
     }
     for drone in running {
         match before.iter_mut().find(|d| d.id == drone.id) {
             // Once seen under its agent, it stays its own after it left it.
             Some(known) if known.ended_at.is_none() => {
-                known.task = drone.task;
+                (known.task, known.name) = (drone.task, drone.name);
                 known.uncertain &= drone.uncertain;
             }
             // A new program that reuses a process id.

@@ -4,10 +4,10 @@ expression: "screen(&mut app, 80, 24)"
 ---
  VOLEE   ✓ nothing waits for you
 ┏ Tree  List  v ━ all 1  waits for you 0  at work 0  to read 0  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓            mission     ○ idle               ┃
-┃ ▾ MISSIONS ─────────────────── ┃                                             ┃
-┃   ◆ checkout                 ○ ┃                                             ┃
+┃                                          ╭─ ◆ checkout ─── ○ no agent yet ─╮ ┃
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓         │ Sell more than one thing per    │ ┃
+┃ ▾ MISSIONS ─────────────────── ┃         │ cart                            │ ┃
+┃   ◆ checkout                 ○ ┃         ╰─────────────────────────────────╯ ┃
 ┃▸  ▾ closed (2)                 ┃                                             ┃
 ┃     2027-01-14 search          ┃                                             ┃
 ┃       Search finds a product … ┃                                             ┃

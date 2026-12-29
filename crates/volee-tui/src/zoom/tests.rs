@@ -1,9 +1,8 @@
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use volee_proto::ui::Snapshot;
+use volee_proto::ui::{MissionCard, Snapshot};
 
 use super::*;
-use crate::drawer::Shape;
 use crate::fixture::{NOW, big, snapshot, team};
 
 fn on(selected: &str, machine: Snapshot, (width, height): (u16, u16)) -> App {
@@ -40,56 +39,69 @@ fn press(app: &mut App, keys: &str) {
 const WIDE: (u16, u16) = (190, 50);
 
 #[test]
-fn what_does_not_fit_is_an_overview_until_the_person_chooses() {
-    let mut app = on("index", big(), WIDE);
-    assert_eq!(app.level(), Level::Overview);
-    press(&mut app, "+");
-    assert_eq!(app.level(), Level::Cards);
-    // The choice holds, whatever arrives or fits.
-    app.by_itself(|app| app.take(big()));
-    screen(&mut app, WIDE);
-    assert_eq!(app.level(), Level::Cards);
-    press(&mut app, "0");
-    assert_eq!(app.level(), Level::Overview);
-    press(&mut app, "-");
+fn volee_never_changes_the_level_by_itself() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        for (keys, level) in [("", Level::Cards), ("-", Level::Overview)] {
+            let mut app = on("index", snapshot(), size);
+            app.selected = Some("lead-shop".to_owned());
+            press(&mut app, keys);
+            let mut more = big();
+            for n in 0..6 {
+                let mut agent = more.agents[2].clone();
+                agent.session_id = format!("new-{n}");
+                agent.name = Some(format!("new-{n}"));
+                more.agents.push(agent);
+            }
+            for machine in [more, snapshot(), big()] {
+                app.now += 5_000;
+                app.by_itself(|app| app.take(machine));
+                screen(&mut app, size);
+                assert_eq!(app.level(), level, "{size:?} {keys:?}");
+            }
+        }
+    }
+    let mut app = on("lead-shop", big(), WIDE);
+    press(&mut app, "--");
     assert!(app.note.as_deref().unwrap().contains("whole tree"));
-    assert_eq!(app.selected.as_deref(), Some("index"));
-
-    let mut app = on("api-orders", snapshot(), WIDE);
-    assert_eq!(app.level(), Level::Cards);
-    press(&mut app, "-");
-    assert_eq!(app.level(), Level::Overview);
-    app.take(snapshot());
-    assert_eq!(app.level(), Level::Overview);
 }
 
 #[test]
-fn cards_chosen_on_a_small_screen_stay_while_agents_come_and_go() {
-    for size in [WIDE, (100, 30), (80, 24)] {
-        let mut app = on("index", big(), size);
-        assert_eq!(app.level(), Level::Overview, "{size:?}");
-        press(&mut app, "+");
-        let chosen = app.level();
-        assert_ne!(chosen, Level::Overview, "{size:?}");
-        let mut more = big();
-        for n in 0..6 {
-            let mut agent = more.agents[2].clone();
-            agent.session_id = format!("new-{n}");
-            agent.name = Some(format!("new-{n}"));
-            more.agents.push(agent);
-        }
-        for machine in [more, snapshot(), big()] {
-            app.now += 5_000;
-            app.by_itself(|app| app.take(machine));
-            assert!(!screen(&mut app, size).contains("overview ━"), "{size:?}");
-            assert_eq!(app.level(), chosen, "{size:?}");
-        }
-    }
+fn zero_is_a_digit_like_the_others() {
+    let mut app = on("lead-shop", big(), WIDE);
+    press(&mut app, "-0");
+    assert_eq!(app.level(), Level::Overview);
+    assert!(app.note.as_deref().unwrap().contains("No numbered list"));
+}
+
+#[test]
+fn a_level_key_waits_when_the_level_just_changed_by_itself() {
+    let mut app = on("typo-tolerance", big(), WIDE);
+    press(&mut app, "++");
+    assert_eq!(app.zoomed(), ["typo-tolerance"]);
+    let mut machine = big();
+    machine.agents.retain(|a| a.session_id != "typo-tolerance");
+    app.now += 5_000;
+    app.by_itself(|app| app.take(machine));
+    screen(&mut app, WIDE);
+    assert_eq!(app.zoomed()[0], "mission-search");
+    // Meant for the agent that left: the zoom on its mission stays.
+    press(&mut app, "-");
+    assert_eq!(app.level(), Level::Zoom);
+    app.now += crate::act::GUARD_MS;
+    press(&mut app, "-");
+    assert_eq!(app.level(), Level::Cards);
+    // The person's own change makes nothing wait, nor does an arrival.
+    app.by_itself(|app| app.take(big()));
+    press(&mut app, "-");
+    assert_eq!(app.level(), Level::Overview);
 }
 
 #[test]
 fn two_keys_at_once_go_two_levels() {
-    // Nothing is drawn between the two.
+    // Nothing is drawn between the two: its team, then the agent alone.
+    let mut app = on("index", big(), WIDE);
+    press(&mut app, "+");
+    assert_eq!(app.zoomed()[0], "mission-search");
     let mut app = on("index", big(), WIDE);
     press(&mut app, "++");
     assert_eq!(app.level(), Level::Zoom);
@@ -99,7 +111,7 @@ fn two_keys_at_once_go_two_levels() {
 #[test]
 fn a_mission_then_a_worker_of_it_and_back() {
     let mut app = on("mission-search", big(), WIDE);
-    press(&mut app, "++");
+    press(&mut app, "+");
     assert_eq!(app.zoomed().len(), 4);
     assert_eq!(app.zoomed()[0], "mission-search");
     app.selected = Some("typo-tolerance".to_owned());
@@ -118,8 +130,6 @@ fn a_mission_then_a_worker_of_it_and_back() {
 fn a_zoom_on_a_lead_shows_all_its_missions_with_who_works_there() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("lead-shop", big(), size);
-        press(&mut app, "+");
-        app.now += crate::act::GUARD_MS;
         press(&mut app, "+");
         assert_eq!(app.level(), Level::Zoom, "{size:?}");
         let listed = app.zoomed();
@@ -157,6 +167,7 @@ fn the_level_keys_say_where_they_act() {
 fn the_selected_agent_says_its_gestures_at_every_level_and_size() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("mission-search", big(), size);
+        press(&mut app, "-");
         let shown = screen(&mut app, size);
         assert!(shown.contains("+ cards · o "), "{size:?}\n{shown}");
         press(&mut app, "+");
@@ -200,7 +211,7 @@ fn what_is_selected_or_asked_never_changes_the_size_of_the_tree() {
 fn a_zoom_lists_all_that_runs_and_scrolls_to_the_end() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("mission-search", big(), size);
-        press(&mut app, "++");
+        press(&mut app, "+");
         let mut seen = String::new();
         for code in [KeyCode::Down, KeyCode::Right, KeyCode::Right] {
             for _ in 0..40 {
@@ -214,7 +225,9 @@ fn a_zoom_lists_all_that_runs_and_scrolls_to_the_end() {
                 assert!(seen.contains(&task), "{size:?}: {task} {worker}");
             }
         }
-        assert!(!seen.contains("part 1"), "what ended is not there");
+        // What ended is only among what is over, when there is room.
+        let over = |line: &&str| line.contains("part 1") && !line.contains('✓');
+        assert_eq!(seen.lines().find(over), None, "{size:?}");
         assert!(!seen.contains(" done"), "nor counted: it is no result");
         // And back up to the first line.
         for _ in 0..200 {
@@ -229,7 +242,7 @@ fn a_zoom_lists_all_that_runs_and_scrolls_to_the_end() {
 #[test]
 fn a_zoom_ends_with_its_agent_or_when_the_person_goes_elsewhere() {
     let mut app = on("mission-search", big(), WIDE);
-    press(&mut app, "++");
+    press(&mut app, "+");
     app.selected = Some("typo-tolerance".to_owned());
     press(&mut app, "+");
     // The zoomed agent leaves by itself: the mission is still there.
@@ -246,27 +259,10 @@ fn a_zoom_ends_with_its_agent_or_when_the_person_goes_elsewhere() {
 }
 
 #[test]
-fn a_level_that_changes_by_itself_keeps_the_agent_and_the_key() {
-    let mut app = on("api-orders", snapshot(), WIDE);
-    assert_eq!(app.level(), Level::Cards);
-    let mut machine = big();
-    machine.agents.extend(
-        snapshot()
-            .agents
-            .into_iter()
-            .filter(|a| a.session_id != "lead-shop"),
-    );
-    app.by_itself(|app| app.take(machine));
-    screen(&mut app, WIDE);
-    assert_eq!(app.level(), Level::Overview);
-    assert_eq!(app.selected.as_deref(), Some("api-orders"));
-    assert!(!app.guarded());
-}
-
-#[test]
 fn the_overview_never_goes_sideways() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("lead-shop", big(), size);
+        press(&mut app, "-");
         let shown = screen(&mut app, size);
         assert_eq!(app.level(), Level::Overview, "{size:?}\n{shown}");
         assert!(!shown.contains('◂'), "{size:?}");
@@ -302,6 +298,7 @@ fn the_levels_at_the_three_sizes() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let name = format!("{}x{}", size.0, size.1);
         let mut app = on("lead-shop", big(), size);
+        press(&mut app, "-");
         insta::assert_snapshot!(format!("overview_{name}"), screen(&mut app, size));
         press(&mut app, "++");
         insta::assert_snapshot!(format!("zoom_lead_{name}"), screen(&mut app, size));
@@ -317,28 +314,9 @@ fn the_levels_at_the_three_sizes() {
 }
 
 #[test]
-fn a_level_key_waits_when_the_level_just_changed_by_itself() {
-    let mut app = on("lead-shop", snapshot(), WIDE);
-    assert_eq!(app.level(), Level::Cards);
-    app.now += 5_000;
-    app.by_itself(|app| app.take(big()));
-    assert_eq!(app.level(), Level::Overview);
-    // Meant for the cards that were there: nothing is chosen, nor saved.
-    press(&mut app, "+");
-    assert_eq!((app.level(), app.kept.detail), (Level::Overview, None));
-    app.now += crate::act::GUARD_MS;
-    press(&mut app, "+");
-    assert_eq!(app.level(), Level::Cards);
-    // The person's own change makes nothing wait, nor does an arrival.
-    press(&mut app, "-+");
-    app.by_itself(|app| app.take(big()));
-    press(&mut app, "-");
-    assert_eq!(app.level(), Level::Overview);
-}
-
-#[test]
 fn left_in_the_overview_goes_to_a_parent_that_is_listed() {
     let mut app = on("invoices", big(), WIDE);
+    press(&mut app, "-");
     key(&mut app, KeyCode::Left);
     assert_eq!(app.selected.as_deref(), Some("mission-billing"));
     press(&mut app, "/invoices");
@@ -368,52 +346,6 @@ fn the_edge_says_which_key_goes_back_from_a_zoom() {
     assert!(screen(&mut app, WIDE).contains("esc back"));
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.level(), Level::Cards);
-}
-
-#[test]
-fn a_level_key_works_at_once_when_volee_opens() {
-    // The daemon gives the agents, then their roles: cards, then lines.
-    let mut app = App::new("volee-dev");
-    app.now = NOW;
-    app.by_itself(|app| app.take(snapshot()));
-    app.put_shape(Shape::Tree);
-    screen(&mut app, WIDE);
-    assert_eq!(app.level(), Level::Cards);
-    app.now += 350;
-    app.by_itself(|app| app.take(big()));
-    screen(&mut app, WIDE);
-    assert_eq!(app.level(), Level::Overview);
-    app.now += 100;
-    press(&mut app, "+");
-    assert_eq!(app.level(), Level::Cards);
-    assert!(app.kept.detail.is_some());
-}
-
-#[test]
-fn the_overview_says_why_until_the_person_chooses() {
-    for (size, why) in [
-        (WIDE, "too wide as cards here: + shows the cards"),
-        ((100, 30), "too tall with details here: + shows them"),
-        ((80, 24), "too tall with details here: + shows them"),
-    ] {
-        let mut app = on("index", big(), size);
-        let count = crate::rows::tree(&app).len();
-        let line = format!("{count} agents, {why}");
-        assert!(screen(&mut app, size).contains(&line), "{size:?}");
-        // The key it names does what it says, and the line goes.
-        press(&mut app, "+");
-        assert_ne!(app.level(), Level::Overview, "{size:?}");
-        assert!(!screen(&mut app, size).contains(why), "{size:?}");
-        // The overview the person chose needs no reason.
-        press(&mut app, "-");
-        assert_eq!(app.level(), Level::Overview, "{size:?}");
-        assert!(!screen(&mut app, size).contains(why), "{size:?}");
-        // Given back to volee, which chooses again by itself.
-        press(&mut app, "0");
-        assert!(screen(&mut app, size).contains(&line), "{size:?}");
-    }
-    let mut fits = on("api-orders", snapshot(), WIDE);
-    assert!(!screen(&mut fits, WIDE).contains("too wide"));
 }
 
 /// The three sizes a mission is read at.
@@ -514,7 +446,7 @@ fn an_agent_linked_to_a_mission_is_in_it_everywhere() {
         let mut app = on("cart-linked", team(5, false), size);
         let linked = app.agent("cart-linked").unwrap();
         assert!(linked.before_missions && !linked.outside_missions());
-        assert_ne!(app.section_of(linked), Some(crate::app::Section::Before));
+        assert_ne!(app.section_of(linked), Some(Section::Before));
         assert_eq!(crate::draw::role_in(&app, linked), "worker");
         for view in ['0', 'v', 'M'] {
             // Messages asks the daemon for what it shows.
@@ -559,6 +491,38 @@ fn a_mission_where_all_rests_says_who_says_what_comes_next() {
     let shown = flat(&screen(&mut app, ALONE));
     let next = "Everything rests: its coordinator says what comes next.";
     assert!(shown.contains(next), "{shown}");
+}
+
+/// Its question is with the agent above it: it does not rest, and all does not.
+#[test]
+fn who_asked_the_agent_above_is_not_said_to_rest() {
+    use volee_core::AgentState::Idle;
+    let asks = |count: usize| {
+        let mut machine = team(count, false);
+        for agent in &mut machine.agents {
+            agent.state = Some(Idle);
+            agent.last_said = None;
+            agent.waits_for_person = None;
+        }
+        let api = machine.agents.iter_mut();
+        let api = api.into_iter().find(|a| a.session_id == "cart-api");
+        api.unwrap().asks_above = Some(volee_proto::ui::AsksAbove {
+            since: NOW - 60_000,
+            why: "Do I keep the old totals?".to_owned(),
+            offer: false,
+        });
+        machine
+    };
+    for (count, size) in [(2, ALONE), (8, (80, 24))] {
+        let mut app = on("cart", asks(count), size);
+        zoom(&mut app);
+        let who = app.above_it(app.agent("cart-api").unwrap());
+        let shown = flat(&screen(&mut app, size));
+        let asked = format!("cart-api asked {who}: Do I keep the old totals?");
+        assert!(shown.contains(&asked), "{size:?} {shown}");
+        assert!(!shown.contains("Everything rests"), "{size:?} {shown}");
+        assert!(!shown.contains("cart-api rests"), "{size:?} {shown}");
+    }
 }
 
 /// The mission of `team` where all is done, committed and delivered: cart-api has
@@ -841,6 +805,102 @@ fn with_no_action_left_its_coordinator_says_what_comes_next() {
     assert!(shown.contains(words), "{shown}");
 }
 
+/// The machine of the fixture without its ended session: only what its agents
+/// launched, and is over, is hidden.
+fn only_launches_hidden(size: (u16, u16)) -> App {
+    let mut app = on("api-orders", snapshot(), size);
+    let mut machine = snapshot();
+    machine
+        .agents
+        .retain(|a| app.agent(&a.session_id).is_some_and(|a| app.shown(a)));
+    app.take(machine);
+    screen(&mut app, size);
+    let (ended, launches) = app.hidden_parts();
+    assert!(ended == 0 && launches > 0, "{ended} {launches}");
+    app
+}
+
+/// What `.` says, once it is pressed after `before`.
+fn dot(app: &mut App, before: &str, size: (u16, u16)) -> Option<String> {
+    press(app, before);
+    screen(app, size);
+    app.note = None;
+    let was = app.show_hidden;
+    press(app, ".");
+    assert_ne!(app.show_hidden, was, "it is switched in any case");
+    app.note.clone()
+}
+
+const NOTHING: &str = "No ended session is hidden. The cards show only what still runs.";
+
+#[test]
+fn the_dot_says_why_the_cards_do_not_change() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        let mut app = only_launches_hidden(size);
+        assert_eq!(dot(&mut app, "", size).as_deref(), Some(NOTHING));
+        assert_eq!(app.overlay, None, "it holds on the line, at {size:?}");
+    }
+}
+
+#[test]
+fn the_dot_is_silent_when_it_is_switched_off() {
+    let mut app = only_launches_hidden(WIDE);
+    assert_eq!(dot(&mut app, ".", WIDE), None);
+    assert!(!app.show_hidden);
+}
+
+#[test]
+fn the_dot_is_silent_when_an_ended_session_appears() {
+    let mut app = on("api-orders", snapshot(), WIDE);
+    assert!(app.hidden_parts().0 > 0);
+    assert_eq!(dot(&mut app, "", WIDE), None);
+}
+
+#[test]
+fn the_dot_is_silent_away_from_the_cards() {
+    for keys in ["v", "-", "+"] {
+        let mut app = only_launches_hidden(WIDE);
+        assert_eq!(dot(&mut app, keys, WIDE), None, "{keys:?}");
+    }
+    let mut app = only_launches_hidden(WIDE);
+    press(&mut app, "M");
+    assert_eq!(app.unhides_nothing(), None, "Messages is over it");
+    let mut app = only_launches_hidden((80, 24));
+    key(&mut app, KeyCode::Tab);
+    assert!(app.overlay.is_some());
+    assert_eq!(app.unhides_nothing(), None, "the rail is over it");
+}
+
+#[test]
+fn the_dot_is_silent_when_it_unfolds_the_closed_missions() {
+    let with_one = |size| {
+        let mut app = only_launches_hidden(size);
+        let mut machine = app.snapshot.clone();
+        machine.missions.push(MissionCard {
+            name: "old-one".to_owned(),
+            closed_on: Some("2026-12-23".to_owned()),
+            ..MissionCard::default()
+        });
+        app.take(machine);
+        screen(&mut app, size);
+        assert_eq!(app.closed_missions().len(), 1);
+        app
+    };
+    assert_eq!(dot(&mut with_one(WIDE), "", WIDE), None);
+    // They were unfolded already, their section is folded, or no rail is there.
+    let mut app = with_one(WIDE);
+    app.closed_open = true;
+    assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
+    let mut app = with_one(WIDE);
+    app.folded.insert(Section::Missions);
+    assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
+    let small = (80, 24);
+    assert_eq!(
+        dot(&mut with_one(small), "", small).as_deref(),
+        Some(NOTHING)
+    );
+}
+
 #[test]
 fn a_mission_with_no_action_says_so_and_a_asks_for_its_first() {
     use crate::act::Mode;
@@ -885,4 +945,211 @@ fn a_request_of_its_agent_goes_before_its_first_action() {
     assert!(matches!(app.act.mode, crate::act::Mode::None));
     let said = app.note.clone().unwrap_or_default();
     assert!(said.contains("M opens the request"), "{said}");
+}
+
+#[test]
+fn a_zoom_says_what_ended_and_the_last_calls_when_there_is_room() {
+    use volee_proto::ui::{Drone, How};
+    let mut machine = team(1, false);
+    let api = &mut machine.agents[2];
+    api.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+    api.did = vec![
+        crate::fixture::did(9, "reads query.rs"),
+        crate::fixture::did(1, "runs curl"),
+    ];
+    api.did[0].failed = true;
+    let ends = [How::Done, How::Failed, How::Stopped, How::Unknown];
+    api.drones = Vec::from_iter(ends.into_iter().zip(1..).map(|(how, n)| Drone {
+        id: n.to_string(),
+        name: Some(format!("part {n}")),
+        task: Some("TOKEN=abc curl x".to_owned()),
+        started_at: NOW - 20 * 60_000,
+        ended_at: Some(NOW - n * 60_000),
+        how: Some(how),
+        code: (how == How::Failed).then_some(3),
+        ..Drone::default()
+    }));
+    api.more_ended = 7;
+    let mut app = on("cart-api", machine.clone(), WIDE);
+    press(&mut app, "+");
+    let shown = screen(&mut app, WIDE);
+    let found = |words: &str| {
+        let line = shown.lines().find(|line| line.contains(words));
+        line.unwrap_or_else(|| panic!("{words}: {shown}"))
+            .to_owned()
+    };
+    assert!(found("part 1").contains("✓"), "{shown}");
+    assert!(found("part 1").contains("19 min · 1 min ago"), "{shown}");
+    assert!(
+        found("part 2").contains("failed, exit 3 · 2 min ago"),
+        "{shown}"
+    );
+    assert!(found("part 3").contains("stopped · 3 min ago"), "{shown}");
+    assert!(found("part 4").contains("ended · 4 min ago"), "{shown}");
+    assert_eq!(shown.matches("✓ subagent").count(), 1, "{shown}");
+    found("7 more finished");
+    assert!(
+        found("reads query.rs").contains("failed · 9 min ago"),
+        "{shown}"
+    );
+    found("Now: runs curl.");
+    assert!(!shown.contains("TOKEN"), "{shown}");
+
+    // They never make it scroll: without the room, they are not there.
+    for height in 14..50 {
+        let mut app = on("cart-api", machine.clone(), (190, height));
+        press(&mut app, "+");
+        let shown = screen(&mut app, (190, height));
+        let plan = layout::zoomed(&app, app.room().0);
+        let more = shown.contains("FINISHED") || shown.contains("LAST ACTIONS");
+        assert!(!more || plan.height <= app.room().1, "{height}: {shown}");
+        assert!(!shown.contains("LAST ACTIONS") || shown.contains("FINISHED"));
+    }
+}
+
+/// Two missions of four agents each under one lead: some work and run things, one asks,
+/// some rest.
+fn two_missions() -> Snapshot {
+    use volee_core::AgentState::{Idle, Working};
+    use volee_proto::ui::{Drone, DroneSource, How, Place, WaitsForPerson};
+    let agent = |id: &str, place, above: Option<&str>, state, ago| {
+        let mut one = crate::fixture::agent(id, place, above, "shop", id, state, ago);
+        one.mission = above
+            .filter(|a| *a != "lead")
+            .or(Some(id))
+            .map(str::to_owned);
+        one
+    };
+    let run = |id: &str, name: &str, source, ago: i64| Drone {
+        id: id.to_owned(),
+        kind: "bash".to_owned(),
+        name: Some(name.to_owned()),
+        task: Some("TOKEN=abc curl x".to_owned()),
+        source,
+        started_at: NOW - ago * 60_000,
+        ..Drone::default()
+    };
+    let mut lead = agent("lead", Place::Lead, None, Idle, 3);
+    lead.mission = None;
+    let mut agents = vec![lead];
+    let missions = [
+        ("cart", ["cart-api", "cart-web", "cart-tests", "cart-docs"]),
+        ("search", ["index", "results", "typos", "speed"]),
+    ];
+    for (mission, crew) in missions {
+        let mut chief = agent(mission, Place::Mission, Some("lead"), Idle, 6);
+        chief.objective = Some(format!("Make the {mission} of the shop fast."));
+        chief.last_said = Some("Two parts are left.".to_owned());
+        agents.push(chief);
+        for name in crew {
+            agents.push(agent(name, Place::Worker, Some(mission), Working, 4));
+        }
+    }
+    let mut change = |id: &str, with: &dyn Fn(&mut volee_proto::ui::UiAgent)| {
+        with(agents.iter_mut().find(|a| a.session_id == id).unwrap());
+    };
+    let does = |a: &mut volee_proto::ui::UiAgent, what: &str| {
+        a.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+        a.did = vec![crate::fixture::did(1, what)];
+    };
+    change("cart-api", &|a| {
+        does(a, "changes query.rs");
+        a.drones = vec![
+            run("1", "Run the tests of the cart", DroneSource::Command, 3),
+            run("2", "watch the build", DroneSource::Monitor, 9),
+        ];
+    });
+    change("cart-web", &|a| does(a, "reads CartPage.tsx"));
+    change("cart-tests", &|a| {
+        a.state = Some(Idle);
+        a.waits_for_person = Some(WaitsForPerson {
+            why: "Which currency do the tests use?".to_owned(),
+            declared: true,
+            ..WaitsForPerson::default()
+        });
+    });
+    change("cart-docs", &|a| {
+        a.state = Some(Idle);
+        a.last_said = Some("The page of the cart is written.".to_owned());
+    });
+    change("index", &|a| {
+        does(a, "Build the index");
+        a.last_said = Some("The index is half its size.".to_owned());
+        a.drones = vec![run("1", "Build the index", DroneSource::Command, 2)];
+    });
+    change("results", &|a| {
+        does(a, "changes results.tsx");
+        let mut failed = run("1", "npm run lint", DroneSource::Command, 5);
+        (failed.ended_at, failed.how) = (Some(NOW - 60_000), Some(How::Failed));
+        (failed.code, failed.stays) = (Some(2), true);
+        a.drones = vec![failed];
+    });
+    change("typos", &|a| {
+        a.state = Some(Idle);
+        a.last_said = Some("Every typo of the list is found.".to_owned());
+    });
+    change("speed", &|a| {
+        does(a, "measures ten searches");
+        a.drones = vec![run("1", "how others do it", DroneSource::Subagent, 1)];
+    });
+    let mut machine = Snapshot {
+        agents,
+        updated_at: Some(NOW),
+        ..Snapshot::default()
+    };
+    volee_proto::plumage::dress(&mut machine);
+    machine
+}
+
+#[test]
+fn a_zoom_on_a_lead_says_what_each_agent_does_and_runs_while_there_is_room() {
+    let names = [
+        "cart-api",
+        "cart-web",
+        "cart-tests",
+        "cart-docs",
+        "index",
+        "results",
+        "typos",
+        "speed",
+    ];
+    let (mut does, mut runs, mut sizes) = (0, 0, 0);
+    for width in [80, 120, 200] {
+        for height in 16..60 {
+            let mut app = on("lead", two_missions(), (width, height));
+            press(&mut app, "+");
+            let shown = screen(&mut app, (width, height));
+            assert!(!shown.contains("TOKEN"), "{shown}");
+            let plan = layout::zoomed(&app, app.room().0);
+            let said = shown.contains("changes query.rs");
+            let run = shown.contains("▷ Run the tests");
+            // What they run goes first, then what they do, and nothing scrolls for it.
+            assert!(said || !run, "{width}x{height}: {shown}");
+            assert!(
+                !said || plan.height <= app.room().1,
+                "{width}x{height}: {shown}"
+            );
+            if plan.height <= app.room().1 {
+                let missing = names.iter().find(|name| !shown.contains(**name));
+                assert_eq!(missing, None, "{width}x{height}: {shown}");
+                // Who waits for the person comes first.
+                let at = |words: &str| shown.find(words);
+                assert!(at("cart-tests") < at("cart-web"), "{shown}");
+                // The words of whoever coordinates are above its agents.
+                assert!(at("Two parts are left") < at("cart-tests  "), "{shown}");
+            }
+            (does, runs) = (does + usize::from(said), runs + usize::from(run));
+            sizes += 1;
+        }
+    }
+    assert!(
+        runs > 0 && does > runs && does < sizes,
+        "{does} {runs} {sizes}"
+    );
+    for size in [(120, 40), (200, 56)] {
+        let mut app = on("lead", two_missions(), size);
+        press(&mut app, "+");
+        let name = format!("lead_of_two_{}x{}", size.0, size.1);
+        insta::assert_snapshot!(name, screen(&mut app, size));
+    }
 }
