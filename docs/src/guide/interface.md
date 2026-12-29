@@ -27,7 +27,7 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
   Under 100 columns it is a panel over the tree, opened with `tab`.
 - **Under the rail**, always in the same place: what the selected agent asks, or the few
   facts volee has on it. Without a rail, its card says it.
-- **The tree**, or [the list](#all-as-a-tree) of the same agents: `v` goes from one to the
+- **The tree**, or [the list](#all-as-a-list) of the same agents: `v` goes from one to the
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
 - **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
@@ -85,9 +85,10 @@ Everywhere:
 
 | Key | Effect |
 | --- | --- |
-| `↑↓←→` or `hjkl` | Move, along the links of the tree |
+| `↑↓←→` or `hjkl` | Move, along the links of the tree; in the list, `←` and `→` [fold and unfold](#all-as-a-list) |
 | `g`, `G` | First, last |
 | `v` | The tree as a list, and back |
+| `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
 | `M`, `J`, `W` | [The three windows](#the-three-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
@@ -278,7 +279,7 @@ On a lead, the zoom shows all its missions, each on a card with what it is for, 
 is and who works there; `+` on one of them goes into it. The selected card says its own keys on
 its lower edge (`+ zoom · o detail · ↵ open`), and the frame says them where there is no card;
 one that would do nothing is not there. For a list with every detail on one
-line per agent, see [the list](#all-as-a-tree).
+line per agent, see [the list](#all-as-a-list).
 
 ### What a zoom says
 
@@ -305,25 +306,35 @@ says what the others do. A line that would say nothing is not there. When someth
 fit, `↓` reads on and the frame counts what is out of sight. All of it is what volee already
 knows: no model writes it.
 
-## All, as a tree
+## All, as a list
 
-`v` turns the tree into a list, and back: the leads with their missions and workers under them, then the
-sessions ON THEIR OWN. Only the name moves with the depth: the columns stay.
+`v` turns the tree into a list, and back: the leads with their missions and workers under
+them, then the sessions ON THEIR OWN. Only the name moves with the depth: every other column
+is at the same place on every row.
 
-- `←` folds a row, `→` unfolds it. On a row with nothing under it, `←` goes to
-  the one above. The heading ON THEIR OWN folds too.
-- A folded row says how many agents it hides (`· 3 agents`, or `+3` without
-  room). When one of them waits for you, the row turns red and says it.
-- Among neighbours the most urgent comes first, and a branch where someone waits
-  before the others. The sessions on their own come up too when one of them waits.
-- In a narrow terminal the columns go one by one, the name last.
-- The selected agent is never hidden: a fold that holds it is shown open while it
-  is selected.
-- `/` shows each match with what is above it, greyed, even inside a fold; `←` and
-  `→` change no fold meanwhile.
+- `s` changes the order, and the lower edge of the frame says which one: most urgent first,
+  latest first (whose state changed last), by name. It orders neighbours only, so a family
+  is never split: an agent goes up with the most urgent, or the latest, of those under it.
+  The sessions on their own come up too when one of them waits for you.
+- `h` or `←` folds a row, then goes to the one it is under. `l` or `→` unfolds it, then goes
+  to the first one under it. A click on `▾` or `▸` does the same as folding.
+- A folded row says what it hides: `+3` agents, `◉1` that waits for you, `◐1` that would like
+  an opinion, or `▷2` things it runs.
+- What an agent runs is under it, with how it ended when it failed (`✗ failed, exit 101`).
+  It is there to read only: a click selects the agent.
+- A mission whose coordinator rests while others work says how many: `● 3 at work`.
+- `◐` beside the state: the agent would like an opinion, and goes on without it.
+- In a narrow terminal the columns go one by one, the model first and what it does last. The
+  name, the state and since when stay. A long name loses its middle. What git says of an
+  agent is then in its detail: `space o`.
+- The wheel scrolls, and nothing else: the selection stays, and the next key shows it again.
+- The selected agent is never hidden: a fold that holds it is shown open while it is selected.
+- `/` shows each match with what is above it, greyed and not counted, even inside a fold.
+  The arrows pass over what is greyed, a click selects it. Nothing folds meanwhile.
 
-What is folded is kept in `view.json`, in volee's
-[state directory](installation.md), from one start to the next.
+The order and what is folded are kept in `view.json`, in volee's
+[state directory](installation.md), from one start to the next. `volee ls` prints the same
+whatever the order of the screen.
 
 ## The menu
 

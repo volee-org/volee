@@ -36,7 +36,7 @@ comes or leaves. In a mission of more than six workers the same colors come agai
 
 A lead with work under it, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
 stops a session that rested for some hours, and the mission is still there. Once a mission is [over](interface.md#the-missions-that-are-over) and you read what came of it, its birds leave, as it leaves the Tree. Any other session that
-ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in the list`), and [the list](interface.md#all-as-a-tree) has it (`v`).
+ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in the list`), and [the list](interface.md#all-as-a-list) has it (`v`).
 
 A name is there when it can be read. A long one loses what its mission already says
 (`login-tests` in the mission `login` is `tests`), and one with no room is left out,
