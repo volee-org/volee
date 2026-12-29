@@ -1630,14 +1630,14 @@ fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
         .iter_mut()
         .find(|a| a.session_id == "chief-00");
     let chief = chief.unwrap();
-    (chief.finished, chief.state) = (true, Some(AgentState::Idle));
+    (chief.finished, chief.state) = (true, Some(Idle));
     // A short name: both are said only where the frame has room for them.
     chief.name = Some("c0".to_owned());
     let hand = machine
         .agents
         .iter_mut()
         .find(|a| a.session_id == "hand-00-0");
-    hand.unwrap().state = Some(AgentState::Working);
+    hand.unwrap().state = Some(Working);
     let mut app = on("lead", machine.clone());
     let chief = app.agent("chief-00").unwrap().clone();
     assert_eq!(app.status(&chief), Status::Finished);
@@ -1652,7 +1652,7 @@ fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
     // Once they all rest, it is finished, in green.
     for agent in &mut machine.agents {
         if agent.parent.as_deref() == Some("chief-00") {
-            agent.state = Some(AgentState::Idle);
+            agent.state = Some(Idle);
         }
     }
     let mut app = on("lead", machine);
