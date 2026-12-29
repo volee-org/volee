@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ actions-daemon    4 min  │    V0     ◷ your answer leaves                                         ║   ┃
 │   ║     AD   git push origin…           │                                                                        ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│   ║     O>   ◉ birds-nests      21 min  │ Your answer: “Yes, publish. The 7 go into 0.26.0”                      ║─╮ ┃
+│   ║     O>   ◉ birds-nests      21 min  │ Your answer: “Yes, publish. The 7 go into 0.26.0”                      ║─┐ ┃
 │   ║     BN   Do I keep "The great…      │                                                                        ║ │ ┃
 │   ║                                     │ ██████████████████████████████  leaves in 5 s   u undo                 ║ │ ┃
 │   ║   YOUR OPINION · 1                  │                                                                        ║ │ ┃
 │   ║     ->   ◐ shop-design      10 min  │  ↵ Next   actions-daemon  git push origin mission/volee-0-25-0         ║ │ ┃
-│   ║     SD   The cover of the page      │                                                                        ║─╯ ┃
+│   ║     SD   The cover of the page      │                                                                        ║─┘ ┃
 │   ║                                     │                                                                        ║━┓ ┃
 │   ║   FINISHED · 2                      │                                                                        ║ ┃ ┃
 │   ║   nobody waits for an answer        │                                                                        ║ ┃ ┃

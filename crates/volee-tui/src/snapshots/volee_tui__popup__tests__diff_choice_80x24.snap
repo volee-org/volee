@@ -5,22 +5,22 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
-┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
-┃       │ missions 2  workers 3                                    38% │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃       ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗       ┃
+┃       ║ missions 2  workers 3                                    38% ║       ┃
+┃       ╚══════════════════════════════════════════════════════════════╝       ┃
 ┃                                       ┃                                      ┃
-┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
+┃  ┌─ ▣ auth-refactor ─── ● working ─┐  ┃  ┌─ ▣ checkout ─ ◉ 1 worker waits ─┐ ┃
 ┃  ╔═ diff · web-checkout ══════════════════════════════════════════════════╗│ ┃
-┃  ║                                                                        ║╯ ┃
+┃  ║                                                                        ║┘ ┃
 ┃  ║  ▸ volee      the whole change against main                            ║┓ ┃
 ┃  ║    lazygit    only what is not committed                               ║┃ ┃
 ┃  ║                                                                        ║┛ ┃
 ┃  ║  ↵ open   ↑↓ choose   esc close                                        ║╮ ┃
 ┃  ║                                                                        ║│ ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝╯ ┃
-┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
-┃                                           •┈│ changes CartPage.tsx         │ ┃
-┃                                             ╰──────────────────────────────╯ ┃
+┃     ╭╌ nightly-deps ╌╌╌ ● working ╌╮      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃     ╎ deps                         ╎      •┈│ changes CartPage.tsx         │ ┃
+┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

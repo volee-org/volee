@@ -8,10 +8,10 @@ expression: shown
 │   ◆ lead                     ○ │┃                                                                                                                                                          ┃
 │                                │┃  Thirty days, renewed at each visit.                                                                                                                     ┃
 │ ▾ MISSIONS ─────────────────── │┃                                                                                                                                                          ┃
-│   ◆ checkout-slow     2 next ● │┃  The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen cookie lives until it runs      ┃
-│   ◆ volee 0.25.1      1 next ● │┃  out.                                                                                                                                                    ┃
-│▸  ◆ login-times       3 next ○ │┃                                                                                                                                                          ┃
-│   ◆ search-cart              ● │┃  Nothing was changed.                                                                                                                                    ┃
+│   ▣ checkout-slow     2 next ● │┃  The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen cookie lives until it runs      ┃
+│   ▣ volee 0.25.1      1 next ● │┃  out.                                                                                                                                                    ┃
+│▸  ▣ login-times       3 next ○ │┃                                                                                                                                                          ┃
+│   ▣ search-cart              ● │┃  Nothing was changed.                                                                                                                                    ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

@@ -12,12 +12,12 @@ expression: shown
 │  ║               ╭────────────────────────────────────────────────────────────────────────────────╮               ║  ┃
 │  ║ ╔═ What api-orders asks you ═════════════════════════════════════════════════════════════════════════════════╗ ║  ┃
 │  ║ ║                                                                                                            ║ ║  ┃
-│ ▾║ ║     O>     api-orders · worker of checkout                                                                 ║ ║╮ ┃
+│ ▾║ ║     O>     api-orders · worker of checkout                                                                 ║ ║┐ ┃
 │  ║ ║     AO     ◉ asks you a permission · 2 min                                                                 ║ ║│ ┃
 │  ║ ║            its terminal asks too: the first answer wins                                                    ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
 │  ║ ║  It wants to run this command:                                                                             ║ ║│ ┃
-│  ║ ║                                                                                                            ║ ║╯ ┃
+│  ║ ║                                                                                                            ║ ║┘ ┃
 │  ║ ║   $ rm build/cache                                                                                         ║ ║╮ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
 │  ║ ║  It deletes "build/cache". Nothing brings it back.                                                         ║ ║│ ┃

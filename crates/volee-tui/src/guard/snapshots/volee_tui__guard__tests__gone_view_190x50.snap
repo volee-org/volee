@@ -9,8 +9,8 @@ expression: "sized(&mut app, width, height)"
 │▸  ◆║                                                                                                                                                                                  ║    ┃
 │    ║                                                                                                                                                                                  ║    ┃
 │ ▾ M║                                                                                                                                                                                  ║    ┃
-│   ◆║                                                                                                                                                                                  ║    ┃
-│   ◆║                                                                                                                                                                                  ║    ┃
+│   ▣║                                                                                                                                                                                  ║    ┃
+│   ▣║                                                                                                                                                                                  ║    ┃
 │    ║                                                                                                                                                                                  ║    ┃
 │ ▾ O║                                                                                                                                                                                  ║    ┃
 │   ●║                                                                                                                                                                                  ║    ┃

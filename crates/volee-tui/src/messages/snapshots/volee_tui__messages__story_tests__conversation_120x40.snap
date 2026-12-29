@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║                                                                                                              ║   ┃
 │   ║   •>    review-daemon → volee-0-25-0                                                                05:29    ║   ┃
 │   ║   RD    Sixth pass: 4 blocking, 3 important                                                                  ║   ┃
-│   ║         Four of them block, among which two live agents in one folder, proven for real in two ways. The      ║─╮ ┃
+│   ║         Four of them block, among which two live agents in one folder, proven for real in two ways. The      ║─┐ ┃
 │   ║         worst: to release an agent while its project is being prepared puts two agents in the same           ║ │ ┃
 │   ║         folder.                                                                                              ║ │ ┃
 │   ║                                                                                                              ║ │ ┃
 │   ║        ┄ volee  review-daemon has finished its turn. It rests.                                               ║ │ ┃
-│   ║                                                                                                              ║─╯ ┃
+│   ║                                                                                                              ║─┘ ┃
 │   ║   O>    volee-0-25-0 → review-daemon                                                                06:58    ║━┓ ┃
 │   ║   V0    Seventh pass: the new screens                                                                        ║ ┃ ┃
 │   ║         Your four blocking ones are with actions-daemon. While it fixes them, read the screens: closed       ║ ┃ ┃

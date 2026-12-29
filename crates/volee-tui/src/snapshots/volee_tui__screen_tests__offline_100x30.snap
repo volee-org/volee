@@ -5,26 +5,26 @@ expression: "screen(&mut app, 100, 30)"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  daemon unreachable since 2 min ago · shown: the last picture · reconnecting
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 9 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 9 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
-│   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│   ● nightly-deps       ● │┃  └─────────────────────────────┘     └─────────────────────────────┘ ┃
 │   ○ try-ratatui        ○ │┃                                       ┊ ┏━ api-or… ━ ◉ permission ━┓ ┃
-│                          │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈┃ Bash: pytest             ┃ ┃
-│                          │┃     │ Try ratatui widgets on … │      ┊ ┃ tests/orders -q          ┃ ┃
-╰─ ? keys ─────────────────╯┃     │ main                     │      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
-╭─ api-orders ─────────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
-│ ◉ permission · 14 min    │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ +40 −0 ↑1            38% │ ┃
-│ Bash  pytest             │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃
-│ tests/orders -q          │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ╰──────────────────────────╯ ┃
-│ Run the order tests      │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 5 min ─╮ ┃
-│ repo     shop-api        │┃                                       •┈│ changes CartPage.tsx     │ ┃
-│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│                          │┃                                       •┈┃ Bash: pytest             ┃ ┃
+│                          │┃     On their own ───────────────      ┊ ┃ tests/orders -q          ┃ ┃
+╰─ ? keys ─────────────────╯┃     ╭╌ try-ratatui ╌╌╌ ○ idle ╌╮      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
+╭─ api-orders ─────────────╮┃     ╎ Try ratatui widgets on … ╎      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
+│ ◉ permission · 14 min    │┃     ╎ main                     ╎      •┈│ +40 −0 ↑1            38% │ ┃
+│ Bash  pytest             │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ │ Documents the orders en… │ ┃
+│ tests/orders -q          │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ╰──────────────────────────╯ ┃
+│ Run the order tests      │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ● 5 min ─╮ ┃
+│ repo     shop-api        │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ changes CartPage.tsx     │ ┃
+│ branch   feat/orders     │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃

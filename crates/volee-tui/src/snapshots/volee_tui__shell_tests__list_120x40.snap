@@ -9,8 +9,8 @@ expression: shown
 │   ◆ lead-shop          ◉ │┃ ▾ ON THEIR OWN                                                                           ┃
 │                          │┃ ├── try-ratatui                ◉ permission    52 min  Bash: pytest tests/orders -q      ┃
 │ ▾ MISSIONS ───────────── │┃ ╰── nightly-deps               ● working       1 h                                       ┃
-│   ◆ auth-refactor      ● │┃ ▾ ◆ lead-shop                  ◉ 2 wait        41 min  missions 2  workers 3             ┃
-│   ◆ checkout           ◉ │┃ ├─▾ ◆ checkout                 ◉ 2 wait        12 min  Sell more than one thing per cart ┃
+│   ▣ auth-refactor      ● │┃ ▾ ◆ lead-shop                  ◉ 2 wait        41 min  missions 2  workers 3             ┃
+│   ▣ checkout           ◉ │┃ ├─▾ ▣ checkout                 ◉ 2 wait        12 min  Sell more than one thing per cart ┃
 │                          │┃▌│ ├─▾ api-orders               ◉ permission    12 min  Bash: pytest tests/orders -q      ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ ├── cart totals            ◇ runs          2 min   Explore                           ┃
 │   ● nightly-deps       ● │┃ │ │ ├── watch the build        ◎ runs          4 min   compiling volee-daemon            ┃
@@ -18,7 +18,7 @@ expression: shown
 │                          │┃ │ │ ╰── gate.sh                ▫ runs          30 min  left on its own                   ┃
 │                          │┃ │ ├── web-checkout             ◉ permission    3 min   Bash: pytest tests/orders -q      ┃
 │                          │┃ │ ╰── docs-api                 ✓ finished      26 min  Documents the orders endpoints    ┃
-│                          │┃ ╰── ◆ auth-refactor            ● working       7 min                                     ┃
+│                          │┃ ╰── ▣ auth-refactor            ● working       7 min                                     ┃
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃

@@ -5,15 +5,15 @@ expression: "screen(&mut app, 100, 30)"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a ╔═ keys ═════════════════════════════════════════════════════════════╗
 ╭─ RAIL ───────║  EVERYWHERE                                                        ║shed 1  / ━━━━┓
-│ ▾ LEADS ─────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║er waits ─╮   ┃
-│   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║      38% │   ┃
-│              ║    i            write to it here (? there: its own keys)           ║          │   ┃
-│ ▾ MISSIONS ──║    o  b         open: its request, work or card; b: the birds      ║──────────╯   ┃
-│   ◆ auth-refa║    M  J  W  H   Messages, Journal, Worktrees, History: open, clo…  ║              ┃
-│   ◆ checkout ║    n  N         who waits for you: the next, the one before        ║ ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ─────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║er waits ═╗   ┃
+│   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║      38% ║   ┃
+│              ║    i            write to it here (? there: its own keys)           ║          ║   ┃
+│ ▾ MISSIONS ──║    o  b         open: its request, work or card; b: the birds      ║══════════╝   ┃
+│   ▣ auth-refa║    M  J  W  H   Messages, Journal, Worktrees, History: open, clo…  ║              ┃
+│   ▣ checkout ║    n  N         who waits for you: the next, the one before        ║ ◉ 1 waits ─┐ ┃
 │              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║ne thing p… │ ┃
 │ ▾ ON THEIR OW║    s            the list: most urgent, latest, by name             ║shed · …    │ ┃
-│   ● nightly-d║    + -  . /     tree: closer, whole; show ended sessions; filter   ║────────────╯ ┃
+│   ● nightly-d║    + -  . /     tree: closer, whole; show ended sessions; filter   ║────────────┘ ┃
 │   ○ try-ratat║    mouse        drag: copy a text   ctrl+click: open an address    ║permission ━┓ ┃
 │              ║    w  L  A  x   write; link; resume the cut; not waiting for me    ║            ┃ ┃
 │              ║    Z  P  z      ignore a project, list projects, take back         ║-q          ┃ ┃

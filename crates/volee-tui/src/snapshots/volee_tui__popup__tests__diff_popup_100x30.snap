@@ -5,15 +5,15 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 ╔═ diff · web-checkout · against main ═══════════════════════════════════════════════════╗
 ╭─ RA║src/cart.rs                                                                             ║━━━━┓
-│ ▾ L║+ let total = 3;                                                                        ║╮   ┃
-│   ◆║                                                                                        ║│   ┃
-│    ║                                                                                        ║│   ┃
-│ ▾ M║                                                                                        ║╯   ┃
-│   ◆║                                                                                        ║    ┃
-│   ◆║                                                                                        ║ ─╮ ┃
+│ ▾ L║+ let total = 3;                                                                        ║╗   ┃
+│   ◆║                                                                                        ║║   ┃
+│    ║                                                                                        ║║   ┃
+│ ▾ M║                                                                                        ║╝   ┃
+│   ▣║                                                                                        ║    ┃
+│   ▣║                                                                                        ║ ─┐ ┃
 │    ║                                                                                        ║… │ ┃
 │ ▾ O║                                                                                        ║  │ ┃
-│   ●║                                                                                        ║──╯ ┃
+│   ●║                                                                                        ║──┘ ┃
 │   ○║                                                                                        ║ ━┓ ┃
 │    ║                                                                                        ║  ┃ ┃
 │    ║                                                                                        ║  ┃ ┃

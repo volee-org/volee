@@ -5,33 +5,33 @@ expression: shown
  VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                    ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  mission…  / ━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 2 workers wait ─╮             ┃
-│   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
-│                          │┃             │ shop                                                         │             ┃
-│ ▾ MISSIONS ───────────── │┃             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │             ┃
-│   ◆ auth-refactor      ● │┃             │ Opus 5.5                                                     │             ┃
-│   ◆ checkout           ◉ │┃             ╰──────────────────────────────────────────────────────────────╯             ┃
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 2 workers wait ═╗             ┃
+│   ◆ lead-shop          ◉ │┃             ║ missions 2  workers 3                                        ║             ┃
+│                          │┃             ║ shop                                                         ║             ┃
+│ ▾ MISSIONS ───────────── │┃             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║             ┃
+│   ▣ auth-refactor      ● │┃             ║ Opus 5.5                                                     ║             ┃
+│   ▣ checkout           ◉ │┃             ╚══════════════════════════════════════════════════════════════╝             ┃
 │                          │┃                                             ┃                                            ┃
-│ ▾ ON THEIR OWN ───────── │┃  ╭─ ◆ auth-refactor ─ ● working · 7 min ─╮  ┃  ╭─ ◆ checkout ─────── ◉ 2 workers wait ─╮ ┃
+│ ▾ ON THEIR OWN ───────── │┃  ┌─ ▣ MISSION auth-refactor ─ ● working ─┐  ┃  ┌─ ▣ MISSION checkout ─────── ◉ 2 wait ─┐ ┃
 │   ● nightly-deps       ● │┃  │ shop-api                              │┈┈┃┈┈│ Sell more than one thing per cart     │ ┃
 │   ◉ try-ratatui        ◉ │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%                      │     │ 2 wait · 1 finished                   │ ┃
 │                          │┃  │ Opus 5.5                              │     │ shop-api, shop-docs, shop-web         │ ┃
-│                          │┃  ╰───────────────────────────────────────╯     │ ctx ▰▰▰▱▱▱▱▱ 38%                      │ ┃
-│                          │┃                                                ╰───────────────────────────────────────╯ ┃
+│                          │┃  └───────────────────────────────────────┘     │ ctx ▰▰▰▱▱▱▱▱ 38%                      │ ┃
+│                          │┃                                                └───────────────────────────────────────┘ ┃
 │                          │┃                                                 ┊ ┏━ api-orders ━━━━━ ▷2 ◉ permission ━┓ ┃
-│                          │┃     ╭─ try-ratatui ─────── ◉ permission ─╮      •┈┃ Bash: pytest tests/orders -q       ┃ ┃
-│                          │┃     │ Bash: pytest tests/orders -q       │      ┊ ┃ +212 −18 ↑3                    38% ┃ ┃
-│                          │┃     │ Try ratatui widgets on a scratch   │      ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━━┛ ┃
-│                          │┃     │ project                            │      ┊   ◇ cart totals                 2 min  ┃
-│                          │┃     │ main                               │      ┊   ◎ watch the build             4 min  ┃
-│                          │┃     ╰────────────────────────────────────╯      ┊ ╭─ docs-api ─── ✓ finished · 26 min ─╮ ┃
-│                          │┃     ╭─ nightly-deps ─── ● working · 1 h ─╮      •┈│ +40 −0 ↑1                          │ ┃
-╰─ ? keys ─────────────────╯┃     │ deps                               │      ┊ │ Documents the orders endpoints     │ ┃
-╭─ api-orders ─────────────╮┃     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │      ┊ │ docs/orders                        │ ┃
-│ ◉ permission · 12 min    │┃     │ Opus 5.5                           │      ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┃
-│ Bash  pytest             │┃     ╰────────────────────────────────────╯      ┊ ╰────────────────────────────────────╯ ┃
-│ tests/orders -q          │┃                                                 ┊ ╭─ web-checkout ────── ◉ permission ─╮ ┃
-│ Run the order tests      │┃                                                 •┈│ Bash: pytest tests/orders -q       │ ┃
+│                          │┃                                                 •┈┃ Bash: pytest tests/orders -q       ┃ ┃
+│                          │┃     On their own ─────────────────────────      ┊ ┃ +212 −18 ↑3                    38% ┃ ┃
+│                          │┃     ╭╌ try-ratatui ╌╌╌╌╌╌╌ ◉ permission ╌╮      ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━━┛ ┃
+│                          │┃     ╎ Bash: pytest tests/orders -q       ╎      ┊   ◇ cart totals                 2 min  ┃
+│                          │┃     ╎ Try ratatui widgets on a scratch   ╎      ┊   ◎ watch the build             4 min  ┃
+│                          │┃     ╎ project                            ╎      ┊ ╭─ docs-api ─── ✓ finished · 26 min ─╮ ┃
+│                          │┃     ╎ main                               ╎      •┈│ +40 −0 ↑1                          │ ┃
+╰─ ? keys ─────────────────╯┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ │ Documents the orders endpoints     │ ┃
+╭─ api-orders ─────────────╮┃     ╭╌ nightly-deps ╌╌╌ ● working · 1 h ╌╮      ┊ │ docs/orders                        │ ┃
+│ ◉ permission · 12 min    │┃     ╎ deps                               ╎      ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┃
+│ Bash  pytest             │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%                   ╎      ┊ ╰────────────────────────────────────╯ ┃
+│ tests/orders -q          │┃     ╎ Opus 5.5                           ╎      ┊ ╭─ web-checkout ────── ◉ permission ─╮ ┃
+│ Run the order tests      │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      •┈│ Bash: pytest tests/orders -q       │ ┃
 │ repo     shop-api        │┃                                                   │ +96 −4 ↑1                      22% │ ┃
 │ branch   feat/orders     │┃                                                   │ Rebuilds the checkout page         │ ┃
 │ changes  +212 −18 ↑3     │┃                                                   │ feat/checkout                      │ ┃

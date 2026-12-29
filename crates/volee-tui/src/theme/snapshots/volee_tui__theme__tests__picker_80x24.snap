@@ -5,22 +5,22 @@ expression: "text(&cells(&mut app, 80, 24))"
  VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without╔═ theme ══════════════════════════════════════════════╗
 ┏ Tree  List║                                                      ║o…  / ━━━━━┓
-┃       ╭─ ◆║  ▸ Follow the terminal ✓                             ║s ─╮       ┃
-┃       │ mi║    Classic                                           ║8% │       ┃
-┃       ╰───║    Catppuccin Latte                                  ║───╯       ┃
+┃       ╔═ ◆║  ▸ Follow the terminal ✓                             ║s ═╗       ┃
+┃       ║ mi║    Classic                                           ║8% ║       ┃
+┃       ╚═══║    Catppuccin Latte                                  ║═══╝       ┃
 ┃           ║    Catppuccin Frappé                                 ║           ┃
-┃  ╭─ ◆ auth║    Catppuccin Macchiato                              ║r waits ─╮ ┃
+┃  ┌─ ▣ auth║    Catppuccin Macchiato                              ║r waits ─┐ ┃
 ┃  │ shop-ap║    Catppuccin Mocha                                  ║g per c… │ ┃
-┃  ╰────────║    Tokyo Night                                       ║─────────╯ ┃
+┃  └────────║    Tokyo Night                                       ║─────────┘ ┃
 ┃           ║    Tokyo Night Light                                 ║mission ━┓ ┃
-┃     ╭─ try║    Gruvbox Dark                                      ║rders -q ┃ ┃
-┃     │ Try ║    Gruvbox Light                                     ║ ↵ open ━┛ ┃
-┃     ╰─────║    Nord                                              ║inished ─╮ ┃
-┃     ╭─ nig║    Dracula                                           ║     38% │ ┃
-┃     │ deps║                                                      ║─────────╯ ┃
-┃     ╰─────║  b  background: the terminal's · b if the text is    ║working ─╮ ┃
-┃           ║  hard to read                                        ║         │ ┃
-┃           ║                                                      ║─────────╯ ┃
+┃           ║    Gruvbox Dark                                      ║rders -q ┃ ┃
+┃     On the║    Gruvbox Light                                     ║ ↵ open ━┛ ┃
+┃     ╭╌ try║    Nord                                              ║inished ─╮ ┃
+┃     ╎ Try ║    Dracula                                           ║     38% │ ┃
+┃     ╰╌╌╌╌╌║                                                      ║─────────╯ ┃
+┃     ╭╌ nig║  b  background: the terminal's · b if the text is    ║working ─╮ ┃
+┃     ╎ deps║  hard to read                                        ║         │ ┃
+┃     ╰╌╌╌╌╌║                                                      ║─────────╯ ┃
 ┃           ║  ↑↓ look   ↵ keep   esc back                         ║           ┃
 ┃           ║                                                      ║           ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃

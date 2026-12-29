@@ -140,6 +140,9 @@ fn a_filter_on_a_worker_keeps_its_lead_and_its_mission_in_the_rail() {
     app.selected = Some("lead-shop".to_owned());
     let text = screen(&mut app, size.0, size.1);
     assert!(text.contains("▾ LEADS"), "{text}");
+    // Through the heading of the missions, a line like another.
+    press(&mut app, "↓");
+    assert_eq!(app.selected.as_deref(), Some(Section::Missions.id()));
     press(&mut app, "↓");
     assert_eq!(app.selected.as_deref(), Some("checkout"));
     screen(&mut app, size.0, size.1);

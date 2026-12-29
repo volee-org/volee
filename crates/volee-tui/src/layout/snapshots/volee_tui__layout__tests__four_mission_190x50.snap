@@ -8,10 +8,10 @@ expression: "screen(&mut app, size)"
 │   ◆ lead-shop                ● │┃                           ┃ ● 2 at work                                                                                      ┃                           ┃
 │                                │┃                           ┃ Coordinates search                                                                               ┃                           ┃
 │ ▾ MISSIONS ─────────────────── │┃                           ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                           ┃
-│   ◆ mission-billing          ● │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
-│   ◆ mission-docs             ○ │┃ ╭─ index ───────────────────────────────────────╮  ╭─ results-page ────────────────────────────────╮  ╭─ typo-tolerance ──────────────────────────────╮  ┃
-│   ◆ mission-mobile           ● │┃ │ ● working · 2 min                             │  │ ✓ finished · 6 min                            │  │ ● working · 10 min                            │  ┃
-│▸  ◆ mission-search           ● │┃ │ Builds the index of search                    │  │ Builds the results-page of search             │  │ Builds the typo-tolerance of search           │  ┃
+│   ▣ mission-billing          ● │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
+│   ▣ mission-docs             ○ │┃ ╭─ index ───────────────────────────────────────╮  ╭─ results-page ────────────────────────────────╮  ╭─ typo-tolerance ──────────────────────────────╮  ┃
+│   ▣ mission-mobile           ● │┃ │ ● working · 2 min                             │  │ ✓ finished · 6 min                            │  │ ● working · 10 min                            │  ┃
+│▸  ▣ mission-search           ● │┃ │ Builds the index of search                    │  │ Builds the results-page of search             │  │ Builds the typo-tolerance of search           │  ┃
 │                                │┃ │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  │ 2 commits, not in main yet.                   │  ┃
 │                                │┃ │ ◇ subagent: reads part 0 of index       2 min │  │ ◇ subagent: reads part 0 of             2 min │  │ ◇ subagent: reads part 0 of             2 min │  ┃
 │                                │┃ │ FINISHED                                      │  │   results-page                                │  │   typo-tolerance                              │  ┃

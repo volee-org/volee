@@ -724,6 +724,9 @@ fn drawn(
     let nodes = &plan.nodes;
     let linked = nodes.len() == 1 || nodes.iter().any(|n| !n.via.is_empty());
     links(app, window, buffer, nodes);
+    for heading in &plan.headings {
+        set_apart(window, buffer, heading);
+    }
     if linked && app.animates() {
         for message in &app.motion.packets {
             let ends = plan.find(&message.from).zip(plan.find(&message.to));

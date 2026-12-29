@@ -4,15 +4,15 @@ expression: shown
 ---
  VOLEE   ✓ 1 finished
 ┏ Tree  List  v ━ all 6  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
-┃  ╭─ ◆ volee 0.25.1 ──── ● working ─╮     ╭─ ◆ checkout-slow ─── ● working ─╮ ┃
+┃  ┌─ ▣ volee 0.25.1 ──── ● working ─┐     ┌─ ▣ checkout-slow ─── ● working ─┐ ┃
 ┃  │ Fixes after 0.25.0              │     │ Why is the checkout slow?       │ ┃
-┃  │ +84 −12 ↑2                  38% │     ╰─────────────────────────────────╯ ┃
-┃  ╰─────────────────────────────────╯       ◇ product reads            1 min  ┃
+┃  │ +84 −12 ↑2                  38% │     └─────────────────────────────────┘ ┃
+┃  └─────────────────────────────────┘       ◇ product reads            1 min  ┃
 ┃                                                                              ┃
-┃  ╭─ ◆ search-cart ───── ● working ─╮     ┏━ ◆ login-times ━━━━ ✓ finished ━┓ ┃
+┃  ┌─ ▣ search-cart ───── ● working ─┐     ┏━ ▣ login-times ━━━━ ✓ finished ━┓ ┃
 ┃  │ Search inside the cart          │     ┃ How long does a login last?     ┃ ┃
 ┃  │ 2 doing                         │     ┃ 1 done · 3 next             38% ┃ ┃
-┃  ╰─────────────────────────────────╯     ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
+┃  └─────────────────────────────────┘     ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
 ┃  ╭─ box ─────── ○ idle · 3 min ─╮ ┊                                          ┃
 ┃  │ shop-web                     │┈•                                          ┃
 ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┊                                          ┃

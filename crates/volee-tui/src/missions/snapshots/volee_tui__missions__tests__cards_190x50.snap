@@ -4,13 +4,13 @@ expression: shown
 ---
  VOLEE   ✓ 1 finished                                                                                                                                                 2 at work · 3 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮                                             ┃
-│   ◆ lead                     ○ │┃                                             │ missions 3  workers 0                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ checkout-slow     2 next ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ volee 0.25.1      1 next ● │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
-│▸  ◆ login-times       3 next ○ │┃                                                                             ┃                                                                            ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗                                             ┃
+│   ◆ lead                     ○ │┃                                             ║ missions 3  workers 0                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ checkout-slow     2 next ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ volee 0.25.1      1 next ● │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
+│▸  ▣ login-times       3 next ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
@@ -18,21 +18,21 @@ expression: shown
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                       ╭─ ◆ volee 0.25.1 ──────────── ● working · 12 min ─╮  ┃  ╭─ ◆ checkout-slow ──────────── ● working · 4 min ─╮                      ┃
+│                                │┃                       ┌─ ▣ MISSION volee 0.25.1 ──── ● working · 12 min ─┐  ┃  ┌─ ▣ MISSION checkout-slow ──── ● working · 4 min ─┐                      ┃
 │                                │┃                       │ Fixes after 0.25.0                               │┈┈┃┈┈│ Why is the checkout slow?                        │                      ┃
 │                                │┃                       │ +84 −12 ↑2                                       │  ┃  │ +36 −8 ↑1                                        │                      ┃
 │                                │┃                       │ 1 done · 1 doing · 1 next                        │  ┃  │ Edit: src/cart/query.rs                          │                      ┃
 │                                │┃                       │ volee                                            │  ┃  │ 1 done · 1 doing · 2 next                        │                      ┃
 │                                │┃                       │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                             │  ┃  │ shop-api                                         │                      ┃
 │                                │┃                       │ Opus 5.5                                         │  ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                             │                      ┃
-│                                │┃                       ╰──────────────────────────────────────────────────╯  ┃  │ Opus 5.5                                         │                      ┃
-│                                │┃                                                                             ┃  ╰──────────────────────────────────────────────────╯                      ┃
+│                                │┃                       └──────────────────────────────────────────────────┘  ┃  │ Opus 5.5                                         │                      ┃
+│                                │┃                                                                             ┃  └──────────────────────────────────────────────────┘                      ┃
 │                                │┃                                                                             ┃    ◇ product reads                             1 min                       ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                                                             ┃  ┏━ ◆ login-times ━━━━━━━━━━━━━━━━━━━━━ ✓ finished ━┓                      ┃
+│                                │┃                                                                             ┃  ┏━ ▣ MISSION login-times ━━━━━━━━━━━━━ ✓ finished ━┓                      ┃
 ╰─ ? keys ───────────────────────╯┃                                                                             ┃┈┈┃ How long does a login last?                      ┃                      ┃
 ╭─ login-times ──────────────────╮┃                                                                                ┃ 1 done · 3 next                                  ┃                      ┃
 │ ✓ finished, with a result · 6… │┃                                                                                ┃ shop-web                                         ┃                      ┃

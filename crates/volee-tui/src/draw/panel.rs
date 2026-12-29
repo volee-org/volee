@@ -277,6 +277,30 @@ pub(super) fn left_by(app: &App, agent: &UiAgent) -> Option<String> {
     })
 }
 
+/// For a mission nobody leads and a session on its own, who started it and how it
+/// gets a lead: nothing links its card in the tree, and this says that it is so on
+/// purpose. Nothing for a lead, nor under one.
+pub(super) fn without_a_lead(app: &App, agent: &UiAgent) -> Option<(String, String)> {
+    let apart = agent.place != Place::Lead
+        && app.left_by(agent).is_none()
+        && crate::tree::parent_of(app, agent).is_none();
+    if !apart {
+        return None;
+    }
+    let first = app
+        .mission_shown(agent)
+        .and_then(|card| card.actions.first());
+    let by = match first.map(|action| &action.by) {
+        Some(asker) => match &asker.name {
+            Some(name) if asker.session.is_some() => format!("by {name}"),
+            _ => "by you".to_owned(),
+        },
+        None if agent.launch.is_some() => "from volee".to_owned(),
+        None => "outside volee".to_owned(),
+    };
+    Some((by, "none · L puts it under one".to_owned()))
+}
+
 /// How a line of it is written.
 type Said = (String, Color);
 
@@ -309,6 +333,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
     let left = left_by(app, agent).unwrap_or_default();
     let changes = u16::try_from(width.saturating_sub(FACT)).unwrap_or(u16::MAX);
     let weight = weight_facts(app, agent);
+    let started = without_a_lead(app, agent).unwrap_or_default();
     let facts = [
         ("repo", place_of(agent), text),
         (
@@ -324,6 +349,8 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
             text,
         ),
         ("role", role_line(app, agent), text),
+        ("started", started.0, text),
+        ("lead", started.1, text),
         ("model", agent.model.clone().unwrap_or_default(), text),
         ("ctx", context_line(agent), text),
         (weight[0].0, weight[0].1.clone(), text),

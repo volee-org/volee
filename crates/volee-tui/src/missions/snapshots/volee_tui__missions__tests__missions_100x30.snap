@@ -4,18 +4,18 @@ expression: shown
 ---
  VOLEE   ✓ 1 finished
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 6  waits for you 0  at work 3  finished 1  / ━━━━┓
-│ ▾ MISSIONS ───────────── │┃  ╭─ ◆ volee 0.25.1 ─ ● 12 min ─╮     ╭─ ◆ checkout-slow ─ ● 4 min ─╮ ┃
-│   ◆ checkout-slow      ● │┃  │ Fixes after 0.25.0          │     │ Why is the checkout slow?   │ ┃
-│   ◆ volee 0.25.1       ● │┃  │ +84 −12 ↑2              38% │     │ +36 −8 ↑1               38% │ ┃
-│▸  ◆ login-times 3 next ○ │┃  │ 1 done · 1 doing · 1 next   │     │ Edit: src/cart/query.rs     │ ┃
-│   ◆ search-cart        ● │┃  │ volee                       │     ╰─────────────────────────────╯ ┃
-│                          │┃  ╰─────────────────────────────╯       ◇ product reads        1 min  ┃
+│ ▾ MISSIONS ───────────── │┃  ┌─ ▣ volee 0.25.1 ─ ● 12 min ─┐     ┌─ ▣ checkout-slow ─ ● 4 min ─┐ ┃
+│   ▣ checkout-slow      ● │┃  │ Fixes after 0.25.0          │     │ Why is the checkout slow?   │ ┃
+│   ▣ volee 0.25.1       ● │┃  │ +84 −12 ↑2              38% │     │ +36 −8 ↑1               38% │ ┃
+│▸  ▣ login-times 3 next ○ │┃  │ 1 done · 1 doing · 1 next   │     │ Edit: src/cart/query.rs     │ ┃
+│   ▣ search-cart        ● │┃  │ volee                       │     └─────────────────────────────┘ ┃
+│                          │┃  └─────────────────────────────┘       ◇ product reads        1 min  ┃
 │                          │┃                                                                      ┃
-│                          │┃  ╭─ ◆ search-cart ─ ● working ─╮     ┏━ ◆ login-times ━━━ ✓ 6 min ━┓ ┃
+│                          │┃  ┌─ ▣ search-cart ─ ● working ─┐     ┏━ ▣ login-times ━━━ ✓ 6 min ━┓ ┃
 │                          │┃  │ Search inside the cart      │     ┃ How long does a login last? ┃ ┃
 │                          │┃  │ 2 doing                     │     ┃ 1 done · 3 next             ┃ ┃
 │                          │┃  │ shop-api, shop-web          │     ┃ shop-web                    ┃ ┃
-│                          │┃  ╰─────────────────────────────╯     ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃ ┃
+│                          │┃  └─────────────────────────────┘     ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃ ┃
 ╰─ ? keys ─────────────────╯┃                               ┊      ┗━ + zoom · o result ━━━━━━━━━┛ ┃
 ╭─ login-times ────────────╮┃  ╭─ box ─── ○ idle · 3 min ─╮ ┊                                      ┃
 │ ✓ finished, with a resu… │┃  │ shop-web                 │┈•                                      ┃

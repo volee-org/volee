@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║                                                                                                              ║   ┃
 │   ║     05:30    •>     Sixth pass: 4 blocking, 3 important                                      2 messages ▸    ║   ┃
 │   ║              RD     review-daemon  Four of them block, among which two live agents in one folder…            ║   ┃
-│   ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                              ║─╮ ┃
+│   ║                     with volee-0-25-0 and actions-daemon   mission volee-0-25-0                              ║─┐ ┃
 │   ║                                                                                                              ║ │ ┃
 │   ║     06:20    O>     A lead left by /exit comes back                                          2 messages ▸    ║ │ ┃
 │   ║              AD     actions-daemon  The person leaves its lead by /exit, and ten seconds later volee…        ║ │ ┃
 │   ║                     with volee-0-25-0                                                                        ║ │ ┃
-│   ║                                                                                                              ║─╯ ┃
+│   ║                                                                                                              ║─┘ ┃
 │   ║     06:46    O>     The nests are ready to be seen                                            1 message ▸    ║━┓ ┃
 │   ║              BN     birds-nests  What an agent launched, its commits and its egg are all in its nest…        ║ ┃ ┃
 │   ║                     with lead   mission birds-nests                                                          ║ ┃ ┃

@@ -361,17 +361,17 @@ impl<'a> Face<'a> {
         let text = width.saturating_sub(4);
         let mut y = 1;
         let mut joints = Vec::new();
-        // The trial of the head on one line: before the first words of the card.
-        let headed = super::head::trial(app) == super::head::Trial::Frame && text > 12;
+        // The head of its bird, before the first words of the card.
+        let headed = super::head::shown(app, text);
         let shift = |y: u16| {
             if headed && y == 1 {
-                super::head::ON_FRAME
+                super::head::WIDE
             } else {
                 0
             }
         };
         if headed {
-            super::head::on_frame(app, &mut own, 2, self.agent);
+            super::head::draw(app, &mut own, (2, 1), self.agent);
         }
         if self.hides > 0 {
             let rest = match self.hides {
@@ -392,11 +392,6 @@ impl<'a> Face<'a> {
         let beside = self.said.beside_percent().filter(|_| known);
         for &(what, lines) in &self.said.inside {
             let (words, style) = self.line(what);
-            let photo = (super::head::trial(app) == super::head::Trial::Inside)
-                .then(|| super::head::inside_of(app, width, height))
-                .flatten()
-                .filter(|(_, rows)| y <= *rows);
-            let text = text.saturating_sub(photo.map_or(0, |(columns, _)| columns));
             let text = text.saturating_sub(shift(y));
             let mut room = text;
             let share = weight(app, self.agent);
@@ -436,9 +431,6 @@ impl<'a> Face<'a> {
                 joints.extend(joint.map(|joint| (i32::from(end) - 1, i32::from(y), joint)));
                 y += 1;
             }
-        }
-        if super::head::trial(app) == super::head::Trial::Inside {
-            super::head::inside(app, &mut own, self.agent);
         }
         if Some(&self.agent.session_id) == app.selected.as_ref() {
             offer(app, &mut own);
@@ -527,7 +519,8 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
         } else {
             long.clone()
         };
-        return [both, long.clone(), long, sign.to_owned()];
+        // Both come before the word of what it is: `both` is asked of the frame twice.
+        return [both.clone(), both, long, sign.to_owned()];
     }
     let sign = glyph(app, status);
     let words = app.words(agent, status);
@@ -579,6 +572,12 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
 /// selected, else its own, fainter unless it is `lit`.
 fn edge(app: &App, agent: &UiAgent, status: Status, lit: bool) -> Color {
     let call = app.call_on_frame(agent, status);
+    let selected = Some(&agent.session_id) == app.selected.as_ref();
+    // A selected lead keeps its double frame: only the color says it is chosen, and
+    // the word on the frame still says what it wants.
+    if selected && agent.place == Place::Lead {
+        return theme::LAVENDER.into();
+    }
     match call {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),

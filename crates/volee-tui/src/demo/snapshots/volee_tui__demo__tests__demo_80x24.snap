@@ -5,24 +5,24 @@ expression: "screen(&mut demo, width, height)"
  VOLEE   ◉ 2 wait for you  refunds-api   search-spike             ✓ 3 finished
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
 ┏ Tree  List  v ━ all 9  waits for you 2  at work 3  finished 3  repo…  / ━━━━━┓
-┃       ╭─ ◆ lead ──────────────────────────────── ● working · 24 min ─╮       ┃
-┃       │ Waits for the report of the refunds mission                  │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
-┃  ╭─ ◆ docs-fix ─────── ✓ finished ─╮  ┃  ╭─ ◆ refunds ───────── ● working ─╮ ┃
+┃       ╔═ ◆ LEAD lead ═══════════════════════════ ● working · 24 min ═╗       ┃
+┃       ║ Waits for the report of the refunds mission                  ║       ┃
+┃       ╚══════════════════════════════════════════════════════════════╝       ┃
+┃  ┌─ ▣ docs-fix ─────── ✓ finished ─┐  ┃  ┌─ ▣ MISSION refunds ─ ● working ─┐ ┃
 ┃  │ Fix the dead links of the guide │┈┈┃┈┈│ Let a customer be refunded fro… │ ┃
-┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
-┃  ╭─ ◆ slow-cart ────── ✓ finished ─╮      ┊ ┏━ refunds… ━ ✗1 ◉ permission ━┓ ┃
-┃  │ Why is the cart slow?           │      •┈┃ Bash: make migrate           ┃ ┃
-┃  ╰─────────────────────────────────╯      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
-┃  ╭─ ◆ web 1.4.1 ────── ✓ finished ─╮      ┊ ╭─ refunds-web ──── ● working ─╮ ┃
-┃  │ Fixes after 1.4.0               │      •┈│ Edit: src/orders/RefundButt… │ ┃
-┃  ╰─────────────────────────────────╯        ╰──────────────────────────────╯ ┃
-┃                                          ╭─ notes ──── ○ idle · 52 min ─╮    ┃
-┃                                          │ main                         │    ┃
-┃                                          ╰──────────────────────────────╯    ┃
-┃                                          ╭─ search-spike ── ◉ question ─╮    ┃
-┃                                          │ Which search index should I… │    ┃
-┃                                          ╰──────────────────────────────╯    ┃
-┃                                                                              ┃
+┃  └─────────────────────────────────┘     └─────────────────────────────────┘ ┃
+┃  Without a lead ────────────────────      ┊ ┏━ refunds… ━ ✗1 ◉ permission ━┓ ┃
+┃  ┌─ ▣ slow-cart ────── ✓ finished ─┐      •┈┃ Bash: make migrate           ┃ ┃
+┃  │ Why is the cart slow?           │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
+┃  └─────────────────────────────────┘      ┊ ╭─ refunds-web ──── ● working ─╮ ┃
+┃  ┌─ ▣ web 1.4.1 ────── ✓ finished ─┐      •┈│ Edit: src/orders/RefundButt… │ ┃
+┃  │ Fixes after 1.4.0               │        ╰──────────────────────────────╯ ┃
+┃  └─────────────────────────────────┘     On their own ───────────────────    ┃
+┃                                          ╭╌ notes ╌╌╌╌ ○ idle · 52 min ╌╮    ┃
+┃                                          ╎ main                         ╎    ┃
+┃                                          ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯    ┃
+┃                                          ╭╌ search-spike ╌╌ ◉ question ╌╮    ┃
+┃                                          ╎ Which search index should I… ╎    ┃
+┃                                          ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯    ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  DEMO   M Messages 5  J Journal  W Worktrees  │ ␣ menu  ? keys  q leave

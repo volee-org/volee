@@ -12,12 +12,12 @@ expression: shown
 │  ║               ╭────────────────────────────────────────────────────────────────────────────────╮               ║  ┃
 │  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
 │  ║ ╔═ Your answer to web-checkout leaves ═══════════════════════════════════════════════════════════════════════╗ ║  ┃
-│ ▾║ ║                                                                                                            ║ ║╮ ┃
+│ ▾║ ║                                                                                                            ║ ║┐ ┃
 │  ║ ║     O>     web-checkout · worker of checkout                                                               ║ ║│ ┃
 │  ║ ║     WC     ◷ your answer leaves                                                                            ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
-│  ║ ║  Your answer: “red”                                                                                        ║ ║╯ ┃
+│  ║ ║  Your answer: “red”                                                                                        ║ ║┘ ┃
 │  ║ ║                                                                                                            ║ ║╮ ┃
 │  ║ ║  ██████████████████████████████  leaves in 5 s   u undo                                                    ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃

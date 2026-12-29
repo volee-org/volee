@@ -5,22 +5,22 @@ expression: shown
  VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   +1          ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  / ━━━━━┓
-┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 2 workers wait ─╮       ┃
-┃       │ missions 2  workers 3                                    38% │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃       ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 2 workers wait ═╗       ┃
+┃       ║ missions 2  workers 3                                    38% ║       ┃
+┃       ╚══════════════════════════════════════════════════════════════╝       ┃
 ┃                                       ┃                                      ┃
-┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 2 workers wait ─╮ ┃
+┃  ┌─ ▣ auth-refactor ─── ● working ─┐  ┃  ┌─ ▣ MISSION checkout ─ ◉ 2 wait ─┐ ┃
 ┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
-┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
+┃  └─────────────────────────────────┘     └─────────────────────────────────┘ ┃
 ┃                                           ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
-┃     ╭─ try-ratatui ─ ◉ permission ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
-┃     │ Bash: pytest tests/orders -q │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
-┃     ╰──────────────────────────────╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
-┃     ╭─ nightly-deps ─── ● working ─╮      •┈│ +40 −0 ↑1                38% │ ┃
-┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
-┃     ╰──────────────────────────────╯      ┊ ╭─ web-checko… ─ ◉ permission ─╮ ┃
-┃                                           •┈│ Bash: pytest tests/orders -q │ ┃
-┃                                             ╰──────────────────────────────╯ ┃
+┃                                           •┈┃ Bash: pytest tests/orders -q ┃ ┃
+┃     On their own ───────────────────      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
+┃     ╭╌ try-ratatui ╌ ◉ permission ╌╮      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
+┃     ╎ Bash: pytest tests/orders -q ╎      •┈│ +40 −0 ↑1                38% │ ┃
+┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ╰──────────────────────────────╯ ┃
+┃     ╭╌ nightly-deps ╌╌╌ ● working ╌╮      ┊ ╭─ web-checko… ─ ◉ permission ─╮ ┃
+┃     ╎ deps                         ╎      •┈│ Bash: pytest tests/orders -q │ ┃
+┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

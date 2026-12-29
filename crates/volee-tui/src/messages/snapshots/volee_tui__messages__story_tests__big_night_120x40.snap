@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║                                                                                                              ║   ┃
 │   ║     02:45 ●  volee-0-25-0         Launches on their way: nothing to fix                      3 messages ▸↑   ║   ┃
 │   ║     02:52 ●  birds-nests          Nests: nothing to fix                                      3 messages ▸    ║   ┃
-│   ║     02:59 ●  shop-design          Palette: nothing to fix                                    3 messages ▸    ║─╮ ┃
+│   ║     02:59 ●  shop-design          Palette: nothing to fix                                    3 messages ▸    ║─┐ ┃
 │   ║     03:11 ●  volee-0-25-0         Sounds: nothing to fix                                     3 messages ▸    ║ │ ┃
 │   ║     03:18 ●  birds-nests          80x24: nothing to fix                                      3 messages ▸    ║ │ ┃
 │   ║     03:25 ●  shop-design          Menu: nothing to fix                                       3 messages ▸    ║ │ ┃
 │   ║     03:44 ●  volee-0-25-0         Closing missions: nothing to fix                           3 messages ▸    ║ │ ┃
-│   ║     03:51 ●  birds-nests          Branches in the void: nothing to fix                       3 messages ▸    ║─╯ ┃
+│   ║     03:51 ●  birds-nests          Branches in the void: nothing to fix                       3 messages ▸    ║─┘ ┃
 │   ║     03:58 ●  shop-design          Page of the offers: nothing to fix                         3 messages ▸    ║━┓ ┃
 │   ║     04:09 ●  volee-0-25-0         Screen saver: nothing to fix                               3 messages ▸    ║ ┃ ┃
 │   ║     04:16 ●  birds-nests          Names: nothing to fix                                      3 messages ▸    ║ ┃ ┃

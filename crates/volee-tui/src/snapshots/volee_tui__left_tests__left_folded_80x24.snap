@@ -5,24 +5,24 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 0  repo…  / ━━━━━┓
-┃       ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮       ┃
-┃       │ missions 1  workers 0                                        │       ┃
-┃       │ shop                                                         │       ┃
-┃       │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │       ┃
-┃       │ Opus 5.5                                                     │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃       ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗       ┃
+┃       ║ missions 1  workers 0                                        ║       ┃
+┃       ║ shop                                                         ║       ┃
+┃       ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║       ┃
+┃       ╚══════════════════════════════════════════════════════════════╝       ┃
 ┃                                       ┃                                      ┃
-┃  ┏━ try-ratatui ━ ○ idle · 52 min ━┓  ┃  ╭─ ◆ auth-refactor ─── ● working ─╮ ┃
-┃  ┃ Try ratatui widgets on a        ┃  ┃┈┈│ shop-api                        │ ┃
-┃  ┃ scratch project                 ┃     │ ctx ▰▰▰▱▱▱▱▱ 38%                │ ┃
-┃  ┃ main                            ┃     │ Opus 5.5                        │ ┃
-┃  ┗━ + zoom · o detail · ↵ open ━━━━┛     ╰─────────────────────────────────╯ ┃
-┃                                                                              ┃
-┃  ╭─ nightly-deps ────── ● working ─╮                                         ┃
-┃  │ deps                            │                                         ┃
-┃  │ ctx ▰▰▰▱▱▱▱▱ 38%                │                                         ┃
-┃  │ Opus 5.5                        │                                         ┃
-┃  ╰─────────────────────────────────╯                                         ┃
+┃                                       ┃  ┌─ ▣ auth-refactor ─── ● working ─┐ ┃
+┃  On their own ──────────────────────  ┃┈┈│ shop-api                        │ ┃
+┃  ┏╍ try-ratatui ╍ ○ idle · 52 min ╍┓     │ ctx ▰▰▰▱▱▱▱▱ 38%                │ ┃
+┃  ╏ Try ratatui widgets on a        ╏     │ Opus 5.5                        │ ┃
+┃  ╏ scratch project                 ╏     └─────────────────────────────────┘ ┃
+┃  ╏ main                            ╏                                         ┃
+┃  ┗╍ + zoom · o detail · ↵ open ╍╍╍╍┛                                         ┃
+┃  ╭╌ nightly-deps ╌╌╌╌╌╌ ● working ╌╮                                         ┃
+┃  ╎ deps                            ╎                                         ┃
+┃  ╎ ctx ▰▰▰▱▱▱▱▱ 38%                ╎                                         ┃
+┃  ╎ Opus 5.5                        ╎                                         ┃
+┃  ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                         ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

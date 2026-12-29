@@ -5,15 +5,15 @@ expression: "text(&cells(&mut app, 100, 30))"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ──────────────╔═ theme ══════════════════════════════════════════════╗3  finished 1  / ━━━━┓
-│ ▾ LEADS ────────────║                                                      ║ 1 worker waits ─╮   ┃
-│   ◆ lead-shop       ║  ▸ Follow the terminal                               ║             38% │   ┃
-│                     ║    Classic                                           ║                 │   ┃
-│ ▾ MISSIONS ─────────║    Catppuccin Latte                                  ║─────────────────╯   ┃
-│   ◆ auth-refactor   ║    Catppuccin Frappé                                 ║                     ┃
-│   ◆ checkout        ║    Catppuccin Macchiato                              ║ut ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ────────────║                                                      ║ 1 worker waits ═╗   ┃
+│   ◆ lead-shop       ║  ▸ Follow the terminal                               ║             38% ║   ┃
+│                     ║    Classic                                           ║                 ║   ┃
+│ ▾ MISSIONS ─────────║    Catppuccin Latte                                  ║═════════════════╝   ┃
+│   ▣ auth-refactor   ║    Catppuccin Frappé                                 ║                     ┃
+│   ▣ checkout        ║    Catppuccin Macchiato                              ║ut ──── ◉ 1 waits ─┐ ┃
 │                     ║    Catppuccin Mocha                                  ║ than one thing p… │ ┃
 │ ▾ ON THEIR OWN ─────║    Tokyo Night                                       ║ 1 finished · …    │ ┃
-│   ● nightly-deps    ║    Tokyo Night Light                                 ║───────────────────╯ ┃
+│   ● nightly-deps    ║    Tokyo Night Light                                 ║───────────────────┘ ┃
 │   ○ try-ratatui     ║    Gruvbox Dark                                      ║r… ━ ◉ permission ━┓ ┃
 │                     ║    Gruvbox Light                                     ║pytest             ┃ ┃
 │                     ║    Nord                                              ║orders -q          ┃ ┃

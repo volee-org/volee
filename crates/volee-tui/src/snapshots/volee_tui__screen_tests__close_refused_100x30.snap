@@ -5,15 +5,15 @@ expression: "screen(&mut app, 100, 30)"
  VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
-│   ◆ lead-shop          ○ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ● │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ── ● 1 at work ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗   ┃
+│   ◆ lead-shop          ○ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ● │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ── ● 1 at work ─┐ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 finished · 1 working · …  │ ┃
-│   ●╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗──╯ ┃
+│   ●╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗──┘ ┃
 │   ○║                                                                                        ║ ─╮ ┃
 │    ║  Not closed, nothing changed:                                                          ║% │ ┃
 │    ║  api-orders is working.                                                                ║… │ ┃
@@ -21,10 +21,10 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ do║  esc close                                                                             ║ ━┓ ┃
 │ ✓ f║                                                                                        ║% ┃ ┃
 │ 2 f╚════════════════════════════════════════════════════════════════════════════════════════╝… ┃ ┃
-│ repo     shop-docs       │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ┗━ + zoom · o read ━━━━━━━━┛ ┃
-│ branch   docs/orders     │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
-│ changes  +40 −0 ↑1       │┃                                       •┈│ Last did: changes CartP… │ ┃
-│ mission  checkout        │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ repo     shop-docs       │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · o read ━━━━━━━━┛ ┃
+│ branch   docs/orders     │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
+│ changes  +40 −0 ↑1       │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ Last did: changes CartP… │ ┃
+│ mission  checkout        │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ role     worker          │┃                                         ╰──────────────────────────╯ ┃
 │ model    Haiku 4.5       │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃

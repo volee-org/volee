@@ -5,37 +5,37 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
-│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃              ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗                                                ┃
 │                                │┃              ║                                                                                          ║                                                ┃
-│                                │┃              ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║r waits ─╮   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
+│                                │┃              ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║1 waits ─┐   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
 │                                │┃              ║    repository   ‹ shop-api ›   /work/shop-api                                            ║ per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
 │                                │┃              ║    name         checkout-slow   from your words                                          ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃              ║    agents       ‹ one ›   or a coordinator that starts several                           ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃              ║    under        ‹ nobody ›                                                               ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃              ║    model        ‹ opus ›   best: looks at something                                      ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
-│                                │┃              ║                                                                                          ║─────────╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃              ║                                                                                          ║─────────┘ ┊   ◇ cart totals             2 min  ┃
 │                                │┃              ║  One agent does it all. No branch is shown until it writes something.                    ║           ┊   ◎ watch the build         4 min  ┃
 │                                │┃              ║                                                                                          ║           ┊   ▷ cargo test --workspace  5 min  ┃
 │                                │┃              ║  WILL RUN  opens here, in volee: a Claude background session                             ║           ┊                                    ┃
 │                                │┃              ║    claude --bg -w checkout-slow --name checkout-slow --model opus --effort medium        ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ╭─ nightly║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║           •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    │ deps    ║    the cart queries'                                                                     ║           ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    │ ctx ▰▰▰▱║    ctrl+o the whole command                                                              ║           ┊ │ docs/orders                    │ ┃
-│                                │┃    │ Opus 5.5║                                                                                          ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╰─────────║                                                                                          ║           ┊ │ Haiku 4.5                      │ ┃
-│                                │┃              ║                                                                                          ║           ┊ ╰────────────────────────────────╯ ┃
-│                                │┃              ║                                                                                          ║           ┊                                    ┃
+│                                │┃              ║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║           •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their o║    the cart queries'                                                                     ║           ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ nightly║    ctrl+o the whole command                                                              ║           ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps    ║                                                                                          ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰▰▱║                                                                                          ║           ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5.5║                                                                                          ║           ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌║                                                                                          ║           ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃              ║  tab next field   ↵ launch   esc cancel                                                  ║           ┊                                    ┃
 ╭─ api-orders ───────────────────╮┃              ║                                                                                          ║           ┊                                    ┃
 │ ◉ permission · 12 min          │┃              ╚══════════════════════════════════════════════════════════════════════════════════════════╝           ┊                                    ┃

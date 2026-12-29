@@ -5,15 +5,15 @@ expression: window
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾╔═ projects ═════════════════════════════════════════════════════════════════════════════════╗│ ┃
-│  ║                                                                                            ║╯ ┃
+│  ║                                                                                            ║┘ ┃
 │  ║  ▸ sandbox            ignored · sandbox/ and every project under it (1 known)   /w/sandb…  ║┓ ┃
 │  ║    alpha              ignored · test folder   /w/sandbox/alpha                             ║┃ ┃
 │  ║    trial              ignored · test folder   /w/trial                                     ║┃ ┃
@@ -21,10 +21,10 @@ expression: window
 ╭─ ║  z take back   esc close                                                                   ║╮ ┃
 │ ◉║                                                                                            ║│ ┃
 │ B╚════════════════════════════════════════════════════════════════════════════════════════════╝│ ┃
-│ tests/orders -q          │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ╰──────────────────────────╯ ┃
-│ Run the order tests      │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
-│ repo     shop-api        │┃                                       •┈│ changes CartPage.tsx     │ ┃
-│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ tests/orders -q          │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ╰──────────────────────────╯ ┃
+│ Run the order tests      │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
+│ repo     shop-api        │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ changes CartPage.tsx     │ ┃
+│ branch   feat/orders     │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃

@@ -5,15 +5,15 @@ expression: excerpt
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│    ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════╗│   ┃
-│ ▾ M║                                                                                        ║╯   ┃
-│   ◆║  about      Try ratatui widgets on a scratch project                                   ║    ┃
-│   ◆║             first sentence of its task, no model                                       ║ ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│    ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════╗║   ┃
+│ ▾ M║                                                                                        ║╝   ┃
+│   ▣║  about      Try ratatui widgets on a scratch project                                   ║    ┃
+│   ▣║             first sentence of its task, no model                                       ║ ─┐ ┃
 │    ║  role       on its own · no lead or mission is tied to it                              ║… │ ┃
 │ ▾ O║  state      ○ idle 52 min                                                              ║  │ ┃
-│   ●║  repo       sandbox                                                                    ║──╯ ┃
+│   ●║  repo       sandbox                                                                    ║──┘ ┃
 │▸  ○║  branch     main                                                                       ║ ─╮ ┃
 │    ║  base       main                                                                       ║  │ ┃
 │    ║  model      ?                                                                          ║  │ ┃
@@ -23,10 +23,10 @@ expression: excerpt
 │ rep║  session    try-ratatui                                                                ║… │ ┃
 │ bra║                                                                                        ║──╯ ┃
 │ rol║  Waits for its next instruction.                                                       ║ ─╮ ┃
-│ ctx║                                                                                        ║  │ ┃
-│ whe║  esc close                                                                             ║% │ ┃
-│    ║                                                                                        ║──╯ ┃
-│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│ sta║                                                                                        ║  │ ┃
+│ lea║  esc close                                                                             ║% │ ┃
+│ ctx║                                                                                        ║──╯ ┃
+│ whe╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

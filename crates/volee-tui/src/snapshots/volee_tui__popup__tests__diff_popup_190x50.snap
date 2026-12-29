@@ -9,8 +9,8 @@ expression: "screen(&mut app, width, height)"
 │   ◆ lea║+ let total = 3;                                                                                                                                                         ║         ┃
 │        ║                                                                                                                                                                         ║         ┃
 │ ▾ MISSI║                                                                                                                                                                         ║         ┃
-│   ◆ aut║                                                                                                                                                                         ║         ┃
-│   ◆ che║                                                                                                                                                                         ║         ┃
+│   ▣ aut║                                                                                                                                                                         ║         ┃
+│   ▣ che║                                                                                                                                                                         ║         ┃
 │        ║                                                                                                                                                                         ║         ┃
 │ ▾ ON TH║                                                                                                                                                                         ║         ┃
 │   ● nig║                                                                                                                                                                         ║         ┃

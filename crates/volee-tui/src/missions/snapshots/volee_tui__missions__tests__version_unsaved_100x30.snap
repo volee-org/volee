@@ -8,10 +8,10 @@ expression: shown
 │   ◆ lead               ○ │┃  mission/volee-0.25.1  Ready to merge.                 volee → main  ┃
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃    ✓ 1  A triple click copies the word         asked by lead, 03:00  ┃
-│   ◆ checkout-slow      ● │┃         Fixed, with a test.                                          ┃
-│▸  ◆ volee 0.25.1       ○ │┃    ✓ 2  The tree jumps when a mission closes   asked by lead, 03:53  ┃
-│   ◆ login-times 3 next ○ │┃         Fixed, with a test.                                          ┃
-│   ◆ search-cart        ● │┃    ✓ 3  Two birds on one branch         asked by druid-binds, 04:19  ┃
+│   ▣ checkout-slow      ● │┃         Fixed, with a test.                                          ┃
+│▸  ▣ volee 0.25.1       ○ │┃    ✓ 2  The tree jumps when a mission closes   asked by lead, 03:53  ┃
+│   ▣ login-times 3 next ○ │┃         Fixed, with a test.                                          ┃
+│   ▣ search-cart        ● │┃    ✓ 3  Two birds on one branch         asked by druid-binds, 04:19  ┃
 │  ╔═ volee 0.25.1 ═════════════════════════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║    number 0.25.2                                                                           ║  ┃

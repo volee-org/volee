@@ -17,15 +17,15 @@ expression: "screen(&mut app, width, height)"
                                                 ┃                                                                                            ┃
                                                 ┃                                  you                                                       ┃
                                                 ┃                                   │                                                        ┃
-                                                ┃                    ╭ ◆ lead ──────┴────────────────────╮                                   ┃
-                                                ┃                    │ you talk to it, it hands out work │                                   ┃
-                                                ┃                    ╰──────┬─────────────────────┬───────╯                                  ┃
-                                                ┃           ╭ ◆ mission ────┴────────╮     ╭ ◆ worker ──────────────╮                        ┃
+                                                ┃                    ╔ ◆ LEAD ══════╧════════════════════╗                                   ┃
+                                                ┃                    ║ you talk to it, it hands out work ║                                   ┃
+                                                ┃                    ╚══════╤═════════════════════╤═══════╝                                  ┃
+                                                ┃           ┌ ▣ MISSION ────┴────────┐     ╭ worker ────────────────╮                        ┃
                                                 ┃           │ one goal, several      │     │ one task, one          │                        ┃
                                                 ┃           │ repositories; its      │     │ repository, its own    │                        ┃
                                                 ┃           │ coordinator splits it  │     │ branch                 │                        ┃
-                                                ┃           ╰──┬──────────────────┬──╯     ╰────────────────────────╯                        ┃
-                                                ┃        ╭ ◆ worker ──╮     ╭ ◆ worker ──╮                                                   ┃
+                                                ┃           └──┬──────────────────┬──┘     ╰────────────────────────╯                        ┃
+                                                ┃        ╭ worker ────╮     ╭ worker ────╮                                                   ┃
                                                 ┃        │ in api     │     │ in web     │                                                   ┃
                                                 ┃        ╰────────────╯     ╰────────────╯                                                   ┃
                                                 ┃                                                                                            ┃

@@ -7,11 +7,11 @@ expression: "screen(&mut app, width, height)"
  ┏━ no agent yet · how volee arranges them ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
  ┃                                                                            ┃
  ┃  you                                                                       ┃
- ┃  ╰─ ◆ lead         you talk to it, it hands out work                       ┃
- ┃     ├─ ◆ mission   one goal, several repositories;                         ┃
+ ┃  ╰─ ◆ LEAD         you talk to it, it hands out work                       ┃
+ ┃     ├─ ▣ MISSION   one goal, several repositories;                         ┃
  ┃     │  │           its coordinator splits it                               ┃
- ┃     │  ╰─ ◆ worker  in api, in web                                         ┃
- ┃     ╰─ ◆ worker    one task, one repository, its own branch                ┃
+ ┃     │  ╰─ worker    in api, in web                                         ┃
+ ┃     ╰─ worker      one task, one repository, its own branch                ┃
  ┃                                                                            ┃
  ┃  Nothing waits for you. What will show up here: a permission to give, a    ┃
  ┃  question to answer, a piece of finished work to read.                     ┃

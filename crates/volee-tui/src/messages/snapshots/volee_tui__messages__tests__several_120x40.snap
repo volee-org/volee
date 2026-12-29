@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ actions-daemon    4 min  │    BN     ◉ asks you a question · 21 min                               ║   ┃
 │   ║     AD   git push origin…           │                                                                        ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│   ║  ▌  O>   ◉ birds-nests      21 min  │ Question 1 of 2   ● Which tree?   ○ Which nest?                  h l   ║─╮ ┃
+│   ║  ▌  O>   ◉ birds-nests      21 min  │ Question 1 of 2   ● Which tree?   ○ Which nest?                  h l   ║─┐ ┃
 │   ║  ▌  BN   Which tree for the birds?  │                                                                        ║ │ ┃
 │   ║                                     │ Which tree?                                                            ║ │ ┃
 │   ║     O>   ◉ volee-0-25-0     12 min  │                                                                        ║ │ ┃
 │   ║     V0   Do I publish 0.25.0?       │  ▸ 1 [x] One                                                           ║ │ ┃
-│   ║                                     │                                                                        ║─╯ ┃
+│   ║                                     │                                                                        ║─┘ ┃
 │   ║   FINISHED · 2                      │    2 [ ] Two                                                           ║━┓ ┃
 │   ║   nobody waits for an answer        │                                                                        ║ ┃ ┃
 │   ║     ^>   ✓ absent-birds        6 h  │    i [ ] answer in your own words                                      ║ ┃ ┃

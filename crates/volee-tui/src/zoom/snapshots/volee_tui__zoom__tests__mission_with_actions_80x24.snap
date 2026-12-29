@@ -14,7 +14,7 @@ expression: "screen(&mut app, size)"
 ┃         ◇ Explore: reads the page of the orders                     ● 2 min  ┃
 ┃    ○ 2  Do the same for the page of the orders         asked by lead, 07:40  ┃
 ┃  ↵ view the agent   o whole result   a add an action   esc back              ┃
-┃                                ▸◆ cart  ◉                                    ┃
+┃                                ▸▣ cart  ◉                                    ┃
 ┃ ┌────────────────────────────────────┴─┐                                     ┃
 ┃ │ ╭─ cart-api ─────────────────────────────────────────────────────────────╮ ┃
 ┃ │ │ ● working · 12 min                                                     │ ┃

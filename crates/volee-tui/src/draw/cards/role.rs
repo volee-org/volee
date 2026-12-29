@@ -22,7 +22,7 @@ pub(crate) enum Role {
 /// The corners from the top left, then the flat edge and the upright one.
 pub(crate) type Edges = [&'static str; 6];
 
-/// The frame of the selected card, whatever it is: the thickest of all.
+/// The frame of a selected mission or worker: the thickest of all.
 const CHOSEN: Edges = ["┏", "┓", "┗", "┛", "━", "┃"];
 const CHOSEN_OWN: Edges = ["┏", "┓", "┗", "┛", "╍", "╏"];
 
@@ -63,8 +63,10 @@ impl Role {
     pub(crate) fn edges(self, selected: bool) -> Edges {
         match (self, selected) {
             (Self::Own, true) => CHOSEN_OWN,
-            (_, true) => CHOSEN,
-            (Self::Lead, false) => ["╔", "╗", "╚", "╝", "═", "║"],
+            (Self::Mission | Self::Worker, true) => CHOSEN,
+            // A lead keeps its double frame, which nothing else has: selected, it
+            // is in the color of the selection.
+            (Self::Lead, _) => ["╔", "╗", "╚", "╝", "═", "║"],
             (Self::Mission, false) => ["┌", "┐", "└", "┘", "─", "│"],
             (Self::Worker, false) => ["╭", "╮", "╰", "╯", "─", "│"],
             (Self::Own, false) => ["╭", "╮", "╰", "╯", "╌", "╎"],

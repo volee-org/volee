@@ -11,12 +11,12 @@ expression: shown
 ┃  ║  ▸ stays, in Worktrees, left by checkout                               ║  ┃
 ┃  ║    1-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║  ┃
 ┃  ║    2-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║  ┃
-┃  ║    3-作 業 作 業 作 業 作 業 作 業 作 業 …: stays, in Worktrees, left by checkout  ║  ┃
-┃  ║    4-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║╮ ┃
+┃  ║    3-作 業 作 業 作 業 作 業 作 業 作 業 …: stays, in Worktrees, left by checkout  ║┐ ┃
+┃  ║    4-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║│ ┃
 ┃  ║    5-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║│ ┃
 ┃  ║    6-作 業 作 業 作 業 作 業 作 業 作 業 …: stays, in Worktrees, left by checkout  ║│ ┃
-┃  ║    7-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║│ ┃
-┃  ║    ↓ 2 more                                                            ║╯ ┃
+┃  ║    7-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║┘ ┃
+┃  ║    ↓ 2 more                                                            ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
 ┃  ║  │ Sell more than one thing▏                                           ║  ┃

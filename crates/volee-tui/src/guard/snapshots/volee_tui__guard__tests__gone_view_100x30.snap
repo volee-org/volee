@@ -10,10 +10,10 @@ expression: "sized(&mut app, width, height)"
 │ ║     │                                                                                │      ║  ┃
 │ ║     │                                                                                │      ║  ┃
 │ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║╮ ┃
+│ ║     │                                                                                │      ║┐ ┃
 │ ║   ╔═ gone ══════════════════════════════════════════════════════════════════════════════╗   ║│ ┃
 │ ║   ║                                                                                     ║   ║│ ┃
-│ ║   ║  That request is gone: it was answered elsewhere, or volee holds it no more.        ║   ║╯ ┃
+│ ║   ║  That request is gone: it was answered elsewhere, or volee holds it no more.        ║   ║┘ ┃
 │ ║   ║  Nothing was sent.                                                                  ║   ║╮ ┃
 │ ║   ║  What you wrote is kept here until you close it.                                    ║   ║│ ┃
 │ ║   ║  │ first no, ask me before you quit or remove any of my files▏                      ║   ║╯ ┃

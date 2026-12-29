@@ -5,15 +5,15 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ↺ 3 to resume · A · ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ── ● <1 m ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ── ● <1 m ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
 │  ╔═ resume 2 agents? ═════════════════════════════════════════════════════════════════════════╗│ ┃
 │ ▾║                                                                                            ║│ ┃
-│  ║  2 Claude Code sessions will start, in the background, each on its own conversation, in    ║╯ ┃
+│  ║  2 Claude Code sessions will start, in the background, each on its own conversation, in    ║┘ ┃
 │  ║  its directory. They rest at their prompt until you write to them.                         ║┓ ┃
 │  ║                                                                                            ║┃ ┃
 │  ║    api                                                                                     ║┃ ┃
@@ -22,9 +22,9 @@ expression: screen(&mut app)
 │ ◉║  y resume 2   esc back                                                                     ║│ ┃
 │ B║                                                                                            ║│ ┃
 │ t╚════════════════════════════════════════════════════════════════════════════════════════════╝╯ ┃
-│ Run the order tests      │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ── ● <1 m ─╮ ┃
-│ repo     shop-api        │┃                                       •┈│ changes CartPage.tsx     │ ┃
-│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ Run the order tests      │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ── ● <1 m ─╮ ┃
+│ repo     shop-api        │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ changes CartPage.tsx     │ ┃
+│ branch   feat/orders     │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃

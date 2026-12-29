@@ -10,10 +10,10 @@ expression: "screen(&mut app, 100, 30)"
 │   ║  ▸ what         ▏                                                                        ║   ┃
 │ ▾ ║    repository   ‹ shop-api ›   /work/shop-api                                            ║   ┃
 │   ║    name                                                                                  ║   ┃
-│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║─╮ ┃
+│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║─┐ ┃
 │   ║    under        ‹ nobody ›                                                               ║ │ ┃
 │ ▾ ║    model        ‹ opus ›                                                                 ║ │ ┃
-│   ║    effort       ‹ medium ›                                                               ║─╯ ┃
+│   ║    effort       ‹ medium ›                                                               ║─┘ ┃
 │   ║                                                                                          ║━┓ ┃
 │   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
 │   ║                                                                                          ║ ┃ ┃

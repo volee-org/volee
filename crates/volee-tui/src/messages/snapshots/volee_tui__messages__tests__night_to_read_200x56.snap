@@ -4,13 +4,13 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 2 wait for you  actions-daemon 4 min   birds-nests 21 min                                                               ◐ shop-design: your opinion   ✓ 2 finished   1 at work · 3 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead ────────────────────────────────── ◉ 3 workers wait ─╮                                                  ┃
-│   ◆ lead                   ◐ ◉ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
-│                                │┃                                                  │ work                                                         │                                                  ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
-│   ◆ birds-nests              ◉ │┃                                                  │ Opus 5.5                                                     │                                                  ┃
-│   ◆ shop-design            ◐ ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
-│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead ═════════════════════════════ ◉ 3 workers wait ═╗                                                  ┃
+│   ◆ lead                   ◐ ◉ │┃                                                  ║ missions 3  workers 4                                        ║                                                  ┃
+│                                │┃                                                  ║ work                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ birds-nests              ◉ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ shop-design            ◐ ○ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
+│   ▣ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  ▌ For you  2 to answer · 1 opinion · 2 finished     Between agents                                                                  tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║   TO ANSWER · 2                               │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
