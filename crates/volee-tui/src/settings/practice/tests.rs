@@ -278,13 +278,26 @@ fn the_tab_at_three_sizes() {
             screen(&mut app, width, height)
         );
         // On the automatic merge, with the sentence on its limit.
-        for _ in 0..PRACTICES.len() {
+        let line = |name: &str| PRACTICES.iter().position(|practice| practice.name == name);
+        let merge = line(volee_core::practice::AUTO_MERGE).unwrap();
+        for _ in 0..=merge {
             key(&mut app, KeyCode::Down);
         }
         insta::assert_snapshot!(
             format!("practice_merge_{width}x{height}"),
             screen(&mut app, width, height)
         );
+        // On the old guessed waits, with what never leaves by itself.
+        let waits = line(volee_core::practice::OLD_GUESSED_WAITS).unwrap();
+        for _ in merge..waits {
+            key(&mut app, KeyCode::Down);
+        }
+        if width == 120 {
+            insta::assert_snapshot!(
+                format!("practice_old_waits_{width}x{height}"),
+                screen(&mut app, width, height)
+            );
+        }
     }
 }
 

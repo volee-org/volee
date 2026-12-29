@@ -57,6 +57,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         questions::AnswerFeedback::NAME => ToItsEnd("what the person thinks"),
         waits::WaitsDeclare::NAME => ToItsEnd("a wait for the person"),
         waits::WaitsSetAside::NAME => ToItsEnd("setting a wait aside"),
+        waits::WaitsBringBack::NAME => ToItsEnd("bringing a wait back"),
         // Missions, roles and launches.
         work::MissionDone::NAME => ToItsEnd("the end of an action"),
         work::MissionFix::NAME => ToItsEnd("a fix"),

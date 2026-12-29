@@ -129,11 +129,18 @@ enum Command {
     /// Claude Code.
     Waits {
         /// What you wait for, in one line.
-        #[arg(required_unless_present = "over", conflicts_with = "over")]
+        #[arg(
+            required_unless_present_any = ["over", "back"],
+            conflicts_with_all = ["over", "back"]
+        )]
         why: Option<String>,
         /// You no longer wait for what you said.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "back")]
         over: bool,
+        /// For the person: show again what this agent seemed to wait for, after
+        /// you or volee set it aside. volee does not set that one aside again.
+        #[arg(long, value_name = "AGENT")]
+        back: Option<String>,
     },
     /// Show the person something and ask what they think, while you go on. Typed
     /// by an agent, from its own session: it returns at once, stops nothing, and
@@ -1240,7 +1247,7 @@ fn async_main(command: Command) -> ExitCode {
                 model,
                 effort,
             } => cmd::work::fix(repo, words, model, effort).await,
-            Command::Waits { why, over: _ } => cmd::lead_acts::waits(why).await,
+            Command::Waits { why, back, .. } => cmd::lead_acts::waits(why, back).await,
             Command::Feedback {
                 text,
                 look,

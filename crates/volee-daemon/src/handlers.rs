@@ -326,6 +326,10 @@ pub(crate) async fn dispatch(
             let params = parse::<waits::WaitsSetAside>(params)?;
             respond(crate::waits::set_aside(shared, peer, params).await)
         }
+        waits::WaitsBringBack::NAME => {
+            let params = parse::<waits::WaitsBringBack>(params)?;
+            respond(crate::waits::old::bring_back(shared, peer, params).await)
+        }
         other => Err(unknown(other)),
     }
 }

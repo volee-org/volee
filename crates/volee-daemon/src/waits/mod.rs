@@ -11,6 +11,7 @@
 //! [`mark`] puts them on the agents of a snapshot. Nothing is typed, and what
 //! answers them is a message of the person (ADR 0051).
 
+pub(crate) mod old;
 pub(crate) mod unlisted;
 pub(crate) mod words;
 
@@ -261,6 +262,9 @@ pub(crate) struct Kept {
     doubts: BTreeMap<String, i64>,
     /// The last question answered by a message.
     answered: BTreeMap<String, Answered>,
+    /// The `since` of the wait the person brought back: volee does not set that
+    /// one aside by itself (ADR 0079, 5.13).
+    back: BTreeMap<String, i64>,
 }
 
 impl Kept {
@@ -280,7 +284,8 @@ impl Kept {
         let declared = ways.take(&mut kept.declared);
         let aside = ways.take(&mut kept.aside);
         let answered = ways.take(&mut kept.answered);
-        if declared.is_empty() && aside.is_empty() && answered.is_empty() {
+        let back = ways.take(&mut kept.back);
+        if declared.is_empty() && aside.is_empty() && answered.is_empty() && back.is_empty() {
             return Ok(false);
         }
         for (session, said) in declared {
@@ -295,6 +300,11 @@ impl Kept {
         for (session, answer) in answered {
             let end = ways.end(&session).to_owned();
             kept.answered.entry(end).or_insert(answer);
+        }
+        for (session, since) in back {
+            kept.back
+                .entry(ways.end(&session).to_owned())
+                .or_insert(since);
         }
         kept.write(store, now_ms())?;
         Ok(true)
@@ -315,6 +325,7 @@ impl Kept {
         self.declared.retain(|_, said| now - said.at < KEPT_MS);
         self.aside.retain(|_, since| now - *since < KEPT_MS);
         self.doubts.retain(|_, since| now - *since < KEPT_MS);
+        self.back.retain(|_, since| now - *since < KEPT_MS);
         self.answered
             .retain(|_, answer| now - answer.asked < KEPT_MS);
         store.set_meta(KEY, &serde_json::to_string(&self).unwrap_or_default())
