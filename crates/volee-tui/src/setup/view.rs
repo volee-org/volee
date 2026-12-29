@@ -556,7 +556,7 @@ fn found_lines(found: &Detection, wizard: &Wizard, context: &Context<'_>) -> Lin
     let mut lines = Lines::new();
     text(
         &mut lines,
-        "volee watches your coding agents and puts what needs you on one screen.",
+        "volee is the control tower for your coding agents: a coding agent orchestrator for your terminal that shows who needs you.",
     );
     blank(&mut lines);
     text(
