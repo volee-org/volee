@@ -75,8 +75,16 @@ when there is no room, and to see what is running in the tree, but not what has 
    ([0054](0054-the-birds.md)); several leads stand side by side there. The trunk goes down. Each
    mission is one branch, on one side only: its coordinator beside the trunk, its agents
    further out, on more rows under their own branch when the width is short.
+   Several leads share that one trunk, so nothing on it says whose mission is whose. The selection
+   does: selecting a lead lights its missions and their agents, frames and links, and the trunk down
+   to them; selecting a mission or an agent lights its way up to its lead. The other links fade.
+   Only colours change, nobody moves, and what an agent wants from the person still comes first on
+   its frame. Under one lead nothing is lit: there is nothing to tell apart.
 9. **A mission has the same side as in the oak**: the largest team first, each on the side with
-   fewer agents, the right one first. The side is kept, in one place that both screens read. A
+   fewer agents, the right one first. The sessions on their own do not count for a mission: they
+   come and go, or get a role. When they counted, eight of them on the right sent three missions
+   that came one by one to the left, and the right half stayed empty once they had joined these
+   missions. The side is kept, in one place that both screens read. A
    new mission goes to the bottom of its side, so nobody moves. Only the side is shared:
    birds and cards do not have the same height. The sides, and the order on each one, are kept
    from one start to the next. When the oak has no room for a mission on its side, it puts it on
