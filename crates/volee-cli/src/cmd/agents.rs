@@ -7,6 +7,7 @@ use anyhow::Result;
 use volee_core::delivery::PrState;
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, ViewAgents, ViewParams};
+use volee_proto::reread::GitSilence;
 
 use crate::connect::connect_or_start;
 use crate::text;
@@ -161,8 +162,10 @@ fn place(card: &AgentCard) -> String {
 
 /// `ahead`, `behind` and uncommitted changes against the base branch.
 fn git(card: &AgentCard) -> String {
+    // What is beside it is what git said last.
+    let silence = card.git_silence.as_ref().map(GitSilence::short);
     let Some(facts) = &card.git else {
-        return String::new();
+        return silence.unwrap_or_default().to_owned();
     };
     let mut parts = vec![format!("\u{2191}{} \u{2193}{}", facts.ahead, facts.behind)];
     if facts.merged {
@@ -187,6 +190,7 @@ fn git(card: &AgentCard) -> String {
     if facts.dirty {
         parts.push("dirty".to_owned());
     }
+    parts.extend(silence.map(str::to_owned));
     parts.join(" ")
 }
 
@@ -240,6 +244,7 @@ mod tests {
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: HookFacts {
                 activity: Activity::default(),
                 ..HookFacts::default()
@@ -299,6 +304,21 @@ mod tests {
             table.contains("yes: 2 commits, 3 files +10 \u{2212}2"),
             "{table}"
         );
+    }
+
+    #[test]
+    fn numbers_git_said_before_it_went_silent_are_marked() {
+        let silence = |known| GitSilence {
+            repo: "alpha".into(),
+            known,
+            ..GitSilence::default()
+        };
+        let mut read = with_work(card("a", AgentState::Idle));
+        read.git_silence = Some(silence(true));
+        assert_eq!(git(&read), "\u{2191}2 \u{2193}1 git silent");
+        let mut never = card("b", AgentState::Idle);
+        never.git_silence = Some(silence(false));
+        assert_eq!(git(&never), "never read");
     }
 
     #[test]

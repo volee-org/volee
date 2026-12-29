@@ -1,3 +1,8 @@
+use std::sync::atomic::AtomicUsize;
+
+use volee_core::harness::{HarnessKind, SessionKey};
+use volee_core::reconcile::{ListedSession, Listing};
+use volee_harness::{Capabilities, Harness, HarnessError};
 use volee_proto::methods::HookFacts;
 
 use super::*;
@@ -62,6 +67,7 @@ pub(crate) fn agent(cwd: &Path) -> AgentCard {
         repo: None,
         git: None,
         git_error: None,
+        git_silence: None,
         hooks: HookFacts::default(),
         waits_for_person: None,
         asks_above: None,
@@ -274,4 +280,336 @@ fn a_folder_goes_with_nobody_who_comes_back_there() {
     drop(going);
     assert!(actions.release("a", false), "its release has it again");
     assert!(!actions.claimed("a") && !actions.claimed("b"));
+}
+
+/// The sessions of a machine, as the test says them.
+#[derive(Debug, Default)]
+struct Sessions {
+    listed: Mutex<Vec<ListedSession>>,
+    listings: AtomicUsize,
+    /// The next listing is cut by the stop of volee, which is told here.
+    cut: Mutex<Option<watch::Sender<bool>>>,
+}
+
+impl Harness for Sessions {
+    fn kind(&self) -> HarnessKind {
+        HarnessKind::ClaudeCode
+    }
+
+    fn capabilities(&self) -> Result<Capabilities, HarnessError> {
+        unreachable!("nobody asks")
+    }
+
+    fn list(&self) -> Result<Listing, HarnessError> {
+        self.listings.fetch_add(1, Ordering::SeqCst);
+        if let Some(stop) = self.cut.lock().unwrap().as_ref() {
+            stop.send_replace(true);
+            return Err(HarnessError::CommandFailed {
+                command: "agents".to_owned(),
+                code: None,
+                message: "cut".to_owned(),
+            });
+        }
+        Ok(Listing {
+            harness: HarnessKind::ClaudeCode,
+            sessions: self.listed.lock().unwrap().clone(),
+            complete: true,
+        })
+    }
+}
+
+fn git(at: &Path, args: &[&str]) {
+    let mut git = std::process::Command::new("git");
+    git.arg("-C").arg(at);
+    git.args(["-c", "user.name=t", "-c", "user.email=t@t"]);
+    git.args(["-c", "commit.gpgsign=false"]).args(args);
+    let out = git.output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {out:?}");
+}
+
+/// A finished work the rules allow volee to merge by itself.
+struct Finished {
+    repo: PathBuf,
+    worktree: PathBuf,
+    sessions: Arc<Sessions>,
+    actions: Arc<Actions>,
+    card: AgentCard,
+    tip: String,
+    stop: watch::Sender<bool>,
+    _dir: tempfile::TempDir,
+}
+
+impl Finished {
+    async fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (repo, worktree) = (root.join("shop"), root.join("cart"));
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        for (key, value) in [("user.name", "t"), ("user.email", "t@t")] {
+            git(&repo, &["config", key, value]);
+        }
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "root"]);
+        let at = worktree.to_str().unwrap();
+        git(&repo, &["worktree", "add", "-q", "-b", "feat/cart", at]);
+        std::fs::write(worktree.join("cart.rs"), "pub fn cart() {}\n").unwrap();
+        git(&worktree, &["add", "."]);
+        git(&worktree, &["commit", "-q", "-m", "cart"]);
+
+        let config = root.join("config");
+        std::fs::create_dir(&config).unwrap();
+        let rules = format!(
+            "return {{ auto_merge_repos = {{ '{}' }}, auto_merge = function() return true, 'any' end }}",
+            repo.display()
+        );
+        std::fs::write(config.join("rules.lua"), rules).unwrap();
+        let database = root.join("volee.db");
+        let store = Store::open(&database).unwrap();
+        for (event, at) in [("UserPromptSubmit", 1), ("Stop", 2)] {
+            let event = volee_store::NewHookEvent {
+                received_at: at,
+                event: event.to_owned(),
+                session_id: Some("a".to_owned()),
+                cwd: None,
+                payload: "{}".to_owned(),
+            };
+            store.append_hook_event(&event).unwrap();
+        }
+        let sessions = Arc::new(Sessions::default());
+        *sessions.listed.lock().unwrap() = vec![ListedSession {
+            alive: true,
+            ..ListedSession::new(SessionKey::claude("a"), &worktree, AgentState::Idle)
+        }];
+        let cli = volee_git::GitCli::new()
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        let cli: Arc<dyn Git> = Arc::new(cli);
+        let agents = Arc::new(Agents::new(
+            Arc::clone(&sessions) as Arc<dyn Harness>,
+            Some(Arc::clone(&cli)),
+            None,
+            &database,
+            None,
+            volee_config::Config::default(),
+            Arc::new(crate::ignored::Ignored::load(root.join("ignored"))),
+        ));
+        let card = agents.get(Duration::ZERO).await.agents.remove(0);
+        assert!(card.finished_work, "{card:?}");
+        let rules = crate::rules::RulesService::new(config);
+        let parts = Parts {
+            git: Some(cli),
+            forge: None,
+            methods: Vec::new(),
+            resumer: Arc::new(Nobody),
+            timing: fix::Timing::default(),
+            assessments: Arc::new(Assessments::open(rules, &database).unwrap()),
+            agents,
+            projects: None,
+        };
+        Self {
+            tip: Target::of(&card).unwrap().tip().unwrap(),
+            actions: Arc::new(Actions::open(parts, &database).unwrap()),
+            repo,
+            worktree,
+            sessions,
+            card,
+            stop: watch::channel(false).0,
+            _dir: dir,
+        }
+    }
+
+    async fn by_rules(&self) {
+        let (actions, card) = (Arc::clone(&self.actions), self.card.clone());
+        let (handle, stop) = (tokio::runtime::Handle::current(), self.stop.subscribe());
+        let work = move || actions.merge_by_rules(&handle, &[card], &stop);
+        tokio::task::spawn_blocking(work).await.unwrap();
+    }
+
+    /// Does `merge` on a thread, which waits for its turn, while a commit lands.
+    fn meanwhile<T: Send>(&self, merge: impl FnOnce() -> T + Send) -> T {
+        let turn = self.actions.turn_in(&self.repo);
+        std::thread::scope(|scope| {
+            let another_merge = turn.lock().unwrap();
+            let merge = scope.spawn(merge);
+            // It waits by then. On a slow machine this proves less, and fails no more.
+            std::thread::sleep(Duration::from_millis(700));
+            git(
+                &self.worktree,
+                &["commit", "-q", "--allow-empty", "-m", "more"],
+            );
+            drop(another_merge);
+            merge.join().unwrap()
+        })
+    }
+
+    fn has_landed(&self) -> bool {
+        self.repo.join("cart.rs").exists()
+    }
+
+    fn journal(&self) -> Vec<String> {
+        let entries = self.actions.journal(50).into_iter();
+        entries.map(|entry| entry.kind).collect()
+    }
+}
+
+/// Another merge of the repository takes its time, and the agent goes on meanwhile.
+// The test holds its own thread: the listing needs another one.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_rules_merge_no_commit_that_landed_while_they_waited_for_their_turn() {
+    let work = Finished::new().await;
+    let handle = tokio::runtime::Handle::current();
+    let stop = work.stop.subscribe();
+    let cards = [work.card.clone()];
+    work.meanwhile(|| work.actions.merge_by_rules(&handle, &cards, &stop));
+    assert!(!work.has_landed(), "nobody judged that commit");
+    assert_eq!(
+        work.journal(),
+        Vec::<String>::new(),
+        "nor was it an attempt"
+    );
+}
+
+/// The yes of the person is for the commit they read.
+#[tokio::test]
+async fn a_merge_that_was_asked_for_takes_no_commit_that_landed_while_it_waited() {
+    let work = Finished::new().await;
+    let done = work.meanwhile(|| work.actions.merge(&work.card, By::Person, &work.tip, false));
+    assert!(!done.ok && done.message.contains(merge::MOVED), "{done:?}");
+    assert!(!work.has_landed());
+}
+
+/// Another merge of the repository takes its time: only a merge waits for it.
+#[tokio::test]
+async fn a_refusal_and_a_dry_run_wait_for_no_turn() {
+    let work = Finished::new().await;
+    let working = AgentCard {
+        finished_work: false,
+        ..work.card.clone()
+    };
+    let turn = work.actions.turn_in(&work.repo);
+    let another_merge = turn.lock().unwrap();
+    std::thread::scope(|scope| {
+        let refused = scope.spawn(|| work.actions.merge(&working, By::Person, &work.tip, false));
+        let checked = scope.spawn(|| work.actions.merge(&work.card, By::Person, &work.tip, true));
+        for _ in 0..1_000 {
+            if refused.is_finished() && checked.is_finished() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let waited = !refused.is_finished() || !checked.is_finished();
+        drop(another_merge);
+        let (refused, checked) = (refused.join().unwrap(), checked.join().unwrap());
+        assert!(!waited, "{refused:?} {checked:?}");
+        assert!(!refused.ok && refused.message.contains("no finished work"));
+        assert!(checked.ok && checked.message.starts_with("Would merge"));
+    });
+    assert!(!work.has_landed());
+}
+
+/// The person asks for the merge that a rule is doing.
+#[tokio::test]
+async fn a_merge_asked_for_while_a_rule_did_it_says_that_it_is_done() {
+    let work = Finished::new().await;
+    let target = Target::of(&work.card).unwrap();
+    let turn = work.actions.turn_in(&work.repo);
+    let by_rule = turn.lock().unwrap();
+    std::thread::scope(|scope| {
+        let asked = scope.spawn(|| work.actions.merge(&work.card, By::Person, &work.tip, false));
+        // It has the turn to wait for: the map, this test and it.
+        for _ in 0..1_000 {
+            if Arc::strong_count(&turn) > 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let rule = By::Rule("any");
+        let done = work
+            .actions
+            .merge_in_turn(&work.card, &target, rule, &work.tip);
+        drop(by_rule);
+        assert!(done.ok, "{done:?}");
+        let asked = asked.join().unwrap();
+        assert!(asked.ok, "{asked:?}");
+        let says = "Already merged meanwhile. Merged automatically by your rules (any).";
+        assert!(asked.message.starts_with(says), "{asked:?}");
+    });
+    assert_eq!(work.journal(), ["merge"], "once");
+    // Another branch at the same commit is not merged by it.
+    let merged = |target: &Target| work.actions.merged_since(target, &work.tip, 0);
+    assert!(merged(&target).is_some());
+    let mut other = target;
+    other.branch = "another".to_owned();
+    assert_eq!(merged(&other), None);
+}
+
+#[tokio::test]
+async fn a_merge_that_is_held_lists_nobody_again_until_it_may_go() {
+    let work = Finished::new().await;
+    let listings = || work.sessions.listings.load(Ordering::SeqCst);
+    let stray = work.worktree.join("notes.txt");
+    std::fs::write(&stray, "to sort\n").unwrap();
+    let before = listings();
+    for _ in 0..3 {
+        work.by_rules().await;
+        // As if it was a while ago.
+        let mut waiting = work.actions.waiting();
+        assert_eq!(waiting.len(), 1);
+        waiting.values_mut().for_each(|its| {
+            its.at = its.at.checked_sub(JUST_LOOKED).unwrap_or(its.at);
+        });
+    }
+    assert_eq!(
+        listings(),
+        before,
+        "each has git read again for every agent"
+    );
+    assert_eq!(work.journal(), ["held-files"]);
+    std::fs::remove_file(stray).unwrap();
+    work.by_rules().await;
+    assert!(work.has_landed());
+    assert_eq!(
+        listings(),
+        before + 1,
+        "the sessions as they are right then"
+    );
+    assert!(work.actions.waiting().is_empty());
+}
+
+/// Whoever watches would wake every few seconds for it, for ever.
+#[tokio::test]
+async fn a_merge_is_held_only_while_its_work_is_finished() {
+    let work = Finished::new().await;
+    std::fs::write(work.worktree.join("notes.txt"), "to sort\n").unwrap();
+    work.by_rules().await;
+    work.actions.forget_held(std::slice::from_ref(&work.card));
+    assert!(work.actions.why_not_merged("a", &work.tip).is_some());
+    work.actions.forget_held(&[]);
+    assert!(work.actions.waiting().is_empty());
+}
+
+/// A listing that ends with volee fails: it says nothing of the work.
+#[tokio::test]
+async fn the_stop_of_volee_holds_no_merge_in_the_journal() {
+    let work = Finished::new().await;
+    *work.sessions.cut.lock().unwrap() = Some(work.stop.clone());
+    work.by_rules().await;
+    assert!(*work.stop.borrow(), "it was cut");
+    assert!(!work.has_landed());
+    assert_eq!(work.journal(), Vec::<String>::new());
+    assert!(work.actions.waiting().is_empty());
+}
+
+#[tokio::test]
+async fn a_wait_that_is_due_stays_until_a_turn_that_looks_at_everything() {
+    let work = Finished::new().await;
+    let key = (work.repo.to_string_lossy().into_owned(), work.tip.clone());
+    let long_ago = Instant::now().checked_sub(LOOK_AGAIN).unwrap();
+    work.actions.waits().insert(key.clone(), long_ago);
+    // A turn for another repository, or for the merges that are held.
+    work.actions.look_again(false);
+    assert!(work.actions.waits().contains_key(&key), "nobody looked");
+    assert_eq!(work.actions.next_look(), Some(Duration::ZERO), "at once");
+    work.actions.look_again(true);
+    assert!(work.actions.waits().is_empty());
 }

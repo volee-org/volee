@@ -851,6 +851,7 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
             waits_for_person: None,

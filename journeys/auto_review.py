@@ -67,7 +67,7 @@ def run(j):
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
     C.show(ui, "Messages")
     j.require("Messages shows the finished work to read",
-              ui.sees("1 to read", agent.name, timeout=40))
+              ui.sees("1 finished", agent.name, timeout=40))
     C.back(ui)
     ui.keys("o")
     j.require("o opens the work", ui.sees("SUMMARY", "AI REVIEW", "COMMITS", timeout=30))

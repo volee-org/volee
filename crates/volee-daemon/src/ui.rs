@@ -41,7 +41,7 @@ use volee_proto::ui::{
 use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
-use crate::agents_view::{Agents, Now};
+use crate::agents_view::{About, Agents, Now};
 use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
@@ -309,23 +309,23 @@ impl Ui {
         Some(snapshot)
     }
 
-    /// Waits until git was read for every state listed before the call, and the
-    /// snapshot says so: the person acts on what they see, so an act is not refused
+    /// Waits until git was read for every state listed before the call, where the act is
+    /// made, and the snapshot says so: the person acts on what they see, so an act is not refused
     /// for a state that is over, nor made on an agent that went back to work.
     ///
     /// # Errors
     ///
     /// git did not answer in time, or the sessions cannot be listed: nothing is
     /// judged on what may be over.
-    pub(crate) async fn caught_up(&self) -> Result<(), DaemonError> {
-        self.agents.settled().await?;
+    pub(crate) async fn caught_up(&self, about: &About) -> Result<(), DaemonError> {
+        self.agents.settled(about).await?;
         let reading = self.agents.reading();
         let mut built = self.built.clone();
         let built = built.wait_for(|last| *last >= reading);
         match tokio::time::timeout(self.agents.patience(), built).await {
             Ok(Ok(_)) => Ok(()),
             // The other end goes only when the daemon stops.
-            _ => Err(self.agents.no_answer()),
+            _ => Err(self.agents.no_answer(about)),
         }
     }
 
@@ -2201,12 +2201,11 @@ impl Sources {
         for (agent, folder) in agents.iter_mut().zip(&folders) {
             agent.real_folder = links.get(folder).cloned();
         }
-        // Until git was read once, nobody knows whether the work of those that ended landed:
-        // they do not come back to the list for that time. What git could not read stays.
-        let read = now.whole || now.view.error.is_some();
-        records::keep(&known, &mut agents, &|agent| {
+        // The sessions could not be listed, so git was asked nothing.
+        let failed = !now.whole && now.view.error.is_some();
+        records::keep(&known, &mut agents, failed, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
-            read && crate::agents_view::git_root(agent.folder())
+            crate::agents_view::git_root(agent.folder())
                 .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
@@ -2292,7 +2291,7 @@ impl Sources {
             agent.last_said = digest.last_said();
             agent.did = digest.lately.did();
         }
-        shown::unfinish(&mut agents);
+        shown::unfinish(&mut agents, &now.rested);
         self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,
@@ -2783,6 +2782,7 @@ impl Sources {
             }),
             lines_landed: card.git.as_ref().and_then(|git| git.lines_landed),
             finished: card.finished_work,
+            git_silence: card.git_silence.clone(),
             model: meta
                 .as_ref()
                 .map(|meta| meta.model.clone())
@@ -3154,6 +3154,7 @@ mod tests {
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
         }

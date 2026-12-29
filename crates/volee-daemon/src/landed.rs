@@ -242,9 +242,15 @@ impl Landed {
             ready: Arc::clone(ready),
             time: SEARCH,
         };
+        // It only reads too, and ends with volee as this thread does.
+        let leash = volee_git::Leash::held();
+        let look = move || match leash {
+            Some(leash) => leash.hold(|| search.run()),
+            None => search.run(),
+        };
         if let Err(error) = std::thread::Builder::new()
             .name("landed".to_owned())
-            .spawn(move || search.run())
+            .spawn(look)
         {
             tracing::warn!(%error, "cannot look for a proof that work landed");
         }

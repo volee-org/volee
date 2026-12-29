@@ -40,6 +40,12 @@ pub enum GitError {
         /// The time it was given.
         timeout: Duration,
     },
+    /// It was stopped, or never started, because volee is stopping ([`crate::Leash`]).
+    #[error("`{command}` was not run to its end: volee is stopping")]
+    Ended {
+        /// The command line, quoted for a POSIX shell.
+        command: String,
+    },
     /// git printed something this crate does not understand.
     #[error("unexpected output from `{command}`: {detail}")]
     UnexpectedOutput {
@@ -98,6 +104,27 @@ pub enum GitError {
         #[source]
         source: io::Error,
     },
+}
+
+impl GitError {
+    /// The same without the command line, for a place too short for both: the reason is
+    /// what whoever reads it needs.
+    #[must_use]
+    pub fn reason(&self) -> String {
+        match self {
+            Self::Failed { code, stderr, .. } => {
+                let (code, stderr) = (exit_description(*code), stderr_suffix(stderr));
+                format!("git failed with {code}{stderr}")
+            }
+            Self::TimedOut { timeout, .. } => {
+                format!("git did not finish within {timeout:?} and was stopped")
+            }
+            Self::UnexpectedOutput { detail, .. } => {
+                format!("unexpected output from git: {detail}")
+            }
+            other => other.to_string(),
+        }
+    }
 }
 
 /// Why [`Git::merge`](crate::Git::merge) did not merge a branch.

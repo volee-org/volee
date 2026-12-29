@@ -5,11 +5,13 @@
 //! A poller keeps one reading in memory; a request that finds it too old
 //! reads again first. Every source can fail or change shape without harm:
 //! a failing listing keeps the previous cards and records why, a repository
-//! git cannot read leaves its card without git facts, and a store that
-//! cannot be opened leaves the hook facts empty. Nothing here panics or
+//! git cannot read leaves its card with what git said last, marked as such, and a
+//! store that cannot be opened leaves the hook facts empty. Nothing here panics or
 //! stops the poller.
 
 mod newest;
+mod repos;
+mod silence;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -23,6 +25,8 @@ use volee_proto::work::waiting;
 use volee_rules::FinishedFacts;
 
 use self::newest::Newest;
+use self::repos::{Answers, Cache, Call, Question, Repos, Said, Wanted, Worked};
+use self::silence::{Failure, Last};
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
 use crate::forge_ready::{ForgeReady, READING_WAIT};
@@ -33,7 +37,7 @@ use volee_core::reconcile::{ListedSession, Listing};
 use volee_core::state::{AgentState, InputRequest, StateCategory};
 use volee_core::time::Timestamp;
 use volee_git::{
-    BaseSource, BranchHead, DeliveryQuery, Fingerprint, Forge, Git, base_and_comparison,
+    BaseSource, BranchHead, DeliveryQuery, Fingerprint, Forge, Git, GitError, base_and_comparison,
 };
 use volee_harness::Harness;
 use volee_proto::methods::{
@@ -77,18 +81,19 @@ const FACTS_TTL: Duration = Duration::from_secs(60);
 /// What the poller keeps between two readings.
 #[derive(Default)]
 struct Memory {
-    /// For each branch, the last tip seen with commits of its own: the
-    /// memory that proves a merge once that commit is part of the base
-    /// branch (also kept in SQLite, which outlives the daemon).
-    tips: HashMap<(PathBuf, String), String>,
-    /// The git facts of each session's directory, while its fingerprint
-    /// holds.
-    facts: HashMap<PathBuf, CachedFacts>,
     /// The sessions seen listed since the daemon started: once one is not
     /// listed any more, it ended.
     listed: HashSet<String>,
     /// The branches of the missions, read again at each reading.
-    bases: Bases,
+    bases: Arc<Bases>,
+    /// What git said last of each card, for when it says nothing.
+    last: Last,
+    /// What git said for this reading.
+    answers: Answers,
+    /// The sessions that moved since their numbers were read: git is still at it.
+    behind: HashSet<String>,
+    /// Those among them that did nothing since: what they left is there to be read.
+    still: HashSet<String>,
 }
 
 /// The git facts of a directory, and what they were read under.
@@ -130,9 +135,6 @@ struct Sources {
     settings: volee_config::Config,
     /// The projects the person asked volee to ignore: no card for them.
     ignored: Arc<crate::ignored::Ignored>,
-    /// The folder git is asked about now: when it does not answer, whose fault it is.
-    /// Folders are read one after the other.
-    asked: Mutex<Option<PathBuf>>,
 }
 
 impl Sources {
@@ -148,6 +150,8 @@ impl Sources {
 pub(crate) struct Agents {
     harness: Arc<dyn Harness>,
     sources: Arc<Sources>,
+    /// What git says, one repository beside the other.
+    repos: Arc<Repos>,
     inner: Arc<tokio::sync::Mutex<Inner>>,
     /// Held while the sessions are listed: never two listings at once. With when
     /// the last one started.
@@ -175,6 +179,104 @@ pub(crate) struct Agents {
     patience: Duration,
 }
 
+/// Where an act is made: it waits for git there, and nowhere else.
+#[derive(Clone, Debug)]
+pub(crate) enum About {
+    /// Where the work of this agent is, by its id, its name or the start of its id.
+    Agent(String),
+    Folder(PathBuf),
+}
+
+impl About {
+    /// The folders git is asked about to know that work, where it is first.
+    fn folders(&self, view: &AgentsView, bases: &Bases) -> Vec<PathBuf> {
+        let who = match self {
+            Self::Folder(folder) => {
+                return vec![git_root(folder).unwrap_or_else(|| folder.clone())];
+            }
+            Self::Agent(who) => who.as_str(),
+        };
+        let mut cards = view.agents.iter();
+        let named = |card: &&AgentCard| {
+            card.name.as_deref() == Some(who) || !who.is_empty() && card.session_id.starts_with(who)
+        };
+        let one = view.agents.iter().find(|card| card.session_id == who);
+        let Some(card) = one.or_else(|| cards.find(named)) else {
+            return Vec::new();
+        };
+        let mut folders: Vec<PathBuf> = Vec::new();
+        let mut add = |folder: &Path| {
+            if !folders.iter().any(|known| known == folder) {
+                folders.push(folder.to_owned());
+            }
+        };
+        match &card.repo {
+            // The work of a mission is shown on its coordinator, who may be elsewhere.
+            Some(repo) => {
+                let work = repo.worktree.as_ref().unwrap_or(&repo.root);
+                add(work);
+                if repos::root_of(work) == repos::root_of(&card.cwd) {
+                    add(&card.cwd);
+                }
+                // Whether it is finished depends on what its workers left.
+                let trees = bases.led_by(&card.session_id).into_iter();
+                for tree in trees.filter(|tree| crate::acts::same(&tree.folder, work)) {
+                    add(&tree.folder);
+                    for (record, seat) in bases.on(tree).filter(|(_, seat)| seat.own) {
+                        add(&seat.folder);
+                        let its = view.agents.iter().filter(|card| is_of(card, record, seat));
+                        its.for_each(|card| add(&card.cwd));
+                    }
+                }
+            }
+            None => add(&card.cwd),
+        }
+        // Where git was silent, whoever is there.
+        let silent = card
+            .git_silence
+            .as_ref()
+            .filter(|_| card.git_error.is_some());
+        if let Some(folder) = silent.and_then(|silence| silence.folder.as_deref()) {
+            add(folder);
+        }
+        folders
+    }
+}
+
+/// What the agents of a work do since git was read ([`Agents::stand_now`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Stand {
+    /// Nothing: what git said is all there is.
+    Rests,
+    /// Something: the next reading says what there is.
+    Moved,
+    /// The one of this name waits for the person.
+    Asks(String),
+    /// The one of this name works.
+    Works(String),
+    /// Nobody knows, and why.
+    Unlisted(String),
+}
+
+/// What `card` does, when it `moved` since git was read, or not, and `did` this by its
+/// hooks. They say a prompt before Claude Code lists the agent as working.
+fn since(card: &AgentCard, moved: bool, did: volee_core::finished::Activity) -> Stand {
+    let goes_on = moved && did.last_activity_at.is_some() && !did.stopped_last();
+    if card.alive && matches!(card.state, AgentState::NeedsInput { .. }) {
+        return Stand::Asks(called(card));
+    }
+    if card.alive && (busy(&card.state) || goes_on) {
+        return Stand::Works(called(card));
+    }
+    if moved { Stand::Moved } else { Stand::Rests }
+}
+
+/// The name of an agent, or the start of its id.
+pub(crate) fn called(card: &AgentCard) -> String {
+    let short = || card.session_id.chars().take(8).collect();
+    card.name.clone().unwrap_or_else(short)
+}
+
 /// What is known of the agents now ([`Agents::now`]).
 pub(crate) struct Now {
     /// The last reading, with the states of the newest listing.
@@ -184,6 +286,8 @@ pub(crate) struct Now {
     pub(crate) living: HashSet<String>,
     /// The sessions that moved since git was read: their numbers are of before.
     pub(crate) unread: HashSet<String>,
+    /// Those among them that did nothing since git was read: most only ended.
+    pub(crate) rested: HashSet<String>,
     /// Whether git was read once: before that, no work is known.
     pub(crate) whole: bool,
     /// The first reading that says what this one says.
@@ -198,6 +302,7 @@ impl From<AgentsView> for Now {
         Self {
             living: living.map(|card| card.session_id.clone()).collect(),
             unread: HashSet::new(),
+            rested: HashSet::new(),
             whole: true,
             reading: 1,
             view,
@@ -217,6 +322,10 @@ struct Published {
     since: u64,
     /// The living agents with no card, because their project is ignored.
     unseen: Vec<AgentCard>,
+    /// The sessions that moved since git was read in their repository.
+    behind: HashSet<String>,
+    /// Those among them that did nothing since.
+    still: HashSet<String>,
     /// Why the reading after this one gave nothing: the marks of those that moved
     /// stay, and that is why.
     broken: Option<String>,
@@ -237,9 +346,14 @@ struct Inner {
     unseen: Vec<AgentCard>,
     /// How many readings succeeded, so that the first one always counts.
     read_count: u64,
-    /// The listing `view` is of, and the first one whose reading said the same.
+    /// The listing `view` is of.
     count: u64,
+    /// What git had found late before this reading ([`Repos::late`]).
+    late: u64,
+    /// The first reading that said the same.
     since: u64,
+    behind: HashSet<String>,
+    still: HashSet<String>,
     /// Why the last reading gave nothing, when the sessions were listed.
     broken: Option<String>,
 }
@@ -273,8 +387,8 @@ impl Agents {
                 rules,
                 settings,
                 ignored,
-                asked: Mutex::default(),
             }),
+            repos: Arc::default(),
             inner: Arc::default(),
             listing: tokio::sync::Mutex::default(),
             newest: Mutex::default(),
@@ -329,6 +443,12 @@ impl Agents {
         self.nudge.notify_one();
     }
 
+    /// Has `folder` read as soon as it can: somebody delivered there.
+    pub(crate) fn hasten(&self, folder: &Path) {
+        self.repos.hasten(folder);
+        self.nudge();
+    }
+
     /// The last reading, if there is one, without waiting for a reading in
     /// progress.
     pub(crate) fn peek(&self) -> Option<AgentsView> {
@@ -352,6 +472,8 @@ impl Agents {
             count: inner.count,
             since: inner.since,
             unseen: inner.unseen.clone(),
+            behind: inner.behind.clone(),
+            still: inner.still.clone(),
             broken: inner.broken.clone(),
         });
     }
@@ -378,7 +500,9 @@ impl Agents {
         let last = self.published()?;
         // After it: a reading is never of a newer listing than this one.
         let newest = self.newest().clone();
-        Some(newest::now(&last, &newest, &self.without_git()))
+        let mut now = newest::now(&last, &newest, &self.without_git());
+        silence::mark(&mut now, &self.repos.long());
+        Some(now)
     }
 
     /// Which reading the last one repeats: two that say the same have the same.
@@ -386,25 +510,58 @@ impl Agents {
         self.published().map_or(0, |last| last.since)
     }
 
-    /// Whether the work git was read for may not be all there is: one of `sessions`, or
-    /// any session in the same worktree as one of `folders` (one goes on under another
-    /// id after `/clear`), works, waits for an answer, or moved since git was read. In
-    /// doubt, yes: the next reading says what there is. Blocks.
-    pub(crate) fn may_work(&self, sessions: &[String], folders: &[PathBuf]) -> bool {
-        let Some(now) = self.known().filter(|now| now.view.error.is_none()) else {
-            return true;
+    /// What the commands that only read for volee are on: they end when it stops.
+    pub(crate) fn leash(&self) -> Arc<volee_git::Leash> {
+        self.repos.leash()
+    }
+
+    /// Whether the work git was read for may not be all there is, by a listing made at most
+    /// `max_age` ago and the hooks: see [`Self::stand`]. A new listing has git read again
+    /// for every agent. Blocks.
+    pub(crate) fn stand_now(
+        &self,
+        handle: &tokio::runtime::Handle,
+        max_age: Duration,
+        sessions: &[String],
+        folders: &[PathBuf],
+    ) -> Stand {
+        let now = Instant::now();
+        handle.block_on(self.list_after(now.checked_sub(max_age).unwrap_or(now)));
+        self.stand(sessions, folders)
+    }
+
+    /// The same, by the last listing: what one of `sessions`, or any session in the same
+    /// worktree as one of `folders` (one goes on under another id after `/clear`), does
+    /// since git was read. Blocks.
+    fn stand(&self, sessions: &[String], folders: &[PathBuf]) -> Stand {
+        let Some(now) = self.known() else {
+            return Stand::Unlisted("no session was listed yet".to_owned());
         };
+        if let Some(why) = now.view.error {
+            return Stand::Unlisted(why);
+        }
         // By the real path: a seat may be reached through a link.
         let tree = |at: &Path| git_root(at).map(|root| root.canonicalize().unwrap_or(root));
         let trees: HashSet<_> = folders.iter().filter_map(|at| tree(at)).collect();
         let unseen = self.unseen();
-        let mut moves = now.view.agents.iter().chain(&unseen).filter(|card| {
-            now.unread.contains(&card.session_id) || card.alive && busy(&card.state)
-        });
-        moves.any(|card| {
-            sessions.contains(&card.session_id)
-                || tree(&card.cwd).is_some_and(|at| trees.contains(&at))
-        })
+        let mut stands = Stand::Rests;
+        for card in now.view.agents.iter().chain(&unseen) {
+            let its = sessions.contains(&card.session_id)
+                || tree(&card.cwd).is_some_and(|at| trees.contains(&at));
+            if !its {
+                continue;
+            }
+            let digest = self.sources.digest(&card.session_id);
+            let did = digest.map_or(card.hooks.activity, |digest| digest.activity);
+            let moved = now.unread.contains(&card.session_id) || did != card.hooks.activity;
+            match since(card, moved, did) {
+                Stand::Rests => {}
+                Stand::Moved if stands != Stand::Rests => {}
+                works @ Stand::Works(_) => return works,
+                other => stands = other,
+            }
+        }
+        stands
     }
 
     /// The state of a living session, listed at most `max_age` ago. Never waits for
@@ -419,9 +576,13 @@ impl Agents {
         found.map(|listed| listed.state.clone())
     }
 
-    /// The last reading, without reading again unless there is none yet.
+    /// The last reading, without reading again nor waiting for one in progress, unless
+    /// there is none yet.
     pub(crate) async fn latest(self: &Arc<Self>) -> AgentsView {
-        self.get(Duration::MAX).await
+        match self.published().filter(|last| last.whole) {
+            Some(last) => last.view,
+            None => self.get(Duration::MAX).await,
+        }
     }
 
     /// Nobody, and nothing to read them from.
@@ -451,13 +612,12 @@ impl Agents {
         self.patience
     }
 
-    /// What is said of an act that waited so long for nothing. It names the repository
-    /// that is silent, which may not be the one of the act: they are read in turn. The
-    /// forge is asked in the same reading, so it may be the one that is slow.
-    pub(crate) fn no_answer(&self) -> DaemonError {
-        let asked = self.sources.asked.lock();
-        let asked = asked.unwrap_or_else(PoisonError::into_inner).clone();
-        let whose = asked.map(|folder| volee_git::main_checkout(&folder).unwrap_or(folder));
+    /// What is said of an act that waited so long for nothing: the repository it is
+    /// about. The forge is asked in the same reading, so it may be the one that is slow.
+    pub(crate) fn no_answer(&self, about: &About) -> DaemonError {
+        let view = self.peek().unwrap_or_default();
+        let whose = about.folders(&view, &Bases::default()).into_iter().next();
+        let whose = whose.map(|folder| repos::root_of(&folder));
         let seconds = self.patience.as_secs().max(1);
         DaemonError::Unavailable(match whose {
             Some(repo) => format!(
@@ -468,15 +628,20 @@ impl Agents {
         })
     }
 
-    /// The last reading, once it knows every state listed before the call: for an
-    /// act judged on what git says of an agent. Only waits: the reading goes on when
-    /// whoever waits for it gives up.
+    /// The last reading, once it knows every state listed before the call and what git
+    /// says there, asked after the call: for an act judged on it. git may be at something
+    /// else, there or elsewhere, and what was silent or slow there is asked again at once.
+    /// Only waits: the reading goes on when whoever waits for it gives up.
     ///
     /// # Errors
     ///
     /// git did not answer in time, or the sessions cannot be listed: what is known
     /// may be over.
-    pub(crate) async fn settled(self: &Arc<Self>) -> Result<AgentsView, DaemonError> {
+    pub(crate) async fn settled(
+        self: &Arc<Self>,
+        about: &About,
+    ) -> Result<AgentsView, DaemonError> {
+        let called = Instant::now();
         let known = async {
             let unknown = |newest: &Newest| newest.error.is_some() || newest.listing.is_none();
             if unknown(&self.newest()) {
@@ -489,19 +654,40 @@ impl Agents {
             if let Some(why) = error {
                 return Err(DaemonError::Unavailable(format!("{why}, try again")));
             }
-            let mut inner = self.lock().await;
-            // An error it keeps may be of a listing that works again.
-            if inner.count < wanted || inner.view.error.is_some() {
-                inner = self.read(inner).await;
-            }
-            match &inner.view.error {
-                Some(why) => Err(DaemonError::Unavailable(format!("{why}, try again"))),
-                None if inner.count < wanted => Err(self.no_answer()),
-                None => Ok(inner.view.clone()),
+            let call = Call {
+                at: called,
+                listed: wanted,
+            };
+            let mut ended = self.repos.subscribe();
+            let mut again = false;
+            loop {
+                let late = *ended.borrow_and_update();
+                let mut inner = self.lock().await;
+                // An error it keeps may be of a listing that works again.
+                let old = inner.count < wanted || inner.late < late;
+                if old || again || inner.view.error.is_some() {
+                    inner = self.read(inner).await;
+                }
+                if let Some(why) = &inner.view.error {
+                    return Err(DaemonError::Unavailable(format!("{why}, try again")));
+                }
+                if inner.count < wanted {
+                    return Err(self.no_answer(about));
+                }
+                let folders = about.folders(&inner.view, &inner.memory.bases);
+                let said = &inner.memory.answers.all;
+                if self.repos.is_settled(&folders, call, said) {
+                    return Ok(inner.view.clone());
+                }
+                again = self.repos.urge(&folders, call, said);
+                drop(inner);
+                if !again && ended.changed().await.is_err() {
+                    return Err(self.no_answer(about));
+                }
             }
         };
         let known = tokio::time::timeout(self.patience, known).await;
-        known.unwrap_or_else(|_| Err(self.no_answer()))
+        known.unwrap_or_else(|_| Err(self.no_answer(about)))
     }
 
     async fn lock(&self) -> OwnedMutexGuard<Inner> {
@@ -563,6 +749,8 @@ impl Agents {
                 }
             }
         };
+        // That git is silent is news too, and nothing else would say it.
+        let news = self.newest().hears(self.repos.long()) || news;
         if news {
             self.states.send_modify(|count| *count += 1);
         }
@@ -600,42 +788,51 @@ impl Agents {
             return;
         };
         let count = newest.count;
+        // Before it: what ends from here on is for the next one.
+        let late = self.repos.late();
         // git can take seconds over many sessions: the first reading shows
         // who is there at once, and what git says when it is read.
         if inner.read_count == 0 && self.sources.git.is_some() {
             self.show_listing(&listing, asked_at, count).await;
         }
-        let sources = Arc::clone(&self.sources);
+        let (sources, repos) = (Arc::clone(&self.sources), Arc::clone(&self.repos));
+        let last_moved = newest.moved;
         // Lent, not given: a reading that breaks does not lose it.
         let memory = Arc::new(Mutex::new(std::mem::take(&mut inner.memory)));
         let lent = Arc::clone(&memory);
-        let built = tokio::task::spawn_blocking(move || {
+        let built = tokio::task::spawn_blocking(move || -> Result<_, String> {
             let mut memory = lent.lock().unwrap_or_else(PoisonError::into_inner);
             let memory = &mut *memory;
             if let Some(store) = sources.store.as_deref() {
-                memory.bases = Bases::read(&store.lock().unwrap_or_else(PoisonError::into_inner));
+                let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+                memory.bases = Arc::new(Bases::read(&store));
             }
-            let mut cards = cards(&listing, &sources, memory);
-            cards.extend(ended_cards(&listing, &sources, memory));
-            let folders = missions(&mut cards, &sources, memory);
-            // A directory no session is in any more costs nothing to forget.
-            memory.facts.retain(|cwd, _| {
-                folders.contains(cwd) || cards.iter().any(|card| &card.cwd == cwd)
-            });
+            memory.answers = Answers {
+                count,
+                moved: last_moved,
+                ..Answers::default()
+            };
+            let cards = read_cards(&listing, &sources, memory, &repos)?;
             let (mut unseen, cards): (Vec<_>, Vec<_>) = cards
                 .into_iter()
                 .partition(|card| sources.ignored.covers(&card.cwd));
             unseen.retain(|card| card.alive);
-            (cards, unseen)
+            Ok((cards, unseen))
         })
         .await;
-        *(self.sources.asked.lock()).unwrap_or_else(PoisonError::into_inner) = None;
         inner.memory = std::mem::take(&mut memory.lock().unwrap_or_else(PoisonError::into_inner));
+        let built = built.unwrap_or_else(|error| Err(error.to_string()));
         match built {
             Ok((mut cards, unseen)) => {
                 sort(&mut cards);
                 inner.unseen = unseen;
-                let changed = moved || inner.view.agents != cards || inner.view.error.is_some();
+                let behind = std::mem::take(&mut inner.memory.behind);
+                let still = std::mem::take(&mut inner.memory.still);
+                let changed = moved
+                    || inner.view.agents != cards
+                    || inner.view.error.is_some()
+                    || (&inner.behind, &inner.still) != (&behind, &still);
+                (inner.behind, inner.still) = (behind, still);
                 inner.view = AgentsView {
                     updated_at: Some(asked_at),
                     error: None,
@@ -643,15 +840,17 @@ impl Agents {
                 };
                 inner.read_at = Some(Instant::now());
                 inner.count = count;
+                inner.late = late;
                 inner.broken = None;
-                if changed || inner.read_count == 0 {
-                    inner.since = count;
+                inner.read_count += 1;
+                let changed = changed || inner.read_count == 1;
+                if changed {
+                    inner.since = inner.read_count;
                 }
                 self.publish(inner, true);
-                if changed || inner.read_count == 0 {
+                if changed {
                     self.revision.send_modify(|revision| *revision += 1);
                 }
-                inner.read_count += 1;
             }
             Err(error) => {
                 let why = format!("reading the agents failed: {error}");
@@ -676,7 +875,6 @@ impl Agents {
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::clone(&self.sources.ignored),
-            asked: Mutex::default(),
         }
     }
 
@@ -758,8 +956,8 @@ pub(crate) fn spawn_poll(
     )))
 }
 
-/// Lists the agents at every `interval`, and reads git after each listing, until
-/// `stop` says so. Side by side: a state that changes shows while git is read.
+/// Lists the agents at every `interval`, and reads git after each listing and once a
+/// repository that took long has answered, until `stop` says so. Side by side: a state that changes shows while git is read.
 pub(crate) async fn poll(agents: Arc<Agents>, interval: Duration, stop: watch::Receiver<bool>) {
     tokio::join!(
         list_often(&agents, interval, stop.clone()),
@@ -785,16 +983,19 @@ async fn list_often(agents: &Agents, interval: Duration, mut stop: watch::Receiv
 
 async fn read_after(agents: &Arc<Agents>, mut stop: watch::Receiver<bool>) {
     let mut listed = agents.listed.subscribe();
+    let mut ended = agents.repos.subscribe();
     loop {
         tokio::select! {
             changed = listed.changed() => if changed.is_err() { return },
+            changed = ended.changed() => if changed.is_err() { return },
             _ = stop.changed() => return,
         }
         listed.borrow_and_update();
+        let late = *ended.borrow_and_update();
         let inner = agents.lock().await;
         let read = {
             let newest = agents.newest();
-            newest.error.is_none() && newest.count <= inner.count
+            newest.error.is_none() && newest.count <= inner.count && late <= inner.late
         };
         // Whoever could not wait for the poller may have read it already.
         if read {
@@ -817,8 +1018,115 @@ fn now() -> Timestamp {
     Timestamp::from_millis(millis)
 }
 
-/// The cards of a listing. The daemon's own review sessions are not agents.
+/// The cards of every agent, once git was asked: the sessions first, whose folders say
+/// what to ask.
+fn read_cards(
+    listing: &Listing,
+    sources: &Arc<Sources>,
+    memory: &mut Memory,
+    repos: &Arc<Repos>,
+) -> Result<Vec<AgentCard>, String> {
+    memory.behind.clear();
+    memory.still.clear();
+    let bases = Arc::clone(&memory.bases);
+    let count = memory.answers.count;
+    let mut sessions = listed(listing, sources, &bases);
+    sessions.extend(ended(listing, sources, memory));
+    let mut wanted = wanted(&sessions, sources, &bases);
+    wanted.rested(&rested(&sessions, &memory.answers.moved));
+    memory.answers.all = repos.read(sources, &bases, &wanted, count)?;
+    let mut cards: Vec<AgentCard> = sessions
+        .iter()
+        .map(|session| card(session, sources, memory))
+        .collect();
+    let now = crate::acts::now_ms();
+    let left = undelivered(&cards, sources, memory, now);
+    if !left.is_empty() {
+        let said = repos.read(sources, &bases, &left, count)?;
+        memory.answers.late = left.late(&said, &memory.answers);
+        memory.answers.all.extend(said);
+        wanted.extend(left);
+    }
+    missions(&mut cards, sources, memory, now);
+    // A directory no session is in any more costs nothing to forget.
+    repos.keep(&wanted);
+    memory.last.forget(&cards);
+    Ok(cards)
+}
+
+/// What git is asked for these sessions: their folders, and those of the missions shown
+/// on them.
+fn wanted(sessions: &[ListedSession], sources: &Sources, bases: &Bases) -> Wanted {
+    let mut wanted = Wanted::default();
+    if sources.git.is_none() {
+        return wanted;
+    }
+    for session in sessions {
+        let (id, ended) = (&session.key.id, !session.alive);
+        // Only a directory inside a git repository is worth a git command.
+        if !worktree_is_gone(session, sources) && git_root(&session.cwd).is_some() {
+            wanted.add(Question::Work(session.cwd.clone()), id, ended);
+        }
+        for tree in bases.led_by(id) {
+            if tree.folder.is_dir() {
+                wanted.add(Question::Work(tree.folder.clone()), id, ended);
+            }
+        }
+    }
+    wanted
+}
+
+/// The sessions that do nothing now, and the listing each last moved in.
+fn rested<'a>(
+    sessions: &'a [ListedSession],
+    moved: &HashMap<String, u64>,
+) -> HashMap<&'a str, u64> {
+    let at_rest = sessions.iter().filter(|session| !busy(&session.state));
+    let since = at_rest.filter_map(|session| {
+        let id = session.key.id.as_str();
+        Some((id, *moved.get(id)?))
+    });
+    since.collect()
+}
+
+/// The folders of the workers git says no number of, though it did not fail: whether
+/// they delivered is to be asked ([`at_rest`]).
+fn undelivered(cards: &[AgentCard], sources: &Sources, memory: &Memory, now: i64) -> Wanted {
+    let mut wanted = Wanted::default();
+    if sources.git.is_none() {
+        return wanted;
+    }
+    for lead in cards {
+        for tree in memory.bases.led_by(&lead.session_id) {
+            for (record, seat) in memory.bases.on(tree) {
+                let card = cards.iter().find(|card| is_of(card, record, seat));
+                let unknown = match card {
+                    Some(card) => {
+                        let read = card.git.is_some() || card.git_error.is_some();
+                        !read && !busy(&card.state) && !memory.behind.contains(&card.session_id)
+                    }
+                    None => now - seat.given_at >= STARTS_MS,
+                };
+                if unknown && seat.own && seat.folder.is_dir() {
+                    let question = Question::Left(seat.folder.clone(), seat.branch.clone());
+                    wanted.add(question, &lead.session_id, false);
+                }
+            }
+        }
+    }
+    wanted
+}
+
+/// The cards of a listing, with what `memory` has of git.
 fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<AgentCard> {
+    let sessions = listed(listing, sources, &memory.bases);
+    let card = |session: &ListedSession| card(session, sources, memory);
+    sessions.iter().map(card).collect()
+}
+
+/// The sessions of a listing, each where it worked. The daemon's own review sessions
+/// are not agents.
+fn listed(listing: &Listing, sources: &Sources, bases: &Bases) -> Vec<ListedSession> {
     listing
         .sessions
         .iter()
@@ -826,10 +1134,7 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
             !crate::review::is_review_session(session.name.as_deref())
                 && !crate::describe::is_description_session(session.name.as_deref())
         })
-        .map(|session| {
-            let session = where_it_worked(session, sources, &memory.bases);
-            card(&session, sources, memory)
-        })
+        .map(|session| where_it_worked(session, sources, bases).into_owned())
         .collect()
 }
 
@@ -957,10 +1262,9 @@ fn worktree_is_gone(session: &ListedSession, sources: &Sources) -> bool {
 /// ended: a new one is listed well before that.
 const SILENT_MS: i64 = 60_000;
 
-/// The cards of the sessions volee launched that ended and whose directory is
-/// still there, so that what they left (commits nobody merged) is read like
-/// the work of one that runs. They are not alive and cannot be stopped.
-fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<AgentCard> {
+/// The sessions volee launched that ended and whose directory is still there, so that
+/// what they left (commits nobody merged) is read like the work of one that runs. They are not alive and cannot be stopped.
+fn ended(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<ListedSession> {
     for session in &listing.sessions {
         memory.listed.insert(session.key.id.clone());
     }
@@ -977,14 +1281,12 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
             .collect()
     };
     let now = now().as_millis();
-    let mut found: Vec<AgentCard> = Vec::new();
+    let mut found: Vec<ListedSession> = Vec::new();
     for record in records {
         let Some(id) = record.session_id.clone() else {
             continue;
         };
-        if listing.sessions.iter().any(|s| s.key.id == id)
-            || found.iter().any(|c| c.session_id == id)
-        {
+        if listing.sessions.iter().any(|s| s.key.id == id) || found.iter().any(|s| s.key.id == id) {
             continue;
         }
         let last = sources.digest(&id).and_then(|digest| digest.last.clone());
@@ -1008,18 +1310,18 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
             AgentState::Stopped,
         );
         session.name = Some(record.name.clone());
-        found.push(card(&session, sources, memory));
+        found.push(session);
     }
     // Those that asked something are not over because a listing lacks them, and the
     // ones nobody launched are kept while the person has something to answer.
     let digest = |id: &str| sources.digest(id);
     let gone = &crate::waits::unlisted::gone;
     for session in crate::waits::unlisted::unlisted(&listing.sessions, store, &digest, gone) {
-        let known = found.iter().position(|c| c.session_id == session.key.id);
+        let known = found.iter().position(|s| s.key.id == session.key.id);
         match known {
             Some(_) if !session.alive => {}
-            Some(at) => found[at] = card(&session, sources, memory),
-            None => found.push(card(&session, sources, memory)),
+            Some(at) => found[at] = session,
+            None => found.push(session),
         }
     }
     found
@@ -1029,69 +1331,152 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
 /// coordinator (ADR 0050): the workers' cards never say finished work. It is
 /// there to be read once the coordinator and all its workers rest and nothing
 /// is left to deliver. With several repositories, the first that has some.
-/// Returns the worktrees read.
-fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> Vec<PathBuf> {
-    let bases = std::mem::take(&mut memory.bases);
-    let now = crate::acts::now_ms();
-    let mut folders = Vec::new();
+fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory, now: i64) {
+    let bases = Arc::clone(&memory.bases);
     for at in 0..cards.len() {
-        if bases.has_seat(&cards[at].session_id) {
+        let lead = cards[at].session_id.clone();
+        if bases.has_seat(&lead) {
             cards[at].finished_work = false;
         }
-        let Some(git) = sources.git.as_deref() else {
+        if sources.git.is_none() {
             continue;
-        };
-        let mut read = None;
-        for tree in bases.led_by(&cards[at].session_id) {
+        }
+        let mut read: Option<AgentCard> = None;
+        let mut silent: Vec<AgentCard> = Vec::new();
+        // Whether git is still at it for one of its trees, and nobody did anything there.
+        let (mut waits, mut unmoved) = (false, true);
+        for tree in bases.led_by(&lead) {
             if !tree.folder.is_dir() {
                 continue;
             }
-            folders.push(tree.folder.clone());
-            // `git_facts` asks for the bases.
-            memory.bases = bases.clone();
-            let facts = cached_git_facts(sources, git, &tree.folder, &tree.folder, memory);
+            let Some(answer) = memory.answers.work(&tree.folder).cloned() else {
+                // git is still at it, and never said a thing of it.
+                memory.behind.insert(lead.clone());
+                (waits, unmoved) = (true, false);
+                cards[at].finished_work = false;
+                continue;
+            };
+            let crew = bases
+                .on(tree)
+                .filter_map(|(of, _)| of.session_id.as_deref());
+            let crew = crew.chain([lead.as_str()]);
+            let its = |(record, seat): (_, &volee_proto::records::Seat)| {
+                let mut its = cards.iter().filter(|card| is_of(card, record, seat));
+                memory.answers.late.contains(&seat.folder)
+                    || its.any(|card| memory.behind.contains(&card.session_id))
+            };
+            let behind = memory.answers.is_behind(&answer, crew) || bases.on(tree).any(its);
             let mut card = cards[at].clone();
-            match facts {
-                // The card speaks of this folder now, never of the coordinator's own:
-                // neither its numbers, nor why git could not read it.
-                Ok(Some((repo, facts))) => {
+            // The card speaks of this folder now, never of the coordinator's own:
+            // neither its numbers, nor why git could not read it.
+            (card.git_error, card.git_silence) = (None, None);
+            let mut failure = None;
+            match answer.said {
+                Ok(Said::Work(work)) => {
+                    let Some((repo, facts)) = work.read else {
+                        continue;
+                    };
+                    let landed = work.landed;
                     card.repo = Some(repo);
-                    card.git = facts;
-                    card.git_error = None;
+                    card.git = landed.filter(|_| !card.alive).or(facts);
                 }
-                Ok(None) => continue,
+                Ok(Said::Left(_)) => continue,
                 Err(error) => {
-                    card.repo = None;
-                    card.git = None;
-                    card.git_error = Some(error);
+                    (card.repo, card.git) = (None, None);
+                    failure = Some(error);
                 }
             }
-            if !card.alive {
-                note_landed(&mut card, &tree.folder, sources, memory);
-            }
+            // Nor is it known whether one of its workers has delivered.
+            let mut on = bases.on(tree).filter(|(_, seat)| seat.own);
+            let failure = failure.or_else(|| {
+                on.find_map(|(record, seat)| {
+                    let card = cards.iter().find(|card| is_of(card, record, seat))?;
+                    let there = seat.folder.is_dir();
+                    let why = card.git_error.clone().filter(|_| there)?;
+                    let silence = card.git_silence.clone()?;
+                    Some(Failure { why, silence })
+                })
+            });
             let open = bases.open_mission(&tree.repo, &tree.branch);
             // One its agent did not get waits for somebody, maybe for ever: it holds
             // the merge, and hides nothing that is committed.
             let starts = |of: &volee_proto::records::LaunchRecord| {
                 waiting(&of.actions).iter().any(|a| a.missed.is_none())
             };
-            card.finished_work = finished(&card, sources)
-                && at_rest(cards, &bases, tree, now)
-                && !open.is_some_and(starts);
-            let some = card.git.as_ref().is_some_and(|g| g.ahead > 0 && !g.merged);
-            if some || read.is_none() {
+            let starts = open.is_some_and(starts);
+            let crew = silence::crew(cards, &bases, tree);
+            let work = silence::Work::Mission(crew.as_ref());
+            if let Some(failure) = failure {
+                memory.last.put(&mut card, &tree.folder, failure, work);
+                card.finished_work &= !starts;
+                silent.push(card);
+                continue;
+            }
+            let left = |seat: &volee_proto::records::Seat| memory.answers.left(seat);
+            if behind {
+                memory.behind.insert(lead.clone());
+                // To be read, as long as nobody did more: no act rests on it.
+                let was = memory.last.unmoved(&card, &tree.folder, work);
+                (waits, unmoved) = (true, unmoved && was.is_some());
+                card.finished_work = was == Some(true) && finished(&card, sources) && !starts;
+            } else {
+                card.finished_work =
+                    finished(&card, sources) && at_rest(cards, &bases, tree, now, &left) && !starts;
+                memory.last.keep(&card, &tree.folder, work);
+            }
+            // The others are read too: a silent one holds what volee does by itself.
+            if read
+                .as_ref()
+                .is_none_or(|read| !has_work(read) && has_work(&card))
+            {
                 read = Some(card);
             }
-            if some {
-                break;
-            }
         }
-        if let Some(card) = read {
+        if waits && unmoved {
+            memory.still.insert(lead);
+        } else if waits {
+            memory.still.remove(&lead);
+        }
+        if let Some(card) = shown(read, silent) {
             cards[at] = card;
         }
     }
-    memory.bases = bases;
-    folders
+}
+
+/// The card of the tree that stands for a mission: what git says now is shown before what
+/// it said last of the `silent` ones.
+fn shown(read: Option<AgentCard>, mut silent: Vec<AgentCard>) -> Option<AgentCard> {
+    let was = silent.iter().position(has_work).unwrap_or(0);
+    let said = silent.iter().find_map(|card| card.git_silence.clone());
+    match read {
+        Some(read) if has_work(&read) || !silent.iter().any(has_work) => Some(AgentCard {
+            git_silence: said,
+            ..read
+        }),
+        _ if silent.is_empty() => None,
+        _ => Some(silent.swap_remove(was)),
+    }
+}
+
+/// Whether git said that `card` has commits its base lacks.
+fn has_work(card: &AgentCard) -> bool {
+    let git = card.git.as_ref();
+    git.is_some_and(|git| git.ahead > 0 && !git.merged)
+}
+
+/// Whether `card` is the worker of `record`. One whose session was not noted is known
+/// by its name and its folder.
+fn is_of(
+    card: &AgentCard,
+    record: &volee_proto::records::LaunchRecord,
+    seat: &volee_proto::records::Seat,
+) -> bool {
+    match &record.session_id {
+        Some(session) => *session == card.session_id,
+        None => {
+            card.name.as_ref() == Some(&record.name) && crate::acts::same(&card.cwd, &seat.folder)
+        }
+    }
 }
 
 /// A worker given its place this long ago and still not listed did not start,
@@ -1100,23 +1485,17 @@ const STARTS_MS: i64 = 5 * 60_000;
 
 /// Whether every worker on the branch of `tree` rests and delivered. One that is
 /// not there any more may go on in a session volee does not know as its own yet
-/// (ADR 0063): nothing rests while a session works in its folder.
+/// (ADR 0063): nothing rests while a session works in its folder. `left` says whether
+/// something a worker did is not on the branch of the mission.
 fn at_rest(
     cards: &[AgentCard],
     bases: &Bases,
     tree: &volee_proto::records::MissionTree,
     now: i64,
+    left: &dyn Fn(&volee_proto::records::Seat) -> bool,
 ) -> bool {
     bases.on(tree).all(|(record, seat)| {
-        // One whose session was not noted is known by its name and its folder.
-        let is = |card: &&AgentCard| match &record.session_id {
-            Some(session) => *session == card.session_id,
-            None => {
-                card.name.as_ref() == Some(&record.name)
-                    && crate::acts::same(&card.cwd, &seat.folder)
-            }
-        };
-        let card = cards.iter().find(is);
+        let card = cards.iter().find(|card| is_of(card, record, seat));
         let goes_on = || {
             let mut there = cards.iter().filter(|other| busy(&other.state));
             there.any(|other| crate::acts::inside_dir(&other.cwd, &seat.folder))
@@ -1124,16 +1503,8 @@ fn at_rest(
         if card.is_none_or(|card| !card.alive) && goes_on() {
             return false;
         }
-        // Whether something it did is not on the branch of the mission. In doubt, yes;
-        // nothing is left in a folder that is gone.
-        let left = || {
-            let git = volee_git::GitCli::new();
-            seat.own
-                && seat.folder.is_dir()
-                && git
-                    .undelivered(&seat.folder, &seat.branch)
-                    .map_or(true, |files| !files.is_empty())
-        };
+        // Nothing is left in a folder that is gone.
+        let left = || seat.own && seat.folder.is_dir() && left(seat);
         let Some(card) = card else {
             // It is starting, or it is no more: only what it left counts.
             return now - seat.given_at >= STARTS_MS && !left();
@@ -1141,11 +1512,13 @@ fn at_rest(
         if busy(&card.state) {
             return false;
         }
-        match &card.git {
-            Some(git) => !seat.own || git.ahead == 0,
-            // git just failed for it: asked again, it could take as long to say no more.
-            None if card.git_error.is_some() => !seat.own || !seat.folder.is_dir(),
-            None => !left(),
+        match (&card.git_error, &card.git) {
+            _ if !seat.own => true,
+            // git just failed for it: the numbers are of before, and asked again it
+            // could take as long to say no more.
+            (Some(_), _) => !seat.folder.is_dir(),
+            (None, Some(git)) => git.ahead == 0,
+            (None, None) => !left(),
         }
     })
 }
@@ -1202,6 +1575,7 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         repo: None,
         git: None,
         git_error: None,
+        git_silence: None,
         hooks,
         waits_for_person: None,
         asks_above: None,
@@ -1220,24 +1594,42 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
             base: None,
             base_source: None,
         });
-    // Only a directory inside a git repository is worth a git command.
-    } else if let Some(git) = sources.git.as_deref()
-        && let Some(top) = git_root(&session.cwd)
-    {
-        match cached_git_facts(sources, git, &top, &session.cwd, memory) {
-            Ok(Some((repo, facts))) => {
-                card.repo = Some(repo);
-                card.git = facts;
+    } else if sources.git.is_some() && git_root(&session.cwd).is_some() {
+        let Some(answer) = memory.answers.work(&session.cwd).cloned() else {
+            // git is still at it, and never said a thing of it.
+            memory.behind.insert(card.session_id.clone());
+            return card;
+        };
+        let id = card.session_id.as_str();
+        let behind = memory.answers.is_behind(&answer, [id].into_iter());
+        match answer.said {
+            Ok(Said::Work(work)) => {
+                let Worked { read, landed } = *work;
+                let (repo, facts) = read.unzip();
+                card.repo = repo;
+                card.git = landed.filter(|_| !card.alive).or(facts.flatten());
             }
-            Ok(None) => {}
-            Err(error) => card.git_error = Some(error),
+            Ok(Said::Left(_)) => {}
+            Err(failure) => {
+                let own = silence::Work::Own;
+                memory.last.put(&mut card, &session.cwd, failure, own);
+                return card;
+            }
+        }
+        if behind {
+            memory.behind.insert(card.session_id.clone());
+            // It is still there to be read when it did nothing more. No act rests on it.
+            let own = silence::Work::Own;
+            if let Some(was) = memory.last.unmoved(&card, &session.cwd, own) {
+                memory.still.insert(card.session_id.clone());
+                card.finished_work = was && finished(&card, sources);
+            }
+            return card;
         }
     }
-    if !card.alive {
-        let dir = card.cwd.clone();
-        note_landed(&mut card, &dir, sources, memory);
-    }
+    let dir = card.cwd.clone();
     card.finished_work = finished(&card, sources);
+    memory.last.keep(&card, &dir, silence::Work::Own);
     card
 }
 
@@ -1245,10 +1637,14 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
 /// uncommitted changes there is still something to look at, and a guessed base
 /// proves nothing.
 /// `dir` is where its facts were read.
-fn note_landed(card: &mut AgentCard, dir: &Path, sources: &Sources, memory: &mut Memory) {
-    let (Some(repo), Some(facts)) = (&card.repo, &mut card.git) else {
-        return;
-    };
+fn note_landed(
+    repo: &RepoFacts,
+    facts: &mut GitFacts,
+    dir: &Path,
+    sources: &Sources,
+    cache: &Cache,
+    ask: &dyn Fn(bool),
+) {
     if facts.merged || facts.dirty || facts.ahead == 0 {
         return;
     }
@@ -1256,7 +1652,7 @@ fn note_landed(card: &mut AgentCard, dir: &Path, sources: &Sources, memory: &mut
     let Some(base) = repo.base.as_deref().filter(|_| !guessed) else {
         return;
     };
-    let Some(tip) = memory
+    let Some(tip) = cache
         .facts
         .get(dir)
         .and_then(|cached| cached.key.fingerprint.head.clone())
@@ -1268,6 +1664,8 @@ fn note_landed(card: &mut AgentCard, dir: &Path, sources: &Sources, memory: &mut
         base: base.to_owned(),
         tip: tip.clone(),
     };
+    // git too is asked, whether the proof still holds.
+    ask(false);
     let (forge, ready) = (sources.forge.as_ref(), &sources.forge_ready);
     if let Some(proof) = sources.landed.proof(&work, forge, ready) {
         facts.merged = true;
@@ -1351,35 +1749,74 @@ pub(crate) fn base_refs_modified(top: &Path, base: Option<&str>) -> Vec<Option<S
     stamps
 }
 
-/// The git facts of `cwd`, read again only when the tree moved since they
-/// were read (or a minute passed): one `git status` is all an idle agent
+/// Where a folder is, and what git says of its branch when it has one.
+type Facts = (RepoFacts, Option<GitFacts>);
+
+/// Asks git one question. `ask` is told before each thing that is asked, with whether
+/// it is asked of the forge.
+fn answer(
+    sources: &Sources,
+    bases: &Bases,
+    cache: &mut Cache,
+    question: &Question,
+    ended: bool,
+    ask: &dyn Fn(bool),
+) -> Result<Said, GitError> {
+    let cwd = match question {
+        Question::Work(cwd) => cwd,
+        Question::Left(folder, branch) => {
+            // In doubt, something is left.
+            let Some(git) = sources.git.as_deref() else {
+                return Ok(Said::Left(true));
+            };
+            return Ok(Said::Left(!git.undelivered(folder, branch)?.is_empty()));
+        }
+    };
+    let nothing = Said::Work(Box::default());
+    let (Some(git), Some(top)) = (sources.git.as_deref(), git_root(cwd)) else {
+        return Ok(nothing);
+    };
+    let read = read_or_cached(sources, git, (&top, cwd), cache, bases, ask)?;
+    let landed = match &read {
+        Some((repo, Some(facts))) if ended => {
+            let mut facts = facts.clone();
+            note_landed(repo, &mut facts, cwd, sources, cache, ask);
+            Some(facts)
+        }
+        _ => None,
+    };
+    Ok(Said::Work(Box::new(Worked { read, landed })))
+}
+
+/// The git facts of `cwd`, in the tree at `top`, read again only when the tree moved
+/// since they were read (or a minute passed): one `git status` is all an idle agent
 /// costs.
-fn cached_git_facts(
+fn read_or_cached(
     sources: &Sources,
     git: &dyn Git,
-    top: &Path,
-    cwd: &Path,
-    memory: &mut Memory,
-) -> Result<Option<(RepoFacts, Option<GitFacts>)>, String> {
-    *(sources.asked.lock()).unwrap_or_else(PoisonError::into_inner) = Some(top.to_owned());
-    let Some(fingerprint) = git.fingerprint(top).map_err(|error| error.to_string())? else {
+    (top, cwd): (&Path, &Path),
+    cache: &mut Cache,
+    bases: &Bases,
+    ask: &dyn Fn(bool),
+) -> Result<Option<Facts>, GitError> {
+    let Some(fingerprint) = git.fingerprint(top)? else {
         return Ok(None);
     };
     let key = FactsKey {
         fingerprint,
         index_modified: index_modified(top),
     };
-    if let Some(cached) = memory.facts.get(cwd)
+    if let Some(cached) = cache.facts.get(cwd)
         && cached.key == key
         && cached.read_at.elapsed() < FACTS_TTL
         && cached.base_refs == base_refs_modified(top, cached.repo.base.as_deref())
     {
         return Ok(Some((cached.repo.clone(), cached.facts.clone())));
     }
-    let read = git_facts(sources, git, cwd, &mut memory.tips, &memory.bases)?;
+    let read = git_facts(sources, git, cwd, &mut cache.tips, bases, ask)?;
     match &read {
         Some((repo, facts)) => {
-            memory.facts.insert(
+            cache.facts.insert(
                 cwd.to_path_buf(),
                 CachedFacts {
                     key,
@@ -1391,33 +1828,37 @@ fn cached_git_facts(
             );
         }
         None => {
-            memory.facts.remove(cwd);
+            cache.facts.remove(cwd);
         }
     }
     Ok(read)
 }
 
 /// Where `cwd` sits and what git says of its branch. `Ok(None)` outside a
-/// repository; the error is already a sentence.
+/// repository.
 fn git_facts(
     sources: &Sources,
     git: &dyn Git,
     cwd: &Path,
     memory: &mut HashMap<(PathBuf, String), String>,
     bases: &Bases,
-) -> Result<Option<(RepoFacts, Option<GitFacts>)>, String> {
-    let info = match git.repo_info(cwd) {
-        Ok(Some(info)) => info,
-        Ok(None) => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+    ask: &dyn Fn(bool),
+) -> Result<Option<Facts>, GitError> {
+    ask(false);
+    let Some(info) = git.repo_info(cwd)? else {
+        return Ok(None);
     };
+    ask(false);
     let configured = bases
         .still_there(&info.main_checkout, info.branch.as_deref())
         .base
         .or_else(|| sources.settings.base_at(&info.main_checkout));
-    let (guess, compare) =
-        base_and_comparison(git, &info.main_checkout, info.branch.as_deref(), configured)
-            .unwrap_or_default();
+    let found = base_and_comparison(git, &info.main_checkout, info.branch.as_deref(), configured);
+    let (guess, compare) = match found {
+        // No answer is not "no base": the numbers would go without a word.
+        Err(error @ GitError::TimedOut { .. }) => return Err(error),
+        found => found.unwrap_or_default(),
+    };
     let base = guess.as_ref().map(|guess| guess.branch.clone());
     let repo = RepoFacts {
         name: info.name.clone(),
@@ -1437,9 +1878,8 @@ fn git_facts(
         base,
         unmerged_tip: remembered.as_deref(),
     };
-    let report = git
-        .delivery(&info.top_level, &query)
-        .map_err(|error| error.to_string())?;
+    ask(false);
+    let report = git.delivery(&info.top_level, &query)?;
     let delivery = &report.delivery;
     remember_tip(
         sources,
@@ -1471,7 +1911,8 @@ fn git_facts(
         && facts.unique > 0
         && let Some(tip) = &delivery.tip
     {
-        match pull_request_state(sources, git, &info.main_checkout, branch, base, tip) {
+        let of = (branch.as_str(), base.as_str(), tip.as_str());
+        match pull_request_state(sources, git, &info.main_checkout, of, ask) {
             PrAnswer::Merged(pull_request) => {
                 facts.merged = true;
                 facts.merge_source = Some("pull-request".to_owned());
@@ -1554,9 +1995,8 @@ fn pull_request_state(
     sources: &Sources,
     git: &dyn Git,
     repo: &Path,
-    branch: &str,
-    base: &str,
-    tip: &str,
+    (branch, base, tip): (&str, &str, &str),
+    ask: &dyn Fn(bool),
 ) -> PrAnswer {
     let Some(forge) = &sources.forge else {
         return PrAnswer::Unknown("no forge client (gh) is configured".to_owned());
@@ -1566,6 +2006,7 @@ fn pull_request_state(
         Ok(None) => return PrAnswer::Unknown("the repository has no GitHub remote".to_owned()),
         Err(error) => return PrAnswer::Unknown(error.to_string()),
     };
+    ask(true);
     let key = repo.to_string_lossy();
     let at = now().as_millis();
     let cached = sources.store.as_deref().and_then(|store| {
@@ -1591,6 +2032,8 @@ fn pull_request_state(
     let asked = asked.map(|found| {
         found.filter(|pr| pr.state != PrState::Merged || pr.base.as_deref() == Some(base))
     });
+    // Asked again by the next daemon: that says nothing of the forge.
+    let cut = matches!(asked, Err(GitError::Ended { .. }));
     let cached = match asked {
         Ok(Some(pull_request)) => CachedPullRequest {
             state: pr_state_name(pull_request.state).to_owned(),
@@ -1614,7 +2057,7 @@ fn pull_request_state(
             }
         }
     };
-    if let Some(store) = sources.store.as_deref() {
+    if let Some(store) = sources.store.as_deref().filter(|_| !cut) {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         if let Err(error) = store.cache_pull_request(&key, branch, tip, &cached) {
             tracing::warn!(%error, "cannot cache the forge's answer");
@@ -1703,7 +2146,6 @@ mod tests {
 
     pub(super) fn no_sources(git: Option<Arc<dyn Git>>) -> Sources {
         Sources {
-            asked: Mutex::default(),
             git,
             forge: None,
             store: None,
@@ -1776,8 +2218,11 @@ mod tests {
         let body = serde_json::to_string(&ghost).unwrap();
         store.put_launch("ghost", &body, 1).unwrap();
         let bases = Bases::read(&store);
-        assert!(!at_rest(&[], &bases, &tree, 1_000 + STARTS_MS - 1));
-        assert!(at_rest(&[], &bases, &tree, 1_000 + STARTS_MS));
+        let rests = |cards: &[AgentCard], bases: &Bases, now: i64| {
+            at_rest(cards, bases, &tree, now, &is_left)
+        };
+        assert!(!rests(&[], &bases, 1_000 + STARTS_MS - 1));
+        assert!(rests(&[], &bases, 1_000 + STARTS_MS));
         // It came, and its session was never noted.
         let unnamed = volee_proto::records::LaunchRecord {
             name: "ghost".to_owned(),
@@ -1791,10 +2236,10 @@ mod tests {
         works.name = Some("ghost".to_owned());
         works.cwd = dir.path().join("ghost");
         let works = card(&works, &no_sources(None), &mut Memory::default());
-        assert!(!at_rest(&[works], &bases, &tree, 1_000 + STARTS_MS));
+        assert!(!rests(&[works], &bases, 1_000 + STARTS_MS));
         // What it left, and git cannot say is delivered, is looked at first.
         std::fs::create_dir(dir.path().join("ghost")).unwrap();
-        assert!(!at_rest(&[], &bases, &tree, 1_000 + STARTS_MS));
+        assert!(!rests(&[], &bases, 1_000 + STARTS_MS));
     }
 
     /// The left arrow, or a copy made by hand: its work is not to read yet.
@@ -1826,7 +2271,8 @@ mod tests {
             one.cwd = cwd.to_owned();
             card(&one, &no_sources(None), &mut Memory::default())
         };
-        let rests = |cards: &[AgentCard]| at_rest(cards, &bases, &tree, 1_000 + STARTS_MS);
+        let now = 1_000 + STARTS_MS;
+        let rests = |cards: &[AgentCard]| at_rest(cards, &bases, &tree, now, &is_left);
         let gone = || at("a", AgentState::Stopped, false, &folder);
         let works = |cwd: &Path| at("b", AgentState::Working, true, cwd);
         assert!(rests(&[gone()]));
@@ -1840,7 +2286,17 @@ mod tests {
         assert!(rests(&[there, works(&folder)]));
     }
 
-    fn git(at: &Path, args: &[&str]) {
+    /// What git says of the folder of a worker, in doubt that something is left.
+    fn is_left(seat: &volee_proto::records::Seat) -> bool {
+        let question = Question::Left(seat.folder.clone(), seat.branch.clone());
+        let git = volee_git::GitCli::new();
+        let (sources, mut cache) = (no_sources(Some(Arc::new(git))), Cache::default());
+        let bases = Bases::default();
+        let said = answer(&sources, &bases, &mut cache, &question, false, &|_| {});
+        !matches!(said, Ok(Said::Left(false)))
+    }
+
+    pub(super) fn git(at: &Path, args: &[&str]) {
         let mut git = std::process::Command::new("git");
         git.arg("-C").arg(at);
         git.args(["-c", "user.name=t", "-c", "user.email=t@t"]);
@@ -1858,6 +2314,169 @@ mod tests {
         std::fs::write(repo.join("refund.rs"), "pub fn refund() {}\n").unwrap();
         git(repo, &["add", "refund.rs"]);
         git(repo, &["commit", "-q", "-m", "refund"]);
+    }
+
+    /// git is still at it after a state moved: what is there to be read stays, and goes as
+    /// soon as somebody did more.
+    #[test]
+    fn work_to_read_stays_while_git_is_still_at_it_unless_somebody_did_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let shop = root.join("shop");
+        on_its_branch(&shop);
+        let store = Store::open(&root.join("v.db")).unwrap();
+        let mission = volee_proto::records::LaunchRecord {
+            id: "m".to_owned(),
+            kind: volee_proto::ui::Place::Mission,
+            session_id: Some("lead".to_owned()),
+            mission: Some("refunds".to_owned()),
+            trees: Some(vec![volee_proto::records::MissionTree {
+                repo: shop.clone(),
+                branch: "mission/refunds".to_owned(),
+                folder: shop.clone(),
+                base: "main".to_owned(),
+                made_at: 1_000,
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let worker = volee_proto::records::LaunchRecord {
+            id: "w".to_owned(),
+            session_id: Some("worker".to_owned()),
+            mission: Some("refunds".to_owned()),
+            seat: Some(volee_proto::records::Seat {
+                branch: "worktree-w".to_owned(),
+                mission_folder: shop.clone(),
+                folder: root.join("own"),
+                own: true,
+                given_at: 1_000,
+            }),
+            ..Default::default()
+        };
+        for record in [&mission, &worker] {
+            let body = serde_json::to_string(record).unwrap();
+            store.put_launch(&record.id, &body, 1).unwrap();
+        }
+        let git = volee_git::GitCli::new().env("GIT_CONFIG_GLOBAL", "/dev/null");
+        let sources = Arc::new(no_sources(Some(Arc::new(git))));
+        let bases = Arc::new(Bases::read(&store));
+        let sessions = ["lead", "worker"].map(|id| session(id, AgentState::Idle, true));
+        let asked = wanted(&sessions, &sources, &bases);
+        let said = Arc::new(Repos::default()).read(&sources, &bases, &asked, 1);
+        let mut memory = Memory {
+            bases,
+            ..Memory::default()
+        };
+        let all = said.unwrap();
+        // The cards of the listing `count`, the worker having moved in it and last
+        // stopped at `stopped`: whether the mission is to be read, and nobody did more.
+        let mut read = |count: u64, stopped: i64| {
+            memory.answers = Answers {
+                count,
+                moved: HashMap::from([("worker".to_owned(), count)]),
+                all: all.clone(),
+                ..Answers::default()
+            };
+            memory.behind.clear();
+            memory.still.clear();
+            let mut cards = Vec::new();
+            for (one, at) in sessions.iter().zip([1, stopped]) {
+                let mut card = card(one, &sources, &mut memory);
+                card.hooks.activity.last_stop_at = Some(at);
+                cards.push(card);
+            }
+            missions(&mut cards, &sources, &mut memory, 1_000 + STARTS_MS);
+            assert_eq!(memory.behind.contains("lead"), count > 1);
+            (cards[0].finished_work, memory.still.contains("lead"))
+        };
+        assert_eq!(read(1, 1), (true, false), "read, and finished");
+        assert_eq!(read(2, 1), (true, true), "it moved, and did nothing");
+        assert_eq!(read(3, 1), (true, true), "git is still at it");
+        assert_eq!(read(4, 2), (false, false), "it did more");
+    }
+
+    #[test]
+    fn only_who_does_nothing_came_to_rest() {
+        let sessions = [
+            session("idle", AgentState::Idle, true),
+            session("works", AgentState::Working, true),
+            session("unknown", AgentState::Idle, true),
+        ];
+        let moved = HashMap::from([("idle".to_owned(), 3), ("works".to_owned(), 4)]);
+        assert_eq!(rested(&sessions, &moved), HashMap::from([("idle", 3)]));
+    }
+
+    /// An act on the work of a mission waits for git where its workers are too, and says
+    /// where git was silent.
+    #[test]
+    fn an_act_on_a_mission_is_about_the_folders_of_its_workers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = |name: &str| dir.path().join(name);
+        let (shop, refunds, own) = (path("shop"), path("refunds"), path("own"));
+        let store = Store::open(&path("v.db")).unwrap();
+        let mission = volee_proto::records::LaunchRecord {
+            id: "m".to_owned(),
+            kind: volee_proto::ui::Place::Mission,
+            session_id: Some("lead".to_owned()),
+            mission: Some("refunds".to_owned()),
+            trees: Some(vec![volee_proto::records::MissionTree {
+                repo: shop.clone(),
+                branch: "mission/refunds".to_owned(),
+                folder: refunds.clone(),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let worker = volee_proto::records::LaunchRecord {
+            id: "w".to_owned(),
+            session_id: Some("worker".to_owned()),
+            mission: Some("refunds".to_owned()),
+            seat: Some(volee_proto::records::Seat {
+                branch: "worktree-w".to_owned(),
+                mission_folder: refunds.clone(),
+                folder: own.clone(),
+                own: true,
+                given_at: 1_000,
+            }),
+            ..Default::default()
+        };
+        for record in [&mission, &worker] {
+            let body = serde_json::to_string(record).unwrap();
+            store.put_launch(&record.id, &body, 1).unwrap();
+        }
+        let sources = no_sources(None);
+        let of = |id: &str| {
+            let one = session(id, AgentState::Idle, true);
+            card(&one, &sources, &mut Memory::default())
+        };
+        let mut lead = of("lead");
+        lead.repo = Some(RepoFacts {
+            name: "shop".to_owned(),
+            root: shop,
+            worktree: Some(refunds.clone()),
+            branch: Some("mission/refunds".to_owned()),
+            base: Some("main".to_owned()),
+            base_source: None,
+        });
+        let mut view = AgentsView {
+            agents: vec![lead],
+            ..AgentsView::default()
+        };
+        let about = About::Agent("lead".to_owned());
+        assert_eq!(
+            about.folders(&view, &Bases::read(&store)),
+            [refunds.clone(), own.clone()]
+        );
+        // Whatever volee knows of the workers.
+        let lead = &mut view.agents[0];
+        lead.git_error = Some("git did not finish".to_owned());
+        lead.git_silence = Some(volee_proto::reread::GitSilence {
+            folder: Some(own.clone()),
+            ..Default::default()
+        });
+        let said = crate::acts::unread(lead, "git did not finish");
+        assert!(said.contains(own.to_str().unwrap()), "{said}");
+        assert_eq!(about.folders(&view, &Bases::default()), [refunds, own]);
     }
 
     /// What git says of one repository of a mission says nothing of another one, nor
@@ -1911,20 +2530,28 @@ mod tests {
                 store.put_launch(&record.id, &body, 1).unwrap();
             }
             let git = volee_git::GitCli::new().env("GIT_CONFIG_GLOBAL", "/dev/null");
-            let sources = no_sources(Some(Arc::new(git)));
-            let mut memory = Memory {
-                bases: Bases::read(&store),
-                ..Memory::default()
-            };
+            let sources = Arc::new(no_sources(Some(Arc::new(git))));
             let mut one = session("lead", AgentState::Idle, true);
             one.cwd = cwd.to_owned();
+            let bases = Arc::new(Bases::read(&store));
+            let asked = wanted(std::slice::from_ref(&one), &sources, &bases);
+            let said = Arc::new(Repos::default()).read(&sources, &bases, &asked, 1);
+            let mut memory = Memory {
+                answers: Answers {
+                    count: 1,
+                    all: said.unwrap(),
+                    ..Answers::default()
+                },
+                bases,
+                ..Memory::default()
+            };
             let mut lead = card(&one, &sources, &mut memory);
             lead.hooks.activity.last_stop_at = Some(1);
             let own = session("worker", AgentState::Idle, true);
             let mut worker = card(&own, &no_sources(None), &mut Memory::default());
             worker.git = Some(ahead_by(undelivered));
             let mut cards = [lead, worker];
-            missions(&mut cards, &sources, &mut memory);
+            missions(&mut cards, &sources, &mut memory, 1_000 + STARTS_MS);
             let [lead, _] = cards;
             lead
         };
@@ -1939,8 +2566,16 @@ mod tests {
         // Two repositories, and git fails in the first.
         let holds = read("3.db", &[&docs, &shop], &shop, 1);
         assert!(!holds.finished_work, "its worker did not deliver");
-        let done = read("4.db", &[&docs, &shop], &shop, 0);
-        assert!(done.finished_work && done.git_error.is_none());
+        // Whatever the order, and the silent one is said: the rules wait for it.
+        for (name, trees) in [("4.db", [&*docs, &*shop]), ("5.db", [&*shop, &*docs])] {
+            let done = read(name, &trees, &shop, 0);
+            assert!(done.finished_work && done.git_error.is_none());
+            assert_eq!(
+                done.git_silence.map(|silence| silence.repo).as_deref(),
+                Some("docs")
+            );
+        }
+        let done = read("6.db", &[&docs, &shop], &shop, 0);
         assert_eq!(done.repo.unwrap().root, shop);
     }
 
@@ -1983,19 +2618,21 @@ mod tests {
         let body = serde_json::to_string(&worker).unwrap();
         store.put_launch("w", &body, 1).unwrap();
         let bases = Bases::read(&store);
+        // Its last numbers may be kept beside the error: they are of before.
         let rests = |git: Option<u32>, error: Option<&str>| {
             let mut one = session("a", AgentState::Idle, true);
             one.cwd.clone_from(&own);
             let mut card = card(&one, &no_sources(None), &mut Memory::default());
             card.git = git.map(ahead_by);
             card.git_error = error.map(str::to_owned);
-            at_rest(&[card], &bases, &tree, 1_000 + STARTS_MS)
+            at_rest(&[card], &bases, &tree, 1_000 + STARTS_MS, &is_left)
         };
         let silent = Some("git did not finish");
 
         assert!(rests(Some(0), None), "read, and all delivered");
         assert!(!rests(Some(1), None), "read, and one commit is not");
         assert!(!rests(None, silent), "it could not be read");
+        assert!(!rests(Some(0), silent), "nor can it now");
         // Not read, and nothing failed: git is asked.
         assert!(rests(None, None), "all delivered");
         std::fs::write(own.join("refund.rs"), "pub fn refund() {}\n").unwrap();
@@ -2007,7 +2644,7 @@ mod tests {
         assert!(rests(None, silent) && rests(None, None), "nothing is left");
     }
 
-    fn ahead_by(ahead: u32) -> GitFacts {
+    pub(super) fn ahead_by(ahead: u32) -> GitFacts {
         GitFacts {
             ahead,
             unique: ahead,

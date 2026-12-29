@@ -16,10 +16,12 @@ const ID: &str = "11111111-2222-4333-8444-555555555555";
 
 /// At least a minute, for a loaded machine: a test that passes never waits longer
 /// than it has to.
+const OTHER: &str = "66666666-7777-4888-8999-000000000000";
+
 const TRIES: usize = 2400;
 
 #[derive(Debug)]
-struct Lists(PathBuf);
+struct Lists(Vec<(&'static str, PathBuf)>);
 
 impl Harness for Lists {
     fn kind(&self) -> HarnessKind {
@@ -35,11 +37,13 @@ impl Harness for Lists {
     fn list(&self) -> Result<Listing, HarnessError> {
         Ok(Listing {
             harness: HarnessKind::ClaudeCode,
-            sessions: vec![ListedSession {
-                alive: true,
-                pid: Some(1),
-                ..ListedSession::new(SessionKey::claude(ID), &self.0, AgentState::Done)
-            }],
+            sessions: (self.0.iter())
+                .map(|(id, at)| ListedSession {
+                    alive: true,
+                    pid: Some(1),
+                    ..ListedSession::new(SessionKey::claude(*id), at, AgentState::Done)
+                })
+                .collect(),
             complete: true,
         })
     }
@@ -147,6 +151,21 @@ fn finished() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (dir, repo, tree)
 }
 
+/// Another repository, `beta`, beside the one of [`finished`], and its finished work.
+fn finished_beside(root: &Path) -> PathBuf {
+    let beta = root.join("beta");
+    std::fs::create_dir_all(&beta).unwrap();
+    git(&beta, &["init", "-q", "-b", "main"]);
+    git(&beta, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    let tree = root.join("beta-feat");
+    let at = tree.to_str().unwrap();
+    git(&beta, &["worktree", "add", "-q", "-b", "feat", at]);
+    std::fs::write(tree.join("c.txt"), "three\n").unwrap();
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-q", "-m", "feat: add c"]);
+    tree
+}
+
 /// A finished work on `feat`, in a repository whose rules merge everything, and
 /// what merges by the rules running as in the daemon.
 struct Running {
@@ -158,26 +177,41 @@ struct Running {
 
 impl Running {
     fn start(checks: ChecksState) -> Self {
+        Self::with(checks, Duration::from_millis(100), false, true)
+    }
+
+    /// With `another` repository whose work is finished, which no rule merges, with
+    /// `look_again` as the time a merge waits for its checks, and with no rule at all
+    /// unless `written`.
+    fn with(checks: ChecksState, look_again: Duration, another: bool, written: bool) -> Self {
         let (dir, repo, tree) = finished();
         let root = dir.path().canonicalize().unwrap();
+        let mut listed = vec![(ID, tree)];
+        if another {
+            listed.push((OTHER, finished_beside(&root)));
+        }
         let config = root.join("config");
         std::fs::create_dir_all(&config).unwrap();
         let rules = format!(
             "return {{ auto_merge_repos = {{ '{}' }}, auto_merge = true }}",
             repo.display()
         );
-        std::fs::write(config.join("rules.lua"), rules).unwrap();
+        if written {
+            std::fs::write(config.join("rules.lua"), rules).unwrap();
+        }
         let database = root.join("volee.db");
         let store = Store::open(&database).unwrap();
-        for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
-            let event = NewHookEvent {
-                received_at: at,
-                event: name.to_owned(),
-                session_id: Some(ID.to_owned()),
-                cwd: None,
-                payload: format!(r#"{{"hook_event_name":"{name}","session_id":"{ID}"}}"#),
-            };
-            store.append_hook_event(&event).unwrap();
+        for (id, _) in &listed {
+            for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
+                let event = NewHookEvent {
+                    received_at: at,
+                    event: name.to_owned(),
+                    session_id: Some((*id).to_owned()),
+                    cwd: None,
+                    payload: format!(r#"{{"hook_event_name":"{name}","session_id":"{id}"}}"#),
+                };
+                store.append_hook_event(&event).unwrap();
+            }
         }
         let mut settings = volee_config::Config::default();
         settings.review.enabled = false;
@@ -191,6 +225,18 @@ impl Running {
                 check: None,
             },
         );
+        if another {
+            settings.repos.insert(
+                "beta".to_owned(),
+                volee_config::Repo {
+                    path: root.join("beta"),
+                    base: Some("main".to_owned()),
+                    merge: None,
+                    versions: None,
+                    check: None,
+                },
+            );
+        }
         let forge = Arc::new(Says::new(checks));
         let client = GitCli::new()
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -198,7 +244,7 @@ impl Running {
         let client: Arc<dyn Git> = Arc::new(client);
         let rules = crate::rules::RulesService::new(config);
         let agents = Arc::new(Agents::new(
-            Arc::new(Lists(tree)),
+            Arc::new(Lists(listed)),
             Some(Arc::clone(&client)),
             // Only a merge asks this forge: the count is that of the looks.
             None,
@@ -218,7 +264,7 @@ impl Running {
             projects: None,
         };
         let mut actions = Actions::open(parts, &database).unwrap();
-        actions.look_again = Duration::from_millis(100);
+        actions.look_again = look_again;
         let actions = Arc::new(actions);
         let (stop, stopping) = watch::channel(false);
         let every = Duration::from_millis(50);
@@ -244,6 +290,16 @@ impl Running {
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
         panic!("{what}: {:?}", self.actions.journal(10));
+    }
+
+    /// Proves that the rules are asked about finished work no more once nothing changes,
+    /// but for what was asked before: each time asks git.
+    async fn rests(&self) {
+        let looks = || self.actions.looks.load(Ordering::SeqCst);
+        let before = looks();
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let more = looks() - before;
+        assert!(more <= 4, "asked {more} times while nothing changed");
     }
 
     /// The first line of the Journal, once there is one.
@@ -286,13 +342,14 @@ fn merges(checks: ChecksState, checks_passed: bool) -> Result<(), merge::NotMerg
     };
     let forge = Says::new(checks);
     let git = GitCli::new();
+    let tip = target.tip().unwrap();
     for dry_run in [true, false] {
         let ask = merge::Ask {
             checks_passed,
             dry_run,
             ..merge::Ask::default()
         };
-        let said = merge::merge(&git, Some(&forge), None, &target, ask);
+        let said = merge::merge(&git, Some(&forge), None, &target, &tip, ask);
         let count = usize::from(said.is_ok() && !dry_run);
         assert_eq!(forge.merges(), count, "{checks:?}: {said:?}");
         said?;
@@ -454,16 +511,45 @@ async fn a_merge_that_waits_is_not_looked_at_before_its_time() {
     let cards = actions.agents.peek().unwrap().agents;
     let (_keep, going) = watch::channel(false);
     let actions = Arc::clone(&daemon.actions);
+    let handle = tokio::runtime::Handle::current();
     let before = daemon.forge.asked.load(Ordering::SeqCst);
     tokio::task::spawn_blocking(move || {
         actions.waits().clear();
         for _ in 0..3 {
-            actions.look_again();
-            actions.merge_by_rules(&cards, &going);
+            actions.look_again(true);
+            actions.merge_by_rules(&handle, &cards, &going);
         }
         assert!(actions.next_look().is_some());
     })
     .await
     .unwrap();
     assert_eq!(daemon.forge.asked.load(Ordering::SeqCst), before + 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_repositories_with_finished_work_and_no_rule_are_not_asked_in_turn_for_ever() {
+    let daemon = Running::with(ChecksState::None, Duration::from_secs(60), true, false);
+    daemon
+        .until("never looked", |now| {
+            now.actions.looks.load(Ordering::SeqCst) >= 2
+        })
+        .await;
+    // Something changes while they are at it, at any moment of it.
+    for _ in 0..40 {
+        daemon.actions.assessments.rules().notify();
+        tokio::time::sleep(Duration::from_millis(7)).await;
+    }
+    daemon.rests().await;
+    assert_eq!(daemon.forge.asked.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_merge_that_waits_beside_other_finished_work_asks_git_no_more_until_its_time() {
+    let daemon = Running::with(ChecksState::Pending, Duration::from_secs(60), true, true);
+    daemon
+        .until("never looked", |now| !now.actions.waits().is_empty())
+        .await;
+    daemon.rests().await;
+    assert_eq!(daemon.forge.asked.load(Ordering::SeqCst), 1);
+    assert_eq!(daemon.forge.merges(), 0);
 }
