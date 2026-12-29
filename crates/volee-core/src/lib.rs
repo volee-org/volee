@@ -1,16 +1,19 @@
 //! What the crates of volee share: the states of an agent, what a harness
-//! lists, delivery evidence, finished work, key chords and times. It performs
+//! lists, delivery evidence, finished work, a change read as a pull request and
+//! the order it is read in, key chords and times. It performs
 //! no IO and never reads the clock.
 //!
 //! See the [architecture overview](https://volee-org.github.io/volee/architecture/overview.html)
 //! for how the crates fit together.
 
+pub mod change;
 pub mod choice;
 pub mod chord;
 pub mod delivery;
 pub mod finished;
 pub mod harness;
 pub mod practice;
+pub mod reading;
 pub mod reconcile;
 pub mod state;
 pub mod time;
