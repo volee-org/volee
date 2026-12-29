@@ -211,7 +211,7 @@ def run(j):
     # Started only now: its line to read would be under the cursor before what is asked.
     done = j.prefix + "-work.txt"
     j.agent("maker", WORK.format(done), mode="acceptEdits",
-            extra=("-w", j.prefix + "-maker", "--allowedTools", "Bash(git:*)"))
+            extra=("-w", j.prefix + "-maker", "--allowedTools", "Bash"))
     branch = "worktree-" + j.prefix + "-maker"
     j.require("the maker committed", j.wait(
         lambda: j.sandbox.git("log", "--format=%s", "main.." + branch).stdout.strip(), 120, 1))
