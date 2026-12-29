@@ -90,6 +90,8 @@ pub enum Call {
     Journal,
     /// The last messages between agents.
     Between(u32),
+    /// The last lines of several of them, for the zoom.
+    Tails(volee_proto::output::TailsParams),
     /// What a command an agent launched writes, since the last reading.
     Output(volee_proto::output::OutputParams),
     /// One message between agents, by its id.
@@ -191,6 +193,8 @@ pub enum Reply {
     Journal(Vec<JournalLine>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
+    /// The last lines of what runs, or why they are not read.
+    Tails(Result<volee_proto::output::Tails, String>),
     /// What a command writes: the session, its id, and what was read or why not.
     Output(String, String, Result<volee_proto::output::Output, String>),
     /// The message of this id, alone on its page, or why it is not read.
@@ -1917,6 +1921,7 @@ impl App {
                 }
             }
             Reply::Between(read) => self.talked(read),
+            Reply::Tails(read) => self.tails_read(read),
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
@@ -2062,6 +2067,7 @@ impl App {
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
             .or_else(|| self.output_wakes())
+            .or_else(|| self.tails_wake())
             .or_else(|| self.act.work_moved.then_some(1000))
             .into_iter()
             .chain(self.inbox_pace())

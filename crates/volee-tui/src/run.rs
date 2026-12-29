@@ -751,6 +751,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
             app.next_work(),
             app.answer_due(),
             app.next_output(),
+            app.next_tails(),
         ];
         for next in nexts {
             if let Some(Effect::Call(asked)) = next {
@@ -1316,6 +1317,13 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     None,
                     quick,
                 )))));
+                return;
+            }
+            Call::Tails(params) => {
+                let read =
+                    blocking::call::<volee_proto::output::LaunchedTails>(&socket, params, quick)
+                        .map_err(|error| error.to_string());
+                let _ = sender.send(Message::Reply(Box::new(Reply::Tails(read))));
                 return;
             }
             Call::Output(params) => {

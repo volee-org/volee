@@ -310,7 +310,7 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
 }
 
 /// The parts [`more`] has.
-const MORE: usize = 2;
+const MORE: usize = 3;
 /// The columns from which how something ended is said whole beside its name.
 const ROOMY: usize = 56;
 
@@ -385,7 +385,36 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
     if !calls.is_empty() {
         calls.insert(0, Said::of("LAST ACTIONS", title));
     }
-    [ended, calls]
+    [ended, calls, writes(app, agent, &listed)]
+}
+
+/// The last lines of what `agent` runs, when the daemon read some (ADR 0074): the
+/// first part to go when the room is short.
+fn writes(app: &App, agent: &UiAgent, runs: &[&Drone]) -> Vec<Said> {
+    let dim = fg(theme::DIM);
+    let mut writes = Vec::new();
+    for drone in runs.iter().filter(|drone| drone.ended_at.is_none()) {
+        let Some(tail) = app.tail_of(&agent.session_id, &drone.id) else {
+            continue;
+        };
+        let wrote = crate::output::wrote(app.now, tail.wrote_at, true);
+        writes.push(Said {
+            inset: 0,
+            left: (launched::name(drone), dim),
+            mark: Some(("▷", fg(theme::BLUE))),
+            right: wrote.map(|wrote| (wrote, dim)),
+        });
+        writes.extend(tail.lines.iter().map(|line| Said {
+            inset: 2,
+            left: (line.text.clone(), fg(theme::TEXT)),
+            mark: None,
+            right: None,
+        }));
+    }
+    if !writes.is_empty() {
+        writes.insert(0, Said::of("LAST LINES", bold(theme::MAUVE)));
+    }
+    writes
 }
 
 /// The most that the cards of a zoom on `on` can say, for [`height`].

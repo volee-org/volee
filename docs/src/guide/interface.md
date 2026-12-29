@@ -344,6 +344,11 @@ screen `R` stays the risk. With a daemon older than this volee the window says
 to restart it. The output is read on your machine when you look at it and kept
 nowhere ([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)).
 
+Zoomed on an agent (`+`), its card says the last lines of each command and program that
+runs, at most three each, and when it last wrote, under `LAST LINES`: read once a second,
+only while the zoom is in sight, and the first thing a card leaves out when the room is
+short. `R` shows the rest.
+
 **A mission is said finished, in green, only once nobody works in it.** Until then it has the
 sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
 short; `3 at work` when its coordinator has finished its own turn, or `to read · 3 at work` where

@@ -473,6 +473,8 @@ pub struct App {
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
     pub(crate) talk: crate::talk::Talk,
+    /// The last lines of what runs, for the zoom.
+    pub(crate) last: crate::output::Last,
     /// The window of what an agent launched.
     pub(crate) output: crate::output::Shown,
     /// The first tab of Messages.

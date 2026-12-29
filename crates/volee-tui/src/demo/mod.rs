@@ -465,6 +465,7 @@ impl App {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))
             }
+            Call::Tails(_) => self.reply(Reply::Tails(Ok(volee_proto::output::Tails::default()))),
             Call::Output(asked) => {
                 let read = scene::output(self.now, asked.from.is_some());
                 self.reply(Reply::Output(asked.session, asked.id, Ok(read)))

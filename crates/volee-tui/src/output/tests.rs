@@ -2,10 +2,10 @@
 //! daemon, and how it looks at three sizes. Every output here is made up.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use volee_proto::output::{Line, NoOutput, Output, Place, Reading};
+use volee_proto::output::{Line, NoOutput, Output, Place, Reading, TailOf, Tails};
 use volee_proto::ui::{Drone, DroneSource, How};
 
-use super::{PACE_MS, listed, no_output, state, wrote};
+use super::{PACE_MS, TAILS_MS, listed, no_output, state, wrote};
 use crate::act::Call;
 use crate::app::{App, Effect, Overlay};
 use crate::fixture::NOW;
@@ -362,4 +362,88 @@ fn what_is_not_text_is_said_to_be_so() {
     };
     answer(&mut app, binary);
     assert!(screen(&mut app, 120, 40).contains("not text"));
+}
+
+// ---- the last lines, in the zoom ----------------------------------------------
+
+/// The zoom on the agent of the fixture that launched something.
+fn zoomed() -> App {
+    let mut app = app();
+    let on = launcher(&app);
+    app.selected = Some(on.clone());
+    app.zoom.on = vec![on];
+    app
+}
+
+fn tails(app: &App) -> Tails {
+    Tails {
+        items: vec![TailOf {
+            session: launcher(app),
+            id: "c1".to_owned(),
+            lines: lines(7..10),
+            wrote_at: Some(NOW - 4_000),
+            none: None,
+        }],
+    }
+}
+
+#[test]
+fn the_zoom_says_the_last_lines_of_what_runs_at_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = zoomed();
+        let read = tails(&app);
+        app.tails_read(Ok(read));
+        let drawn = screen(&mut app, width, height);
+        if height >= 40 {
+            assert!(drawn.contains("LAST LINES"), "{drawn}");
+        }
+        insta::assert_snapshot!(format!("zoom_last_lines_{width}x{height}"), drawn);
+    }
+}
+
+#[test]
+fn the_last_lines_are_asked_once_a_second_and_only_while_the_zoom_is_in_sight() {
+    let mut app = app();
+    assert_eq!(app.next_tails(), None, "no zoom, nothing is asked");
+    assert_eq!(app.tails_wake(), None);
+
+    let mut app = zoomed();
+    let Some(Effect::Call(Call::Tails(asked))) = app.next_tails() else {
+        panic!("the zoom asks for the last lines");
+    };
+    assert!(asked.items.iter().any(|which| which.id == "c1"));
+    assert!(asked.items.len() <= volee_proto::output::MAX_TAILS);
+    assert_eq!(asked.lines, volee_proto::output::MAX_TAIL_LINES);
+    assert!(app.tails_wake().is_some());
+    assert_eq!(app.next_tails(), None, "one reading at a time");
+    let read = tails(&app);
+    app.tails_read(Ok(read));
+    assert_eq!(app.next_tails(), None, "and not before a second");
+    app.now += TAILS_MS;
+    assert!(app.next_tails().is_some());
+    app.tails_read(Ok(Tails::default()));
+
+    // Covered by a window, it asks nothing.
+    app.now += TAILS_MS;
+    app.overlay = Some(Overlay::Help);
+    assert_eq!(app.next_tails(), None);
+    assert_eq!(app.tails_wake(), None);
+    app.overlay = None;
+
+    // The zoom closed: nothing is asked and nothing read is kept.
+    app.zoom.on.clear();
+    assert_eq!(app.next_tails(), None);
+    assert!(app.tail_of(&launcher(&app), "c1").is_none());
+}
+
+#[test]
+fn a_daemon_that_does_not_know_the_last_lines_is_not_asked_again() {
+    let mut app = zoomed();
+    assert!(app.next_tails().is_some());
+    app.tails_read(Err("unknown method".to_owned()));
+    app.now += 10 * TAILS_MS;
+    assert_eq!(app.next_tails(), None);
+    assert_eq!(app.tails_wake(), None);
+    let drawn = screen(&mut app, 190, 50);
+    assert!(!drawn.contains("LAST LINES"), "{drawn}");
 }

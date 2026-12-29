@@ -9,12 +9,18 @@ mod draw;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
+
 use ratatui::crossterm::event::KeyCode;
-use volee_proto::output::{Line, NoOutput, Output, OutputParams, Place};
-use volee_proto::ui::{Drone, UiAgent};
+use volee_proto::output::{
+    Line, MAX_TAIL_LINES, MAX_TAILS, NoOutput, Output, OutputParams, Place, TailOf, Tails,
+    TailsParams, Which,
+};
+use volee_proto::ui::{Drone, DroneSource, UiAgent};
 
 use crate::act::Call;
 use crate::app::{App, Effect, Overlay};
+use crate::drawer::Shape;
 use crate::launched;
 
 pub(crate) use draw::draw;
@@ -25,6 +31,20 @@ pub(crate) const PACE_MS: i64 = 500;
 const SLOW_MS: i64 = 2_000;
 /// The most lines kept of one output: the oldest go first.
 const KEPT: usize = 20_000;
+
+/// The shortest time between two readings of the last lines, for the zoom.
+const TAILS_MS: i64 = 1_000;
+
+/// The last lines of what runs under the cards of the zoom.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Last {
+    /// By the session of the agent and the id of what it launched.
+    said: HashMap<(String, String), TailOf>,
+    asked: bool,
+    read_at: i64,
+    /// The daemon does not know the request: it is not asked again.
+    unknown: bool,
+}
 
 /// What the window shows.
 #[derive(Clone, Debug, Default)]
@@ -356,5 +376,74 @@ impl App {
             }
             Err(why) => self.output.why = Some(why),
         }
+    }
+}
+
+impl App {
+    /// The commands and programs whose last lines the zoom can show now: those that
+    /// run under the agent zoomed on and under its agents, while the tree is in sight.
+    fn tails_wanted(&self) -> Vec<Which> {
+        let seen = self.uncovered(Shape::Tree) && self.overlay.is_none() && self.live.is_none();
+        let on = self.zoom.on.last().filter(|_| seen);
+        let Some(on) = on.and_then(|on| self.agent(on)) else {
+            return Vec::new();
+        };
+        let agents = crate::tree::zoomed(self, on).into_iter();
+        let all = agents.flat_map(|agent| {
+            let reads = |drone: &&Drone| {
+                drone.ended_at.is_none()
+                    && matches!(drone.source, DroneSource::Command | DroneSource::Program)
+            };
+            agent.drones.iter().filter(reads).map(|drone| Which {
+                session: agent.session_id.clone(),
+                id: drone.id.clone(),
+            })
+        });
+        all.take(MAX_TAILS).collect()
+    }
+
+    /// The reading of the last lines to ask for now: once a second, one at a time,
+    /// and never when the zoom is closed or covered.
+    pub fn next_tails(&mut self) -> Option<Effect> {
+        let items = self.tails_wanted();
+        if items.is_empty() {
+            self.last.said.clear();
+            return None;
+        }
+        let due =
+            !self.last.unknown && !self.last.asked && self.now - self.last.read_at >= TAILS_MS;
+        due.then(|| {
+            self.last.asked = true;
+            self.last.read_at = self.now;
+            Effect::Call(Call::Tails(TailsParams {
+                items,
+                lines: MAX_TAIL_LINES,
+            }))
+        })
+    }
+
+    /// How often the screen wakes for the last lines, while the zoom shows some.
+    pub(crate) fn tails_wake(&self) -> Option<u64> {
+        let waits = self.demo.is_none() && !self.last.unknown && !self.tails_wanted().is_empty();
+        waits.then_some(1_000)
+    }
+
+    /// The daemon answered. One that does not know the request is not asked again.
+    pub(crate) fn tails_read(&mut self, read: Result<Tails, String>) {
+        self.last.asked = false;
+        if let Ok(read) = read {
+            let by_id = |tail: TailOf| ((tail.session.clone(), tail.id.clone()), tail);
+            self.last.said = read.items.into_iter().map(by_id).collect();
+        } else {
+            self.last.unknown = true;
+            self.last.said.clear();
+        }
+    }
+
+    /// The last lines of what the agent of `session` launched under `id`, when the
+    /// zoom has them.
+    pub(crate) fn tail_of(&self, session: &str, id: &str) -> Option<&TailOf> {
+        let tail = self.last.said.get(&(session.to_owned(), id.to_owned()))?;
+        (!tail.lines.is_empty()).then_some(tail)
     }
 }
