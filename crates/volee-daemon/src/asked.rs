@@ -67,6 +67,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         trees::MissionRelease::NAME => ToItsEnd("the release of a worker"),
         roles::RolesLink::NAME => ToItsEnd("a role"),
         notice::RolesTell::NAME => ToItsEnd("telling an agent its role"),
+        notice::RolesInstruct::NAME => ToItsEnd("the text of a role"),
         RecordsPut::NAME | RecordsClose::NAME | LaunchStarts::NAME => ToItsEnd("a launch"),
         RecordsCloseMission::NAME => ToItsEnd("closing a mission"),
         RecordsEnding::NAME => ToItsEnd("ending an agent"),

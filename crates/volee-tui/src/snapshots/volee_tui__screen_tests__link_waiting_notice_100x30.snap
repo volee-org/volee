@@ -19,12 +19,12 @@ expression: "screen(&mut app, 100, 30)"
 │   ║                                                                                          ║ │ ┃
 ╰─ ?║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║─╯ ┃
 ╭─ t║  It stays where it is and is not typed in.                                               ║─╮ ┃
-│ ○ ║                                                                                          ║ │ ┃
-│ re║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║ │ ┃
-│ br║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║─╯ ┃
-│ ro║    for the work in progress.                                                             ║─╮ ┃
-│ st║  An AI without hooks: copy these words to it yourself.                                   ║ │ ┃
-│ le║                                                                                          ║ │ ┃
+│ ○ ║  A lead or a coordinator gets the text of its role once, at its next turn.               ║ │ ┃
+│ re║                                                                                          ║ │ ┃
+│ br║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║─╯ ┃
+│ ro║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║─╮ ┃
+│ st║    for the work in progress.                                                             ║ │ ┃
+│ le║  An AI without hooks: copy these words to it yourself.                                   ║ │ ┃
 │ ct║                                                                                          ║─╯ ┃
 │ wh║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   ┃
 │ to║                                                                                          ║   ┃

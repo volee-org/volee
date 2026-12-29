@@ -436,7 +436,7 @@ impl App {
                 }
                 self.done("risk", String::new())
             }
-            Call::Link(session, role) => {
+            Call::Link(session, role, _) => {
                 let said = role.words();
                 let moved = self.changed(|snapshot, _| {
                     if let Some(agent) = find(snapshot, &session) {

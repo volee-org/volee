@@ -389,6 +389,30 @@ fn finishing(volee: &str) -> String {
     )
 }
 
+/// `own` then `volee` when they fit in `max` characters; else the person's
+/// words and what always holds, with where the rest is read; else what always
+/// holds alone. What always holds is never the part left out.
+pub(super) fn within(own: &str, volee: &str, role: &str, program: &str, max: usize) -> String {
+    let fits = |text: &str| text.chars().count() <= max;
+    let whole = format!("{own}{volee}");
+    if fits(&whole) {
+        return whole;
+    }
+    let always = volee.find(ALWAYS).map_or("", |at| &volee[at + 1..]);
+    let read = format!("read it with `{program} instructions show {role}`");
+    let short = format!(
+        "{own}volee's own way of working for a {role} is left out here, for its length: \
+         {read}.\n\n{always}"
+    );
+    if fits(&short) {
+        return short;
+    }
+    format!(
+        "The person's own instructions for a {role} and volee's way of working are left out \
+         here, for their length: {read}, before you go on.\n\n{always}"
+    )
+}
+
 /// The brief of `request`: volee's text for its role.
 pub(super) fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);

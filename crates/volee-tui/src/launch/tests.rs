@@ -1162,3 +1162,74 @@ fn told_with(kind: Kind, setup: &Setup) -> String {
     };
     whole_brief(&request, setup).unwrap().1
 }
+
+/// ADR 0078, section 5: a session the person names gets the text of its role
+/// once, within the limit of a notice, and what always holds is never cut.
+#[test]
+fn a_named_session_is_told_its_role_within_the_limit_of_a_notice() {
+    use volee_proto::notice::ROLE_TOLD_MAX;
+    use volee_proto::roles::Role;
+    let folder = tempfile::tempdir().unwrap();
+    let mut setup = setup();
+    setup.instructions = folder.path().to_owned();
+    let coordinator = Role::Coordinator {
+        mission: "refunds".to_owned(),
+        lead: None,
+        objective: None,
+    };
+    std::fs::write(
+        own::file(folder.path(), Kind::Mission, None),
+        "Deliver every hour.\n",
+    )
+    .unwrap();
+    let text = role_text(&coordinator, &setup).unwrap();
+    assert!(
+        text.chars().count() <= ROLE_TOLD_MAX,
+        "{}",
+        text.chars().count()
+    );
+    assert!(text.starts_with("THE PERSON'S OWN INSTRUCTIONS"), "{text}");
+    assert!(
+        text.contains("Deliver every hour.") && text.contains("\"refunds\""),
+        "{text}"
+    );
+    assert!(text.contains("WHAT ALWAYS HOLDS"), "{text}");
+    // A lead's text is over the limit: the person's words and what always holds.
+    std::fs::write(own::file(folder.path(), Kind::Lead, None), "Be brief.\n").unwrap();
+    let lead = role_text(&Role::Lead, &setup).unwrap();
+    assert!(
+        lead.chars().count() <= ROLE_TOLD_MAX,
+        "{}",
+        lead.chars().count()
+    );
+    for said in [
+        "Be brief.",
+        "is left out here",
+        "instructions show lead`",
+        "Never wait in a loop",
+    ] {
+        assert!(lead.contains(said), "{said}: {lead}");
+    }
+    assert!(!lead.contains("YOUR FIRST TURN"), "{lead}");
+    // Words of the person too long for a notice: what always holds alone, and said.
+    std::fs::write(
+        own::file(folder.path(), Kind::Lead, None),
+        "x ".repeat(ROLE_TOLD_MAX),
+    )
+    .unwrap();
+    let lead = role_text(&Role::Lead, &setup).unwrap();
+    assert!(lead.chars().count() <= ROLE_TOLD_MAX);
+    assert!(
+        lead.starts_with("The person's own instructions for a lead and volee's"),
+        "{lead}"
+    );
+    assert!(lead.contains("Never wait in a loop"), "{lead}");
+    // A worker was given a task: nothing is told. A file that cannot be read: nothing.
+    let worker = Role::Worker {
+        mission: None,
+        lead: None,
+    };
+    assert_eq!(role_text(&worker, &setup), None);
+    std::fs::write(own::file(folder.path(), Kind::Lead, None), [0xff, 0xfe]).unwrap();
+    assert_eq!(role_text(&Role::Lead, &setup), None);
+}

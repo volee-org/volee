@@ -1394,7 +1394,7 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let shown = |list| sender.send(Message::Reply(Box::new(Reply::Worktrees(list))));
                 follow_worktrees(&socket, quick, shown).map(Reply::Worktrees)
             }
-            Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
+            Call::Link(session, role, told) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
                 volee_proto::roles::LinkParams {
                     session,
@@ -1404,17 +1404,35 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 },
                 quick,
             )
-            .map(|linked| Reply::Acted {
-                title: "link",
-                acted: Acted {
-                    ok: true,
-                    message: format!(
-                        "{} is now {}. It stays where it is and is not typed in. Its role: {}.",
-                        linked.name.as_deref().unwrap_or(&linked.session_id),
-                        linked.said,
-                        linked.told
-                    ),
-                },
+            .map(|linked| {
+                // The text of its role, once, in the notice that waits for it.
+                let text = told.clone().map(|text| {
+                    let params = volee_proto::notice::InstructParams {
+                        session_id: linked.session_id.clone(),
+                        text,
+                    };
+                    blocking::call::<volee_proto::notice::RolesInstruct>(&socket, params, quick)
+                });
+                let text = match text {
+                    Some(Ok(done)) if done.ok => {
+                        " With it, once, the whole text of its role, your own instructions first."
+                    }
+                    Some(_) => " The whole text of its role is not given with it.",
+                    None => "",
+                };
+                Reply::Acted {
+                    title: "link",
+                    acted: Acted {
+                        ok: true,
+                        message: format!(
+                            "{} is now {}. It stays where it is and is not typed in. Its role: \
+                             {}.{text}",
+                            linked.name.as_deref().unwrap_or(&linked.session_id),
+                            linked.said,
+                            linked.told
+                        ),
+                    },
+                }
             }),
             Call::SendReports(session) => blocking::call::<volee_proto::report::ReportsSendNow>(
                 &socket,
