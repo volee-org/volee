@@ -1,45 +1,6 @@
 ---
 source: crates/volee-tui/src/settings/practice/tests.rs
-assertion_line: 339
-expression: shown
+expression: "rows.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  advice: builder is done: fix/cart can merge into main · ! answers · ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
-│   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
-│                          │┃             │ shop                                                         │             ┃
-│ ▾ MISSIONS ───────────── │┃             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │             ┃
-│   ◆ auth-refactor      ⠋ │┃             │ Opus 5.5                                                     │             ┃
-│   ◆ checkout           ◉ │┃             ╰──────────────────────────────────────────────────────────────╯             ┃
-│                          │┃                                             •                                            ┃
-│ ▾ ON THEIR OWN ───────── │┃  ╭─ ◆ auth-refactor ─ ⠋ working · 7 min ─╮  ┃  ╭─ ◆ checkout ─────── ◉ 1 worker waits ─╮ ┃
-│   ⠋ nightly-deps       ⠋ │┃  │ shop-api                              │┈┈┃┈┈│ Sell more than one thing per cart     │ ┃
-│   ○ try-ratatui        ○ │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%                      │     │ 1 waits · 1 finished · 1 working      │ ┃
-│                          │┃  │ Opus 5.5                              │     │ shop-api, shop-docs, shop-web         │ ┃
-│                          │┃  ╰───────────────────────────────────────╯     │ ctx ▰▰▰▱▱▱▱▱ 38%                      │ ┃
-│                          │┃                                                ╰───────────────────────────────────────╯ ┃
-│                          │┃                                                 • ┏━ api-orders ━━━━━ ▷1 ◉ permission ━┓ ┃
-│                          │┃     ╭─ try-ratatui ──── ○ idle · 52 min ─╮      •┈┃ +212 −18 ↑3                    38% ┃ ┃
-│                          │┃     │ Try ratatui widgets on a scratch   │      ┊ ┗━ + zoom · M answer · o detail ━━━━━┛ ┃
-│                          │┃     │ project                            │      ┊   ◆ cart totals                 2 min  ┃
-│                          │┃     │ main                               │      ┊   ◎ watch the build             4 min  ┃
-│                          │┃     ╰────────────────────────────────────╯      ┊   ▶ cargo test --workspace      5 min  ┃
-│                          │┃                                                 • ╭─ docs-api ─── ✓ finished · 26 min ─╮ ┃
-│                          │┃     ╭─ nightly-deps ─── ⠋ working · 1 h ─╮      •┈│ +40 −0 ↑1                          │ ┃
-╰─ ? keys ─────────────────╯┃     │ deps                               │      ┊ │ Documents the orders endpoints     │ ┃
-╭─ api-orders ─────────────╮┃     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │      ┊ │ docs/orders                        │ ┃
-│ ◉ permission · 12 min    │┃     │ Opus 5.5                           │      ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┃
-│ Waits for permission, in │┃     ╰────────────────────────────────────╯      ┊ ╰────────────────────────────────────╯ ┃
-│ its terminal.            │┃                                                 • ╭─ web-checkout ─ ⠋ working · 3 min ─╮ ┃
-│ repo     shop-api        │┃                                                 •┈│ changes CartPage.tsx               │ ┃
-│ branch   feat/orders     │┃                                                   │ +96 −4 ↑1                      22% │ ┃
-│ changes  +212 −18 ↑3     │┃                                                   │ Rebuilds the checkout page         │ ┃
-│ mission  checkout        │┃                                                   │ feat/checkout                      │ ┃
-│ role     worker          │┃                                                   ╰────────────────────────────────────╯ ┃
-│ model    Opus 5.5        │┃                                                                                          ┃
-│ ctx      38%             │┃                                                                                          ┃
-│ where    a terminal      │┃                                                                                          ┃
-│ ◇ cart totals            │┃                                                                                          ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  │ M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

@@ -1,28 +1,6 @@
 ---
 source: crates/volee-tui/src/settings/practice/tests.rs
-expression: shown
+expression: "rows.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  advice: builder is done: fix/cart can merge into main · ! answers · ◇ 2 withou…
-┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
-┃       │ missions 2  workers 3                                    38% │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
-┃                                       •                                      ┃
-┃  ╭─ ◆ auth-refactor ─── ⠋ working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
-┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
-┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
-┃                                           • ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
-┃     ╭─ try-ratatui ─────── ○ idle ─╮      •┈┃ shop-api                     ┃ ┃
-┃     │ Try ratatui widgets on a sc… │      ┊ ┗━ + zoom · M answer ━━━━━━━━━━┛ ┃
-┃     ╰──────────────────────────────╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
-┃     ╭─ nightly-deps ─── ⠋ working ─╮      •┈│ +40 −0 ↑1                38% │ ┃
-┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
-┃     ╰──────────────────────────────╯      • ╭─ web-checkout ─── ⠋ working ─╮ ┃
-┃                                           •┈│ changes CartPage.tsx         │ ┃
-┃                                             ╰──────────────────────────────╯ ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

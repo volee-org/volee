@@ -72,7 +72,7 @@ impl App {
     /// `!`: opens the advice that is said, whatever agent is selected.
     pub(crate) fn open_advice(&mut self) {
         match &self.snapshot.practice.advice {
-            Some(advice) => self.overlay = Some(Overlay::Advice(Box::new(advice.clone()))),
+            Some(advice) => self.overlay = Some(Overlay::Advice(advice.clone())),
             None => self.say("no advice is said now".to_owned()),
         }
     }

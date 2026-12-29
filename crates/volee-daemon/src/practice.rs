@@ -381,7 +381,7 @@ impl Practices {
             said: self.said(),
             silenced: self.silenced(),
             known: true,
-            advice: self.advice(snapshot),
+            advice: self.advice(snapshot).map(Box::new),
         }
     }
 

@@ -315,7 +315,7 @@ fn the_question_at_three_sizes() {
 /// An advice the daemon chose to say: a merge that would pass.
 fn advised(yes: bool) -> View {
     let mut view = invented();
-    view.advice = Some(volee_proto::practice::Advice {
+    view.advice = Some(Box::new(volee_proto::practice::Advice {
         id: "auto_merge/project:shop/abc".to_owned(),
         practice: AUTO_MERGE.to_owned(),
         subject: Subject::Project("shop".to_owned()),
@@ -324,7 +324,7 @@ fn advised(yes: bool) -> View {
         why: "it passes what a merge asks (low risk), and only waits for your key".to_owned(),
         yes: yes.then(|| "merges fix/cart into main now".to_owned()),
         always: Scope::Project("shop".to_owned()),
-    });
+    }));
     view
 }
 
@@ -336,7 +336,9 @@ fn the_row_says_what_was_seen_with_its_number_and_the_window_has_three_answers()
         // Somebody who never presses the key still read the fact.
         let fact = "advice: builder is done: fix/cart can merge into main";
         assert!(shown.contains(fact), "{shown}");
-        insta::assert_snapshot!(format!("advice_row_{width}x{height}"), shown);
+        // Only its rows: the rest of the screen is other tests' to keep.
+        let rows: Vec<&str> = shown.lines().take(2).collect();
+        insta::assert_snapshot!(format!("advice_row_{width}x{height}"), rows.join("\n"));
         assert_eq!(key(&mut app, KeyCode::Char('!')), None);
         assert!(matches!(app.overlay, Some(Overlay::Advice(_))));
         let shown = screen(&mut app, width, height);
@@ -349,7 +351,7 @@ fn the_row_says_what_was_seen_with_its_number_and_the_window_has_three_answers()
 
 #[test]
 fn the_why_is_shortened_before_the_fact() {
-    let advice = advised(true).advice.unwrap();
+    let advice = *advised(true).advice.unwrap();
     let narrow = super::advice::line(&advice, 60);
     assert!(narrow.contains(&advice.seen), "{narrow}");
     assert!(!narrow.contains("it passes"), "{narrow}");
