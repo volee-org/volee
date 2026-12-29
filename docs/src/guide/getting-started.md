@@ -50,8 +50,12 @@ where you are.
    does not start one in a folder you never said you trust: volee then shows its
    reason whole, and `t` opens Claude Code there, in volee, for you to answer. Close
    it, and the session starts. volee never answers for you. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
-   following the session), with a prompt that gives it what volee found. It reads your home without
-   asking each time (it cannot write anything), asks when it hesitates, and
+   following the session), with a prompt that gives it what volee found. volee asks it
+   to read only the marks of projects (`README`, `CLAUDE.md`, `package.json` and the like)
+   and to stay out of keys, credentials, `.env` files and `~/.config`. Nothing prevents it
+   from reading more, with your rights and your settings: `m` does this step by hand, with
+   no AI. It has no tool to edit files, and Claude Code asks before a command unless your
+   settings allow it. It asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
    test or scratch folders it suggests to ignore. When it has
    handed the list over, the session says that it has finished, gives a short
