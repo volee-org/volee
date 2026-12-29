@@ -1270,7 +1270,7 @@ mod tests {
         assert!(second.lines.iter().all(|line| line.no_newline));
         assert_eq!(second.lines[0].facing, Some(10));
 
-        let cut = patch_of(b"@@ -0,0 +1,3 @@\n+one\n+two\n+thr", true);
+        let cut = patch_of(b"@@ -0,0 +1,3 @@\n+one\n+two\n+hal", true);
         assert_eq!(cut.added, 2, "half a line is not a line");
     }
 
