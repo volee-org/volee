@@ -238,6 +238,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Nothing is lost: the hold is written in the file of the reports, so a held report
   survives the daemon, and it leaves once, with the proof ADR 0030 asks. The key that
   sends it now only frees it: the same wake carries it.
+- Under `propose` nothing is held. The wake leaves as in 0.31, and its line in the
+  Journal carries the advice: what the wake asked (nothing), the state of the cache, and
+  where to turn the practice on. Once a day per parent at most, and not at all once the
+  advice was refused twice for that agent. It is a line of the Journal, not a card with
+  three answers yet: that comes with the advice of section 4.
 - Class: **on by default**. Off, reports leave as they do in 0.31.
 
 **5.4 A check that passes or fails, in each brief (`check_in_brief`).**

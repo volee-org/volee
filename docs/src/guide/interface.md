@@ -524,6 +524,12 @@ held*, and the Journal says each hold, why, and how to send it. `space a h` on t
 agent, or `volee report now <agent>`, sends now what volee holds for it. The rule is
 fixed: no model decides what waits.
 
+Under *volee proposes* nothing is held: the report leaves as before, and the Journal
+line of that wake says, once a day for one agent at most, what holding it would have
+spared and where to turn the practice on (`quiet_reports`, in the settings). Under
+*never*, reports leave as before and nothing is said. The setting is read where the
+agent that gets the report works: for all, for its project, for its mission.
+
 ## Writing to an agent
 
 `w` (or `space a s`) opens a window that writes to the selected agent without

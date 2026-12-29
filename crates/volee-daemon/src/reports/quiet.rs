@@ -34,7 +34,6 @@ pub(crate) enum Mode {
     #[default]
     Off,
     /// volee does nothing by itself, and says what it would have held.
-    #[allow(dead_code)] // Until the setting of the practices is read here.
     Propose,
     /// volee holds and groups.
     Do,
@@ -56,7 +55,11 @@ pub(crate) struct Weighs {
 /// The practice, for one round.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Quiet {
+    /// For a parent that [`Self::modes`] does not name.
     pub(crate) mode: Mode,
+    /// By session of a parent: the setting is set for all, for a project or
+    /// for a mission, and the narrowest wins.
+    pub(crate) modes: HashMap<String, Mode>,
     /// By session of a parent. One that is absent is not known.
     pub(crate) parents: HashMap<String, Weighs>,
 }
@@ -78,7 +81,16 @@ impl Quiet {
                 (agent.session_id.clone(), weighs)
             })
             .collect();
-        Self { mode, parents }
+        Self {
+            mode,
+            modes: HashMap::new(),
+            parents,
+        }
+    }
+
+    /// What the person chose where `parent` works.
+    pub(crate) fn mode_for(&self, parent: &str) -> Mode {
+        self.modes.get(parent).copied().unwrap_or(self.mode)
     }
 
     /// What is known of `parent`.

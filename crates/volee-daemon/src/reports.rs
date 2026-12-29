@@ -1694,10 +1694,10 @@ impl File {
         quiet: &Quiet,
         now: i64,
     ) -> ((Vec<Report>, Vec<Report>), bool) {
-        let on = wake && quiet.mode == Mode::Do;
         let held: HashMap<&str, Held> = parents
             .iter()
-            .filter(|(_, state)| on && matches!(state, Parent::Rests | Parent::Stopped))
+            .filter(|(parent, _)| wake && quiet.mode_for(parent) == Mode::Do)
+            .filter(|(_, state)| matches!(state, Parent::Rests | Parent::Stopped))
             .filter_map(|(parent, _)| Some((parent.as_str(), self.quiet_of(parent, quiet, now)?)))
             .collect();
         let held: HashMap<String, Held> =
@@ -1768,7 +1768,8 @@ impl File {
         for (parent, reports) in by_parent {
             // One that asks nothing is never given up while its parent exists: it
             // is held, shown, and leaves with the next turn.
-            let kept = |r: &Report| quiet.mode == Mode::Do && !r.asks && r.what.wakes();
+            let does = quiet.mode_for(parent) == Mode::Do;
+            let kept = |r: &Report| does && !r.asks && r.what.wakes();
             let (old, fresh): (Vec<&Report>, Vec<&Report>) = reports
                 .into_iter()
                 .partition(|r| now - r.created_at >= WAITS_MS && !kept(r));
@@ -1797,7 +1798,7 @@ impl File {
                     if !wake || !fresh.iter().any(|r| r.what.wakes() || r.urged) {
                         continue;
                     }
-                    if quiet.mode == Mode::Do && self.quiet_of(parent, quiet, now).is_some() {
+                    if does && self.quiet_of(parent, quiet, now).is_some() {
                         continue;
                     }
                     let newest = fresh.iter().map(|r| r.created_at).max().unwrap_or(now);
@@ -2204,6 +2205,7 @@ pub(crate) struct Watcher {
     pub(crate) database: PathBuf,
     pub(crate) live: Arc<crate::settings::Live>,
     pub(crate) delegation: Arc<delegation::Setting>,
+    pub(crate) practices: Arc<crate::practice::Practices>,
     pub(crate) actions: Arc<crate::actions::Actions>,
     pub(crate) agents: Arc<crate::agents_view::Agents>,
     pub(crate) snapshots: watch::Receiver<Option<Arc<Snapshot>>>,
@@ -2217,6 +2219,33 @@ fn now_ms() -> i64 {
         })
 }
 
+/// What the person chose for the quiet reports where `parent` works (ADR 0079):
+/// volee holds them, only says what it would have held, or leaves them as before.
+/// An advice refused twice for this agent is not said again.
+fn mode_of(practices: &crate::practice::Practices, snapshot: &Snapshot, parent: &str) -> Mode {
+    use volee_core::practice::{Part, Place, QUIET_REPORTS, Subject, Verdict, find};
+    let Some(practice) = find(QUIET_REPORTS) else {
+        return Mode::Off;
+    };
+    let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
+    let place = Place {
+        project: agent.and_then(|a| a.repo.as_deref()),
+        mission: agent.and_then(|a| a.mission.as_deref()),
+    };
+    let subject = Subject::Agent(parent.to_owned());
+    match practices
+        .stance(practice, Part::Act, &place, Some(&subject))
+        .verdict
+    {
+        Verdict::Do => Mode::Do,
+        Verdict::Propose => Mode::Propose,
+        Verdict::Nothing => Mode::Off,
+    }
+}
+
+/// How often the advice of the quiet reports is said for one parent.
+const ADVICE_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
+
 /// What the watcher remembers beside the file, for when it cannot be written.
 #[derive(Default)]
 struct Memory {
@@ -2224,6 +2253,8 @@ struct Memory {
     wakes: HashMap<String, i64>,
     /// How a wake ended, not written yet.
     unsaved: Vec<Ended>,
+    /// When the advice of the quiet reports was last said, by parent.
+    advised: HashMap<String, i64>,
 }
 
 /// How a wake ended.
@@ -2373,6 +2404,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
         }
         were_off |= !settings.enabled;
         if let Some(snapshot) = snapshot.filter(|_| !were_off) {
+            let practices = Arc::clone(&watcher.practices);
             let (path, store, actions, agents, program, wake, delegation) = (
                 watcher.path.clone(),
                 Arc::clone(&store),
@@ -2396,7 +2428,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
                     &program,
                     wake,
                     delegation.on(),
-                    Mode::Off,
+                    &practices,
                     &latest,
                     &stopping,
                     &mut memory.lock().unwrap_or_else(PoisonError::into_inner),
@@ -2483,7 +2515,7 @@ fn round(
     program: &str,
     wake: bool,
     lead_answers: bool,
-    mode: Mode,
+    practices: &crate::practice::Practices,
     latest: &watch::Receiver<Option<Arc<Snapshot>>>,
     stop: &watch::Receiver<bool>,
     memory: &mut Memory,
@@ -2614,7 +2646,11 @@ fn round(
             (r.parent.clone(), state)
         })
         .collect();
-    let quiet = Quiet::of(mode, snapshot, now);
+    let mut quiet = Quiet::of(Mode::Off, snapshot, now);
+    quiet.modes = parents
+        .keys()
+        .map(|parent| (parent.clone(), mode_of(practices, snapshot, parent)))
+        .collect();
     let (held, still) =
         update(path, |file| file.mark_quiet(&parents, wake, &quiet, now)).unwrap_or_default();
     for report in &still {
@@ -2684,6 +2720,16 @@ fn round(
                 {
                     continue;
                 }
+                // Under "volee proposes" nothing is held: the wake leaves as before,
+                // and the Journal says what holding it would have spared.
+                let spared = (quiet.mode_for(&parent) == Mode::Propose)
+                    .then(|| read(path).quiet_of(&parent, &quiet, now))
+                    .flatten()
+                    .filter(|held| held.until.is_none())
+                    .filter(|_| {
+                        let last = memory.advised.get(&parent).copied().unwrap_or(i64::MIN);
+                        now.saturating_sub(last) >= ADVICE_EVERY_MS
+                    });
                 let Ok((taken, reports)) = update(path, |file| {
                     let mut fresh = fresh.clone();
                     ways_of(store).on(&mut fresh);
@@ -2700,6 +2746,20 @@ fn round(
                 }
                 if reports.is_empty() {
                     continue;
+                }
+                if let (Some(held), Some(report)) = (spared, reports.first()) {
+                    memory.advised.insert(parent.clone(), now);
+                    let why = match held.why {
+                        volee_proto::report::HeldWhy::Cold => "its cache is cold",
+                        _ => "its cache could not be read and its conversation is heavy",
+                    };
+                    let said = format!(
+                        "advice: this wake asks its parent nothing, and {why}, so its whole \
+                         conversation is written again. volee can hold such reports until its \
+                         next turn: set `quiet_reports` to \"volee looks after it\" in the \
+                         settings (,)"
+                    );
+                    note(actions, report, now, true, &said);
                 }
                 memory.wakes.insert(parent, now);
                 let ended = Ended {

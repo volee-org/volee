@@ -1922,6 +1922,7 @@ fn quiet_for(parent: &str, cache: volee_proto::weight::CacheState, tokens: u64) 
     };
     Quiet {
         mode: Mode::Do,
+        modes: HashMap::new(),
         parents: HashMap::from([(parent.to_owned(), weighs)]),
     }
 }
@@ -2131,4 +2132,25 @@ fn a_turn_that_ends_on_a_wait_for_the_person_asks_the_parent_nothing() {
         declared: true,
     });
     assert!(!plain(&worker));
+}
+
+#[test]
+fn the_setting_is_read_where_each_parent_works() {
+    use volee_proto::weight::CacheState::Cold;
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Question);
+    let later = NOW + WAKE_EVERY_MS;
+    // Held for all, but this mission was set apart: it leaves as before.
+    let mut apart = quiet_for("coord", Cold, 500_000);
+    apart.modes.insert("coord".to_owned(), Mode::Propose);
+    assert_eq!(woken(&file, &apart, later), std::slice::from_ref(&id));
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    assert!(!file.mark_quiet(&parents, true, &apart, later).1);
+    // What holding it would have spared is still known, for the advice.
+    assert!(file.quiet_of("coord", &apart, later).is_some());
+    // Off for all, on for this one.
+    let mut only = quiet_for("coord", Cold, 500_000);
+    only.mode = Mode::Off;
+    only.modes.insert("coord".to_owned(), Mode::Do);
+    assert_eq!(woken(&file, &only, later), NOBODY);
 }
