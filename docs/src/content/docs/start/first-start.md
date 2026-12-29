@@ -87,13 +87,13 @@ for your projects starts from your home folder wherever you type it.
 
 ```sh
 mkdir -p ~/volee-start && cd ~/volee-start
-# Say yes when it asks whether you trust the folder, then /exit:
+# Choose "Yes, I trust this folder" with ↓, then ↵. Then leave with /exit:
 claude
 volee
 ```
 
 **It says *Workspace not trusted*?** Claude Code starts this session only in a folder you have told it you trust: type
-`claude` there once, and say yes. In your home folder, that is not enough, because Claude Code trusts it for one session
+`claude` there once, and choose *Yes, I trust this folder*: `↵` alone can answer *No, exit*. In your home folder, that is not enough, because Claude Code trusts it for one session
 at a time.
 
 What it reads goes to Anthropic, through your Claude account, as with any session.

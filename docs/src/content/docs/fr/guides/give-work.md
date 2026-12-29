@@ -18,7 +18,7 @@ réfléchir).
 
 La première fois dans un projet, votre agent peut demander si vous faites confiance au dossier.
 Répondez-lui dans sa conversation. S'il ne démarre pas et que la raison est *Workspace not trusted* (dossier non approuvé),
-tapez `claude` une fois dans ce projet, dites oui, puis relancez.
+tapez `claude` une fois dans ce projet, choisissez *Yes, I trust this folder* (oui, je fais confiance à ce dossier), puis relancez.
 
 **Vous n'êtes pas obligé de lancer vos agents ainsi.** Celui que vous ouvrez vous-même dans un terminal
 apparaît aussi dans volee. Une mission apporte en plus une copie séparée, une branche et une liste

@@ -63,8 +63,9 @@ mkdir -p ~/volee-start && cd ~/volee-start
 claude
 ```
 
-Claude Code demande si vous faites confiance à ce dossier : dites oui, puis quittez avec `/exit`. Sans cet accord, l'IA ne
-peut pas démarrer. Ensuite, dans le même dossier :
+Claude Code demande si vous faites confiance à ce dossier. Choisissez *Yes, I trust this folder* (oui, je fais confiance à ce
+dossier) avec `↓`, puis `↵` : la réponse déjà sélectionnée peut être *No, exit* (non, quitter). Quittez ensuite avec `/exit`.
+Sans cet accord, l'IA ne peut pas démarrer. Dans le même dossier :
 
 ```sh
 volee
@@ -150,7 +151,7 @@ cd ~/practice
 claude --permission-mode default
 ```
 
-Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites oui. Puis demandez-lui :
+Dans un dossier neuf, il demande d'abord si vous lui faites confiance : choisissez *Yes, I trust this folder*, puis `↵`. Demandez-lui ensuite :
 « crée un fichier vide nommé try.txt avec touch ».
 
 1. Dans volee, la ligne du haut nomme cet agent.
@@ -184,7 +185,7 @@ montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas. Cette copie est
-dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez-lui dans sa
+dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, choisissez *Yes, I trust this folder* dans sa
 conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.
 
 **Vous verrez** son nom sur l'écran principal. Dans la liste de gauche, il est sous *MISSIONS* : c'est ainsi que volee

@@ -16,7 +16,8 @@ the arrows change the rest: its name, its model, its effort (how long it thinks)
 <!-- re-read with the next release: a first agent in a project that Claude Code does not trust. -->
 
 The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation. If it does not
-start, and the reason is *Workspace not trusted*, type `claude` once in that project, say yes, and start again.
+start, and the reason is *Workspace not trusted*, type `claude` once in that project, choose *Yes, I trust this folder*, and
+start again.
 
 **You do not have to start agents this way.** One you open yourself in a terminal shows up in
 volee too. What a mission adds is a separate copy, a branch, and a list of actions.

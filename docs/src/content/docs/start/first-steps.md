@@ -61,8 +61,8 @@ mkdir -p ~/volee-start && cd ~/volee-start
 claude
 ```
 
-Claude Code asks whether you trust this folder: say yes, then leave with `/exit`. Without this yes, the AI cannot start.
-Then, in the same folder:
+Claude Code asks whether you trust this folder. Choose *Yes, I trust this folder* with `↓`, then `↵`: the answer already
+selected can be *No, exit*. Then leave with `/exit`. Without this yes, the AI cannot start. In the same folder:
 
 ```sh
 volee
@@ -142,7 +142,7 @@ cd ~/practice
 claude --permission-mode default
 ```
 
-In a new folder, it first asks whether you trust it: say yes. Then ask it: "create an empty file named try.txt with touch".
+In a new folder, it first asks whether you trust it: choose *Yes, I trust this folder*, then `↵`. Then ask it: "create an empty file named try.txt with touch".
 
 1. In volee, the top line names that agent.
 2. `M` opens Messages, where all that waits for you is gathered. Its request is there, with the
@@ -174,7 +174,7 @@ Start small: "add a line about installation to the README, and commit it".
 
 The agent works on a separate copy of your project: your own files do not move. That copy is in a new folder of
 the project, `.claude/`, which `git status` then shows. The agent opens
-inside volee. If it asks whether you trust the folder, answer there. Come back to talk to it when
+inside volee. If it asks whether you trust the folder, choose *Yes, I trust this folder* there. Come back to talk to it when
 you like, with `↵` then `i`.
 
 **You will see** its name on the main screen. In the list on the left, it is under *MISSIONS*: that is what volee

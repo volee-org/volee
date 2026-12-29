@@ -91,13 +91,14 @@ recherche de vos projets part de votre dossier personnel, où que vous tapiez la
 
 ```sh
 mkdir -p ~/volee-start && cd ~/volee-start
-# Dites oui quand il demande si vous faites confiance au dossier, puis /exit :
+# Choisissez "Yes, I trust this folder" avec ↓, puis ↵. Quittez ensuite avec /exit :
 claude
 volee
 ```
 
 **L'écran dit *Workspace not trusted* (dossier non approuvé) ?** Claude Code ne démarre cette session que dans un dossier
-auquel vous avez dit faire confiance : tapez-y `claude` une fois, et dites oui. Dans votre dossier personnel, cela ne suffit
+auquel vous avez dit faire confiance : tapez-y `claude` une fois, et choisissez *Yes, I trust this folder* (oui, je fais confiance à
+ce dossier) : `↵` seul peut répondre *No, exit* (non, quitter). Dans votre dossier personnel, cela ne suffit
 pas, car Claude Code ne lui fait confiance que pour une session à la fois.
 
 Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
