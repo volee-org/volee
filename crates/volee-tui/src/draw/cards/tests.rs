@@ -1536,3 +1536,85 @@ fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
     assert!(!tree.contains("3 at work"), "{tree}");
     assert!(tree.contains("○ idle"), "{tree}");
 }
+
+/// Two leads, the first with the first mission and the second with the others.
+fn led_by_two(missions: usize) -> Snapshot {
+    let mut machine = busy(missions);
+    let mut second = machine.agents[0].clone();
+    (second.session_id, second.name) = ("other".to_owned(), Some("other".to_owned()));
+    machine.agents.insert(1, second);
+    for agent in &mut machine.agents {
+        if agent.place == Place::Mission && agent.session_id != "chief-00" {
+            agent.parent = Some("other".to_owned());
+        }
+    }
+    machine
+}
+
+#[test]
+fn under_two_leads_the_lineage_of_the_selected_one_is_lit_and_nobody_moves() {
+    use super::coat::bright;
+    let size = (200, 56);
+    let drawn = |selected: &str| {
+        let mut app = on(selected, led_by_two(3));
+        let buffer = draws(&mut app, size);
+        let places: Vec<_> = ids(&app).iter().map(|id| card(&app, id)).collect();
+        (app, buffer, places)
+    };
+    let (_, _, places) = drawn("lead");
+    let cases: [(&str, &[&str], &[&str]); 3] = [
+        (
+            "lead",
+            &["chief-00", "hand-00-0"],
+            &["chief-01", "hand-01-0", "other"],
+        ),
+        (
+            "other",
+            &["chief-01", "hand-02-1"],
+            &["chief-00", "hand-00-0", "lead"],
+        ),
+        (
+            "hand-01-0",
+            &["chief-01", "other"],
+            &["hand-01-1", "chief-02", "lead"],
+        ),
+    ];
+    for (selected, lit, not) in cases {
+        let (app, buffer, now) = drawn(selected);
+        assert_eq!(now, places, "{selected}");
+        let frame = |id: &str| {
+            let at = card(&app, id).unwrap();
+            buffer[(at.x, at.y + 1)].fg
+        };
+        let agent = |id: &str| app.agent(id).unwrap();
+        for id in lit {
+            assert_eq!(frame(id), bright(agent(id)), "{id}, {selected} is selected");
+            assert_ne!(bright(agent(id)), pale(agent(id)), "{id}");
+        }
+        for id in not {
+            assert_eq!(frame(id), pale(agent(id)), "{id}, {selected} is selected");
+        }
+        // So is the way to them on the trunk, and not all of it.
+        let trunk = |lit: bool| {
+            let color: Color = if lit { theme::LAVENDER } else { theme::FAINT }.into();
+            let mut cells = buffer.content.iter();
+            cells.any(|cell| "┣┫┗┛".contains(cell.symbol()) && cell.fg == color)
+        };
+        assert!(trunk(true) && trunk(false), "{selected}");
+    }
+}
+
+#[test]
+fn a_state_speaks_before_the_lineage_on_a_frame() {
+    let mut machine = led_by_two(2);
+    let waits = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    waits.unwrap().state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut app = on("lead", machine);
+    let (frame, _, _) = colors(&mut app, "hand-00-0");
+    assert_eq!(frame, theme::RED.into());
+}

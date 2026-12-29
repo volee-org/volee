@@ -1001,3 +1001,59 @@ fn the_cost_of_a_plan() {
         println!("{width}x{height}: {:?} a plan", from.elapsed() / 10_000);
     }
 }
+
+#[test]
+fn a_lineage_is_what_is_under_a_lead_or_the_way_up_to_it() {
+    let mut crowd = Crowd::new(2, &[(true, 2), (true, 1), (false, 1)], 1);
+    crowd.teams[1].lead = Some(1);
+    let of = |crowd: &Crowd, id: &str| -> Vec<String> {
+        let who = crowd.who();
+        let plan = plan(&who, &Kept::default(), 200, 56);
+        let mut found: Vec<String> = plan.lineage(id).into_iter().map(str::to_owned).collect();
+        found.sort();
+        found
+    };
+    let expected = ["lead0", "t0", "t0w0", "t0w1", "t2w0"];
+    assert_eq!(of(&crowd, "lead0"), expected);
+    assert_eq!(of(&crowd, "lead1"), ["lead1", "t1", "t1w0"]);
+    assert_eq!(of(&crowd, "t0"), ["lead0", "t0"]);
+    assert_eq!(of(&crowd, "t1w0"), ["lead1", "t1", "t1w0"]);
+    assert_eq!(of(&crowd, "t2w0"), ["lead0", "t2w0"]);
+    let nobody: [&str; 0] = [];
+    assert_eq!(of(&crowd, "own0"), nobody);
+    assert_eq!(of(&crowd, "nobody"), nobody);
+    // Nobody leads that one: there is nothing to follow.
+    crowd.teams[1].lead = None;
+    assert_eq!(of(&crowd, "t1w0"), nobody);
+    // With one lead, the tree says it.
+    let alone = Crowd::new(1, &[(true, 2)], 0);
+    assert_eq!(of(&alone, "lead0"), nobody);
+    assert_eq!(of(&alone, "t0w0"), nobody);
+}
+
+/// What a real machine did: eight sessions on their own, three of them that become the
+/// coordinators of a mission one after the other, then the others its agents.
+#[test]
+fn missions_that_come_one_by_one_beside_sessions_on_their_own_are_on_both_sides() {
+    let mut kept = Kept::default();
+    let steps: [(&[(bool, usize)], usize); 5] = [
+        (&[], 8),
+        (&[(true, 0)], 7),
+        (&[(true, 0), (true, 0)], 6),
+        (&[(true, 0), (true, 0), (true, 0)], 5),
+        (&[(true, 0), (true, 0), (true, 5)], 0),
+    ];
+    for (teams, alone) in steps {
+        kept = seated(&Crowd::new(1, teams, alone).who(), &kept);
+    }
+    assert_eq!(
+        (kept.left.as_slice(), kept.right.as_slice()),
+        (
+            ["t1".to_owned()].as_slice(),
+            ["t0".to_owned(), "t2".to_owned()].as_slice()
+        )
+    );
+    // Whoever has a side keeps it, however many sessions come on their own.
+    let more = seated(&Crowd::new(1, steps[4].0, 30).who(), &kept);
+    assert_eq!(more, kept);
+}

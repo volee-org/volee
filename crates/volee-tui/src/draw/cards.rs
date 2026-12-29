@@ -592,13 +592,20 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let window = window(inside, top);
     // A card is measured before the links are drawn, on screen or not: they start
     // under it.
-    let faces: HashMap<&str, Face> = plan
+    let mut faces: HashMap<&str, Face> = plan
         .slots
         .iter()
         .filter_map(|slot| Some((slot.id, Face::of(here, slot)?)))
         .collect();
     let branches = Branches::of(plan, &faces);
-    branches.draw(here, &window, buffer, plan);
+    let chosen = here.selected.as_deref();
+    let lit = chosen.map_or_else(Default::default, |id| plan.lineage(id));
+    for id in &lit {
+        if let Some(face) = faces.get_mut(id) {
+            face.light();
+        }
+    }
+    branches.draw(here, &window, buffer, plan, &lit);
     if here.animates() {
         for message in &here.motion.packets {
             let ends = plan.slot(&message.from).zip(plan.slot(&message.to));

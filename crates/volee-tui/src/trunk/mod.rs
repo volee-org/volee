@@ -22,6 +22,8 @@ mod walk;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 pub(crate) use plan::{branches, plan};
@@ -163,6 +165,35 @@ impl<'a> Plan<'a> {
     pub(crate) fn slot(&self, id: &str) -> Option<&Slot<'a>> {
         let own = self.slots.iter().find(|s| s.id == id);
         own.or_else(|| self.slots.iter().find(|s| s.hides.contains(&id)))
+    }
+
+    /// The slot, then those above it, the nearest first.
+    fn up<'s>(&'s self, slot: &'s Slot<'a>) -> impl Iterator<Item = &'s Slot<'a>> {
+        let above = |slot: &&'s Slot<'a>| self.slot(slot.above?);
+        // A loop in the records cannot hang the interface.
+        std::iter::successors(Some(slot), above).take(8)
+    }
+
+    /// Who to light when `id` is selected and several leads share the trunk, on which
+    /// nothing else says whose mission is whose: all that is under a lead, or the way
+    /// from an agent up to its lead. Nobody under one lead, nor for who has none.
+    pub(crate) fn lineage(&self, id: &str) -> HashSet<&'a str> {
+        let crown = |slot: &&Slot| slot.side.is_none();
+        let Some(chosen) = self.slot(id) else {
+            return HashSet::new();
+        };
+        if self.slots.iter().filter(crown).count() < 2 {
+            return HashSet::new();
+        }
+        if chosen.side.is_none() {
+            let under = self.slots.iter();
+            let under = under.filter(|slot| self.up(slot).any(|above| above.id == chosen.id));
+            return under.map(|slot| slot.id).collect();
+        }
+        if !self.up(chosen).any(|slot| slot.side.is_none()) {
+            return HashSet::new();
+        }
+        self.up(chosen).map(|slot| slot.id).collect()
     }
 
     /// Everybody, in the order of the drawing: the crown, the left side, the
