@@ -80,6 +80,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
 | [0074](0074-what-a-command-writes-is-shown.md) | What a command writes is shown, live |
 | [0079](0079-volee-looks-after-good-practice.md) | volee looks after good practice, and has no opinion on how somebody works (proposed) |
+| [0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md) | A lead that has grown heavy is replaced by a fresh one (proposed) |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.
