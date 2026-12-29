@@ -81,6 +81,14 @@ print_stdout = "warn"
 todo = "warn"
 unwrap_used = "warn"
 
+# The tests of the terminal interface draw thousands of screens: optimized a
+# little, they run about three times faster (136 s to 42 s for 1,599 tests), for
+# a compile of that crate about twice as long. In `dev`, which `test` inherits,
+# so that `cargo build` and the tests share one build of it. Debug assertions and
+# overflow checks stay on: only the level changes.
+[profile.dev.package.volee-tui]
+opt-level = 1
+
 [profile.release]
 codegen-units = 1
 lto = "thin"
