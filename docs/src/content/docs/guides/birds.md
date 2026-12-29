@@ -51,6 +51,9 @@ Three states need you, and come first. A bird at rest may also have [something f
 - **Your agent:** has finished, and left commits.
 - **You:** [read its work](read-and-merge.md): `esc`, then `o`.
 
+<!-- re-read with the next release: the proud bird with an egg will also stand for a result with no commit:
+"Finished, to read: commits, or a result without one". -->
+
 ### Working
 
 ![A yellow bird takes a twig in its beak, then bends down to lay it in its nest. The light under it is green.](../../../../public/birds/working.webp)
@@ -79,6 +82,10 @@ Three states need you, and come first. A bird at rest may also have [something f
 - **You:** nothing, as a rule. **It also sleeps in two cases where there is something to see:** it gave
   you a result with no commit, or it asked the agent above it. The tree of your agents says so, with *to
   read* or *asked*.
+
+<!-- re-read with the next release: the two cases above go away, and so does the last sentence of the paragraph on
+the replay. A new state needs its card and its picture: "A session that said nothing yet just sits there, awake.
+So does an agent that asked the one above it: it waits for that answer, and nothing is asked of you." -->
 
 These are the postures of the swallow, the feathers you have at first. With the two others, look at the
 nest, the light, the `z` and the `!`: they stay the same.

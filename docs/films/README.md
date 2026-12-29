@@ -105,5 +105,8 @@ a model, on the test account of the journeys.
       the site: build it, then `node assets/readme/build.mjs`.
 - [ ] **The marked passages.** `git grep -n "with the next release" docs/src/content`: `remove` goes away
       with the defect it describes, `re-read` is tried again on the new version. No mark is left after.
+- [ ] **A new state of the birds.** When one appears, such as a bird that sits awake, it needs a take in `takes.mjs`, its
+      picture and its card in `guides/birds`, and its row in `reference/signs`, in both languages. A state
+      that means something new has its card and its row read again too.
 - [ ] **The version and its date**: a new part at the top of `project/whats-new`, in both languages. `films.json`
       says which volee each film shows.

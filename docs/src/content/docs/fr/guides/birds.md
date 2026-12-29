@@ -53,6 +53,9 @@ vous](#il-est-au-repos).
 - **Votre agent :** a fini, et a laissé des commits.
 - **Vous :** [lisez son travail](read-and-merge.md) : `esc`, puis `o`.
 
+<!-- re-read with the next release: the proud bird with an egg will also stand for a result with no commit:
+"Finished, to read: commits, or a result without one". -->
+
 ### Il travaille
 
 ![Un oiseau jaune prend une brindille dans son bec, puis se penche pour la poser dans son nid. La lumière sous lui est verte.](../../../../../public/birds/working.webp)
@@ -83,6 +86,10 @@ vous](#il-est-au-repos).
 - **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a
   donné un résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre de vos agents le dit,
   avec *to read* (à lire) ou *asked* (a demandé).
+
+<!-- re-read with the next release: the two cases above go away, and so does the last sentence of the paragraph on
+the replay. A new state needs its card and its picture: "A session that said nothing yet just sits there, awake.
+So does an agent that asked the one above it: it waits for that answer, and nothing is asked of you." -->
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
 nid, la lumière, le `z` et le `!` : ils restent les mêmes.

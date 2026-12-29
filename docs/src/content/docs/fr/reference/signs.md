@@ -29,6 +29,10 @@ Un seul tableau pour les deux écrans : l'arbre de vos agents, et [les oiseaux](
 commit, ou une question à l'agent qui dirige, ne se voit que sur l'arbre : là, l'oiseau dort. Pour ne rien
 manquer, fiez-vous à la première ligne de l'écran principal, ou à Messages (`M`, c'est-à-dire `maj` et `m`).
 
+<!-- re-read with the next release: a result with no commit has the egg, and an agent that asked the one above it
+sits awake. The rows *to read* and *asked* of the table, *idle* for a session that said nothing yet, and the
+paragraph above. -->
+
 Dans la liste de gauche, il n'y a que `◉`, `●` et, pour tout le reste, `○` : c'est le mot qui les distingue.
 
 Un `◐` jaune à côté de l'état veut dire qu'il aimerait [votre avis](../guides/answer-an-agent.md#donner-votre-avis),
