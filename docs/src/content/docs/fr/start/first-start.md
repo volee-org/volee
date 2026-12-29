@@ -100,12 +100,23 @@ Un seul outil est vraiment fermé : celui avec lequel Claude Code ouvre un fichi
 SSH, les autres fichiers de clés (`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et
 `~/.claude`, même si vous dites oui. **Cela protège peu :** une commande ne passe pas par cet outil.
 
-<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
-CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
-your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
-it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
+<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
+"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
+more, with your rights and settings. m does this step by hand, with no AI."
+"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
+It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
+session here. It uses your account's quota."
+"m  no AI: tick the projects yourself"
+At 80x24: the first three lines, then "↓ 5 more below".
+Not decided: the line "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.", and what a
+newcomer would then see after ↵: "The session did not start. Workspace not trusted. Run `claude` in <folder>/first-start
+once and accept the trust prompt, then retry. · t opens Claude Code in that folder, in volee: answer what it asks, close
+it, and the session starts. m goes on without an AI.", with the keys "↵ start it again   t open Claude Code there   m by
+hand   c check again   esc skip". t opens "Trust this folder?" in volee, with "No, exit" chosen already; after the
+answer, a window says "the program ended · … esc closes"; after esc the session starts by itself if the answer was yes.
+The page would then say: press t once, and volee never answers in your place. -->
 
-<!-- re-read with the next release: where to type volee the first time. -->
+<!-- remove with the next release, if the empty folder enters: where to type volee the first time. -->
 
 **La première fois, tapez donc `volee` dans un dossier vide** : il n'y a rien à y lire. Vous n'y perdez rien, car la
 recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.

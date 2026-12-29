@@ -114,7 +114,7 @@ a model, on the test account of the journeys.
 - [ ] **The README.** Its tree is made by the command above. Its film is `answer-a-permission.gif`. Its oak comes from
       the site: build it, then `node assets/readme/build.mjs`.
 - [ ] **The marked passages.** `git grep -n "with the next release" docs/src/content SECURITY.md`: `remove` goes
-      away with the defect it describes, `re-read` is tried again on the new version. No mark is left after. A mark
+      away with the defect it describes, or with the advice the mark names when its condition came true, `re-read` is tried again on the new version. No mark is left after. A mark
       often quotes the new words of the screen: check them on the screen, not on the mark. `SECURITY.md` is read
       again whole, and the home page too (`docs/src/front/texts`), which has no mark.
 - [ ] **A new state of the birds.** When one appears, such as a bird that sits awake, it needs a take in `takes.mjs`, its
