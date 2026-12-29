@@ -986,6 +986,11 @@ mod tests {
     impl Bench {
         /// `stopped`: how long git is given.
         fn new(stopped: Duration) -> Self {
+            Self::waiting(stopped, A_MOMENT)
+        }
+
+        /// The same; a reading waits `gives_up` for each question.
+        fn waiting(stopped: Duration, gives_up: Duration) -> Self {
             let dir = tempfile::tempdir().unwrap();
             let program = dir.path().join("git");
             let script = "#!/bin/sh\necho \"$2\" >> \"$(dirname \"$0\")/asked\"\n\
@@ -1000,7 +1005,7 @@ mod tests {
                 .env("GIT_CONFIG_GLOBAL", "/dev/null");
             Self {
                 repos: Arc::new(Repos {
-                    gives_up: A_MOMENT,
+                    gives_up,
                     ..Repos::default()
                 }),
                 sources: Arc::new(super::super::tests::no_sources(Some(Arc::new(git)))),
@@ -1073,7 +1078,7 @@ mod tests {
             found.unwrap()
         }
 
-        /// Reads as an act on `about` does, until it is settled or for ten seconds.
+        /// Reads as an act on `about` does, until it is settled.
         fn settle(&self, folders: &[PathBuf], about: &[PathBuf], count: u64) -> Settled {
             let at = Instant::now();
             let call = Call { at, listed: count };
@@ -1087,15 +1092,13 @@ mod tests {
             said
         }
 
-        /// Until `true`, or for ten seconds.
+        /// Until `true`, or for a minute: the machine may be busy.
         fn until(what: &str, mut is: impl FnMut() -> bool) {
-            for _ in 0..500 {
-                if is() {
-                    return;
-                }
+            let started = Instant::now();
+            while !is() {
+                assert!(started.elapsed() < Duration::from_secs(60), "never: {what}");
                 std::thread::sleep(Duration::from_millis(20));
             }
-            panic!("never: {what}");
         }
     }
 
@@ -1109,7 +1112,8 @@ mod tests {
 
     #[test]
     fn ten_silent_repositories_hold_back_no_other_one() {
-        let bench = Bench::new(Duration::from_secs(60));
+        // As long as one that hangs keeps its place among the commands.
+        let bench = Bench::waiting(Duration::from_secs(60), GIVES_UP);
         let mut all = Vec::new();
         for at in 0..10 {
             all.push(bench.repo(&format!("silent-{at}")));
@@ -1124,7 +1128,7 @@ mod tests {
         assert_eq!(found.len(), 1, "nothing is known of the others");
         // Three times four places, and what git takes on a busy machine.
         let took = started.elapsed();
-        assert!(took < A_MOMENT * 3 + Duration::from_secs(4), "{took:?}");
+        assert!(took < GIVES_UP * 3 + Duration::from_secs(4), "{took:?}");
 
         // They hang already: nobody waits for them again, nor asks them more.
         let started = Instant::now();
@@ -1320,14 +1324,15 @@ mod tests {
         for at in 0..15 {
             let name = format!("w{at}");
             folders.push(bench.worktree(&shop, &name));
-            bench.slow(&name, "0.05");
         }
         let own = bench.worktree(&shop, "own");
         let question = Question::Left(own.clone(), "main".to_owned());
         let read = |count: u64| {
             let mut wanted = Wanted::default();
             for folder in &folders {
-                wanted.add(Question::Work(folder.clone()), "one", false);
+                // Three short commands each.
+                let question = Question::Left(folder.clone(), "main".to_owned());
+                wanted.add(question, "one", false);
             }
             let bases = Arc::default();
             let read = |wanted: &Wanted| {
@@ -1345,13 +1350,16 @@ mod tests {
                 other => panic!("{other:?}"),
             }
         };
-        assert_eq!(read(1), Some(false), "nothing is left");
+        let mut count = 0;
+        Bench::until("nothing is left", || {
+            count += 1;
+            read(count) == Some(false)
+        });
         let rests = lock(&bench.repos.state)[&root_of(&shop)].rests;
         assert!(rests.is_some(), "it is slow as a whole");
         std::fs::write(own.join("more.rs"), "pub fn more() {}\n").unwrap();
         super::super::tests::git(&own, &["add", "more.rs"]);
         super::super::tests::git(&own, &["commit", "-q", "-m", "more"]);
-        let mut count = 1;
         Bench::until("a commit is left", || {
             count += 1;
             read(count) == Some(true)

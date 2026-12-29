@@ -884,13 +884,13 @@ impl Actions {
                         count: files.len(),
                     });
                 }
-                Err(error) => return unread(error.to_string()),
+                Err(error) => return unread(error.reason()),
             }
             let Some(seat) = seat else { continue };
             match git.undelivered(folder, &seat.branch) {
                 Ok(files) if files.is_empty() => {}
                 Ok(_) => return Again::Moved,
-                Err(error) => return unread(error.to_string()),
+                Err(error) => return unread(error.reason()),
             }
         }
         // It goes, unless the sessions as they are now say otherwise.

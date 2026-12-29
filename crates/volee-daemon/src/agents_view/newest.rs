@@ -470,10 +470,6 @@ mod tests {
         let before = [of("a", 10), of("quit", 11)];
         take(&mut newest, &before);
         let read = whole(&before);
-        take(&mut newest, &[of("b", 10)]);
-        let view = on_screen(&read, &newest);
-        assert!(!one(&view, "a").alive);
-        assert!(one(&view, "b").alive);
         // That one proves its end whatever else the listing leaves out.
         let part = Listing {
             complete: false,
@@ -482,7 +478,12 @@ mod tests {
         newest.take(part, Timestamp::from_millis(9));
         let view = on_screen(&read, &newest);
         assert!(!one(&view, "a").alive);
+        assert!(one(&view, "b").alive);
         assert!(one(&view, "quit").alive, "only left out");
+        take(&mut newest, &[of("b", 10)]);
+        let view = on_screen(&read, &newest);
+        assert!(!one(&view, "a").alive);
+        assert!(!one(&view, "quit").alive, "left out of all there is");
     }
 
     /// A slow git: its reading of an older listing comes after the agent ended.
@@ -753,11 +754,11 @@ mod tests {
             }
         };
         assert!(may("worker", &other), "one of the crew");
-        assert!(may("came-by-clear", &hers), "another life of one");
+        assert!(may("cleared", &hers), "another life of one");
         assert!(!may("stranger", &other));
         let link = dir.path().join("link");
         std::os::unix::fs::symlink(&hers, &link).unwrap();
-        assert!(may("came-by-a-link", &link), "the same folder");
+        assert!(may("linked", &link), "the same folder");
         // It worked and rests again, all since git was read.
         take(
             &mut agents.newest(),

@@ -106,6 +106,27 @@ pub enum GitError {
     },
 }
 
+impl GitError {
+    /// The same without the command line, for a place too short for both: the reason is
+    /// what whoever reads it needs.
+    #[must_use]
+    pub fn reason(&self) -> String {
+        match self {
+            Self::Failed { code, stderr, .. } => {
+                let (code, stderr) = (exit_description(*code), stderr_suffix(stderr));
+                format!("git failed with {code}{stderr}")
+            }
+            Self::TimedOut { timeout, .. } => {
+                format!("git did not finish within {timeout:?} and was stopped")
+            }
+            Self::UnexpectedOutput { detail, .. } => {
+                format!("unexpected output from git: {detail}")
+            }
+            other => other.to_string(),
+        }
+    }
+}
+
 /// Why [`Git::merge`](crate::Git::merge) did not merge a branch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
