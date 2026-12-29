@@ -9,6 +9,7 @@ use volee_proto::ui::{Drone, DroneSource, ENDED, How, Place, UiAgent};
 
 use super::cards::coat::coat;
 use super::cards::face::{does_or_asks, purpose};
+use super::cards::role::Role;
 use super::cards::{Window, border, leads_what, offer, subagent_mark};
 use super::{Frame, age, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
@@ -28,7 +29,7 @@ pub(crate) fn running(agent: &UiAgent) -> usize {
 /// when an agent asks for an opinion.
 pub(crate) const ASKS: usize = 2;
 
-/// `◆ mission  ●` or `● worker ▷2 ◐`: a mark, a name, what runs, and that it would
+/// `▣ mission  ●` or `● worker ▷2 ◐`: a mark, a name, what runs, and that it would
 /// like an opinion. The name of one that waits for the person is in red too.
 pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
@@ -38,9 +39,9 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     let state = (glyph(app, shown), fg(state));
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let mut after = Vec::new();
-    let mark = if app.leads(agent) {
+    let mark = if let Some(sign) = Role::of(app, agent).sign() {
         after.push((format!("  {}", state.0), state.1));
-        ("◆", fg(theme::MAUVE))
+        (sign, fg(theme::MAUVE))
     } else {
         state
     };

@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║  ▌  O>   ◉ actions-daemon    4 min  │    AD     ◉ asks you a permission · 4 min                              ║   ┃
 │   ║  ▌  AD   git push origin…           │           its terminal asks too: the first answer wins                 ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│   ║     O>   ◉ birds-nests      21 min  │ It wants to run this command:                                          ║─╮ ┃
+│   ║     O>   ◉ birds-nests      21 min  │ It wants to run this command:                                          ║─┐ ┃
 │   ║     BN   Do I keep "The great…      │                                                                        ║ │ ┃
 │   ║                                     │  $ git push origin mission/volee-0-25-0                                ║ │ ┃
 │   ║   YOUR OPINION · 1                  │                                                                        ║ │ ┃
 │   ║     ->   ◐ shop-design      10 min  │ The tests on Linux only run there.                                     ║ │ ┃
-│   ║     SD   The cover of the page      │                                                                        ║─╯ ┃
+│   ║     SD   The cover of the page      │                                                                        ║─┘ ┃
 │   ║                                     │ It sends commits to "origin": whoever can read it will see them.       ║━┓ ┃
 │   ║   FINISHED · 2                      │                                                                        ║ ┃ ┃
 │   ║   nobody waits for an answer        │    1 Allow, this time only                                             ║ ┃ ┃

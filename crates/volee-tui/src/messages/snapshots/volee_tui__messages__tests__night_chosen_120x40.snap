@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ actions-daemon    4 min  │    V0     ◉ asks you a question · 12 min                               ║   ┃
 │   ║     AD   git push origin…           │                                                                        ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│   ║     O>   ◉ birds-nests      21 min  │ Everything is green, but for 7 minor defects. Do I publish 0.25.0?     ║─╮ ┃
+│   ║     O>   ◉ birds-nests      21 min  │ Everything is green, but for 7 minor defects. Do I publish 0.25.0?     ║─┐ ┃
 │   ║     BN   Do I keep "The great…      │                                                                        ║ │ ┃
 │   ║                                     │ You said yes "once all is green". The blocking one and the 3           ║ │ ┃
 │   ║  ▌  O>   ◉ volee-0-25-0     12 min  │ important ones are fixed. Seven details of display are left: none      ║ │ ┃
 │   ║  ▌  V0   Do I publish 0.25.0?       │ loses any work.                                                        ║ │ ┃
-│   ║                                     │                                                                        ║─╯ ┃
+│   ║                                     │                                                                        ║─┘ ┃
 │   ║   YOUR OPINION · 1                  │  ▸ 1 Yes, publish. The 7 go into 0.26.0  advised                       ║━┓ ┃
 │   ║     ->   ◐ shop-design      10 min  │      It merges, publishes, then installs 0.25.0 on this Mac.           ║ ┃ ┃
 │   ║     SD   The cover of the page      │                                                                        ║ ┃ ┃

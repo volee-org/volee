@@ -4,11 +4,11 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 0  repo…  / ━━━━━┓
-┃  ┏━ ◆ login-times ━━━━ ◌ to close ━┓     ╭─ ◆ search-cart ──── ○ to close ─╮ ┃
+┃  ┏━ ▣ login-times ━━━━ ◌ to close ━┓     ┌─ ▣ search-cart ──── ○ to close ─┐ ┃
 ┃  ┃ How long does a login last?     ┃     │ Search inside the cart          │ ┃
 ┃  ╔═ close 1 mission? ═════════════════════════════════════════════════════╗│ ┃
 ┃  ║                                                                        ║│ ┃
-┃  ║  Each is marked closed, with today's date.                             ║╯ ┃
+┃  ║  Each is marked closed, with today's date.                             ║┘ ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  CLOSES · 1                                                            ║╮ ┃
 ┃  ║    login-times · 3 proposed, never chosen                              ║│ ┃

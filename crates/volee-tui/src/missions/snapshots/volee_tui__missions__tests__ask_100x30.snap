@@ -8,8 +8,8 @@ expression: shown
 │   ◆ lead               ○ │┃  mission/checkout-slow  Not published yet.          shop-api → main  ┃
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃    ✓ 1  Find why the checkout is slow          opus medium    9 min  ┃
-│▸  ◆ checkout-slow      ● │┃         The cart reads each product alone: 41 queries for 40 lines.  ┃
-│   ◆ volee 0.25.1       ● │┃    ● 2  Read the products in one query         opus medium    4 min  ┃
+│▸  ▣ checkout-slow      ● │┃         The cart reads each product alone: 41 queries for 40 lines.  ┃
+│   ▣ volee 0.25.1       ● │┃    ● 2  Read the products in one query         opus medium    4 min  ┃
 │  ╔═ one more action for checkout-slow ════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║  │ Rename the two config files▏                                                            ║  ┃

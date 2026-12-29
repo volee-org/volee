@@ -12,12 +12,12 @@ expression: shown
 │   ║      work-0                                            can go: merged into main                              ║   ┃
 │   ║      work-2                                            can go: merged into main                              ║   ┃
 │   ║    ▸ work-4                                            uncommitted changes in 3 files                        ║   ┃
-│ ▾ ║      work-6                                            can go: merged into main                              ║─╮ ┃
+│ ▾ ║      work-6                                            can go: merged into main                              ║─┐ ┃
 │   ║      work-8                                            can go: merged into main                              ║ │ ┃
 │   ║      work-10                                           uncommitted changes in 3 files                        ║ │ ┃
 │   ║    ▾ a╔═ shop work-4 ════════════════════════════════════════════════════════════════════════════════╗       ║ │ ┃
 │   ║      s║                                                                                              ║       ║ │ ┃
-│   ║      w║  /w/shop-work-4                                                                              ║       ║─╯ ┃
+│   ║      w║  /w/shop-work-4                                                                              ║       ║─┘ ┃
 │   ║      w║  mission checkout                                                                            ║       ║━┓ ┃
 │   ║      w║  against main                                                                                ║       ║ ┃ ┃
 │   ║      w║  in it: agent-4                                                                              ║       ║ ┃ ┃

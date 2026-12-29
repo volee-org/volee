@@ -10,10 +10,10 @@ expression: "screen(&mut app, columns, rows)"
 │ ║line 3 ─║                                                                          ║         ║  ┃
 │ ║line 4 ─║  Not sent, select it to copy it:   26 lines above, 0 below   ↑ ↓         ║         ║  ┃
 │ ║line 5 ─║  one more line                                                           ║         ║  ┃
-│ ║line 6 ─║  one more line                                                           ║         ║╮ ┃
+│ ║line 6 ─║  one more line                                                           ║         ║┐ ┃
 │ ║line 7 ─║  one more line                                                           ║         ║│ ┃
 │ ║line 8 ─║  one more line                                                           ║         ║│ ┃
-│ ║line 9 ─║  one more line                                                           ║         ║╯ ┃
+│ ║line 9 ─║  one more line                                                           ║         ║┘ ┃
 │ ║line 10 ║  one more line                                                           ║         ║┓ ┃
 │ ║line 11 ║  one more line                                                           ║         ║┃ ┃
 │ ║line 12 ║  one more line                                                           ║         ║┃ ┃

@@ -7,18 +7,18 @@ expression: "screen(&mut app, width, height)"
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME                               STATE          SINCE   WHAT IT DOES                     REPOSITORY CHANGES         BRANCH            CTX  MODEL     ┃
 │   ◆ lead-shop                ● │┃ ▾ ◆ lead-shop                        ● working      12 min  missions 3  workers 9            shop                       main              38%  Opus 5.5  ┃
-│                                │┃ ├─▾ ◆ mission-mobile                 ● 2 at work            Coordinates mobile               shop                       main              38%  Opus 5.5  ┃
+│                                │┃ ├─▾ ▣ mission-mobile                 ● 2 at work            Coordinates mobile               shop                       main              38%  Opus 5.5  ┃
 │ ▾ MISSIONS ─────────────────── │┃ │ ├─▾ push-notices                   ✓ finished     6 min   Builds the push-notices of mobi… shop-api   +172 −18 ↑2     feat/push-notices 38%  Opus 5.5  ┃
-│   ◆ mission-billing          ● │┃ │ │ ├── reads part 0 of push-notices ◇ runs         2 min   Explore                                                                                      ┃
-│   ◆ mission-mobile           ● │┃ │ │ ╰── reads part 2 of push-notices ◇ runs         4 min   Explore                                                                                      ┃
-│▸  ◆ mission-search           ● │┃ │ ├─▾ onboarding                     ● working      2 min   Builds the onboarding of mobile  shop-ios   +212 −18 ↑2     feat/onboarding   38%  Opus 5.5  ┃
+│   ▣ mission-billing          ● │┃ │ │ ├── reads part 0 of push-notices ◇ runs         2 min   Explore                                                                                      ┃
+│   ▣ mission-mobile           ● │┃ │ │ ╰── reads part 2 of push-notices ◇ runs         4 min   Explore                                                                                      ┃
+│▸  ▣ mission-search           ● │┃ │ ├─▾ onboarding                     ● working      2 min   Builds the onboarding of mobile  shop-ios   +212 −18 ↑2     feat/onboarding   38%  Opus 5.5  ┃
 │                                │┃ │ │ ╰── reads part 0 of onboarding   ◇ runs         2 min   Explore                                                                                      ┃
 │ ▾ ON THEIR OWN ─────────────── │┃ │ ╰─▾ offline-cart                   ● working      10 min  Builds the offline-cart of mobi… shop-ios   +132 −18 ↑2     feat/offline-cart 38%  Opus 5.5  ┃
 │   ○ nightly-deps             ○ │┃ │   ├── reads part 0 of offline-cart ◇ runs         2 min   Explore                                                                                      ┃
 │   ○ try-ratatui              ○ │┃ │   ├── reads part 2 of offline-cart ◇ runs         4 min   Explore                                                                                      ┃
 │                                │┃ │   ╰── reads part 4 of offline-cart ◇ runs         6 min   Explore                                                                                      ┃
-│                                │┃▌├─▸ ◆ mission-search +3              ● 2 at work            Coordinates search               shop                       main              38%  Opus 5.5  ┃
-│                                │┃ ╰─▸ ◆ mission-billing +3             ● 2 at work            Coordinates billing              shop                       main              38%  Opus 5.5  ┃
+│                                │┃▌├─▸ ▣ mission-search +3              ● 2 at work            Coordinates search               shop                       main              38%  Opus 5.5  ┃
+│                                │┃ ╰─▸ ▣ mission-billing +3             ● 2 at work            Coordinates billing              shop                       main              38%  Opus 5.5  ┃
 │                                │┃ ▾ ON THEIR OWN                                                                                                                                           ┃
 │                                │┃ ├── nightly-deps                     ○ idle         52 min                                   sandbox                    main              38%  Opus 5.5  ┃
 │                                │┃ ╰── try-ratatui                      ○ idle         52 min                                   sandbox                    main              38%  Opus 5.5  ┃

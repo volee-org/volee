@@ -5,15 +5,15 @@ expression: "text(&cells(&mut app, 100, 30))"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ────────────╔═ theme ══════════════════════════════════════════════╗ 1 worker waits ─╮   ┃
-│   ◆ lead-shop       ║                                                      ║             38% │   ┃
-│                     ║    Follow the terminal                               ║                 │   ┃
-│ ▾ MISSIONS ─────────║    Classic                                           ║─────────────────╯   ┃
-│   ◆ auth-refactor   ║    Catppuccin Latte                                  ║                     ┃
-│   ◆ checkout        ║    Catppuccin Frappé                                 ║ut ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ────────────╔═ theme ══════════════════════════════════════════════╗ 1 worker waits ═╗   ┃
+│   ◆ lead-shop       ║                                                      ║             38% ║   ┃
+│                     ║    Follow the terminal                               ║                 ║   ┃
+│ ▾ MISSIONS ─────────║    Classic                                           ║═════════════════╝   ┃
+│   ▣ auth-refactor   ║    Catppuccin Latte                                  ║                     ┃
+│   ▣ checkout        ║    Catppuccin Frappé                                 ║ut ──── ◉ 1 waits ─┐ ┃
 │                     ║    Catppuccin Macchiato                              ║ than one thing p… │ ┃
 │ ▾ ON THEIR OWN ─────║    Catppuccin Mocha                                  ║ 1 finished · …    │ ┃
-│   ● nightly-deps    ║    Tokyo Night                                       ║───────────────────╯ ┃
+│   ● nightly-deps    ║    Tokyo Night                                       ║───────────────────┘ ┃
 │   ○ try-ratatui     ║    Tokyo Night Light                                 ║r… ━ ◉ permission ━┓ ┃
 │                     ║    Gruvbox Dark                                      ║pytest             ┃ ┃
 │                     ║    Gruvbox Light                                     ║orders -q          ┃ ┃

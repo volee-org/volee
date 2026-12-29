@@ -10,10 +10,10 @@ expression: "screen(&mut app, width, height)"
 │ ║line 4 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
 │ ║line 5 ─────║    j k  ↓ ↑     scroll back in what it wrote, line by line         ║──────────›║  ┃
 │ ║line 6 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
-│ ║line 7 ─────║    n            what waits for you elsewhere                       ║──────────›║╮ ┃
+│ ║line 7 ─────║    n            what waits for you elsewhere                       ║──────────›║┐ ┃
 │ ║line 8 ─────║    d            the diff of its work                               ║──────────›║│ ┃
 │ ║line 9 ─────║    R            what it launched, and what it writes               ║──────────›║│ ┃
-│ ║line 10 ────║    x            it does not wait for you: sets a guess aside       ║──────────›║╯ ┃
+│ ║line 10 ────║    x            it does not wait for you: sets a guess aside       ║──────────›║┘ ┃
 │ ║line 11 ────║    ,            its settings: model, effort, permissions           ║──────────›║┓ ┃
 │ ║line 12 ────║    ] [          the next agent, the one before                     ║──────────›║┃ ┃
 │ ║line 13 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║┃ ┃

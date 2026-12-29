@@ -5,12 +5,12 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
-│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
 │                ╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
 │ ▾ MISSIONS ────║                                                                                                                                                          ║                ┃
-│   ◆ auth-refact║    No mission was closed yet. One that is leaves the tree and comes here.                                                                                ║                ┃
-│   ◆ checkout   ║                                                                                                                                                          ║                ┃
+│   ▣ auth-refact║    No mission was closed yet. One that is leaves the tree and comes here.                                                                                ║                ┃
+│   ▣ checkout   ║                                                                                                                                                          ║                ┃
 │                ║                                                                                                                                                          ║                ┃
 │ ▾ ON THEIR OWN ║                                                                                                                                                          ║                ┃
 │   ● nightly-dep║                                                                                                                                                          ║                ┃

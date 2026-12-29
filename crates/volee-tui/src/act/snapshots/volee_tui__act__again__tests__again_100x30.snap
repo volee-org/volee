@@ -5,15 +5,15 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ↺ 3 to resume · A · ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
 │  ╔═ to resume · 3 ════════════════════════════════════════════════════════════════════════════╗  ┃
 │ ▾║                                                                                            ║  ┃
 │  ║  CUT · resumed with a                                                                      ║  ┃
-│  ║  ▸ worker api · refunds                                                                    ║╮ ┃
+│  ║  ▸ worker api · refunds                                                                    ║┐ ┃
 │  ║      the machine stopped, 2 h ago                                                          ║│ ┃
 │ ▾║    coordinator refunds                                                                     ║│ ┃
-│  ║      the machine stopped, 2 h ago                                                          ║╯ ┃
+│  ║      the machine stopped, 2 h ago                                                          ║┘ ┃
 │  ║                                                                                            ║┓ ┃
 │  ║  YOU CHOOSE · volee cannot tell that it was cut                                            ║┃ ┃
 │  ║    worker docs · refunds                                                                   ║┃ ┃

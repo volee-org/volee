@@ -5,19 +5,19 @@ expression: "screen(app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
 │   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
-│   ◆ ║  ▸ the lead answers for me    ‹ on ›             config.lua │                                            ║     ┃
-│   ◆ ║    automatic review             off                 default │ When an agent asks you a question, the     ║     ┃
+│   ▣ ║  ▸ the lead answers for me    ‹ on ›             config.lua │                                            ║     ┃
+│   ▣ ║    automatic review             off                 default │ When an agent asks you a question, the     ║     ┃
 │     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║     ┃
-│ ▾ ON║                                                             │ as yours, even to publish or to install.   ║s ─╮ ┃
+│ ▾ ON║                                                             │ as yours, even to publish or to install.   ║s ─┐ ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
 │   ○ ║    sounds                       on                  default │ Written in config.lua. What you choose     ║   │ ┃
 │     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ here wins over it:                         ║   │ ┃
 │     ║      a question                 Glass               default │                                            ║   │ ┃
-│     ║      a permission               Ping            chosen here │ 12  lead = { answers = true },             ║───╯ ┃
+│     ║      a permission               Ping            chosen here │ 12  lead = { answers = true },             ║───┘ ┃
 │     ║      an opinion                 none                default │                                            ║n ━┓ ┃
 │     ║      finished work              none                default │ It can never accept the permission of a    ║   ┃ ┃
 │     ║    system notification          when unseen         default │ tool, change this setting, or answer for   ║8% ┃ ┃

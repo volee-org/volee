@@ -7,15 +7,15 @@ expression: "screen(&mut app, width, height)"
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   NAME                         STATE           SINCE                 ┃
 │   ◆ lead-shop          ◉ │┃ ▾ ◆ lead-shop                  ◉ 1 waits       41 min                ┃
-│                          │┃ ├─▾ ◆ checkout                 ◉ 1 waits       12 min                ┃
+│                          │┃ ├─▾ ▣ checkout                 ◉ 1 waits       12 min                ┃
 │ ▾ MISSIONS ───────────── │┃▌│ ├─▾ api-orders               ◉ permission    12 min                ┃
-│   ◆ auth-refactor      ● │┃ │ │ ├── cart totals            ◇ runs          2 min                 ┃
-│   ◆ checkout           ◉ │┃ │ │ ├── watch the build        ◎ runs          4 min                 ┃
+│   ▣ auth-refactor      ● │┃ │ │ ├── cart totals            ◇ runs          2 min                 ┃
+│   ▣ checkout           ◉ │┃ │ │ ├── watch the build        ◎ runs          4 min                 ┃
 │                          │┃ │ │ ├── cargo test --workspace ▷ runs          5 min                 ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ ╰── gate.sh                ▫ runs          30 min                ┃
 │   ● nightly-deps       ● │┃ │ ├── docs-api                 ✓ finished      26 min                ┃
 │   ○ try-ratatui        ○ │┃ │ ╰── web-checkout             ● working       3 min                 ┃
-│                          │┃ ╰── ◆ auth-refactor            ● working       7 min                 ┃
+│                          │┃ ╰── ▣ auth-refactor            ● working       7 min                 ┃
 │                          │┃ ▾ ON THEIR OWN                                                       ┃
 ╰─ ? keys ─────────────────╯┃ ├── nightly-deps               ● working       1 h                   ┃
 ╭─ api-orders ─────────────╮┃ ╰── try-ratatui                ○ idle          52 min                ┃

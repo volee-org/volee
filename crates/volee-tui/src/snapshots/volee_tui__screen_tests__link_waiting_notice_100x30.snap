@@ -10,10 +10,10 @@ expression: "screen(&mut app, 100, 30)"
 │   ║  Claude Code · a terminal · on its own, not linked                                       ║   ┃
 │ ▾ ║                                                                                          ║   ┃
 │   ║  WHERE DOES IT GO?                                                                       ║   ┃
-│   ║                                                                                          ║─╮ ┃
+│   ║                                                                                          ║─┐ ┃
 │   ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║ │ ┃
 │ ▾ ║    2  new mission under lead-shop           this session becomes its coordinator         ║ │ ┃
-│   ║    3  make it a lead                        you talk to it, it starts the others         ║─╯ ┃
+│   ║    3  make it a lead                        you talk to it, it starts the others         ║─┘ ┃
 │▸  ║    4  on its own                            no link (this is also how you unlink)        ║─╮ ┃
 │   ║                                                                                          ║ │ ┃
 │   ║                                                                                          ║ │ ┃
@@ -23,11 +23,11 @@ expression: "screen(&mut app, 100, 30)"
 │ re║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║ │ ┃
 │ br║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║─╯ ┃
 │ ro║    for the work in progress.                                                             ║─╮ ┃
-│ ct║  An AI without hooks: copy these words to it yourself.                                   ║ │ ┃
-│ wh║                                                                                          ║ │ ┃
-│ to║                                                                                          ║─╯ ┃
-│   ║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   ┃
-│   ║                                                                                          ║   ┃
+│ st║  An AI without hooks: copy these words to it yourself.                                   ║ │ ┃
+│ le║                                                                                          ║ │ ┃
+│ ct║                                                                                          ║─╯ ┃
+│ wh║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   ┃
+│ to║                                                                                          ║   ┃
 │   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛

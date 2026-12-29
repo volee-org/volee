@@ -9,9 +9,9 @@ expression: by_model
 ┃    ║  role       worker                                                 ║    ┃
 ┃    ║  state      ● working 3 min                                        ║    ┃
 ┃    ║  mission    checkout                                               ║    ┃
-┃  ╭─║  repo       shop-web                                               ║ ─╮ ┃
+┃  ┌─║  repo       shop-web                                               ║ ─┐ ┃
 ┃  │ ║  branch     feat/checkout                                          ║… │ ┃
-┃  ╰─║  base       main                                                   ║──╯ ┃
+┃  └─║  base       main                                                   ║──┘ ┃
 ┃    ║  changes    +96 −4 ↑1                                              ║ ─╮ ┃
 ┃    ║  model      Opus 5.5                                               ║q │ ┃
 ┃    ║  ctx        22%                                                    ║──╯ ┃

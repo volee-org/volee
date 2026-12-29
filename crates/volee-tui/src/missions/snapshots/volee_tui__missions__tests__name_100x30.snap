@@ -4,17 +4,17 @@ expression: shown
 ---
  VOLEE   ✓ 1 finished
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮   ┃
-│   ◆ lead               ○ │┃   │ missions 4  workers 2                                        │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │   ┃
-│▸  ◆ checkout-slow      ● │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ volee 0.25.1       ● │┃                                   ┃                                  ┃
-│   ◆ login-times 3 next ○ │┃  ┏━ ◆ checkout-slow ━ ● 4 min ━┓  ┃  ╭─ ◆ search-cart ─ ● working ─╮ ┃
-│   ◆ search-cart        ● │┃  ┃ Why is the checkout slow?   ┃┈┈┃┈┈│ Search inside the cart      │ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗   ┃
+│   ◆ lead               ○ │┃   ║ missions 4  workers 2                                        ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║   ┃
+│▸  ▣ checkout-slow      ● │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ volee 0.25.1       ● │┃                                   ┃                                  ┃
+│   ▣ login-times 3 next ○ │┃  ┏━ ▣ checkout-slow ━ ● 4 min ━┓  ┃  ┌─ ▣ search-cart ─ ● working ─┐ ┃
+│   ▣ search-cart        ● │┃  ┃ Why is the checkout slow?   ┃┈┈┃┈┈│ Search inside the cart      │ ┃
 │  ╔═ another name for checkout-slow ═══════════════════════════════════════════════════════════╗│ ┃
 │  ║                                                                                            ║│ ┃
-│  ║  │ checkout-slow▏                                                                          ║╯ ┃
+│  ║  │ checkout-slow▏                                                                          ║┘ ┃
 │  ║                                                                                            ║╮ ┃
 ╰─ ║  Its agents, its journal, its folder and its branch mission/checkout-slow stay as they     ║│ ┃
 ╭─ ║  are.                                                                                      ║│ ┃
@@ -22,11 +22,11 @@ expression: shown
 │ r║  ↵ rename   ^u clear   esc cancel                                                          ║╯ ┃
 │ b║                                                                                            ║╮ ┃
 │ c╚════════════════════════════════════════════════════════════════════════════════════════════╝│ ┃
-│ mission  checkout-slow   │┃  ╭─ ◆ login-times ─── ✓ 6 min ─╮  ┃     │ Opus 5.5                 │ ┃
+│ mission  checkout-slow   │┃  ┌─ ▣ login-times ─── ✓ 6 min ─┐  ┃     │ Opus 5.5                 │ ┃
 │ role     mission         │┃  │ How long does a login last? │┈┈┃     ╰──────────────────────────╯ ┃
 │ model    Opus 5.5        │┃  │ 1 done · 3 next         38% │                                     ┃
 │ ctx      38%             │┃  │ shop-web                    │                                     ┃
-│ where    a terminal      │┃  ╰─────────────────────────────╯                                     ┃
+│ where    a terminal      │┃  └─────────────────────────────┘                                     ┃
 │ ◇ product reads          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

@@ -1353,6 +1353,8 @@ fn a_row_that_changes_in_the_narrow_rail_does_not_take_the_enter() {
     sized(&mut app, 80, 24);
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.overlay, Some(Overlay::Rail));
+    // The first line is the heading of the leads, the second one a lead.
+    press(&mut app, KeyCode::Char('j'));
     press(&mut app, KeyCode::Char('j'));
     let on = app.selected.clone().unwrap();
     app.now += 5_000;

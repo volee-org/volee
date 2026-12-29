@@ -185,14 +185,54 @@ when there is no room, and to see what is running in the tree, but not what has 
     far as the selected row needs, as the tree does: a click never moves the rows under it.
     On a narrow screen whole columns leave, in this order: model, activity, context, branch,
     diff, repository, what it does; the name, the state and since when stay.
-    The role has no column: the place of a row says it, `◆` marks what leads, and the
-    detail of the selected row says it in words.
+    The role has no column: the place of a row says it, `◆` marks a lead and `▣` a mission
+    (0.32.0), and the detail of the selected row says it in words.
 
 ### Only facts
 
 17. volee writes nothing about what an answer will lead to, nor how long it takes: only what
     the agent wrote. The context beside a request is the agent's last messages, as they are.
     All of it is shown as rendered Markdown, without its signs.
+
+## Amended in 0.32.0: what a card is, said by a word and a frame
+
+The cards of a lead, a mission and a worker differed by their width and by `◆`, the same
+sign for a lead and a mission. On a real machine the person could not tell them at a glance,
+and a mission nobody leads, drawn beside the trunk without a link, looked like a link that
+was missing. They chose, on images of the demo: the word and the frame.
+
+18. **A word, a sign and a frame, never a colour.** A lead is `◆ LEAD` in a double frame, on
+    the widest card. A mission is `▣ MISSION` in a single frame with square corners. A worker
+    has no word and a light frame with round corners. A session on its own has a frame of
+    dashes: it must not look like a worker. Colours keep what they said: the state, who waits,
+    and the agent ([0062](0062-one-colour-per-agent.md)).
+19. **The name before the word.** On a narrow card the word leaves first and the sign stays;
+    the state gives way as in point 13. At 80x24 a mission is `▣` and its whole name.
+20. **Selected.** A mission, a worker and a session on its own take the thick frame, as
+    before. A lead keeps its double frame, in the colour of the selection: its shape is what
+    says it is the lead. A selected lead and a selected mission are therefore never alike.
+21. **The same signs everywhere**: the rail, the list, the overview, the zoom, the drawing of
+    the help. Windows keep their own double frame ([0060](0060-one-frame-for-every-window.md)):
+    theirs has a title written on a ground, and the screen behind is faded.
+22. **What nobody leads is set apart, and says so.** When there is a lead, the missions it
+    does not lead come after its own on their side, under the heading `Without a lead`; the
+    sessions on their own are under `On their own`. A heading is one faint row above the
+    first card, with a blank row before it when rows are free, at every size, on the cards and
+    on the overview. With no lead at all, no mission is said to be without one. The detail of
+    such a mission or session says who started it and that `L` puts it under a lead.
+    This orders the branches of a side: a mission keeps its side
+    ([0055](0055-the-tree-is-a-tree-at-every-level.md)), but on that side those of a lead are
+    first, so one that loses its lead moves down once.
+23. **The head of its bird, on one line.** Three characters at the start of the first line of
+    a card: nape, eye and beak, in the coat, the scarf and the cap of `UiAgent.plumage`, and
+    in nothing else. It never moves and says nothing of the state. It is absent without true
+    colours and on a card too narrow, where the line keeps its text. The person chose it over
+    a picture on two or three lines, which took a line from every card. It is not in the rail
+    nor in the list: four columns there are four characters of a name.
+24. **The headings of the rail are lines.** `LEADS`, `MISSIONS` and `ON THEIR OWN` can be
+    selected: `←` on an agent goes to its heading and folds it, `→` or `↵` opens it, a click
+    on it turns it. Before, a section folded while the selection was elsewhere could not be
+    opened again.
 
 ## Consequences
 

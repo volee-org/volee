@@ -5,15 +5,15 @@ expression: shown
  VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
-│   ◆ lead-shop          ○ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗   ┃
+│   ◆ lead-shop          ○ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
 │  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║╮ ┃
+│  ║                                                                                            ║┐ ┃
 │  ║  Would stop: checkout, api-orders, web-checkout, docs-api.                                 ║│ ┃
 │ ▾║  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                  ║│ ┃
-│  ║  api-orders: no proof that its work landed: no merged pull request holds it.               ║╯ ┃
+│  ║  api-orders: no proof that its work landed: no merged pull request holds it.               ║┘ ┃
 │  ║  ▸ remove its worktree: taken over (deduced) by feat/cart                                  ║┓ ┃
 │  ║  web-checkout: no proof that its work landed: no merged pull request holds it.             ║┃ ┃
 │  ║    stays, in Worktrees, left by checkout                                                   ║┃ ┃

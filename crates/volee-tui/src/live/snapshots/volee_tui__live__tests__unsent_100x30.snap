@@ -10,10 +10,10 @@ expression: "screen(&mut app, columns, rows)"
 │ ║                                                                                             ║  ┃
 │ ║                                                                                             ║  ┃
 │ ║        ╔═ the pane is gone ═══════════════════════════════════════════════════════╗         ║  ┃
-│ ║        ║                                                                          ║         ║╮ ┃
+│ ║        ║                                                                          ║         ║┐ ┃
 │ ║        ║  closed                                                                  ║         ║│ ┃
 │ ║        ║                                                                          ║         ║│ ┃
-│ ║        ║  Not sent, select it to copy it:                                         ║         ║╯ ┃
+│ ║        ║  Not sent, select it to copy it:                                         ║         ║┘ ┃
 │ ║        ║  Hello. The orders are counted twice when the page is loaded again:      ║         ║┓ ┃
 │ ║        ║  look at the total first, then quit the shop and tell me.                ║         ║┃ ┃
 │ ║        ║                                                                          ║         ║┃ ┃

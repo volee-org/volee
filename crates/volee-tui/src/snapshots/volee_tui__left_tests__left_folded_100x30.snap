@@ -5,28 +5,28 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 0  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
-│   ◆ lead-shop          ○ │┃   │ missions 1  workers 0                                        │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │   ┃
-│   ◆ auth-refactor      ● │┃   │ Opus 5.5                                                     │   ┃
-│                          │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗   ┃
+│   ◆ lead-shop          ○ │┃   ║ missions 1  workers 0                                        ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║   ┃
+│   ▣ auth-refactor      ● │┃   ║ Opus 5.5                                                     ║   ┃
+│                          │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
 │ ▾ ON THEIR OWN ───────── │┃                                   ┃                                  ┃
 │   ● nightly-deps       ● │┃                                   ┃                                  ┃
-│▸  ○ try-ratatui        ○ │┃                                   ┃                                  ┃
-│                          │┃  ┏━ try-ratatui ━━━━━━ ○ idle ━┓  ┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮ ┃
-│                          │┃  ┃ Try ratatui widgets on a    ┃  ┃┈┈│ shop-api                    │ ┃
-│                          │┃  ┃ scratch project             ┃     │ ctx ▰▰▰▱▱▱▱▱ 38%            │ ┃
-╰─ ? keys ─────────────────╯┃  ┃ main                        ┃     │ Opus 5.5                    │ ┃
-╭─ try-ratatui ────────────╮┃  ┗━ + zoom · o detail ━━━━━━━━━┛     ╰─────────────────────────────╯ ┃
-│ ○ idle · 52 min          │┃                                                                      ┃
+│▸  ○ try-ratatui        ○ │┃                                   ┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐ ┃
+│                          │┃  On their own ──────────────────  ┃┈┈│ shop-api                    │ ┃
+│                          │┃  ┏╍ try-ratatui ╍╍╍╍╍╍ ○ idle ╍┓     │ ctx ▰▰▰▱▱▱▱▱ 38%            │ ┃
+│                          │┃  ╏ Try ratatui widgets on a    ╏     │ Opus 5.5                    │ ┃
+╰─ ? keys ─────────────────╯┃  ╏ scratch project             ╏     └─────────────────────────────┘ ┃
+╭─ try-ratatui ────────────╮┃  ╏ main                        ╏                                     ┃
+│ ○ idle · 52 min          │┃  ┗╍ + zoom · o detail ╍╍╍╍╍╍╍╍╍┛                                     ┃
 │ repo     sandbox         │┃                                                                      ┃
 │ branch   main            │┃                                                                      ┃
-│ role     on its own · n… │┃  ╭─ nightly-deps ── ● working ─╮                                     ┃
-│ ctx      ?               │┃  │ deps                        │                                     ┃
-│ where    a terminal      │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │                                     ┃
-│                          │┃  │ Opus 5.5                    │                                     ┃
-│                          │┃  ╰─────────────────────────────╯                                     ┃
+│ role     on its own · n… │┃  ╭╌ nightly-deps ╌╌ ● working ╌╮                                     ┃
+│ started  outside volee   │┃  ╎ deps                        ╎                                     ┃
+│ lead     none · L gives… │┃  ╎ ctx ▰▰▰▱▱▱▱▱ 38%            ╎                                     ┃
+│ ctx      ?               │┃  ╎ Opus 5.5                    ╎                                     ┃
+│ where    a terminal      │┃  ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                     ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

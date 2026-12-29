@@ -731,7 +731,7 @@ fn a_mission_has_the_name_the_person_gave_it() {
     let mut app = on("try-ratatui", machine);
     let buffer = drawn(&mut app, 200, 56);
     let row = line(&buffer, row_of(&app, "checkout"));
-    assert!(row.contains("◆ One cart"), "{row}");
+    assert!(row.contains("▣ One cart"), "{row}");
     let shown = whole(&buffer);
     assert!(shown.contains("left by the mission One cart"), "{shown}");
     assert!(!shown.contains("mission checkout"), "{shown}");

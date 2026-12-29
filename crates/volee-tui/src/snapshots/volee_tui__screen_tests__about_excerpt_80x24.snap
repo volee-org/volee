@@ -9,9 +9,9 @@ expression: excerpt
 ┃    ║  about      Try ratatui widgets on a scratch project               ║    ┃
 ┃    ║             first sentence of its task, no model                   ║    ┃
 ┃    ║  role       on its own · no lead or mission is tied to it          ║    ┃
-┃  ╭─║  state      ○ idle 52 min                                          ║ ─╮ ┃
+┃  ┌─║  state      ○ idle 52 min                                          ║ ─┐ ┃
 ┃  │ ║  repo       sandbox                                                ║… │ ┃
-┃  ╰─║  branch     main                                                   ║──╯ ┃
+┃  └─║  branch     main                                                   ║──┘ ┃
 ┃    ║  base       main                                                   ║ ─╮ ┃
 ┃    ║  model      ?                                                      ║q │ ┃
 ┃    ║  ctx        ?                                                      ║──╯ ┃

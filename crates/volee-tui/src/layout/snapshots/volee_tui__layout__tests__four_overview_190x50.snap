@@ -6,12 +6,12 @@ expression: "screen(&mut app, size)"
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                                     ◆ lead-shop  ●                                                                       ┃
 │   ◆ lead-shop                ● │┃                               ┌──────────────────────┬──────────────────────┼──────────────────────────┬────────────────────────┐                        ┃
-│                                │┃                    ◆ mission-billing  ●     ◆ mission-docs  ○     ◆ mission-mobile  ●       ▸◆ mission-search  ●          ● fix-typo                     ┃
+│                                │┃                    ▣ mission-billing  ●     ▣ mission-docs  ○     ▣ mission-mobile  ●       ▸▣ mission-search  ●          ● fix-typo                     ┃
 │ ▾ MISSIONS ─────────────────── │┃                      └─ ● invoices ▷1                               ├─ ● offline-cart ▷3       ├─ ● index ▷1                                             ┃
-│   ◆ mission-billing          ● │┃                                                                     └─ ● onboarding ▷1         ├─ ✓ results-page ▷2                                      ┃
-│   ◆ mission-docs             ○ │┃                                                                                                └─ ● typo-tolerance ▷3                                    ┃
-│   ◆ mission-mobile           ● │┃                                                                                                                                                          ┃
-│▸  ◆ mission-search           ● │┃                                                                                                                                                          ┃
+│   ▣ mission-billing          ● │┃                                                                     └─ ● onboarding ▷1         ├─ ✓ results-page ▷2                                      ┃
+│   ▣ mission-docs             ○ │┃                                                                                                └─ ● typo-tolerance ▷3                                    ┃
+│   ▣ mission-mobile           ● │┃                                                                                                                                                          ┃
+│▸  ▣ mission-search           ● │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

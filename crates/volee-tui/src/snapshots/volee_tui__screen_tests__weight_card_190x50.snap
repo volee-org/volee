@@ -5,50 +5,50 @@ expression: card
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
-│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38% warm                                    │                                             ┃
-│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38% warm                                    ║                                             ┃
+│   ▣ auth-refactor            ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │▸  ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │   ◔ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃     ╔═ nightly-deps ═════════════════════════════════════════════════════════════════════════════════════════════╗                                       ┃
-│                                │┃     ║                                                                                                            ║╮   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
+│                                │┃     ║                                                                                                            ║┐   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
 │                                │┃     ║  role       on its own · no lead or mission is tied to it                                                  ║│┈•┈│ Bash: pytest tests/orders -q   │ ┃
 │                                │┃     ║  state      ● working 1 h                                                                                  ║│ ┊ │ +212 −18 ↑3                    │ ┃
 │                                │┃     ║  repo       shop                                                                                           ║│ ┊ │ Builds the orders API behind … │ ┃
 │                                │┃     ║  branch     deps                                                                                           ║│ ┊ │ feat/orders                    │ ┃
 │                                │┃     ║  base       main                                                                                           ║│ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │                                │┃     ║  model      Opus 5.5                                                                                       ║│ ┊ ╰────────────────────────────────╯ ┃
-│                                │┃     ║  ctx        71% of 400k, the auto-compact window (from your settings) · 284k tokens                        ║╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃     ║  ctx        71% of 400k, the auto-compact window (from your settings) · 284k tokens                        ║┘ ┊   ◇ cart totals             2 min  ┃
 │                                │┃     ║  cache      cold for 65 min (lives 5 min, read in its transcript)                                          ║  ┊   ◎ watch the build         4 min  ┃
 │                                │┃     ║  resumed    182k read again, cache likely expired, about $1.14 to write it again                           ║  ┊   ▷ cargo test --workspace  5 min  ┃
 │                                │┃     ║  compacted  2 times, the last one by Claude Code, 1 h ago                                                  ║  ┊                                    ┃
 │                                │┃     ║  loaded     3 instruction files                                                                            ║  ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ┏║  directory  /work/shop                                                                                     ║  •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    ┃║  process    48000                                                                                          ║  ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    ┃║  session    nightly-deps                                                                                   ║  ┊ │ docs/orders                    │ ┃
-│                                │┃    ┃║                                                                                                            ║  ┊ │ ctx 61k warm                   │ ┃
-│                                │┃    ┗║  working                                                                                                   ║  ┊ │ Haiku 4.5                      │ ┃
-│                                │┃     ║                                                                                                            ║  ┊ ╰────────────────────────────────╯ ┃
-│                                │┃     ║  esc close                                                                                                 ║  ┊                                    ┃
+│                                │┃     ║  directory  /work/shop                                                                                     ║  •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    O║  process    48000                                                                                          ║  ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ┏║  session    nightly-deps                                                                                   ║  ┊ │ docs/orders                    │ ┃
+│                                │┃    ╏║                                                                                                            ║  ┊ │ ctx 61k warm                   │ ┃
+│                                │┃    ╏║  working                                                                                                   ║  ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╏║                                                                                                            ║  ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ┗║  esc close                                                                                                 ║  ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃     ║                                                                                                            ║  ┊                                    ┃
 ╭─ nightly-deps ─────────────────╮┃     ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝  ┊                                    ┃
 │ ● working · 1 h                │┃                                                                                                                     ┊                                    ┃
 │ repo     shop                  │┃                                                                                                                     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
 │ branch   deps                  │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ role     on its own · no lead… │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
-│ model    Opus 5.5              │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
-│ ctx      71% of 400k, the aut… │┃                                                                                                                       │ feat/checkout                  │ ┃
-│ cache    cold for 65 min (liv… │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22% warm          │ ┃
-│ resumed  182k read again, cac… │┃                                                                                                                       │ Opus 5.5                       │ ┃
-│ compacted2 times, the last on… │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ started  outside volee         │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ lead     none · L gives it one │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22% warm          │ ┃
+│ ctx      71% of 400k, the aut… │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ cache    cold for 65 min (liv… │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ resumed  182k read again, cac… │┃                                                                                                                                                          ┃
+│ compacted2 times, the last on… │┃                                                                                                                                                          ┃
 │ loaded   3 instruction files   │┃                                                                                                                                                          ┃
-│ where    background            │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  DETAIL   esc close

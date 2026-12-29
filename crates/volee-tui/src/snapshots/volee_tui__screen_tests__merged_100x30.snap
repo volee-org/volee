@@ -5,26 +5,26 @@ expression: shown
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  finished 0  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
-│   ◆ lead-shop          ○ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ● │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ── ● 1 at work ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗   ┃
+│   ◆ lead-shop          ○ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ● │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ── ● 1 at work ─┐ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 working · 1 merged · …    │ ┃
-│   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│   ● nightly-deps       ● │┃  └─────────────────────────────┘     └─────────────────────────────┘ ┃
 │   ○ try-ratatui        ○ │┃                                       ┊ ╭─ api-orders ─ ▷3 ○ idle ─╮ ┃
-│                          │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +212 −18 ↑3          38% │ ┃
-│                          │┃     │ Try ratatui widgets on … │      ┊ ╰──────────────────────────╯ ┃
-╰─ ? keys ─────────────────╯┃     │ main                     │      ┊   ◇ cart totals       2 min  ┃
-╭─ docs-api ───────────────╮┃     ╰──────────────────────────╯      ┊ ┏━ docs-api ━━━━ ✓ merged ━┓ ┃
-│ ✓ merged · 26 min        │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈┃ merged → main 7f1939b    ┃ ┃
-│ repo     shop-docs       │┃     │ deps                     │      ┊ ┃ Documents the orders en… ┃ ┃
-│ branch   docs/orders     │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ┗━ + zoom · o detail ━━━━━━┛ ┃
-│ changes  merged → main   │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
-│ mission  checkout        │┃                                       •┈│ changes CartPage.tsx     │ ┃
-│ role     worker          │┃                                         │ +96 −4 ↑1            22% │ ┃
+│                          │┃                                       •┈│ +212 −18 ↑3          38% │ ┃
+│                          │┃     On their own ───────────────      ┊ ╰──────────────────────────╯ ┃
+╰─ ? keys ─────────────────╯┃     ╭╌ try-ratatui ╌╌╌ ○ idle ╌╮      ┊   ◇ cart totals       2 min  ┃
+╭─ docs-api ───────────────╮┃     ╎ Try ratatui widgets on … ╎      ┊ ┏━ docs-api ━━━━ ✓ merged ━┓ ┃
+│ ✓ merged · 26 min        │┃     ╎ main                     ╎      •┈┃ merged → main 7f1939b    ┃ ┃
+│ repo     shop-docs       │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ┃ Documents the orders en… ┃ ┃
+│ branch   docs/orders     │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · o detail ━━━━━━┛ ┃
+│ changes  merged → main   │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
+│ mission  checkout        │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ changes CartPage.tsx     │ ┃
+│ role     worker          │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ model    Haiku 4.5       │┃                                         ╰──────────────────────────╯ ┃
 │ ctx      38%             │┃                                                                      ┃
 │ where    a terminal      │┃                                                                      ┃

@@ -9,9 +9,9 @@ expression: card
 ┃    ║  repo       shop                                                   ║    ┃
 ┃    ║  branch     deps                                                   ║    ┃
 ┃    ║  base       main                                                   ║    ┃
-┃  ╭─║  model      Opus 5.5                                               ║ ─╮ ┃
+┃  ┌─║  model      Opus 5.5                                               ║ ─┐ ┃
 ┃  │ ║  ctx        71% of 400k, the auto-compact window (from your        ║… │ ┃
-┃  ╰─║             settings) · 284k tokens                                ║──╯ ┃
+┃  └─║             settings) · 284k tokens                                ║──┘ ┃
 ┃    ║  cache      cold for 65 min (lives 5 min, read in its transcript)  ║ ─╮ ┃
 ┃    ║  resumed    182k read again, cache likely expired, about $1.14 to  ║q │ ┃
 ┃    ║             write it again                                         ║──╯ ┃

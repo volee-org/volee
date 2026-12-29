@@ -10,10 +10,10 @@ expression: shown
 │   ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║   ┃
 │ ▾ ║    repository   ‹ shop-api ›   /work/shop-api                                            ║   ┃
 │   ║    name         checkout-slow   from your words                                          ║   ┃
-│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║─╮ ┃
+│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║─┐ ┃
 │   ║    under        ‹ nobody ›                                                               ║ │ ┃
 │ ▾ ║    model        ‹ opus ›   best: looks at something                                      ║ │ ┃
-│   ║    effort       ‹ medium ›                                                               ║─╯ ┃
+│   ║    effort       ‹ medium ›                                                               ║─┘ ┃
 │   ║                                                                                          ║━┓ ┃
 │   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
 │   ║                                                                                          ║ ┃ ┃

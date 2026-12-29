@@ -89,6 +89,8 @@ mod guard;
 #[cfg(test)]
 mod left_tests;
 #[cfg(test)]
+mod rail_tests;
+#[cfg(test)]
 mod screen_tests;
 #[cfg(test)]
 mod shell_tests;

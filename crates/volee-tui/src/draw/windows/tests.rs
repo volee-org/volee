@@ -58,8 +58,19 @@ fn window_of(buffer: &Buffer) -> Option<Rect> {
             .filter(|at| buffer[*at].symbol() == symbol)
             .collect::<Vec<_>>()
     };
-    // The one on top, which may be inside another.
-    let (from, to) = (*find("╔").last()?, *find("╝").first()?);
+    // The one on top, which may be inside another. The card of a lead has a double
+    // frame too: the title of a window is a label, written on a ground.
+    let labelled = |at: &Position| {
+        let title = (at.x + 3 < buffer.area.right()).then(|| &buffer[(at.x + 3, at.y)]);
+        // Without colors the label is in reverse video.
+        title.is_some_and(|c| c.bg != Color::Reset || c.modifier.contains(Modifier::REVERSED))
+    };
+    let from = *find("╔").iter().rfind(|at| labelled(at))?;
+    let ink = buffer[from].fg;
+    let ends = find("╝");
+    let to = *ends
+        .iter()
+        .find(|at| at.x > from.x && at.y > from.y && buffer[**at].fg == ink)?;
     Some(Rect::new(
         from.x,
         from.y,

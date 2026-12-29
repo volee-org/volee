@@ -7,7 +7,7 @@ expression: "lines.join(\"\\n\")"
 ┏ Tree  List  v ━ all 14  waits for you 1  at work 9  finished 1  / ━━━━━━━━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
 ┃ ▾ ◆ lead-shop               ◉ 1 waits       41 min  missions 2  workers 9    ┃
-┃ ├─▾ ◆ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃
+┃ ├─▾ ▣ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃
 ┃▌│ ├─▾ api-orders            ◉ permission    12 min  Bash: pytest tests/orde… ┃
 ┃ │ │ ├── cart totals         ◇ runs          2 min   Explore                  ┃
 ┃ │ │ ├── watch the build     ◎ runs          4 min   compiling volee-daemon   ┃
@@ -21,7 +21,7 @@ expression: "lines.join(\"\\n\")"
 ┃ │ │         ╰─▾ x           ● working       3 min   changes CartPage.tsx     ┃
 ┃ │ │           ╰── one-m…ers ● working       3 min   changes CartPage.tsx     ┃
 ┃ │ ╰── docs-api              ✓ finished      26 min  Documents the orders en… ┃
-┃ ╰── ◆ auth-refactor         ● working       7 min                            ┃
+┃ ╰── ▣ auth-refactor         ● working       7 min                            ┃
 ┃ ▾ ON THEIR OWN                                                               ┃
 ┃ ├── nightly-deps            ● working       1 h                              ┃
 ┗━ s most urgent first ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

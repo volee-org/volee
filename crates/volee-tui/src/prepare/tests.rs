@@ -85,7 +85,7 @@ fn the_card_says_what_runs_and_since_when() {
     assert!(shown.contains("bun install"), "{shown}");
     for (width, height) in [(80, 24), (100, 30)] {
         let shown = screen(&mut app, width, height);
-        assert!(shown.contains("fix ━"), "{shown}");
+        assert!(shown.contains("fix ╍"), "{shown}");
         assert!(shown.contains("preparing 12 s"), "{shown}");
     }
 }
@@ -96,12 +96,12 @@ fn the_state_of_a_preparation_is_whole_in_a_narrow_tree() {
         let mut app = app(phase);
         for (width, height) in [(60, 20), (80, 24), (100, 30)] {
             let shown = screen(&mut app, width, height);
-            let row = shown.lines().find(|l| l.contains("━ fix ━")).expect(&shown);
+            let row = shown.lines().find(|l| l.contains("╍ fix ╍")).expect(&shown);
             let agent = app.selected_agent().unwrap();
             let words = [app.preparing_short(agent), app.preparing_least(agent)];
-            let whole = |words: &String| row.contains(&format!(" {words} ━"));
+            let whole = |words: &String| row.contains(&format!(" {words} ╍"));
             // A card of 60 columns has room for the sign alone.
-            let sign = width == 60 && [" ● ━", " ◉ ━", " ○ ━"].iter().any(|s| row.contains(s));
+            let sign = width == 60 && [" ● ╍", " ◉ ╍", " ○ ╍"].iter().any(|s| row.contains(s));
             assert!(
                 sign || words.iter().flatten().any(whole),
                 "{phase:?}: {row}"

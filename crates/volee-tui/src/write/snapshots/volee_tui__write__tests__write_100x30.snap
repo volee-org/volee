@@ -5,15 +5,15 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished  
  ◇ 2 without a role · L links them                                                                  
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│  ╔═ write to web-checkout ════════════════════════════════════════════════════════════════════╗╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│  ╔═ write to web-checkout ════════════════════════════════════════════════════════════════════╗┐ ┃
 │  ║                                                                                            ║│ ┃
 │ ▾║  It works: it reads your message at its next step, without being interrupted.              ║│ ┃
-│  ║                                                                                            ║╯ ┃
+│  ║                                                                                            ║┘ ┃
 │  ║  Your last message: NOT arrived: its session ended                                         ║╮ ┃
 │  ║    Use the new client.                                                                     ║│ ┃
 │  ║                                                                                            ║│ ┃
@@ -23,8 +23,8 @@ expression: shown
 │ ✉║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                              ║│ ┃
 │ r║                                                                                            ║╯ ┃
 │ b╚════════════════════════════════════════════════════════════════════════════════════════════╝┓ ┃
-│ changes  +96 −4 ↑1       │┃                                       •┈┃ changes CartPage.tsx     ┃ ┃
-│ mission  checkout        │┃                                         ┃ +96 −4 ↑1            22% ┃ ┃
+│ changes  +96 −4 ↑1       │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈┃ changes CartPage.tsx     ┃ ┃
+│ mission  checkout        │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ┃ +96 −4 ↑1            22% ┃ ┃
 │ role     worker          │┃                                         ┗━ + zoom · o detail ━━━━━━┛ ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      22%             │┃                                                                      ┃

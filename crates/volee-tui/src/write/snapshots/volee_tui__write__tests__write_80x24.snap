@@ -5,13 +5,13 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished  
  ◇ 2 without a role · L links them                                              
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
-┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
+┃       ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗       ┃
 ┃  ╔═ write to web-checkout ════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  It works: it reads your message at its next step, without being       ║  ┃
-┃  ║  interrupted.                                                          ║╮ ┃
+┃  ║  interrupted.                                                          ║┐ ┃
 ┃  ║                                                                        ║│ ┃
-┃  ║  Your last message: NOT arrived: its session ended                     ║╯ ┃
+┃  ║  Your last message: NOT arrived: its session ended                     ║┘ ┃
 ┃  ║    Use the new client.                                                 ║╮ ┃
 ┃  ║                                                                        ║│ ┃
 ┃  ║  │ Use the new client.Use the client of the new library, not the old   ║╯ ┃

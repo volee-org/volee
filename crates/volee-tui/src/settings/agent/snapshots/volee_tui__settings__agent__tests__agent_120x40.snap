@@ -5,19 +5,19 @@ expression: "screen(&mut app, 120, 40)"
  VOLEE   ✓ 1 finished                                                                           3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮             ┃
-│   ◆ lead-shop          ○ │┃             │ missions 2  workers 3                                        │             ┃
-│                          │┃             │ shop                                                         │             ┃
-│ ▾ MISSIONS ───────────── │┃             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │             ┃
-│   ◆ au╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗       ┃
-│   ◆ ch║                                                                                                      ║       ┃
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗             ┃
+│   ◆ lead-shop          ○ │┃             ║ missions 2  workers 3                                        ║             ┃
+│                          │┃             ║ shop                                                         ║             ┃
+│ ▾ MISSIONS ───────────── │┃             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║             ┃
+│   ▣ au╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗       ┃
+│   ▣ ch║                                                                                                      ║       ┃
 │       ║  ○ idle  ·  mission checkout                                                            context 38%  ║       ┃
-│ ▾ ON T║                                                                                                      ║ork ─╮ ┃
+│ ▾ ON T║                                                                                                      ║ork ─┐ ┃
 │   ● ni║                          today                to apply                                               ║     │ ┃
 │   ○ tr║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║     │ ┃
 │       ║    effort                high                 high                                                   ║     │ ┃
 │       ║    permissions           auto (at launch)     auto                                                   ║     │ ┃
-│       ║    the lead answers      yes (for all)        as for all                                             ║─────╯ ┃
+│       ║    the lead answers      yes (for all)        as for all                                             ║─────┘ ┃
 │       ║                                                                                                      ║min ━┓ ┃
 │       ║  model: everyday work, well described                                                                ║     ┃ ┃
 │       ║                                                                                                      ║he … ┃ ┃

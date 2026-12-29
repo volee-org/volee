@@ -5,15 +5,15 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor   ╔═ birds by themselves ════════════════════════════════╗                     ┃
-│   ◆ checkout        ║                                                      ║ut ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor   ╔═ birds by themselves ════════════════════════════════╗                     ┃
+│   ▣ checkout        ║                                                      ║ut ──── ◉ 1 waits ─┐ ┃
 │                     ║    after 1 minute                                    ║ than one thing p… │ ┃
 │ ▾ ON THEIR OWN ─────║  ▸ after 5 minutes ✓                                 ║ 1 finished · …    │ ┃
-│   ● nightly-deps    ║    after 10 minutes                                  ║───────────────────╯ ┃
+│   ● nightly-deps    ║    after 10 minutes                                  ║───────────────────┘ ┃
 │   ○ try-ratatui     ║    after 30 minutes                                  ║r… ━ ◉ permission ━┓ ┃
 │                     ║    never                                             ║pytest             ┃ ┃
 │                     ║                                                      ║orders -q          ┃ ┃

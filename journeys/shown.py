@@ -133,7 +133,7 @@ def window(j, ui, scripts):
     ui.show("a detached script, to nowhere")
     ui.keys("Escape")
     j.check("esc gives the tree back, on the same agent",
-            ui.lacks("launched by", timeout=10) and ui.sees("TREE", "◆ " + name, timeout=10),
+            ui.lacks("launched by", timeout=10) and ui.sees("TREE", "▣ ", name, timeout=10),
             ui.screen()[-1500:])
 
 
