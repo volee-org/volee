@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: quota
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
+│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                               38% warm │   ┃
+│                          │┃   │ shop                                                         │   ┃
+│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ctx 96k                     │     │ 1 waits · 1 finished · …    │ ┃
+│   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│▸  ◔ try-ratatui        ○ │┃                                       ┊ ╭─ api-or… ─ ◉ permission ─╮ ┃
+│                          │┃     ┏━ try-ratatui ━━ ◔ quota ━┓      •┈│ Bash: pytest             │ ┃
+│                          │┃     ┃ Try ratatui widgets on … ┃      ┊ │ tests/orders -q          │ ┃
+╰─ ? keys ─────────────────╯┃     ┃ main                     ┃      ┊ ╰──────────────────────────╯ ┃
+╭─ try-ratatui ────────────╮┃     ┗━ + zoom · o detail ━━━━━━┛      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
+│ ◔ waits for quota · 20 … │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ +40 −0 ↑1       61k warm │ ┃
+│ repo     sandbox         │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃
+│ branch   main            │┃     │ ctx ▰▰▰▰▰▰▱▱ 71% cold    │      ┊ ╰──────────────────────────╯ ┃
+│ role     on its own · n… │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
+│ ctx      ?               │┃                                       •┈│ changes CartPage.tsx     │ ┃
+│ where    a terminal      │┃                                         │ +96 −4 ↑1       22% warm │ ┃
+│                          │┃                                         ╰──────────────────────────╯ ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   ↵ open  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

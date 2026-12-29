@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: tree
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38% warm                                    │                                             ┃
+│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
+│   ◔ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                       ╭─ ◆ auth-refactor ──── ● working ─╮  ┃  ╭─ ◆ checkout ── ◉ 1 worker waits ─╮   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                                       │ shop-api                         │┈┈┃┈┈│ Sell more than one thing per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
+│                                │┃                                       │ ctx 96k                          │     │ cart                             │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
+│                                │┃                                       │ Opus 5.5                         │     │ 1 waits · 1 finished · 1 working │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
+│                                │┃                                                                                ╰──────────────────────────────────╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃                                                                                                                     ┊   ◎ watch the build         4 min  ┃
+│                                │┃                                                                                                                     ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃    ╭─ nightly-deps ───── ● working ─╮   ╭─ try-ratatui ──────── ◔ quota ─╮                                          •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    │ deps                           │   │ Try ratatui widgets on a       │                                          ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    │ ctx ▰▰▰▰▰▰▱▱ 71% cold          │   │ scratch project                │                                          ┊ │ docs/orders                    │ ┃
+│                                │┃    │ Opus 5.5                       │   │ main                           │                                          ┊ │ ctx 61k warm                   │ ┃
+│                                │┃    ╰────────────────────────────────╯   ╰────────────────────────────────╯                                          ┊ │ Haiku 4.5                      │ ┃
+│                                │┃                                                                                                                     ┊ ╰────────────────────────────────╯ ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
+╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
+│ ◉ permission · 12 min          │┃                                                                                                                     ┊                                    ┃
+│ Bash  pytest tests/orders -q   │┃                                                                                                                     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
+│ Run the order tests            │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
+│ repo     shop-api              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
+│ branch   feat/orders           │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22% warm          │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: tree
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
+┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
+┃       │ missions 2  workers 3                               38% warm │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
+┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
+┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
+┃                                           ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
+┃     ╭─ try-ratatui ────── ◔ quota ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
+┃     │ Try ratatui widgets on a sc… │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
+┃     ╰──────────────────────────────╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
+┃     ╭─ nightly-deps ─── ● working ─╮      •┈│ +40 −0 ↑1           61k warm │ ┃
+┃     │ deps                         │      ┊ ╰──────────────────────────────╯ ┃
+┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃                                           •┈│ changes CartPage.tsx         │ ┃
+┃                                             ╰──────────────────────────────╯ ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

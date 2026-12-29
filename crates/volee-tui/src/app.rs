@@ -14,6 +14,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
 use volee_proto::tune::Change;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::weight::QuotaState;
 
 use crate::act::{Act, Call, Open};
 use crate::can::Do;
@@ -150,6 +151,9 @@ pub enum Status {
     Idle,
     /// Ended with an error.
     Failed,
+    /// A usage limit stopped its turn: it waits for the quota, it did not fail
+    /// (ADR 0079, 5.9).
+    Quota,
     /// At rest, its work merged.
     Merged,
     /// Its process ended.
@@ -193,6 +197,7 @@ impl Status {
             Self::Merged => "merged".to_owned(),
             Self::Idle => "idle".to_owned(),
             Self::Failed => "failed".to_owned(),
+            Self::Quota => "waits for quota".to_owned(),
             Self::Gone => "ended".to_owned(),
         }
     }
@@ -209,6 +214,7 @@ impl Status {
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
+            Self::Quota => "◔",
             Self::Gone => "◌",
         }
     }
@@ -225,9 +231,10 @@ impl Status {
             Self::Result => 6,
             Self::Working => 7,
             Self::Waits(_) => 8,
-            Self::Merged => 9,
-            Self::Idle => 10,
-            Self::Gone => 11,
+            Self::Quota => 9,
+            Self::Merged => 10,
+            Self::Idle => 11,
+            Self::Gone => 12,
         }
     }
 }
@@ -780,6 +787,10 @@ impl App {
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
+            // The limit was reset and Claude Code waits for a key in its terminal:
+            // that is the person's. Before, nobody can do anything.
+            _ if agent.quota.is_some_and(|q| q.state == QuotaState::Back) => Status::Waiting,
+            _ if agent.quota.is_some() => Status::Quota,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
             _ if agent.finished => Status::Finished,
             _ if self.has_result(agent) => Status::Result,

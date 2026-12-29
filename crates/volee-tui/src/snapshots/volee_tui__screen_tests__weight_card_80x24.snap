@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: card
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 ╔═ nightly-deps ═════════════════════════════════════════════════════╗
+┏ Tre║  role       on its own · no lead or mission is tied to it          ║━━━━┓
+┃    ║  state      ● working 1 h                                          ║    ┃
+┃    ║  repo       shop                                                   ║    ┃
+┃    ║  branch     deps                                                   ║    ┃
+┃    ║  base       main                                                   ║    ┃
+┃  ╭─║  model      Opus 5.5                                               ║ ─╮ ┃
+┃  │ ║  ctx        71% of 400k, the auto-compact window (from your        ║… │ ┃
+┃  ╰─║             settings) · 284k tokens                                ║──╯ ┃
+┃    ║  cache      cold for 65 min (lives 5 min, read in its transcript)  ║ ─╮ ┃
+┃    ║  resumed    182k read again, cache likely expired, about $1.14 to  ║q │ ┃
+┃    ║             write it again                                         ║──╯ ┃
+┃    ║  compacted  2 times, the last one by Claude Code, 1 h ago          ║ ─╮ ┃
+┃    ║  loaded     3 instruction files                                    ║m │ ┃
+┃    ║  directory  /work/shop                                             ║──╯ ┃
+┃    ║  process    48000                                                  ║ ─╮ ┃
+┃    ║  session    nightly-deps                                           ║  │ ┃
+┃    ║                                                                    ║──╯ ┃
+┃    ║  working                                                           ║    ┃
+┃    ║                                                                    ║    ┃
+┃    ║  esc close                                                         ║    ┃
+┗━ - ╚════════════════════════════════════════════════════════════════════╝ow ━┛
+ DETAIL   esc close
