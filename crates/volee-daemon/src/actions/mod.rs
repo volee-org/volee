@@ -794,6 +794,8 @@ impl Actions {
                     if matches!(by, By::Rule(_)) {
                         self.waits()
                             .insert((target.repo_key(), tip.to_owned()), Instant::now());
+                        // Whoever watches began to wait before this one was noted.
+                        self.assessments.rules().notify();
                     }
                     return fail(format!("Not merged{who}, nothing changed: {why}"));
                 }

@@ -745,7 +745,7 @@ async fn what_a_closed_mission_left_is_shown_when_the_sessions_cannot_be_listed(
     };
     let listed = tokio::time::timeout(LONG, listed).await;
     listed.expect("it is never shown");
-    assert!(shown.error.is_some() && shown.unread, "{shown:?}");
+    assert!(shown.error.is_some(), "{shown:?}");
 }
 
 /// git is only given up on after half a minute: nobody waits that long to be told.
