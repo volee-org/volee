@@ -1,6 +1,7 @@
 //! What a mission without a coordinator is on screen: with one agent, that
 //! agent's own card and line; with several, a line of its own above them.
 
+use volee_proto::roles::RoleSource;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
@@ -97,6 +98,7 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
             })
         };
         if is_it {
+            under_linked(&mut snapshot.agents, card);
             continue;
         }
         let id = format!("{NODE}{}", card.name);
@@ -122,6 +124,31 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
     }
     snapshot.agents.extend(nodes);
     snapshot
+}
+
+/// Puts the agents of a mission under the coordinator that was linked to it. Once its
+/// session ended, or while another one is there too, their reports go to the lead: they
+/// are its agents all the same.
+fn under_linked(agents: &mut [UiAgent], card: &MissionCard) {
+    let chiefs = agents.iter().filter(|a| {
+        let linked = matches!(
+            a.role_source,
+            Some(RoleSource::Linked | RoleSource::Proposed)
+        );
+        linked && a.place == Place::Mission && a.mission.as_ref() == Some(&card.name) && stays(a)
+    });
+    let chief = chiefs.min_by_key(|a| (!a.alive, &a.session_id));
+    let Some(chief) = chief.map(|a| a.session_id.clone()) else {
+        return;
+    };
+    let of_it = |a: &&UiAgent| a.place == Place::Mission && a.mission.as_ref() == Some(&card.name);
+    let there = agents.iter().filter(of_it);
+    let there: Vec<String> = there.map(|a| a.session_id.clone()).collect();
+    for agent in agents.iter_mut().filter(|a| works_for(a, card)) {
+        if !agent.parent.as_ref().is_some_and(|p| there.contains(p)) {
+            agent.parent = Some(chief.clone());
+        }
+    }
 }
 
 /// The agents and missions as the daemon says them: closing one acts on
