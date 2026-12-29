@@ -401,7 +401,9 @@ pub struct Line {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub clipped: u32,
     /// The parts of `text` that differ from the line it replaces or that
-    /// replaces it: the words that changed. Empty when nobody compared.
+    /// replaces it: the words that changed ([`crate::words`]). Empty when
+    /// it faces no line, when the two share no word, and when nobody
+    /// compared.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changed: Vec<Span>,
     /// The line it faces when old and new are shown side by side: for a

@@ -20,6 +20,7 @@ pub mod reading;
 pub mod reconcile;
 pub mod state;
 pub mod time;
+pub mod words;
 
 pub use state::AgentState;
 

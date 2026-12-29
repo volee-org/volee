@@ -18,6 +18,7 @@ use volee_core::change::{
     ChangeTree, FileChange, FileDiff, Hunk, Kind, Limits, Line, LineKind, ModeChange, Rest, Status,
 };
 use volee_core::reading::{self, GENERATED_ATTRIBUTES, Marked, Tables};
+use volee_core::words;
 
 use crate::command::Completed;
 use crate::error::GitError;
@@ -586,8 +587,13 @@ fn patch_of(output: &[u8], cut: bool) -> Patch {
     patch
 }
 
+/// How long a line may be for its words to be compared with those of the
+/// line it faces.
+const COMPARED_BYTES: usize = 2000;
+
 /// Says which line each changed line faces: in a run of removed lines
-/// followed by added ones, the first faces the first, and so on.
+/// followed by added ones, the first faces the first, and so on. The words
+/// that changed between the two are marked.
 fn face(hunk: &mut Hunk) {
     let lines = &mut hunk.lines;
     let mut at = 0;
@@ -604,6 +610,10 @@ fn face(hunk: &mut Hunk) {
             let (old, new) = (at + pair, at + removed + pair);
             lines[old].facing = lines[new].new;
             lines[new].facing = lines[old].old;
+            if lines[old].text.len().max(lines[new].text.len()) <= COMPARED_BYTES {
+                let (was, is) = words::changed(&lines[old].text, &lines[new].text);
+                (lines[old].changed, lines[new].changed) = (was, is);
+            }
         }
         at += (removed + added).max(1);
     }
@@ -620,6 +630,12 @@ fn clip(line: &mut Line, most: usize) {
     }
     line.clipped = u32::try_from(line.text.len() - end).unwrap_or(u32::MAX);
     line.text.truncate(end);
+    // What is marked stays inside what is left.
+    let end = u32::try_from(end).unwrap_or(u32::MAX);
+    line.changed.retain_mut(|span| {
+        span.end = span.end.min(end);
+        span.start < span.end
+    });
 }
 
 /// The lines from `offset` on, `most` of them at most, in their hunks, and
@@ -1275,14 +1291,53 @@ mod tests {
     }
 
     #[test]
+    fn the_words_that_changed_are_marked_in_the_lines_that_face_each_other() {
+        let bench = Bench::new();
+        bench.write(
+            "a.rs",
+            "fn main() {\n    let total = count(items);\n    old();\n}\n",
+        );
+        bench.commit("start");
+        bench.git(&["checkout", "-q", "-b", "work"]);
+        bench.write(
+            "a.rs",
+            "fn main() {\n    let total = count_all(items);\n    something_else\n    more\n}\n",
+        );
+        bench.commit("work");
+        let diff = bench.file(&bench.tree(false), "a.rs", 0, None);
+        let lines = &diff.hunks[0].lines;
+        let marked = |line: &Line| -> Vec<String> {
+            let part = |span: &volee_core::change::Span| {
+                line.text[span.start as usize..span.end as usize].to_owned()
+            };
+            line.changed.iter().map(part).collect()
+        };
+        let of = |text: &str| lines.iter().find(|line| line.text.contains(text)).unwrap();
+        assert_eq!(marked(of("count(")), ["count"]);
+        assert_eq!(marked(of("count_all(")), ["count_all"]);
+        // They face each other and share nothing: not marked.
+        assert!(of("old()").facing.is_some());
+        assert!(marked(of("old()")).is_empty() && marked(of("something_else")).is_empty());
+        // A line that faces none.
+        assert!(of("more").facing.is_none() && of("more").changed.is_empty());
+    }
+
+    #[test]
     fn a_long_line_is_cut_on_a_character() {
         let mut line = Line {
             text: "aé".repeat(10),
             ..Line::default()
         };
+        line.changed = vec![
+            volee_core::change::Span { start: 1, end: 3 },
+            volee_core::change::Span { start: 6, end: 12 },
+            volee_core::change::Span { start: 20, end: 24 },
+        ];
         clip(&mut line, 8);
         assert_eq!(line.text, "aéaéa");
         assert_eq!(line.clipped, 23);
+        let kept: Vec<(u32, u32)> = line.changed.iter().map(|s| (s.start, s.end)).collect();
+        assert_eq!(kept, [(1, 3), (6, 7)]);
     }
 
     #[test]
