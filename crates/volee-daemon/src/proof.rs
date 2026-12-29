@@ -440,13 +440,15 @@ impl Proofs {
     }
 }
 
-/// The actions with what sees the checks of this daemon. A daemon that
-/// cannot open its runs says no proof, and does everything else.
+/// The actions that follow the person's setting on good practice, with what
+/// sees the checks of this daemon. A daemon that cannot open its runs says no
+/// proof, and does everything else.
 pub(crate) fn wired(
     shared: &crate::server::Shared,
     database: &Path,
     actions: crate::actions::Actions,
 ) -> crate::actions::Actions {
+    let actions = actions.following(std::sync::Arc::clone(&shared.practice));
     let scratch = database.with_file_name("proof");
     match Proofs::open(shared.settings.clone(), database, scratch) {
         Ok(proofs) => actions.proving(std::sync::Arc::new(proofs)),

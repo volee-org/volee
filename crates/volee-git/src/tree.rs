@@ -145,8 +145,6 @@ impl GitCli {
         if completed.code != Some(0) {
             return Ok(None);
         }
-        Ok(Some(
-            completed.stdout.iter().filter(|byte| **byte == 0).count(),
-        ))
+        Ok(Some(completed.stdout.split(|byte| *byte == 0).count() - 1))
     }
 }

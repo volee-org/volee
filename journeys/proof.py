@@ -70,7 +70,7 @@ def run(j):
     j.check("volee ls says it beside the state", ", tested on this result" in listed, listed)
     C.show(ui, "Messages")
     j.require("Messages shows the finished work to read",
-              ui.sees("1 to read", tested.name, timeout=30))
+              ui.sees("FINISHED", tested.name, timeout=30))
     C.back(ui)
     ui.keys("o")
     j.check("o: the window of finished work has the proof, said as seen and never run",
