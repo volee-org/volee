@@ -56,9 +56,10 @@ written after the last word of the person to it. That last word is the later of 
 times volee has: the last `UserPromptSubmit` of the lead that is the person's, and the
 last message they sent it from volee (`letters`). A prompt that volee cannot prove to be
 its own report, its own message or the words of another agent counts as the person's. The
-date of the notes is read without their content, from two places that must agree on the
-order: the time of the last `PostToolUse` of a writing tool whose `tool_input.file_path`
-is the notes file, and the modification time the file system gives for that path. A file
+date of the notes is read without their content, from two places that must both be later
+than that word: the time at which the daemon took the last note from the lead itself
+(`volee note`, section 2), and the modification time the file system gives for the notes
+file. A file
 that is missing, older than that word, or whose date cannot be read: the lead is not
 replaced, and section 4 says the sentence.
 
@@ -101,20 +102,37 @@ decision is:
 
 - **volee builds it, always.** It costs nothing and it is the part that must be exact:
   who is under the lead, which action each has, what waits.
-- **The lead keeps its own notes as it goes, and they are the key.** Its brief names one
-  file of its own, in volee's state directory, and asks one thing: before it ends a turn
-  the person began, it writes there what the person decided and every rule they gave that
-  holds beyond the day, in their words, and when there is nothing to keep, one dated line
-  that says so. The cost is spread over turns that happen anyway. That it writes is an
-  instruction, so what the notes say is never proven; that it wrote, and when, is a fact
-  volee reads (section 1), and without it nothing is replaced. volee never reads, shows or
-  stores what the file says.
+- **The lead keeps its own notes as it goes, and they are the key.** Its brief asks one
+  thing, in three lines: before it ends a turn the person began, it keeps what the person
+  decided and every rule they gave that holds beyond the day, in their words, and when
+  there is nothing to keep it says so. A lead has no writing tool (they are taken away at
+  its launch), so it writes through a command, `volee note "<words>"`, and volee adds the
+  dated line to one file per lead in its state directory (`notes/`, readable by the person
+  only). That it writes is an instruction, so what the notes say is never proven; that it
+  wrote, and when, is a fact volee reads (section 1), and without it nothing is replaced.
+  - *Whose words they are, and who reads them.* The notes are the lead's own words, kept
+    by volee. Only the lead itself can add one: the daemon checks who calls, and refuses
+    the person's own terminal, a worker and a coordinator. Two readers: the fresh lead,
+    which is given the path, and the person, who can open the file. volee copies them
+    nowhere else, shows them on no screen and writes them in no log: the Journal says
+    "wrote a note of N bytes" and nothing more.
+  - *Its limits.* 4,000 bytes a note, 256 KiB a file. Reached, the command says so and
+    keeps nothing: a note too long is to be said in fewer words, and a file that is full
+    is the person's to shorten.
+  - *What it costs, said plainly.* A note is one tool call, so one more request that reads
+    the whole context of the lead, at every turn the person began, also for "nothing to
+    keep". On a heavy lead with a warm cache that is the price of one cached read of its
+    size, each time. It is the price of never losing a decision, and it is paid by every
+    lead whether it is ever replaced or not. A cheaper proof that nothing was decided
+    since the last note was not found.
 - **The last turn is the person's choice**, on the advice only ("with its own words"),
   with S and the cache state shown before the yes. volee never asks for it by itself.
   Once the lead is cold it is not offered as the default: the summary cannot be asked of
   the old lead without paying the rewrite that the replacement is there to avoid, so it
-  comes from what volee already has, and from the notes.
+  comes from what volee already has, and from the notes. *Not built in 0.32.0*: the
+  person who wants it writes to the lead themselves before the yes.
 - **A compact summary is added when one exists**, with its date. volee asks for none.
+  *Not built in 0.32.0.*
 
 What the summary says, in this order: the missions under the lead and the state of each
 action; the agents that run, with their role, their place and what they do; the questions
@@ -301,7 +319,52 @@ Its limits, all of them:
 ADR 0015 and `AGENTS.md` name this case with these limits, in the same change as this
 record.
 
-### 9. What depends on Claude Code
+**Until a trial of quality has passed, only on a yes.** Nobody has proven yet that a fresh
+lead works as well as the one it replaces. So in 0.32.0 one constant
+(`volee_proto::fresh::ONLY_ON_A_YES`) holds the automatic case back: under `look_after`
+the practice stays an advice, the lead is replaced only on the person's yes, and the
+settings window says why in one sentence (`WHY_ONLY_ON_A_YES`). The day the trial passes,
+that one line changes and the rule above is the whole of it.
+
+### 9. As built in 0.32.0
+
+- **The module** is `crates/volee-daemon/src/fresh/`: `values` (the sizes, read from one
+  place), `when` (the conditions, pure, each with its sentence), `handover` (the document
+  and the paths), `count`, `steps` (the ten steps over a trait, tested with no IO), `kept`
+  and `service` (the look, every five seconds and on each change of the snapshot).
+- **What is kept**: `fresh.json` in the state directory, written before each step as
+  `tune.json` is, with the step reached, what was asked, and where the lead went. No table
+  was added to the store. The files: `notes/<launch>.md`, and in `handovers/` the handover,
+  what the person wrote, and the brief of the fresh lead. All for the person only (0600).
+- **The yes**: the key `f` of the agents menu (`space a f`) in the interface, which says
+  the size and what is carried before `y`, or `volee fresh <lead>`. A yes is kept and
+  served at the first look where every condition holds, for thirty minutes; after that it
+  is forgotten, and the line says the refusal that held it. `volee fresh <lead> --back`, or the same key on a
+  fresh lead, is the way back. Only the person can ask either: the daemon refuses an agent.
+- **The advice and the line.** Under the position `propose` (and under `look_after` while
+  the constant above holds) a heavy lead that can be replaced is one advice, withdrawn when
+  it stops being true. Under every position the line of the lead (`UiAgent.fresh`) says
+  where it stands: ready, with the size and whether it is cold; not replaced, with the
+  sentence of section 4; being replaced; fresh, with whether its handover was read; or
+  failed, with why.
+- **On a yes, the quiet asked** since the person's last word to the lead is two minutes
+  (`quiet_on_a_yes`), not the lifetime of the cache: the person just said that they are
+  done writing to it.
+- **A lead in a terminal**: the handover is written when it grows heavy (again at most
+  every ten minutes), the line says "its handover is ready, type `/clear` in its
+  terminal", and once volee has followed the `/clear` (ADR 0063) the session that follows
+  gets the path at its next hook, as a word of volee's (the same sentence as the line of
+  the brief).
+- **The way back** gives the earlier conversation one notice at its next hook, with the
+  path of a handover built then: what is under the lead now.
+- **For a trial only**, two variables of the daemon's environment move the sizes:
+  `VOLEE_FRESH_HEAVY_TOKENS` (the size from which a lead is heavy) and
+  `VOLEE_FRESH_QUIET_SECS` (the quiet asked). Nothing in `config.lua` does, on purpose,
+  until the figures of ADR 0079 are settled.
+- **Not built**: the last turn "with its own words", the compact summary, and a report
+  that quotes a message an agent sent to the old session through Claude Code's own tool.
+
+### 10. What depends on Claude Code
 
 All of the mechanism: a background session started with no prompt, `claude stop`, the
 list of `claude agents`, the `Stop` input and its two lists, the `prompt` of
@@ -326,8 +389,10 @@ there is neither advice nor replacement.
   notes is never replaced, and its line says why.
 - The lead most people talk to is in a terminal. For that one volee only prepares, and the
   person types `/clear`.
-- The daemon reads two things it does not read today (`session_crons`, the drafts), and
-  writes two files (the handover, the step reached).
+- The daemon reads two things it did not read (`session_crons`, the drafts of the
+  interface), and writes the files of section 9.
+- Every lead pays for its notes: one more request at each turn the person began (section
+  2).
 - Each replacement leaves one stopped session in Claude Code's list, as each change of
   settings does.
 - Words typed and not sent in a session opened from `claude agents` are not seen, as in

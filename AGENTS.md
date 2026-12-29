@@ -17,7 +17,8 @@ resumes one that was cut only when the person asks (ADR 0052). The daemon
 starts one itself in three cases: a report or a message for a stopped one
 (ADRs 0030, 0051), a change of its settings that was asked (ADR 0067), and a fresh
 conversation for a lead that has grown heavy, at rest and in the background, when the
-person chose that volee looks after it (ADR 0080, proposed). The
+person chose that volee looks after it, and until a trial has passed only on their yes
+(ADR 0080, proposed). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
