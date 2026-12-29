@@ -14,12 +14,12 @@ expression: shown
 │   ║    under        ‹ nobody ›                                                               ║ │ ┃
 │ ▾ ║    model        ‹ opus ›   best: looks at something                                      ║ │ ┃
 │   ║    effort       ‹ medium ›                                                               ║─┘ ┃
-│   ║                                                                                          ║━┓ ┃
-│   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
+│   ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║━┓ ┃
 │   ║                                                                                          ║ ┃ ┃
-╰─ ?║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opus --effort…      ║━┛ ┃
-╭─ a║            ctrl+o the whole command                                                      ║─╮ ┃
-│ ◉ ║                                                                                          ║ │ ┃
+│   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
+╰─ ?║                                                                                          ║━┛ ┃
+╭─ a║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opus --effort…      ║─╮ ┃
+│ ◉ ║            ctrl+o the whole command                                                      ║ │ ┃
 │ Ba║                                                                                          ║ │ ┃
 │ te║                                                                                          ║─╯ ┃
 │ Ru║                                                                                          ║─╮ ┃

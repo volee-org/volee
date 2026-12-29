@@ -174,6 +174,9 @@ that needs several agents or repositories. `mission` and `lead` also take `--mod
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
 `--permission-mode` (`manual`, `acceptEdits`, `auto` or `plan`), and `--lead-answers yes|no`
 for a worker or a mission, are yours: volee refuses them from an agent.
+`--questions-first`, for a worker or a mission whose task is vague, is off unless you
+give it: the agent first asks its questions with the question tool, each with the answer
+it advises, then works. The launch form has the same box, `questions`.
 
 A name is never used twice: nothing starts, the reason is printed and the exit
 code is not zero when the name of a worker is a live worker's in that repository

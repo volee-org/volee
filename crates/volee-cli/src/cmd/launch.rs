@@ -92,6 +92,7 @@ pub(crate) struct Asked {
     pub(crate) worker_effort: Option<String>,
     pub(crate) permission_mode: Option<String>,
     pub(crate) lead_answers: Option<bool>,
+    pub(crate) questions_first: bool,
 }
 
 /// Where what is launched from this terminal runs.
@@ -153,6 +154,7 @@ fn perform(asked: Asked) -> Result<()> {
         action: None,
         words: None,
         from_outside: false,
+        questions_first: asked.questions_first,
     };
     let chosen = launch::choose(&mut request, &setup);
     let adapters = adapters(&setup);

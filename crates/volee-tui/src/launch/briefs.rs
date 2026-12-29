@@ -66,6 +66,19 @@ pub(super) fn add(text: &mut String, part: &str) {
     }
 }
 
+/// What an agent launched with "questions first" reads, before what always
+/// holds: one line. Nothing when it was not asked, and never for a lead.
+fn questions_first(request: &Request) -> &'static str {
+    if request.questions_first && request.kind != Kind::Lead {
+        "\nQUESTIONS FIRST\n\
+         Before you work, ask the person what this task leaves open, with the question tool: a \
+         few questions at most, each with the answer you advise first, and none when the task \
+         is clear. Then work.\n"
+    } else {
+        ""
+    }
+}
+
 /// How a lead or a coordinator follows what it launched: volee reports to it
 /// and wakes it (ADR 0030), so it never waits.
 fn follow(request: &Request, volee: &str, lead_answers: bool) -> String {
@@ -272,7 +285,7 @@ fn worker(request: &Request, volee: &str, lead_answers: bool) -> String {
             ("reads", &reads),
             ("technical", &asks.technical),
             ("shows", ""),
-            ("first", ""),
+            ("first", questions_first(request)),
             ("moves", WORKER_MOVES),
             ("own_branch", OWN_BRANCH),
             ("ask", &asks.ask),
@@ -430,7 +443,7 @@ pub(super) fn brief(request: &Request, setup: &Setup) -> String {
             ("follow", follow.trim_end()),
             ("review", &review()),
             ("report", coordinator_reports(above)),
-            ("first", ""),
+            ("first", questions_first(request)),
             ("moves", COORDINATOR_MOVES),
             (
                 "close",

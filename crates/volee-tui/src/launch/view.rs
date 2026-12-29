@@ -49,7 +49,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
         _ if form.adds_path() => "tab next field   ↵ add the typed path   esc cancel",
         Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
         Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
-        Field::Remember => "tab next field   space tick   ↵ launch   esc cancel",
+        Field::Remember | Field::Questions => "tab next field   space tick   ↵ launch   esc cancel",
         Field::Task | Field::Name => "tab next field   ↵ launch   esc cancel",
         _ => "tab next field   ←→ change   ↵ launch   esc cancel",
     };
@@ -304,6 +304,19 @@ fn body(
                     "its agents",
                     pick(form.worker_models()[form.worker_model]),
                 ));
+            }
+            Field::Questions => {
+                let tick = if form.questions { "x" } else { " " };
+                let said = [
+                    "for a vague task: it asks you its questions, each with an advised answer, \
+                     then works"
+                        .to_owned(),
+                    "it asks its questions first, each with an advised answer".to_owned(),
+                    "it asks you first, with advised answers".to_owned(),
+                    "it asks before it works".to_owned(),
+                ];
+                let value = with_words(&format!("[{tick}] first"), &said, room);
+                lines.push(line(field, "questions", value));
             }
             Field::WorkerEffort => {
                 lines.push(line(

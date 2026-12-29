@@ -15,13 +15,13 @@ expression: "screen(&mut app, 100, 30)"
     ║    under        ‹ nobody ›                                                               ║
     ║    model        ‹ opus ›   best: writes code                                             ║
     ║    effort       ‹ medium ›                                                               ║
+    ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║
     ║    [x] remember this repository as "blog"                                                ║
     ║                                                                                          ║
     ║  One agent does it all. No branch is shown until it writes something.                    ║
     ║                                                                                          ║
     ║  WILL RUN  '' --bg -w write-intro --name write-intro --model opus --effort medium…       ║
     ║            ctrl+o the whole command                                                      ║
-    ║                                                                                          ║
     ║                                                                                          ║
     ║                                                                                          ║
     ║                                                                                          ║

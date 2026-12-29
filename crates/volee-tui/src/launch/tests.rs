@@ -1083,3 +1083,32 @@ fn what_always_holds_is_said_apart_and_last() {
     assert!(worker.find("ONE ACTION AT A TIME").unwrap() < always);
     assert!(worker.find("THE BRANCH OF THE MISSION").unwrap() < always);
 }
+
+/// Never forced, off by default: one line when chosen, none for a lead.
+#[test]
+fn questions_first_is_one_line_of_the_brief_when_it_is_chosen() {
+    let with = |kind, questions_first| {
+        let request = Request {
+            kind,
+            name: "chief".into(),
+            questions_first,
+            ..worker()
+        };
+        let plan = plan(&request, &setup(), "id-9", Where::Background).unwrap();
+        plan.brief.unwrap().1
+    };
+    for kind in [Kind::Worker, Kind::Mission] {
+        assert!(!with(kind, false).contains("QUESTIONS FIRST"));
+        let text = with(kind, true);
+        let line = "ask the person what this task leaves open, with the question tool";
+        assert_eq!(text.matches(line).count(), 1, "{text}");
+        assert!(text.contains("each with the answer you advise first"));
+        assert!(text.contains("none when the task is clear. Then work."));
+        // What always holds stays last.
+        let first = text.find("QUESTIONS FIRST").unwrap();
+        assert!(first < text.find("WHAT ALWAYS HOLDS").unwrap(), "{text}");
+        let added = text.chars().count() - with(kind, false).chars().count();
+        assert!(added < 260, "{added}");
+    }
+    assert!(!with(Kind::Lead, true).contains("QUESTIONS FIRST"));
+}

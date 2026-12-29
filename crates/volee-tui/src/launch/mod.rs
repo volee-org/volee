@@ -131,6 +131,9 @@ pub struct Request {
     pub words: Option<String>,
     /// Whether they are of an agent that leads nothing.
     pub from_outside: bool,
+    /// Questions first: it asks the person its questions before it works. Off
+    /// unless asked, and never for a lead.
+    pub questions_first: bool,
 }
 
 /// What launching needs from the program that was started.

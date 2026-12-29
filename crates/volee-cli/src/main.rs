@@ -594,6 +594,10 @@ struct Chosen {
     /// set for all when absent.
     #[arg(long, value_name = "yes|no", value_parser = yes_or_no)]
     lead_answers: Option<bool>,
+    /// For a vague task: it first asks you its questions, each with the answer it
+    /// advises, then works. Anybody may ask for this one.
+    #[arg(long)]
+    questions_first: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -685,6 +689,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
             worker_effort: None,
             permission_mode: None,
             lead_answers: None,
+            questions_first: false,
         };
         match command {
             LaunchCommand::Worker {
@@ -702,6 +707,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 effort,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
+                questions_first: chosen.questions_first,
                 ..asked(Kind::Worker, name, task)
             },
             LaunchCommand::Mission {
@@ -717,6 +723,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 repos,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
+                questions_first: chosen.questions_first,
                 model,
                 effort,
                 worker_model,
