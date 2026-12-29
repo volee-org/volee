@@ -127,6 +127,10 @@ struct Task {
     #[serde(default)]
     name: Option<String>,
     command: Option<String>,
+    /// The file Claude Code said it writes to, as the event gave it (ADR 0074).
+    /// `None` for a monitor, and in a summary an older volee kept.
+    #[serde(default)]
+    output: Option<String>,
     started_at: i64,
     /// The end of the first turn that did not list it, when none has listed it since.
     #[serde(default)]
@@ -789,6 +793,9 @@ impl Digest {
                 .map(line),
             name: Some(words::name_of(input)),
             command: text(input, "command").map(str::to_owned),
+            output: text(response, "backgroundOutputPath")
+                .filter(|_| !monitor)
+                .map(str::to_owned),
             started_at: at,
             gone_at: self.unlisted(id, at),
         });
@@ -943,6 +950,7 @@ impl Digest {
                     DroneSource::Command
                 },
                 command: task.command.clone(),
+                output: task.output.clone(),
                 started_at: task.started_at,
                 ..Drone::default()
             };

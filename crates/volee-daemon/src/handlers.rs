@@ -214,6 +214,14 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::conversation::ConversationTail>(params)?;
             respond(crate::ui::conversation::tail(shared, peer, params).await)
         }
+        volee_proto::output::LaunchedOutput::NAME => {
+            let params = parse::<volee_proto::output::LaunchedOutput>(params)?;
+            respond(crate::output::output(shared, peer, params).await)
+        }
+        volee_proto::output::LaunchedTails::NAME => {
+            let params = parse::<volee_proto::output::LaunchedTails>(params)?;
+            respond(crate::output::tails(shared, peer, params).await)
+        }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
         }

@@ -126,6 +126,10 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         // (`ui::conversation::may_read`): an agent is refused, whatever it says it is, and
         // so is a command.
         conversation::ConversationTail::NAME => WithItsClient,
+        // What a command writes, read the same way and for the same callers (ADR 0074).
+        volee_proto::output::LaunchedOutput::NAME | volee_proto::output::LaunchedTails::NAME => {
+            WithItsClient
+        }
         _ => return None,
     })
 }
@@ -408,6 +412,8 @@ mod tests {
             volee_proto::practice::PracticeGiveBack::NAME,
             volee_proto::practice::PracticeNotNow::NAME,
             volee_proto::practice::PracticeStance::NAME,
+            volee_proto::output::LaunchedOutput::NAME,
+            volee_proto::output::LaunchedTails::NAME,
         ] {
             assert!(fate_of(method).is_some(), "{method}");
         }

@@ -875,6 +875,10 @@ pub struct Drone {
     /// Never sent.
     #[serde(skip)]
     pub shell: Option<u32>,
+    /// The file Claude Code said a command in the background writes to, for the daemon
+    /// itself (ADR 0074). Never sent: a client names a command by its id.
+    #[serde(skip)]
+    pub output: Option<String>,
 }
 
 /// What a held request asks.

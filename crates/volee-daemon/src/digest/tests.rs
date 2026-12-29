@@ -428,6 +428,36 @@ fn a_stop_that_does_not_list_a_task_ends_it_and_a_subagents_commands_are_not_the
     assert_eq!(seen[0].ended_at, Some(5000));
 }
 
+#[test]
+fn the_file_of_a_background_command_is_kept_as_the_event_gave_it() {
+    let input = json!({"command": "sleep 9", "run_in_background": true});
+    let response = json!({"backgroundTaskId": "t1",
+        "backgroundOutputPath": "/tmp/run/s/tasks/t1.output"});
+    let digest = of(&[started(1, "Bash", &input, &response)]);
+    let seen = digest.drones();
+    assert_eq!(
+        seen[0].output.as_deref(),
+        Some("/tmp/run/s/tasks/t1.output")
+    );
+    // It is for the daemon alone: a client names a command by its id.
+    let sent = serde_json::to_string(&seen[0]).unwrap();
+    assert!(!sent.contains("tasks"), "{sent}");
+    // A summary stored before knew no file, and still loads.
+    let mut stored = serde_json::to_value(&digest).unwrap();
+    stored["tasks"][0].as_object_mut().unwrap().remove("output");
+    let older: Digest = serde_json::from_value(stored).unwrap();
+    assert_eq!(older.drones()[0].output, None);
+    // A monitor writes to no file.
+    let monitor = started(
+        2,
+        "Monitor",
+        &input,
+        &json!({"taskId": "m1",
+        "backgroundOutputPath": "/tmp/run/s/tasks/m1.output"}),
+    );
+    assert_eq!(of(&[monitor]).drones()[0].output, None);
+}
+
 fn call(seq: i64, id: &str, input: &Value) -> HookEvent {
     event(
         seq,
