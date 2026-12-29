@@ -374,6 +374,18 @@ enum Command {
     /// The sound played when an agent needs you: see it, choose it, try it.
     #[command(subcommand)]
     Sound(SoundCommand),
+    /// What volee does of good practice by itself: see it, choose it for
+    /// everything, a project or a mission, and see what is no longer said.
+    Practice {
+        /// See it as it holds in this project.
+        #[arg(long, global = true)]
+        project: Option<String>,
+        /// See it as it holds in this mission.
+        #[arg(long, global = true)]
+        mission: Option<String>,
+        #[command(subcommand)]
+        command: Option<PracticeCommand>,
+    },
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter. With `--project <path>` (and
     /// `--ignore <path> --because <why>`), the whole list of projects for the
@@ -445,6 +457,31 @@ enum ThemeCommand {
     Set {
         /// A theme of `theme ls`.
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum PracticeCommand {
+    /// Choose: `look_after` (volee does it), `propose` or `never`, for
+    /// everything, or for `--project` or `--mission`.
+    Set {
+        /// `look_after`, `propose` or `never`.
+        position: String,
+        /// Set only this practice apart, by its name.
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Take a choice away: the scope, or the practice set apart, follows what
+    /// is above it again.
+    Reset {
+        /// Only this practice, by its name.
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Have an advice said again, by its number in the list.
+    GiveBack {
+        /// Its number, as `volee practice` lists it.
+        number: usize,
     },
 }
 
@@ -1012,6 +1049,20 @@ fn main() -> ExitCode {
         Command::LaunchPrepared { launch } => report(cmd::prepare::wait(&launch)),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        Command::Practice {
+            project,
+            mission,
+            command,
+        } => report(
+            cmd::practice::scope(project, mission).and_then(|scope| match command {
+                None => cmd::practice::show(&scope),
+                Some(PracticeCommand::Set { position, only }) => {
+                    cmd::practice::set(Some(&position), scope, only)
+                }
+                Some(PracticeCommand::Reset { only }) => cmd::practice::set(None, scope, only),
+                Some(PracticeCommand::GiveBack { number }) => cmd::practice::give_back(number),
+            }),
+        ),
         Command::Sound(SoundCommand::Status) => report(cmd::sound::status()),
         Command::Sound(SoundCommand::Ls) => {
             cmd::sound::list();
@@ -1211,6 +1262,7 @@ fn async_main(command: Command) -> ExitCode {
             | Command::LaunchPrepared { .. }
             | Command::Theme(_)
             | Command::Sound(_)
+            | Command::Practice { .. }
             | Command::Events { .. } => {
                 unreachable!("these commands run without the async runtime")
             }

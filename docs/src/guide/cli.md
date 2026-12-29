@@ -444,6 +444,22 @@ What runs in a new worktree before its agent
 
 `agree` and `never` are refused to an agent: only you answer for a project.
 
+## Good practice
+
+```sh
+volee practice                            # what volee does by itself, and what is no longer said
+volee practice --project shop             # the same, as it holds in one project
+volee practice set propose                # for everything: look_after, propose or never
+volee practice set never --project shop   # for one project (or --mission <name>)
+volee practice set look_after --project shop --only auto_merge   # one practice set apart
+volee practice reset --project shop       # take a choice away
+volee practice give-back 1                # have an advice said again, by its number in the list
+```
+
+The same setting as the [good practice](interface.md#good-practice) tab of the settings
+([how it is chosen](configuration.md#practice)). Only you change it: the daemon refuses an
+agent that asks.
+
 ## Sound
 
 ```sh
