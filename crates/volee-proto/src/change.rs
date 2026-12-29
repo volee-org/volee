@@ -1,0 +1,107 @@
+//! A change read as a pull request is read (ADR 0084): the tree of the files
+//! an agent's branch changes and the diff of one of them. The types are those
+//! of [`volee_core::change`], which git fills and an interface draws.
+//!
+//! The methods are called `change.*`: `review.*` is the AI pre-review of ADR
+//! 0011, an opinion, and this is the change itself. A daemon older than these
+//! methods answers that it does not know them, and its client says so.
+
+use serde::{Deserialize, Serialize};
+
+pub use volee_core::change::{
+    Anchor, Answer, ChangeTree, Contents, Counts, FileChange, FileDiff, Folder, Group, GroupCount,
+    Hunk, Kind, Limits, Line, LineKind, LineNow, Mark, ModeChange, Origin, Placed, Remark,
+    RemarkState, Rest, Said, Side, Span, Status, folders,
+};
+
+use crate::methods::Method;
+
+/// Parameters of [`Tree`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The commit that was read last: only what changed after it is given.
+    /// Absent, the whole branch against its base.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    /// The commit to read the change at, when the caller already read the
+    /// tip; absent, the tip of the branch now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+}
+
+/// Parameters of [`File`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The path of the file, as the tree gives it.
+    pub path: String,
+    /// The commit the diff starts from, as the tree gave it: the same two
+    /// commits give the same lines, whatever the agent commits meanwhile.
+    /// Absent, the merge base with the base branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// The commit the diff ends at, as the tree gave it. Absent, the tip of
+    /// the branch now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// The first line to send, counted over the lines of every hunk: the
+    /// `offset` of the [`Rest`] of the part before. 0 for the start.
+    #[serde(default)]
+    pub offset: u32,
+    /// How many lines to send at most; absent, the daemon's own limit
+    /// ([`Limits::lines_per_file`]). 0 asks for all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<u32>,
+    /// Lines shown around each change; absent, git's own (3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<u32>,
+}
+
+/// The tree of the change of an agent's branch: every file, in reading
+/// order, with its group and its counts. One reading of git.
+#[derive(Debug, Clone, Copy)]
+pub struct Tree;
+
+impl Method for Tree {
+    const NAME: &'static str = "change.tree";
+    type Params = TreeParams;
+    type Output = ChangeTree;
+}
+
+/// The diff of one file of that change, line by line, cut at a named limit
+/// with what to ask for the rest.
+#[derive(Debug, Clone, Copy)]
+pub struct File;
+
+impl Method for File {
+    const NAME: &'static str = "change.file";
+    type Params = FileParams;
+    type Output = FileDiff;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parameters_from_an_older_client_are_read() {
+        let tree: TreeParams = serde_json::from_str(r#"{"session_id":"s"}"#).unwrap();
+        assert_eq!(tree.since, None);
+        let file: FileParams =
+            serde_json::from_str(r#"{"session_id":"s","path":"a.rs","later":true}"#).unwrap();
+        assert_eq!((file.offset, file.lines), (0, None));
+        assert_eq!(
+            serde_json::to_string(&file).unwrap(),
+            r#"{"session_id":"s","path":"a.rs","offset":0}"#
+        );
+    }
+
+    #[test]
+    fn the_methods_have_names_of_their_own() {
+        assert_eq!(Tree::NAME, "change.tree");
+        assert_eq!(File::NAME, "change.file");
+    }
+}
