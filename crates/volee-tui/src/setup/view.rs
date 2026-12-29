@@ -826,23 +826,27 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
     blank(&mut lines);
     text(
         &mut lines,
-        "↵ opens a session here, in volee. volee asks it to read only the marks",
+        "↵ opens a session here, in volee. It lists your folders and reads only",
     );
     text(
         &mut lines,
-        "of projects. Nothing prevents it from reading more, with your rights",
+        "the files that describe a project (README, CLAUDE.md, package.json...).",
     );
     text(
         &mut lines,
-        "and settings. m does this step by hand, with no AI.",
+        "volee refuses the rest with a hook, whatever your own settings allow.",
     );
     text(
         &mut lines,
-        "The marks are README, CLAUDE.md and the like; it is asked to stay out",
+        "It does see the names of your files, and reads those files whole.",
     );
     text(
         &mut lines,
-        "of keys, credentials, .env files and ~/.config. It has no tool to edit",
+        "Settings imposed by an organisation can turn hooks off.",
+    );
+    text(
+        &mut lines,
+        "m does this step by hand, with no AI. The session has no tool to edit",
     );
     text(
         &mut lines,
