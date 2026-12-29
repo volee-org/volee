@@ -1491,6 +1491,20 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     said.unwrap_or_else(|error| not_done(&error)),
                 ))
             }
+            Call::Fresh(session_id, back) => {
+                let params = volee_proto::fresh::LeadParams {
+                    session_id,
+                    by: None,
+                };
+                acted(
+                    "a fresh conversation",
+                    if back {
+                        blocking::call::<volee_proto::fresh::FreshBack>(&socket, params, quick)
+                    } else {
+                        blocking::call::<volee_proto::fresh::FreshReplace>(&socket, params, quick)
+                    },
+                )
+            }
             Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)

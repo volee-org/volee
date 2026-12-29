@@ -55,6 +55,9 @@ impl App {
         if !told || self.filtering {
             return None;
         }
+        if let Some(about) = self.fresh_asks() {
+            return Some((about, YES));
+        }
         if let Some(wizard) = self.setup.as_ref().filter(|_| self.overlay.is_none()) {
             let prompt = wizard.prompt.as_ref()?;
             return (!matches!(prompt, Prompt::Whole(_))).then(|| (format!("{prompt:?}"), YES));

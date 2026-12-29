@@ -596,6 +596,12 @@ fn spawn_tuner(
         let store = crate::ui::launch_store(shared).map_err(|error| error.to_string())?;
         store.open()
     });
+    tokio::spawn(crate::fresh::service::watch(
+        Arc::clone(shared),
+        path.with_file_name(crate::fresh::kept::FILE),
+        Arc::clone(actions),
+        stop.clone(),
+    ));
     tokio::spawn(crate::tune::watch(
         Arc::clone(shared),
         path,

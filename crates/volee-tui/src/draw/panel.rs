@@ -54,6 +54,8 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
     }
     let status = app.status(agent);
     let mut lines = Vec::new();
+    // A heavy lead, or one in its fresh conversation: one quiet line (ADR 0080).
+    lines.extend(crate::fresh::line(app, agent).map(|line| (line, theme::DIM.into())));
     if let Some(held) = app.decision(&agent.session_id) {
         match held.kind {
             DecisionKind::Permission => {

@@ -38,6 +38,8 @@ pub(crate) enum Via {
     Linked,
     /// It was started again with other settings: Claude Code makes a copy.
     Settings,
+    /// Its conversation had grown heavy: volee gave it a fresh one (ADR 0080).
+    Fresh,
 }
 
 impl Via {
@@ -48,6 +50,7 @@ impl Via {
             Self::Resume => "resume",
             Self::Linked => "linked",
             Self::Settings => "settings",
+            Self::Fresh => "fresh",
         }
     }
 
@@ -58,6 +61,7 @@ impl Via {
             Self::Resume => "you went back to an earlier conversation of it",
             Self::Linked => "you linked the session it goes on in",
             Self::Settings => "it was started again with other settings",
+            Self::Fresh => "its conversation had grown heavy and volee gave it a fresh one",
         }
     }
 }

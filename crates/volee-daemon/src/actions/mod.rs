@@ -227,12 +227,17 @@ enum For {
     Unread,
     /// The worktree it worked in is being removed.
     Folder,
+    /// It is a lead that gets a fresh conversation (ADR 0080).
+    Fresh,
 }
 
 impl For {
     /// Whether the daemon itself holds it: no clock ends that, and no client.
     fn is_the_daemons(self) -> bool {
-        matches!(self, Self::Change | Self::Unread | Self::Folder)
+        matches!(
+            self,
+            Self::Change | Self::Unread | Self::Folder | Self::Fresh
+        )
     }
 }
 
@@ -255,6 +260,10 @@ impl Claimed {
                     .to_owned();
             }
             For::Folder => return "the worktree it worked in is being removed".to_owned(),
+            For::Fresh => {
+                return "volee gives it a fresh conversation: what is written to it waits"
+                    .to_owned();
+            }
             For::End => {}
         }
         let left = self
@@ -1040,6 +1049,17 @@ impl Actions {
         self.handing.end(session, false, |what| what == For::Change);
     }
 
+    /// Keeps the session of a lead while it gets a fresh conversation, until
+    /// [`Self::fresh_is_over`] (ADR 0080).
+    pub(crate) fn claim_for_fresh(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, For::Fresh)
+    }
+
+    /// The lead of `session` has its fresh conversation, or keeps the one it had.
+    pub(crate) fn fresh_is_over(&self, session: &str) {
+        self.handing.end(session, false, |what| what == For::Fresh);
+    }
+
     /// Whether an agent runs, read again now: the view can be late.
     pub(crate) fn runs(&self, agent: &fix::Subject) -> bool {
         self.resumer.liveness(agent).0
@@ -1066,6 +1086,10 @@ impl Actions {
             For::Unread => format!(
                 "volee cannot read which agents it stopped to change their settings, and {name} \
                  may be one: the Journal says which file, and what to do"
+            ),
+            For::Fresh => format!(
+                "volee gives {name} a fresh conversation. Try again in a moment: what is written \
+                 to it waits"
             ),
         })
     }

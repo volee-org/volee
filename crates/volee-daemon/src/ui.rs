@@ -2226,6 +2226,8 @@ impl Sources {
         if let Some(path) = self.files.roles_file.as_deref() {
             let path = path.with_file_name(crate::tune::FILE);
             crate::tune::show(&path, &launches, &|id| self.digest(id), &mut agents);
+            let fresh = path.with_file_name(crate::fresh::kept::FILE);
+            crate::fresh::service::show(&fresh, &mut agents);
             decisions.extend(crate::tune::card::requests(&agents));
         }
         let missions_closed = |name: &str| {
