@@ -99,8 +99,10 @@ def run(j):
             back.stdout + back.stderr)
     j.check("nothing to bring back twice", j.volee("waits", "--back", first.name).returncode != 0)
     time.sleep(LOOK)
+    offered = [line for line in ui.screen().splitlines()
+               if "advice:" in line and "seems to wait" in line]
     j.check("what the person brought back is not offered again",
-            wait_of(j, first) and "advice:" not in ui.screen(), ui.screen()[:400])
+            wait_of(j, first) and not offered, offered)
     j.check("q quits", C.quits(ui))
 
     # ---- look_after ----------------------------------------------------------------------

@@ -123,8 +123,10 @@ pub(crate) fn lasted(ms: i64) -> String {
         format!("{} days", hours / 24)
     } else if hours >= 1 {
         format!("{hours} h")
+    } else if ms >= 60_000 {
+        format!("{} min", ms / 60_000)
     } else {
-        format!("{} min", (ms / 60_000).max(1))
+        format!("{} s", ms / 1000)
     }
 }
 
@@ -402,6 +404,7 @@ mod tests {
     #[test]
     fn a_duration_is_said_in_the_unit_that_fits() {
         assert_eq!(lasted(5 * 60_000), "5 min");
+        assert_eq!(lasted(20_000), "20 s");
         assert_eq!(lasted(25 * HOUR), "25 h");
         assert_eq!(lasted(72 * HOUR), "3 days");
     }
