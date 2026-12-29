@@ -14,6 +14,8 @@ use crate::birds::State;
 use crate::fixture::{NOW, big, four_missions, missions, snapshot};
 use crate::talk::Page;
 
+mod states;
+
 const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (190, 50)];
 const FINE: Terminal = Terminal {
     colors: true,
