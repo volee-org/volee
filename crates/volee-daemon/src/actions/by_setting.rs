@@ -30,9 +30,6 @@ const RULE_OFF: &str = "automatic merge is off";
 /// its check did not pass on what is delivered.
 const NOT_PROVEN: &str = "proof";
 
-/// The kind of the Journal line that says, once, how to declare a check.
-const NO_CHECK: &str = "check";
-
 /// What the Journal is to say of a try the proof was read for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Say {
@@ -183,7 +180,7 @@ impl Actions {
     /// What is left of `asked` once the proof of the work is read (ADR 0079,
     /// 5.4): in a project that declares a check, nothing is merged or
     /// proposed by itself but what that check passed on, exactly. A project
-    /// that declares none keeps what it had, and the Journal says once how to
+    /// that declares none keeps what it had, and the first merge says how to
     /// declare one. The person merges what they want, whatever it says.
     pub(super) fn proven(&self, agent: &AgentCard, target: &Target, tip: &str, asked: Try) -> Try {
         if asked == Try::No {
@@ -199,17 +196,22 @@ impl Actions {
         match with_proof(asked, &said) {
             (left, None) => left,
             (left, Some(Say::Declare)) => {
-                let first = (self.proofs.get()).is_some_and(|proofs| proofs.first(&said.project));
-                if first && !told(NO_CHECK) {
-                    let words = format!(
-                        "{} declares no check: volee merges it by itself without knowing whether \
-                         it was tested. `volee repos check {} \"<command>\"` declares one, and the \
-                         automatic merge then asks for \"tested on this result\".",
+                // Said once, in the words of the merge itself: one entry, not two.
+                let first =
+                    (self.proofs.get()).is_some_and(|proofs| proofs.first(&said.project, tip));
+                let more = |reason: String| {
+                    format!(
+                        "{reason} · {} declares no check, so nothing says whether this was \
+                         tested: `volee repos check {} \"<command>\"` declares one, and the \
+                         automatic merge then asks for \"tested on this result\"",
                         said.project, said.project
-                    );
-                    self.write(target, tip, NO_CHECK, true, true, &words);
+                    )
+                };
+                match left {
+                    Try::Merge(reason) if first => Try::Merge(more(reason)),
+                    Try::Propose(reason) if first => Try::Propose(more(reason)),
+                    left => left,
                 }
-                left
             }
             (left, Some(Say::NotProven)) => {
                 // Said once for this tip: the same tree, checked later, merges.

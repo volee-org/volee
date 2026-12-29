@@ -198,8 +198,8 @@ pub(crate) struct Proofs {
     started: Mutex<HashMap<String, Calls>>,
     /// One record at a time: the start of a call is written before its end.
     one: Mutex<()>,
-    /// The projects that were told how to declare a check.
-    told: Mutex<std::collections::HashSet<String>>,
+    /// The projects that were told how to declare a check, and with which work.
+    told: Mutex<HashMap<String, String>>,
 }
 
 impl Proofs {
@@ -230,11 +230,14 @@ impl Proofs {
         }
     }
 
-    /// Whether `project` is named here for the first time since the daemon
-    /// started: what is said once is said after this.
-    pub(crate) fn first(&self, project: &str) -> bool {
+    /// Whether `tip` is the first work of `project` named here since the
+    /// daemon started: what is said once is said of that one, each time it is
+    /// asked, and of no other after it.
+    pub(crate) fn first(&self, project: &str, tip: &str) -> bool {
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
-        told.insert(project.to_owned())
+        told.entry(project.to_owned())
+            .or_insert_with(|| tip.to_owned())
+            == tip
     }
 
     fn store(&self) -> std::sync::MutexGuard<'_, Store> {

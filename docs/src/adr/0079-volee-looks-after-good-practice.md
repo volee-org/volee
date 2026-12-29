@@ -474,7 +474,8 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   a work that is `tested on this result`. Any other word leaves the merge to the person,
   and the Journal says why once per tip; the same tree, checked later, is merged. A
   project that declares no check keeps the automatic merge it had, since an update
-  changes nobody's behaviour, and the Journal says once how to declare one.
+  changes nobody's behaviour, and the first merge of a daemon's life says, in its own
+  line of the Journal, how to declare one.
 - Class: **advised**.
 
 **5.12 Two settings for the agents volee starts (proposed, not decided).**

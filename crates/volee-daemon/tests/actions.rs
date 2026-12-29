@@ -565,7 +565,8 @@ async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journa
     assert!(
         message.contains("docs only, low risk"),
         "the rule's reason: {message}"
-    );
+    ); // No check is declared here: the merge it had is kept, and says so once.
+    assert!(message.contains("declares no check"), "{message}");
 }
 
 #[tokio::test]
