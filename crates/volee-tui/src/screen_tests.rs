@@ -1319,7 +1319,8 @@ fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
         );
     }
     press(&mut app, &[KeyCode::Char('1')]);
-    let Some(Effect::Call(Call::Link(session, role))) = press(&mut app, &[KeyCode::Enter]) else {
+    let Some(Effect::Call(Call::Link(session, role, _))) = press(&mut app, &[KeyCode::Enter])
+    else {
         panic!("↵ records the link");
     };
     assert_eq!(session, alone);
@@ -1483,7 +1484,7 @@ fn a_new_mission_is_linked_from_the_window_by_choosing_it_and_pressing_enter_on_
     assert!(
         matches!(
             effect,
-            Some(Effect::Call(Call::Link(ref session, volee_proto::roles::Role::Coordinator { ref mission, .. })))
+            Some(Effect::Call(Call::Link(ref session, volee_proto::roles::Role::Coordinator { ref mission, .. }, _)))
                 if *session == alone && !mission.is_empty()
         ),
         "{effect:?}\n{shown}"

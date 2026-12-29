@@ -115,6 +115,10 @@ pub(crate) async fn dispatch(
             missions::resolve_role(shared, &mut params.role);
             respond(missions::linked(shared, peer, params).await)
         }
+        volee_proto::notice::RolesInstruct::NAME => {
+            let params = parse::<volee_proto::notice::RolesInstruct>(params)?;
+            respond(acts::instruct_role(shared, peer, params).await)
+        }
         volee_proto::notice::RolesTell::NAME => {
             respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
         }

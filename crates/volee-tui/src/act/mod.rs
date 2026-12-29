@@ -121,7 +121,7 @@ pub enum Call {
     /// earlier one (ADR 0080).
     Fresh(String, bool),
     /// Record the role of a session.
-    Link(String, volee_proto::roles::Role),
+    Link(String, volee_proto::roles::Role, Option<String>),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
     /// Send now the reports volee holds for a session.

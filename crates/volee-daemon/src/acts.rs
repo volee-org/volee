@@ -966,6 +966,35 @@ pub(crate) async fn fix(
     .await
 }
 
+/// Adds the text of its role to the notice that waits for a session (ADR
+/// 0078). Only the person does it, by naming a session: an agent that calls
+/// is refused, and nothing is sent, the words go with the session's next hook.
+pub(crate) async fn instruct_role(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: volee_proto::notice::InstructParams,
+) -> Result<Acted, DaemonError> {
+    let (caller, _) = caller_of(shared, peer, None).await;
+    if caller != Caller::Person {
+        let why = "only the person gives a session the text of its role";
+        return Err(DaemonError::InvalidParams(why.to_owned()));
+    }
+    let path = services(shared)?
+        .notices_file
+        .ok_or_else(|| DaemonError::Unavailable("this daemon keeps no notices".to_owned()))?;
+    let added = crate::notices::instruct(&path, &params.session_id, &params.text, now_ms());
+    Ok(match added {
+        Ok(()) => Acted {
+            ok: true,
+            message: "the text of its role goes with its next turn, once".to_owned(),
+        },
+        Err(why) => Acted {
+            ok: false,
+            message: why,
+        },
+    })
+}
+
 /// `roles.tell`: the person asks for the notice of a role now. The session
 /// is told on its socket (their turn, not volee's); one that does not run is
 /// never woken, and the notice keeps waiting.
