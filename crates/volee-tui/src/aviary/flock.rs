@@ -138,14 +138,18 @@ impl App {
                 State::Waiting
             }
             Status::Failed => State::Blocked,
-            Status::Finished => State::Finished,
+            // The Tree says "to read" of both: a result needs no commit.
+            Status::Finished | Status::Result => State::Finished,
             Status::Merged => State::Published,
             Status::Working => State::Working,
-            // Its session ended, whatever was last said of it.
-            Status::Gone => State::Resting,
+            // The agent above it has its question first: it expects an answer, so it does not
+            // sleep, and nothing is asked of the person, so it does not call.
+            Status::AsksAbove => State::Awake,
             // Nothing was said of it yet: it is not said to sleep.
-            _ if agent.state.is_none() => State::Awake,
-            _ => State::Resting,
+            Status::Idle | Status::Waits(_) if agent.state.is_none() => State::Awake,
+            // Those under it that wait call themselves. One whose session ended rests too,
+            // whatever was last said of it.
+            Status::Gone | Status::Idle | Status::Waits(_) => State::Resting,
         }
     }
 

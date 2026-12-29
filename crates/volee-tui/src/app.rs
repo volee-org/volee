@@ -1145,8 +1145,8 @@ impl App {
 
     /// The section of the rail an agent is in, if it has a line there.
     pub(crate) fn section_of(&self, agent: &UiAgent) -> Option<Section> {
-        // Under its mission, with the closed ones.
-        if self.left_under(agent).is_some() {
+        // Under its mission, with the closed ones, or under the other coordinator.
+        if self.left_under(agent).is_some() || self.second(agent) {
             return None;
         }
         if self.mission_shown(agent).is_some() {

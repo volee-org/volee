@@ -8,6 +8,8 @@
 mod born;
 pub(crate) mod conversation;
 mod launched;
+#[cfg(test)]
+mod one_line;
 mod plumage;
 pub(crate) mod programs;
 mod real;
@@ -2114,9 +2116,12 @@ impl Sources {
         for (agent, folder) in agents.iter_mut().zip(&folders) {
             agent.real_folder = links.get(folder).cloned();
         }
+        // Until git was read once, nobody knows whether the work of those that ended landed:
+        // they do not come back to the list for that time. What git could not read stays.
+        let read = now.whole || now.view.error.is_some();
         records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
-            crate::agents_view::git_root(agent.folder())
+            read && crate::agents_view::git_root(agent.folder())
                 .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
