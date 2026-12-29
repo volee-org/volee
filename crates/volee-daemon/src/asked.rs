@@ -123,6 +123,8 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | prepare::PrepareLook::NAME
         | prepare::PrepareState::NAME
         | disk::DiskRead::NAME => WithItsClient,
+        // What a closed mission was, read when the person opens its line in History.
+        volee_proto::history::MissionPast::NAME => WithItsClient,
         // A reading for the person only, in an interface that is open
         // (`ui::conversation::may_read`): an agent is refused, whatever it says it is, and
         // so is a command.
@@ -409,6 +411,7 @@ mod tests {
             volee_proto::practice::PracticeGiveBack::NAME,
             volee_proto::practice::PracticeNotNow::NAME,
             volee_proto::practice::PracticeStance::NAME,
+            volee_proto::history::MissionPast::NAME,
         ] {
             assert!(fate_of(method).is_some(), "{method}");
         }
