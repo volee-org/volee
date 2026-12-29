@@ -437,9 +437,16 @@ class Addresses:
                 there = set()
             for name in set(self.made) - there:
                 self._remove(name)
-            for name in there - set(self.made):
+            for name in there:
                 own, address = os.path.join(self.folder, name), os.path.join(SOCKETS, name)
                 try:
+                    if name in self.made:
+                        now = os.stat(own)
+                        if now.st_ino != self.made[name]:
+                            self._remove(name)  # Another one was made there since.
+                        elif now.st_mode & 0o777 != 0o700:
+                            os.chmod(own, 0o700)  # Claude Code gave it its own mode after us.
+                        continue
                     if os.stat(own).st_mode & 0o777 != 0o600:
                         continue  # Claude Code is still making it.
                     os.chmod(own, 0o700)
