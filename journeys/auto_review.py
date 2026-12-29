@@ -40,13 +40,8 @@ def review_section(screen):
 
 def run(j):
     name = j.prefix + "-auto.py"
-    # The harness writes `auto = false`; this journey turns it on, so it writes the file
-    # itself, the same way.
-    J.write_text(j.config_file,
-                 "return {{\n  hooks = {{ port = {} }},\n"
-                 "  notifications = {{ enabled = false }},\n"
-                 "  review = {{ enabled = true, auto = true, timeout = 300 }},\n}}\n"
-                 .format(j.port))
+    # The harness writes `auto = false`; this journey turns it on: the key it repeats wins.
+    j.config("  review = { enabled = true, auto = true, timeout = 300 },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     git = j.sandbox.git
     worker = "w"
