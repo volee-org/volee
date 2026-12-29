@@ -199,3 +199,23 @@ fn read_in_pieces_a_file_gives_the_lines_it_gives_at_once() {
         assert_eq!(lines, whole.lines);
     }
 }
+
+#[test]
+fn the_line_claude_code_adds_is_taken_away_and_its_code_given() {
+    let line = |text: &str| Line {
+        text: text.to_owned(),
+        cut: false,
+    };
+    let mut lines = vec![line("built"), line("[exited with code 2]")];
+    assert_eq!(exited(&mut lines, false), Some(2));
+    assert_eq!(lines, [line("built")]);
+
+    // Not the last thing read, or not that line: it is the command's.
+    let mut lines = vec![line("[exited with code 2]"), line("more")];
+    assert_eq!(exited(&mut lines, false), None);
+    let mut lines = vec![line("[exited with code 2]")];
+    assert_eq!(exited(&mut lines, true), None);
+    let mut lines = vec![line("[exited with code two]")];
+    assert_eq!(exited(&mut lines, false), None);
+    assert_eq!(lines.len(), 1);
+}

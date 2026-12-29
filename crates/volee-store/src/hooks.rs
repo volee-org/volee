@@ -102,6 +102,22 @@ impl Store {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
+    /// The newest event of `session_id` that says how the tool call `call` ended, when
+    /// one is stored. It only names the call: the caller reads what it is.
+    pub fn end_of_call(
+        &self,
+        session_id: &str,
+        call: &str,
+    ) -> Result<Option<HookEvent>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE session_id = ?1 AND event IN ('PostToolUse', 'PostToolUseFailure') \
+             AND instr(payload, ?2) ORDER BY seq DESC LIMIT 1",
+        )?;
+        let mut rows = statement.query_map(params![session_id, call], read)?;
+        rows.next().transpose().map_err(Into::into)
+    }
+
     /// Gives `take` the events that may be about a message between agents, the
     /// newest first, until it answers `false`. They only name `SendMessage` or
     /// a message that arrived: the caller reads what each is.
@@ -345,6 +361,23 @@ mod tests {
             )
             .unwrap();
         assert!(plan.contains("hook_events_messages"), "{plan}");
+    }
+
+    #[test]
+    fn the_end_of_a_call_is_the_newest_event_of_its_session_that_names_it() {
+        let store = Store::open_in_memory().unwrap();
+        let put = |name: &str, session: &str, payload: &str| {
+            let mut event = event(name, Some(session), 1);
+            event.payload = payload.to_owned();
+            store.append_hook_event(&event).unwrap();
+        };
+        put("PreToolUse", "s1", "{\"tool_use_id\":\"t1\"}");
+        put("PostToolUse", "s1", "{\"tool_use_id\":\"t1\",\"n\":1}");
+        put("PostToolUse", "s2", "{\"tool_use_id\":\"t1\",\"n\":2}");
+        put("PostToolUse", "s1", "{\"tool_use_id\":\"t2\"}");
+        let found = store.end_of_call("s1", "t1").unwrap().unwrap();
+        assert!(found.payload.contains("\"n\":1"), "{}", found.payload);
+        assert_eq!(store.end_of_call("s1", "t9").unwrap(), None);
     }
 
     #[test]

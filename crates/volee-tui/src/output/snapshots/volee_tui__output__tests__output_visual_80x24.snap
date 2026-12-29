@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ◇╔═  launched by api-orders  ═══════════════════════════════════════════════╗
+┏ ║                                                                          ║━┓
+┃ ║    gate.sh  ● 30 min                                                     ║ ┃
+┃ ║  ▸ cargo test --workspace  ● 5 min                                       ║ ┃
+┃ ║    watch the build  ● 4 min                                              ║ ┃
+┃ ║    cart totals  ● 2 min                                                  ║ ┃
+┃ ║    2 of 8                                                                ║ ┃
+┃ ║                                                                          ║ ┃
+┃ ║  $ cargo test --workspace --locked -- --nocapture                        ║ ┃
+┃ ║  runs, for 5 min · last line 3 s ago                                     ║ ┃
+┃ ║  ──────────────────────────────────────────────────────────────────────  ║ ┃
+┃ ║  test orders::case_003 ... ok                                            ║ ┃
+┃ ║  test orders::case_004 ... ok                                            ║ ┃
+┃ ║  test orders::case_005 ... ok                                            ║ ┃
+┃ ║  test orders::case_006 ... ok                                            ║ ┃
+┃ ║  test orders::case_007 ... ok                                            ║ ┃
+┃ ║  test orders::case_008 ... ok                                            ║ ┃
+┃ ║  test orders::case_009 ... ok                                            ║ ┃
+┃ ║  VISUAL LINE · 1 line, 28 characters · y copy · esc leaves               ║ ┃
+┃ ║                                                                          ║ ┃
+┃ ║  h j k l w b move   v V kind   y copy   esc leave                        ║ ┃
+┗━╚══════════════════════════════════════════════════════════════════════════╝━┛
+ OUTPUT   esc back

@@ -6,6 +6,7 @@
 //! is no key for it.
 
 mod draw;
+mod select;
 #[cfg(test)]
 mod tests;
 
@@ -74,6 +75,12 @@ pub(crate) struct Shown {
     seen: usize,
     /// The first line and the height of the text, as last drawn.
     view: (usize, usize),
+    /// The columns of the text, as last drawn.
+    wide: usize,
+    /// What was just copied, said under the text until the next key.
+    copied: Option<String>,
+    /// The selection being made with the keys of ADR 0073.
+    selecting: Option<select::Selecting>,
 }
 
 impl Shown {
@@ -115,6 +122,9 @@ impl Shown {
         if read.none.is_none() {
             self.next = read.next.take();
         }
+        // Said once, with the line it was read in.
+        let before = self.said.as_ref().filter(|_| !read.again);
+        read.exited = read.exited.or(before.and_then(|said| said.exited));
         self.said = Some(read);
     }
 
@@ -286,7 +296,11 @@ impl App {
     }
 
     /// A key in the window. Nothing here reaches the command.
-    pub(crate) fn output_key(&mut self, code: KeyCode) -> Option<Effect> {
+    pub(crate) fn output_key(&mut self, code: KeyCode, ctrl: bool) -> Option<Effect> {
+        self.output.copied = None;
+        if self.output.selecting.is_some() {
+            return self.output_selecting_key(code, ctrl);
+        }
         let page = isize::try_from(self.output.view.1.max(2) - 1).unwrap_or(1);
         match code {
             KeyCode::Esc | KeyCode::Char('q') => {
@@ -307,6 +321,8 @@ impl App {
                 self.output.top = Some(self.output.dropped);
             }
             KeyCode::Char('G') | KeyCode::End => self.output.top = None,
+            KeyCode::Char('v') => self.output_select(crate::visual::Kind::Characters),
+            KeyCode::Char('V') => self.output_select(crate::visual::Kind::Lines),
             KeyCode::Char('o') | KeyCode::Enter => {
                 let session = self.output.session.clone();
                 self.overlay = None;
@@ -446,4 +462,33 @@ impl App {
         let tail = self.last.said.get(&(session.to_owned(), id.to_owned()))?;
         (!tail.lines.is_empty()).then_some(tail)
     }
+}
+
+/// What is said after the state of a command about where its text comes from: when it
+/// last wrote, or that it is what Claude Code gave the agent, and the code Claude Code
+/// said it ended with.
+pub(crate) fn source(now: i64, said: &Output, running: bool) -> Vec<String> {
+    let mut parts = Vec::new();
+    if said.told {
+        parts.push("what Claude Code gave its agent when it ended".to_owned());
+    } else {
+        parts.extend(wrote(now, said.wrote_at, running));
+    }
+    if let Some(code) = said.exited {
+        parts.push(format!("Claude Code says: exited with code {code}"));
+    }
+    parts
+}
+
+/// What marks, among what a click hits, a line about something an agent launched.
+const LINE: &str = "\u{1f}launched\u{1f}";
+
+/// What a click on a line about `id`, launched by the agent of `session`, hits.
+pub(crate) fn line_id(session: &str, id: &str) -> String {
+    format!("{LINE}{session}\u{1f}{id}")
+}
+
+/// The session and the id a click hit, when it hit such a line.
+pub(crate) fn line_of(hit: &str) -> Option<(&str, &str)> {
+    hit.strip_prefix(LINE)?.split_once('\u{1f}')
 }

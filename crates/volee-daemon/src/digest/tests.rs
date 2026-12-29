@@ -601,10 +601,18 @@ fn how_a_command_in_front_ended_is_what_was_told_and_nothing_more() {
             .lately
             .nobody_said("t1")
     );
-    // One that failed at once was never shown: it is only among the last calls.
+    // One that failed at once is listed all the same: a failure is what is looked for.
     let digest = of(&[make.clone(), broke(2, "t1", 1)]);
-    assert_eq!(digest.drones(), []);
+    let [quick] = &digest.drones()[..] else {
+        panic!("{:?}", digest.drones());
+    };
+    assert_eq!(
+        (quick.how, quick.front, quick.stays),
+        (Some(How::Failed), true, true)
+    );
     assert!(digest.lately.did()[0].failed);
+    // One that ended well at once was never shown.
+    assert_eq!(of(&[make.clone(), answered(2, "t1")]).drones(), []);
     // It went on in the background: one line, under its other id.
     let input = json!({"command": "make html"});
     let mut left = started(9, "Bash", &input, &json!({"backgroundTaskId": "b1"}));

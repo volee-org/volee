@@ -353,8 +353,20 @@ Only the end of a long output is read, and the bottom line says how much of its
 start was left out. When there is nothing to read the window says which case it
 is: thrown away, written to another program, a file that was removed, a monitor
 (which writes to its agent only), a subagent (which has a task, not an output),
-or a command the agent waited for and that has ended, whose output Claude Code
-removes. Nothing in this window stops a command or writes to it. With a daemon older than this volee the window says
+or a command the agent waited for and that has ended with nothing stored of it.
+When such a command ends Claude Code removes its file: the window then shows what
+Claude Code gave its agent, read from the event volee stored, and says so. The
+line Claude Code adds after a command in the background, `[exited with code N]`,
+is not shown among its lines: its code is said beside the state. A command the
+agent waited for that failed is listed however short it was.
+
+`v` or `V` selects in the text from the keyboard, as in Vim: `h j k l`, `w b e`,
+`0 $`, `g G` and `ctrl+u` `ctrl+d` move, `o` goes to the other end, `y` copies and
+`esc` leaves the selection. What arrives meanwhile is counted and moves nothing.
+Zoomed on an agent, a click on a line of its card that is about something it
+launched opens the window on that one.
+
+Nothing in this window stops a command or writes to it. With a daemon older than this volee the window says
 to restart it. The output is read on your machine when you look at it and kept
 nowhere ([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)).
 
