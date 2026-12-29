@@ -115,6 +115,10 @@ a repository's own file cannot list itself. For an unlisted repository the
 card says "auto merge not enabled for this repo". Write each path in full:
 `~` is not expanded here.
 
+**Before you list one:** a check that GitHub lists more than a minute after all the
+others passed is not waited for. Make it a required check there, and GitHub refuses the
+merge until it passes.
+
 ```lua
 return {
   auto_merge_repos = { "/home/me/code/docs" },
@@ -139,8 +143,10 @@ The merge itself is the [merge of the work screen](../guide/decisions.md): a
 pull request through `gh` when the repository's `origin` is on GitHub (method from the
 repository's `merge` in `config.lua`), else a merge commit into the base in
 the main checkout, which must be clean. A pull request is merged by a rule only when
-its checks pass, or when there are none: volee waits while they run, and refuses when
-they fail or cannot be read. See
+its checks pass at two readings a minute apart, or when there are none: volee waits while they run, and refuses when
+they fail or cannot be read. With no check at all, it merges only once the list has stayed
+empty for two minutes after volee first saw the commit in the pull request: right after
+a push, the host may not list any yet. See
 [ADR 0013](../adr/0013-merge-and-fix-requests.md).
 
 ### Editors

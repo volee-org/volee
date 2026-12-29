@@ -46,6 +46,12 @@ fn an_answer_without_the_checks_is_not_an_answer_without_checks() {
 }
 
 #[test]
+fn checks_that_pass_at_the_first_look_may_not_be_all_of_them() {
+    let one = r#""statusCheckRollup":[{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"SUCCESS"}],"#;
+    assert_eq!(first_read(one), ChecksState::PassingOnce);
+}
+
+#[test]
 fn an_empty_list_right_after_a_push_does_not_say_that_there_are_no_checks() {
     assert_eq!(
         first_read(r#""statusCheckRollup":[],"#),

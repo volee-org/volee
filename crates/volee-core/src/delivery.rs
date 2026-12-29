@@ -71,6 +71,9 @@ pub enum ChecksState {
     None,
     /// Some checks still run.
     Pending,
+    /// Every check listed passed, but the list was not read twice yet: another one may
+    /// still be missing from it.
+    PassingOnce,
     /// Every check passed.
     Passing,
     /// At least one check failed.
@@ -191,7 +194,7 @@ impl Delivery {
                 ChecksState::Unknown => ", checks not known yet",
                 ChecksState::None => "",
                 ChecksState::Pending => ", checks pending",
-                ChecksState::Passing => ", checks passing",
+                ChecksState::PassingOnce | ChecksState::Passing => ", checks passing",
                 ChecksState::Failing => ", checks failing",
             };
             parts.push(format!("PR #{} {state}{checks}", pr.number));

@@ -143,6 +143,9 @@ pub(crate) struct Actions {
 /// How long an automatic merge that waits for the checks lets pass between two looks.
 const LOOK_AGAIN: Duration = Duration::from_secs(60);
 
+/// The kind of the Journal line that says that a merge is a look away.
+const SOON: &str = "wait";
+
 /// How long after an end that nobody asked for a session is not started again: that
 /// of the terminal it left looks the same until Claude Code lists where it went.
 const CUT_MS: i64 = 5_000;
@@ -674,6 +677,7 @@ impl Actions {
             &target,
             merge::Ask {
                 checks_passed: !matches!(by, By::Person),
+                checks_twice: matches!(by, By::Rule(_)),
                 dry_run,
             },
         );
@@ -705,15 +709,24 @@ impl Actions {
                     _ => String::new(),
                 };
                 // Nothing was decided: a line here would be the one try of a rule.
-                if let merge::NotMerged::Waits(why) = &why {
+                if let merge::NotMerged::Waits(words) | merge::NotMerged::Soon(words) = &why {
+                    // Green checks and nothing that moves would look like a breakdown: said
+                    // once for this tip, as another kind than the try.
+                    // Asked in a statement of its own: `write` takes the same lock.
+                    let said = self.lock().journal_has(&target.repo_key(), &tip, SOON);
+                    if matches!(why, merge::NotMerged::Soon(_)) && matches!(said, Ok(false)) {
+                        self.write(&target, &tip, SOON, true, automatic, words);
+                    }
                     if matches!(by, By::Rule(_)) {
                         self.waits()
                             .insert((target.repo_key(), tip), Instant::now());
                     }
-                    return fail(format!("Not merged{who}, nothing changed: {why}"));
+                    return fail(format!("Not merged{who}, nothing changed: {words}"));
                 }
                 let message = match why {
-                    merge::NotMerged::Refused(why) | merge::NotMerged::Waits(why) => {
+                    merge::NotMerged::Refused(why)
+                    | merge::NotMerged::Waits(why)
+                    | merge::NotMerged::Soon(why) => {
                         format!("Not merged{who}, nothing changed: {why}")
                     }
                     merge::NotMerged::Unconfirmed(why) => {
