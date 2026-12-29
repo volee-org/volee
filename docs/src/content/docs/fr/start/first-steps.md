@@ -84,9 +84,15 @@ accord.
    deuxième IA lirait chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
    `o` montre les fichiers, `↵` puis `y` enregistre. **Allez jusqu'à ce `y`** : si vous quittez avant,
    la relecture automatique est activée.
-4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
-   fichier et utilise votre quota Claude. C'est vous qui validez la liste. Sinon, tapez `m` et
-   cochez-les vous-même.
+4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, n'a aucun outil pour modifier un
+   fichier et utilise votre quota Claude. volee lui demande de n'ouvrir que ce qui décrit un projet, et [rien ne
+   l'empêche de lire plus](first-start.md#ce-quelle-peut-lire). C'est vous qui validez la liste. Sinon, tapez `m` et
+   cochez-les vous-même, sans IA.
+
+<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
+CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
+your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
+it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
 
 **L'écran affiche *No project seen* (aucun projet vu) ?** Il ne liste que les projets où une IA a déjà
 travaillé. Continuez avec `↵`. Vous ajouterez le vôtre plus tard, depuis un terminal, en donnant son

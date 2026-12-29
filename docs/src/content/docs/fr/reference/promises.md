@@ -71,6 +71,14 @@ avancer votre branche de base que par une fusion.
 Quand il demande votre avis, il peut donner l'adresse d'une page ou un fichier. volee ne l'ouvre
 que si vous tapez `e`, et il refuse une adresse faite pour ressembler à une autre.
 
+## L'aide au premier démarrage
+
+Seulement si vous l'acceptez, une session de Claude Code cherche vos projets. volee lui demande de n'ouvrir que ce qui
+décrit un projet, et de rester hors des clés, des identifiants, des fichiers `.env` et de `~/.config`. **Rien ne
+l'empêche de lire plus**, avec vos droits et vos réglages. Elle n'a aucun outil pour modifier un fichier, et Claude Code
+vous demande avant une commande, sauf si vos réglages l'autorisent. `m` fait cette étape à la main, sans IA. [Ce qu'elle
+peut lire](../start/first-start.md#ce-quelle-peut-lire)
+
 ## Un programme fait pour tromper
 
 Un tel programme peut ouvrir un terminal semblable au vôtre ou modifier les fichiers de volee, vos

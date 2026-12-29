@@ -70,6 +70,14 @@ only by a merge.
 With a request for your opinion, it can give the address of a page, or a file. volee opens it only
 when you press `e`, and refuses an address made to look like another.
 
+## The help at the first start
+
+Only if you accept it, a Claude Code session looks for your projects. volee asks it to open only what describes a
+project, and to stay out of keys, credentials, `.env` files and `~/.config`. **Nothing prevents it from reading more**,
+with your rights and your settings. It has no tool to edit a file, and Claude Code asks you before a command, unless
+your settings allow it. `m` does this step by hand, without an AI. [What it can
+read](../start/first-start.md#what-it-can-read)
+
 ## A program built to deceive
 
 It can open a terminal that looks like yours, or change volee's files, your settings included. volee

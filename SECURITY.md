@@ -156,16 +156,23 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   | Reviewing finished work, in plan mode and without Claude Code's editing tools | On. The guided start turns it off unless you tick it, but only once you confirm your choices: **leave before that, and it stays on** | *automatic review* in the settings, or `review = { auto = false }`: then only when you ask |
 
 - **During the guided start, a Claude Code session looks for your projects, only if you
-  accept it.** What it reads goes to Anthropic. It starts in `manual` permission mode, without
-  Claude Code's editing tools.
-  - Without asking you, it can list the names of your files and folders, and read the files that
-    describe a project (`README`, `CLAUDE.md`, `package.json`...).
-  - Its reading tool is closed to `.env` files, `.pem` and `.key` files, SSH keys, and to
-    `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`.
-  - **This does not close everything.** By Claude Code's own rules, a session reads the folder
-    it starts in without asking, and a search such as `grep -r` does not go through the reading
-    tool. Elsewhere it asks you first, unless your own settings allow the command. So the first
-    time, start volee in an empty folder.
+  accept it. volee asks it to read little, and nothing prevents it from reading more.** What
+  it reads goes to Anthropic.
+  - It is told to open only the files that describe a project (`README`, `CLAUDE.md`,
+    `package.json`...), and to stay out of keys, credentials, `.env` files and `~/.config`.
+    This is an instruction, not a wall.
+  - It runs with your rights and your Claude Code settings. It lists the names of your files
+    and folders without asking, and a command can read any file you can read.
+  - It starts in `manual` permission mode, without Claude Code's editing tools. Claude Code
+    asks you before a command, unless your settings allow it; by its own rules, a command
+    that only reads can run without a question in the folder the session starts in.
+  - One thing is closed: Claude Code's tool that opens a file, to `.env` files, `.pem` and
+    `.key` files, SSH keys, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`,
+    `~/Library` and `~/.claude`. A command does not go through that tool, so this protects
+    little. A way to make that tool open one of them is a vulnerability; a command that
+    reads one is not.
+  - `m` on that screen does the step with no AI. Otherwise, the first time, start volee in
+    an empty folder.
 - **volee sends nothing to its authors, and never runs `git push`.** It runs `git fetch` and `gh`,
   with your sign-ins.
 - **volee opens a page or a file an agent gives you only when you ask.** It refuses an address

@@ -79,8 +79,14 @@ The first time, four short screens open. Nothing changes in your settings or you
    *automatic review* is not ticked: a second AI that reads each finished work, on your Claude
    quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes. **Go as far as this `y`**: if you
    leave before, the automatic review is on.
-4. **Your projects.** An AI can list them for you: it reads, it cannot edit files, and it uses
-   your Claude quota. You validate the list. Or press `m` and tick them yourself.
+4. **Your projects.** An AI can list them for you: it reads, it has no tool to edit files, and it uses
+   your Claude quota. volee asks it to open only what describes a project, and [nothing prevents it from reading
+   more](first-start.md#what-it-can-read). You validate the list. Or press `m` and tick them yourself, without an AI.
+
+<!-- re-read with the next release: the screen will say "volee asks it to read only the marks of projects (README,
+CLAUDE.md…) and to stay out of keys, credentials, .env files and ~/.config. Nothing prevents it from reading more, with
+your rights and settings. It has no tool to edit files; Claude Code asks before a command, unless your settings allow
+it." Not decided: "It starts in an empty folder of volee's own: Claude Code asks once if you trust it." -->
 
 **It says *No project seen*?** It lists only those where an AI has worked. `↵` goes on. Add yours
 later from a terminal, with its folder: `volee repos add ~/practice`.
