@@ -145,6 +145,8 @@ A line beyond the size is shown as "not expected at this size", never as missing
 - The first thing read in the new review screen may well be a setup branch.
 - One more line in the briefs of projects that keep decisions, and one option on
   `volee done`.
+- Decided on 2026-12-29: one advice per project, at a calm moment, under `look_after`
+  and `propose`; nothing under `never`.
 - This record stays Proposed until a real setup was read and merged on a small and on a
   large project.
 

@@ -76,14 +76,24 @@ What others do well, read in their pages on 2026-12-29:
      the multiplexer lets through; a page in a browser leaves the terminal and does not
      follow over ssh. One key writes the diagram as Mermaid text, to open where the
      person wants.
-10. **Two sizes.** Wide: the tree, the diff, and the work beside them. Under 120
-    columns: the diff alone, the tree on one key, the same keys.
+10. **Two sizes.** Wide: the tree, the diff, and the work beside them; one key shows
+    the old and the new side by side, the work hidden meanwhile. Under 120 columns: the
+    diff alone, in one column, the tree on one key, the same keys; side by side is then
+    refused with its reason.
 11. **Large changes stay fast.** Only the visible lines are drawn. A file's diff is
     read when it is opened, and cut after a named number of lines with "load the rest".
     Above a named number of files the folders start folded. The values are measured
     before they are set.
-12. **The person's own tool stays one key away** for the file under the cursor: the
-    popup of ADR 0039, their editor, the pull request in the browser.
+12. **"Open in ...".** `e` opens the file at the line under the cursor in the person's
+    first choice; `E` lists what is really on the machine: the editors found, the diff
+    tool, the multiplexer volee runs in, the pull request. An application opens its
+    window; a terminal program opens in a tab of the multiplexer, or inside volee with
+    none (ADR 0039), and closing it comes back to the same line. The first choice is
+    asked once at the guided start, preselected from what was found, and never imposed.
+    With nothing found volee goes on by itself.
+13. **A file edited meanwhile is said.** The review reads commits. A file that differs
+    in the worktree is marked "edited, not committed", its read mark falls, its diff
+    shows the worktree, and the merge says that it is not in it.
 
 ## Limits
 
@@ -111,8 +121,9 @@ remarks back to that agent.
   replaced. What is gained cannot be had from outside a tool.
 - One new command for agents (`volee remark`), one line in the fix request that names it.
 - The store keeps marks, remarks and the commit last read.
-- This record stays Proposed until the person chose between the two screens of the
-  mock-ups and a change of a thousand files was read without a wait.
+- The person chose the screen with three columns on 2026-12-29, with side by side on a
+  key, the diagram, and "Open in ...". This record stays Proposed until a change of a
+  thousand files was read without a wait.
 
 ## Alternatives considered
 
