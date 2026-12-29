@@ -102,14 +102,40 @@ decision is:
 
 - **volee builds it, always.** It costs nothing and it is the part that must be exact:
   who is under the lead, which action each has, what waits.
-- **The lead keeps its own notes as it goes, and they are the key.** Its brief asks one
-  thing, in three lines: before it ends a turn the person began, it keeps what the person
-  decided and every rule they gave that holds beyond the day, in their words, and when
-  there is nothing to keep it says so. A lead has no writing tool (they are taken away at
-  its launch), so it writes through a command, `volee note "<words>"`, and volee adds the
-  dated line to one file per lead in its state directory (`notes/`, readable by the person
-  only). That it writes is an instruction, so what the notes say is never proven; that it
-  wrote, and when, is a fact volee reads (section 1), and without it nothing is replaced.
+- **The lead writes its notes when volee asks, and they are the key.** A decision the
+  person said in conversation is in the notes or it is nowhere, so the guard of section 1
+  stays whole: no replacement without a note newer than the person's last word. What
+  changed while building is *when* the note is written. Asked at the end of every turn the
+  person began, it was one more request on the whole context at each of those turns, for
+  the whole life of every lead: the opposite of the aim, and the person refused it. So:
+  - *Under the size where a replacement may be offered, nothing is asked.* The brief of a
+    lead keeps two lines: the command exists, and it is used only when volee asks.
+  - *On the person's yes*, when the note is older than their last word and the cache of the
+    lead is warm, volee asks for it, then replaces once it is written. The advice and the
+    line say before the yes that one turn comes first.
+  - *By itself, late in a rest*, only where the person chose that volee looks after this
+    practice: when the lead is above the cold size (120k), has rested for two thirds of the
+    lifetime of its cache as it was read (`note_late_in_rest`: about 40 minutes of an
+    hour), is still warm with a minute to spare, something was said by the person since its
+    last note, and no other refusal of section 1 holds. So at most one note per long rest,
+    and none in a run of work where turns follow each other. A look that comes after that
+    window (the daemon was down, the machine slept) asks nothing.
+  - *Never when the cache is cold*, by itself or on a yes: the wake would write the whole
+    conversation again, which is what the replacement is there to avoid. The lead is then
+    not offered; its line says why and what the note would cost, and the replacement is
+    offered again after the person's next message to it, which warms it anyway.
+  - *Under `never`, and under `propose` before the yes, nothing is asked.*
+  - *How it is asked.* One message of volee to the lead, through the door of the next
+    action (stored first, handed over once, proven: ADRs 0051, 0061). It is one more kind
+    of message the daemon sends, and it makes a resting lead work for one turn: `AGENTS.md`
+    names it with its bounds. It is asked once: by itself, again only after a new word of
+    the person; on a yes, once for that yes. A lead that writes none in five minutes is not
+    replaced, and its line says that it was asked and when.
+  - *How it is written.* A lead has no writing tool (they are taken away at its launch), so
+    it writes through a command, `volee note "<words>"`, and volee adds the dated line to
+    one file per lead in its state directory (`notes/`, readable by the person only). That
+    it writes is an instruction, so what the notes say is never proven; that it wrote, and
+    when, is a fact volee reads.
   - *Whose words they are, and who reads them.* The notes are the lead's own words, kept
     by volee. Only the lead itself can add one: the daemon checks who calls, and refuses
     the person's own terminal, a worker and a coordinator. Two readers: the fresh lead,
@@ -119,12 +145,14 @@ decision is:
   - *Its limits.* 4,000 bytes a note, 256 KiB a file. Reached, the command says so and
     keeps nothing: a note too long is to be said in fewer words, and a file that is full
     is the person's to shorten.
-  - *What it costs, said plainly.* A note is one tool call, so one more request that reads
-    the whole context of the lead, at every turn the person began, also for "nothing to
-    keep". On a heavy lead with a warm cache that is the price of one cached read of its
-    size, each time. It is the price of never losing a decision, and it is paid by every
-    lead whether it is ever replaced or not. A cheaper proof that nothing was decided
-    since the last note was not found.
+  - *What the kept rule costs.* One request that reads the conversation from a warm cache,
+    at the size of the lead: at the cold size, 120k tokens read at a tenth of the input
+    price, so the price of about 12k tokens of input, plus a few lines written. The same
+    turn on a cold cache writes those 120k again at 1.25 times the input price (a cache
+    of five minutes) or twice (one hour): 150k to 240k, twelve to twenty times more.
+    That is why it is asked late but warm, and never cold. Paid once per replacement on a
+    yes, and at most once per long rest under `look_after`, where a note may also be
+    written for a replacement the person then does not want.
 - **The last turn is the person's choice**, on the advice only ("with its own words"),
   with S and the cache state shown before the yes. volee never asks for it by itself.
   Once the lead is cold it is not offered as the default: the summary cannot be asked of
@@ -246,7 +274,10 @@ volee does not replace, and says, in the line of the lead and in the Journal:
 - "not replaced: you are writing to it" (a terminal shows it, or a draft is kept);
 - "not replaced: a message to it is on its way and not proven yet";
 - "not replaced: its notes are older than your last word to it (<when>), or it has none.
-  What you decided since would be lost. It writes them at the end of its next turn";
+  What you decided since would be lost", followed by what holds the note: "And its cache is
+  cold: to ask it for them now would make it write its whole conversation again (<size>).
+  Write to it, and volee offers again after that turn", or "volee asked it for them
+  (<when>), and it wrote none since";
 - "not replaced: its mode was changed in its conversation (<now>, chosen: <then>); a fresh
   one would start in <then>. Say which";
 - "not replaced: it is in a terminal of yours. Its handover is ready: type `/clear`
@@ -314,7 +345,10 @@ Its limits, all of them:
   and no right is widened;
 - the old one is stopped last, with `claude stop`, never removed, and comes back on one
   key;
-- nothing is typed, and the Journal says the start, the stop and the way back.
+- nothing is typed, and the Journal says the start, the stop and the way back;
+- one message is sent to the lead before: the request for its notes, bounded as section 2
+  says (once, only warm, never while the person writes to it or a question waits, and
+  before the yes only under `look_after`).
 
 ADR 0015 and `AGENTS.md` name this case with these limits, in the same change as this
 record.
@@ -361,6 +395,8 @@ that one line changes and the rule above is the whole of it.
   `VOLEE_FRESH_HEAVY_TOKENS` (the size from which a lead is heavy) and
   `VOLEE_FRESH_QUIET_SECS` (the quiet asked). Nothing in `config.lua` does, on purpose,
   until the figures of ADR 0079 are settled.
+- **The notes are asked** as section 2 says: on the yes, or late in a rest under
+  `look_after`, by one message of volee, kept in `fresh.json` with its time.
 - **Not built**: the last turn "with its own words", the compact summary, and a report
   that quotes a message an agent sent to the old session through Claude Code's own tool.
 
@@ -377,6 +413,7 @@ there is neither advice nor replacement.
 | Name | What it bounds | From |
 | --- | --- | --- |
 | `heavy_session` | the size from which a lead is called heavy: 250k (300k where writing costs 80 times reading), two thirds of the auto-compact window, any size above 120k once the cache is cold | ADR 0079, study c. Medium for the size; firm for cold against warm (37,000 requests). For a lead it rests on one session with 1,976 requests: "one session is not a distribution", and what a lead must read again may be far above what was assumed |
+| `note_late_in_rest` | how long a lead must have rested before volee asks for its notes by itself: two thirds of the lifetime of its cache, as read, and no later than one minute before it turns cold | no figure: chosen so that turns that follow each other are never reached and the cache is still warm. A trial |
 | `quiet_before_replace` | how long since the person last wrote to it | under `look_after`, the lifetime of the cache as read (55 minutes of rest where it lives one hour): the quiet and the cheapest moment are then the same fact. On a yes to the advice, no value from the figures: a trial |
 
 ## Consequences
@@ -391,8 +428,10 @@ there is neither advice nor replacement.
   person types `/clear`.
 - The daemon reads two things it did not read (`session_crons`, the drafts of the
   interface), and writes the files of section 9.
-- Every lead pays for its notes: one more request at each turn the person began (section
-  2).
+- A lead pays for its notes once per replacement, warm, and nothing at its other turns
+  (section 2). The price of that: a cold lead whose notes are old is not replaced until the
+  person writes to it again.
+- The daemon sends one more kind of message: the request for notes.
 - Each replacement leaves one stopped session in Claude Code's list, as each change of
   settings does.
 - Words typed and not sent in a session opened from `claude agents` are not seen, as in

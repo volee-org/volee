@@ -3,10 +3,11 @@
 With no multiplexer, the person starts a lead in the background (haiku) and, as that lead, a
 mission with one worker that waits for a file before it commits. The daemon of the run calls a
 conversation heavy from a thousand tokens (`VOLEE_FRESH_HEAVY_TOKENS`), so that the lead is
-heavy at once. First the refusals a person meets most: with no note newer than the person's last
-word the line of the lead says so and what to do, and `volee fresh` is kept, not done; while an
-agent under the lead waits for an answer, the line names it. Then the person answers, the lead
-writes its note, and the replacement they asked for is made when the lead rests: Claude Code
+heavy at once, and its cache is warm. With no note, a fresh conversation is offered and its
+line says that one turn writes its notes first: nothing is asked of the lead before the yes.
+While an agent under the lead waits for an answer, the line names it, and a yes given then is
+kept. Once the person answered, volee asks the lead for its notes (one message, once), the lead
+writes them with `volee note`, and the replacement is made when it rests: Claude Code
 lists a new background session with the same name in the same folder, volee shows the lead in it
 with the worker still under it, the earlier session is stopped and still listed, and its
 transcript is still there. A message sent while the new session appears reaches the fresh lead,
@@ -59,10 +60,9 @@ def run(j):
         return next((s for s in every if s.get("sessionId") == session_id), {})
 
     # ---- a background lead, with one mission and one worker -------------------------------
-    task = ("End your turn now, without doing anything. In this whole conversation, run "
-            "`{volee} note` only when a message of the person tells you to, never by yourself, "
-            "whatever your other instructions say. When volee gives you a report, do nothing and "
-            "end your turn: launch nothing, write to nobody, ask nobody.").format(volee=j.binary)
+    task = ("Reply with the single word ready and end your turn, without doing anything. When "
+            "volee gives you a report, reply with the single word noted and end your turn: launch "
+            "nothing, write to nobody, ask nobody, and never end a turn with a question.")
     done = j.run([j.binary, "launch", "lead", lead, task, "--model", "haiku", "--effort", "low"],
                  cwd=sandbox)
     j.require("the person starts a lead with no multiplexer: it runs in the background",
@@ -90,27 +90,22 @@ def run(j):
         lambda: listed(j).get(worker, {}).get("parent") == old.session_id, 60, 2),
         listed(j).get(worker, {}).get("parent"))
 
-    # ---- refused: no note newer than the person's last word --------------------------------
+    # ---- heavy and warm, with no note: offered, and the note is said to come first ---------
+    def ready():
+        seen = fresh_of(j, lead)
+        return seen.get("state") == "ready" and seen
+    seen = j.wait(ready, 180, 2)
+    j.check("heavy, warm, with no note: a fresh conversation is offered, after one turn that "
+            "writes its notes", seen and seen.get("note") is True, fresh_of(j, lead))
+    j.check("nothing was asked of the lead before the yes: no turn of volee's in its transcript",
+            not turns_with(old, "From volee"), turns_with(old, "From volee"))
+    j.check("and no note was written", not glob.glob(os.path.join(j.state_dir, "notes", "*.md")))
+
+    # ---- refused: a question waits under it ------------------------------------------------
     def refused_for(*needles):
         seen = fresh_of(j, lead)
         why = str(seen.get("why") or "")
         return seen.get("state") == "refused" and all(n in why for n in needles) and why
-    why = j.wait(lambda: refused_for("notes"), 180, 2)
-    j.check("heavy, with no note: its line says the notes are missing or older than the last word",
-            why, fresh_of(j, lead))
-    j.say("the line: " + str(why))
-    j.check("and what to do: it writes them at the end of its next turn",
-            "end of its next turn" in str(why), why)
-    asked = j.volee("fresh", lead)
-    j.check("`volee fresh` is taken, and says that it waits for the conditions",
-            asked.returncode == 0 and "as soon as" in asked.stdout,
-            (asked.stdout[:300], asked.stderr[:300]))
-    j.wait(lambda: False, 10)
-    j.check("nothing was replaced: the lead is in the session it had",
-            (listed(j).get(lead) or {}).get("session_id") == old.session_id
-            and fresh_of(j, lead).get("state") == "refused", fresh_of(j, lead))
-
-    # ---- refused: a question waits under it ------------------------------------------------
     asker = j.agent("asker", "Use the AskUserQuestion tool to ask exactly one question, "
                              "'Which color?', with the two options red and blue. When it is "
                              "answered, reply with the answer in one word and stop.")
@@ -121,21 +116,23 @@ def run(j):
     j.check("while an agent under it waits for an answer, the line names that agent", why,
             fresh_of(j, lead))
     j.say("the line: " + str(why))
+    asked = j.volee("fresh", lead)
+    j.check("a yes given then is kept, not done", asked.returncode == 0
+            and (listed(j).get(lead) or {}).get("session_id") == old.session_id,
+            (asked.stdout[:300], asked.stderr[:300]))
+    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
     done = j.volee("answer", asker.name, "blue")
     j.check("the person answers it", done.returncode == 0, (done.stdout[:200], done.stderr[:300]))
 
-    # ---- the note, then the replacement that was asked --------------------------------------
-    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
-    told = j.volee("tell", lead, "The person decided: the color is blue. Run exactly this one "
-                   "Bash command, then end your turn: {} note \"the person decided: the color "
-                   "is blue\"".format(j.binary), "--wait", "120")
-    j.check("the person tells the lead what they decided", told.returncode == 0,
-            (told.stdout[:300], told.stderr[:300]))
-    notes = glob.glob(os.path.join(j.state_dir, "notes", "*.md"))
-    j.check("the lead wrote its note: the file is in volee's state directory, for the person only",
-            j.wait(lambda: glob.glob(os.path.join(j.state_dir, "notes", "*.md")), 120, 2)
+    # ---- the yes: volee asks for the notes, then replaces ------------------------------------
+    j.check("on the yes, volee asks the lead for its notes: one turn of volee's in its transcript",
+            j.wait(lambda: len(turns_with(old, "It starts from your notes")) == 1, 300, 2),
+            (fresh_of(j, lead), turns_with(old, "It starts from your notes")))
+    j.check("the lead writes its note: the file is in volee's state directory, for the person only",
+            j.wait(lambda: glob.glob(os.path.join(j.state_dir, "notes", "*.md")), 180, 2)
             and all(os.stat(p).st_mode & 0o077 == 0
-                    for p in glob.glob(os.path.join(j.state_dir, "notes", "*.md"))), notes)
+                    for p in glob.glob(os.path.join(j.state_dir, "notes", "*.md"))),
+            fresh_of(j, lead))
 
     def new_session():
         for s in j.claude_sessions(unfiltered=True):
