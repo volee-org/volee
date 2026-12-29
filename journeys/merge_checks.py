@@ -4,7 +4,8 @@ Five haiku workers commit on their own branch, under a lead. The forge is a fake
 gives each branch a pull request and its checks: one that fails, one that runs and then
 passes, none at all, some that cannot be read, and none yet right after the push. The lead
 asks to merge each with `volee merge`, then the person's rules let low risks merge by
-themselves. Only what is green goes. A project that has no checks is not held for ever: two
+themselves. Only what is green goes, once it was read green twice, a
+minute apart. A project that has no checks is not held for ever: two
 minutes after volee first saw the commit in its pull request, none is none. What waits writes
 no line in the Journal, what is refused writes one, and is not tried again. The person still
 merges what they want. Proved by the calls `gh` got, with their times, and by the Journal.
@@ -169,7 +170,8 @@ def _run(j):
         said = os.path.join(j.workdir, "said-" + label)
         j.require("the lead rests", j.wait(lead.resting, 90, 1), lead.pane.screen()[-800:])
         lead.pane.keys("!")
-        lead.pane.type("{} merge {} {} > {} 2>&1; echo over >> {}".format(
+        # Claude Code sees the answer too: it would ask to read the file of a command that said nothing.
+        lead.pane.type("{} merge {} {} 2>&1 | tee {}; echo over >> {}".format(
             j.command, workers[label].name, " ".join(more), said, said), pause=1)
         lead.pane.keys("Enter")
         j.wait(lambda: (J.read_text(said) or "").endswith("over\n"), 60, 0.5)
@@ -213,8 +215,12 @@ def _run(j):
     j.check("what runs still waits, with no line", not lines("runs") and not forge.merged(branch["runs"]),
             lines("runs"))
     forge.says(branch["runs"], PASSES)
-    j.check("once green, it is merged", j.wait(lambda: forge.merged(branch["runs"]), LOOKS + 30, 1),
-            lines("runs"))
+    green = time.time()
+    # Read green twice, a minute apart: some checks may only be about to be listed.
+    merged = j.wait(lambda: forge.merged(branch["runs"]), 2 * LOOKS + 30, 1)
+    j.check("once green, it is merged", merged, lines("runs"))
+    j.check("but at the second look that found it green, a minute later",
+            merged and merged["at"] - green >= LOOKS - 1, merged and "{:.0f} s".format(merged["at"] - green))
     j.check("and the Journal says so, in one line", j.wait(
         lambda: [line.startswith("Merged " + branch["runs"]) for line in lines("runs")] == [True], 10),
         lines("runs"))
@@ -228,7 +234,7 @@ def _run(j):
             time.time() - forge.first_seen(tip["late"]) >= UNKNOWN and not forge.merged(branch["late"])
             and not lines("late"), lines("late"))
     forge.says(branch["late"], PASSES)
-    j.check("and goes once they are green", j.wait(lambda: forge.merged(branch["late"]), LOOKS + 30, 1),
+    j.check("and goes once they are green", j.wait(lambda: forge.merged(branch["late"]), 2 * LOOKS + 30, 1),
             lines("late"))
 
     # ---- what was refused is the person's -------------------------------------------------------------

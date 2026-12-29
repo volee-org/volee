@@ -139,11 +139,12 @@ def protected(home, sockets=(), unlisted=(), **more):
 HOMES = os.path.dirname(REAL_HOME)
 TEMPORARY = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True,
                            check=False).stdout.strip()
+SOCKETS = "/tmp/cc-socks"
 SESSIONS = ["^/private/tmp/(cc-socks|claude-)", "^/private/tmp/tmux-[0-9]+/default$"]
 PROTECTED = protected(REAL_HOME, sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
                       unlisted=[DAEMON_ROOT, "/tmp"] + ([os.path.dirname(SANDBOXES)] if os.environ.get(LANE) else []),
                       closed=[HOMES, "/Volumes"] + ([TEMPORARY] if TEMPORARY else []), readable=readable(REAL_HOME, [os.environ.get("VOLEE_JOURNEY_OLDER")]), writable=[SANDBOXES],
-                      secret=SESSIONS)
+                      secret=SESSIONS, marked=[r"^/private/tmp/cc-socks/[0-9]+\.sock$"])
 
 
 def claude_install(home):
@@ -413,6 +414,53 @@ def write_text(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as file:
         file.write(text)
+
+
+class Addresses:
+    """volee calls a session at the fixed address `/tmp/cc-socks/<pid>.sock`, and the sockets of the
+    run are in a folder of its own. While a session of the run lasts, its socket has that address
+    too, with the mode the fence knows ours by (`fence.Protected.marked`): those of the person, 0600,
+    stay closed, and the names in there cannot be listed."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.made = {}
+        self.over = threading.Event()
+        self.thread = threading.Thread(target=self._keep, daemon=True)
+        self.thread.start()
+
+    def _keep(self):
+        while not self.over.wait(0.1):
+            try:
+                there = {name for name in os.listdir(self.folder) if name.endswith(".sock")}
+            except OSError:
+                there = set()
+            for name in set(self.made) - there:
+                self._remove(name)
+            for name in there - set(self.made):
+                own, address = os.path.join(self.folder, name), os.path.join(SOCKETS, name)
+                try:
+                    if os.stat(own).st_mode & 0o777 != 0o600:
+                        continue  # Claude Code is still making it.
+                    os.chmod(own, 0o700)
+                    os.link(own, address)
+                    self.made[name] = os.stat(address).st_ino
+                except OSError:  # Gone already, or somebody's address.
+                    continue
+
+    def _remove(self, name):
+        address, made = os.path.join(SOCKETS, name), self.made.pop(name)
+        try:
+            if os.stat(address).st_ino == made:
+                os.remove(address)
+        except OSError:
+            pass
+
+    def close(self):
+        self.over.set()
+        self.thread.join(5)
+        for name in list(self.made):
+            self._remove(name)
 
 
 class Guard:
@@ -959,6 +1007,7 @@ class Journey:
         self.person["PATH"] = real_tools(self.person.get("PATH", os.defpath))
         for name in ("tmp", "claude"):  # The second is for Claude Code: see the shim.
             os.makedirs(os.path.join(self.workdir, name), mode=0o700)
+        self.addresses = Addresses(os.path.join(self.workdir, "claude", "cc-socks"))
         self.binary = os.path.abspath(binary)
         self.port = free_port()
         self.config_dir = os.path.join(self.workdir, "config")
@@ -1434,6 +1483,7 @@ class Journey:
         if not self.wait(lambda: not any(map(ours.runs, left)), 15):
             for process in filter(ours.runs, left):
                 ours.send(process, signal.SIGTERM)
+        self.addresses.close()
         self.check("no session of the journey is left running",
                    self.wait(lambda: not any(map(ours.runs, left)), 10))
         # A session that ends runs its last hooks: the daemon stops after them.

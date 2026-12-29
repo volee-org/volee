@@ -54,7 +54,7 @@ class Protected:
     """What a run may not touch."""
 
     def __init__(self, files, prefixes=(), sockets=(), programs=(), unlisted=(), closed=(), readable=(),
-                 writable=(), secret=()):
+                 writable=(), secret=(), marked=()):
         self.files = list(files)        # Files and folders, with all they hold.
         self.prefixes = list(prefixes)  # Every path that starts so.
         self.sockets = list(sockets)
@@ -70,6 +70,9 @@ class Protected:
         self.writable = list(writable)
         # Every path that matches one of these is closed too.
         self.secret = list(secret)
+        # But a socket may be made where one of these matches, and called or removed when it has the
+        # mark of ours: the mode 0700, which its owner alone can give, and only what is not closed.
+        self.marked = list(marked)
 
 
 def quoted(text):
@@ -92,6 +95,12 @@ def rules(protected, tag, canary, allowed=()):
     for expression in protected.secret:
         for act in ("file-read-data file-write*", "network-outbound"):
             lines.append('(deny {} (regex #"{}")'.format(act, expression) + quiet)
+    for expression in protected.marked:
+        at = '(regex #"{}")'.format(expression)
+        # The mode of a file is read by the system itself, at each act.
+        lines += ["(allow file-write-create (require-all {} (vnode-type SOCKET)))".format(at),
+                  "(allow file-write-unlink network-outbound (require-all {} (vnode-type SOCKET) (file-mode #o0100)))"
+                  .format(at)]
     for path in protected.readable + protected.writable:
         # In the very words of the refusal: a wider one does not lift it.
         lines.append("(allow file-read-data file-read-xattr (subpath {}))".format(quoted(real(path))))
