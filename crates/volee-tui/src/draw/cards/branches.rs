@@ -1,12 +1,12 @@
 //! The trunk and its branches: the links from each lead to its missions and from
 //! each mission to its agents, and the dots that run along them.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use ratatui::buffer::Buffer;
 use ratatui::style::Color;
 
-use super::coat::coat;
+use super::coat::{coat, faint};
 use super::face::Face;
 use super::{DOWN, LEFT, RIGHT, UP, Window, flow, grow, side};
 use crate::app::{App, Status};
@@ -69,7 +69,16 @@ impl<'a> Branches<'a> {
         self.ways.get(id).map_or(&[], Vec::as_slice)
     }
 
-    pub(super) fn draw(&self, app: &App, window: &Window, buffer: &mut Buffer, plan: &Plan<'a>) {
+    /// The links, brighter for those of `lit` when there are any, and the dots.
+    pub(super) fn draw(
+        &self,
+        app: &App,
+        window: &Window,
+        buffer: &mut Buffer,
+        plan: &Plan<'a>,
+        lit: &HashSet<&'a str>,
+    ) {
+        let bright: HashSet<Point> = lit.iter().flat_map(|id| self.way(id)).copied().collect();
         // The link of an agent that just came grows before anything else is there.
         let growing = |slot: &&Slot<'a>| {
             app.age_of(slot.id)
@@ -108,14 +117,24 @@ impl<'a> Branches<'a> {
         for (&(x, y), cell) in &cells {
             if self.trunk.contains(&(x, y)) {
                 let sides = trunk.get(&(x, y)).copied().unwrap_or(0);
-                window.link(buffer, x, y, heavy(sides), fg(theme::FAINT));
+                let color = if bright.contains(&(x, y)) {
+                    theme::LAVENDER
+                } else {
+                    theme::FAINT
+                };
+                window.link(buffer, x, y, heavy(sides), fg(color));
                 continue;
             }
             // Where several pass, it is the branch of who is above them.
             let slot = plan.slot(cell.of);
             let whose = slot.filter(|_| !cell.alone).and_then(|slot| slot.above);
             let color: Option<Color> = hue(whose.unwrap_or(cell.of));
-            let style = fg(color.unwrap_or_else(|| theme::FAINT.into()));
+            let color = color.unwrap_or_else(|| theme::FAINT.into());
+            let style = fg(if lit.is_empty() || bright.contains(&(x, y)) {
+                color
+            } else {
+                faint(color)
+            });
             window.link(buffer, x, y, dotted(cell.sides), style);
         }
         for slot in &plan.slots {

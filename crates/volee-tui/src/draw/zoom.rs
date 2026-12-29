@@ -8,7 +8,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneSource, ENDED, How, Place, UiAgent};
 
 use super::cards::coat::coat;
-use super::cards::face::does_or_asks;
+use super::cards::face::{does_or_asks, purpose};
 use super::cards::{Window, border, leads_what, offer, subagent_mark};
 use super::{Frame, age, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
@@ -232,13 +232,7 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
     let state = format!("{} {words}", glyph(app, shown));
     let mut lines = vec![Said::of(state, fg(color(shown)))];
     let mission = app.card_of(agent);
-    let goal = mission.and_then(|card| card.objective.as_deref());
-    let goal = goal.or(agent.objective.as_deref());
-    let goal = goal
-        .map(sentences::first_sentence)
-        .filter(|goal| !goal.is_empty());
-    let task = || agent.description.as_ref().map(|d| d.text.clone());
-    tell(&mut lines, goal.or_else(task), room, text);
+    tell(&mut lines, purpose(app, agent), room, text);
     if agent.place == Place::Lead {
         lines.push(Said::of(leads_what(app, agent), dim));
     }
@@ -258,11 +252,6 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
     }
     let opinion = app.opinion_of(agent).map(|card| format!("◐ {}", card.text));
     tell(&mut lines, opinion, room, fg(theme::YELLOW));
-    // After the words of whoever coordinates: under the last agent they would be read
-    // as its own.
-    if of_lead {
-        lines.extend(of_a_lead(app, agent, parts));
-    }
     if app.is_mission(agent) && !of_lead {
         let out = crate::layout::overflows(app, agent, app.room().0, lines.len() + 3);
         tell(&mut lines, sentences::crew(app, agent, out), room, text);
@@ -311,6 +300,11 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
                 right: first.then(|| (age.clone(), fg(hue))),
             });
         }
+    }
+    // After all that is of whoever coordinates: under the last agent it would be read as
+    // its own.
+    if of_lead {
+        lines.extend(of_a_lead(app, agent, parts));
     }
     lines
 }

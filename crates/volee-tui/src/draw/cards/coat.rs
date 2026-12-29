@@ -39,6 +39,16 @@ pub(crate) fn pale(agent: &UiAgent) -> Color {
     coat.map_or_else(|| theme::FAINT.into(), faint)
 }
 
+/// The color of its frame on the lineage of the selected agent: the whole coat, or a
+/// brighter gray where the faint one is gray.
+pub(super) fn bright(agent: &UiAgent) -> Color {
+    if pale(agent) == Color::from(theme::FAINT) {
+        theme::DIM.into()
+    } else {
+        coat(agent)
+    }
+}
+
 pub(super) fn faint(coat: Color) -> Color {
     theme::mix(coat, theme::BASE, PALE)
 }

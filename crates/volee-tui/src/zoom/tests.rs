@@ -1153,3 +1153,55 @@ fn a_zoom_on_a_lead_says_what_each_agent_does_and_runs_while_there_is_room() {
         insta::assert_snapshot!(name, screen(&mut app, size));
     }
 }
+
+#[test]
+fn what_whoever_coordinates_says_and_runs_is_above_its_agents() {
+    let mut machine = two_missions();
+    let chief = |a: &&mut volee_proto::ui::UiAgent| a.session_id == "search";
+    let chief = machine.agents.iter_mut().find(chief).unwrap();
+    chief.drones = vec![volee_proto::ui::Drone {
+        id: "1".to_owned(),
+        kind: "bash".to_owned(),
+        name: Some("Merge the two halves".to_owned()),
+        started_at: NOW - 60_000,
+        ..Default::default()
+    }];
+    let mut app = on("lead", machine, (200, 56));
+    press(&mut app, "+");
+    let shown = screen(&mut app, (200, 56));
+    let line = |words: &str| shown.lines().position(|line| line.contains(words));
+    let (runs, first) = (line("Merge the two halves"), line("● index"));
+    assert!(runs.is_some() && runs < first, "{shown}");
+}
+
+#[test]
+fn a_name_that_is_all_a_card_knows_is_said_once() {
+    let mut machine = two_missions();
+    for agent in &mut machine.agents {
+        agent.objective = (agent.session_id == "cart").then(|| "cart".to_owned());
+        let name = agent.session_id.clone();
+        crate::fixture::described(agent, &name, volee_proto::ui::DescribedBy::Excerpt);
+        agent.branch = Some("main".to_owned());
+        agent.last_said = None;
+        agent.drones.clear();
+    }
+    for keys in ["", "+"] {
+        let mut app = on("cart", machine.clone(), (200, 56));
+        press(&mut app, keys);
+        screen(&mut app, (200, 56));
+        let left = usize::from(app.zoom.area.x);
+        let shown = screen(&mut app, (200, 56));
+        let shown: String = shown
+            .lines()
+            .map(|line| line.chars().skip(left).chain(['\n']).collect::<String>())
+            .collect();
+        for name in ["cart", "cart-docs"] {
+            let words = shown.split(|c: char| !c.is_alphanumeric() && c != '-');
+            assert_eq!(
+                words.filter(|word| *word == name).count(),
+                1,
+                "{name}: {shown}"
+            );
+        }
+    }
+}
