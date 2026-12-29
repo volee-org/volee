@@ -159,6 +159,12 @@ class Sandbox:
         if not self.j.wait(there, 200, 1):
             raise RuntimeError("{} made no commit".format(name))
 
+    def answers(self, name):
+        """Until the agent that was just written to has worked, and rests again."""
+        self.j.wait(lambda: not self._rests(name), 20, 0.3)
+        if not self.j.wait(lambda: self._rests(name), 150, 1):
+            raise RuntimeError("{} did not answer".format(name))
+
     def _rests(self, name):
         return any(one.get("name") == name and one.get("status") == "idle"
                    for one in self.j.claude_sessions())

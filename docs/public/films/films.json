@@ -95,6 +95,12 @@
     "seconds": 8.9,
     "volee": "volee 0.29.0 (4342519)"
   },
+  "talk": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 11.8,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
   "theme": {
     "width": 930,
     "height": 970,
