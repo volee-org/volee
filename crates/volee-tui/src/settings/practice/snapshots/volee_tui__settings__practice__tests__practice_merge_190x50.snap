@@ -12,26 +12,26 @@ expression: "screen(&mut app, width, height)"
 │   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
 │   ▣ checkout              ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
-│ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ automatic merge                                                ║                           ┃
+│ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ an agent that is stuck                                         ║                           ┃
 │   ⠋ nightly-deps          ║    what volee does              looks after           chosen here │                                                                ║                           ┃
-│   ○ try-ratatui           ║                                                                   │ Finished work whose checks all pass is merged without a key.   ║                           ┃
-│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ It is done only where you set it apart, project by project.    ║                           ┃
-│                           ║    a heavy session              does it                everything │                                                                ║                           ┃
-│                           ║    a model by kind of task      does it                everything │ Here: Finished work waits for you, and m merges it.            ║rders ━ ▷1 ◉ permission ━┓ ┃
-│                           ║    quiet reports                nothing         apart, everything │                                                                ║18 ↑3                    ┃ ┃
-│                           ║    a check in each brief        does it                everything │ Why: chosen for everything, in volee.                          ║ the orders API behind … ┃ ┃
-│                           ║    agents at once               does it                everything │                                                                ║rders                    ┃ ┃
-│                           ║    two agents on one file       always          protects the work │ Its limit: a check registered more than a minute after all     ║▰▱▱▱▱▱ 38%               ┃ ┃
-│                           ║    instructions too long        proposes               everything │ the others passed is not waited for, unless GitHub requires    ║.5                       ┃ ┃
-│                           ║    the right percentage         shown                      a fact │ it. Never while a check is red or unknown, and never work      ║m · M answer · o detail ━┛ ┃
-│                           ║    a stop by the quota          does it                everything │ that a rule marks as risky.                                    ║ totals             2 min  ┃
+│   ○ try-ratatui           ║                                                                   │ After two failed tries on the same problem an agent stops and  ║                           ┃
+│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ says it (volee done --stuck). A third way in the same          ║                           ┃
+│                           ║    a heavy session              does it                everything │ conversation carries the two that failed.                      ║                           ┃
+│                           ║    a model by kind of task      does it                everything │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║    quiet reports                nothing         apart, everything │ Here: When that agent rests: "builder is stuck on action 3     ║18 ↑3                    ┃ ┃
+│                           ║    a check in each brief        does it                everything │ after two tries: propose a fresh agent with its lines? y yes   ║ the orders API behind … ┃ ┃
+│                           ║    agents at once               does it                everything │ n not now  a always"                                           ║rders                    ┃ ┃
+│                           ║    two agents on one file       always          protects the work │                                                                ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║    instructions too long        proposes               everything │ Why: chosen for everything, in volee.                          ║.5                       ┃ ┃
+│                           ║    the right percentage         shown                      a fact │                                                                ║m · M answer · o detail ━┛ ┃
+│                           ║    a stop by the quota          does it                everything │                                                                ║ totals             2 min  ┃
 │                           ║    a command that only waits    always          protects the work │                                                                ║h the build         4 min  ┃
 │                           ║    a coordinator for one wor…   proposes               everything │                                                                ║o test --workspace  5 min  ┃
-│                           ║  ▸ automatic merge            ‹ proposes ›             everything │                                                                ║                           ┃
-│                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║ ↑1                      │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║nts the orders endpoints │ ┃
-│                           ║                                                                   │                                                                ║rders                    │ ┃
+│                           ║    automatic merge              proposes               everything │                                                                ║                           ┃
+│                           ║  ▸ an agent that is stuck     ‹ proposes ›             everything │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║                                                                   │                                                                ║ ↑1                      │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║nts the orders endpoints │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║rders                    │ ┃
 │                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃
 │                           ║                                                                   │                                                                ║─────────────────────────╯ ┃

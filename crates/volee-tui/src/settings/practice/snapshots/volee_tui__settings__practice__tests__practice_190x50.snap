@@ -28,10 +28,10 @@ expression: "screen(&mut app, width, height)"
 │                           ║    a command that only waits    always          protects the work │ all three.                                                     ║h the build         4 min  ┃
 │                           ║    a coordinator for one wor…   proposes               everything │                                                                ║o test --workspace  5 min  ┃
 │                           ║    automatic merge              proposes               everything │                                                                ║                           ┃
-│                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║ ↑1                      │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║nts the orders endpoints │ ┃
-│                           ║                                                                   │                                                                ║rders                    │ ┃
+│                           ║    an agent that is stuck       proposes               everything │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║                                                                   │                                                                ║ ↑1                      │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║nts the orders endpoints │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║rders                    │ ┃
 │                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃
 │                           ║                                                                   │                                                                ║─────────────────────────╯ ┃

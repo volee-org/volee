@@ -58,6 +58,8 @@ fn width(words: &Words) -> usize {
 /// What an action is marked with.
 pub(crate) fn mark(action: &Action) -> (&'static str, Style) {
     match (action.state, action.origin) {
+        // Not done: its agent said that it is stuck.
+        (Step::Done, _) if action.stuck => ("!", fg(theme::YELLOW)),
         (Step::Done, _) => ("✓", fg(theme::GREEN)),
         (Step::Doing, _) => ("●", fg(theme::GREEN)),
         (Step::Next, Origin::Asked) => ("○", fg(theme::TEXT)),
@@ -220,6 +222,11 @@ impl App {
                         .as_ref()
                         .filter(|_| action.missed.is_none()),
                 ) {
+                    (Step::Done, _) if action.stuck => Err(format!(
+                        "{} is stuck: its agent said so. A fresh agent takes it over through \
+                         a proposed action.",
+                        action.id
+                    )),
                     (Step::Done, _) => Err(format!("{} is done already.", action.id)),
                     (Step::Doing, _) => Err(format!("{} is in progress already.", action.id)),
                     (Step::Next, Some(_)) => Err(format!(
@@ -568,6 +575,12 @@ impl App {
         let held = self.holds(card, action).filter(|_| is_chosen(action));
         match action.state {
             Step::Done => {
+                if action.stuck {
+                    say(
+                        "stuck: its agent stopped after two tries",
+                        fg(theme::YELLOW),
+                    );
+                }
                 // Its beginning, on two lines at most: `o` has the rest.
                 let result = action.result.as_deref().unwrap_or("no result");
                 let mut said = result.lines().filter(|line| !line.trim().is_empty());

@@ -287,6 +287,20 @@ soon as it had two. For the action of another agent, only you and the lead above
 it.
 
 ```sh
+volee done --stuck "<what I tried, what I saw>" [--action <mission>/<number>]
+```
+
+is typed by an agent that failed twice on the same problem, as its brief tells it: the
+action is marked **stuck**, not done, with its lines (six at most; the answer says when
+they were cut). Only the agent that does the action says it. The agent above reads the
+lines in its report. What volee then does follows
+[good practice](configuration.md#practice) (`stuck_agent`): where it proposes, an
+advice comes when that agent rests, and yes adds a proposed action for a fresh agent with
+those lines; where you set it to "volee looks after it", the proposed action is added and
+the Journal says it; under `never`, nothing more. In every case you, or the lead above,
+start that action: volee starts nobody, and never stops the agent that was stuck.
+
+```sh
 volee waits "<why>"
 volee waits --over
 ```

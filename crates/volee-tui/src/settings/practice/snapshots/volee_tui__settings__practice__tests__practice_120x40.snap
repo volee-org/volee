@@ -24,10 +24,10 @@ expression: "screen(&mut app, width, height)"
 │     ║    a command that only waits    always    protects the work │ The narrowest wins: a mission, then its    ║min  ┃
 │     ║    a coordinator for one wor…   proposes         everything │ project, then everything. A practice you   ║min  ┃
 │     ║    automatic merge              proposes         everything │ set apart on its line wins over all        ║min  ┃
-│     ║                                                             │ three.                                     ║n ─╮ ┃
-│     ║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-╰─ ? k║    a heavy session              builder       refused twice │                                            ║   │ ┃
-╭─ api║                                                             │                                            ║   │ ┃
+│     ║    an agent that is stuck       proposes         everything │ three.                                     ║n ─╮ ┃
+│     ║                                                             │                                            ║   │ ┃
+╰─ ? k║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+╭─ api║    a heavy session              builder       refused twice │                                            ║   │ ┃
 │ ◉ pe║                                                             │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃

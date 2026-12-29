@@ -60,6 +60,8 @@ pub(super) struct Did {
     pub(super) answer: Answer,
     /// For the Journal, when something changed.
     pub(super) noted: Option<String>,
+    /// The agent said that it is stuck: what a fresh one is proposed with.
+    pub(super) stuck: Option<super::stuck::Stuck>,
 }
 
 impl Did {
@@ -70,12 +72,14 @@ impl Did {
                 ..Answer::default()
             },
             noted: None,
+            stuck: None,
         }
     }
 
     pub(super) fn done(mission: &str, id: Option<u32>, message: String) -> Self {
         Self {
             noted: Some(format!("{mission}: {message}")),
+            stuck: None,
             answer: Answer {
                 ok: true,
                 message,
@@ -204,7 +208,19 @@ pub(crate) async fn done(
     params: DoneParams,
 ) -> Result<Answer, DaemonError> {
     let says = params.by.clone();
-    alone(shared, peer, says, move |here| finish(here, &params)).await
+    let stuck = Arc::new(std::sync::Mutex::new(None));
+    let seen = Arc::clone(&stuck);
+    let answer = alone(shared, peer, says, move |here| {
+        let mut did = finish(here, &params)?;
+        *seen.lock().unwrap_or_else(PoisonError::into_inner) = did.stuck.take();
+        Ok(did)
+    })
+    .await?;
+    let stuck = stuck.lock().unwrap_or_else(PoisonError::into_inner).take();
+    if let Some(stuck) = stuck.filter(|_| answer.ok) {
+        super::stuck::follow(shared, stuck).await;
+    }
+    Ok(answer)
 }
 
 /// The mission of the caller, and its launch.
@@ -304,8 +320,13 @@ fn not_its_own(here: &Here, mission: &LaunchRecord, action: &Action) -> Option<S
     ))
 }
 
-fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
-    let (mission, action, mine) = match &params.action {
+/// The action a `volee done` is about, in its mission, and whether it is the
+/// caller's own.
+fn about<'a>(
+    here: &Here<'a>,
+    params: &DoneParams,
+) -> Result<(&'a LaunchRecord, &'a Action, bool), String> {
+    Ok(match &params.action {
         None => {
             let (mission, launch) = own(here)?;
             (mission, only_one(mission, launch)?, true)
@@ -333,16 +354,40 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
             }
             (mission, action, mine)
         }
-    };
+    })
+}
+
+fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
+    let (mission, action, mine) = about(here, params)?;
     let id = action.id;
+    if params.stuck && !mine {
+        return Err(format!(
+            "refused: only the agent that does action {id} says that it is stuck on it. Its own \
+             words are what a fresh agent starts from"
+        ));
+    }
     match action.state {
         Step::Doing => {}
+        Step::Done if action.stuck => {
+            return Err(format!("action {id} is noted as stuck already"));
+        }
         Step::Done => return Err(format!("action {id} is done already")),
         // It went to its agent, which says so before volee saw it arrive.
         Step::Next if action.agent.is_some() || mine => {}
         Step::Next => return Err(format!("action {id} did not start: drop it instead")),
     }
-    let result = words(&params.result, &here.by, "the result")?;
+    let what = if params.stuck {
+        "what you tried and saw"
+    } else {
+        "the result"
+    };
+    let result = words(&params.result, &here.by, what)?;
+    let (result, cut) = if params.stuck {
+        super::stuck::kept(&result)
+    } else {
+        (result, 0)
+    };
+    let lines = result.clone();
     let proposed: Vec<String> = params
         .next
         .iter()
@@ -355,6 +400,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
             action.state = Step::Done;
             action.result = Some(result);
+            action.stuck = params.stuck;
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
             (action.silent_at, action.missed, action.named) = (None, None, None);
         }
@@ -370,7 +416,11 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         return Err("the mission was closed meanwhile".to_owned());
     }
     let name = after.mission.clone().unwrap_or_default();
-    let mut message = format!("action {id} is done");
+    let mut message = if params.stuck {
+        super::stuck::noted(id, cut)
+    } else {
+        format!("action {id} is done")
+    };
     if closed && !proposed.is_empty() {
         message.push_str(
             ". What you propose is not kept: the release of this version started. `volee fix` puts \
@@ -383,6 +433,9 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         let _ = write!(message, ". Proposed: actions {}. {SEEN}", all.join(", "));
     }
     let mut did = Did::done(&name, Some(id), message);
+    if params.stuck {
+        did.stuck = super::stuck::Stuck::of(here, &name, action, lines);
+    }
     if mine {
         let add = |did: &mut Did, text: String| did.answer.message.push_str(&text);
         if after.actions.iter().any(next::is_wanted) {

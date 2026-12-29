@@ -236,15 +236,17 @@ The narrowest wins: a mission, then its project, then everything. A practice set
 its name wins over the position of a scope, even a narrower one; between two that name
 it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
 `check_in_brief`, `agents_at_once`, `short_instructions`, `coordinator_worth`,
-`quota_stop` and `auto_merge`. `same_file` and `long_wait` protect the work and
+`quota_stop`, `auto_merge` and `stuck_agent`. `same_file` and `long_wait` protect the work and
 `right_window` is a display: no position turns them off.
 
 As for every setting, what you choose in volee wins over the line, and `r` goes back to
 it. What you choose goes to `settings.json`, under `practice`. Only you change it, from
 the interface: no agent does.
 
-Two things are never done under a general position. `short_instructions` and
-`coordinator_worth` are advice only. `auto_merge` is done only where it is set apart by
+Some things are never done under a general position. `short_instructions` and
+`coordinator_worth` are advice only. `stuck_agent` (an agent said
+[`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
+is set apart by its name; it never starts or stops anybody. `auto_merge` is done only where it is set apart by
 its name, or in a repository that `auto_merge_repos` of your
 [rules](../reference/rules.md) lists, and with every limit of
 [the automatic merge](decisions.md). Whatever you choose, volee never deletes work,
