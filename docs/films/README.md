@@ -101,13 +101,21 @@ It also needs `cwebp` and `python3`. `takes.mjs` says what is taken, and how eac
 With the binary of the new version, on a machine that has nothing heavy to do:
 
 ```sh
-node docs/films/make.mjs --volee <binary> --sheets target/films/sheets &&
-  node docs/films/birds.mjs --volee <binary> &&
-  node assets/readme/tree.mjs --volee <binary>
+node docs/films/all.mjs --volee <binary>
 ```
 
-That is every film, every bird, and the picture of the tree in the README. The two films of the conflict call
-a model, on the test account of the journeys.
+That is every film, every bird, and the picture of the tree in the README, each made alone: one that fails
+stops no other. At the end it says what failed, and exits with 1 when anything did. `--dry` only says what it
+would do, a name or more makes only those, and `--out <folder>` puts everything in a folder of its own, to try
+without touching the site.
+
+It needs the binary, tmux, ffmpeg, the Chromium of Playwright (`cd docs && npm ci && npx playwright install chromium`)
+and, for the five films with real agents (`conflict`, `conflict-solved`, `deliver`, `first-start`, `talk`),
+the test account of the journeys: they call a model, and are tried twice. Count twenty to forty minutes.
+
+**It has never run in full.** It was tried with `--dry`, on one film of the demo and the tree of the README in
+a folder of its own, and with a program that shows nothing, which it reported as failed. The films with real
+agents were each made alone, by `make.mjs`.
 
 - [ ] **A scene that fails** waits for words the screen no longer has. `--words <name>` prints what it shows
       now. The scenes that open `docs-fix` get there by the tree, even when the tree is not in the film.
