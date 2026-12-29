@@ -540,7 +540,7 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
 
 /// What a digit says on the tree and on the list: short, it has the bottom line
 /// of the smallest screen.
-const DIGIT: &str = "No numbered list here. M Messages, J Journal, W Worktrees, H History.";
+const DIGIT: &str = "No list here. M Messages, J Journal, W Worktrees, H History.";
 
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
