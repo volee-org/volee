@@ -95,6 +95,11 @@ What others do well, read in their pages on 2026-12-29:
 13. **A file edited meanwhile is said.** The review reads commits. A file that differs
     in the worktree is marked "edited, not committed", its read mark falls, its diff
     shows the worktree, and the merge says that it is not in it.
+14. **Finished work has a window of its own.** Messages keeps what waits for an answer;
+    "To review" lists the finished work, one line each, with the proof of its check,
+    how much of it was read and what came back from the remarks. The top line gives two
+    counts, questions and work to review, never added together. Only a question is
+    loud.
 
 ## Limits
 
