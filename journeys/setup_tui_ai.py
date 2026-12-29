@@ -99,7 +99,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
             and "--model haiku" in " ".join(call), N.show_arguments(call))
     j.require("in tmux too, it opens in volee", N.opened(ui, "volee setup", 90))
     j.check("and in no tab", [n for n, _ in j.windows()] == ["volee"], [n for n, _ in j.windows()])
-    entry = j.wait(lambda: N.find_session(j, "volee setup", N.first_start(j), before), 60, 1)
+    entry = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
     j.require("Claude Code lists it", entry)
     N.adopt_id(j, entry)
     window = ui  # Its screen, and its keys, are in volee.

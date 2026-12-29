@@ -100,7 +100,7 @@ def _run(j, sandbox, real, v):
     j.require("the session opens in volee", N.opened(ui, "volee setup", 90))
     N.check_run_daemon(j)
     # Its id is the run's: the harness stops it at the end, whatever else happens.
-    mine = j.wait(lambda: N.find_session(j, "volee setup", N.first_start(j), before), 60, 1)
+    mine = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
     j.require("Claude Code lists the setup session of this run", mine)
     N.adopt_id(j, mine)
     rules = []
