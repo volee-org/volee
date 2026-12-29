@@ -6,16 +6,12 @@ name: Site
 # `changes` says whether there is something to check.
 on:
   pull_request:
-  # For as long as the new site is written: goes when it is in main.
-  push:
-    branches: [mission/volee-site]
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # A run of the branch goes to its end; only the last push waits behind it.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
