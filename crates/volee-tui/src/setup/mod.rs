@@ -382,6 +382,8 @@ impl Wizard {
             // The session works: volee follows it.
             Reply::Claude(Ok(launched)) => {
                 self.refused = false;
+                // What was said while it started, or of a refusal before, is over.
+                self.note = None;
                 self.told = launched.lines;
                 self.step = Step::Following;
                 self.cursor = 0;
