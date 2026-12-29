@@ -6,7 +6,7 @@ use std::path::Path;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::tests::{opened, press, screen, step, to_choices, write_choices};
-use super::{Ask, Reply, Step};
+use super::{Ask, Launched, Reply, Step};
 use crate::app::{App, Effect};
 use crate::terminal::claude_there;
 
@@ -71,4 +71,29 @@ fn t_is_no_key_before_a_refusal() {
     assert_eq!(press(&mut app, &[KeyCode::Char('t')]), None);
     assert!(app.live.is_none());
     assert!(!words(&mut app, 100, 30).contains("t open Claude Code"));
+}
+
+#[test]
+fn once_the_session_started_nothing_says_that_it_is_starting() {
+    let mut app = refused();
+    press(&mut app, &[KeyCode::Char('t')]);
+    app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    assert!(words(&mut app, 100, 30).contains("Starting the session again"));
+    app.setup_said(Reply::Claude(Ok(Launched {
+        lines: Vec::new(),
+        attach: None,
+    })));
+    let shown = words(&mut app, 100, 30);
+    assert!(!shown.contains("Starting the session again"), "{shown}");
+    assert!(!shown.contains("did not start"), "{shown}");
+}
+
+#[test]
+fn m_after_a_refusal_leaves_none_of_its_words_on_the_projects() {
+    let mut app = refused();
+    press(&mut app, &[KeyCode::Char('m')]);
+    assert_eq!(step(&app), Some(Step::Projects));
+    let shown = words(&mut app, 100, 30);
+    assert!(!shown.contains("did not start"), "{shown}");
+    assert!(!shown.contains("Starting the session"), "{shown}");
 }
