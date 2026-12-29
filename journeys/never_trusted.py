@@ -23,9 +23,10 @@ import journey as J
 import nomux as N
 
 SETUP = "volee setup"
-# The words of Claude Code's own question, and of its first answer.
-QUESTION = "trust this folder"
+# The answer of Claude Code's own question that trusts, and its words when it was not given: volee
+# also says beforehand that Claude Code will ask.
 YES = "Yes, I trust this folder"
+REFUSED = "not trusted"
 # Where volee may start the AI of the guided start, whatever the folder it was typed in.
 FIRST = "first-start"
 OPENS = "t opens Claude Code"
@@ -51,10 +52,16 @@ def says_why(screen, folder):
     """Whether a screen says that the folder is not trusted, names it, and says it to the end: a
     sentence cut at the edge of its window does not say what to do. The AI of the guided start may
     work in a folder of volee's own, `FIRST`."""
-    rows = [row.strip(" ┃│╭╮╰╯") for row in screen.splitlines()]
-    at = next((n for n, row in enumerate(rows) if "trust" in row.lower() and QUESTION not in row), None)
+    lines = screen.splitlines()
+    at = next((n for n, line in enumerate(lines) if REFUSED in line.lower()), None)
     if at is None:
         return False
+    # The window it is in, between its two borders: there may be a panel beside it.
+    place = lines[at].lower().index(REFUSED)
+    left = max(lines[at].rfind(bar, 0, place) for bar in "┃║│") + 1
+    right = min([found for found in (lines[at].find(bar, place) for bar in "┃║│") if found > 0]
+                or [len(lines[at])])
+    rows = [line[left:right].strip() for line in lines]
     # The paragraph it is in: folded on several rows when it is long.
     first = last = at
     while first and rows[first - 1]:
@@ -66,9 +73,10 @@ def says_why(screen, folder):
     return not any(row.endswith("…") for row in said) and any(name in "".join(said) for name in names)
 
 
-def answered(j, ui, what, name, folder):
+def answered(j, ui, what, name, folder, known=()):
     """What the person has once they asked for the agent `name` in `folder`: "asked", the
-    question, which they answer, and the agent works; "told", why there is none; or None."""
+    question, which they answer, and the agent works; "told", why there is none; or None. `known` are the
+    folders they trusted before."""
     def there():
         screen = ui.screen()
         return "asked" if YES in screen else "told" if says_why(screen, folder) else None
@@ -77,7 +85,7 @@ def answered(j, ui, what, name, folder):
             else "{}: the person is {}".format(what, seen))
     j.check(what + ": the person is asked by Claude Code, or told why there is no agent", seen,
             ui.screen()[-1500:])
-    j.check(what + ": volee did not trust the folder by itself", not trusted(j), trusted(j))
+    j.check(what + ": volee did not trust the folder by itself", trusted(j) == sorted(known), trusted(j))
     if seen != "asked":
         return seen
     if N.mode(ui) == "NORMAL":
@@ -130,10 +138,15 @@ def opens_it(j, ui, what, yes):
     j.require(what + ": the answer is chosen: " + wanted, any(
         "❯" in line and wanted in line for line in ui.screen().splitlines()), ui.screen())
     ui.keys("Enter")
-    j.require(what + ": the question is gone", ui.lacks(YES), ui.screen())
+    # A no ends Claude Code: its last screen stays, under what volee says of it.
+    j.require(what + ": the question is over", j.wait(
+        lambda: YES not in ui.screen() or "the program ended" in ui.screen(), 20, 0.3), ui.screen())
     j.check(what + ": trusted by that answer only", j.wait(lambda: bool(trusted(j)) == yes, 10, 0.5), trusted(j))
     time.sleep(1)
-    if N.mode(ui):
+    ui.show(what + ": once it was answered")
+    if "the program ended" in ui.screen():
+        ui.keys("Escape")
+    elif N.mode(ui):
         N.leave(ui)
 
 
@@ -190,10 +203,10 @@ def run(j):
     ui = N.interface(j, cwd=unopened)
     j.tmux("kill-window", "-t", second.window)
     j.require("volee opens on its list", C.up(ui, timeout=30))
-    worker = j.prefix + "-w"
+    worker, before = j.prefix + "-w", trusted(j)
     C.new_worker(j, ui, unopened, worker, WORK)
     ui.keys("Enter")
-    seen = answered(j, ui, "the first worker", worker, unopened)
+    seen = answered(j, ui, "the first worker", worker, unopened, before)
     if seen != "asked":
         j.check("the first worker: volee lists none that would never come",
                 worker not in C.listed(j) or not C.listed(j)[worker].get("alive"), C.listed(j).get(worker))
