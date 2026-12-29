@@ -34,9 +34,11 @@ the decision leans on:
   is "a hook with its `onFailure` field set to `"block"`", which "requires Claude Code
   v2.1.295 or later" (<https://code.claude.com/docs/en/hooks>). volee asks for 2.1.330.
 - "PreToolUse hook decisions don't bypass permission rules": a deny rule still blocks
-  what a hook let through (same page).
-- `--tools` "restricts the session's built-in tools to the ones it names".
-- `--settings` gives settings "for one session only".
+  what a hook let through (<https://code.claude.com/docs/en/permissions>).
+- `--tools` "restricts the session's built-in tools to the ones it names"
+  (<https://code.claude.com/docs/en/tools-reference>).
+- `--settings` gives settings "for one session only"
+  (<https://code.claude.com/docs/en/settings>).
 
 ## Decision
 

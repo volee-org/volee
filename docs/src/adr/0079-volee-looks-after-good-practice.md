@@ -188,6 +188,15 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Not said when Claude Code is about to do it: an idle session on the one-hour cache
   compacts by itself.
 
+- A second count, by another hand on the same transcripts, includes what the first left
+  out: the rests of a day, each of which writes the whole context again. It finds lower
+  sizes. A fresh start wins above about 110K to 150K over a day with three cold wakes
+  ahead, above about 180K to 245K for one run of work with no rest ahead (the case the
+  first study counted, where the two agree), and at once above about 110K at a cold
+  wake, when the notes were written before the rest. The two studies agree on the strong
+  case: heavy and cold. The first figures stay the value (named values); the trials
+  decide between them.
+
 **5.2 Model and effort by kind of task, at launch (`model_by_task`).**
 - Page: "Pick your model and effort level at the top of a session... The fewer changes you
   make mid-task, the higher your cache hit rate."
@@ -381,14 +390,19 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   makes a wake possible: a turn that has not ended cannot be woken.
 
 **5.11 A coordinator for a single worker (`coordinator_worth`).**
-- Page: none. It is in study c: over 6 missions with one worker the coordinator cost 43 %
-  on top of its worker (from 32 to 89 %), and over 8 missions with two or three workers
-  a quarter of the mission (13 to 52 %). Its price does not follow the number of workers.
+- Page: none. It is in the two studies, and the two figures are not the same kind.
+  With one worker (6 missions, first study) the coordinator is 43 % of the whole mission,
+  a share (from 32 to 89 %): that is about 70 to 75 % on top of what its worker costs. An
+  earlier wording of this record said "43 % on top", which was wrong; the measure was
+  not. With two workers and more (13 missions, second count) a coordinator adds about
+  27 % to what its workers cost: 35 % with two, 23 % with three and more; as a share of
+  the mission, about a quarter (8 missions, first study, 13 to 52 %). Its price does not
+  follow the number of workers.
   A wake costs the same at a coordinator and at a lead of the same weight, so tokens
   give it back only under a lead much heavier than itself.
 - Fact: the number of agents the launch plans for the mission, known before it starts.
-- What volee says, at launch only: "one worker: a coordinator adds about four tenths to
-  the cost of this mission, by what was measured on few missions. Start the worker under
+- What volee says, at launch only: "one worker: a coordinator adds about seven tenths to
+  what the worker costs, by what was measured on few missions. Start the worker under
   the lead instead?" What a coordinator brings beyond tokens (a lead that stays free,
   decisions taken, checks done) is in no figure, and the line says so.
 - Class: **advised**, and never a refusal: the launch goes on as asked on any answer but
@@ -412,6 +426,32 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   refuses. The advice is offered only for a merge that would pass, and yes asks for the
   checks again.
 - Class: **advised**.
+
+**5.12 Two settings for the agents volee starts (proposed, not decided).**
+
+Both are documented settings of Claude Code, both would be passed only to the agents
+volee starts, in the settings volee already gives them, never written in the person's
+own files, and each is a choice of the person, off until they choose. Neither is decided
+by this record: they are named so that the trial can try them.
+
+- **A lower auto-compact window.** `autoCompactWindow`: "Set how full the context window
+  gets before Claude Code compacts automatically", a "number of tokens, at least
+  `100000`" (<https://code.claude.com/docs/en/settings-reference>), with `--autocompact`
+  for one session and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` over both. It keeps every
+  request smaller without replacing anybody. Its price is known: each compaction writes
+  the kept context again, and a smaller window compacts more often; what the summary
+  loses is in no figure.
+- **The five-minute cache for subagents.** `subagentPromptCacheTtl`, `"5m"` or `"1h"`:
+  it "applies to subagents, workflows, and Claude Code's own background and helper
+  requests, such as compaction and session titles" (same page). Five minutes is
+  already their default; the one-hour write, which "the API bills ... at a higher rate",
+  reaches them only where the person's setup asks for one hour on every request
+  (`ENABLE_PROMPT_CACHING_1H`). There, in the second count, 5,290 of 5,318 gaps between
+  two requests of a subagent were under five minutes: the longer lifetime was paid and
+  not used. The main conversation keeps its own lifetime.
+- Class: neither forced nor on by default. **Advised**, once, with the measure that
+  stands behind it, and only where the fact is read: the window in force for the first,
+  one-hour writes in a subagent's transcript for the second.
 
 ### 6. What is left to Claude Code, and what only volee sees
 
@@ -442,6 +482,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.9 quota stops | no | Claude Code and its plans only |
 | 5.10 a command that only waits | yes | hooks for Claude Code; nothing elsewhere yet |
 | 5.11 a coordinator for one worker | yes | volee's own |
+| 5.12 two settings (proposed) | no | Claude Code only: its setting names |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -481,6 +522,12 @@ since the last answer.
 | the next action is unrelated to the last (another mission, or none) | 150k (200k at ratio 80) |
 | the cache is cold: the rest since the last answer is past its lifetime | any size above 120k |
 | the auto-compact window is not the one measured | the same as a share: two thirds of the window (four fifths at ratio 80) |
+
+A second count that includes the rests of a day finds lower sizes (5.1): about 110K to
+150K over a day with three cold wakes, about 180K to 245K for one run with no rest ahead,
+about 110K at once at a cold wake. The table above is kept as it is, one value read from
+one place, so that a trial can prove it wrong; the two counts agree on heavy and cold,
+and the trials decide the rest.
 
 How solid: medium, in the study's words. The prices and the formula are firm; the value
 moves from 150k to 300k with what must be read again, "which nothing measures
