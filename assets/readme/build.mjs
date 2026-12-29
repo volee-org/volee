@@ -1,4 +1,4 @@
-// Makes the oak of the README, and the one of the page on the birds, from the site: the birds of
+// Makes the oak of the README, and the one of a home page without JavaScript, from the site: the birds of
 // its demo, as `b` shows them.
 // The tree of the agents is taken from the program itself, by tree.mjs.
 //

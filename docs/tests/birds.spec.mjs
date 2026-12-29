@@ -90,8 +90,8 @@ test("the button of the birds covers no word, wherever the reader is", async ({ 
     const covered = await page.evaluate(async () => {
       await document.fonts.ready;
       const button = document.querySelector(".birds-bar button"), found = new Set();
-      for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
-        scrollTo({ top: y, behavior: "instant" });
+      for (let down = 0; down < document.documentElement.scrollHeight; down += 300) {
+        scrollTo({ top: down, behavior: "instant" });
         const at = button.getBoundingClientRect(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         while (walk.nextNode()) {
           const text = walk.currentNode, box = text.parentElement.closest(".right-sidebar-panel")?.getBoundingClientRect();
@@ -100,7 +100,9 @@ test("the button of the birds covers no word, wherever the reader is", async ({ 
           range.selectNodeContents(text);
           for (const line of range.getClientRects()) {
             if (box && line.top >= box.bottom) continue; // scrolled out of its column
-            if (line.right > at.left && line.left < at.right && line.bottom > at.top && line.top < at.bottom) found.add(text.data.trim().slice(0, 40));
+            const x = (Math.max(line.left, at.left) + Math.min(line.right, at.right)) / 2, y = (Math.max(line.top, at.top) + Math.min(line.bottom, at.bottom)) / 2;
+            // The bar at the top of a phone goes over the button, as over the page: only what the button hides counts.
+            if (line.right > at.left && line.left < at.right && line.bottom > at.top && line.top < at.bottom && button.contains(document.elementFromPoint(x, y))) found.add(text.data.trim().slice(0, 40));
           }
         }
       }
