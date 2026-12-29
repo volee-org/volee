@@ -178,8 +178,15 @@ What the fresh lead reads at its start, and from where:
   rest). A compaction does not summarise the system prompt, so neither is ever lost. First
   written as one line with the path, "to read first": in the trial a fresh lead answered
   its first message without opening the file, so what it must know is put where it cannot
-  be missed. The brief is one more file of `handovers/`, for the person only, and it is
-  the one place where the notes are copied.
+  be missed. Its limits: 24,000 bytes of the handover, whose end is cut first (what was
+  decided, from the Journal, and the paths: who is under the lead and what waits come
+  first and stay), and 8,000 bytes of the notes, whose oldest lines are cut first; what is
+  cut is said in the brief, with the file that has the whole. The brief is one more file
+  of `handovers/`, and the one place where the notes are copied: words of the person and
+  of the lead, kept in volee's state directory, readable by the person only (0600). volee
+  removes none of these files in 0.32.0, neither the notes nor the handovers nor the
+  briefs: they stay until the person removes them, as the Journal does. When they should
+  go (with the launch of the lead, when its mission is closed) is not decided.
 - **The handover, a file** in volee's state directory, readable by the person only, with
   the paths of what is not loaded: the whole notes, what the person wrote, the old id.
 - **Nothing as a first prompt.** The fresh lead starts at rest and spends nothing until

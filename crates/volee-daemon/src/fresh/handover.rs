@@ -122,6 +122,10 @@ pub(crate) fn brief_line(handover: &Path) -> String {
 
 /// The most of its notes a brief holds: the latest ones.
 const NOTES_IN_BRIEF: usize = 8_000;
+/// The most of its handover a brief holds: its beginning, which is what is
+/// under the lead and what waits. What was decided, from the Journal, and the
+/// paths come last and are cut first.
+const HANDOVER_IN_BRIEF: usize = 24_000;
 
 /// What ends the brief of a fresh lead: that it goes on, then its handover and
 /// its latest notes, whole. Seen for real: a lead told to read a file first does
@@ -137,15 +141,28 @@ pub(crate) fn brief_end(handover: &Path, text: &str, notes: &Path, said: &str) -
     } else {
         String::new()
     };
+    let text = text.trim();
+    let mut to = text.len().min(HANDOVER_IN_BRIEF);
+    while !text.is_char_boundary(to) {
+        to -= 1;
+    }
+    let rest = if to < text.len() {
+        format!(
+            "\n\n(Cut here: the rest is in the file {}.)",
+            handover.display()
+        )
+    } else {
+        String::new()
+    };
     format!(
         "\n\n{GOES_ON}\n\
          Your conversation had grown heavy and volee gave you a fresh one: same name, same role, \
          same missions and agents. This is not your first turn: do not take stock again. What \
          follows is your handover, as volee wrote it then (it is also the file {}), and then \
          your own notes of what the person decided{cut}. Both are older than anything you are \
-         told from now on.\n\n{}\n\n# Your notes\n\n{}\n",
+         told from now on.\n\n{}{rest}\n\n# Your notes\n\n{}\n",
         handover.display(),
-        text.trim(),
+        &text[..to],
         said[from..].trim()
     )
 }
@@ -602,6 +619,11 @@ mod tests {
         let end = brief_end(file, "h", notes, &long);
         assert!(end.contains("(the latest; the whole is the file /s/notes/L.md)"));
         assert!(end.ends_with("the last one\n") && end.len() < NOTES_IN_BRIEF + 1_000);
+        // A long handover keeps its beginning, and says where the rest is.
+        let long = "é".repeat(HANDOVER_IN_BRIEF);
+        let end = brief_end(file, &long, notes, "n");
+        assert!(end.contains("(Cut here: the rest is in the file /s/handovers/L-9.md.)"));
+        assert!(end.len() < HANDOVER_IN_BRIEF + 1_000);
     }
 
     #[test]
