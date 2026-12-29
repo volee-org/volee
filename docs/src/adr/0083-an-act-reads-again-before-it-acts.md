@@ -96,6 +96,13 @@ relying on it first.
     about, though git is at something else there. Those questions are asked next, before the
     others of the repository. In a folder where nobody works, any answer of its repository
     asked after the call will do: what removes a worktree or sets work aside reads it by itself.
+    The question git is at when the act comes was asked before it, so its answer is of no use
+    to the act, and it may hang for the thirty seconds git is given though git answers again
+    to whoever asks now. Once that question has kept the place of its repository for two
+    seconds, volee ends it, that one command alone, and asks what the act waits for at once.
+    One that answers within two seconds is waited for, as ever, and nothing is ended while
+    another act waits there, maybe for that very answer. Before this, a merge asked right
+    after a silence waited what was left of those thirty seconds (27 in a measure).
     When nobody acts, a question is asked once for a listing, and a repository that took more
     than two seconds to read is left alone for as long as it took, one minute at most: that
     limit wins over the length of the reading. So git does not run there all the time, the

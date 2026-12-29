@@ -391,6 +391,12 @@ enum Command {
         #[command(subcommand)]
         command: Option<PracticeCommand>,
     },
+    /// Your own instructions per role (lead, coordinator, worker): where the
+    /// files are and how long. They are read at each launch, yours first.
+    Instructions {
+        #[command(subcommand)]
+        command: Option<InstructionsCommand>,
+    },
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter. With `--project <path>` (and
     /// `--ignore <path> --because <why>`), the whole list of projects for the
@@ -591,6 +597,18 @@ enum OneAgent {
     },
 }
 
+#[derive(Debug, Subcommand)]
+enum InstructionsCommand {
+    /// The whole text an agent of that role would get now: yours, then volee's.
+    Show {
+        /// lead, coordinator or worker.
+        role: String,
+        /// The project it would work in.
+        #[arg(long = "repo", value_name = "PROJECT")]
+        repo: Option<String>,
+    },
+}
+
 // What only the person chooses for an agent (ADR 0067).
 #[derive(Debug, clap::Args)]
 struct Chosen {
@@ -601,6 +619,10 @@ struct Chosen {
     /// set for all when absent.
     #[arg(long, value_name = "yes|no", value_parser = yes_or_no)]
     lead_answers: Option<bool>,
+    /// For a vague task: it first asks you its questions, each with the answer it
+    /// advises, then works. Anybody may ask for this one.
+    #[arg(long)]
+    questions_first: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -692,6 +714,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
             worker_effort: None,
             permission_mode: None,
             lead_answers: None,
+            questions_first: false,
         };
         match command {
             LaunchCommand::Worker {
@@ -709,6 +732,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 effort,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
+                questions_first: chosen.questions_first,
                 ..asked(Kind::Worker, name, task)
             },
             LaunchCommand::Mission {
@@ -724,6 +748,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 repos,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
+                questions_first: chosen.questions_first,
                 model,
                 effort,
                 worker_model,
@@ -1109,6 +1134,10 @@ fn main() -> ExitCode {
         Command::LaunchPrepared { launch } => report(cmd::prepare::wait(&launch)),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        Command::Instructions { command: None } => report(cmd::instructions::list()),
+        Command::Instructions {
+            command: Some(InstructionsCommand::Show { role, repo }),
+        } => report(cmd::instructions::show(&role, repo.as_deref())),
         Command::Practice {
             project,
             mission,
@@ -1323,10 +1352,9 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Theme(_)
             | Command::Sound(_)
             | Command::Practice { .. }
+            | Command::Instructions { .. }
             | Command::Events { .. }
-            | Command::One(_) => {
-                unreachable!("these commands run without the async runtime")
-            }
+            | Command::One(_) => unreachable!("these commands run without the async runtime"),
         }
     })
 }

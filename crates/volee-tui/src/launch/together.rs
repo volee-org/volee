@@ -5,14 +5,14 @@
 pub(super) const SHARING: &str = "HOW THE WORK IS SHARED\n\
      What the person said about how to work comes first: do that, and write it in the tasks you \
      give. When they said nothing:\n\
-     - Cut the objective first into parts that do not block each other, and launch together those \
+     - Cut the objective into parts that do not block each other, and launch together those \
      that are ready. A part that needs another one says which, and starts when that one is \
-     delivered, not when all are.\n\
+     delivered.\n\
      - Launch each agent with its own plain `volee launch` command, several in the same \
      response, never through a script or loop.\n\
      - One part stays one part: no agent to make up a number. Never more than three agents at once \
      without the person's yes.\n\
-     - Small deliveries: each part as soon as it stands on its own, not a big one at the end.\n\
+     - Small deliveries: each part as soon as it stands on its own.\n\
      - A file that several need has one owner at a time: say whose it is.\n\
      - Checks run at the same time too, when they do not hinder each other. What takes the whole \
      machine is reserved, short and announced.\n\

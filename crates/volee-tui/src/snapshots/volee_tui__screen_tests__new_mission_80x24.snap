@@ -13,13 +13,13 @@ expression: "screen(&mut app, 80, 24)"
 ┃║    effort       ‹ medium ›                                                 ║┃
 ┃║    its agents   ‹ sonnet ›                                                 ║┃
 ┃║    their effort ‹ medium ›                                                 ║┃
+┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
 ┃║                                                                            ║┃
 ┃║  The coordinator splits it, starts one agent per action and reports.       ║┃
 ┃║  Each agent spends your quota.                                             ║┃
 ┃║                                                                            ║┃
 ┃║  WILL RUN  (choose a repository)                                           ║┃
 ┃║            ctrl+o the whole command                                        ║┃
-┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
