@@ -480,7 +480,7 @@ enum PracticeCommand {
     },
     /// Have an advice said again, by its number in the list.
     GiveBack {
-        /// Its number, as `volee practice` lists it.
+        /// Its number, as `{bin} practice` lists it.
         number: usize,
     },
 }
