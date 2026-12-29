@@ -87,7 +87,9 @@ What others do well, read in their pages on 2026-12-29:
 
 ## Limits
 
-- No syntax colours in this version: added, removed, and the words that changed.
+- Syntax colours come after the first paint and never hold it: a file is plain when its
+  language is not known, when it is too large, or when colouring is slow, and says so.
+  They are computed in pure Rust, with the grammars delta and bat use.
 - The order rests on names. A file in the wrong group is moved by a setting, not by a
   model.
 - "Fixed" is what the agent said. The fact beside it proves that lines changed, not
