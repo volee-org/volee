@@ -7,8 +7,9 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::act::Decision;
-use volee_proto::ui::{DecisionCard, DecisionKind};
+use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
+use super::Asked;
 use super::items::{Chosen, Go, Item, Kind, answer_to, verdict};
 use super::outbox::{Given, Leaves, Way};
 use super::pick::Part;
@@ -771,7 +772,8 @@ impl App {
         there.extend(items.map(|item| item.subject()));
         let gone = |id: &String| !there.contains(id) && !self.inbox.out.answered(id);
         let mut left: Vec<String> = self.inbox.picks.keys().cloned().collect();
-        left.extend(here.clone().filter(|id| !self.inbox.picks.contains_key(id)));
+        let on = here.as_ref().map(|here| here.item.subject());
+        left.extend(on.filter(|id| !self.inbox.picks.contains_key(id)));
         left.retain(|id| gone(id) && self.inbox.out.given(id).is_none());
         for id in left {
             let pick = self.inbox.picks.remove(&id);
@@ -780,22 +782,93 @@ impl App {
             if writing {
                 self.act.mode = Mode::None;
             }
-            let shown = here.as_ref() == Some(&id);
-            let words = format!(
-                "That request is gone: it was {}. Nothing was sent.",
-                self.how_it_went(&id)
-            );
-            match written {
+            let shown = here.as_ref().filter(|here| here.item.subject() == id);
+            let words = match shown {
+                // Only a request that volee holds is answered, here or elsewhere.
+                Some(here) if !here.item.held() => self.what_became(here),
+                _ => Some(format!(
+                    "That request is gone: it was {}. Nothing was sent.",
+                    self.how_it_went(&id)
+                )),
+            };
+            match (written, words) {
                 // The letters that are on their way go on in it.
-                Some(text) if writing => self.keep_text("gone", vec![words], text),
-                Some(text) => self.give_back("gone".to_owned(), vec![words], text),
-                None if shown => match &mut self.asks {
+                (Some(text), words) if writing => {
+                    self.keep_text("gone", words.into_iter().collect(), text);
+                }
+                (Some(text), words) => {
+                    self.give_back("gone".to_owned(), words.into_iter().collect(), text);
+                }
+                (None, Some(words)) if shown.is_some() => match &mut self.asks {
                     Some(asks) => asks.tell(words),
                     None => self.mention(words),
                 },
-                None => {}
+                _ => {}
             }
         }
+        // Once its line left, what comes on it next is not of that act.
+        let lines = self.requests();
+        self.inbox.mine.retain(|one| {
+            let of = |a: &UiAgent| a.session_id == *one || a.mission.as_ref() == Some(one);
+            let mut agents = self.snapshot.agents.iter();
+            agents.any(|a| of(a) && lines.contains(&a.session_id))
+        });
+    }
+
+    /// The person acts on `one`, a session or a mission, and a window will say
+    /// what came of it.
+    pub(crate) fn acts_on(&mut self, one: &str) {
+        self.inbox.mine.push(one.to_owned());
+    }
+
+    /// The act of the person was refused: what comes next is by somebody else.
+    pub(crate) fn acted_on_nothing(&mut self) {
+        self.inbox.mine.clear();
+    }
+
+    pub(super) fn mission_is_open(&self, name: &str) -> bool {
+        let mut missions = self.snapshot.missions.iter();
+        missions.any(|card| card.name == name && card.closed_on.is_none())
+    }
+
+    /// Whether volee says that it was closed: one it no longer sends may be open.
+    fn mission_closed(&self, name: &str) -> bool {
+        let mut missions = self.snapshot.missions.iter();
+        missions.any(|card| card.name == name) && !self.mission_is_open(name)
+    }
+
+    /// What the snapshot says of a line that asked for no answer, now that it left
+    /// or changed; `None` when the window of the person's own act says it.
+    fn what_became(&self, here: &Asked) -> Option<String> {
+        let (item, name) = (&here.item, &here.item.name);
+        let mission = here.mission.as_ref();
+        let mut mine = self.inbox.mine.iter();
+        if mine.any(|one| *one == item.session || Some(one) == mission) {
+            return None;
+        }
+        if self.requests().contains(&item.line) {
+            return Some(format!("What {name} has for you changed: read it again."));
+        }
+        let agent = self.agent(&item.session);
+        let merged = agent.filter(|a| {
+            let offered = item.choices.iter().any(|choice| choice.go == Go::Merge);
+            offered && a.merged_commit.is_some() && a.changes.is_some_and(|c| c.merged)
+        });
+        let why = if let Some(agent) = merged {
+            let into = crate::draw::merged_into(agent);
+            into.map_or_else(|| "merged".to_owned(), |base| format!("merged into {base}"))
+        } else if mission.is_some_and(|name| self.mission_closed(name)) {
+            "its mission is closed".to_owned()
+        } else if let Some(agent) = agent {
+            let status = self.own_status(agent);
+            if status.waits_for_you() || status.is_to_read() {
+                return Some(format!("{name} left this list."));
+            }
+            self.words(agent, status)
+        } else {
+            "volee lists it no more".to_owned()
+        };
+        Some(format!("{name} left this list: {why}."))
     }
 
     fn how_it_went(&self, id: &str) -> String {

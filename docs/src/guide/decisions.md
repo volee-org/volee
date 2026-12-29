@@ -45,6 +45,9 @@ nothing chosen sends nothing and says so.
 - A request is answered only once it was on the screen to its end.
 - A request answered elsewhere while you choose is said to be gone, and nothing is
   sent. Words you wrote for it are given back to you.
+- A finished work or a wait that leaves the list while you are on it is said as volee
+  sees it: `merged into main`, `working`, `its mission is closed`. When you did it
+  yourself, only the window that says what came of it does.
 - Several questions asked together are answered one by one: `↵` keeps an answer, then
   all of them are read again and leave together.
 
@@ -154,6 +157,12 @@ a rule. Right before it goes, volee reads the work again: it holds the merge whi
 that work is working or waits for your answer, while a file is neither committed nor ignored in its worktree, or when
 git does not answer. The Journal and the screen of the work say why, and volee looks again every
 five seconds.
+
+It also needs the checks of the pull request. While they run, volee waits and looks
+again every minute. When they fail, or cannot be read, it does not merge and the Journal
+says why: the merge is then yours. Right after a push the host may not list any check
+yet, so volee says that there are none only after two minutes. A merge you ask for
+yourself is not held by the checks.
 
 ## Asking for a fix
 

@@ -81,6 +81,14 @@ pub(crate) enum Click {
     Nothing,
 }
 
+/// The request in front of the person, as it was last read.
+#[derive(Clone, Debug)]
+struct Asked {
+    item: Item,
+    /// The mission of its agent, while it is open.
+    mission: Option<String>,
+}
+
 /// The state of « For you », and of the requests over a conversation.
 #[derive(Clone, Debug, Default)]
 // Independent facts of the screen.
@@ -97,8 +105,11 @@ pub(crate) struct Inbox {
     /// The line they were on when the window closed, and who was selected in the
     /// tree: they come back to it, unless they chose another agent there.
     was_on: Option<(String, Option<String>)>,
+    /// What the person acted on, a session or a mission: a window says what
+    /// comes of it.
+    mine: Vec<String>,
     /// What the person has in front of them: the request, and its page.
-    asked: Option<String>,
+    asked: Option<Asked>,
     page: Option<String>,
     /// How far it is scrolled, and the parts of its text that were on screen.
     scroll: usize,
@@ -210,7 +221,11 @@ impl App {
         }
         let item = self.inbox_item();
         let page = item.as_ref().map(Item::page);
-        self.inbox.asked = item.map(|item| item.subject());
+        self.inbox.asked = item.map(|item| {
+            let mission = self.agent(&item.session).and_then(|a| a.mission.clone());
+            let mission = mission.filter(|name| self.mission_is_open(name));
+            Asked { item, mission }
+        });
         if self.inbox.page != page {
             self.inbox.page = page;
             self.inbox.scroll = 0;
@@ -566,6 +581,8 @@ pub(crate) fn fitted(mut keys: Vec<(u8, String)>, width: u16) -> String {
     line(&keys)
 }
 
+#[cfg(test)]
+mod gone_tests;
 #[cfg(test)]
 mod story_tests;
 #[cfg(test)]

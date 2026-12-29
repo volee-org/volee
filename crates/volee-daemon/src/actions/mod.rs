@@ -138,9 +138,14 @@ pub(crate) struct Actions {
     /// Since when the program of each of these sessions cannot be read.
     unread: Mutex<HashMap<String, i64>>,
     counter: AtomicU64,
+    /// The tips a rule would merge once their checks are over, by repository, and when
+    /// it last looked.
+    waits: Mutex<HashMap<(String, String), Instant>>,
+    /// How long until it looks again.
+    look_again: Duration,
 }
 
-/// A merge the rules allow that does not go ([`Actions::look_again`]).
+/// A merge the rules allow that does not go ([`Actions::read_anew`]).
 #[derive(Debug)]
 struct Waiting {
     tip: String,
@@ -164,6 +169,9 @@ enum Again {
     Moved,
     Held(HeldMerge),
 }
+
+/// How long an automatic merge that waits for the checks lets pass between two looks.
+const LOOK_AGAIN: Duration = Duration::from_secs(60);
 
 /// How long after an end that nobody asked for a session is not started again: that
 /// of the terminal it left looks the same until Claude Code lists where it went.
@@ -505,6 +513,8 @@ impl Actions {
             handing: Handing::default(),
             unread: Mutex::default(),
             counter: AtomicU64::new(0),
+            waits: Mutex::default(),
+            look_again: LOOK_AGAIN,
         })
     }
 
@@ -746,7 +756,7 @@ impl Actions {
             target,
             tip,
             merge::Ask {
-                checks_passed: matches!(by, By::Lead(_)),
+                checks_passed: !matches!(by, By::Person),
                 dry_run,
             },
         )
@@ -779,8 +789,16 @@ impl Actions {
                     By::Lead(name) => format!(" (asked by agent {name})"),
                     _ => String::new(),
                 };
+                // Nothing was decided: a line here would be the one try of a rule.
+                if let merge::NotMerged::Waits(why) = &why {
+                    if matches!(by, By::Rule(_)) {
+                        self.waits()
+                            .insert((target.repo_key(), tip), Instant::now());
+                    }
+                    return fail(format!("Not merged{who}, nothing changed: {why}"));
+                }
                 let message = match why {
-                    merge::NotMerged::Refused(why) => {
+                    merge::NotMerged::Refused(why) | merge::NotMerged::Waits(why) => {
                         format!("Not merged{who}, nothing changed: {why}")
                     }
                     merge::NotMerged::Unconfirmed(why) => {
@@ -829,7 +847,7 @@ impl Actions {
     /// work is at it, and whether everything is committed, in the worktree of the branch
     /// and in that of each worker that has its own. Another repository of a mission has
     /// its own branch, and its own merge. Blocking.
-    fn look_again(
+    fn read_anew(
         &self,
         handle: &tokio::runtime::Handle,
         agent: &AgentCard,
@@ -943,6 +961,24 @@ impl Actions {
         self.waiting().retain(|session, _| there(session));
     }
 
+    fn waits(&self) -> std::sync::MutexGuard<'_, HashMap<(String, String), Instant>> {
+        self.waits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Lets the merges that waited long enough be looked at again.
+    fn look_again(&self) {
+        self.waits()
+            .retain(|_, looked| looked.elapsed() < self.look_again);
+    }
+
+    /// In how long the first of the merges that wait is to be looked at again.
+    fn next_look(&self) -> Option<Duration> {
+        let waits = self.waits();
+        let left = waits.values();
+        left.map(|looked| self.look_again.saturating_sub(looked.elapsed()))
+            .min()
+    }
+
     /// Merges what the rules allow by themselves, once per tip. Blocking.
     pub(crate) fn merge_by_rules(
         &self,
@@ -963,6 +999,10 @@ impl Actions {
             if self.waiting().get(id).is_some_and(lately) {
                 continue;
             }
+            // Its checks were not over a moment ago.
+            if self.waits().contains_key(&(target.repo_key(), tip.clone())) {
+                continue;
+            }
             // Before anything is read again: a merge that waited for another one would go
             // on what was read before it.
             let turn = self.turn_in(&target.repo_root);
@@ -971,7 +1011,7 @@ impl Actions {
                 continue;
             }
             let leash = self.agents.leash();
-            let again = leash.hold(|| self.look_again(handle, agent, &target, &tip));
+            let again = leash.hold(|| self.read_anew(handle, agent, &target, &tip));
             // What ends with volee says nothing of this work.
             if *stop.borrow() {
                 return;
@@ -1394,6 +1434,7 @@ pub(crate) async fn watch_auto_merge(
     let mut merging = ByRepo::default();
     let handle = tokio::runtime::Handle::current();
     loop {
+        actions.look_again();
         // Work that moved since git was read is not finished in it.
         if let Some(Now {
             mut view, unread, ..
@@ -1410,16 +1451,21 @@ pub(crate) async fn watch_auto_merge(
             });
         }
         let waits = !actions.waiting().is_empty();
+        let next = actions.next_look();
         tokio::select! {
             () = merging.over() => {}
             // Nothing says that a file is gone, nor that git answers again.
             () = tokio::time::sleep(LOOKS_AGAIN), if waits => {}
             moved = revisions.changed() => if moved.is_err() { return },
+            // The checks of a pull request say nothing here when they are over.
+            () = tokio::time::sleep(next.unwrap_or_default()), if next.is_some() => {}
             moved = rules.changed() => if moved.is_err() { return },
             _ = stop.changed() => return,
         }
     }
 }
 
+#[cfg(test)]
+mod checks_tests;
 #[cfg(test)]
 pub(crate) mod tests;
