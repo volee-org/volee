@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/act/history/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ◇ 2 without a role · L links them
+╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════ esc close ═╗
+║  3 closed missions                                                           ║
+║  ▸ 2026-12-27 cart         v1.4.0   Sell more than one thing                 ║
+║    2026-12-20 stock-alerts          Say when the stock is low                ║
+║    2026-11-02 login                 Passkeys                                 ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║  shop-web, shop-api · v1.4.0 #212 · by cart, web-cart, api-cart · closed by  ║
+║  lead-shop                                                                   ║
+║  Sell more than one thing                                                    ║
+╚═ ↵ the whole result   y copy the link   / filter   j k choose   g G ends ════╝
+ HISTORY   M Messages 2  J Journal  W Worktrees  │ ? keys

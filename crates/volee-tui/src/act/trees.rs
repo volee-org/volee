@@ -21,6 +21,9 @@ use crate::theme::{self, bold, fg};
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Group {
     Mission(String),
+    /// A closed mission left it, with work nothing proves to be in its base:
+    /// it is nowhere else until the person decides.
+    Left(String),
     /// An agent of no mission is listed there.
     Own,
     /// Nobody works there any more.
@@ -31,7 +34,7 @@ pub(crate) enum Group {
 impl Group {
     fn title(&self) -> &str {
         match self {
-            Self::Mission(name) => name,
+            Self::Mission(name) | Self::Left(name) => name,
             Self::Own => "agents on their own",
             Self::Old => "no agent any more",
             Self::Main => "main checkouts",
@@ -117,8 +120,9 @@ impl App {
             return true;
         }
         let (name, path, said) = (name_of(row), row.path.to_string_lossy(), verdict(row));
+        let title = self.group_title(group);
         let texts = [
-            self.group_title(group),
+            title.as_str(),
             group.title(),
             &row.repo_name,
             &name,
@@ -134,20 +138,32 @@ impl App {
     }
 
     /// Its name on screen: that of a mission is the one it is called by now.
-    fn group_title<'a>(&'a self, group: &'a Group) -> &'a str {
+    fn group_title(&self, group: &Group) -> String {
         match group {
-            Group::Mission(name) => self.mission_called(name),
-            _ => group.title(),
+            Group::Mission(name) => self.mission_called(name).to_owned(),
+            Group::Left(name) => format!("left by {}", self.mission_called(name)),
+            _ => group.title().to_owned(),
         }
     }
 
-    pub(super) fn group_of(&self, row: &WorktreeRow) -> Group {
+    pub(crate) fn group_of(&self, row: &WorktreeRow) -> Group {
         if row.main {
             return Group::Main;
         }
         let inside = |agent: &&volee_proto::ui::UiAgent| agent.cwd.starts_with(&row.path);
         let mut listed = self.snapshot.agents.iter().filter(inside).peekable();
         let someone = !row.agents.is_empty() || listed.peek().is_some();
+        // What a closed mission left, while nobody of an open one works there.
+        let open = |agent: &&volee_proto::ui::UiAgent| agent.mission.is_some();
+        let left = self.snapshot.agents.iter().filter(inside);
+        let left = left
+            .filter(|agent| self.put_away(agent))
+            .find_map(|a| self.left_by(a));
+        if let Some(mission) = left
+            && !self.snapshot.agents.iter().filter(inside).any(|a| open(&a))
+        {
+            return Group::Left(mission.to_owned());
+        }
         // Where its agent is now says more than what it was launched for.
         match listed
             .find_map(|agent| agent.mission.clone())
@@ -492,7 +508,7 @@ fn rows(app: &App, width: u16) -> Vec<Row> {
     // The rows of the cursor, in the order of `tree_stops`.
     let mut stop = 0..;
     for (group, rows, folded) in app.tree_groups() {
-        let mut head = honest(app.group_title(&group));
+        let mut head = honest(&app.group_title(&group));
         if folded {
             let _ = write!(head, " · {}", rows.len());
             let going = rows

@@ -390,17 +390,25 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
 
 /// Takes out of `groups` what has no room, the least useful first: how the tree is shown
 /// and the settings, which the menu has too, then what acts on the selection. The windows
-/// never leave, nor the first `kept` of what comes before them.
+/// never leave but History, nor the first `kept` of what comes before them.
 fn trim(groups: &mut [Vec<Hint>; 3], room: u16, kept: usize) {
     let one_of = |hint: &Hint, keys: &str| match hint.press {
         Some(Press::Key(KeyCode::Char(key))) => keys.contains(key),
         _ => false,
     };
-    let wide = across(groups);
     // The first that is enough.
-    let goes = ["", "/", "/v", ",", "/,"].into_iter().find(|keys| {
-        let hints = groups.iter().flatten().filter(|hint| one_of(hint, keys));
-        wide <= room + hints.map(|hint| hint.width() + 2).sum::<u16>()
+    let enough = |groups: &[Vec<Hint>; 3], sets: &[&'static str]| {
+        let wide = across(groups);
+        sets.iter().copied().find(|keys| {
+            let hints = groups.iter().flatten().filter(|hint| one_of(hint, keys));
+            wide <= room + hints.map(|hint| hint.width() + 2).sum::<u16>()
+        })
+    };
+    // History is the window the least opened: it gives its place before the
+    // settings do. The menu has it, and `H` opens it.
+    let goes = enough(groups, &["", "/", "/v"]).or_else(|| {
+        groups[1].retain(|hint| hint.press != Some(Press::Drawer(Drawer::History)));
+        enough(groups, &["", "/", "/v", ",", "/,"])
     });
     let goes = goes.unwrap_or("/v,");
     for group in groups.iter_mut() {
@@ -553,6 +561,11 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         return;
     }
     let mut groups = hints(app);
+    // History is the window the least opened: where the line is short it gives its
+    // place first. The menu has it, and `H` opens it.
+    if area.width < NARROW {
+        groups[1].retain(|hint| hint.press != Some(Press::Drawer(Drawer::History)));
+    }
     // What can still be taken back comes first, and the windows stay.
     let room = (end + 4).saturating_sub(x + across(&groups[1..2]) + 4);
     let leaving = leaving(app, room);

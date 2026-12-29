@@ -57,4 +57,4 @@ expression: shown
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 4  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

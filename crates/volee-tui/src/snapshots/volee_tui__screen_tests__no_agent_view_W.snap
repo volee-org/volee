@@ -4,7 +4,7 @@ expression: text
 ---
  VOLEE   no session open
 
-    ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════ esc close ═╗
+    ╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════ esc close ═╗
     ║                                                                                          ║
     ║    reading the worktrees…                                                                ║
     ║                                                                                          ║
@@ -31,4 +31,4 @@ expression: text
     ║                                                                                          ║
     ╚══════════════════════════════════════════════════════════════════════════════════════════╝
 
- WORKTREES   esc back to the tree  │ M Messages  J Journal  │ ? keys
+ WORKTREES   esc back to the tree  │ M Messages  J Journal  H History  │ ? keys

@@ -20,8 +20,8 @@ expression: "screen(&mut app, 80, 24)"
 ┃  ║                                                                        ║  ┃
 ┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
 ┃  ║  │ Sell more than one thing▏                                           ║  ┃
-┃  ║  No other branch is deleted. A worker that stays is listed under this  ║  ┃
-┃  ║  mission.                                                              ║  ┃
+┃  ║  No other branch is deleted. A worker that stays is in Worktrees,      ║  ┃
+┃  ║  left by this mission.                                                 ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
 ┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 2 wait for you  actions-daemon   +1       ◐ 1 opinion   ✓ 2 to read
-╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
 ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents           ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║   ◉   ◉   ◐ shop-design   ✓   ✓   ◷                                  n next  ║

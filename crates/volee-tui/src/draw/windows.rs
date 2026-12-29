@@ -482,7 +482,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  M  J  W      Messages, Journal, Worktrees: open, close",
+            "  M  J  W  H   Messages, Journal, Worktrees, History: open, close",
             text,
         ),
         (

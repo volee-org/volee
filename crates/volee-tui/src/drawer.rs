@@ -44,11 +44,18 @@ pub enum Drawer {
     Journal,
     /// The worktrees of the known repositories.
     Worktrees,
+    /// The closed missions, one line each.
+    History,
 }
 
 impl Drawer {
     /// In the order they are named everywhere.
-    pub(crate) const ALL: [Self; 3] = [Self::Messages, Self::Journal, Self::Worktrees];
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Messages,
+        Self::Journal,
+        Self::Worktrees,
+        Self::History,
+    ];
 
     /// Its title.
     pub(crate) fn name(self) -> &'static str {
@@ -56,6 +63,7 @@ impl Drawer {
             Self::Messages => "Messages",
             Self::Journal => "Journal",
             Self::Worktrees => "Worktrees",
+            Self::History => "History",
         }
     }
 
@@ -65,6 +73,7 @@ impl Drawer {
             Self::Messages => 'M',
             Self::Journal => 'J',
             Self::Worktrees => 'W',
+            Self::History => 'H',
         }
     }
 }

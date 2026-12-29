@@ -215,7 +215,7 @@ mod tests {
         }
     }
 
-    fn said<'a>(keep: &'a [String]) -> Said<'a> {
+    fn said(keep: &[String]) -> Said<'_> {
         Said {
             by: Some("cart-lead"),
             report: " 2 stopped, 1 kept. ",
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(closed.version.as_deref(), Some("1.4.0"));
         assert_eq!(closed.mark(), Some("#12"));
         assert_eq!(closed.address(), None, "no remote, no address");
-        assert!(closed.left.is_empty());
+        assert_eq!(closed.left, Vec::<String>::new());
     }
 
     #[test]

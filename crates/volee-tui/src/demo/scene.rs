@@ -319,6 +319,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         ..MissionCard::default()
     }];
     missions.extend(alone);
+    missions.extend(closed(now));
     let mut machine = Snapshot {
         unread: false,
         lapsed: Vec::new(),
@@ -562,6 +563,87 @@ pub(super) fn between(now: i64) -> AgentMessages {
         more: false,
         days: 14,
     }
+}
+
+/// The missions that are over, for the page History: the newest first.
+fn closed(now: i64) -> Vec<MissionCard> {
+    use volee_proto::history::{Closed, Done, Link};
+    const DAY: i64 = 24 * 60 * 60 * 1000;
+    let names = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
+    let link = |label: &str, path: &str| Link {
+        label: label.to_owned(),
+        url: Some(format!("https://git.example.org/shop/{path}")),
+    };
+    let done = |goal: &str, result: &str, by: &str| Done {
+        goal: goal.to_owned(),
+        result: Some(result.to_owned()),
+        by: Some(by.to_owned()),
+    };
+    let card = |name: &str, days: i64, day: &str, summary: &str, history: Closed| MissionCard {
+        name: name.to_owned(),
+        objective: Some(summary.to_owned()),
+        closed_on: Some(day.to_owned()),
+        closed_at: Some(now - days * DAY),
+        summary: Some(summary.to_owned()),
+        history: Some(history),
+        ..MissionCard::default()
+    };
+    vec![
+        card(
+            "checkout-2",
+            1,
+            "yesterday",
+            "One page to pay, cards and transfers",
+            Closed {
+                repos: names(&["web", "api"]),
+                version: Some("1.4.0".to_owned()),
+                links: vec![
+                    link("v1.4.0", "web/releases/tag/v1.4.0"),
+                    link("#212", "api/pull/212"),
+                ],
+                by: names(&["checkout-2", "pay-form", "pay-api"]),
+                closed_by: Some("boss".to_owned()),
+                report: Some("3 agents stopped, 3 worktrees removed, nothing kept.".to_owned()),
+                actions: vec![
+                    done(
+                        "One page instead of three",
+                        "The three steps are one form.",
+                        "pay-form",
+                    ),
+                    done(
+                        "Take transfers",
+                        "Transfers go through the same call as cards.",
+                        "pay-api",
+                    ),
+                    done(
+                        "Release 1.4.0",
+                        "Tagged and out, checks green.",
+                        "checkout-2",
+                    ),
+                ],
+                left: Vec::new(),
+            },
+        ),
+        card(
+            "stock-alerts",
+            6,
+            "6 days ago",
+            "Mail when a product is back",
+            Closed {
+                repos: names(&["api"]),
+                links: vec![link("#198", "api/pull/198")],
+                by: names(&["stock-alerts", "mailer"]),
+                report: Some("1 agent stopped. Kept: mailer, its work is not in main.".to_owned()),
+                actions: vec![done(
+                    "Send the mail",
+                    "Sent from a queue, once per person.",
+                    "mailer",
+                )],
+                left: names(&["mailer"]),
+                ..Closed::default()
+            },
+        ),
+    ]
 }
 
 pub(super) fn journal(now: i64) -> Vec<JournalLine> {

@@ -11,11 +11,11 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ● │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ── ● 1 at work ─╮ ┃
-│   ▸ closed (2)           │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 finished · 1 working · …  │ ┃
-│ ▾ O╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗──╯ ┃
-│   ●║                                                                                        ║ ─╮ ┃
-│   ○║  Not closed, nothing changed:                                                          ║% │ ┃
+│                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 finished · 1 working · …  │ ┃
+│   ●╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗──╯ ┃
+│   ○║                                                                                        ║ ─╮ ┃
+│    ║  Not closed, nothing changed:                                                          ║% │ ┃
 │    ║  api-orders is working.                                                                ║… │ ┃
 ╰─ ? ║                                                                                        ║──╯ ┃
 ╭─ do║  esc close                                                                             ║ ━┓ ┃

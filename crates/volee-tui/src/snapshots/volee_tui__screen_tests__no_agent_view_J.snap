@@ -4,7 +4,7 @@ expression: text
 ---
  VOLEE   no session open
 
-    ╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════════════════ esc close ═╗
+    ╔═ Journal ═ M Messages ═ W Worktrees ═ H History ═════════════════════════════ esc close ═╗
     ║                                                                                          ║
     ║    Nothing was done yet.                                                                 ║
     ║                                                                                          ║
@@ -31,4 +31,4 @@ expression: text
     ║                                                                                          ║
     ╚══════════════════════════════════════════════════════════════════════════════════════════╝
 
- JOURNAL   esc back to the tree  │ M Messages  W Worktrees  │ ? keys
+ JOURNAL   esc back to the tree  │ M Messages  W Worktrees  H History  │ ? keys

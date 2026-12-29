@@ -4,7 +4,7 @@ expression: "sized(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
-╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
 ║  ▌ For you  1 to answer · 1 to read     Between agents   tab the other part  ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║                                                                              ║

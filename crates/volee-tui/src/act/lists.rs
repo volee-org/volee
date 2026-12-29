@@ -48,6 +48,8 @@ pub(crate) struct Lists {
     pub(crate) journal: Place<i64>,
     /// The worktree, or the fold of its group.
     pub(crate) trees: Place<(Group, Option<PathBuf>)>,
+    /// The closed mission.
+    pub(crate) history: Place<super::history::Key>,
     /// How many lines the last drawing had room for.
     rows: usize,
 }
@@ -59,6 +61,8 @@ pub(crate) enum Entry {
     Done(i64),
     /// A worktree.
     Tree(PathBuf),
+    /// A closed mission.
+    Past(super::history::Key),
 }
 
 /// Whether `word` is in one of `texts`, whatever the case; no word is in all.
@@ -81,7 +85,7 @@ pub(crate) fn column(text: &str, width: usize) -> String {
 impl App {
     /// Which of the two lists has the keys.
     fn list_in_front(&self) -> Option<Drawer> {
-        let list = matches!(self.drawer(), Some(Drawer::Journal | Drawer::Worktrees));
+        let list = !matches!(self.drawer(), Some(Drawer::Messages) | None);
         self.drawer().filter(|_| list && self.zone == Zone::View)
     }
 
@@ -90,6 +94,7 @@ impl App {
         match self.drawer() {
             Some(Drawer::Journal) => &self.act.lists.journal.word,
             Some(Drawer::Worktrees) => &self.act.lists.trees.word,
+            Some(Drawer::History) => &self.act.lists.history.word,
             _ => "",
         }
     }
@@ -99,6 +104,7 @@ impl App {
         match self.drawer()? {
             Drawer::Journal => Some(&mut self.act.lists.journal.word),
             Drawer::Worktrees => Some(&mut self.act.lists.trees.word),
+            Drawer::History => Some(&mut self.act.lists.history.word),
             Drawer::Messages => None,
         }
     }
@@ -107,6 +113,7 @@ impl App {
         match self.drawer() {
             Some(Drawer::Journal) => self.journal_lines().len(),
             Some(Drawer::Worktrees) => self.tree_stops().len(),
+            Some(Drawer::History) => self.history_lines().len(),
             _ => 0,
         }
     }
@@ -115,6 +122,7 @@ impl App {
     pub(crate) fn list_at(&self) -> usize {
         match self.drawer() {
             Some(Drawer::Journal) => self.journal_at(),
+            Some(Drawer::History) => self.history_at(),
             _ => self.tree_at(),
         }
     }
@@ -129,6 +137,13 @@ impl App {
         } else if self.drawn(Drawer::Worktrees) {
             self.act.lists.trees.on = self.tree_key(at);
             self.act.lists.trees.at = at;
+        } else if self.drawn(Drawer::History) {
+            let on = self
+                .history_lines()
+                .get(at)
+                .map(|card| super::history::key_of(card));
+            self.act.lists.history.on = on;
+            self.act.lists.history.at = at;
         }
     }
 
@@ -198,10 +213,13 @@ impl App {
                 let was = self.list_word().to_owned();
                 self.act.mode = Mode::Find { was };
             }
-            KeyCode::Enter => self.open_line(),
-            // Nothing folds in the Journal, and what is under it does not move.
+            KeyCode::Enter => return Some(self.open_line()),
+            KeyCode::Char('y') if list == Drawer::History => return Some(self.copy_link()),
+            KeyCode::Char('c') if list == Drawer::History => return Some(self.take_up()),
+            // Nothing folds in the Journal nor in History, and what is under them
+            // does not move.
             KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l')
-                if list == Drawer::Journal => {}
+                if list != Drawer::Worktrees => {}
             KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
             KeyCode::Right | KeyCode::Char('l') => self.fold_trees(false),
             KeyCode::Char(c) if list == Drawer::Worktrees && super::is_tree_key(c) => {
@@ -247,11 +265,15 @@ impl App {
         }
     }
 
-    /// `↵`: the line in full, or what is folded under it.
-    fn open_line(&mut self) {
+    /// `↵`: the line in full, or what is folded under it. All that was kept of a
+    /// closed mission is read then.
+    fn open_line(&mut self) -> Option<Effect> {
         let entry = if self.drawn(Drawer::Journal) {
             let entry = self.journal_lines().get(self.journal_at()).copied();
             entry.map(|entry| Entry::Done(entry.id))
+        } else if self.drawn(Drawer::History) {
+            let card = self.history_on();
+            card.map(|card| Entry::Past(super::history::key_of(card)))
         } else {
             self.worktree().map(|row| Entry::Tree(row.path.clone()))
         };
@@ -259,10 +281,43 @@ impl App {
             Some(entry) => {
                 self.note_place();
                 self.act.scroll = 0;
+                let read = match &entry {
+                    Entry::Past(key) => {
+                        let kept = self.past_kept(key);
+                        if self.act.past.as_ref().is_none_or(|(of, _)| of != key) {
+                            self.act.past = None;
+                        }
+                        kept.then(|| Effect::Call(super::Call::Past(key.0.clone(), key.1)))
+                    }
+                    _ => None,
+                };
                 self.act.mode = Mode::Entry(entry);
+                read
             }
-            None if self.drawn(Drawer::Worktrees) => self.fold_trees(false),
-            None => {}
+            None if self.drawn(Drawer::Worktrees) => {
+                self.fold_trees(false);
+                None
+            }
+            None => None,
+        }
+    }
+
+    /// Whether the daemon kept more of the mission of `key` than its line.
+    fn past_kept(&self, key: &super::history::Key) -> bool {
+        let closed = self.snapshot.missions.iter();
+        let mut closed = closed.filter(|card| &super::history::key_of(card) == key);
+        closed.any(|card| card.closed_on.is_some() && card.history.is_some())
+    }
+
+    /// `y`: the address of the closed mission under the cursor goes to the
+    /// clipboard, or the person is told why there is none.
+    fn copy_link(&mut self) -> Option<Effect> {
+        match self.history_link() {
+            Ok(address) => Some(Effect::Copy(address)),
+            Err(why) => {
+                self.note = Some(why);
+                None
+            }
         }
     }
 
@@ -271,12 +326,13 @@ impl App {
         match entry {
             Entry::Done(id) => self.act.journal.iter().any(|line| line.id == *id),
             Entry::Tree(path) => self.worktree().is_some_and(|row| &row.path == path),
+            Entry::Past(key) => self.past_there(key),
         }
     }
 
     /// Closes the line that is open once it left its list: its keys would act
     /// on the one that took its place.
-    pub(super) fn settle_entry(&mut self) {
+    pub(crate) fn settle_entry(&mut self) {
         if matches!(&self.act.mode, Mode::Entry(entry) if !self.still_there(entry)) {
             self.act.mode = Mode::None;
         }
@@ -319,6 +375,9 @@ impl App {
             {
                 return Some(self.worktree_key(c));
             }
+            KeyCode::Char('y') if matches!(entry, Entry::Past(_)) => {
+                return Some(self.copy_link());
+            }
             KeyCode::Char('?') => return None,
             _ => {}
         }
@@ -329,7 +388,10 @@ impl App {
     pub(crate) fn list_click(&mut self, row: usize) {
         self.leave_find();
         if self.list_at() == row {
-            self.open_line();
+            // What it reads is asked once the click is done.
+            if let Some(read) = self.open_line() {
+                self.then = Some(read);
+            }
         } else {
             self.list_to(row);
         }
@@ -526,6 +588,7 @@ fn from_of(app: &mut App) -> Option<&mut usize> {
     match app.drawer()? {
         Drawer::Journal => Some(&mut app.act.lists.journal.from),
         Drawer::Worktrees => Some(&mut app.act.lists.trees.from),
+        Drawer::History => Some(&mut app.act.lists.history.from),
         Drawer::Messages => None,
     }
 }
