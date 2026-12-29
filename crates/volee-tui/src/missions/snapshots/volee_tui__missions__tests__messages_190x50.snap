@@ -1,5 +1,6 @@
 ---
 source: crates/volee-tui/src/missions/tests.rs
+assertion_line: 36
 expression: shown
 ---
  VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
@@ -10,8 +11,8 @@ expression: shown
 │ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
 │▸  ◆ checkout-sl║  ▌ For you  1 to read     Between agents                                                                                             tab the other part  ║                ┃
 │   ◆ volee 0.25.║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
-│   ◆ login-times║   TO READ · 1                                 │    ->     login-times · mission · shop-web                                                               ║                ┃
-│   ◆ search-cart║  ▌  ->   ✓ login-times                 6 min  │    LT     ✓ has finished · 6 min                                                                         ║                ┃
+│   ◆ login-times║   TO READ · 1                                 │    ^>     login-times · mission · shop-web                                                               ║                ┃
+│   ◆ search-cart║  ▌  ^>   ✓ login-times                 6 min  │    LT     ✓ has finished · 6 min                                                                         ║                ┃
 │                ║  ▌  LT   How long does a login last?          │                                                                                                          ║                ┃
 │                ║                                               │                                                                                                          ║                ┃
 │                ║                                               │ How long does a login last?                                                                              ║                ┃
