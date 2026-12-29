@@ -39,6 +39,77 @@ pub struct View {
     /// and nothing is then asked or shown.
     #[serde(default)]
     pub known: bool,
+    /// The one advice to show now, when there is one (ADR 0079, section 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advice: Option<Box<Advice>>,
+}
+
+/// One advice, as the person reads it: what was seen, why it matters, and what
+/// one key does.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Advice {
+    /// What names it in an answer.
+    pub id: String,
+    /// The practice, by name.
+    pub practice: String,
+    /// Who or what it is about.
+    pub subject: Subject,
+    /// The subject as a person reads it: the name of an agent, of a project,
+    /// of a mission.
+    pub about: String,
+    /// What was seen, with its number.
+    pub seen: String,
+    /// Why it matters.
+    pub why: String,
+    /// What "yes" does, at once. `None` when nothing is left to do now: only
+    /// "always" and "not now" are offered then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yes: Option<String>,
+    /// Where "always" sets the practice to `look_after`.
+    pub always: Scope,
+}
+
+/// An answer to an advice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Answer {
+    /// Do it, this once.
+    Yes,
+    /// Not now: the second one for the same practice and subject silences it.
+    NotNow,
+    /// Do it, and from now on without asking, in the scope the advice names.
+    Always,
+}
+
+/// Parameters of [`PracticeAnswer`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnswerParams {
+    /// The advice that was read.
+    pub id: String,
+    /// What the person answered.
+    pub answer: Answer,
+}
+
+/// Answers the advice that is shown, for the person only. One that is no
+/// longer shown is refused: nothing is done for an advice nobody reads.
+#[derive(Clone, Copy, Debug)]
+pub struct PracticeAnswer;
+
+impl Method for PracticeAnswer {
+    const NAME: &'static str = "practice.answer";
+    type Params = AnswerParams;
+    type Output = Acted;
+}
+
+/// What a command reads of the setting: what the files say, and what was
+/// silenced.
+#[derive(Clone, Copy, Debug)]
+pub struct PracticeRead;
+
+impl Method for PracticeRead {
+    const NAME: &'static str = "practice.read";
+    type Params = Empty;
+    type Output = View;
 }
 
 /// Parameters of [`PracticeSet`].

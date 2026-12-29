@@ -6,6 +6,7 @@
 //! window decides nothing. It writes nothing either: the daemon does, and a
 //! change is on screen when its snapshot is.
 
+pub(crate) mod advice;
 mod draw;
 #[cfg(test)]
 mod tests;
@@ -36,6 +37,8 @@ pub enum Ask {
     Asked,
     /// An advice that was silenced is given back.
     GiveBack(About),
+    /// The answer to the advice that is said.
+    Answer(volee_proto::practice::AnswerParams),
 }
 
 /// Asks the daemon, off the loop.
@@ -45,6 +48,12 @@ pub(crate) fn ask(socket: &Path, ask: Ask) -> Acted {
         Ask::Set(params) => blocking::call::<PracticeSet>(socket, params, quick),
         Ask::Asked => blocking::call::<PracticeAsked>(socket, Empty {}, quick),
         Ask::GiveBack(about) => blocking::call::<PracticeGiveBack>(socket, about, quick),
+        // "yes" does the act before the daemon answers: a merge asks for its checks.
+        Ask::Answer(params) => blocking::call::<volee_proto::practice::PracticeAnswer>(
+            socket,
+            params,
+            Duration::from_secs(120),
+        ),
     };
     said.unwrap_or_else(|error| Acted {
         ok: false,
@@ -346,6 +355,7 @@ pub(crate) fn pretend(view: &mut View, asked: Ask) {
         Ask::GiveBack(about) => view
             .silenced
             .retain(|one| one.practice != about.practice || one.subject != about.subject),
+        Ask::Answer(_) => view.advice = None,
     }
 }
 
@@ -366,5 +376,6 @@ pub(crate) fn invented() -> View {
         },
         silenced: Vec::new(),
         known: true,
+        advice: None,
     }
 }

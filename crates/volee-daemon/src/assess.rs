@@ -33,6 +33,9 @@ pub(crate) struct RiskView {
     pub(crate) overridden: bool,
     /// Whether volee may merge by itself, and why not.
     pub(crate) auto_merge: MergeView,
+    /// What the rules answer of the change itself, whether or not the
+    /// repository is listed in `auto_merge_repos`.
+    pub(crate) rule: MergeView,
 }
 
 /// The risk of branches, with the person's overrides.
@@ -97,6 +100,10 @@ impl Assessments {
             auto_merge: MergeView {
                 allowed: evaluation.merge.allowed,
                 reason: evaluation.merge.reason.clone(),
+            },
+            rule: MergeView {
+                allowed: report.rule.allowed && evaluation.risk.level != Risk::High,
+                reason: report.rule.reason.clone(),
             },
         };
         if let Some(level) = chosen.filter(|level| *level != evaluation.risk.level) {

@@ -1,0 +1,550 @@
+//! The one place for advice (ADR 0079, section 4). Whoever sees a fact that a
+//! practice is about calls [`Practices::offer`] once per event, and
+//! [`Practices::withdraw`] when the fact is no longer true. This module alone
+//! decides whether and when the person reads it:
+//!
+//! - only where the setting says "propose" for that practice and place, and
+//!   never once it was refused twice for that subject;
+//! - never during work: the agent it is about rests, with nothing running in
+//!   the background and no scheduled prompt, and does not wait for the person;
+//! - never while a permission or a question is in front of the person;
+//! - never two at once: what protects the work first, then the largest
+//!   measured cost; the one that is shown stays until it is answered or its
+//!   fact is withdrawn, which says nothing.
+//!
+//! There is no clock: an advice is tied to an event, and the same event is
+//! never said twice. An answer is written in the Journal with how to undo it.
+//! What "yes" does is the act the practice would do by itself, never one of
+//! section 2: no advice deletes work, merges on red, publishes or stops an
+//! agent.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, PoisonError};
+
+use volee_core::practice::{self as rule, Class, Part, Place, Position, Scope, Subject, Verdict};
+use volee_core::state::AgentState;
+use volee_proto::act::Acted;
+use volee_proto::practice::{Advice, Answer, SetParams};
+use volee_proto::ui::{Snapshot, UiAgent};
+use volee_store::NewJournalEntry;
+
+use super::{By, Practices};
+use crate::acts::acted;
+
+/// How many answered events are remembered, so that none is said twice.
+const SPENT: usize = 256;
+
+/// What "yes" does: what was done, in words for the Journal, or why not.
+pub(crate) type Act = Arc<dyn Fn() -> Result<String, String> + Send + Sync>;
+
+/// A fact somebody saw, offered as an advice.
+#[derive(Clone)]
+pub(crate) struct Offer {
+    /// The practice it is the advice of.
+    pub(crate) practice: &'static str,
+    /// Which side of the practice it is: [`Part::Act`] for an act volee does
+    /// by itself under "looks after it" (nothing is then said), and
+    /// [`Part::Advice`] for what is only ever advised.
+    pub(crate) part: Part,
+    /// Who or what it is about: what a refusal is counted for.
+    pub(crate) subject: Subject,
+    /// The subject as a person reads it.
+    pub(crate) about: String,
+    /// What names the event: the same one is never said twice.
+    pub(crate) event: String,
+    /// The agent whose rest it waits for, by session; none for a fact that is
+    /// about no agent.
+    pub(crate) agent: Option<String>,
+    /// The project and the mission it applies in, for the setting.
+    pub(crate) project: Option<String>,
+    pub(crate) mission: Option<String>,
+    /// What was seen, with its number.
+    pub(crate) seen: String,
+    /// Why it matters.
+    pub(crate) why: String,
+    /// The measured cost, in tokens, to order those that wait.
+    pub(crate) cost: u64,
+    /// What "yes" does, in words, and the act itself. `None` when nothing is
+    /// left to do for this event: "always" and "not now" remain.
+    pub(crate) yes: Option<(String, Act)>,
+    /// Where "always" sets the practice to "volee looks after it".
+    pub(crate) always: Scope,
+}
+
+impl std::fmt::Debug for Offer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Offer")
+            .field("practice", &self.practice)
+            .field("subject", &self.subject)
+            .field("event", &self.event)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Offer {
+    fn id(&self) -> String {
+        let subject = match &self.subject {
+            Subject::Agent(id) => format!("agent:{id}"),
+            Subject::Project(name) => format!("project:{name}"),
+            Subject::Mission(name) => format!("mission:{name}"),
+        };
+        format!("{}/{subject}/{}", self.practice, self.event)
+    }
+
+    fn is_about(&self, practice: &str, subject: &Subject) -> bool {
+        self.practice == practice && self.subject == *subject
+    }
+
+    fn card(&self) -> Advice {
+        Advice {
+            id: self.id(),
+            practice: self.practice.to_owned(),
+            subject: self.subject.clone(),
+            about: self.about.clone(),
+            seen: self.seen.clone(),
+            why: self.why.clone(),
+            yes: self.yes.as_ref().map(|(words, _)| words.clone()),
+            always: self.always.clone(),
+        }
+    }
+
+    /// What protects the work goes first, then the largest cost.
+    fn rank(&self) -> (u8, std::cmp::Reverse<u64>, String) {
+        let class = rule::find(self.practice).map(|practice| practice.class);
+        let first = u8::from(class != Some(Class::Forced));
+        (first, std::cmp::Reverse(self.cost), self.id())
+    }
+}
+
+/// What waits to be said, and what is.
+#[derive(Debug, Default)]
+pub(super) struct Board {
+    offers: Vec<Offer>,
+    /// The one the person reads now.
+    shown: Option<String>,
+    /// The events that were answered, the oldest first.
+    spent: VecDeque<String>,
+}
+
+/// Whether nothing holds `agent`: its turn ended, nothing it started still
+/// runs, no prompt of its own is scheduled, and it does not wait for the
+/// person.
+fn rests(agent: &UiAgent) -> bool {
+    let still = matches!(
+        agent.state,
+        Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)
+    );
+    let runs = agent.drones.iter().any(|drone| drone.ended_at.is_none());
+    still
+        && !runs
+        && agent.crons.is_none()
+        && agent.waits_for_person.is_none()
+        && agent.preparation.is_none()
+        && !crate::waits::answered(agent)
+}
+
+impl Practices {
+    fn board(&self) -> std::sync::MutexGuard<'_, Board> {
+        self.board.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Offers an advice: call it once per event, when the fact was measured.
+    /// It is kept until it is answered or withdrawn, and shown when the rules
+    /// of an advice allow. A newer event for the same practice and subject
+    /// takes the place of the one that waited.
+    pub(crate) fn offer(&self, offer: Offer) {
+        if self.is_silenced(offer.practice, &offer.subject) {
+            return;
+        }
+        let id = offer.id();
+        let mut board = self.board();
+        if board.spent.contains(&id) || board.offers.iter().any(|one| one.id() == id) {
+            return;
+        }
+        let shown = board.shown.clone();
+        // The one that is read is not changed under the eyes of the person.
+        (board.offers)
+            .retain(|one| Some(one.id()) == shown || !one.is_about(offer.practice, &offer.subject));
+        if !(board.offers.iter()).any(|one| one.is_about(offer.practice, &offer.subject)) {
+            board.offers.push(offer);
+        }
+    }
+
+    /// The fact is no longer true: its advice goes without a word, shown or not.
+    pub(crate) fn withdraw(&self, practice: &str, subject: &Subject) {
+        let mut board = self.board();
+        let shown = board.shown.take();
+        board.offers.retain(|one| !one.is_about(practice, subject));
+        board.shown = shown.filter(|id| board.offers.iter().any(|one| one.id() == *id));
+    }
+
+    /// The one advice to show with `snapshot`, when there is one. Blocking.
+    pub(crate) fn advice(&self, snapshot: &Snapshot) -> Option<Advice> {
+        let offers = self.board().offers.clone();
+        if offers.is_empty() {
+            return None;
+        }
+        let said = self.said();
+        let may = |offer: &Offer| {
+            let Some(practice) = rule::find(offer.practice) else {
+                return false;
+            };
+            let place = Place {
+                project: offer.project.as_deref(),
+                mission: offer.mission.as_deref(),
+            };
+            let proposed = said.stance(practice, offer.part, &place).verdict == Verdict::Propose;
+            let at_rest = offer.agent.as_ref().is_none_or(|session| {
+                let agent = snapshot.agents.iter().find(|a| a.session_id == *session);
+                agent.is_some_and(rests)
+            });
+            proposed && at_rest && !self.is_silenced(offer.practice, &offer.subject)
+        };
+        // Nothing is said over what waits for the person.
+        let quiet = snapshot.decisions.is_empty();
+        let mut board = self.board();
+        let kept = (board.shown.as_ref())
+            .and_then(|id| offers.iter().find(|offer| offer.id() == *id))
+            .filter(|offer| may(offer));
+        let next = kept.or_else(|| {
+            let mut waiting: Vec<&Offer> = offers.iter().filter(|offer| may(offer)).collect();
+            waiting.sort_by_key(|offer| offer.rank());
+            waiting.first().copied()
+        });
+        let next = next.filter(|_| quiet);
+        board.shown = next.map(Offer::id);
+        next.map(Offer::card)
+    }
+
+    fn journal(&self, about: &str, ok: bool, message: &str) {
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(store) = store.as_ref() else { return };
+        let entry = NewJournalEntry {
+            at: crate::acts::now_ms(),
+            repo: "",
+            branch: about,
+            tip: "",
+            kind: "advice",
+            ok,
+            automatic: false,
+            message,
+        };
+        if let Err(error) = store.journal_add(&entry) {
+            tracing::warn!(%error, "cannot write the journal");
+        }
+    }
+
+    /// The person's answer to the advice `id`. One that is not shown is
+    /// refused, and nothing is done. Whoever calls this checked who asks.
+    /// Blocking: "yes" does the act before it returns.
+    pub(crate) fn answer(&self, id: &str, answer: Answer, by: By) -> Acted {
+        let offer = {
+            let board = self.board();
+            let shown = board.shown.as_deref() == Some(id);
+            let found = board.offers.iter().find(|one| one.id() == id).cloned();
+            found.filter(|_| shown)
+        };
+        let Some(offer) = offer else {
+            return acted(false, "this advice is no longer said: nothing was done");
+        };
+        if answer == Answer::Yes && offer.yes.is_none() {
+            return acted(
+                false,
+                "nothing is left to do for this one: answer always, or not now",
+            );
+        }
+        let name = rule::find(offer.practice).map_or(offer.practice, |practice| practice.name);
+        let head = format!("{name}, {}: {}", offer.about, offer.seen);
+        let act = |offer: &Offer| match &offer.yes {
+            Some((_, act)) => act(),
+            None => Ok(String::new()),
+        };
+        let done = match answer {
+            Answer::NotNow => {
+                let silenced = self.not_now(offer.practice, &offer.subject, Some(&offer.about));
+                let said = if silenced {
+                    "not now, for the second time: it is not said again. The settings (,) give \
+                     it back"
+                } else {
+                    "not now. A second \"not now\" for the same subject ends it"
+                };
+                self.journal(&offer.about, true, &format!("{head}. You answered {said}"));
+                acted(true, said)
+            }
+            Answer::Yes => match act(&offer) {
+                Ok(did) => {
+                    let said = format!("{head}. You answered yes: {did}");
+                    self.journal(&offer.about, true, &said);
+                    acted(true, did)
+                }
+                Err(why) => {
+                    let said = format!("{head}. You answered yes, and it was NOT done: {why}");
+                    self.journal(&offer.about, false, &said);
+                    acted(false, why)
+                }
+            },
+            Answer::Always => {
+                let set = self.set(
+                    &SetParams {
+                        scope: offer.always.clone(),
+                        practice: Some(offer.practice.to_owned()),
+                        position: Some(Position::LookAfter),
+                    },
+                    by,
+                );
+                if !set.ok {
+                    return set;
+                }
+                let did = act(&offer);
+                let scope = offer.always.says();
+                let undo = "To undo: the settings (,), good practice, r on its line";
+                let (ok, did) = match did {
+                    Ok(did) if did.is_empty() => (true, String::new()),
+                    Ok(did) => (true, format!(" Now: {did}.")),
+                    Err(why) => (false, format!(" This one was NOT done: {why}.")),
+                };
+                let said = format!(
+                    "{head}. You answered always: volee does it by itself for {scope} from now \
+                     on.{did} {undo}"
+                );
+                self.journal(&offer.about, ok, &said);
+                acted(
+                    ok,
+                    format!("volee looks after it for {scope} from now on.{did}"),
+                )
+            }
+        };
+        let mut board = self.board();
+        board.offers.retain(|one| one.id() != id);
+        board.shown = None;
+        board.spent.push_back(id.to_owned());
+        while board.spent.len() > SPENT {
+            board.spent.pop_front();
+        }
+        done
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use volee_core::practice::{HEAVY_SESSION, QUIET_REPORTS, SAME_FILE};
+    use volee_proto::ui::DecisionCard;
+    use volee_store::Store;
+
+    use super::*;
+
+    fn practices(dir: &std::path::Path) -> Practices {
+        std::fs::write(dir.join("config.lua"), "return {}").unwrap();
+        let store = Store::open(&dir.join("volee.db")).unwrap();
+        let practices = Practices::new(dir.join("config.lua"), Box::new(Vec::new), Some(store));
+        let all = SetParams {
+            scope: Scope::All,
+            practice: None,
+            position: Some(Position::Propose),
+        };
+        assert!(practices.set(&all, By::Interface).ok);
+        practices
+    }
+
+    fn offer(practice: &'static str, agent: &str, event: &str, cost: u64) -> Offer {
+        Offer {
+            practice,
+            part: Part::Act,
+            subject: Subject::Agent(agent.to_owned()),
+            about: agent.to_owned(),
+            event: event.to_owned(),
+            agent: Some(agent.to_owned()),
+            project: Some("shop".to_owned()),
+            mission: None,
+            seen: format!("{agent} weighs {cost} tokens"),
+            why: "each turn sends them all again".to_owned(),
+            cost,
+            yes: None,
+            always: Scope::Project("shop".to_owned()),
+        }
+    }
+
+    fn agent(id: &str, state: AgentState) -> UiAgent {
+        UiAgent {
+            session_id: id.to_owned(),
+            state: Some(state),
+            alive: true,
+            ..UiAgent::default()
+        }
+    }
+
+    fn machine(agents: Vec<UiAgent>) -> Snapshot {
+        Snapshot {
+            agents,
+            ..Snapshot::default()
+        }
+    }
+
+    #[test]
+    fn an_advice_waits_for_the_rest_of_its_agent_and_for_nothing_in_front_of_the_person() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
+        // It works.
+        let works = machine(vec![agent("a", AgentState::Working)]);
+        assert_eq!(practices.advice(&works), None);
+        // It rests, but something it started still runs, or a prompt is scheduled.
+        let mut busy = agent("a", AgentState::Idle);
+        busy.drones.push(volee_proto::ui::Drone::default());
+        assert_eq!(practices.advice(&machine(vec![busy])), None);
+        let mut scheduled = agent("a", AgentState::Idle);
+        scheduled.crons = Some(1);
+        assert_eq!(practices.advice(&machine(vec![scheduled])), None);
+        // It rests, and a permission is in front of the person.
+        let mut asked = machine(vec![agent("a", AgentState::Idle)]);
+        let card = serde_json::json!({
+            "id": "d1", "kind": "permission", "session_id": "a", "tool_name": "Bash",
+            "summary": "ls", "tool_input": {}, "suggestions": [], "questions": null,
+            "created_at": 1, "expires_at": 2,
+        });
+        (asked.decisions).push(serde_json::from_value::<DecisionCard>(card).unwrap());
+        assert_eq!(practices.advice(&asked), None);
+        // It rests and nothing waits: somebody with one agent and no mission reads it.
+        let rests = machine(vec![agent("a", AgentState::Idle)]);
+        let said = practices.advice(&rests).unwrap();
+        assert_eq!((said.about.as_str(), said.yes), ("a", None));
+        // An agent that is gone is not at rest.
+        assert_eq!(practices.advice(&machine(Vec::new())), None);
+    }
+
+    #[test]
+    fn one_at_a_time_what_protects_the_work_first_then_the_largest_cost() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let rests = machine(vec![
+            agent("a", AgentState::Idle),
+            agent("b", AgentState::Idle),
+        ]);
+        practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
+        practices.offer(offer(HEAVY_SESSION, "b", "e2", 500));
+        assert_eq!(practices.advice(&rests).unwrap().practice, HEAVY_SESSION);
+        // The one that is read stays, whatever comes after it.
+        practices.offer(offer(HEAVY_SESSION, "a", "e3", 900));
+        let shown = practices.advice(&rests).unwrap();
+        assert_eq!(
+            (shown.practice.as_str(), shown.about.as_str()),
+            (HEAVY_SESSION, "b")
+        );
+        // Its fact is no longer true: it goes without a word, and the next comes.
+        practices.withdraw(HEAVY_SESSION, &Subject::Agent("b".to_owned()));
+        assert_eq!(practices.advice(&rests).unwrap().about, "a");
+        assert_eq!(offer(SAME_FILE, "a", "e", 0).rank().0, 0, "the work first");
+    }
+
+    #[test]
+    fn only_where_volee_proposes() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let rests = machine(vec![agent("a", AgentState::Idle)]);
+        practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
+        for position in [Position::Never, Position::LookAfter] {
+            let shop = SetParams {
+                scope: Scope::Project("shop".to_owned()),
+                practice: None,
+                position: Some(position),
+            };
+            assert!(practices.set(&shop, By::Interface).ok);
+            assert_eq!(practices.advice(&rests), None, "{position:?}");
+        }
+    }
+
+    #[test]
+    fn yes_does_it_at_once_and_the_journal_says_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let rests = machine(vec![agent("a", AgentState::Idle)]);
+        let done = Arc::new(AtomicU32::new(0));
+        let count = Arc::clone(&done);
+        let mut held = offer(QUIET_REPORTS, "a", "e1", 10);
+        held.yes = Some((
+            "holds it".to_owned(),
+            Arc::new(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+                Ok("held".to_owned())
+            }),
+        ));
+        practices.offer(held.clone());
+        // Nothing is done for an advice nobody reads.
+        assert!(!practices.answer(&held.id(), Answer::Yes, By::Interface).ok);
+        assert_eq!(done.load(Ordering::SeqCst), 0);
+        let said = practices.advice(&rests).unwrap();
+        assert_eq!(said.yes.as_deref(), Some("holds it"));
+        let answered = practices.answer(&said.id, Answer::Yes, By::Interface);
+        assert!(answered.ok, "{}", answered.message);
+        assert_eq!(done.load(Ordering::SeqCst), 1);
+        assert_eq!(practices.advice(&rests), None);
+        // The same event is never said twice.
+        practices.offer(held);
+        assert_eq!(practices.advice(&rests), None);
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        let journal = store.journal(10).unwrap();
+        let line = journal.iter().find(|entry| entry.kind == "advice").unwrap();
+        assert!(
+            line.message.contains("You answered yes: held"),
+            "{}",
+            line.message
+        );
+    }
+
+    #[test]
+    fn always_sets_the_practice_apart_in_the_scope_shown_and_says_how_to_undo() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let rests = machine(vec![agent("a", AgentState::Idle)]);
+        practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
+        let said = practices.advice(&rests).unwrap();
+        // Nothing is left to do for this one: yes is not an answer.
+        assert!(!practices.answer(&said.id, Answer::Yes, By::Interface).ok);
+        let answered = practices.answer(&said.id, Answer::Always, By::Interface);
+        assert!(answered.ok, "{}", answered.message);
+        let place = Place {
+            project: Some("shop"),
+            mission: None,
+        };
+        let practice = rule::find(QUIET_REPORTS).unwrap();
+        let stance = practices.stance(practice, Part::Act, &place, None);
+        assert_eq!(stance.verdict, Verdict::Do);
+        let elsewhere = practices.stance(practice, Part::Act, &Place::default(), None);
+        assert_eq!(elsewhere.verdict, Verdict::Propose);
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        let journal = store.journal(10).unwrap();
+        assert!(
+            (journal.iter())
+                .any(|entry| entry.kind == "advice" && entry.message.contains("To undo")),
+            "{journal:?}"
+        );
+    }
+
+    #[test]
+    fn refused_twice_for_the_same_subject_it_is_not_said_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let rests = machine(vec![
+            agent("a", AgentState::Idle),
+            agent("b", AgentState::Idle),
+        ]);
+        for event in ["e1", "e2"] {
+            practices.offer(offer(QUIET_REPORTS, "a", event, 10));
+            let said = practices.advice(&rests).unwrap();
+            assert!(practices.answer(&said.id, Answer::NotNow, By::Interface).ok);
+        }
+        practices.offer(offer(QUIET_REPORTS, "a", "e3", 10));
+        assert_eq!(practices.advice(&rests), None);
+        assert_eq!(practices.silenced().len(), 1);
+        // Another subject is still told, and what was silenced can be given back.
+        practices.offer(offer(QUIET_REPORTS, "b", "e4", 10));
+        assert_eq!(practices.advice(&rests).unwrap().about, "b");
+        let a = Subject::Agent("a".to_owned());
+        assert!(practices.give_back(QUIET_REPORTS, &a).ok);
+        practices.withdraw(QUIET_REPORTS, &Subject::Agent("b".to_owned()));
+        practices.offer(offer(QUIET_REPORTS, "a", "e5", 10));
+        assert_eq!(practices.advice(&rests).unwrap().about, "a");
+    }
+}

@@ -166,7 +166,8 @@ show afterwards is reported as failed.
 **Automatic merge** happens only when your [rules](../reference/rules.md) say
 so for a low risk change, in a repository you listed in `auto_merge_repos`, and never
 while something asked of its mission has no result (`volee done`). The Journal says it was
-a rule.
+a rule. The setting of [good practice](configuration.md#practice) says, per project,
+whether volee merges such a work by itself, proposes it as an advice or never does.
 
 It also needs the checks of the pull request. While they run, volee waits and looks
 again every minute. When they fail, or cannot be read, it does not merge and the Journal

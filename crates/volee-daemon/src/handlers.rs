@@ -206,6 +206,14 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::practice::PracticeSet>(params)?;
             respond(crate::practice::set(shared, peer, params).await)
         }
+        volee_proto::practice::PracticeAnswer::NAME => {
+            let params = parse::<volee_proto::practice::PracticeAnswer>(params)?;
+            respond(crate::practice::answer(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeRead::NAME => {
+            parse::<volee_proto::practice::PracticeRead>(params)?;
+            respond(crate::practice::read(shared).await)
+        }
         volee_proto::practice::PracticeAsked::NAME => {
             respond(crate::practice::asked(shared, peer).await)
         }

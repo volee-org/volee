@@ -11,8 +11,11 @@
 //! place, anything that cannot be undone (ADR 0079, section 2). Those need the
 //! person's yes for that act, and no answer of this module is one.
 //!
-//! No practice is wired to it yet: this is the setting, and what asks it comes
-//! with each practice.
+//! The advice has one place too: [`Practices::offer`], in `advice`.
+
+mod advice;
+
+pub(crate) use advice::Offer;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -92,6 +95,8 @@ pub(crate) struct Practices {
     listed: Listed,
     store: Mutex<Option<Store>>,
     state: Mutex<Option<State>>,
+    /// The advice that waits, and the one that is shown.
+    board: Mutex<advice::Board>,
 }
 
 impl std::fmt::Debug for Practices {
@@ -130,6 +135,7 @@ impl Practices {
             listed,
             store: Mutex::new(store),
             state: Mutex::new(None),
+            board: Mutex::default(),
         }
     }
 
@@ -370,11 +376,12 @@ impl Practices {
     }
 
     /// What the snapshot carries.
-    pub(crate) fn view(&self) -> View {
+    pub(crate) fn view(&self, snapshot: &volee_proto::ui::Snapshot) -> View {
         View {
             said: self.said(),
             silenced: self.silenced(),
             known: true,
+            advice: self.advice(snapshot).map(Box::new),
         }
     }
 
@@ -553,6 +560,39 @@ pub(crate) async fn not_now(
     );
     look_again(shared, &done);
     Ok(done)
+}
+
+/// `practice.answer`: the person's answer to the advice that is shown, never
+/// an agent's.
+pub(crate) async fn answer(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: volee_proto::practice::AnswerParams,
+) -> Result<Acted, DaemonError> {
+    let by = match by(shared, peer).await {
+        Ok(by) => by,
+        Err(why) => return Ok(acted(false, why)),
+    };
+    let practices = Arc::clone(&shared.practice);
+    let done = blocking(move || practices.answer(&params.id, params.answer, by)).await?;
+    // Answered or not, what is shown may be another one now.
+    if let Some(ui) = shared.ui.get() {
+        ui.look_again();
+    }
+    Ok(done)
+}
+
+/// `practice.read`: what the files say and what was silenced. It reads, and
+/// anybody may ask; the advice that is shown is for an interface only.
+pub(crate) async fn read(shared: &Arc<Shared>) -> Result<View, DaemonError> {
+    let practices = Arc::clone(&shared.practice);
+    blocking(move || View {
+        said: practices.said(),
+        silenced: practices.silenced(),
+        known: true,
+        advice: None,
+    })
+    .await
 }
 
 /// `practice.stance`: it reads, and anybody may ask.
@@ -872,7 +912,7 @@ mod tests {
         assert!(!practices.is_silenced(QUIET_REPORTS, &agent));
         // It outlives the daemon, and the window lists it.
         let again = bench.practices(&[]);
-        let silenced = again.view().silenced;
+        let silenced = again.silenced();
         assert_eq!(silenced.len(), 1);
         assert_eq!(
             (silenced[0].practice.as_str(), silenced[0].name.as_deref()),
@@ -881,7 +921,7 @@ mod tests {
         assert!(again.give_back(HEAVY_SESSION, &agent).ok);
         assert!(!again.give_back(HEAVY_SESSION, &agent).ok);
         assert_eq!(said(&again, &agent), Verdict::Propose);
-        assert_eq!(again.view().silenced, Vec::<Silenced>::new());
+        assert_eq!(again.silenced(), Vec::<Silenced>::new());
         let journal = bench.journal();
         assert!(journal[1].starts_with("heavy_session for builder: refused twice"));
         assert!(journal[2].contains("given back"));
