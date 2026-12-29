@@ -63,14 +63,16 @@ async function record(name, scene) {
     }
   })().catch((error) => { failed = error; });
   const until = async (text) => {
-    for (const end = now() + (scene.agents ? 240 : 30); !words().includes(text); await sleep(0.01)) {
+    const there = () => [text].flat().some((one) => words().includes(one));
+    for (const end = now() + (scene.agents ? 240 : 30); !there(); await sleep(0.01)) {
       if (failed) throw failed;
-      if (now() > end) throw new Error(`${name}: "${text}" never came. The screen:\n${words()}`);
+      if (now() > end) throw new Error(`${name}: "${[text].flat().join('" or "')}" never came. The screen:\n${words()}`);
     }
     return seen.at(-1).at;
   };
   const play = async (steps) => {
     for (const step of steps) {
+      if (step.only && !words().includes(step.only)) continue;
       if (step.hold) await sleep(step.hold);
       else if (step.see) await until(step.see);
       else if (step.unless && words().includes(step.unless)) continue;
@@ -78,7 +80,11 @@ async function record(name, scene) {
       else if (step.write) for (const letter of step.write) { await terminal.write(letter); await sleep(0.06); }
       else if (step.cut) { const from = now(); cuts.push({ from, to: await until(step.cut) }); }
       else if (step.still) still = now();
-      else if (step.ask) await sandbox.ask(...step.ask);
+      else if (step.ask) {
+        const from = now();
+        await sandbox.ask(...step.ask);
+        if (step.out) cuts.push({ from, to: now() });
+      }
       else throw new Error(`${name}: a step nobody knows: ${JSON.stringify(step)}`);
       if (failed) throw failed;
       if (options.words) console.log(`${JSON.stringify(step)}\n${words()}\n`);

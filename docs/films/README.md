@@ -50,8 +50,10 @@ which are. The last picture stays a second at least.
 | `{ write: "text" }` | Types a text, letter by letter. It is not in the strip: the screen shows it |
 | `{ hold: 1.2 }` | Waits, in seconds: the time to read |
 | `{ key: "m", unless: "text" }` | The same, but not when the screen has this text already |
-| `{ see: "text" }` | Waits until the screen has this text. The film fails when it never comes |
+| `{ key: "Enter", only: "text" }` | Any step can have it: it is done only when the screen has this text |
+| `{ see: "text" }` | Waits until the screen has this text, or one of a list. The film fails when it never comes |
 | `{ cut: "text" }` | The same, and the wait is cut out |
+| `{ ask: ["commits", …], out: true }` | Asks `sandbox.py`, and cuts that wait out |
 | `{ still: true }` | The still picture is this one. Without it, the end |
 
 volee drops a key that comes too soon after a window opens: wait for what it shows, with `see`.

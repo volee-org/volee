@@ -77,8 +77,10 @@ class Sandbox:
             J.write_text(os.path.join(self.j.claude_config, "settings.json"), json.dumps(may))
             self._volee("repos", "add", self._path(name))
 
-    def starts_in(self, folder):
-        """The first start, as the page says it: an empty folder, `claude` typed there once, yes, `/exit`."""
+    def starts_in(self, folder, model):
+        """The first start, as the page says it: an empty folder, `claude` typed there once, yes, `/exit`.
+        `model` is the one of the AI that looks for the projects."""
+        self.j.env["VOLEE_SETUP_MODEL"] = model
         place = self._path(folder)
         os.makedirs(place)
         self.j.roots.append(place)

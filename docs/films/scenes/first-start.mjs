@@ -9,7 +9,7 @@ export default {
     project("shop-web", "The pages of the shop."),
     project("shop-docs", "The help of the shop, for its customers."),
     project("old-test", "A copy of shop-web to try a color. Not used any more."),
-    ["starts_in", "volee-start"],
+    ["starts_in", "volee-start", "haiku"],
   ],
   start: "welcome to volee",
   before: [
@@ -30,8 +30,10 @@ export default {
   steps: [
     { hold: 1.5 },
     { key: "Enter" },
-    { hold: 12 },
-    { ask: ["proposed"] },
+    { cut: ["to navigate", "ctrl+q twice"] },
+    { hold: 3, only: "to navigate" },
+    { key: "Enter", only: "to navigate" },
+    { ask: ["proposed"], out: true },
     { hold: 2 },
     { key: "C-q" },
     { hold: 1 },
