@@ -9,6 +9,8 @@
 // Judged here, read and done in the parts that follow.
 #![allow(dead_code)]
 
+pub(crate) mod count;
 pub(crate) mod handover;
+pub(crate) mod steps;
 pub(crate) mod values;
 pub(crate) mod when;

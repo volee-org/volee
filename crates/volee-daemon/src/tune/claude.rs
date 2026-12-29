@@ -51,12 +51,12 @@ fn is_still(rows: &[process::Row], pid: u32, began: &str, me: u32) -> Option<boo
 }
 
 /// The start of a session id, as `claude stop` and `claude rm` take it.
-fn short(session: &str) -> &str {
+pub(crate) fn short(session: &str) -> &str {
     session.get(..8).unwrap_or(session)
 }
 
 /// The sessions of `claude agents --json --all`.
-fn rows(listing: &str) -> Option<Vec<Row>> {
+pub(crate) fn rows(listing: &str) -> Option<Vec<Row>> {
     let value: Value = serde_json::from_str(listing).ok()?;
     let agents = value.as_array().or_else(|| value.get("agents")?.as_array());
     let row = |entry: &Value| {
@@ -76,7 +76,7 @@ fn rows(listing: &str) -> Option<Vec<Row>> {
 }
 
 /// The short id in `backgrounded · 28ea197e · name`: the line can be cut.
-fn started(output: &str) -> Option<String> {
+pub(crate) fn started(output: &str) -> Option<String> {
     let mut lines = output.lines().map(str::trim);
     let said = lines.find_map(|line| line.strip_prefix("backgrounded"))?;
     let short = said.split('·').nth(1)?.trim();
@@ -98,7 +98,7 @@ fn make(file: &Path) -> std::io::Result<File> {
 /// `patience`: it is left alone, since it may be starting something.
 ///
 /// `Err` when it never ran.
-fn run_apart(
+pub(crate) fn run_apart(
     mut command: Command,
     file: &Path,
     patience: Duration,
