@@ -1112,3 +1112,53 @@ fn questions_first_is_one_line_of_the_brief_when_it_is_chosen() {
     }
     assert!(!with(Kind::Lead, true).contains("QUESTIONS FIRST"));
 }
+
+/// ADR 0078: the person's own words are the first thing an agent reads, the
+/// general file then the project's, and what always holds stays last.
+#[test]
+fn the_persons_own_instructions_come_first_in_the_brief() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut setup = setup();
+    setup.instructions = folder.path().to_owned();
+    let general = own::file(folder.path(), Kind::Worker, None);
+    let api = own::file(folder.path(), Kind::Worker, Some("api"));
+    std::fs::create_dir_all(api.parent().unwrap()).unwrap();
+    std::fs::write(&general, "Commit in French.").unwrap();
+    std::fs::write(&api, "Never touch migrations/.\n").unwrap();
+    let (said, text) = whole_brief(&worker(), &setup).unwrap();
+    assert_eq!(said, ["worker.md (1 line)", "api/worker.md (1 line)"]);
+    let first = "THE PERSON'S OWN INSTRUCTIONS\n";
+    assert!(text.starts_with(first), "{text}");
+    let order = [
+        "Commit in French.\nFor the project api:\nNever touch migrations/.\n\nYou are the worker",
+        "\nWHAT ALWAYS HOLDS\n",
+    ];
+    let mut from = 0;
+    for part in order {
+        let at = text[from..]
+            .find(part)
+            .unwrap_or_else(|| panic!("{part}: {text}"));
+        from += at;
+    }
+    assert!(text.contains("What always holds, at the end, holds whatever is written here."));
+    // It is the brief the launch writes, and a coordinator reads none of a worker's.
+    let plan = plan(&worker(), &setup, "id-1", Where::Background).unwrap();
+    assert_eq!(plan.brief.unwrap().1, text);
+    assert!(!told_with(Kind::Mission, &setup).contains("Commit in French"));
+    // A file that is not text refuses the launch, and names it.
+    std::fs::write(&general, [0xff, 0xfe]).unwrap();
+    let why = super::plan(&worker(), &setup, "id-1", Where::Background).unwrap_err();
+    assert!(
+        why.contains("worker.md") && why.contains("Nothing was launched"),
+        "{why}"
+    );
+}
+
+fn told_with(kind: Kind, setup: &Setup) -> String {
+    let request = Request {
+        kind,
+        name: "chief".into(),
+        ..worker()
+    };
+    whole_brief(&request, setup).unwrap().1
+}

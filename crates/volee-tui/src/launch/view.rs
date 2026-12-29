@@ -368,7 +368,16 @@ fn body(
 /// Where it will run and the command, so that the person sees both before.
 fn will_run(form: &Form, setup: &Setup, room: usize, small: bool) -> Vec<(String, Style)> {
     let mut lines = vec![(String::new(), fg(theme::TEXT))];
-    let shown = planned(form, setup).map(|plan| plan.shown().replacen(" -", " --bg -", 1));
+    let planned = planned(form, setup);
+    // The person's own instructions this launch reads: names and sizes.
+    let own = super::whole_brief(&form.request(), setup).map(|(own, _)| own);
+    if let Ok(own) = own
+        && !own.is_empty()
+    {
+        let own = format!("YOURS     your instructions first: {}", own.join(", "));
+        lines.push((own, fg(theme::DIM)));
+    }
+    let shown = planned.map(|plan| plan.shown().replacen(" -", " --bg -", 1));
     if small {
         let run = shown.unwrap_or_else(|why| format!("({why})"));
         let width = room.saturating_sub(10).max(1);

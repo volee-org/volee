@@ -11,6 +11,7 @@ pub mod advice;
 mod briefs;
 mod form;
 mod lead;
+pub mod own;
 pub(crate) mod paths;
 pub mod prepare;
 mod run;
@@ -161,6 +162,9 @@ pub struct Setup {
     pub busy: Busy,
     /// The best and the light model of the configuration, in this order.
     pub models: (String, String),
+    /// The folder of the person's own instructions per role (ADR 0078); empty
+    /// when there is none to read.
+    pub instructions: PathBuf,
 }
 
 /// Gives `request` the model and the effort its words deserve, where it names
@@ -472,6 +476,24 @@ fn as_told(repo: &Repo, setup: &Setup) -> String {
         )
 }
 
+/// The whole text an agent of `request` gets: the person's own instructions for
+/// its role first, as they said each file, then volee's (ADR 0078). Refused,
+/// in one sentence, when one of their files cannot be read.
+pub fn whole_brief(request: &Request, setup: &Setup) -> Result<(Vec<String>, String), String> {
+    let known = |repo: &Repo| {
+        let mut repos = setup.repos.iter();
+        repos
+            .find(|known| known.path == repo.path)
+            .map(|known| known.name.as_str())
+    };
+    let projects: Vec<&str> = request.repos.iter().filter_map(known).collect();
+    let files = own::read(&setup.instructions, request.kind, &projects)?;
+    let said = files.iter().map(own::Own::said).collect();
+    let mut text = own::part(&files);
+    text.push_str(&briefs::brief(request, setup));
+    Ok((said, text))
+}
+
 /// The plan of `request`, its session called `id` when it opens in a tab.
 /// `place` is where volee runs. Refusals are one sentence for the person.
 pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<Plan, String> {
@@ -496,9 +518,10 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             "say the task".to_owned()
         });
     }
+    let (_, brief) = whole_brief(request, setup)?;
     let text = Some((
         setup.briefs.join(format!("{}-{id}.md", request.name)),
-        briefs::brief(request, setup),
+        brief,
     ));
     let mut argv = vec![setup.claude.clone()];
     let flag = |argv: &mut Vec<String>, name: &str, value: &Option<String>| {

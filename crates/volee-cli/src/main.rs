@@ -384,6 +384,12 @@ enum Command {
         #[command(subcommand)]
         command: Option<PracticeCommand>,
     },
+    /// Your own instructions per role (lead, coordinator, worker): where the
+    /// files are and how long. They are read at each launch, yours first.
+    Instructions {
+        #[command(subcommand)]
+        command: Option<InstructionsCommand>,
+    },
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter. With `--project <path>` (and
     /// `--ignore <path> --because <why>`), the whole list of projects for the
@@ -581,6 +587,18 @@ enum OneAgent {
         /// Go back to its earlier conversation, which is read again in full.
         #[arg(long)]
         back: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum InstructionsCommand {
+    /// The whole text an agent of that role would get now: yours, then volee's.
+    Show {
+        /// lead, coordinator or worker.
+        role: String,
+        /// The project it would work in.
+        #[arg(long = "repo", value_name = "PROJECT")]
+        repo: Option<String>,
     },
 }
 
@@ -1109,6 +1127,10 @@ fn main() -> ExitCode {
         Command::LaunchPrepared { launch } => report(cmd::prepare::wait(&launch)),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        Command::Instructions { command: None } => report(cmd::instructions::list()),
+        Command::Instructions {
+            command: Some(InstructionsCommand::Show { role, repo }),
+        } => report(cmd::instructions::show(&role, repo.as_deref())),
         Command::Practice {
             project,
             mission,
@@ -1323,10 +1345,9 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Theme(_)
             | Command::Sound(_)
             | Command::Practice { .. }
+            | Command::Instructions { .. }
             | Command::Events { .. }
-            | Command::One(_) => {
-                unreachable!("these commands run without the async runtime")
-            }
+            | Command::One(_) => unreachable!("these commands run without the async runtime"),
         }
     })
 }

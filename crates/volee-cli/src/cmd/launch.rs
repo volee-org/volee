@@ -33,6 +33,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         env,
         busy: launch::Busy::default(),
         models: (config.claude.best, config.claude.light),
+        instructions: paths.config_dir.join(launch::own::FOLDER),
     })
 }
 
@@ -215,7 +216,7 @@ pub(crate) fn start_lead(
     })
 }
 
-pub(super) fn running() -> Result<volee_proto::ui::Snapshot> {
+pub(crate) fn running() -> Result<volee_proto::ui::Snapshot> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

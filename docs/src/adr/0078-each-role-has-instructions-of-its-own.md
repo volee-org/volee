@@ -146,6 +146,18 @@ volee's texts name Claude Code's tools (the question tool, `SendMessage`) only w
 act needs that name. The files of the person are passed as they are to whatever program
 runs the agent.
 
+### 7. What 0.32.0 builds
+
+Built: the three texts and their ceilings (in characters, before and after: a worker with
+its action and its place 4,443 and 4,371, with four lines added; a coordinator 7,281 and
+about 6,700; a lead 15,349 and about 9,800), "what always holds" last in each, the
+person's files read at a launch and put first, the refusal of a file that is not text,
+`volee instructions` and `show`, and the line of the launch form.
+
+Not built yet, and said here so that nobody reads it as done: the list of the files in the
+settings window with the key that opens one, and the text of a role given once to a
+session named with `L` (section 5).
+
 ## Consequences
 
 - The person says once how their workers commit or what a coordinator of one project
