@@ -127,6 +127,17 @@ fn a_permission_is_allowed_and_the_agent_works_on() {
     assert!(screen(&mut demo, 100, 30).contains("Allowed: Bash: make migrate"));
 }
 
+/// Its Journal says what a real one can, and "you" only of what the person did.
+#[test]
+fn the_journal_has_only_kinds_the_daemon_writes() {
+    const YOURS: [&str; 5] = ["allow", "deny", "answer", "merge", "fix"];
+    let journal = &demo().demo.expect("a demo").journal;
+    assert!(!journal.is_empty());
+    for line in journal {
+        assert!(YOURS.contains(&line.kind.as_str()), "{line:?}");
+    }
+}
+
 #[test]
 fn a_question_is_answered() {
     let mut demo = demo();
