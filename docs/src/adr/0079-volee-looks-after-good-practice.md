@@ -142,7 +142,7 @@ unasked, never what it shows: a number that is right is shown to everybody.
   withdraws it when the fact is taken back. There is no clock in it: an advice is tied to
   the event that was measured, the same event is never said twice, and the one that is
   shown stays until it is answered or withdrawn. So `advice_gap` is not a delay between
-  two advices; what separates them is the answer of the person.
+  two of them; what separates them is the answer of the person.
 - **Where it is read.** One part of the notice row of the main screen: what was seen with
   its number and, where the width allows, why. One key (`!`) opens it from any agent, and
   the window says whom it is about and what each answer does. "yes" acts at once, with no
