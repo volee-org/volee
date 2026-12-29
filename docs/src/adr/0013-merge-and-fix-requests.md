@@ -46,7 +46,8 @@ runs in a terminal volee does not own, and volee types into no terminal
   | not read | refused | refused | merges |
 
   A rule that waits looks again once a minute, and at nothing else: this is not
-  its one try, and the Journal has no line until there is a result. Each look
+  its one try, and the Journal has no line until there is a result, except one per
+  commit, of the kind `wait`, when the checks pass a first time. Each look
   judges everything again (the rules, the agent, the tip). A refusal is the one try,
   and the Journal says why. The person merges what they read, and the forge's own
   rules still apply.

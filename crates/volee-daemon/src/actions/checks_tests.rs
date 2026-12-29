@@ -353,11 +353,7 @@ async fn a_rule_refuses_checks_that_fail_or_were_not_read_and_says_it_once() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rule_waits_for_the_checks_without_a_word_then_merges_once() {
-    for checks in [
-        ChecksState::Pending,
-        ChecksState::Unknown,
-        ChecksState::PassingOnce,
-    ] {
+    for checks in [ChecksState::Pending, ChecksState::Unknown] {
         let daemon = Running::start(checks);
         // Nothing else moves: only the wait makes it look again.
         daemon
@@ -378,6 +374,39 @@ async fn a_rule_waits_for_the_checks_without_a_word_then_merges_once() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_rule_says_once_that_it_reads_passing_checks_again_then_merges() {
+    let daemon = Running::start(ChecksState::PassingOnce);
+    daemon
+        .until("did not look again", |now| {
+            now.forge.asked.load(Ordering::SeqCst) >= 4
+        })
+        .await;
+    assert_eq!(daemon.forge.merges(), 0);
+    let said = daemon.actions.journal(10);
+    assert_eq!(said.len(), 1, "one line, however often it looks: {said:?}");
+    assert_eq!(said[0].kind, "wait");
+    assert!(said[0].ok && said[0].automatic, "{said:?}");
+    assert!(
+        said[0].message.contains("once more in a minute"),
+        "{said:?}"
+    );
+    // That line is not the one try.
+    daemon.forge.now(ChecksState::Passing);
+    daemon
+        .until("did not merge", |now| now.forge.merges() == 1)
+        .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(daemon.forge.merges(), 1);
+    let kinds: Vec<_> = daemon
+        .actions
+        .journal(10)
+        .into_iter()
+        .map(|l| l.kind)
+        .collect();
+    assert_eq!(kinds, ["merge", "wait"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_rule_that_waited_refuses_checks_that_end_up_failing() {
     // Those that ran, or one that was not listed when the others passed.
     for checks in [ChecksState::Pending, ChecksState::PassingOnce] {
@@ -388,6 +417,15 @@ async fn a_rule_that_waited_refuses_checks_that_end_up_failing() {
             })
             .await;
         daemon.forge.now(ChecksState::Failing);
+        // Checks that passed once left a line of their own before.
+        daemon
+            .until("did not say it", |now| {
+                now.actions
+                    .journal(1)
+                    .iter()
+                    .any(|line| line.kind == "merge")
+            })
+            .await;
         let line = daemon.said().await;
         assert!(!line.ok && line.message.contains("#7 fail"), "{line:?}");
         assert_eq!(daemon.forge.merges(), 0);
