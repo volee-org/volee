@@ -14,8 +14,10 @@ actions (merge, fix request, editor). Rules and configuration are Lua. The
 daemon never starts an agent, holds a terminal or types into one; the client
 starts one only when the person, or a lead they started, asks (ADR 0015), and
 resumes one that was cut only when the person asks (ADR 0052). The daemon
-starts one again itself in two cases: a report or a message for a stopped one
-(ADRs 0030, 0051), and a change of its settings that was asked (ADR 0067). The
+starts one itself in three cases: a report or a message for a stopped one
+(ADRs 0030, 0051), a change of its settings that was asked (ADR 0067), and a fresh
+conversation for a lead that has grown heavy, at rest and in the background, when the
+person chose that volee looks after it (ADR 0080, proposed). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
@@ -99,6 +101,13 @@ installs nothing, says what is missing, and runs no test.
   it at rest and starts it again on its conversation. It serves one written request of
   the person, or of the lead above it for the model and the effort only, once, stops
   only when the start is ready, and puts the old settings back once when it fails.
+  A second one (ADR 0080, proposed): for a lead that has grown heavy, the daemon starts a
+  fresh conversation and stops the old one last. Only a lead that volee started, in the
+  background; only at rest, with no question waiting, nothing running with it, the person
+  not writing to it and its notes written since their last word; only while the person's
+  setting says that volee looks after it, or on their yes to the advice. Nothing is typed,
+  the old conversation is stopped with `claude stop` and never removed, one key goes back
+  to it, and when anything cannot be carried over it replaces nothing and says why.
   `claude rm` is never run on a session started with `-w`, and never with a force
   option. No agent changes a permission mode or "the lead answers". A
   proposed command is typed in a pane of its own, not run, without the

@@ -1,8 +1,8 @@
 # 0080. A lead that has grown heavy is replaced by a fresh one
 
-- Status: Proposed. Adds one case to "the daemon never starts an agent"
-  ([0015](0015-launching-and-proposing.md)), beside
-  [0030](0030-reports-to-the-parent.md) and
+- Status: Proposed. Adds a third case to "the daemon never starts an agent"
+  ([0015](0015-launching-and-proposing.md), corrected with this record, as is
+  `AGENTS.md`), beside [0030](0030-reports-to-the-parent.md) and
   [0067](0067-the-settings-of-one-agent.md). Uses
   [0063](0063-an-agent-keeps-its-role-in-a-new-session.md) to move the role, and is one
   practice of [0079](0079-volee-looks-after-good-practice.md) (5.1, a heavy session).
@@ -38,7 +38,7 @@ a copy got another, empty folder. Who empties it was not found.
 
 ## Decision
 
-### 1. When: five conditions, each a fact that is read
+### 1. When: seven conditions, each a fact that is read
 
 | Condition | The fact | Where it is read today |
 | --- | --- | --- |
@@ -48,7 +48,20 @@ a copy got another, empty folder. Who empties it was not found.
 | No question waits | no card of its own, no question of an agent under it that it was told of and has not answered, no change of settings that waits for a yes | the decisions of the snapshot, same function |
 | The person is not writing to it | no terminal shows it (`is_open`, `crates/volee-daemon/src/tune.rs:319-328`), volee's own view of it is closed, no draft is kept for it (`crates/volee-tui/src/write.rs:28`), no message of the person to it is waiting or handed over and not proven, and its last `UserPromptSubmit` is older than `quiet_before_replace` | each exists; the draft file is the interface's and the daemon does not read it yet |
 
-A sixth is about volee itself: nothing of volee's is in flight to it. No report or message
+**Its notes are up to date**, a sixth condition, and the one the rest leans on. A decision
+the person said in conversation is in none of volee's stores: it is in the notes of the
+lead or it is nowhere. So the lead is replaced only when its notes file exists and was
+written after the last word of the person to it. That last word is the later of two
+times volee has: the last `UserPromptSubmit` of the lead that is the person's, and the
+last message they sent it from volee (`letters`). A prompt that volee cannot prove to be
+its own report, its own message or the words of another agent counts as the person's. The
+date of the notes is read without their content, from two places that must agree on the
+order: the time of the last `PostToolUse` of a writing tool whose `tool_input.file_path`
+is the notes file, and the modification time the file system gives for that path. A file
+that is missing, older than that word, or whose date cannot be read: the lead is not
+replaced, and section 4 says the sentence.
+
+A seventh is about volee itself: nothing of volee's is in flight to it. No report or message
 is `sent` and not proven (ADR 0051), and nobody holds the session (the claim of
 `crates/volee-daemon/src/actions/mod.rs:308-327`).
 
@@ -77,10 +90,14 @@ decision is:
 
 - **volee builds it, always.** It costs nothing and it is the part that must be exact:
   who is under the lead, which action each has, what waits.
-- **The lead keeps its own notes as it goes.** Its brief asks it to write standing rules
-  and decisions in one file of its own, in volee's state directory, at the moment they are
-  said: the cost is spread over turns that happen anyway. This is an instruction, so it is
-  a help and never a proof.
+- **The lead keeps its own notes as it goes, and they are the key.** Its brief names one
+  file of its own, in volee's state directory, and asks one thing: before it ends a turn
+  the person began, it writes there what the person decided and every rule they gave that
+  holds beyond the day, in their words, and when there is nothing to keep, one dated line
+  that says so. The cost is spread over turns that happen anyway. That it writes is an
+  instruction, so what the notes say is never proven; that it wrote, and when, is a fact
+  volee reads (section 1), and without it nothing is replaced. volee never reads, shows or
+  stores what the file says.
 - **The last turn is the person's choice**, on the advice only ("with its own words"),
   with S and the cache state shown before the yes. volee never asks for it by itself.
 - **A compact summary is added when one exists**, with its date. volee asks for none.
@@ -188,6 +205,8 @@ volee does not replace, and says, in the line of the lead and in the Journal:
 - "not replaced: it asks something, or <agent> asks it something";
 - "not replaced: you are writing to it" (a terminal shows it, or a draft is kept);
 - "not replaced: a message to it is on its way and not proven yet";
+- "not replaced: its notes are older than your last word to it (<when>), or it has none.
+  What you decided since would be lost. It writes them at the end of its next turn";
 - "not replaced: its mode was changed in its conversation (<now>, chosen: <then>); a fresh
   one would start in <then>. Say which";
 - "not replaced: it is in a terminal of yours. Its handover is ready: type `/clear`
@@ -237,14 +256,28 @@ nothing is lost or the step is not made, and the Journal says it.
 
 ### 8. The rule this adds to ADR 0015
 
-The daemon starts an agent in a third case. After a report or a message for a stopped
-agent (ADRs 0030, 0051) and a change of settings that was asked (ADR 0067), it starts a
-fresh conversation for a lead, at rest, when the person chose `look_after` for this
-practice, or said yes to its advice. Under `propose` the yes is one written request, and
-the door is that of ADR 0067. Under `look_after` there is no request each time: the
-person's standing choice stands for it, and that is what is new. It is kept narrow: a lead
-only, in the background only, started by volee only, under the conditions of section 1,
-with the old one stopped last and never removed, and undone on one key. Nothing is typed.
+The person decided it: under the automatic position, volee replaces the lead at rest and
+says so. Said plainly, **the daemon starts an agent, and stops one, without a request
+written for that time.** It is the third case in which the daemon starts an agent, after a
+report or a message for a stopped agent (ADRs 0030, 0051) and a change of settings that
+was asked (ADR 0067), and the first that rests on a standing choice. Under `propose` the
+yes to the advice is one written request, and the door is that of ADR 0067.
+
+Its limits, all of them:
+
+- a lead only, never a coordinator nor a worker;
+- one that volee started, in the background; never a session in a terminal or a pane;
+- only while the person's setting says `look_after` for this practice, in the scope the
+  lead is in, read again right before the start;
+- only under the seven conditions of section 1, each read and none guessed;
+- a fresh conversation only: the daemon gives it nothing but the options of the launch,
+  and no right is widened;
+- the old one is stopped last, with `claude stop`, never removed, and comes back on one
+  key;
+- nothing is typed, and the Journal says the start, the stop and the way back.
+
+ADR 0015 and `AGENTS.md` name this case with these limits, in the same change as this
+record.
 
 ### 9. What depends on Claude Code
 
@@ -265,9 +298,10 @@ there is neither advice nor replacement.
 
 - A person on `look_after` sees a lead whose number went down, one line, and nothing
   else. Its next wake reads a brief and a short file, not days of conversation.
-- What was only said in the lead's terminal and never written is not in the handover. The
-  notes file and the file of the person's words are the answer, and it is a weaker one
-  than the rest: this is the loss to watch in the trial.
+- What was only said in the lead's terminal is in the handover only through the notes.
+  volee proves that they were written after the person's last word, never that they say
+  what was decided: this is the loss to watch in the trial. A lead that does not keep its
+  notes is never replaced, and its line says why.
 - The lead most people talk to is in a terminal. For that one volee only prepares, and the
   person types `/clear`.
 - The daemon reads two things it does not read today (`session_crons`, the drafts), and
