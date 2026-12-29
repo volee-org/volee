@@ -151,6 +151,21 @@ fn finished() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (dir, repo, tree)
 }
 
+/// Another repository, `beta`, beside the one of [`finished`], and its finished work.
+fn finished_beside(root: &Path) -> PathBuf {
+    let beta = root.join("beta");
+    std::fs::create_dir_all(&beta).unwrap();
+    git(&beta, &["init", "-q", "-b", "main"]);
+    git(&beta, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    let tree = root.join("beta-feat");
+    let at = tree.to_str().unwrap();
+    git(&beta, &["worktree", "add", "-q", "-b", "feat", at]);
+    std::fs::write(tree.join("c.txt"), "three\n").unwrap();
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-q", "-m", "feat: add c"]);
+    tree
+}
+
 /// A finished work on `feat`, in a repository whose rules merge everything, and
 /// what merges by the rules running as in the daemon.
 struct Running {
@@ -167,23 +182,13 @@ impl Running {
 
     /// With `another` repository whose work is finished, which no rule merges, with
     /// `look_again` as the time a merge waits for its checks, and with no rule at all
-    /// unless `ruled`.
-    fn with(checks: ChecksState, look_again: Duration, another: bool, ruled: bool) -> Self {
+    /// unless `written`.
+    fn with(checks: ChecksState, look_again: Duration, another: bool, written: bool) -> Self {
         let (dir, repo, tree) = finished();
         let root = dir.path().canonicalize().unwrap();
         let mut listed = vec![(ID, tree)];
         if another {
-            let beta = root.join("beta");
-            std::fs::create_dir_all(&beta).unwrap();
-            git(&beta, &["init", "-q", "-b", "main"]);
-            git(&beta, &["commit", "-q", "--allow-empty", "-m", "init"]);
-            let tree = root.join("beta-feat");
-            let at = tree.to_str().unwrap();
-            git(&beta, &["worktree", "add", "-q", "-b", "feat", at]);
-            std::fs::write(tree.join("c.txt"), "three\n").unwrap();
-            git(&tree, &["add", "."]);
-            git(&tree, &["commit", "-q", "-m", "feat: add c"]);
-            listed.push((OTHER, tree));
+            listed.push((OTHER, finished_beside(&root)));
         }
         let config = root.join("config");
         std::fs::create_dir_all(&config).unwrap();
@@ -191,7 +196,7 @@ impl Running {
             "return {{ auto_merge_repos = {{ '{}' }}, auto_merge = true }}",
             repo.display()
         );
-        if ruled {
+        if written {
             std::fs::write(config.join("rules.lua"), rules).unwrap();
         }
         let database = root.join("volee.db");
