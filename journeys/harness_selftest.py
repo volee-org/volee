@@ -634,8 +634,10 @@ def check_lanes_apart(root):
         profile = os.path.join(root, "apart.sb")
         J.write_text(profile, subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
                                              text=True, check=True).stdout)
-        seen = subprocess.run([fence.SANDBOX, "-f", profile, "/bin/sh", "-c", look.format(top=top, mine=mine)],
-                              capture_output=True, text=True, check=False).stdout
+        # As in a journey, the home is the run's: git cannot read the settings of the person's.
+        done = subprocess.run([fence.SANDBOX, "-f", profile, "/bin/sh", "-c", look.format(top=top, mine=mine)],
+                              capture_output=True, text=True, check=False, env=dict(env, HOME=root))
+        seen = done.stdout + done.stderr
         check("the copies of the other lanes are {}, and its own work".format(
             "hidden in a lane" if lane else "there to see without one"),
               ("2-theirs" in seen) == found and "?? new" in seen, seen)
