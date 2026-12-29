@@ -140,7 +140,7 @@ fn quoted(why: &str) -> String {
 }
 
 /// What the Journal says of a wait volee set aside, with the way back.
-pub(crate) fn told(old: &Old, now: i64, command: &str) -> String {
+pub(crate) fn told(old: &Old, (now, value): (i64, i64), command: &str) -> String {
     format!(
         "{} seemed to wait for you for {} (\"{}\"): a guess from its last words, older than {}, \
          set aside. Nothing was sent to it and it was not stopped. To get it back: `{command} \
@@ -148,7 +148,7 @@ pub(crate) fn told(old: &Old, now: i64, command: &str) -> String {
         old.name,
         lasted(now - old.since),
         quoted(&old.why),
-        lasted(GUESSED_WAIT_OLD_MS),
+        lasted(value),
         old.name,
     )
 }
@@ -161,18 +161,18 @@ pub(crate) fn brought_back(store: &LaunchStore) -> std::collections::BTreeMap<St
 }
 
 /// Sets `old` aside, when the agent still seems to wait for that very thing:
-/// `snapshot` is read right before. What was done, in words, or why not.
+/// `snapshot` is read right before, and `value` is `guessed_wait_old`. What was done, in words, or why not.
 /// Blocking.
 pub(crate) fn set_aside(
     store: &LaunchStore,
     snapshot: &Snapshot,
     old: &Old,
-    now: i64,
+    (now, value): (i64, i64),
     command: &str,
 ) -> Result<String, String> {
     let agent = (snapshot.agents.iter()).find(|agent| agent.session_id == old.session);
     let back = brought_back(store).get(&old.session).copied();
-    let same = match agent.and_then(|agent| judge(agent, back, now, GUESSED_WAIT_OLD_MS)) {
+    let same = match agent.and_then(|agent| judge(agent, back, now, value)) {
         Some(Ok(seen)) if seen.since == old.since => seen,
         Some(Err(left)) => return Err(format!("kept: {}", left.says())),
         _ => return Err("it no longer waits for that: nothing was set aside".to_owned()),
@@ -181,7 +181,7 @@ pub(crate) fn set_aside(
     if !done {
         return Err("it is set aside already".to_owned());
     }
-    Ok(told(&same, now, command))
+    Ok(told(&same, (now, value), command))
 }
 
 /// Writes that `old` is set aside. `false`: it is already, and nothing is
@@ -356,7 +356,7 @@ mod tests {
         let old = judged(&agent(NOW - 50 * HOUR, false), None)
             .unwrap()
             .unwrap();
-        let said = told(&old, NOW, "volee");
+        let said = told(&old, (NOW, GUESSED_WAIT_OLD_MS), "volee");
         assert!(
             said.contains("wren seemed to wait for you for 2 days"),
             "{said}"

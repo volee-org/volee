@@ -33,9 +33,42 @@ use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
 /// wait old.
 const LOOK: Duration = Duration::from_secs(60);
 
+/// The named values of what volee does by itself (ADR 0079): defaults that
+/// are to become the person's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Values {
+    /// `guessed_wait_old`: from when a guessed wait is old.
+    pub(crate) guessed_wait_old_ms: i64,
+}
+
+impl Default for Values {
+    fn default() -> Self {
+        Self {
+            guessed_wait_old_ms: GUESSED_WAIT_OLD_MS,
+        }
+    }
+}
+
+impl Values {
+    /// The defaults, but for what a trial lowers through the environment of
+    /// the daemon: `VOLEE_GUESSED_WAIT_OLD_SECS`. Read once, when it starts.
+    pub(crate) fn read(variable: impl Fn(&str) -> Option<String>) -> Self {
+        let seconds = |name: &str| {
+            let seconds = variable(name)?.trim().parse::<u64>().ok()?;
+            Some(i64::try_from(seconds.saturating_mul(1_000)).unwrap_or(i64::MAX))
+        };
+        let mut values = Self::default();
+        if let Some(old) = seconds("VOLEE_GUESSED_WAIT_OLD_SECS") {
+            values.guessed_wait_old_ms = old;
+        }
+        values
+    }
+}
+
 pub(crate) struct Service {
     shared: Arc<Shared>,
     actions: Arc<Actions>,
+    values: Values,
     /// The agents whose old wait is offered as an advice, by session.
     offered: Mutex<HashSet<String>>,
 }
@@ -53,6 +86,7 @@ pub(crate) async fn watch(
     let service = Arc::new(Service {
         shared,
         actions,
+        values: Values::read(|name| std::env::var(name).ok()),
         offered: Mutex::default(),
     });
     loop {
@@ -80,11 +114,11 @@ fn snapshot_of(shared: &Shared) -> Option<Arc<Snapshot>> {
 }
 
 /// Sets `old` aside, on the facts as they are now. Blocking.
-fn forget(shared: &Shared, old: &Old) -> Result<String, String> {
+fn forget(shared: &Shared, old: &Old, value: i64) -> Result<String, String> {
     let snapshot = snapshot_of(shared).ok_or("volee does not know who runs yet")?;
     let store = crate::ui::launch_store(shared).map_err(|error| error.to_string())?;
     let command = volee_proto::command_name();
-    let done = old::set_aside(&store, &snapshot, old, now_ms(), &command)?;
+    let done = old::set_aside(&store, &snapshot, old, (now_ms(), value), &command)?;
     crate::ui::launches_changed(shared);
     Ok(done)
 }
@@ -111,7 +145,8 @@ impl Service {
         let mut offered = HashSet::new();
         for agent in &snapshot.agents {
             let brought = back.get(&agent.session_id).copied();
-            let Some(Ok(old)) = old::judge(agent, brought, now, GUESSED_WAIT_OLD_MS) else {
+            let Some(Ok(old)) = old::judge(agent, brought, now, self.values.guessed_wait_old_ms)
+            else {
                 continue;
             };
             let place = Place {
@@ -121,7 +156,7 @@ impl Service {
             let subject = Subject::Agent(old.session.clone());
             match (practices.stance(practice, Part::Act, &place, Some(&subject))).verdict {
                 Verdict::Nothing => {}
-                Verdict::Do => match forget(&self.shared, &old) {
+                Verdict::Do => match forget(&self.shared, &old, self.values.guessed_wait_old_ms) {
                     Ok(done) => {
                         let said = format!("{done}. To stop this: the settings (,), good practice");
                         self.actions.note(&old::entry(&old, &said, now));
@@ -144,6 +179,7 @@ impl Service {
 
     fn offer(&self, old: &Old, now: i64) -> Offer {
         let (shared, wait) = (Arc::clone(&self.shared), old.clone());
+        let value = self.values.guessed_wait_old_ms;
         let lasted = old::lasted(now - old.since);
         Offer {
             practice: OLD_GUESSED_WAITS,
@@ -159,14 +195,30 @@ impl Service {
             why: format!(
                 "volee only guessed it from its last words, more than {} ago, and it still \
                  counts among what waits for you",
-                old::lasted(GUESSED_WAIT_OLD_MS)
+                old::lasted(value)
             ),
             cost: 0,
             yes: Some((
                 "sets this wait aside: nothing is sent, nobody is stopped".to_owned(),
-                Arc::new(move || forget(&shared, &wait)),
+                Arc::new(move || forget(&shared, &wait, value)),
             )),
             always: old.project.clone().map_or(Scope::All, Scope::Project),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_trial_lowers_a_value_and_nothing_else_changes_it() {
+        assert_eq!(Values::read(|_| None), Values::default());
+        assert_eq!(Values::default().guessed_wait_old_ms, 24 * 60 * 60 * 1000);
+        let lowered =
+            Values::read(|name| (name == "VOLEE_GUESSED_WAIT_OLD_SECS").then(|| " 30 ".to_owned()));
+        assert_eq!(lowered.guessed_wait_old_ms, 30_000);
+        let wrong = Values::read(|_| Some("soon".to_owned()));
+        assert_eq!(wrong, Values::default());
     }
 }
