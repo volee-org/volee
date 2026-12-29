@@ -219,8 +219,11 @@ PROJECT = ("Developer", "beta")
 
 def project(j):
     """The one project of the run's home, for a guided start to find where a person has theirs:
-    under `~`. The home of the person is closed, and so has none."""
-    return j.scratch_repository(os.path.join("home", *PROJECT))
+    under `~`. The home of the person is closed, and so has none. It is trusted as the sandbox is: a
+    repository does not inherit it. `never_trusted` is the journey of a folder that is not."""
+    path = j.scratch_repository(os.path.join("home", *PROJECT))
+    J.write_claude_json(j.claude_config, [path])
+    return path
 
 
 def adopt_id(j, session):

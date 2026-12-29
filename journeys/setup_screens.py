@@ -269,4 +269,5 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("setup-screens", run, description=__doc__)
+    # volee finds a folder of the history again by listing each one above it.
+    J.main("setup-screens", run, lists_tmp=True, description=__doc__)

@@ -42,7 +42,8 @@ def run(j):
               ui.sees("volee looked at this machine. Nothing was written.", "Open it?", timeout=30))
     ui.show("the offer")
     j.check("it says the model, that it runs in this terminal, and that it cannot edit",
-            ui.sees("model", "haiku", "where", "this terminal", "no tool to edit files")
+            ui.sees("model", "haiku", "where", "this terminal", "edit files")
+            and any(said in ui.screen() for said in ("cannot edit files", "no tool to edit files"))
             and 'a new tmux tab' not in ui.screen())
     N.check_no_multiplexer(j)
     j.check("it says it writes nothing itself", ui.sees("nothing itself: it hands over one list"))
