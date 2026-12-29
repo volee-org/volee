@@ -81,6 +81,10 @@ async fn agents_that_ended_do_not_come_back_until_git_is_read() {
         &repo,
         &["merge", "--quiet", "--no-ff", "--no-edit", "landed"],
     );
+    // git refuses this one: nothing proves what became of its work.
+    left(&repo, &store, "refused");
+    let refused = repo.join(".claude/worktrees/refused/.git");
+    std::fs::write(refused, "gitdir: /nowhere\n").unwrap();
     drop(store);
     let slow_git = root.join("slow-git");
     std::fs::write(&slow_git, "#!/bin/sh\nsleep 0.1\nexec git \"$@\"\n").unwrap();
@@ -114,17 +118,20 @@ async fn agents_that_ended_do_not_come_back_until_git_is_read() {
     let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
     assert!(first.unread, "git was not read yet");
     assert_eq!(listed(&first), Vec::<&str>::new());
-    // Then the one that has something left is there, and the other never is.
+    // Then those that have something left, or that git cannot read, are there, and the
+    // other never is.
     tokio::time::timeout(Duration::from_secs(30), async {
         loop {
             let notification = updates.recv().await.expect("the daemon is there");
             let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
             assert!(!listed(&snapshot).contains(&"landed"), "{snapshot:?}");
-            if !snapshot.unread && listed(&snapshot) == ["unmerged"] {
+            let mut there = listed(&snapshot);
+            there.sort_unstable();
+            if !snapshot.unread && there == ["refused", "unmerged"] {
                 return;
             }
         }
     })
     .await
-    .expect("the unmerged work is listed once git was read");
+    .expect("the work that is not proven merged is listed once git was read");
 }
