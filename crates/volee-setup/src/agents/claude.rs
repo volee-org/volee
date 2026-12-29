@@ -30,6 +30,10 @@ pub const EVENTS: &[&str] = &[
     "TaskCreated",
     "TaskCompleted",
     "PreCompact",
+    // What a session weighs (ADR 0079): that it was compacted, and the names of
+    // the instruction files it loads.
+    "PostCompact",
+    "InstructionsLoaded",
 ];
 
 /// Seconds Claude Code waits for the command of an event that decides nothing.

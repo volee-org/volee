@@ -540,7 +540,23 @@ fn describe(path_event: &str, payload: &str) -> Option<NewHookEvent> {
         event: text("hook_event_name").unwrap_or_else(|| path_event.to_owned()),
         session_id: text("session_id"),
         cwd: text("cwd"),
-        payload: payload.to_owned(),
+        payload: unsaid(object).unwrap_or_else(|| payload.to_owned()),
+    })
+}
+
+/// The fields of a hook that are a text of the conversation and that volee reads
+/// nothing in: the summary a compaction made (`PostCompact`) and the words the
+/// person gave it (`PreCompact`). They are never stored (ADR 0079, 5.1).
+const UNSAID: [&str; 2] = ["compact_summary", "custom_instructions"];
+
+/// The payload without those fields, when it has one of them.
+fn unsaid(object: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
+    UNSAID.iter().any(|key| object.contains_key(*key)).then(|| {
+        let mut kept = object.clone();
+        for key in UNSAID {
+            kept.remove(key);
+        }
+        serde_json::Value::Object(kept).to_string()
     })
 }
 
@@ -588,6 +604,24 @@ mod tests {
         assert_eq!(event.session_id.as_deref(), Some("s1"));
         assert_eq!(event.cwd.as_deref(), Some("/work"));
         assert!(event.payload.contains("Bash"), "the raw payload is kept");
+    }
+
+    #[test]
+    fn the_summary_of_a_compaction_is_never_stored() {
+        let event = describe(
+            "PostCompact",
+            r#"{"hook_event_name":"PostCompact","session_id":"s1","trigger":"auto","compact_summary":"what was said"}"#,
+        )
+        .unwrap();
+        assert!(!event.payload.contains("what was said"));
+        assert!(event.payload.contains(r#""trigger":"auto""#));
+        let event = describe(
+            "PreCompact",
+            r#"{"session_id":"s1","trigger":"manual","custom_instructions":"keep the names"}"#,
+        )
+        .unwrap();
+        assert!(!event.payload.contains("keep the names"));
+        assert!(event.payload.contains("manual"));
     }
 
     #[test]

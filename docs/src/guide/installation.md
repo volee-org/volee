@@ -96,7 +96,7 @@ for the account.
 | `volee agents remove` | takes volee's hooks out, and nothing else |
 | `--agent claude`, `--project [DIR]`, `--dry-run` | one agent; one project's `.claude/settings.local.json` instead of the account's; say what would be done |
 
-Each hook is a command, `<path of volee> hook <Event>`, for each of 16 events
+Each hook is a command, `<path of volee> hook <Event>`, for each of 18 events
 (`SessionStart`, `PermissionRequest`, `Stop`...). The command reads the event,
 finds the daemon of its home by itself and relays it: no port and no token are
 written in the agent's files. It prints the daemon's answer to a permission

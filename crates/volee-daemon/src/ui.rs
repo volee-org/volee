@@ -72,6 +72,9 @@ struct Seen {
     branch: Option<String>,
 }
 
+/// How long what the settings files said of a window is taken as it is.
+const SETTINGS_EVERY: Duration = Duration::from_secs(30);
+
 /// A launched session that is not listed and said nothing for this long has
 /// ended: a new one is listed well before that.
 const SILENT_MS: i64 = 60_000;
@@ -196,6 +199,9 @@ struct Sources {
     digests: Arc<Digests>,
     /// Where each session's transcript is, and what it said when last read.
     transcripts: Mutex<HashMap<String, CachedMeta>>,
+    /// What the settings in force said of the auto-compact window of each session,
+    /// and when they were read.
+    windows: Mutex<HashMap<String, (std::time::Instant, crate::weight::Said)>>,
     /// The launched sessions this daemon saw listed: once one is not, it
     /// ended, and keeps the repository and the branch it was last seen on.
     listed: Mutex<HashMap<String, Seen>>,
@@ -253,6 +259,7 @@ impl Ui {
                 store: Some(Mutex::new(store)),
                 digests: Arc::default(),
                 transcripts: Mutex::default(),
+                windows: Mutex::default(),
                 doubts: Mutex::default(),
                 hooks: Mutex::default(),
                 listed: Mutex::default(),
@@ -374,6 +381,7 @@ pub(crate) fn start(
         store,
         digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
+        windows: Mutex::default(),
         doubts: Mutex::default(),
         hooks: Mutex::default(),
         listed: Mutex::default(),
@@ -2616,7 +2624,7 @@ impl Sources {
                 branch: known.and_then(|seen| seen.branch.clone()),
                 cwd,
                 model: meta.as_ref().map(|m| m.model.clone()),
-                context_percent: meta.map(|m| m.context_percent),
+                context_tokens: meta.as_ref().map(|m| m.context_tokens),
                 drones,
                 ..UiAgent::default()
             });
@@ -2641,21 +2649,10 @@ impl Sources {
         if !card.alive {
             launched::cut(&mut drones);
         }
-        // Claude Code lists a session whose turn failed as idle: only the hook
-        // says it stopped on an error.
-        let failed = seen
-            .failed
-            .clone()
-            .filter(|_| card.alive && matches!(card.state, AgentState::Idle | AgentState::Done));
-        let (state, waiting_for, since) = match failed {
-            Some(failed) => (
-                AgentState::Failed,
-                failed.kind.map(|kind| format!("error: {kind}")),
-                Some(failed.at),
-            ),
-            None => (card.state.clone(), card.waiting_for.clone(), since),
-        };
+        let (state, waiting_for, since, quota) = standing(card, &seen, since);
         let repo = card.repo.as_ref();
+        let weight = &seen.weight;
+        let (context_window, cache) = self.weighed(card, &seen, meta.as_ref());
         // A session that waits and has sent no hook: say why when the
         // settings of its project explain it.
         let hooks_lead = (card.alive
@@ -2708,8 +2705,19 @@ impl Sources {
                 .as_ref()
                 .map(|meta| meta.model.clone())
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
-            context_percent: meta.as_ref().map(|meta| meta.context_percent),
+            context_percent: meta
+                .as_ref()
+                .zip(context_window)
+                .and_then(|(meta, window)| window.share(meta.context_tokens)),
             context_tokens: meta.map(|meta| meta.context_tokens),
+            context_window,
+            cache,
+            resumed: weight.resumed,
+            compacted: weight.compactions.said(),
+            instructions: u32::try_from(weight.instructions.len())
+                .ok()
+                .filter(|count| *count > 0),
+            quota,
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.clone().filter(|_| busy),
@@ -2718,6 +2726,63 @@ impl Sources {
             hooks_lead,
             ..UiAgent::default()
         }
+    }
+
+    /// The window the size of a session is a share of and the state of its
+    /// cache, once its transcript said a size.
+    fn weighed(
+        &self,
+        card: &AgentCard,
+        seen: &Digest,
+        meta: Option<&Meta>,
+    ) -> (
+        Option<volee_proto::weight::ContextWindow>,
+        Option<volee_proto::weight::Cache>,
+    ) {
+        let Some(meta) = meta else {
+            return (None, None);
+        };
+        let repo = card.repo.as_ref();
+        let root = repo.map(|repo| repo.root.as_path());
+        let tree = repo.and_then(|repo| repo.worktree.as_deref());
+        let places: Vec<&Path> = [Some(card.cwd.as_path()), tree, root]
+            .into_iter()
+            .flatten()
+            .collect();
+        let model = seen.runs_with.model.as_ref();
+        let model = model.map(|said| said.value.as_str());
+        let window = self.window(&card.session_id, seen.weight.window, &places, model);
+        let now = crate::clock::Clock::now(&crate::clock::SystemClock).as_millis();
+        let cache = crate::weight::cache(meta, seen.weight.resumed.as_ref(), now);
+        (window, Some(cache))
+    }
+
+    /// The window the size of `session` is a share of, when it is known. The
+    /// settings files are read again at most every [`SETTINGS_EVERY`].
+    fn window(
+        &self,
+        session: &str,
+        stated: Option<u64>,
+        places: &[&Path],
+        model: Option<&str>,
+    ) -> Option<volee_proto::weight::ContextWindow> {
+        // Nothing is read for a window that nothing stated.
+        stated?;
+        let mut read = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
+        let fresh = read
+            .get(session)
+            .filter(|(at, _)| at.elapsed() < SETTINGS_EVERY);
+        let said = if let Some((_, said)) = fresh {
+            *said
+        } else {
+            // Claude Code's account settings are beside its `projects`.
+            let account = self.files.projects.as_deref().and_then(Path::parent);
+            let account = account.map(|dir| dir.join("settings.json"));
+            let said = crate::weight::settings(places, account.as_deref(), model);
+            read.insert(session.to_owned(), (std::time::Instant::now(), said));
+            said
+        };
+        crate::weight::window(stated, said)
     }
 
     /// The model and context of `session`, read again only when its
@@ -2749,6 +2814,40 @@ impl Sources {
         let meta = entry.meta.clone();
         cache.insert(session.to_owned(), entry);
         meta
+    }
+}
+
+/// What a session at rest is, when its last turn did not end well: Claude Code
+/// lists one whose turn failed as idle, and only the hook says that it stopped on
+/// an error. One that a usage limit stopped waits for the quota: it did not fail
+/// (ADR 0079, 5.9).
+fn standing(
+    card: &AgentCard,
+    seen: &Digest,
+    since: Option<i64>,
+) -> (
+    AgentState,
+    Option<String>,
+    Option<i64>,
+    Option<volee_proto::weight::QuotaWait>,
+) {
+    let at_rest = card.alive && matches!(card.state, AgentState::Idle | AgentState::Done);
+    let failed = seen.failed.clone().filter(|_| at_rest);
+    let quota = seen.weight.quota.filter(|_| at_rest);
+    match (failed, quota) {
+        (Some(failed), _) => (
+            AgentState::Failed,
+            failed.kind.map(|kind| format!("error: {kind}")),
+            Some(failed.at),
+            None,
+        ),
+        (None, Some(wait)) => (
+            card.state.clone(),
+            Some(wait.words().to_owned()),
+            Some(wait.since),
+            quota,
+        ),
+        (None, None) => (card.state.clone(), card.waiting_for.clone(), since, None),
     }
 }
 

@@ -118,7 +118,7 @@ fn setup_adds_its_entries_and_touches_nothing_else() {
     let before = shaped();
     world.write(&before);
     let outcome = world.setup();
-    assert!(matches!(outcome.change, Change::Wrote(16)), "{outcome:?}");
+    assert!(matches!(outcome.change, Change::Wrote(18)), "{outcome:?}");
     let after = world.read();
     for key in ["model", "env", "permissions", "statusLine"] {
         assert_eq!(after[key], before[key], "{key}");
@@ -141,7 +141,7 @@ fn setup_adds_its_entries_and_touches_nothing_else() {
     }
     assert_eq!(after["hooks"]["PreToolUse"].as_array().unwrap().len(), 2);
     assert_eq!(world.status().hooks, Hooks::Current);
-    assert_eq!(world.status().others, 17);
+    assert_eq!(world.status().others, 19);
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn remove_takes_out_its_own_entries_only() {
     world.write(&before);
     world.setup();
     let outcome = world.remove();
-    assert_eq!(outcome.change, Change::Removed(16));
+    assert_eq!(outcome.change, Change::Removed(18));
     assert!(!outcome.now_empty);
     assert_eq!(world.read(), before);
     assert_eq!(world.remove().change, Change::Nothing);
@@ -341,7 +341,7 @@ fn the_state_directory_and_odd_paths_are_quoted_into_the_command() {
     // Another binary is another volee's.
     world.wiring.program = PathBuf::from("/new/volee");
     assert_eq!(world.status().hooks, Hooks::Missing);
-    assert_eq!(world.status().other_volee, 16);
+    assert_eq!(world.status().other_volee, 18);
 }
 
 #[test]

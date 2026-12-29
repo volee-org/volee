@@ -433,15 +433,20 @@ fn took(bytes: &[u8], nonce: &str) -> bool {
         })
 }
 
-/// The model and the used context of a session, from its last reply.
+/// The model and the size of a session, from its last reply, and what its last
+/// replies say of its prompt cache. Numbers only: no word of the conversation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Meta {
     /// The model's short name, such as `Opus 5.5`.
     pub(crate) model: String,
-    /// The share of the context window the last reply used, 0 to 100.
-    pub(crate) context_percent: u8,
     /// The tokens it read: all of the conversation.
     pub(crate) context_tokens: u64,
+    /// When that reply was written, in milliseconds.
+    pub(crate) answered_at: Option<i64>,
+    /// How long the newest cache write of the main thread lives, in seconds: Claude
+    /// Code writes it as a one-hour or a five-minute write. `None` when no reply of
+    /// the part that was read wrote to the cache.
+    pub(crate) cache_lifetime: Option<u32>,
 }
 
 /// How much of the end of a transcript is read for [`meta`]: a reply is a
@@ -453,51 +458,95 @@ const META_TAILS: [u64; 2] = [128 * 1024, 4 * 1024 * 1024];
 pub(crate) fn meta(path: &Path) -> Option<Meta> {
     let mut file = std::fs::File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
+    let mut found = None;
     for tail in META_TAILS {
         file.seek(SeekFrom::Start(size.saturating_sub(tail))).ok()?;
         let mut bytes = Vec::new();
         (&mut file).take(tail).read_to_end(&mut bytes).ok()?;
-        if let Some(meta) = meta_of(&bytes) {
-            return Some(meta);
-        }
-        if tail >= size {
+        found = meta_of(&bytes).or(found);
+        // The reply is there with the kind of its cache, or there is no more to read.
+        let whole = found.as_ref().is_some_and(|m| m.cache_lifetime.is_some());
+        if whole || tail >= size {
             break;
         }
     }
-    None
+    found
 }
 
-/// The last reply of the main thread that says its usage. A tail may start in
-/// the middle of a line, which then does not parse.
+/// What a reply of the main thread says of itself: its model and its `usage`.
+/// `<synthetic>` is not a reply of a model.
+fn reply(line: &[u8]) -> Option<(Value, String)> {
+    let mut value: Value = serde_json::from_slice(line).ok()?;
+    if value.get("type").and_then(Value::as_str) != Some("assistant")
+        || value.get("isSidechain").and_then(Value::as_bool) == Some(true)
+    {
+        return None;
+    }
+    let model = value.pointer("/message/model")?.as_str()?.to_owned();
+    if model.starts_with('<') {
+        return None;
+    }
+    value.pointer("/message/usage")?;
+    Some((value.take(), model))
+}
+
+/// The lifetime of what a reply wrote to the cache, in seconds. A reply that
+/// wrote both kinds counts for the shorter one: the part that expires first.
+fn written_for(usage: &Value) -> Option<u32> {
+    let wrote = |key: &str| {
+        let count = usage.pointer(&format!("/cache_creation/{key}"));
+        count.and_then(Value::as_u64).is_some_and(|count| count > 0)
+    };
+    if wrote("ephemeral_5m_input_tokens") {
+        Some(5 * 60)
+    } else if wrote("ephemeral_1h_input_tokens") {
+        Some(60 * 60)
+    } else {
+        None
+    }
+}
+
+/// The last reply of the main thread that says its usage, and the newest cache
+/// write before or in it. A tail may start in the middle of a line, which then
+/// does not parse.
 fn meta_of(tail: &[u8]) -> Option<Meta> {
-    tail.split(|byte| *byte == b'\n').rev().find_map(|line| {
-        let value: Value = serde_json::from_slice(line).ok()?;
-        if value.get("type").and_then(Value::as_str) != Some("assistant")
-            || value.get("isSidechain").and_then(Value::as_bool) == Some(true)
-        {
-            return None;
+    let mut found: Option<Meta> = None;
+    for line in tail.split(|byte| *byte == b'\n').rev() {
+        let Some((value, model)) = reply(line) else {
+            continue;
+        };
+        let Some(usage) = value.pointer("/message/usage") else {
+            continue;
+        };
+        let lifetime = written_for(usage);
+        match &mut found {
+            None => {
+                let tokens: u64 = [
+                    "input_tokens",
+                    "cache_read_input_tokens",
+                    "cache_creation_input_tokens",
+                ]
+                .iter()
+                .filter_map(|key| usage.get(*key).and_then(Value::as_u64))
+                .sum();
+                if tokens == 0 {
+                    continue;
+                }
+                let at = value.get("timestamp").and_then(Value::as_str);
+                found = Some(Meta {
+                    model: model_label(&model),
+                    context_tokens: tokens,
+                    answered_at: at.and_then(parse_time),
+                    cache_lifetime: lifetime,
+                });
+            }
+            Some(meta) => meta.cache_lifetime = lifetime,
         }
-        let message = value.get("message")?;
-        // `<synthetic>` is not a reply of a model.
-        let model = message.get("model").and_then(Value::as_str)?;
-        if model.starts_with('<') {
-            return None;
+        if found.as_ref().is_some_and(|m| m.cache_lifetime.is_some()) {
+            break;
         }
-        let usage = message.get("usage")?;
-        let tokens: u64 = [
-            "input_tokens",
-            "cache_read_input_tokens",
-            "cache_creation_input_tokens",
-        ]
-        .iter()
-        .filter_map(|key| usage.get(*key).and_then(Value::as_u64))
-        .sum();
-        (tokens > 0).then(|| Meta {
-            model: model_label(model),
-            context_percent: context_percent(tokens, model),
-            context_tokens: tokens,
-        })
-    })
+    }
+    found
 }
 
 /// `claude-opus-5-5` is `Opus 5.5`; an id of another shape is shown without
@@ -521,25 +570,6 @@ pub(crate) fn model_label(id: &str) -> String {
         ),
         _ => bare.to_owned(),
     }
-}
-
-/// An estimate: the window is not written in the transcript. 1 M from the
-/// fifth family of models on, and whenever more than 200 k are already in
-/// use; 200 k before.
-fn context_percent(tokens: u64, model: &str) -> u8 {
-    const SHORT: u64 = 200_000;
-    const LONG: u64 = 1_000_000;
-    let major = model
-        .strip_prefix("claude-")
-        .and_then(|rest| rest.split('-').nth(1))
-        .and_then(|n| n.parse::<u32>().ok())
-        .unwrap_or(0);
-    let window = if model.contains("[1m]") || tokens > SHORT || major >= 5 {
-        LONG
-    } else {
-        SHORT
-    };
-    u8::try_from(((tokens * 100 + window / 2) / window).min(100)).unwrap_or(100)
 }
 
 /// Reads the transcript at `path`. `since` is the moment the branch left its
@@ -1418,30 +1448,60 @@ mod tests {
     fn the_model_and_context_come_from_the_last_main_reply() {
         let reply = |model: &str, tokens: u64, side: bool| {
             format!(
-                r#"{{"type":"assistant","isSidechain":{side},"message":{{"model":"{model}","usage":{{"input_tokens":{tokens},"cache_read_input_tokens":0}}}}}}"#
+                r#"{{"type":"assistant","isSidechain":{side},"timestamp":"2026-01-02T03:04:05.000Z","message":{{"model":"{model}","usage":{{"input_tokens":{tokens},"cache_read_input_tokens":0}}}}}}"#
             )
         };
-        let tail = [
-            "cut in the middle of a li".to_owned(),
-            reply("claude-haiku-4-5-20251001", 50_000, false),
-            reply("claude-opus-5-5", 1, true),
-            reply("<synthetic>", 9, false),
-            r#"{"type":"user"}"#.to_owned(),
+        let text = [
+            "{\"cut in the middle",
+            &reply("claude-opus-5-5", 50_000, false),
+            &reply("claude-haiku-4-5-20251001", 9_000, true),
+            &reply("<synthetic>", 0, false),
         ]
         .join("\n");
         assert_eq!(
-            meta_of(tail.as_bytes()),
+            meta_of(text.as_bytes()),
             Some(Meta {
-                model: "Haiku 4.5".into(),
-                context_percent: 25,
+                model: "Opus 5.5".to_owned(),
                 context_tokens: 50_000,
+                answered_at: parse_time("2026-01-02T03:04:05.000Z"),
+                cache_lifetime: None,
             })
         );
-        assert_eq!(model_label("claude-opus-5-5"), "Opus 5.5");
+        assert!(parse_time("2026-01-02T03:04:05.000Z").is_some());
+        assert_eq!(meta_of(b"{}\nnot json"), None);
         assert_eq!(model_label("claude-opus-4-1-20250805"), "Opus 4.1");
-        assert_eq!(model_label("gpt-x"), "gpt-x");
-        assert_eq!(context_percent(310_000, "claude-opus-5-5"), 31);
-        assert_eq!(context_percent(250_000, "claude-sonnet-4-5"), 25);
+        assert_eq!(model_label("claude-haiku-4-5-20251001"), "Haiku 4.5");
+        assert_eq!(model_label("gpt-4o"), "gpt-4o");
+    }
+
+    /// The lifetime of the cache is the kind of the newest write of the main
+    /// thread: the last reply may only have read it.
+    #[test]
+    fn the_lifetime_of_the_cache_is_the_kind_of_its_newest_write() {
+        let reply = |side: bool, read: u64, written: &str| {
+            format!(
+                r#"{{"type":"assistant","isSidechain":{side},"timestamp":"2026-01-02T03:04:05Z","message":{{"model":"claude-opus-5-5","usage":{{"input_tokens":3,"cache_read_input_tokens":{read},"cache_creation":{{{written}}}}}}}}}"#
+            )
+        };
+        let hour = r#""ephemeral_1h_input_tokens":900,"ephemeral_5m_input_tokens":0"#;
+        let five = r#""ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":40"#;
+        let none = r#""ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0"#;
+        let life = |lines: &[String]| meta_of(lines.join("\n").as_bytes()).unwrap().cache_lifetime;
+        assert_eq!(life(&[reply(false, 10, hour)]), Some(3_600));
+        assert_eq!(life(&[reply(false, 10, five)]), Some(300));
+        // The last reply wrote nothing: the write before it says the kind.
+        let read_only = [reply(false, 10, hour), reply(false, 70_000, none)];
+        let meta = meta_of(read_only.join("\n").as_bytes()).unwrap();
+        assert_eq!(
+            (meta.context_tokens, meta.cache_lifetime),
+            (70_003, Some(3_600))
+        );
+        // A subagent's cache is another one.
+        assert_eq!(life(&[reply(true, 10, five), reply(false, 10, none)]), None);
+        // Nothing written in what was read: it is not known.
+        assert_eq!(life(&[reply(false, 10, none)]), None);
+        let both = r#""ephemeral_1h_input_tokens":5,"ephemeral_5m_input_tokens":5"#;
+        assert_eq!(life(&[reply(false, 10, both)]), Some(300));
     }
 
     #[test]

@@ -49,6 +49,7 @@ pub mod tune;
 pub mod ui;
 pub mod waits;
 pub mod web;
+pub mod weight;
 pub mod work;
 
 pub use paths::command_name;

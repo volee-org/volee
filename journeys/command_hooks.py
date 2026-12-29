@@ -31,7 +31,7 @@ import journey as J
 EVENTS = ["SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",
           "PostToolUseFailure", "PermissionRequest", "PermissionDenied", "Notification", "Stop",
           "StopFailure", "SubagentStart", "SubagentStop", "TaskCreated", "TaskCompleted",
-          "PreCompact"]
+          "PreCompact", "PostCompact", "InstructionsLoaded"]
 PERMISSION_TIMEOUT = 600
 HOLD_SECONDS = 70  # Longer than the minute Claude Code is often said to wait.
 TOUCH = ("Use the Bash tool to run exactly this command, once: touch trials/{} . "
