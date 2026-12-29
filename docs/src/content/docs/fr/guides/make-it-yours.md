@@ -59,8 +59,8 @@ rose vif et appelle : il vous attend. [Tous les autres, état par état](birds.m
 Pour choisir quand ils viennent, ou ne plus les voir : `espace`, `u`, `b`. Pour arrêter tout ce qui bouge :
 *animations*, dans les réglages.
 
-<!-- PICTURE: the oak with its birds, or the bird animation of the site.
-     Recorded screen: aviary__tests__missions_100x30. -->
+![volee demo, vu en oiseaux. Un grand chêne la nuit, sous la lune. Le lead est en haut du tronc, les autres le long des branches. Deux oiseaux rose vif battent des ailes, et une bulle dit tour à tour ce que chacun demande. D'autres tissent ou dorment.](../../../../../public/films/birds.webp)
+*Les deux oiseaux roses vous attendent, et la bulle dit ce que chacun demande.*
 
 ## Décider qui fait quoi sans vous
 

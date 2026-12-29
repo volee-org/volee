@@ -11,7 +11,8 @@ was sent.
 
 To see it with no agent at all, run `volee demo`, then press `b`.
 
-<!-- PICTURE: the animation of the oak. -->
+![volee demo, seen as birds. A great oak at night, under the moon. The lead stands at the top of the trunk, the others along the branches. Two bright pink birds beat their wings, and a bubble says in turn what each one asks. Others weave or sleep.](../../../../public/films/birds.webp)
+*The two pink birds wait for you. The bubble says what one asks, then the other: here, a permission, then a question.*
 
 ## State by state
 
@@ -27,7 +28,7 @@ Three states need you, and come first. A bird at rest may also have [something f
 ![A bird with bright pink feathers, eyes wide open, beats its wings on the branch. The light under it is pink.](../../../../public/birds/waiting.webp)
 
 - **You know it by:** wings that beat on the spot, and feathers that turn bright pink, whatever its usual
-  color. A bubble near it, not in this picture, says what it asks.
+  color. A bubble near it, as in the film above, says what it asks.
 - **Its word:** *waiting for you*, or *seems to wait* when volee only guesses. Pink light.
 - **Your agent:** wants to run something, or asked you a question.
 - **You:** [answer](answer-an-agent.md). `n` opens what it asks.

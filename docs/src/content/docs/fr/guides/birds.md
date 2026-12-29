@@ -11,7 +11,8 @@ envoyé.
 
 Pour les voir sans aucun agent, lancez `volee demo`, puis tapez `b`.
 
-<!-- PICTURE: the animation of the oak. -->
+![volee demo, vu en oiseaux. Un grand chêne la nuit, sous la lune. Le lead est en haut du tronc, les autres le long des branches. Deux oiseaux rose vif battent des ailes, et une bulle dit tour à tour ce que chacun demande. D'autres tissent ou dorment.](../../../../../public/films/birds.webp)
+*Les deux oiseaux roses vous attendent. La bulle dit ce que demande l'un, puis l'autre : ici, une autorisation, puis une question.*
 
 ## État par état
 
@@ -28,7 +29,7 @@ vous](#il-est-au-repos).
 ![Un oiseau aux plumes rose vif, les yeux grands ouverts, bat des ailes sur la branche. La lumière sous lui est rose.](../../../../../public/birds/waiting.webp)
 
 - **À quoi le reconnaître :** il bat des ailes sur place, et ses plumes deviennent rose vif, quelle que soit sa
-  couleur habituelle. Une bulle près de lui, absente de cette image, dit ce qu'il demande.
+  couleur habituelle. Une bulle près de lui, comme dans le film ci-dessus, dit ce qu'il demande.
 - **Son mot :** *waiting for you* (vous attend), ou *seems to wait* (semble attendre) quand volee ne fait que le
   supposer. Lumière rose.
 - **Votre agent :** veut lancer quelque chose, ou vous a posé une question.
