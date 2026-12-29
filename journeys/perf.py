@@ -158,11 +158,14 @@ def work_plan(bench, agents, seconds, rng):
 
 
 def ready(bench):
-    """Waits until the interface shows agents and nothing moves any more."""
-    until, last = time.time() + 30, None
+    """Waits until the interface shows agents and nothing moved for longer than the daemon takes
+    to ask again who is there: what git says of the last folders comes with a later answer, and
+    would be drawn in the window that measures the rest."""
+    until, last, still = time.time() + 60, None, 0
     while time.time() < until:
         screen = re.sub(r"\d+", "", bench.screen())
-        if "agent-" in screen and screen == last:
+        still = still + 1 if screen == last else 0
+        if "agent-" in screen and still >= 7:
             return
         last = screen
         time.sleep(1)
@@ -211,7 +214,7 @@ def load(binary, count, scene, work):
         bench.start_interface()
         ready(bench)
         scene.opens(bench)
-        time.sleep(4)
+        time.sleep(1)
         window = Window(bench)
         time.sleep(REST)
         rest = window.end()
