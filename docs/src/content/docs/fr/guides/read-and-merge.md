@@ -18,7 +18,7 @@ ce que vous le fusionniez ou le mettiez de côté, même quand la session de l'a
 sans commit, comme la réponse à une question, est seulement à lire.
 
 ![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
-*Le choix s'appelle _Merge it_ (le fusionner), mais rien n'est fusionné ici : il ouvre le travail.*
+*Rien n'est encore fusionné : _Merge it_ (le fusionner) ouvre seulement le travail, pour que vous le lisiez. C'est `m`, puis `y`, qui le fusionne.*
 
 ## Le lire en une minute
 
@@ -81,7 +81,7 @@ Ce qui se passe ensuite dépend de votre projet :
 volee ne montre pas l'état des [vérifications de votre hébergeur de code](../reference/code-hosts.md) :
 regardez-les là-bas avant de fusionner.
 
-Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`) garde la trace de la
+Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`, c'est-à-dire `maj` et `j`) garde la trace de la
 fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-quand-vous-fusionnez)
 
 <!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->

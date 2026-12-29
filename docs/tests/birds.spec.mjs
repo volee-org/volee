@@ -36,7 +36,7 @@ for (const [lang, path] of Object.entries(PAGES)) {
   });
 }
 
-test("the birds move when they come, and one button stops them all", async ({ page }) => {
+test("the birds move when they come, and one button stops them all", async ({ page }, testInfo) => {
   const asked = [];
   page.on("request", (request) => { if (isFrames(request)) asked.push(request.url()); });
   await page.route(`**/volee/${PAGES.en}`, async (route) => {
@@ -48,7 +48,7 @@ test("the birds move when they come, and one button stops them all", async ({ pa
   expect(asked, "nothing before the reader comes").toEqual([]);
   await gallery(page).evaluate((one) => one.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect.poll(() => moving(page)).toBeGreaterThan(0);
-  await expect(button(page)).toHaveAccessibleName("Pause the birds");
+  await expect(button(page)).toHaveAccessibleName("Stop the birds");
   await button(page).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => moving(page)).toBe(0);
@@ -57,7 +57,7 @@ test("the birds move when they come, and one button stops them all", async ({ pa
   await page.locator(".bird-card").last().evaluate((one) => one.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForTimeout(300);
   expect(await moving(page)).toBe(0);
-  await expect(button(page), "the button follows the reader").toBeInViewport();
+  if (!isPhone(testInfo)) await expect(button(page), "the button follows the reader").toBeInViewport();
   await button(page).click();
   await expect.poll(() => moving(page)).toBeGreaterThan(0);
 });
@@ -81,3 +81,31 @@ for (const colorScheme of ["light", "dark"]) {
     expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
   });
 }
+
+test("the button of the birds covers no word, wherever the reader is", async ({ page }) => {
+  for (const path of Object.values(PAGES)) for (const width of [390, 800, 1151, 1152, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(path);
+    await expect(button(page)).toBeVisible();
+    const covered = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const button = document.querySelector(".birds-bar button"), found = new Set();
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
+        scrollTo({ top: y, behavior: "instant" });
+        const at = button.getBoundingClientRect(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const text = walk.currentNode, box = text.parentElement.closest(".right-sidebar-panel")?.getBoundingClientRect();
+          if (button.contains(text) || !text.data.trim() || text.parentElement.closest(".sr-only") || !text.parentElement.checkVisibility()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          for (const line of range.getClientRects()) {
+            if (box && line.top >= box.bottom) continue; // scrolled out of its column
+            if (line.right > at.left && line.left < at.right && line.bottom > at.top && line.top < at.bottom) found.add(text.data.trim().slice(0, 40));
+          }
+        }
+      }
+      return [...found];
+    });
+    expect(covered, `${path} at ${width}`).toEqual([]);
+  }
+});

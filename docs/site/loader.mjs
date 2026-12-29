@@ -12,9 +12,12 @@ const from = (dir, prefix) => ({
   } }).load,
 });
 
+/** Who searches for what volee is, "orchestrator" or "control tower", is sent first to the page that says it. */
+const found = (html, id) => (/^(fr\/)?start\/what-volee-is$/.test(id) ? html.replace('<p>', '<p data-pagefind-weight="10">') : html);
+
 /** The words of its code, and the spaces of French, once the page is made: the anchors of its titles stay as they were. */
 function dressed(page) {
-  if (page.rendered) page = { ...page, rendered: { ...page.rendered, html: birdCards(words(page.rendered.html), page.id) } };
+  if (page.rendered) page = { ...page, rendered: { ...page.rendered, html: found(birdCards(words(page.rendered.html), page.id), page.id) } };
   if (!page.id.startsWith('fr/')) return page;
   const { data, rendered } = page, said = Object.fromEntries(['title', 'description'].filter((k) => data[k]).map((k) => [k, tied(data[k])]));
   if (!rendered) return { ...page, data: { ...data, ...said } };

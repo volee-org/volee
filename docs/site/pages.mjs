@@ -25,6 +25,7 @@ export const GROUPS = [
     ['start/questions', 'Questions', 'Questions'],
   ]],
   ['Every day', 'Tous les jours', [
+    ['guides/your-way', 'Your way of working', 'Votre façon de travailler'],
     ['guides/answer-an-agent', 'Answer an agent', 'Répondre à un agent'],
     ['guides/give-work', 'Give work to an agent', 'Confier un travail'],
     ['guides/roles', 'Roles', 'Les rôles'],

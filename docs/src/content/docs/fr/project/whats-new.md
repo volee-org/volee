@@ -9,9 +9,7 @@ connues de chaque version, est dans le [journal des versions](../../../../../../
 [La mise à jour](../reference/update.md) se fait toujours de la même façon. Sous une version, **À savoir** dit ce
 qu'elle a de particulier.
 
-<!-- The date of 0.30.0 goes in its title, here and on the English page, the day it is published. -->
-
-## 0.30.0
+## 0.30.0, 28 décembre 2026
 
 **Un seul écran.** L'arbre de vos agents est toujours là. Messages, le Journal et les Worktrees s'ouvrent
 par-dessus, et `esc` vous ramène là où vous étiez.
@@ -34,8 +32,7 @@ par-dessus, et `esc` vous ramène là où vous étiez.
 
 ## 0.29.0, 28 décembre 2026
 
-**Les oiseaux ont leur arbre.** Un grand chêne, où chaque mission est une branche et garde sa place d'un jour à
-l'autre.
+**Les oiseaux vivent dans un grand chêne.** Chaque mission y est une branche, et garde sa place d'un jour à l'autre.
 
 - Dans le nid d'un agent, vous voyez ce qu'il a lancé, et en rouge ce qui a échoué.
 - Une mission close laisse une coupe sur le tronc, d'où une nouvelle branche peut pousser.

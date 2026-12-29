@@ -7,7 +7,7 @@ Une **mission**, c'est un objectif, les agents qui y travaillent et la liste de 
 volee en ouvre une chaque fois que vous confiez un travail, même à un seul agent.
 
 Avec plusieurs agents, l'un d'eux est le **coordinateur** : il répartit l'objectif entre les autres, les
-**workers**, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine.
+**workers**, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine, et quand un seul agent suffit.
 
 ## Lancer une mission avec un coordinateur
 
@@ -25,8 +25,8 @@ l'objectif : c'est lui qui ouvre la mission.
 Deux consignes du coordinateur ne sont pas vérifiées par volee : ne pas écrire de code, et ne pas dépasser
 trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
 
-![Dans la fenêtre d'une nouvelle mission, un objectif est tapé : Let people ask for a refund. Le nom vient tout seul. Un deuxième projet est coché à côté du premier, et la commande qui serait lancée est écrite en dessous.](../../../../../public/films/mission-start.webp)
-*Deux projets sont cochés, et **WILL RUN** montre la commande avant que rien ne démarre. Le film s'arrête là.*
+![Dans la fenêtre d'une nouvelle mission, un objectif est tapé : Let people ask for a refund. Le nom vient tout seul. Un deuxième projet est coché à côté du premier, et la commande qui sera lancée est écrite en dessous. Après Entrée, la mission est dans l'arbre, au travail.](../../../../../public/films/mission-start.webp)
+*Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit. L'arbre montre la nouvelle mission seule, et `tab` donne la liste des autres.*
 
 ## Voir où elle en est
 
@@ -42,7 +42,7 @@ trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
 `↑` `↓` en sélectionnent une, et `o` ouvre son résultat en entier.
 
 ![Dans l'arbre, une mission tient sur une ligne : une action faite, trois à venir. La vue se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. Puis la vue recule.](../../../../../public/films/mission-actions.webp)
-*`✓` est fait, avec son résultat. Chaque `?` n'est que proposé : il attend un choix.*
+*`✓` est fait, et son résultat est à lire (_to read_). _Nothing written yet_ (rien d'écrit) : aucun fichier n'a changé. Chaque `?` n'est que proposé, et attend un choix.*
 
 ## Réorienter la mission
 
@@ -79,8 +79,8 @@ Tant que vous n'avez pas fusionné, votre propre branche ne change pas.
 
 ## Préparer une version
 
-Si votre projet numérote ses versions avec des étiquettes git, comme `v1.4.0`, volee peut réunir au même
-endroit tout ce qu'il faut corriger pour la prochaine :
+C'est facultatif. Si votre projet numérote ses versions avec des étiquettes git, comme `v1.4.0`, volee peut réunir
+au même endroit tout ce qu'il faut corriger pour la prochaine :
 
 ```sh
 volee fix web \

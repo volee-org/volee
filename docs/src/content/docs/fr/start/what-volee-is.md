@@ -33,7 +33,8 @@ attention qui ne suit plus.
 - **Il fusionne quand vous le décidez.** Vous fusionnez exactement le commit que vous avez lu. Si la
   branche a bougé depuis, volee refuse.
 - **Il distribue le travail, si vous voulez.** À un agent sur sa propre branche, ou à une petite équipe
-  menée par l'un d'eux.
+  menée par l'un d'eux. Rien de cela n'est obligatoire : [votre façon de
+  travailler](../guides/your-way.md).
 
 ![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
 *Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*

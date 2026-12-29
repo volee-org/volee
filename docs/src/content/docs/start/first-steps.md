@@ -45,7 +45,7 @@ Three keys are enough for now: `M` gathers what the agents want from you, `?` li
 the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift` and `m`.
 
 ![volee opens on invented agents, shown as a tree. The selection goes down to docs-fix, which has finished. Messages opens on it and offers what to do next, then closes, and the tree is back.](../../../../public/films/look-around.webp)
-*The keys are on the bottom line, and `esc` always comes back.*
+*`M` opens on the agent you selected, when it wants something from you. `esc` always comes back.*
 
 **You will see** your own terminal again after `q`, and nothing has changed on your machine.
 
@@ -115,6 +115,7 @@ project you are in only.
 - **On the left**, your agents, each with its state. In a terminal under 100 columns, this list is hidden: `tab` opens it.
 - **In the middle**, your agents again: as a tree, which shows who works for whom, or as a list. volee starts
   with the list when you opened them all yourself. `v` goes from one to the other.
+  The tree shows only the group of the agent you selected, the list shows them all.
 - **The bottom line** gives the keys: `M` Messages (all that waits for you), `J` Journal (what was decided), `W`
   Worktrees (the copies agents work in).
 
@@ -167,7 +168,7 @@ Press `space`, `a`, `w`, one after the other. Say what you want, in your own wor
 and type its folder, such as `~/practice`. volee finds a name, and shows the command under **WILL RUN**. `↵` runs it.
 
 ![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
-*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens. The tree shows only its group, and `tab` lists everybody.*
 
 Start small: "add a line about installation to the README, and commit it".
 
@@ -197,7 +198,7 @@ When the agent has committed and finished its turn, the top line says `1 to read
   what to open them with, and `↵` takes its own view. `f` asks for a fix, in your own words.
 
 ![In Messages, the first choice of a finished work is sent. The work opens, with its summary, its risk, what it left open and its files.](../../../../public/films/read.webp)
-*The choice is called _Merge it_, but nothing is merged here: it opens the work.*
+*Nothing is merged yet: _Merge it_ only opens the work, for you to read. `m`, then `y`, merge it.*
 
 **Is it only on your machine, like the practice one?** When you are happy with the work, `m`, then `y`.
 
@@ -234,4 +235,5 @@ until you [close it](../guides/tidy-up.md#close-a-mission).
 To take volee's lines out of your agent's settings: `volee agents remove`. To remove the
 rest too: [Remove everything](security.md#remove-everything).
 
-**Next:** [Is it safe?](security.md) says what volee reads, writes and sends.
+**Next:** [your way of working](../guides/your-way.md) says what you can add, and what you can do without.
+[Is it safe?](security.md) says what volee reads, writes and sends.

@@ -122,7 +122,7 @@ ticked already: **read the list before you press `↵`**.
 | Key | What it does |
 | --- | --- |
 | `space` | Takes the project, or leaves it |
-| `Z` | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and their requests stay in their own terminals |
+| `Z` (`shift` and `z`) | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and their requests stay in their own terminals |
 | `↵` | Validates the whole list |
 | `esc` | Leaves without adding a project |
 
@@ -135,7 +135,8 @@ If sessions are open, or if you have no lead, the screen *your sessions* follows
 - **For each open session**, the AI proposes a [role](../guides/roles.md), with the reason: lead, coordinator,
   worker, or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
   its place in volee changes.
-- ***Create your lead*** is ticked: **`space` unticks it** if you do not want one today. A
+- ***Create your lead*** is ticked, but **a lead is optional**: `space` unticks it, volee works as well without one,
+  and you can start one any day. A
   [lead](../guides/work-with-a-lead.md) is an agent you talk to, and that hands out work to others. It starts at once and
   uses your quota. It looks for what is left lying around: sessions with no role or that are over, copies and
   branches whose work is already merged. Then it asks you what to do with them. It is told to delete nothing without your yes.
@@ -173,8 +174,8 @@ volee repos add ~/practice
 - **From a terminal**: `volee setup` does the same search, and `--model` chooses the model of the AI.
   `volee setup --detect` only prints what volee sees.
 - **Take out a project**: `volee repos rm <name>`. The project itself is not touched.
-- **Stop ignoring one**: `P`, then `z` on its line.
-- **Change the role of a session**: `L`.
+- **Stop ignoring one**: `P` (`shift` and `p`), then `z` on its line.
+- **Change the role of a session**: `L` (`shift` and `l`).
 
 **To undo everything**, three commands. Your agents go on, and your projects are not touched:
 

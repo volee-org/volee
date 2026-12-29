@@ -7,7 +7,7 @@ A **mission** is a goal, the agents that work on it, and the list of what
 they have to do. volee opens one each time you give work, even to a single agent.
 
 With several agents, one of them is the **coordinator**: it splits the goal between the others, the
-**workers**, and follows them. [Roles](roles.md) says when that is worth it.
+**workers**, and follows them. [Roles](roles.md) says when that is worth it, and when a single agent is enough.
 
 ## Start a mission with a coordinator
 
@@ -25,8 +25,8 @@ instead: it opens the mission.
 The coordinator is told not to write code, and volee does not check it: it keeps the terminal. It is
 also told not to go over three workers at once without your yes. Each one uses your quota.
 
-![In the window of a new mission, a goal is typed: Let people ask for a refund. The name comes by itself. A second project is ticked beside the first, and the command that would run is below.](../../../../public/films/mission-start.webp)
-*Two projects are ticked, and **WILL RUN** shows the command before anything starts. The film stops there.*
+![In the window of a new mission, a goal is typed: Let people ask for a refund. The name comes by itself. A second project is ticked beside the first, and the command that will run is below. After Enter, the mission is in the tree, at work.](../../../../public/films/mission-start.webp)
+*Two projects are ticked, and **WILL RUN** shows the command. `↵` starts the mission. The demo starts nothing for real, and says so. The tree shows the new mission alone, and `tab` lists the others.*
 
 ## See where it is
 
@@ -42,7 +42,7 @@ also told not to go over three workers at once without your yes. Each one uses y
 `↑` `↓` choose one, and `o` opens its whole result.
 
 ![In the tree, a mission is one line: 1 done, 3 next. The view comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. Then the view goes back.](../../../../public/films/mission-actions.webp)
-*`✓` is done, with what came of it. Each `?` is only proposed: it waits for a choice.*
+*`✓` is done, and its result is _to read_. _Nothing written yet_: no file was changed. Each `?` is only proposed, and waits for a choice.*
 
 ## Change its course
 
@@ -78,8 +78,8 @@ Nothing reaches your own branch until you merge.
 
 ## Prepare a version
 
-If your project numbers its versions with git tags, such as `v1.4.0`, volee can keep what is found
-for the next one in the same place:
+This is optional. If your project numbers its versions with git tags, such as `v1.4.0`, volee can keep what is
+found for the next one in the same place:
 
 ```sh
 volee fix web \

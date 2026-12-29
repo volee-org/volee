@@ -18,7 +18,7 @@ you merge it or put it away, even once the session of the agent is over. A resul
 answer to your question, is there to read only.
 
 ![In Messages, the first choice of a finished work is sent. The work opens, with its summary, its risk, what it left open and its files.](../../../../public/films/read.webp)
-*The choice is called _Merge it_, but nothing is merged here: it opens the work.*
+*Nothing is merged yet: _Merge it_ only opens the work, for you to read. `m`, then `y`, merge it.*
 
 ## Read it in one minute
 
@@ -77,7 +77,7 @@ What happens then depends on your project:
 volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
 before you merge.
 
-No branch is deleted, and nothing is ever forced. The Journal (`J`) keeps the trace. [What volee does, step by
+No branch is deleted, and nothing is ever forced. The Journal (`J`, that is `shift` and `j`) keeps the trace. [What volee does, step by
 step](who-does-what.md#what-happens-when-you-merge)
 
 <!-- remove with 0.30.1: the wrong words on the bottom line after a merge opened from Messages. -->

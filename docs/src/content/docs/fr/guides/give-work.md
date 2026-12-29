@@ -25,7 +25,7 @@ apparaît aussi dans volee. Une mission apporte en plus une copie séparée, une
 d'actions.
 
 ![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
-*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre. L'arbre ne montre que son groupe, et `tab` donne la liste complète.*
 
 ## Écrire une bonne demande
 

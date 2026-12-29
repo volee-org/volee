@@ -60,7 +60,7 @@ The agent runs in a plain terminal window, where volee cannot show it. Go to tha
 press `←` on its empty prompt: Claude Code moves it to the background, and `↵` then opens it.
 
 While it asks you something, its prompt is not empty: answer first, in that terminal or in Messages
-(`M`). Without moving it, you can still write to it from volee, with `w`.
+(`M`, that is `shift` and `m`). Without moving it, you can still write to it from volee, with `w`.
 
 ## A merge is refused
 

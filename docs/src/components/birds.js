@@ -16,8 +16,7 @@ function load(bird) {
 }
 function show() {
   for (const bird of birds) { const moves = !quiet && seen.has(bird); if (moves) load(bird); bird.toggleAttribute('data-moves', moves); }
-  const [word, name] = (quiet ? button.dataset.play : button.dataset.pause).split('|');
-  button.textContent = word; button.setAttribute('aria-label', name);
+  button.textContent = quiet ? button.dataset.play : button.dataset.pause;
 }
 if (birds.length) {
   button.hidden = false;

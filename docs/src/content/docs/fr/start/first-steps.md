@@ -47,7 +47,7 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 `m`.
 
 ![volee s'ouvre sur des agents inventés, présentés en arbre. La sélection descend jusqu'à docs-fix, qui a fini. Messages s'ouvre sur lui et propose la suite, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
-*Les touches sont sur la ligne du bas, et `esc` ramène toujours en arrière.*
+*`M` s'ouvre sur l'agent sélectionné, quand il attend quelque chose de vous. `esc` ramène toujours en arrière.*
 
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
 
@@ -123,6 +123,7 @@ où vous êtes.
   `tab` l'ouvre.
 - **Au milieu**, vos agents encore : en arbre, qui montre qui travaille pour qui, ou en liste. volee commence par
   la liste quand vous avez ouvert tous vos agents vous-même. `v` passe de l'un à l'autre.
+  L'arbre ne montre que le groupe de l'agent sélectionné, la liste les montre tous.
 - **La ligne du bas** donne les touches : `M` Messages (tout ce qui vous attend), `J` Journal (ce qui a été décidé), `W`
   Worktrees (les copies où travaillent les agents).
 
@@ -178,7 +179,7 @@ projet) : vérifiez-la, `←` `→` en changent. Le vôtre n'y est pas ? Tapez `
 montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 ![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
-*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre. L'arbre ne montre que son groupe, et `tab` donne la liste complète.*
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
@@ -209,7 +210,7 @@ montre son travail sous **TO READ** (à lire), ou par un `✓` dans la rangée d
   d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
 
 ![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
-*Le choix s'appelle _Merge it_ (le fusionner), mais rien n'est fusionné ici : il ouvre le travail.*
+*Rien n'est encore fusionné : _Merge it_ (le fusionner) ouvre seulement le travail, pour que vous le lisiez. C'est `m`, puis `y`, qui le fusionne.*
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
 convient, tapez `m`, puis `y`.
@@ -250,4 +251,5 @@ vous ne l'avez pas [close](../guides/tidy-up.md#clore-une-mission).
 Pour retirer les lignes de volee des réglages de votre agent : `volee agents remove`. Pour
 enlever aussi le reste : [Tout enlever](security.md#tout-enlever).
 
-**Ensuite :** [Est-ce sans danger ?](security.md) dit ce que volee lit, écrit et envoie.
+**Ensuite :** [votre façon de travailler](../guides/your-way.md) dit ce que vous pouvez ajouter, et ce dont vous pouvez
+vous passer. [Est-ce sans danger ?](security.md) dit ce que volee lit, écrit et envoie.

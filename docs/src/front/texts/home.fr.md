@@ -72,33 +72,34 @@ questions, à tout moment :
 
 [Le premier démarrage, écran par écran](start/first-start.md)
 
+## Votre façon de travailler
+
+**Lancez vos agents comme aujourd'hui, et volee montre qui a besoin de vous.** Vous pouvez en rester
+là. Le reste est là si vous le voulez, et rien n'est une étape à atteindre.
+
+- **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
+- **Plusieurs tâches sans lien.** Chacune peut avoir son **worker**, dans sa propre copie du projet,
+  pour qu'ils ne se gênent pas.
+- **Trop de choses à suivre.** Un **lead** peut vous aider. Vous lui dites ce que vous voulez. Il
+  lance les workers et vous tient au courant. Lui-même ne code pas.
+- **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Un **coordinateur** peut le
+  partager entre des workers et les suivre jusqu'au bout.
+
+Quel que soit votre choix, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir
+n'importe quel agent pour lui parler. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
+passer](guides/your-way.md)
+
 ## Une mission, une branche
 
-Une mission, c'est un résultat que vous voulez obtenir. Tapez `espace`, `a`, `w` et
-décrivez-le : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
+Quand vous confiez un travail depuis volee, il entre dans une **mission** : un résultat que vous
+voulez obtenir. Tapez `espace`, `a`, `w` et décrivez-le : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
 séparée de votre projet.
 
-Pour un travail plus grand, `espace`, `a`, `m` le partage entre plusieurs agents. Quel que
+Pour un travail plus grand, `espace`, `a`, `m` peut le partager entre plusieurs agents. Quel que
 soit leur nombre, une mission a **une seule branche par dépôt**. Le premier agent y travaille
 directement, les autres y livrent leur travail. Quand deux changements se
 croisent, c'est le deuxième agent à livrer qui règle le conflit, pas vous. Une fois que tous
 ont fini, vous lisez un seul changement par dépôt et vous le fusionnez une seule fois.
-
-## Qui fait quoi
-
-**Un agent seul n'a pas besoin de rôle.** Vous lui parlez, il travaille. Les rôles servent les jours
-où il y a plus à faire.
-
-1. **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
-2. **Plusieurs tâches sans lien.** Un **worker** pour chacune, dans sa propre copie du projet, pour
-   qu'ils ne se gênent pas.
-3. **Trop de choses à suivre.** Un **lead**. Vous lui dites ce que vous voulez. Il lance les workers
-   et vous tient au courant. Lui-même ne code pas.
-4. **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Une **mission** : son
-   coordinateur partage l'objectif entre des workers et les suit jusqu'au bout.
-
-Dans tous les cas, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir
-n'importe quel agent pour lui parler. [Lequel prendre](guides/roles.md)
 
 ## Une question, ou juste votre avis
 
@@ -170,7 +171,7 @@ return {
 ## Quand vous vous éloignez
 
 Après cinq minutes sans une touche, vos agents deviennent de petits oiseaux dans un grand
-chêne : celui qui travaille tisse son nid, celui qui vous attend devient rouge et appelle.
+chêne : celui qui travaille tisse son nid, celui qui vous attend devient rose vif et appelle.
 C'est juste pour le plaisir : n'importe quelle touche ramène votre écran, `b` les fait venir
 quand vous voulez, et cela se désactive. [Les oiseaux, état par état](guides/birds.md)
 

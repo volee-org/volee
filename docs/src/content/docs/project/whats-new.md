@@ -9,9 +9,7 @@ version, is in the [changelog](../../../../../CHANGELOG.md).
 [How to update](../reference/update.md) is the same each time. Under a version, **To know** says what
 is particular to it.
 
-<!-- The date of 0.30.0 goes in its title, here and on the French page, the day it is published. -->
-
-## 0.30.0
+## 0.30.0, 28 December 2026
 
 **One screen.** The tree of your agents is always there. Messages, the Journal and the Worktrees open over
 it, and `esc` brings you back where you were.
@@ -33,8 +31,8 @@ it, and `esc` brings you back where you were.
 
 ## 0.29.0, 28 December 2026
 
-**The birds have a tree of their own.** A great oak, where each mission is one branch and keeps its
-place, from one day to the next.
+**The birds live in a great oak.** Each mission is one of its branches, and keeps its place from one day to
+the next.
 
 - See in its nest what an agent launched, and in red what failed.
 - A mission you close leaves a cut on the trunk, where a new one may grow.

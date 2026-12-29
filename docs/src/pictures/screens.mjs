@@ -15,7 +15,7 @@ const SCREENS = {
     en: 'The tree: a lead at the top, its missions under it, then their agents. One of them, in red, waits for you.',
     fr: 'L’arbre : un lead en haut, ses missions sous lui, puis leurs agents. L’un d’eux, en rouge, vous attend.' },
 };
-const OAK = { en: 'The oak at night. The lead sits at the top. On the branches under it, each mission has its birds: one sits by a nest with an egg, some sleep, and two, in red, raise their wings because they wait for you.', fr: 'Le chêne la nuit. Le lead est en haut. Sur les branches, sous lui, chaque mission a ses oiseaux : l’un est près d’un nid avec un œuf, certains dorment, et deux autres, en rouge, lèvent les ailes parce qu’ils vous attendent.' };
+const OAK = { en: 'The oak at night. The lead sits at the top. On the branches under it, each mission has its birds: one sits by a nest with an egg, some sleep, and two, bright pink, raise their wings because they wait for you.', fr: 'Le chêne la nuit. Le lead est en haut. Sur les branches, sous lui, chaque mission a ses oiseaux : l’un est près d’un nid avec un œuf, certains dorment, et deux autres, rose vif, lèvent les ailes parce qu’ils vous attendent.' };
 const made = {};
 /** The picture that `comment` asks for, or nothing. */
 export function screen(comment, lang) {

@@ -127,7 +127,7 @@ déjà coché : **lisez la liste avant de taper `↵`**.
 | Touche | Ce qu'elle fait |
 | --- | --- |
 | `espace` | Prend le projet, ou le laisse |
-| `Z` | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions, et leurs demandes resteront dans leurs propres terminaux |
+| `Z` (`maj` et `z`) | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions, et leurs demandes resteront dans leurs propres terminaux |
 | `↵` | Valide toute la liste |
 | `esc` | Quitte sans ajouter de projet |
 
@@ -140,8 +140,8 @@ Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your ses
 - **Pour chaque session ouverte**, l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
   worker, ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
   seule sa place dans volee change.
-- ***Create your lead*** (créer votre lead) est coché : **`espace` décoche la ligne** si vous n'en voulez pas
-  aujourd'hui. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à
+- ***Create your lead*** (créer votre lead) est coché, mais **un lead est facultatif** : `espace` décoche la ligne,
+  volee marche aussi bien sans, et vous pourrez en lancer un n'importe quel jour. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à
   d'autres. Il démarre aussitôt et utilise votre quota. Il cherche ce qui traîne : les sessions sans rôle ou terminées, les
   copies et les branches dont le travail est déjà fusionné. Puis il vous demande quoi en faire. Il a pour consigne de ne
   rien supprimer sans votre accord.
@@ -179,8 +179,8 @@ volee repos add ~/practice
 - **Depuis un terminal** : `volee setup` fait la même recherche, et `--model` choisit le modèle de l'IA.
   `volee setup --detect` affiche seulement ce que volee voit.
 - **Retirer un projet** : `volee repos rm <name>`. Le projet lui-même n'est pas touché.
-- **Reprendre un projet ignoré** : `P`, puis `z` sur sa ligne.
-- **Changer le rôle d'une session** : `L`.
+- **Reprendre un projet ignoré** : `P` (`maj` et `p`), puis `z` sur sa ligne.
+- **Changer le rôle d'une session** : `L` (`maj` et `l`).
 
 **Pour tout annuler**, trois commandes. Vos agents continuent, et vos projets ne sont pas touchés :
 

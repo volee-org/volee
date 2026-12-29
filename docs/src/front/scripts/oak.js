@@ -7,7 +7,7 @@ import { M, egg, grain, hash, mix, nest, shell } from './birds.js';
 import { PALETTES } from '../demo/grid.js';
 import { Tree } from '../demo/tree.js';
 /* `bubble` is where a question is written; without one, the bird that asks has its sign.
-   `melts`: words are on the left of the drawing, which ends softly there.
+   `melts`: where words are on the left of the drawing, it ends softly there.
    In volee it is always night: `hour` says when the drawing follows the theme of the page instead. */
 function oak(cv, bubble, melts, hour) {
 if (!cv) return { begin() {} };
@@ -22,9 +22,9 @@ const SKIES = {
    open sky: its question is written above it. */
 const SEATS = [['lead', 'top'], ['refunds', 0, .3], ['search-spike', 0, .78], ['refunds-web', 1, .27], ['refunds-api', 1, .76], ['slow-cart', 2, .28], ['notes', 2, .82], ['docs-fix', 3, .28], ['web-1.4.1', 3, .76]];
 function plan() {
-  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 800, P = little ? 2 : hero.height > 620 ? 4 : 3, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P);
-  const k = W < 170 ? .72 : W < 215 ? .86 : W < 250 ? 1 : 1.12, tx = W * (little || !melts ? .5 : .55), top = Math.max(little ? 34 : 38, H * .24), low = top + (H - top) * .4, r = little ? .44 : .41;
-  return { P, W, H, f: little ? 1.12 : 1.3, k, hero, small: false, side: melts && !little, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, low, W * r, 3.4], [1, low + 4, W * r, 3.2], [-1, H - 20, W * r, 4.2], [1, H - 14, W * r, 3.8]] };
+  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 800, side = melts && hero.left > 0, P = little ? 2 : hero.height > 620 ? 4 : 3, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P);
+  const k = W < 170 ? .72 : W < 215 ? .86 : W < 250 ? 1 : 1.12, tx = W * (side ? .55 : .5), top = Math.max(little ? 34 : 38, H * .24), low = top + (H - top) * .4, r = side || !little ? .41 : .44;
+  return { P, W, H, f: little ? 1.12 : 1.3, k, hero, small: false, side, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, low, W * r, 3.4], [1, low + 4, W * r, 3.2], [-1, H - 20, W * r, 4.2], [1, H - 14, W * r, 3.8]] };
 }
 const topline = (b, s) => b[1] + 7 * Math.max(0, 1 - s / 15) ** 2 - (s / b[2]) * 3 + Math.sin(s * .11 + b[1]) * .6;
 

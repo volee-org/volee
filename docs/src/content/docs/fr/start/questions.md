@@ -98,7 +98,8 @@ copies où les agents ont travaillé restent. [Les commandes](security.md#tout-e
 ## Dois-je changer ma façon de travailler ?
 
 Non. Lancez vos agents dans vos projets comme avant, et volee les montre. Les missions et les
-leads sont là pour le jour où vous en voudrez.
+leads sont là pour le jour où vous en voudrez. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
+passer](../guides/your-way.md).
 
 ## Un agent peut-il répondre à ma place ?
 

@@ -43,7 +43,7 @@ Votre branche principale a pu bouger depuis le départ de l'agent : vous avez fu
 
 Demandez alors à l'agent de le régler :
 
-1. Revenez à son travail : `M`, puis choisissez-le sous **TO READ** (à lire) et ouvrez-le avec `↵`.
+1. Revenez à son travail : `M` (`maj` et `m`), puis choisissez-le sous **TO READ** (à lire) et ouvrez-le avec `↵`.
 2. Tapez `f` et écrivez ce qu'il faut faire. Pour un projet qui n'est que sur votre machine :
 
    > Fusionne main dans ta branche, règle le conflit, lance les tests, puis fais un commit.
@@ -62,9 +62,9 @@ Chez un autre hébergeur de code, arrêtez-vous après l'étape 4 et fusionnez l
 **L'agent est arrêté ?** `f` le relance dans sa conversation. **Sa copie n'existe plus ?** Alors `f` ne peut plus l'atteindre. Sa branche est
 toujours là si son travail n'a pas été fusionné : lancez un autre agent, et demandez-lui de fusionner cette branche dans la sienne.
 
-**Vous préférez le faire vous-même ?** Faites-le avec git dans la copie de l'agent, pendant qu'il est au repos. `W` liste les copies.
+**Vous préférez le faire vous-même ?** Faites-le avec git dans la copie de l'agent, pendant qu'il est au repos. `W` (`maj` et `w`) liste les copies.
 
-**Avec la fusion automatique**, volee n'essaie pas une deuxième fois le commit refusé, et le Journal (`J`) dit pourquoi. Le commit qui
+**Avec la fusion automatique**, volee n'essaie pas une deuxième fois le commit refusé, et le Journal (`J`, c'est-à-dire `maj` et `j`) dit pourquoi. Le commit qui
 règle le conflit est nouveau : volee l'essaie tout seul dès que l'agent a fini, si vos règles le permettent encore. Dans une mission, il faut
 aussi que chaque action demandée ait son résultat.
 

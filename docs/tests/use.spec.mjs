@@ -213,3 +213,14 @@ test.describe("an address that leads nowhere", () => {
     await page.waitForURL("**/volee/");
   });
 });
+
+for (const [path, words] of [["start/installation/", ["orchestrator", "control tower"]], ["fr/start/installation/", ["orchestrateur", "tour de contrôle"]]]) {
+  test(`the search leads from the words people type to what volee is: ${words[0]}`, async ({ page }) => {
+    await page.goto(path);
+    const first = await page.evaluate(async (all) => {
+      const search = await import("/volee/pagefind/pagefind.js");
+      return Promise.all(all.map(async (word) => { const { results } = await search.search(word); return (await results[0]?.data())?.url; }));
+    }, words);
+    expect(first).toEqual(words.map(() => `/volee/${path.replace("installation", "what-volee-is")}`));
+  });
+}

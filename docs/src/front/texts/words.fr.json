@@ -20,7 +20,7 @@
   "stillalt": "L’écran de volee à cette étape, avec l’équipe inventée.",
   "bird": "Quel index essayer ?",
   "birdname": "search-spike vous attend",
-  "birdsr": "Un oiseau rouge, l’agent search-spike, attend votre réponse : quel index essayer ?",
+  "birdsr": "Un oiseau rose vif, l’agent search-spike, attend votre réponse : quel index essayer ?",
   "try": "Essayer vous-même",
   "back": "Reprendre la visite",
   "pastdemo": "Passer la démo",
@@ -30,7 +30,7 @@
   "invented": "Agents inventés : rien ne tourne, rien n’est envoyé.",
   "sayto": "Écrivez à {name}, ou choisissez :",
   "send": "Envoyer",
-  "skyask": "Un oiseau rouge apporte une lettre. Elle s’ouvre sur une question : quel index essayer ?",
+  "skyask": "Un oiseau rose vif apporte une lettre. Elle s’ouvre sur une question : quel index essayer ?",
   "skyaway": "Un oiseau tisse son nid, brindille après brindille.",
   "skyhome": "Les oiseaux de la démo se posent côte à côte sur une branche."
 }

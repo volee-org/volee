@@ -32,7 +32,7 @@ agent never started. [In detail](../reference/promises.md#deleting-a-branch)
 you, and can refuse:
 
 - **A lead** can have the work of the agents under it merged, and their copies removed. It is told to do so only
-  when you ask. volee does not check that you did, but writes the lead's name in the Journal (`J`).
+  when you ask. volee does not check that you did, but writes the lead's name in the Journal (`J`, that is `shift` and `j`).
   [What it is refused](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
 - **A coordinator** cannot ask for a merge into your main branch: volee always refuses. It can end a worker of its mission without your yes.
   All its work is in the branch of the mission? The worker's own copy and branch go. Another agent took the work over? Both stay.

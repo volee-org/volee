@@ -22,7 +22,7 @@ There is nothing to set.
 
 ## What an adapter adds
 
-| | In a plain terminal | With an adapter |
+| What you do | In a plain terminal | With an adapter |
 | --- | --- | --- |
 | See your agents, answer them, write to them, merge | yes | yes |
 | Open the conversation of an agent started from volee | yes | yes |
@@ -42,7 +42,7 @@ Close a tab that volee opened with `p`, and the agent goes on.
 
 With all four, you go to the pane of an agent, open its conversation in volee, and end it. Only one thing differs:
 
-| | Rex | tmux | tuios | herdr |
+| Adapter | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- |
 | Where a command an agent proposes opens | a floating pane | a floating pane | a window | a split |
 | Tried with | 0.1.0 (build 2181) | 3.8 | 0.12.1 | 0.8.2 |
