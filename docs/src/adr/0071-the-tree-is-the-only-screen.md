@@ -84,7 +84,10 @@ when there is no room, and to see what is running in the tree, but not what has 
    fewer agents, the right one first. The sessions on their own do not count for a mission: they
    come and go, or get a role. When they counted, eight of them on the right sent three missions
    that came one by one to the left, and the right half stayed empty once they had joined these
-   missions. The side is kept, in one place that both screens read. A
+   missions. With as much on both sides, a mission takes the half the sessions on their own are
+   not on: the first mission of somebody who had only such sessions went under them, a half of
+   both screens stayed empty, and the great oak was drawn smaller to hold them on one side. The
+   side is kept, in one place that both screens read. A
    new mission goes to the bottom of its side, so nobody moves. Only the side is shared:
    birds and cards do not have the same height. The sides, and the order on each one, are kept
    from one start to the next. When the oak has no room for a mission on its side, it puts it on

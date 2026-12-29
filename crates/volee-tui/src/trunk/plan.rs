@@ -232,7 +232,9 @@ impl Kept {
             }
         }
         new.sort_by_key(|t| std::cmp::Reverse(t.workers.len()));
-        let mut turn = Side::Right;
+        // With as much on both sides, the half the sessions on their own are not on.
+        let beside = self.alone.filter(|_| !who.alone.is_empty());
+        let mut turn = beside.map_or(Side::Right, Side::other);
         let mut lighter = |weights: &mut [usize; 2], own: usize| {
             let side = match weights[1].cmp(&weights[0]) {
                 std::cmp::Ordering::Less => Side::Right,

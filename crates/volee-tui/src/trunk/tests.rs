@@ -1031,6 +1031,26 @@ fn a_lineage_is_what_is_under_a_lead_or_the_way_up_to_it() {
     assert_eq!(of(&alone, "t0w0"), nobody);
 }
 
+/// The same rule in the cards: the first mission of somebody who has sessions on their own
+/// takes the half they are not on, whichever it is, and they do not move.
+#[test]
+fn the_first_mission_is_on_the_half_the_sessions_on_their_own_are_not_on() {
+    for own in [None, Some(Side::Left), Some(Side::Right)] {
+        let before = Kept {
+            alone: own,
+            ..Kept::default()
+        };
+        let alone = seated(&Crowd::new(1, &[], 2).who(), &before);
+        let own = alone.alone.expect("they have a side");
+        let kept = seated(&Crowd::new(1, &[(true, 1)], 2).who(), &alone);
+        assert_eq!(kept.alone, Some(own));
+        assert_eq!(kept.side_of("t0"), Some(own.other()));
+        // With nobody on their own, the right half first, as before.
+        let free = seated(&Crowd::new(1, &[(true, 1)], 0).who(), &before);
+        assert_eq!(free.side_of("t0"), Some(Side::Right));
+    }
+}
+
 /// What a real machine did: eight sessions on their own, three of them that become the
 /// coordinators of a mission one after the other, then the others its agents.
 #[test]
@@ -1049,8 +1069,8 @@ fn missions_that_come_one_by_one_beside_sessions_on_their_own_are_on_both_sides(
     assert_eq!(
         (kept.left.as_slice(), kept.right.as_slice()),
         (
-            ["t1".to_owned()].as_slice(),
-            ["t0".to_owned(), "t2".to_owned()].as_slice()
+            ["t0".to_owned(), "t2".to_owned()].as_slice(),
+            ["t1".to_owned()].as_slice()
         )
     );
     // Whoever has a side keeps it, however many sessions come on their own.

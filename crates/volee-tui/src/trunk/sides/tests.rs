@@ -693,3 +693,105 @@ fn cost() {
         time("a whole screen", &mut app, &|app| draws(app, SIZE));
     }
 }
+
+/// A first day, as the journey of the birds lives it: two sessions on their own, then the
+/// first mission, which the person launched.
+fn first_day() -> (Snapshot, Snapshot) {
+    let mut machine = four_missions();
+    let hand = machine.agents.iter().find(|a| a.place == Place::Worker);
+    let hand = hand.unwrap().clone();
+    let one = |id: &str, place: Place, above: Option<&str>, mission: Option<&str>| UiAgent {
+        name: Some(id.to_owned()),
+        session_id: id.to_owned(),
+        place,
+        parent: above.map(str::to_owned),
+        mission: mission.map(str::to_owned),
+        ..hand.clone()
+    };
+    machine.missions.clear();
+    machine.agents = vec![
+        one("one", Place::Own, None, None),
+        one("two", Place::Own, None, None),
+    ];
+    let alone = machine.clone();
+    machine.agents.extend([
+        one("chief-first", Place::Mission, None, Some("first")),
+        one(
+            "hand-first",
+            Place::Worker,
+            Some("chief-first"),
+            Some("first"),
+        ),
+    ]);
+    (alone, machine)
+}
+
+/// The cuts of an oak that was kept: their side and whose they are.
+fn cuts(oak: &str) -> Vec<(i32, String)> {
+    let cuts = oak.lines().filter(|line| line.starts_with("cut "));
+    let cut = |line: &str| {
+        let mut words = line.split(' ');
+        let side = words.nth(1).unwrap().parse().unwrap();
+        (side, words.nth(2).unwrap().trim_matches('"').to_owned())
+    };
+    cuts.map(cut).collect()
+}
+
+/// Seen in the journey of the birds: the first mission of somebody who has sessions on
+/// their own went on their side, under them. A half of both screens stayed empty, the
+/// great oak was drawn smaller to hold them, and the cut of that mission, once closed,
+/// was sometimes lost. It takes the free half, as in 0.30.0.
+#[test]
+fn the_first_mission_beside_sessions_on_their_own_takes_the_free_half() {
+    const WINDOW: (u16, u16) = (150, 44);
+    for slowly in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let view = view(&dir);
+        let (alone, with) = first_day();
+        let mut app = starts(&view, alone.clone());
+        // Nobody but them: the oak chooses their side.
+        let before = oak(&mut app, WINDOW);
+        let was = crate::birds::sides(&before);
+        app.take(with.clone());
+        let there = oak(&mut app, WINDOW);
+        keep(&mut app, &view, false);
+        let own = app.zoom.sides.alone.expect("they have a side");
+        assert_eq!(was, [(own.sign(), ALONE.to_owned())], "they did not move");
+        let side = app.zoom.sides.side_of("first").expect("it has a side");
+        assert_eq!(side, own.other(), "the half they are not on");
+        // The oak has them where the cards do.
+        assert_eq!(astray(&there, &app.zoom.sides), [""; 0], "{there}");
+        let boughs = crate::birds::sides(&there);
+        let of = |key: &str| boughs.iter().find(|(_, k)| k == key).map(|(side, _)| *side);
+        assert_eq!(of("first"), Some(side.sign()), "{there}");
+        assert_eq!(of(ALONE), Some(own.sign()), "{there}");
+        // The person closes it while the birds are open. `slowly`: its agents are still
+        // listed for a moment.
+        let mut closed = alone.clone();
+        closed.missions.push(MissionCard {
+            name: "first".to_owned(),
+            closed_on: Some("2026-12-29".to_owned()),
+            closed_at: Some(NOW),
+            ..MissionCard::default()
+        });
+        if slowly {
+            let mut still = with.clone();
+            still.missions.clone_from(&closed.missions);
+            app.take(still);
+            app.now += 500;
+            oak(&mut app, WINDOW);
+        }
+        app.take(closed);
+        let mut left = String::new();
+        for _ in 0..60 {
+            app.now += 500;
+            left = oak(&mut app, WINDOW);
+        }
+        assert_eq!(
+            cuts(&left),
+            [(side.sign(), "first".to_owned())],
+            "{slowly}\n{left}"
+        );
+        assert_eq!(app.zoom.sides.alone, Some(own));
+    }
+}
