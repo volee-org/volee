@@ -7,7 +7,7 @@ Une **mission**, c'est un objectif, les agents qui y travaillent et la liste de 
 volee en ouvre une chaque fois que vous confiez un travail, même à un seul agent.
 
 Avec plusieurs agents, l'un d'eux est le **coordinateur** : il répartit l'objectif entre les autres, les
-**workers**, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine.
+**workers**, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine, et quand un seul agent suffit.
 
 ## Lancer une mission avec un coordinateur
 
@@ -79,8 +79,8 @@ Tant que vous n'avez pas fusionné, votre propre branche ne change pas.
 
 ## Préparer une version
 
-Si votre projet numérote ses versions avec des étiquettes git, comme `v1.4.0`, volee peut réunir au même
-endroit tout ce qu'il faut corriger pour la prochaine :
+C'est facultatif. Si votre projet numérote ses versions avec des étiquettes git, comme `v1.4.0`, volee peut réunir
+au même endroit tout ce qu'il faut corriger pour la prochaine :
 
 ```sh
 volee fix web \

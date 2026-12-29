@@ -235,4 +235,5 @@ until you [close it](../guides/tidy-up.md#close-a-mission).
 To take volee's lines out of your agent's settings: `volee agents remove`. To remove the
 rest too: [Remove everything](security.md#remove-everything).
 
-**Next:** [Is it safe?](security.md) says what volee reads, writes and sends.
+**Next:** [your way of working](../guides/your-way.md) says what you can add, and what you can do without.
+[Is it safe?](security.md) says what volee reads, writes and sends.

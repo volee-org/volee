@@ -1,15 +1,16 @@
 ---
 title: Roles
-description: When one agent is enough, and when to take a worker, a lead or a mission with a coordinator.
+description: One agent is often enough. What a worker, a lead or a coordinator can bring you, and when.
 ---
 
 volee shows all your coding agents on one screen, and can start some for you. An agent needs no
 role: you open one, you talk to it, it works. Roles help when there is more work than one
-conversation can hold.
+conversation can hold. They are possibilities, not steps to climb: [your way of working](your-way.md) comes
+first.
 
-Find your situation:
+If one of these situations is yours, here is what can help:
 
-| Your situation | What to take |
+| Your situation | What can help |
 | --- | --- |
 | One thing to do, and you follow it yourself | [One agent](#one-task-just-talk-to-an-agent), with no role |
 | Several things to do, which have nothing to do with each other | [One worker for each](#work-you-hand-out-a-worker) |
@@ -34,7 +35,7 @@ Text for those who cannot see it: "With one task, you talk to one agent. With se
 tasks, you start one worker for each. With a lead, you talk to it only, and it starts the workers.
 With one big goal, a coordinator splits it between workers, inside one mission." -->
 
-You can start with nothing and take a role later. Whatever the role, you can open any agent and talk
+You can take a role later, or never. Whatever the role, you can open any agent and talk
 to it. One you started yourself in a plain terminal needs [one
 step](../reference/agents.md#the-background) first.
 
@@ -54,7 +55,7 @@ start an agent open a window: write your sentence on the line `what`, then press
 
 ## One task: just talk to an agent
 
-**Take it when** you have one thing to do and you want to be there while it is done.
+**Worth it when** you have one thing to do and you want to be there while it is done.
 
 **How to start it.** Open your agent in a terminal, as usual. volee finds it.
 
@@ -73,8 +74,8 @@ you.
 Three agents in the same folder overwrite each other's files. A **worker** has a copy of the project
 to itself, so three workers can work at the same time, and your own folder stays free.
 
-**Take it when** you can say the task in a few sentences. For several tasks that do not wait for one
-another, take one worker each. For one long job, take a single worker, which does the steps in turn.
+**Worth it when** you can say the task in a few sentences. Several tasks that do not wait for one
+another can each have their worker. For one long job, a single worker does the steps in turn.
 A worker works in one project only.
 
 **How to start it.** `space`, `a`, `w`, once for each worker. [Give work to an agent](give-work.md)
@@ -99,10 +100,10 @@ told not to push.
 
 ## You no longer want to follow it all: a lead
 
-With five workers, you spend your day starting them, reading them, and telling each one what comes
+With five workers, you may spend your day starting them, reading them, and telling each one what comes
 next. A **lead** does that for you. You talk to it, and only to it if you like.
 
-**Take it when** you have several goals at once, and they last for days. For three small tasks to do
+**Worth it when** you have several goals at once, and they last for days. For three small tasks to do
 today, three workers are enough. One lead is enough for all your projects.
 
 **It is not the answer when** you follow a single agent from step to step: take [one
@@ -143,12 +144,12 @@ agents can write them at the same time. Somebody has to settle that, and see it 
 
 That is the **coordinator**: the agent in charge of one mission.
 
-**Take it when** it is *one* goal, and its parts can move forward together, in one project or
-several. **In a single project, start with one worker**: it can do the page, then the route. Take a
-coordinator when two agents would gain time side by side, or when the goal covers several projects, since
-a worker works in one only.
+**Worth it when** it is *one* goal, and its parts can move forward together, in one project or
+several. **In a single project, one worker may be enough**: it can do the page, then the route. A
+coordinator is worth it when two agents would gain time side by side, or when the goal covers several projects,
+since a worker works in one only.
 
-**How to start it.** `space`, `a`, `m`, then tick the projects. If you have a lead, tell the lead
+**How to start it.** `space`, `a`, `m`, then tick the projects. If you have a lead, you can ask it
 instead. [Run a mission](run-a-mission.md)
 
 **What it does.** It makes the parts, starts a worker for each, checks what they deliver, and decides

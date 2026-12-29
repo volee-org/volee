@@ -251,4 +251,5 @@ vous ne l'avez pas [close](../guides/tidy-up.md#clore-une-mission).
 Pour retirer les lignes de volee des réglages de votre agent : `volee agents remove`. Pour
 enlever aussi le reste : [Tout enlever](security.md#tout-enlever).
 
-**Ensuite :** [Est-ce sans danger ?](security.md) dit ce que volee lit, écrit et envoie.
+**Ensuite :** [votre façon de travailler](../guides/your-way.md) dit ce que vous pouvez ajouter, et ce dont vous pouvez
+vous passer. [Est-ce sans danger ?](security.md) dit ce que volee lit, écrit et envoie.

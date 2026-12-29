@@ -98,7 +98,8 @@ agents worked in stay. [The commands](security.md#remove-everything).
 ## Do I have to change how I work?
 
 No. Start your agents in your projects as before, and volee shows them. Missions and
-leads are there for the day you want them.
+leads are there for the day you want them. [What you can add, and what you can do
+without](../guides/your-way.md).
 
 ## Can an agent answer in my place?
 

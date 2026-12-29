@@ -32,7 +32,8 @@ it was in. The agents are fast. What runs out is your attention.
 - **It takes the work when you say so.** You merge the exact commit you read. If
   the branch moved since, volee refuses.
 - **It hands out work, if you want.** One agent on its own branch, or a small
-  team with a session that leads it.
+  team with a session that leads it. None of it is required: [your way of
+  working](../guides/your-way.md).
 
 ![In the tree, the selection starts on a worker in red, which waits for a permission. It goes up to the coordinator of its mission, up again to the lead, then back down to the worker.](../../../../public/films/tree.webp)
 *Follow the selection: a worker, its coordinator, then the lead above them.*

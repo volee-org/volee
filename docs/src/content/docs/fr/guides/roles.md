@@ -1,15 +1,16 @@
 ---
 title: Les rôles
-description: Quand un seul agent suffit, et quand choisir un worker, un lead ou une mission avec un coordinateur.
+description: Un seul agent suffit souvent. Ce qu'un worker, un lead ou un coordinateur peut vous apporter, et quand.
 ---
 
 volee montre tous vos agents de code sur un seul écran et peut en lancer pour vous. Un agent n'a pas
 besoin de rôle : vous l'ouvrez, vous lui parlez, il travaille. Les rôles servent quand une seule
-conversation ne suffit plus.
+conversation ne suffit plus. Ce sont des possibilités, pas des étapes à franchir : [votre façon de
+travailler](your-way.md) passe d'abord.
 
-Trouvez votre situation :
+Si l'une de ces situations est la vôtre, voici ce qui peut vous aider :
 
-| Votre situation | Ce qu'il vous faut |
+| Votre situation | Ce qui peut vous aider |
 | --- | --- |
 | Une seule tâche, que vous suivez vous-même | [Un agent](#une-seule-tâche--parlez-à-un-agent), sans rôle |
 | Plusieurs tâches sans rapport entre elles | [Un worker pour chacune](#un-travail-que-vous-confiez--un-worker) |
@@ -20,7 +21,7 @@ Trouvez votre situation :
 
 <!-- PICTURE: roles, the only drawing of the page: the same as on the English page, in French. -->
 
-Vous pouvez commencer sans rôle et en prendre un plus tard. Dans tous les cas, vous pouvez ouvrir
+Vous pouvez prendre un rôle plus tard, ou jamais. Dans tous les cas, vous pouvez ouvrir
 n'importe quel agent et lui parler. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut
 d'abord [une petite manipulation](../reference/agents.md#larrière-plan).
 
@@ -40,7 +41,7 @@ une fenêtre : écrivez votre phrase sur la ligne `what` (quoi), puis tapez `↵
 
 ## Une seule tâche : parlez à un agent
 
-**À choisir quand** vous avez une seule chose à faire et que vous voulez suivre le travail de près.
+**Utile quand** vous avez une seule chose à faire et que vous voulez suivre le travail de près.
 
 **Pour le lancer.** Ouvrez votre agent dans un terminal, comme d'habitude. volee le trouve.
 
@@ -59,8 +60,8 @@ quand il vous attend.
 Trois agents dans le même dossier écrasent les fichiers les uns des autres. Un **worker** a sa propre
 copie du projet. Trois workers peuvent donc travailler en même temps, et votre dossier reste libre.
 
-**À choisir quand** la tâche tient en quelques phrases. Pour plusieurs tâches indépendantes, prenez un
-worker par tâche. Pour un long travail, prenez un seul worker, qui enchaîne les étapes. Un worker ne
+**Utile quand** la tâche tient en quelques phrases. Des tâches indépendantes peuvent avoir
+chacune leur worker. Pour un long travail, un seul worker enchaîne les étapes. Un worker ne
 travaille que dans un projet.
 
 **Pour le lancer.** `espace`, `a`, `w`, une fois par worker. [Confier un travail à un
@@ -87,10 +88,10 @@ confiez est une **mission**, même avec un seul agent. Un `✓` vert signale un 
 
 ## Vous ne voulez plus tout suivre : un lead
 
-Avec cinq workers, vous passez la journée à les lancer, à lire leur travail et à leur dire quoi faire
+Avec cinq workers, vous risquez de passer la journée à les lancer, à lire leur travail et à leur dire quoi faire
 ensuite. Un **lead** s'en charge pour vous. Vous pouvez ne parler qu'à lui.
 
-**À choisir quand** vous avez plusieurs objectifs à la fois, et pour plusieurs jours. Pour trois petites
+**Utile quand** vous avez plusieurs objectifs à la fois, et pour plusieurs jours. Pour trois petites
 tâches à faire aujourd'hui, trois workers suffisent. Un seul lead suffit pour tous vos projets.
 
 **Ce n'est pas la solution quand** vous relancez un seul agent d'étape en étape : prenez [un
@@ -135,13 +136,13 @@ points et mener le tout à terme.
 
 C'est le **coordinateur** : l'agent responsable d'une mission.
 
-**À choisir quand** vous avez *un seul* objectif, dont les parties peuvent avancer ensemble, dans un
-projet ou dans plusieurs. **Dans un seul projet, commencez par un worker** : il peut faire la page, puis la
-route. Prenez un coordinateur quand deux agents côte à côte feraient gagner du temps, ou quand l'objectif
+**Utile quand** vous avez *un seul* objectif, dont les parties peuvent avancer ensemble, dans un
+projet ou dans plusieurs. **Dans un seul projet, un worker peut suffire** : il fait la page, puis la
+route. Un coordinateur est utile quand deux agents côte à côte feraient gagner du temps, ou quand l'objectif
 touche plusieurs projets, car un worker ne travaille que dans un seul.
 
-**Pour le lancer.** `espace`, `a`, `m`, puis cochez les projets. Si vous avez un lead, demandez-le-lui
-plutôt. [Mener une mission](run-a-mission.md)
+**Pour le lancer.** `espace`, `a`, `m`, puis cochez les projets. Si vous avez un lead, vous pouvez aussi le
+lui demander. [Mener une mission](run-a-mission.md)
 
 **Ce qu'il fait.** Il découpe l'objectif, lance un worker par partie, vérifie ce qu'ils livrent et
 tranche quand deux d'entre eux veulent modifier le même fichier. Chaque worker livre son travail dans la

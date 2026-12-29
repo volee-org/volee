@@ -7,7 +7,7 @@ A **mission** is a goal, the agents that work on it, and the list of what
 they have to do. volee opens one each time you give work, even to a single agent.
 
 With several agents, one of them is the **coordinator**: it splits the goal between the others, the
-**workers**, and follows them. [Roles](roles.md) says when that is worth it.
+**workers**, and follows them. [Roles](roles.md) says when that is worth it, and when a single agent is enough.
 
 ## Start a mission with a coordinator
 
@@ -78,8 +78,8 @@ Nothing reaches your own branch until you merge.
 
 ## Prepare a version
 
-If your project numbers its versions with git tags, such as `v1.4.0`, volee can keep what is found
-for the next one in the same place:
+This is optional. If your project numbers its versions with git tags, such as `v1.4.0`, volee can keep what is
+found for the next one in the same place:
 
 ```sh
 volee fix web \
