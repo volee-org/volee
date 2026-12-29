@@ -252,11 +252,22 @@ merges on red or publishes without your yes.
 A practice added by a later version is proposed, not done, to somebody who answered
 before it existed in the interface. A position written here covers what comes later.
 
-An advice you answer "not now" twice, for the same agent, project or mission, is not said
-again. The window lists what was silenced, and `g` gives it back.
+Where volee proposes, an advice is one part of the row of notices of the main screen, and
+`!` opens it: yes, not now, or always (see
+[the interface](interface.md#an-advice)). It is said only while the agent it is about
+rests and nothing waits for you, one at a time. An advice you answer "not now" twice, for
+the same agent, project or mission, is not said again. The window lists what was
+silenced, and `g` gives it back.
 
-In volee 0.32.0 the setting, the question and the window are there, and the practices
-come to follow them one after the other: until one does, its line says what it will do.
+For `auto_merge`, per project: `never` merges nothing and says nothing; `propose` offers
+the merge as an advice once the work would pass, and yes merges it; `look_after`, set
+apart for the project, merges by itself. A repository listed in `auto_merge_repos` merges
+as before until you choose something for `auto_merge` in that project. Under every
+position, nothing is merged on checks that fail, still run or cannot be read.
+
+In volee 0.32.0 the quiet reports and the automatic merge follow the setting, and the
+other practices come to follow it one after the other: until one does, its line says what
+it will do.
 
 ## reports
 

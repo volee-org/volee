@@ -17,7 +17,6 @@ use volee_core::state::AgentState;
 use volee_git::{Forge, Git, MergeMethod};
 use volee_proto::methods::AgentCard;
 use volee_proto::records::LaunchRecord;
-use volee_rules::Risk;
 use volee_store::{JournalEntry, NewJournalEntry, Store};
 
 use crate::agents_view::{Agents, Now};
@@ -61,6 +60,9 @@ pub(crate) enum By<'a> {
     Person,
     /// volee by itself, for this reason of the rules.
     Rule(&'a str),
+    /// volee, on the person's yes to its advice, for this reason: the checks
+    /// are asked for as for a rule.
+    Advice(&'a str),
     /// The lead of this name, as the person asked it (ADR 0036). Nobody reads
     /// a confirmation: what a person could still decide to pass is refused.
     Lead(&'a str),
@@ -125,6 +127,10 @@ pub(crate) struct Actions {
     assessments: Arc<Assessments>,
     agents: Arc<Agents>,
     projects: Option<PathBuf>,
+    /// The setting of good practice, once the daemon gave it (ADR 0079).
+    practices: std::sync::OnceLock<Arc<crate::practice::Practices>>,
+    /// The merges that were proposed as an advice.
+    proposed: Mutex<by_setting::Proposed>,
     /// One merge at a time: two merges of one repository must not race.
     merging: Mutex<()>,
     /// The sessions a text is being handed to: two resumes of one session at
@@ -481,6 +487,8 @@ impl Actions {
             assessments: parts.assessments,
             agents: parts.agents,
             projects: parts.projects,
+            practices: std::sync::OnceLock::new(),
+            proposed: Mutex::default(),
             merging: Mutex::new(()),
             handing: Handing::default(),
             unread: Mutex::default(),
@@ -677,7 +685,7 @@ impl Actions {
             &target,
             merge::Ask {
                 checks_passed: !matches!(by, By::Person),
-                checks_twice: matches!(by, By::Rule(_)),
+                checks_twice: matches!(by, By::Rule(_) | By::Advice(_)),
                 dry_run,
             },
         );
@@ -695,6 +703,10 @@ impl Actions {
                 let message = match by {
                     By::Rule(reason) => format!(
                         "Merged automatically by your rules ({reason}). {}",
+                        merged.message
+                    ),
+                    By::Advice(reason) => format!(
+                        "Merged on your yes to the advice ({reason}). {}",
                         merged.message
                     ),
                     By::Lead(name) => format!("merged by agent {name}: {}", merged.message),
@@ -739,6 +751,10 @@ impl Actions {
         }
     }
 
+    fn proposed(&self) -> std::sync::MutexGuard<'_, by_setting::Proposed> {
+        self.proposed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn waits(&self) -> std::sync::MutexGuard<'_, HashMap<(String, String), Instant>> {
         self.waits.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -758,7 +774,12 @@ impl Actions {
     }
 
     /// Merges what the rules allow by themselves, once per tip. Blocking.
-    pub(crate) fn merge_by_rules(&self, cards: &[AgentCard], stop: &watch::Receiver<bool>) {
+    pub(crate) fn merge_by_rules(
+        self: &Arc<Self>,
+        cards: &[AgentCard],
+        stop: &watch::Receiver<bool>,
+    ) {
+        self.withdraw_merges(cards);
         for agent in cards.iter().filter(|agent| agent.finished_work) {
             if *stop.borrow() {
                 return;
@@ -783,9 +804,12 @@ impl Actions {
             let Some(view) = self.assessments.assess(&target) else {
                 continue;
             };
-            if !view.auto_merge.allowed || view.level == Risk::High {
-                continue;
-            }
+            // Never, propose or do it: the setting says, for this project.
+            let reason = match by_setting::decide(self.practices(), &target, &view) {
+                by_setting::Try::No => continue,
+                by_setting::Try::Merge(reason) => (reason, true),
+                by_setting::Try::Propose(reason) => (reason, false),
+            };
             // Once per tip, whatever came of it: a failing merge is not
             // retried in a loop, the person sees it in the journal.
             if self
@@ -809,7 +833,12 @@ impl Actions {
             if self.agents.may_work(&sessions, &folders) {
                 continue;
             }
-            let done = self.merge(agent, By::Rule(&view.auto_merge.reason), false);
+            let (reason, merge) = reason;
+            if !merge {
+                self.propose_merge(agent, &target, &tip, &reason);
+                continue;
+            }
+            let done = self.merge(agent, By::Rule(&reason), false);
             tracing::info!(branch = %target.branch, ok = done.ok, "automatic merge");
         }
     }
@@ -1236,6 +1265,7 @@ pub(crate) async fn watch_auto_merge(
     }
 }
 
+mod by_setting;
 #[cfg(test)]
 mod checks_tests;
 #[cfg(test)]

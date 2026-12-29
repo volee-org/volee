@@ -537,7 +537,7 @@ async fn feed(
             built.unreadable = settled.trouble();
             built.lead_answers = settled.on(crate::settings::ANSWERS);
             built.settings = settled.rows().to_vec();
-            built.practice = settings.practice.view();
+            built.practice = settings.practice.view(&built);
             (built, settled)
         })
         .await;
@@ -2720,6 +2720,10 @@ impl Sources {
                 .ok()
                 .filter(|count| *count > 0),
             quota,
+            crons: weight
+                .crons
+                .and_then(|crons| u32::try_from(crons).ok())
+                .filter(|c| *c > 0),
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.clone().filter(|_| busy),

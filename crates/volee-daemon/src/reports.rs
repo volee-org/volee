@@ -2243,6 +2243,49 @@ fn mode_of(practices: &crate::practice::Practices, snapshot: &Snapshot, parent: 
     }
 }
 
+/// The advice of the quiet reports (ADR 0079, 5.3 and section 4): the wake of
+/// `parent` by `report` asked it nothing and was dear. It is said once the
+/// parent rests again. The wake left already, so nothing is left to do for
+/// this one: "always" holds the next ones.
+fn advice_of(
+    parent: &str,
+    held: &Held,
+    report: &Report,
+    snapshot: &Snapshot,
+    quiet: &Quiet,
+) -> crate::practice::Offer {
+    use volee_core::practice::{QUIET_REPORTS, Scope, Subject};
+    let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
+    let about = (report.parent_name.clone()).unwrap_or_else(|| parent.chars().take(8).collect());
+    let tokens = quiet.weighs(parent).tokens;
+    let size = tokens.map_or_else(String::new, |tokens| {
+        format!(" of {}k tokens", tokens / 1000)
+    });
+    let cache = match held.why {
+        volee_proto::report::HeldWhy::Cold => "its cache was cold",
+        _ => "its cache could not be read",
+    };
+    let project = agent.and_then(|a| a.repo.clone());
+    crate::practice::Offer {
+        practice: QUIET_REPORTS,
+        part: volee_core::practice::Part::Act,
+        subject: Subject::Agent(parent.to_owned()),
+        about: about.clone(),
+        event: report.id.clone(),
+        agent: Some(parent.to_owned()),
+        always: project.clone().map_or(Scope::All, Scope::Project),
+        project,
+        mission: agent.and_then(|a| a.mission.clone()),
+        seen: format!("a report woke {about} and asked it nothing, and {cache}"),
+        why: format!(
+            "its whole conversation{size} was written again. Held, such a report rides on its \
+             next turn"
+        ),
+        cost: tokens.unwrap_or(0),
+        yes: None,
+    }
+}
+
 /// How often the advice of the quiet reports is said for one parent.
 const ADVICE_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -2721,7 +2764,7 @@ fn round(
                     continue;
                 }
                 // Under "volee proposes" nothing is held: the wake leaves as before,
-                // and the Journal says what holding it would have spared.
+                // and what holding it would have spared is offered as an advice.
                 let spared = (quiet.mode_for(&parent) == Mode::Propose)
                     .then(|| read(path).quiet_of(&parent, &quiet, now))
                     .flatten()
@@ -2749,17 +2792,7 @@ fn round(
                 }
                 if let (Some(held), Some(report)) = (spared, reports.first()) {
                     memory.advised.insert(parent.clone(), now);
-                    let why = match held.why {
-                        volee_proto::report::HeldWhy::Cold => "its cache is cold",
-                        _ => "its cache could not be read and its conversation is heavy",
-                    };
-                    let said = format!(
-                        "advice: this wake asks its parent nothing, and {why}, so its whole \
-                         conversation is written again. volee can hold such reports until its \
-                         next turn: set `quiet_reports` to \"volee looks after it\" in the \
-                         settings (,)"
-                    );
-                    note(actions, report, now, true, &said);
+                    practices.offer(advice_of(&parent, &held, report, fresh, &quiet));
                 }
                 memory.wakes.insert(parent, now);
                 let ended = Ended {

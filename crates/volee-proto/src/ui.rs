@@ -413,6 +413,10 @@ pub struct UiAgent {
     /// (ADR 0079, 5.9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota: Option<crate::weight::QuotaWait>,
+    /// How many prompts its last turn left scheduled (`session_crons` of its
+    /// `Stop`): it will work again by itself, so it does not rest for an advice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crons: Option<u32>,
     /// What it launched and that runs or just ended, oldest first: its
     /// subagents, background commands, monitors and programs. All that runs, the
     /// failures it did not take up ([`Drone::stays`]) and the last [`ENDED`] that

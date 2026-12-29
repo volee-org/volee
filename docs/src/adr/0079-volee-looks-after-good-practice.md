@@ -136,6 +136,19 @@ unasked, never what it shows: a number that is right is shown to everybody.
   asked whether to advise, and no hook of the `prompt` kind is used.
 - **Written in the Journal**: what was seen, the rule and its value, what was done or
   answered, and how to undo it.
+- **One place.** Whatever sees the fact of a practice offers it to one function of the
+  daemon, with the practice, the subject, the fact and its number, and what yes would do.
+  That function alone decides whether and when it is shown, by the rules above, and
+  withdraws it when the fact is taken back. There is no clock in it: an advice is tied to
+  the event that was measured, the same event is never said twice, and the one that is
+  shown stays until it is answered or withdrawn. So `advice_gap` is not a delay between
+  two advices; what separates them is the answer of the person.
+- **Where it is read.** One part of the notice row of the main screen: what was seen with
+  its number and, where the width allows, why. One key (`!`) opens it from any agent, and
+  the window says whom it is about and what each answer does. "yes" acts at once, with no
+  second confirmation: an advice only ever offers what the practice would do by itself,
+  never an act of section 2. When nothing is left to do for the event, only "always" and
+  "not now" are offered. It is in no list of Messages, of the rail or of History.
 
 ### 5. The practices
 
@@ -238,11 +251,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Nothing is lost: the hold is written in the file of the reports, so a held report
   survives the daemon, and it leaves once, with the proof ADR 0030 asks. The key that
   sends it now only frees it: the same wake carries it.
-- Under `propose` nothing is held. The wake leaves as in 0.31, and its line in the
-  Journal carries the advice: what the wake asked (nothing), the state of the cache, and
-  where to turn the practice on. Once a day per parent at most, and not at all once the
-  advice was refused twice for that agent. It is a line of the Journal, not a card with
-  three answers yet: that comes with the advice of section 4.
+- Under `propose` nothing is held. The wake leaves as in 0.31, and it is offered as an
+  advice of section 4: what the wake asked (nothing), the state of the cache and the size
+  that was written again. Once a day per parent at most, and not at all once the advice
+  was refused twice for that agent. The wake already left when the advice is said, so
+  nothing is left to do for that one: the advice offers "always" and "not now", not "yes".
 - Class: **on by default**. Off, reports leave as they do in 0.31.
 
 **5.4 A check that passes or fails, in each brief (`check_in_brief`).**
@@ -380,6 +393,25 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   decisions taken, checks done) is in no figure, and the line says so.
 - Class: **advised**, and never a refusal: the launch goes on as asked on any answer but
   yes. Six and eight missions are few; the ranges are wide.
+
+**5.12 The automatic merge (`auto_merge`).**
+- Page: none. It is volee's own, and it existed before this decision: `auto_merge` and
+  `auto_merge_repos` of `rules.lua`.
+- Fact: a finished work whose rules allow the merge (a low risk, nothing a rule refuses),
+  on a base that was said and not guessed, said to be done by its agent, with checks that
+  pass, read twice.
+- The setting decides per project. `never`: nothing, and nothing is said. `propose`: once
+  that work would pass, an advice whose yes merges it, and whose "always" sets the
+  practice apart for that project. `look_after`, set apart by its name for the project:
+  the merge, as before. A general position never merges: under it, the merge is proposed.
+- `auto_merge_repos` keeps working as it did: a repository it lists is a project where
+  the practice is set apart, until the person chooses something for that practice there,
+  which then wins. The window says where the position comes from.
+- The limit holds under every position (section 2): never on checks that fail, still run
+  or cannot be read, never on a high risk, never on a guessed base, never what a rule
+  refuses. The advice is offered only for a merge that would pass, and yes asks for the
+  checks again.
+- Class: **advised**.
 
 ### 6. What is left to Claude Code, and what only volee sees
 
