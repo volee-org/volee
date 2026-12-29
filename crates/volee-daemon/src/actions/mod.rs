@@ -700,18 +700,7 @@ impl Actions {
         }
         match outcome {
             Ok(merged) => {
-                let message = match by {
-                    By::Rule(reason) => format!(
-                        "Merged automatically by your rules ({reason}). {}",
-                        merged.message
-                    ),
-                    By::Advice(reason) => format!(
-                        "Merged on your yes to the advice ({reason}). {}",
-                        merged.message
-                    ),
-                    By::Lead(name) => format!("merged by agent {name}: {}", merged.message),
-                    By::Person => merged.message,
-                };
+                let message = by_setting::merged(&by, merged.message);
                 self.write(&target, &tip, "merge", true, automatic, &message);
                 Done { ok: true, message }
             }

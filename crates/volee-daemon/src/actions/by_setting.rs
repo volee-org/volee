@@ -88,14 +88,25 @@ pub(super) fn decide(practices: Option<&Practices>, target: &Target, view: &Risk
     }
 }
 
+/// What the Journal says of a merge, by who asked for it.
+pub(super) fn merged(by: &By<'_>, message: String) -> String {
+    match by {
+        By::Rule(reason) => format!("Merged automatically by your rules ({reason}). {message}"),
+        By::Advice(reason) => format!("Merged on your yes to the advice ({reason}). {message}"),
+        By::Lead(name) => format!("merged by agent {name}: {message}"),
+        By::Person => message,
+    }
+}
+
 /// The finished works whose merge was proposed, by session: the project and
 /// the tip the advice was about.
 pub(super) type Proposed = HashMap<String, (String, String)>;
 
 impl Actions {
     /// Lets the setting of good practice decide of the automatic merge.
-    pub(crate) fn follow(&self, practices: Arc<Practices>) {
+    pub(crate) fn following(self, practices: Arc<Practices>) -> Self {
         let _ = self.practices.set(practices);
+        self
     }
 
     pub(super) fn practices(&self) -> Option<&Practices> {

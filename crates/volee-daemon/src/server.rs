@@ -550,8 +550,7 @@ async fn start_hook_server(
         };
         match crate::actions::Actions::open(parts, &hook_config.database) {
             Ok(actions) => {
-                let actions = Arc::new(actions);
-                actions.follow(Arc::clone(&shared.practice));
+                let actions = Arc::new(actions.following(Arc::clone(&shared.practice)));
                 merging = Some(tokio::spawn(crate::actions::watch_auto_merge(
                     Arc::clone(&actions),
                     agents,
