@@ -50,7 +50,8 @@ class Sandbox:
         """What somebody else commits in the project."""
         for file, text in files.items():
             J.write_text(os.path.join(self._path(project), file), text)
-        self._git(project, "add", "-A")
+        # Never the copies of the agents, which are in the project's own folder.
+        self._git(project, "add", "--", *(files or ["."]))
         self._git(project, "commit", "-q", "-m", message)
 
     def worker(self, project, name, task):

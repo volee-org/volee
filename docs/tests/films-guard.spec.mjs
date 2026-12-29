@@ -8,11 +8,11 @@ const says = (path) => `║  the checkout is as it was (git -C   ║\n║  ${pat
 const shown = (words, trial) => () => refuse(words, "a film", trial);
 
 test("a film shows the folder of its own trial, and no other one", () => {
-  expect(shown(says(`${TRIAL}/home/shop-api`), TRIAL)).not.toThrow();
-  expect(shown(says(`${TRIAL}/home/shop-api`)), "nobody said it is the trial").toThrow(/private/);
-  for (const path of ["/private/tmp/vj-ffffffff/home/shop-api", `${TRIAL}0/home`, "/private/etc/hosts", "/Users/somebody/notes"]) {
+  expect(shown(says(`${TRIAL}/shop-api`), TRIAL)).not.toThrow();
+  expect(shown(says(`${TRIAL}/shop-api`)), "nobody said it is the trial").toThrow(/private/);
+  for (const path of ["/private/tmp/vj-ffffffff/shop-api", `${TRIAL}0/shop-api`, "/private/etc/hosts", ["", "Users", "somebody", "notes"].join("/")]) {
     expect(shown(says(path), TRIAL), path).toThrow(/private/);
-    expect(shown(`${says(`${TRIAL}/home/shop-api`)}\n${says(path)}`, TRIAL), `${path}, beside the trial`).toThrow(/private/);
+    expect(shown(`${says(`${TRIAL}/shop-api`)}\n${says(path)}`, TRIAL), `${path}, beside the trial`).toThrow(/private/);
   }
 });
 
