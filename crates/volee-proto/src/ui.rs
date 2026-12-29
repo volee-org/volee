@@ -142,6 +142,9 @@ pub struct Snapshot {
     /// The settings of volee (ADR 0066): each interface follows them at once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<crate::settings::Setting>,
+    /// What volee does of good practice by itself (ADR 0079), as the person set it.
+    #[serde(default)]
+    pub practice: crate::practice::View,
     /// The held questions their lead has first (ADR 0031), by id, and until
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
