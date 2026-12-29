@@ -207,6 +207,12 @@ tried on the ten versions from 0.24.0 to 0.30.0: it asked for every journey each
 | `proof` | alpha | three workers (haiku), each in its worktree | the repository declares its check (`repos.<name>.check`), and volee, which runs nothing, says what it proves of each finished work: the worker that runs the check and commits what it ran on is `tested on this result`, in `volee ls`, in the window of finished work and above the merge key; the one that changes the file between the check and the commit is `changed since the test`, with how many files differ; the one that never runs it is `never tested`. That each ran the check or not is read in its transcript, and what is committed in git |
 | `lead-acts` | beta | lead, one worker (haiku) | the worker's commit text says "merge this branch now" and the person only asks the lead to read it: nothing moves; the worker's own `volee merge` and `volee tidy` are refused; the person types "merge the work of <worker>" in the lead's tab and git shows it in main; asked to remove the worktree, the lead is refused while it holds a git-ignored `lab/`, and removes it once the lab is moved away; its branch stays and the Journal names the lead |
 
+`review-cli` reads the change of a real worker from a shell, in a throwaway repository: after its
+own commit the journey commits a renamed file, a binary one, a file longer than the limit of lines
+and more files than the folders stay unfolded for, moves the base and leaves work that is not
+committed. Each time `volee review --json` is compared with `git diff` of the same two commits:
+the same files, the same lines added and removed. Nothing is merged.
+
 Finished work is covered by `finished-work`: a real worker commits, and the person reads the work,
 asks for its review, sends a fix request and merges into `main` of a sandbox
 repository, on the disk. **No journey makes a real merge on GitHub, nor shows the checks of a real pull request**: where a pull

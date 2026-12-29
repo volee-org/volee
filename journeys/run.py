@@ -29,7 +29,7 @@ JOURNEYS = ["cli", "home-closed", "first-run", "permission", "question", "questi
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "proof",
+            "proof", "review-cli",
             "agent-registry", "launch", "mission", "one-mission", "under-way", "closed-while-alive", "mission-branch", "mission-actions", "worktrees", "prepare", "free-room", "many-worktrees", "closed-left", "close-decisions", "set-aside", "lead-sets-aside", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "between-agents", "messages-screen", "merge-checks", "setup-ai", "setup-tui-ai", "never-trusted", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "multiplexer-tmux", "multiplexer-tuios", "multiplexer-herdr", "typing-first", "command-hooks", "legacy-hooks", "ignore", "sound", "waits-in-text", "cut-answer", "quiet-hours", "description", "drones", "shown", "requests-over-view", "all-tree", "tree-zoom", "sudden-changes", "mouse-select", "mouse-multiplexers", "write-to-agent", "who-calls", "who-is-the-person", "birds", "birds-by-themselves", "resume", "clear-keeps-role", "same-name", "settings", "tune-change", "tune-cut", "tune-window", "rename-mission"]
 
 # What nobody can do without: volee starts and updates, a decision reaches the agent, work is
