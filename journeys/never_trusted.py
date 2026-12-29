@@ -26,6 +26,9 @@ SETUP = "volee setup"
 # The words of Claude Code's own question, and of its first answer.
 QUESTION = "trust this folder"
 YES = "Yes, I trust this folder"
+# Where volee may start the AI of the guided start, whatever the folder it was typed in.
+FIRST = "first-start"
+OPENS = "t opens Claude Code"
 WORK = "Reply with the single word ok. Use no tool."
 
 
@@ -46,7 +49,8 @@ def trust_nothing(j):
 
 def says_why(screen, folder):
     """Whether a screen says that the folder is not trusted, names it, and says it to the end: a
-    sentence cut at the edge of its window does not say what to do."""
+    sentence cut at the edge of its window does not say what to do. The AI of the guided start may
+    work in a folder of volee's own, `FIRST`."""
     rows = [row.strip(" ┃│╭╮╰╯") for row in screen.splitlines()]
     at = next((n for n, row in enumerate(rows) if "trust" in row.lower() and QUESTION not in row), None)
     if at is None:
@@ -58,7 +62,8 @@ def says_why(screen, folder):
     while last + 1 < len(rows) and rows[last + 1]:
         last += 1
     said = rows[first:last + 1]
-    return not any(row.endswith("…") for row in said) and os.path.basename(folder) in "".join(said)
+    names = (os.path.basename(folder), FIRST)
+    return not any(row.endswith("…") for row in said) and any(name in "".join(said) for name in names)
 
 
 def answered(j, ui, what, name, folder):
@@ -106,8 +111,35 @@ def to_the_ai(j, ui):
     j.config()  # Its own port and its silence again: the guided start wrote another one.
 
 
-def in_the_guided_start(j, what, folder):
-    """The AI of the guided start in `folder`, then the start goes on without it."""
+def opens_it(j, ui, what, yes):
+    """`t`, where volee offers it: Claude Code's own question in a terminal, answered yes or no.
+    volee starts the session after a yes, once that terminal is left, and says why again after a no."""
+    ui.keys("t")
+    j.require(what + ": t shows Claude Code's question", ui.sees(YES, timeout=60), ui.screen())
+    ui.show(what + ": the question")
+    j.check(what + ": nothing is trusted before the answer", not trusted(j), trusted(j))
+    if N.mode(ui) == "NORMAL":
+        j.require(what + ": i gives the keyboard to the question", N.write(ui))
+    time.sleep(1)
+    wanted = YES if yes else "No, exit"
+    for _ in range(3):
+        if any("❯" in line and wanted in line for line in ui.screen().splitlines()):
+            break
+        ui.keys("Up" if yes else "Down")
+        time.sleep(0.5)
+    j.require(what + ": the answer is chosen: " + wanted, any(
+        "❯" in line and wanted in line for line in ui.screen().splitlines()), ui.screen())
+    ui.keys("Enter")
+    j.require(what + ": the question is gone", ui.lacks(YES), ui.screen())
+    j.check(what + ": trusted by that answer only", j.wait(lambda: bool(trusted(j)) == yes, 10, 0.5), trusted(j))
+    time.sleep(1)
+    if N.mode(ui):
+        N.leave(ui)
+
+
+def in_the_guided_start(j, what, folder, yes):
+    """The AI of the guided start in `folder`, then the start goes on: with the AI after a `yes` to
+    Claude Code's question, without it otherwise."""
     # As on a machine where volee was never opened: the guided start opens by itself.
     for path in (j.config_file, os.path.join(j.state_dir, "setup-seen")):
         if os.path.exists(path):
@@ -118,10 +150,22 @@ def in_the_guided_start(j, what, folder):
     seen = answered(j, ui, what, SETUP, folder)
     if seen == "asked":
         j.check(what + ": ctrl+q gives volee back", N.leave(ui, SETUP))
-    else:
-        ui.keys("m")
-        j.check(what + ": m goes on without an AI, to the projects",
-                ui.sees("your projects", timeout=30), ui.screen())
+        return ui
+    if OPENS in ui.screen():
+        opens_it(j, ui, what, yes)
+        if yes:
+            own = os.path.join(j.state_dir, FIRST)
+            session = j.wait(lambda: N.find_session(j, SETUP, own), 90, 1)
+            j.check(what + ": the AI starts once its folder is trusted", session, ui.screen()[-1500:])
+            if session:
+                N.adopt_id(j, session)
+                j.check(what + ": and volee opens it", N.opened(ui, SETUP, 30) and N.leave(ui, SETUP), ui.screen())
+            return ui
+        j.check(what + ": after a no, volee says why again, whole", j.wait(
+            lambda: says_why(ui.screen(), folder), 60, 0.5), ui.screen())
+    ui.keys("m")
+    j.check(what + ": m goes on without an AI, to the projects",
+            ui.sees("your projects", timeout=30), ui.screen())
     return ui
 
 
@@ -136,9 +180,9 @@ def run(j):
     j.require("nothing is trusted", not trusted(j), trusted(j))
     j.require("the journey's daemon starts", j.start_daemon())
 
-    first = in_the_guided_start(j, "a new folder", new)
+    first = in_the_guided_start(j, "a new folder", new, yes=False)
     trust_nothing(j)
-    second = in_the_guided_start(j, "the home folder", home)
+    second = in_the_guided_start(j, "the home folder", home, yes=True)
     j.tmux("kill-window", "-t", first.window)
     trust_nothing(j)
 

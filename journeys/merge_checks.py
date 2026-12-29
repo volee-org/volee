@@ -159,10 +159,21 @@ def _run(j):
         done = j.wait(lambda n=name, r=role: j.volee("link", n, *r).returncode == 0, 60, 2)
         j.require("{} is linked: {}".format(name, role[0]), done, j.volee("link", name, *role).stderr)
 
-    def merge(label, *more, by=None):
-        env = dict(j.env, CLAUDE_CODE_SESSION_ID=by.session_id) if by else None
-        done = j.run([j.command, "merge", workers[label].name, *more], env=env)
+    def merge(label, *more):
+        done = j.run([j.command, "merge", workers[label].name, *more])
         return " ".join((done.stdout + done.stderr).split())
+
+    def asks(label, *more):
+        """The same, asked by the lead: typed with `!` in its terminal, where no model has a say. volee
+        reads who calls from the processes."""
+        said = os.path.join(j.workdir, "said-" + label)
+        j.require("the lead rests", j.wait(lead.resting, 90, 1), lead.pane.screen()[-800:])
+        lead.pane.keys("!")
+        lead.pane.type("{} merge {} {} > {} 2>&1; echo over >> {}".format(
+            j.command, workers[label].name, " ".join(more), said, said), pause=1)
+        lead.pane.keys("Enter")
+        j.wait(lambda: (J.read_text(said) or "").endswith("over\n"), 60, 0.5)
+        return " ".join((J.read_text(said) or "").split())
 
     def lines(label):
         """The Journal's lines on the merge of that branch, the oldest first."""
@@ -182,7 +193,7 @@ def _run(j):
                                ("unread", "could not be read", ("--dry-run",)),
                                ("runs", "still run", ()), ("late", "are not known yet", ()),
                                ("none", "are not known yet", ())):
-        said = merge(label, *more, by=lead)
+        said = asks(label, *more)
         j.check("the lead is refused, {}: {}".format(label, words), of[label] + words in said, said[:300])
         j.check("and nothing was merged: " + label, forge.merged(branch[label]) is None)
     j.check("no line in the Journal for what only waits", not any(map(lines, ("runs", "late", "none"))),
@@ -231,8 +242,9 @@ def _run(j):
     j.check("everything that merged by itself had checks that pass, or none", all(
         call["checks"] in (PASSES, []) for call in forge.calls()
         if "merges" in call and call["merges"] != forge.number(branch["fails"])))
-    j.check("volee asked nothing that `gh` does not know", not any(c.get("unknown") for c in forge.calls()),
-            [c["words"] for c in forge.calls() if c.get("unknown")])
+    # Claude Code has questions of its own for `gh`: who is logged in, the issues of the person.
+    strange = [c["words"] for c in forge.calls() if c.get("unknown") and c["words"][0] not in ("auth", "issue")]
+    j.check("volee asked nothing that `gh` does not know", not strange, strange)
     j.check("main did not move here: the forge merges", j.sandbox.head() == main)
 
 
