@@ -78,6 +78,19 @@ return {
     --                        -- "none" plays nothing.
   },
 
+  -- What volee does of good practice by itself. You are asked once, and you
+  -- change it in the settings (`,`): a line here holds unless you choose over
+  -- it there. One word for everything, or a table with its scopes; the
+  -- narrowest wins, and a practice set apart by its name wins over a scope.
+  -- practice = {
+  --   position = "propose",  -- "look_after": volee does it and tells you;
+  --                          -- "propose": it advises, one key does it;
+  --                          -- "never": nothing done, nothing said
+  --   apart = { quiet_reports = "never" },
+  --   projects = { ["my-app"] = { position = "propose", apart = { auto_merge = "look_after" } } },
+  --   missions = { ["fix-login"] = "never" },
+  -- },
+
   reports = {
     -- When a worker or a coordinator finishes, fails or asks, the agent
     -- above it (its coordinator, or its lead) gets a short report: at its

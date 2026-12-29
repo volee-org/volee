@@ -65,6 +65,26 @@ feeling here.
   up the others. The question asked stays one.
 - The choice is the person's: it lives in the file volee writes (ADR 0066), under
   `config.lua` for who wants it in Lua, and no agent changes it.
+- **Set apart wins over a scope.** A practice set apart by its name wins over the
+  position of a scope, even of a narrower one: "never merge by itself", said for
+  everything, is not undone by a project set to `look_after`. Between two of the same
+  kind the narrowest wins. The position of a scope does what is on by default and only
+  proposes what is advised; a practice set to `look_after` by its name is done, which is
+  what "always" writes.
+- **How the files say it.** Both say it under `practice`: one word for everything, or
+  `position`, `apart` (practices by name), `projects` and `missions` (scopes by name,
+  each a word or a table of its own). Each position follows the order of ADR 0066 by
+  itself: chosen in volee over the line of `config.lua`, then that line, then chosen
+  while there was none. `settings.json` also keeps `known`, the list of practices that
+  was there when the question was answered, and `asked`, once the question was put to
+  somebody who updated. A position written in `config.lua` answers the question and
+  covers every later list. A word that is not understood is said in the window and costs
+  no other line. When `config.lua` does not load or `settings.json` cannot be read,
+  nothing can be told: volee does nothing new and says which file.
+- **One function decides** (`volee_core::practice`): for a practice, its side (what volee
+  does by itself, or its advice) and a place (project, mission), it answers do, propose
+  or nothing, and why. What section 2 lists is not behind it at all: no answer of that
+  function is a yes for one of those acts.
 
 ### 2. What is never automatic
 
