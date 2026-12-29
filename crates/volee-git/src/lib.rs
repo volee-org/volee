@@ -84,6 +84,7 @@ mod remote;
 mod replay;
 pub mod sensitive;
 mod taken;
+mod tree;
 
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
@@ -98,6 +99,7 @@ pub use place::main_checkout;
 pub use remote::RepoSlug;
 pub use replay::{Replay, all_taken_back};
 pub use taken::{Among, Carried, Content, lines_in};
+pub use tree::FilesTree;
 
 /// Everything volee asks of git.
 ///
