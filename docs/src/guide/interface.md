@@ -403,6 +403,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
+| `space a h` | Send now the [reports volee holds](#reports-that-ask-nothing) for the selected agent |
 | `space a t` | Tell it the role that waits, now |
 | `space a n` | [Give the mission another name](#another-name-for-a-mission) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
