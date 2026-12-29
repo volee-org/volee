@@ -153,6 +153,25 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   and the reason, which is printed. In doubt, the person's default.
 - Lever: `--model` and `--effort` at launch. A change later is ADR 0067, and the request
   is answered with its price first (`estimated_cache_write_usd` when Claude Code gives it).
+- What a change later costs, in the page's words
+  (<https://code.claude.com/docs/en/prompt-caching>). The model: "each model has its own
+  cache. Switching models recomputes the entire request even when the content is
+  identical." The effort: "on most models, each effort level has its own cache, so
+  changing effort mid-session recomputes the entire request." The exception: "On Fable
+  5.1 and later, Opus 5.5 and later, Sonnet 5.5 and later, and Haiku 5.5, your setup
+  decides whether an effort change keeps the cache", and then "An API key or a Claude
+  subscription: by default, the cache stays intact"; "Amazon Bedrock, Google Cloud's
+  Agent Platform, or a Claude apps gateway: keeping the cache requires Claude Code
+  v2.1.347 or later"; "You set `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, or your
+  organization has a HIPAA configuration: the next request has no cache hits".
+- What the page does not say: which setting "by default" stands for; Microsoft Foundry,
+  Claude Platform on AWS and a gateway set with `ANTHROPIC_BASE_URL`; whether usage
+  credits past a plan's limit change the answer; and the models that lose the cache are
+  not listed, they are every model the exception does not name.
+- So volee treats a change of effort as costly, like a change of model: it is never done
+  to save, and its price is said first. It says "the cache is kept" only when it has read
+  both the model, as one the exception names, and the setup, as one of the first two; it
+  cannot read a HIPAA configuration, so even then the sentence says "by the page".
 - Class: **on by default**. Off, every launch uses the person's own default.
 
 **5.3 Wakes for nothing, and grouped reports (`quiet_reports`).**
@@ -241,6 +260,34 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   near, and N agents work" (`quota_near`, from study c) is **advised**, and exists only
   where the percentage is known.
 
+**5.10 A command that only waits (`long_wait`).**
+- Page: none states it as a practice. It was seen in the mission that wrote this record:
+  one agent stayed ten hours in a loop that slept and looked again, its turn never ended,
+  and nothing could reach it.
+- Fact, two parts. A `PreToolUse` of an agent with no `PostToolUse` nor
+  `PostToolUseFailure` for the same call for longer than `wait_too_long`; or calls of
+  the same waiting kind that follow each other, with nothing else between them, for
+  longer than that in all. And the kind of the command, read from `tool_input.command`
+  by a fixed table, never by a model: a `sleep`, a loop whose body sleeps and reads
+  again, a `watch`, a `tail -f`, a wait on a process. A command the table does not know
+  (a build, a test run) is not called a wait: volee shows since when it runs, which is a
+  fact and in no class.
+- What volee says, and to whom. To the person, on the agent's card and once in the
+  Journal: "<agent> has only waited for <duration>: `<first words of the command>`. Its
+  turn has not ended, so no message reaches it." To the agent above it, one line in its
+  next report, and never a wake of its own. To the agent itself, nothing: its turn is
+  open, and volee types into no session (ADR 0015).
+- What volee never does: stop the command, end the turn, or stop the agent. The person
+  does, or the agent above through what it may already do.
+- Class: **forced, as a notice**, like 5.6. It rests on a measured fact, it changes
+  nothing, and the harm it shows is one the person cannot see otherwise: an agent that
+  looks at work and does nothing, while what waits for it waits too. The cost of being
+  wrong is one line.
+- The cause is treated where it starts: every brief volee writes says, at every position
+  of the setting, "never wait in a loop (no sleep, no polling): when something holds you,
+  say what and end your turn; volee wakes you". It is volee's own text, and it is what
+  makes a wake possible: a turn that has not ended cannot be woken.
+
 ### 6. What is left to Claude Code, and what only volee sees
 
 Claude Code already advises inside one session, with a key to apply it: `/usage` lists
@@ -268,6 +315,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.7 short instructions | yes | hook for Claude Code; file names elsewhere (ADR 0023) |
 | 5.8 right window | no | Claude Code only |
 | 5.9 quota stops | no | Claude Code and its plans only |
+| 5.10 a command that only waits | yes | hooks for Claude Code; nothing elsewhere yet |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -276,8 +324,9 @@ gets no advice: volee does not guess a size from a word count, nor a quota from 
 
 Somebody with one agent and no mission meets the question of section 1 once, and then:
 5.1 (the heavy session, said when the agent rests), 5.7 (their instructions), 5.8 (the
-right percentage) and 5.9 (a stop by the quota shown for what it is); 5.2 and 5.4 when
-they start the agent from volee. Lines 5.3, 5.5 and 5.6 need a second agent and are never
+right percentage), 5.9 (a stop by the quota shown for what it is) and 5.10 (a command
+that only waits); 5.2 and 5.4 when they start the agent from volee. Lines 5.3, 5.5 and
+5.6 need a second agent and are never
 seen. No word of this decision supposes a lead, a mission, a release or work in parallel,
 and with `never` volee is a viewer that shows right numbers.
 
@@ -295,6 +344,7 @@ All from study c. The names are provisional.
 | `brief_max_lines` | the length a brief of volee must not pass, and the length from which a person's file is advised on |
 | `quota_near` | the share of a quota window from which the number of agents is advised on |
 | `advice_gap` | the least time between two pieces of advice |
+| `wait_too_long` | how long a command that only waits may run before the notice |
 
 ## Consequences
 
@@ -312,6 +362,12 @@ All from study c. The names are provisional.
 - Some advice will not exist on some machines: no quota number without a status line that
   reports it, no measure for another agent program. That is accepted over a guess.
 - Nothing here may be claimed as a gain before it is measured, before and after.
+- The order of the code. First what is a fact and can only be right or wrong: the right
+  window for the percentage (5.8), since every other size is read against it. With it,
+  "an unrelated action goes to a fresh worker" (5.1), which needs no new measure and
+  stops the growth where it starts, and the sentence in every brief about waiting
+  (5.10). Then the notice of 5.10 and the hooks that are not read yet. Then the held
+  reports (5.3), which need the sizes of 5.1. The fresh lead (ADR 0080) comes last.
 - Open, to be settled by a trial and not by this text: whether a status line runs in a
   session with no terminal; whether the hook answers at a compaction reach the agent with
   volee's hooks as installed; what `crossSessionInbound` set to `hold` does to a wake by
@@ -319,7 +375,7 @@ All from study c. The names are provisional.
 
 ## Alternatives considered
 
-- **One setting per practice, asked one by one.** Nine questions at the first start is a
+- **One setting per practice, asked one by one.** Ten questions at the first start is a
   way of working imposed by a form. One question, with an exception per practice for who
   looks for it.
 - **A new person starts on `propose` or `never`, never on `look_after`.** It was the first
