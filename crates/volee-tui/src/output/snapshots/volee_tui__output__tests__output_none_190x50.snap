@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a ╔═  launched by api-orders  ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+╭─ RAIL ───────║                                                                                                                                                              ║━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────║    gate.sh  ● 30 min                                                                                                                                         ║              ┃
+│   ◆ lead-shop║  ▸ cargo test --workspace  ● 5 min                                                                                                                           ║              ┃
+│              ║    watch the build  ● 4 min                                                                                                                                  ║              ┃
+│ ▾ MISSIONS ──║    cart totals  ● 2 min                                                                                                                                      ║              ┃
+│   ◆ auth-refa║    pytest orders  ✓ 3 min                                                                                                                                    ║              ┃
+│   ◆ checkout ║    npm run lint  ✗ 19 min                                                                                                                                    ║              ┃
+│              ║    2 of 8                                                                                                                                                    ║              ┃
+│ ▾ ON THEIR OW║                                                                                                                                                              ║              ┃
+│   ● nightly-d║  $ nohup ./serve.sh > /dev/null &                                                                                                                            ║              ┃
+│   ○ try-ratat║  runs, for 5 min                                                                                                                                             ║              ┃
+│              ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║              ┃
+│              ║  It was told to write nowhere: what it writes is thrown away.                                                                                                ║              ┃
+│              ║  The program does run: its process is there.                                                                                                                 ║permission ━┓ ┃
+│              ║                                                                                                                                                              ║orders -q   ┃ ┃
+│              ║                                                                                                                                                              ║            ┃ ┃
+│              ║                                                                                                                                                              ║PI behind … ┃ ┃
+│              ║                                                                                                                                                              ║            ┃ ┃
+│              ║                                                                                                                                                              ║            ┃ ┃
+│              ║                                                                                                                                                              ║· ↵ open ━━━┛ ┃
+│              ║                                                                                                                                                              ║       2 min  ┃
+│              ║                                                                                                                                                              ║       4 min  ┃
+│              ║                                                                                                                                                              ║space  5 min  ┃
+│              ║                                                                                                                                                              ║              ┃
+│              ║                                                                                                                                                              ║✓ finished ─╮ ┃
+│              ║                                                                                                                                                              ║            │ ┃
+│              ║                                                                                                                                                              ║s endpoints │ ┃
+│              ║                                                                                                                                                              ║            │ ┃
+│              ║                                                                                                                                                              ║            │ ┃
+│              ║                                                                                                                                                              ║            │ ┃
+│              ║                                                                                                                                                              ║────────────╯ ┃
+│              ║                                                                                                                                                              ║              ┃
+╰─ ? keys ─────║                                                                                                                                                              ║              ┃
+╭─ api-orders ─║                                                                                                                                                              ║              ┃
+│ ◉ permission ║                                                                                                                                                              ║              ┃
+│ Bash  pytest ║                                                                                                                                                              ║ ● working ─╮ ┃
+│ Run the order║                                                                                                                                                              ║x           │ ┃
+│ repo     shop║                                                                                                                                                              ║            │ ┃
+│ branch   feat║                                                                                                                                                              ║ut page     │ ┃
+│ changes  +212║                                                                                                                                                              ║            │ ┃
+│ mission  chec║                                                                                                                                                              ║            │ ┃
+│ role     work║                                                                                                                                                              ║            │ ┃
+│ model    Opus║                                                                                                                                                              ║────────────╯ ┃
+│ ctx      38% ║                                                                                                                                                              ║              ┃
+│ where    a te║                                                                                                                                                              ║              ┃
+│ ◇ cart totals║  tab next   ↑↓ read   G end   o conversation   esc back                                                                                                      ║              ┃
+╰ M answer  ↵ o╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝den · . show ━┛
+ OUTPUT   esc back

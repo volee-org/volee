@@ -90,6 +90,8 @@ pub enum Call {
     Journal,
     /// The last messages between agents.
     Between(u32),
+    /// What a command an agent launched writes, since the last reading.
+    Output(volee_proto::output::OutputParams),
     /// One message between agents, by its id.
     Message(String),
     /// What happened since a moment, for the film of the birds.
@@ -189,6 +191,8 @@ pub enum Reply {
     Journal(Vec<JournalLine>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
+    /// What a command writes: the session, its id, and what was read or why not.
+    Output(String, String, Result<volee_proto::output::Output, String>),
     /// The message of this id, alone on its page, or why it is not read.
     Message(String, Result<crate::talk::Page, String>),
     /// The film of the birds, or why there is none.
@@ -1302,6 +1306,10 @@ impl App {
             }
             return Some(None);
         }
+        // `R` is the risk in the work screen only: elsewhere, what the agent launched.
+        if c == 'R' && !self.reading_work() {
+            return Some(self.open_output(None));
+        }
         let what = match c {
             'y' | 'a' | 't' => Do::Answer,
             'd' => Do::Diff,
@@ -1909,6 +1917,7 @@ impl App {
                 }
             }
             Reply::Between(read) => self.talked(read),
+            Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
@@ -2052,6 +2061,7 @@ impl App {
             .map(|_| 250)
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
+            .or_else(|| self.output_wakes())
             .or_else(|| self.act.work_moved.then_some(1000))
             .into_iter()
             .chain(self.inbox_pace())

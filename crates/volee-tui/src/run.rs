@@ -746,7 +746,13 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 );
             }
         }
-        for next in [app.next_read(), app.next_work(), app.answer_due()] {
+        let nexts = [
+            app.next_read(),
+            app.next_work(),
+            app.answer_due(),
+            app.next_output(),
+        ];
+        for next in nexts {
             if let Some(Effect::Call(asked)) = next {
                 call(
                     &asked,
@@ -1310,6 +1316,15 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     None,
                     quick,
                 )))));
+                return;
+            }
+            Call::Output(params) => {
+                let (session, id) = (params.session.clone(), params.id.clone());
+                let read =
+                    blocking::call::<volee_proto::output::LaunchedOutput>(&socket, params, quick)
+                        .map_err(|error| error.to_string());
+                let reply = Reply::Output(session, id, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
             Call::Message(id) => {

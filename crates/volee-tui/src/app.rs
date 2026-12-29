@@ -287,6 +287,8 @@ pub enum Overlay {
     Update(PathBuf),
     /// Which diff to open.
     Diff(Box<crate::act::diff::Choice>),
+    /// What the agent launched, and what the one chosen writes (ADR 0074).
+    Output,
 }
 
 /// What `see` found, to tell the person.
@@ -471,6 +473,8 @@ pub struct App {
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
     pub(crate) talk: crate::talk::Talk,
+    /// The window of what an agent launched.
+    pub(crate) output: crate::output::Shown,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
     /// What was under the button when it went down: the click is for that,
@@ -1997,6 +2001,9 @@ impl App {
         }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);
+        }
+        if self.overlay == Some(Overlay::Output) {
+            return self.output_key(key.code);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);

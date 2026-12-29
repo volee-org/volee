@@ -541,6 +541,7 @@ impl App {
             | Call::MergeRead(_)
             | Call::Journal
             | Call::Between(_)
+            | Call::Output(_)
             | Call::Message(_)
             | Call::Film(_)
             | Call::Worktrees
