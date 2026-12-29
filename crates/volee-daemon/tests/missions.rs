@@ -3863,16 +3863,32 @@ async fn a_second_session_with_the_same_task_is_not_stopped() {
     about_to_start(&world, "again").await;
     let task = written(&world, "again").0.task.unwrap();
     let reads = |session: &'static str| common::reads(&world.client, "again", session, &task);
-    let first = || written(&world, "again").0.first_turn.unwrap().session;
+    let first = || {
+        written(&world, "again")
+            .0
+            .first_turn
+            .map(|first| first.session)
+    };
+    // The daemon writes which session read the task once its hook is answered.
+    let first_is = async |session: &str| {
+        for _ in 0..TRIES {
+            if first().as_deref() == Some(session) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(first().as_deref(), Some(session));
+    };
     assert_eq!(reads("one").await, None);
+    first_is("one").await;
     world.hook("one", "SessionEnd").await;
     assert_eq!(reads("two").await, None);
-    assert_eq!(first(), "two");
+    first_is("two").await;
     let doubt = "goes on, and volee cannot tell";
     assert_eq!(said_to_boss(&world, doubt).await, Vec::<String>::new());
     assert_eq!(reads("three").await, None);
     assert_eq!(said_to_boss(&world, doubt).await.len(), 1);
-    assert_eq!(first(), "two", "the first one stays");
+    assert_eq!(first().as_deref(), Some("two"), "the first one stays");
     is_of(&world, "again").await;
 }
 
