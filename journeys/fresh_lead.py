@@ -48,7 +48,8 @@ def run(j):
     os.makedirs(marks)
     # The sizes of a trial: heavy from a thousand tokens, quiet after twenty seconds.
     j.env.update(VOLEE_FRESH_HEAVY_TOKENS="1000", VOLEE_FRESH_QUIET_SECS="20")
-    j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n")
+    j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n"
+             "  practice = \"propose\",\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", C.up(ui))
