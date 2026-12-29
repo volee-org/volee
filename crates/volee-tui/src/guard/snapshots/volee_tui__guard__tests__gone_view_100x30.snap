@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════╗
 ╭─║     ╭────────────────────────────────────────────────────────────────────────────────╮      ║━━┓
 │ ║     │                                                                                │      ║  ┃

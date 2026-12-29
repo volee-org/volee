@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-┏ Tree  List  v ━ all 4  waits for you 0  at work 2  to read 1  repo…  / ━━━━━━┓
+ VOLEE   ✓ 1 finished
+┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  repo…  / ━━━━━┓
 ┃       ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮       ┃
 ┃       │ missions 3  workers 0                                        │       ┃
 ┃       │ shop                                                         │       ┃
@@ -18,7 +18,7 @@ expression: shown
 ┃  │ volee                           │  ┃  ╰─────────────────────────────────╯ ┃
 ┃  ╰─────────────────────────────────╯  ┃    ◇ product reads            1 min  ┃
 ┃                                       ┃                                      ┃
-┃                                       ┃  ┏━ ◆ login-times ━━━━━ ✓ to read ━┓ ┃
+┃                                       ┃  ┏━ ◆ login-times ━━━━ ✓ finished ━┓ ┃
 ┃                                       ┃┈┈┃ How long does a login last?     ┃ ┃
 ┃                                          ┃ 1 done · 3 next                 ┃ ┃
 ┃                                          ┃ shop-web                        ┃ ┃

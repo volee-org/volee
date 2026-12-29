@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 2 wait for you  actions-daemon 4 min   birds-nests 21 min                                                                ◐ shop-design: your opinion   ✓ 2 to read   1 at work · 3 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ◉ 2 wait for you  actions-daemon 4 min   birds-nests 21 min                                                               ◐ shop-design: your opinion   ✓ 2 finished   1 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead ────────────────────────────────── ◉ 3 workers wait ─╮                                                  ┃
 │   ◆ lead                   ◐ ◉ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
 │                                │┃                                                  │ work                                                         │                                                  ┃
@@ -11,7 +11,7 @@ expression: "screen(&mut app, size)"
 │   ◆ birds-nests              ◉ │┃                                                  │ Opus 5.5                                                     │                                                  ┃
 │   ◆ shop-design            ◐ ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
 │   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
-│                     ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents                                                                   tab the other part  ║                     ┃
+│                     ║  ▌ For you  2 to answer · 1 opinion · 2 finished     Between agents                                                                  tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║   TO ANSWER · 2                               │    ->     shop-design · mission · shop                                                                   ║                     ┃
 │                     ║     O>   ◉ actions-daemon              4 min  │    SD     ◐ asks your opinion, and goes on · 10 min                                                      ║                     ┃
@@ -24,12 +24,12 @@ expression: "screen(&mut app, size)"
 │                     ║  ▌  ->   ◐ shop-design                10 min  │    1 The oak                                                                                             ║                   ┃ ┃
 │                     ║  ▌  SD   The cover of the page                │                                                                                                          ║%                  ┃ ┃
 │                     ║                                               │    2 The birch                                                                                           ║                   ┃ ┃
-│                     ║   TO READ · 2                                 │                                                                                                          ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║   FINISHED · 2 · nobody waits for an answer   │                                                                                                          ║wer · ↵ open ━━━━━━┛ ┃
 │                     ║     ^>   ✓ absent-birds                  6 h  │    i answer in your own words                                                                            ║                     ┃
-│                     ║     AB   +32 −5 · 2 files · 1 commit          │                                                                                                          ║                     ┃
+│                     ║     AB   1 commit is not in main              │                                                                                                          ║                     ┃
 │                     ║                                               │                                                                                                          ║                     ┃
 │                     ║     ^>   ✓ take-over                     9 d  │                                                                                                          ║                     ┃
-│                     ║     TO   +128 −0 · 1 file · 1 commit          │                                                                                                          ║                     ┃
+│                     ║     TO   1 commit is not in main              │                                                                                                          ║                     ┃
 │                     ║                                               │                                                                                                          ║                     ┃
 │                     ║   ANSWERED                                    │                                                                                                          ║─────── ● working ─╮ ┃
 │                     ║     O>   ◷ volee-0-25-0                  4 s  │                                                                                                          ║                   │ ┃

@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
-{1a1b26/7dcfff} VOLEE {1a1b26/1a1b26}  {f7768e/1a1b26}◉ 1 waits for you  {e0af68/1a1b26}api-orders                                                 {9ece6a/1a1b26}✓ 1 to read  
+{1a1b26/7dcfff} VOLEE {1a1b26/1a1b26}  {f7768e/1a1b26}◉ 1 waits for you  {e0af68/1a1b26}api-orders                                                {9ece6a/1a1b26}✓ 1 finished  
 {c0caf5/1a1b26} {bb9af7/1a1b26}◇ 2 without a role · L links them                                                                  
-{414868/1a1b26}╭─ {bb9af7/1a1b26}RAIL {414868/1a1b26}───────────────────╮{7dcfff/1a1b26}┏{7dcfff/7dcfff} {1a1b26/7dcfff}Tree {1a1b26/1a1b26} {787c99/1a1b26}List  {7dcfff/1a1b26}v ━{7dcfff/7dcfff} {1a1b26/7dcfff}all 8 {1a1b26/1a1b26} {f7768e/1a1b26}waits for you 1  {7aa2f7/1a1b26}at work 3  {9ece6a/1a1b26}to read 1  {7dcfff/1a1b26}/ ━━━━━┓
+{414868/1a1b26}╭─ {bb9af7/1a1b26}RAIL {414868/1a1b26}───────────────────╮{7dcfff/1a1b26}┏{7dcfff/7dcfff} {1a1b26/7dcfff}Tree {1a1b26/1a1b26} {787c99/1a1b26}List  {7dcfff/1a1b26}v ━{7dcfff/7dcfff} {1a1b26/7dcfff}all 8 {1a1b26/1a1b26} {f7768e/1a1b26}waits for you 1  {7aa2f7/1a1b26}at work 3  {9ece6a/1a1b26}finished 1  {7dcfff/1a1b26}/ ━━━━┓
 {414868/1a1b26}│ {bb9af7/1a1b26}▾ LEADS {414868/1a1b26}──────────────── │{7dcfff/1a1b26}┃   {6b5b8f/1a1b26}╭─ {bb9af7/1a1b26}◆ lead-shop {6b5b8f/1a1b26}───────────────────────────── {f7768e/1a1b26}◉ 1 worker waits {6b5b8f/1a1b26}─╮   {7dcfff/1a1b26}┃
 {414868/1a1b26}│   {bb9af7/1a1b26}◆ {c0caf5/1a1b26}lead-shop          {f7768e/1a1b26}◉ {414868/1a1b26}│{7dcfff/1a1b26}┃   {6b5b8f/1a1b26}│ {787c99/1a1b26}missions 2  workers 3                                    38% {6b5b8f/1a1b26}│   {7dcfff/1a1b26}┃
 {414868/1a1b26}│                          │{7dcfff/1a1b26}┃   {6b5b8f/1a1b26}│ {787c99/1a1b26}shop                                                         {6b5b8f/1a1b26}│   {7dcfff/1a1b26}┃

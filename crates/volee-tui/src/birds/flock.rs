@@ -47,7 +47,7 @@ impl State {
             Self::Working => "working",
             Self::Resting => "resting",
             Self::Waiting => "waiting for you",
-            Self::Finished => "to read",
+            Self::Finished => "finished",
             Self::Blocked => "blocked",
             Self::Published => "merged",
         }

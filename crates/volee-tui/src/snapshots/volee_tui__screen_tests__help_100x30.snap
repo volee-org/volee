@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a ╔═ keys ═════════════════════════════════════════════════════════════╗
-╭─ RAIL ───────║  EVERYWHERE                                                        ║ead 1  / ━━━━━┓
+╭─ RAIL ───────║  EVERYWHERE                                                        ║shed 1  / ━━━━┓
 │ ▾ LEADS ─────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║er waits ─╮   ┃
 │   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║      38% │   ┃
 │              ║    i            write to it here (? there: its own keys)           ║          │   ┃

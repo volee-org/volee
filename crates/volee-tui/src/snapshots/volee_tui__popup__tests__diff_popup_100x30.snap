@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/popup.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 ╔═ diff · web-checkout · against main ═══════════════════════════════════════════════════╗
 ╭─ RA║src/cart.rs                                                                             ║━━━━┓
 │ ▾ L║+ let total = 3;                                                                        ║╮   ┃

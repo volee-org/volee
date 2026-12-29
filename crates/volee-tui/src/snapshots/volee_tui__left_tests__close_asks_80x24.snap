@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
+ VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ T╔═ close mission checkout? ══════════════════════════════════════════════╗━━┓
 ┃  ║                                                                        ║  ┃

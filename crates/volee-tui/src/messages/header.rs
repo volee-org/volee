@@ -15,7 +15,7 @@ pub(crate) fn many(n: usize, one: &str, several: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { several })
 }
 
-/// What « For you » holds: what waits, the opinions, what is to read.
+/// What « For you » holds: what waits, the opinions, what is finished.
 fn counts(app: &App) -> Vec<Span> {
     let (mut waits, mut opinions, mut to_read) = (0, 0, 0);
     for line in app.requests() {
@@ -40,7 +40,7 @@ fn counts(app: &App) -> Vec<Span> {
         add(many(opinions, "opinion", "opinions"), bold(theme::YELLOW));
     }
     if to_read > 0 {
-        add(format!("{to_read} to read"), fg(theme::GREEN));
+        add(format!("{to_read} finished"), fg(theme::GREEN));
     }
     if spans.is_empty() {
         spans.push(span("  nothing waits", fg(theme::GREEN)));

@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  / ━━━━┓
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  / ━━━┓
 │ ▾ LEADS ──────────────── │┃ ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │   ◆ lead-shop          ● │┃ ┃ ● 2 at work                                                      ┃ ┃
 │                          │┃ ┃ Coordinates search                                               ┃ ┃

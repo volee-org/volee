@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
 ┃ ▾ ◆ lead-shop               ◉ 1 waits       41 min  missions 2  workers 3    ┃
 ┃ ├─▾ ◆ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃

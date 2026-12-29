@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/demo/tests.rs
 expression: "screen(&mut demo, width, height)"
 ---
- VOLEE   ◉ 2 wait for you  refunds-api   search-spike                                  ✓ 3 to read
+ VOLEE   ◉ 2 wait for you  refunds-api   search-spike                                 ✓ 3 finished
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  to read 3  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  finished 3  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead ──────────────────────────────── ● working · 24 min ─╮   ┃
 │   ◆ lead               ◉ │┃   │ Waits for the report of the refunds mission                  │   ┃
 │                          │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
@@ -13,11 +13,11 @@ expression: "screen(&mut demo, width, height)"
 │   ◆ refunds            ◉ │┃  │ Fix the dead links of the … │┈┈┃┈┈│ Let a customer be refunded… │ ┃
 │   ◆ slow-cart   3 next ○ │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
 │   ◆ web 1.4.1          ○ │┃                                       ┊ ┏━ refund… ━ ◉ permission ━┓ ┃
-│                          │┃  ╭─ ◆ slow-cart ─── ✓ to read ─╮      •┈┃ Bash: make migrate       ┃ ┃
+│                          │┃  ╭─ ◆ slow-cart ── ✓ finished ─╮      •┈┃ Bash: make migrate       ┃ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ Why is the cart slow?       │      ┊ ┗━ + zoom · M answer ━━━━━━┛ ┃
 │   ○ notes              ○ │┃  ╰─────────────────────────────╯      ┊ ╭─ refunds-web ── ● 6 min ─╮ ┃
 │   ◉ search-spike       ◉ │┃                                       •┈│ Edit: src/orders/Refund… │ ┃
-╰─ ? keys ─────────────────╯┃  ╭─ ◆ web 1.4.1 ─── ✓ to read ─╮        ╰──────────────────────────╯ ┃
+╰─ ? keys ─────────────────╯┃  ╭─ ◆ web 1.4.1 ── ✓ finished ─╮        ╰──────────────────────────╯ ┃
 ╭─ refunds-api ────────────╮┃  │ Fixes after 1.4.0           │                                     ┃
 │ ◉ permission             │┃  ╰─────────────────────────────╯     ╭─ notes ───────── ○ idle ─╮    ┃
 │ Bash  make migrate       │┃                                      │ main                     │    ┃

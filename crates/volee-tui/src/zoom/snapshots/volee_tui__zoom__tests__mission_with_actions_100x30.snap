@@ -3,7 +3,7 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 1 waits for you  cart-tests
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  finished 0  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  cart                                          asked by lead, 07:10  ┃
 │   ◆ lead               ◉ │┃  Make the cart of 0.27.0 fast on a slow network. At most three       ┃
 │                          │┃  workers.                                                            ┃

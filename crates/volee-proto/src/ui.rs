@@ -306,11 +306,6 @@ pub struct UiAgent {
     /// that mission again takes it up.
     #[serde(default)]
     pub left_by: Option<String>,
-    /// When the person said they saw its finished work, in milliseconds since the
-    /// Unix epoch: it is no longer listed as to read, until it finishes something
-    /// else. Its worktree stays in Worktrees while its work is not in its base.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seen_at: Option<i64>,
     /// It stopped, it had no mission, and the lead that asked for it is no
     /// longer listed: the name of that lead, or the start of its session id.
     #[serde(default, skip_serializing_if = "Option::is_none")]

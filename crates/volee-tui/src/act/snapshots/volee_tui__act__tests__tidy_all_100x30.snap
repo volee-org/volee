@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════ esc close ═╗
 ║  ╔═ remove 3 worktrees? ══════════════════════════════════════════════════════════════════════╗  ║

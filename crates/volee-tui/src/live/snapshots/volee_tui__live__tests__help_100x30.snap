@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api ═══════════════ part of its screen ══╗
 ╭─║line 1 ─────╔═ conversation ═════════════════════════════════════════════════════╗──────────›║━━┓
 │ ║line 2 ─────║                                                                    ║──────────›║  ┃

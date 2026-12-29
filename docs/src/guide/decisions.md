@@ -67,7 +67,8 @@ without asking one, is in [the interface](interface.md#a-question-volee-no-longe
 ## For you
 
 `M` opens Messages on what is for you, in three groups: what **waits for you** (`◉`),
-those that ask **your opinion** (`◐`), and what is **to read** (`✓`). A fourth one,
+those that ask **your opinion** (`◐`), and what is **finished** (`✓`), where nobody
+waits for an answer. A fourth one,
 **another agent answers**, shows the questions an agent wrote to the one above it:
 nothing is asked of you, and one of them joins what waits for you when nobody answers
 it in five minutes, or as soon as the one above has stopped. The chosen one is
@@ -91,11 +92,23 @@ here with the reason, ready to send again. An opinion is never a permission, wha
 
 ## Finished work
 
-Finished work stays to read (Messages, under what waits for you) until you merge it or tidy
-its worktree, whether its agent still runs or not: ending the agent (`space a k`) does
-not make it disappear. Work of an ended agent that reached its base through
+Finished work is in Messages under what waits for you, under the heading
+**Finished · nobody waits for an answer**: nothing there is a question, and no agent is held
+up by it. Each line says why it is there (`2 commits are not in main`, or that the agent said
+what came of an action), and the request beside it says what you can do: merge it, read the
+change, ask for a correction, keep it for later, or say that you saw it.
+
+**Seen** puts it away: it leaves this list and every count (the top line, the tree, the list,
+the birds), and nothing is sent to anybody. Its worktree stays in
+[Worktrees](interface.md#the-windows) as long as nothing proves that its work is in its base,
+and work that changes afterwards (one more commit) is new again. volee keeps the mark with
+how you arranged the views, on this machine. **Keep it for later** leaves it where it is.
+The count of the top line is therefore what you did not see yet.
+
+Until you merge it, tidy its worktree or say you saw it, finished work stays there whether
+its agent still runs or not: ending the agent (`space a k`) does not make it disappear. Work of an ended agent that reached its base through
 another branch, such as a release, leaves the list within a few minutes, once
-volee can prove it. An agent that ended with nothing to read is hidden, and
+volee can prove it. An agent that ended with nothing finished is hidden, and
 `.` lists it as `ended`.
 
 Some released work cannot be proven, for example when a file it added was

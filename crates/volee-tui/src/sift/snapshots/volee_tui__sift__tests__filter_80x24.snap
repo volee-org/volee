@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/sift/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without a role · L links them
-┏ Tree  List╔═ filter ═════════════════════════════════════════════╗…  / ━━━━━━┓
+┏ Tree  List╔═ filter ═════════════════════════════════════════════╗o…  / ━━━━━┓
 ┃       ╭─ ◆║                                                      ║s ─╮       ┃
 ┃       │ mi║  / ▏ a word, or ↑↓                                   ║8% │       ┃
 ┃       ╰───║                                                      ║───╯       ┃
 ┃           ║  ▌ everything                                     8  ║           ┃
 ┃  ╭─ ◆ auth║    waits for you                                  1  ║r waits ─╮ ┃
 ┃  │ shop-ap║    at work                                        3  ║g per c… │ ┃
-┃  ╰────────║    to read                                        1  ║─────────╯ ┃
+┃  ╰────────║    finished                                       1  ║─────────╯ ┃
 ┃           ║    opinion                                        0  ║mission ━┓ ┃
 ┃     ╭─ try║    repo sandbox                                   1  ║rders -q ┃ ┃
 ┃     │ Try ║    repo shop                                      3  ║ ↵ open ━┛ ┃

@@ -280,7 +280,7 @@ impl App {
     fn next_waiting(&mut self, forward: bool) -> Option<Effect> {
         let queue = self.queue();
         let Some(last) = queue.len().checked_sub(1) else {
-            self.say("Nothing waits for you, and there is nothing to read.".to_owned());
+            self.say("Nothing waits for you, and nothing is finished.".to_owned());
             return None;
         };
         let at = queue

@@ -2,13 +2,13 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
 │   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
 │                ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
-│ ▾ MISSIONS ────║  ▌ For you  1 to answer · 1 to read     Between agents                                                                               tab the other part  ║                ┃
+│ ▾ MISSIONS ────║  ▌ For you  1 to answer · 1 finished     Between agents                                                                              tab the other part  ║                ┃
 │   ◆ auth-refact║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
 │   ◆ checkout   ║                                                                                                                                                          ║                ┃
 │                ║                                                                                                                                                          ║                ┃
@@ -44,7 +44,7 @@ expression: "sized(&mut app, width, height)"
 │ changes  +96 −4║                                                  O>   ◉ api-orders                                  1 min                                                ║              ┃ ┃
 │ mission  checko║                                                  AO   Bash: rm build                                                                                     ║kout page     ┃ ┃
 │ role     worker║                                                                                                                                                          ║              ┃ ┃
-│ model    Opus 5║                                                TO READ · 1                                                                                               ║              ┃ ┃
+│ model    Opus 5║                                                FINISHED · 1 · nobody waits for an answer                                                                 ║              ┃ ┃
 │ ctx      22%   ║                                                ↓ 1 more                                                                                                  ║              ┃ ┃
 │ where    a term╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝l · ↵ open ━━━┛ ┃
 │                                │┃                                                                                                                                                          ┃

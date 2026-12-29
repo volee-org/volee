@@ -435,7 +435,7 @@ impl App {
             counts.push((said, hue::YELLOW));
         }
         if to_read > 0 {
-            counts.push((format!("{to_read} to read"), hue::YELLOW));
+            counts.push((format!("{to_read} finished"), hue::YELLOW));
         }
         counts
     }

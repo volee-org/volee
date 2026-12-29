@@ -52,7 +52,7 @@ side and its colors stay.
 | It sleeps, a `z` above | At rest, or its session ended |
 | It turns red, flaps and calls | It waits for you; the bubble says for what, and `seems to wait` when volee only guessed it from its last words |
 | Its feathers stand on end | It failed |
-| It stands proud, an egg in its nest | Finished, to read: commits, or a result without one |
+| It stands proud, an egg in its nest | Finished, nobody waits: commits, or a result without one |
 | The egg opens, a chick wears half of the shell | Its work is in the base |
 | It flies to another with an envelope | A message; [the bubble](#what-they-say) says it |
 | Birds leave in a V, and their branch goes | Their mission was closed |

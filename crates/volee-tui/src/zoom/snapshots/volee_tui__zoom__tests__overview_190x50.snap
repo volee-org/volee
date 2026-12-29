@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 to read                                                                                                                                                  7 at work · 3 missions
+ VOLEE   ✓ 3 finished                                                                                                                                                 7 at work · 3 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                                    ▸◆ lead-shop  ●                                                                       ┃
 │▸  ◆ lead-shop                ● │┃                                                 ┌───────────────────────┬───┴──────────────────────┐                                                     ┃
 │                                │┃                                      ◆ mission-billing  ●     ◆ mission-mobile  ●        ◆ mission-search  ●                                             ┃

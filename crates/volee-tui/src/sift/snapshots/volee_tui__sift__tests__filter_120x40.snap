@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/sift/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
 │   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
 │                          │┃             │ shop                                                         │             ┃
@@ -19,7 +19,7 @@ expression: shown
 │                          │┃  ╰║  ▌ everything                                     8  ║▱▱▱ 38%                      │ ┃
 │                          │┃   ║    waits for you                                  1  ║─────────────────────────────╯ ┃
 │                          │┃   ║    at work                                        3  ║rders ━━━━━ ▷2 ◉ permission ━┓ ┃
-│                          │┃   ║    to read                                        1  ║pytest tests/orders -q       ┃ ┃
+│                          │┃   ║    finished                                       1  ║pytest tests/orders -q       ┃ ┃
 │                          │┃   ║    opinion                                        0  ║18 ↑3                    38% ┃ ┃
 │                          │┃   ║    repo sandbox                                   1  ║m · M answer · ↵ open ━━━━━━━┛ ┃
 │                          │┃   ║    repo shop                                      3  ║ totals                 2 min  ┃

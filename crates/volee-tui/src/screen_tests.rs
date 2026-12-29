@@ -1069,7 +1069,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert!(wide.contains("pay-worker"), "{wide}");
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("2 to read"), "{messages}");
+    assert!(messages.contains("2 finished"), "{messages}");
     assert!(messages.contains("pay-worker"), "{messages}");
     insta::assert_snapshot!("ended_finished_messages_100x30", screen(&mut app, 100, 30));
 
@@ -1092,7 +1092,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
 fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
     let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
-    assert!(header(&mut app).contains("2 to read"));
+    assert!(header(&mut app).contains("2 finished"));
     assert_eq!(app.hidden_parts(), (1, 3));
     for agent in &mut app.snapshot.agents {
         if agent.session_id == "pay-worker" {
@@ -1105,12 +1105,12 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
             });
         }
     }
-    assert!(header(&mut app).contains("1 to read"));
+    assert!(header(&mut app).contains("1 finished"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
     assert_eq!(app.hidden_parts(), (2, 3));
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("1 to read"), "{messages}");
+    assert!(messages.contains("1 finished"), "{messages}");
     press(&mut app, &[KeyCode::Char('.')]);
     assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
 }
@@ -1673,7 +1673,7 @@ fn finished_work_is_in_the_header_and_merged_work_says_so() {
     app.take(snapshot.clone());
     let all = app.snapshot.agents.iter().filter(|a| a.finished).count();
     let said = header(&mut app);
-    assert!(said.contains(&format!("✓ {all} to read")), "{said}");
+    assert!(said.contains(&format!("✓ {all} finished")), "{said}");
     assert!(!said.contains("nothing waits"), "{said}");
 
     // Its reading done and its work merged: at rest, and it says why.

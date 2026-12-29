@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
-{fbf1c7/427b58} VOLEE {fbf1c7/fbf1c7}  {9d0006/fbf1c7}◉ 1 waits for you  {b57614/fbf1c7}api-orders                                                 {79740e/fbf1c7}✓ 1 to read  
+{fbf1c7/427b58} VOLEE {fbf1c7/fbf1c7}  {9d0006/fbf1c7}◉ 1 waits for you  {b57614/fbf1c7}api-orders                                                {79740e/fbf1c7}✓ 1 finished  
 {3c3836/fbf1c7} {8f3f71/fbf1c7}◇ 2 without a role · L links them                                                                  
-{bdae93/fbf1c7}╭─ {8f3f71/fbf1c7}RAIL {bdae93/fbf1c7}───────────────────╮{427b58/fbf1c7}┏{427b58/427b58} {fbf1c7/427b58}Tree {fbf1c7/fbf1c7} {7c6f64/fbf1c7}List  {427b58/fbf1c7}v ━{427b58/427b58} {fbf1c7/427b58}all 8 {fbf1c7/fbf1c7} {9d0006/fbf1c7}waits for you 1  {076678/fbf1c7}at work 3  {79740e/fbf1c7}to read 1  {427b58/fbf1c7}/ ━━━━━┓
+{bdae93/fbf1c7}╭─ {8f3f71/fbf1c7}RAIL {bdae93/fbf1c7}───────────────────╮{427b58/fbf1c7}┏{427b58/427b58} {fbf1c7/427b58}Tree {fbf1c7/fbf1c7} {7c6f64/fbf1c7}List  {427b58/fbf1c7}v ━{427b58/427b58} {fbf1c7/427b58}all 8 {fbf1c7/fbf1c7} {9d0006/fbf1c7}waits for you 1  {076678/fbf1c7}at work 3  {79740e/fbf1c7}finished 1  {427b58/fbf1c7}/ ━━━━┓
 {bdae93/fbf1c7}│ {8f3f71/fbf1c7}▾ LEADS {bdae93/fbf1c7}──────────────── │{427b58/fbf1c7}┃   {c5989c/fbf1c7}╭─ {8f3f71/fbf1c7}◆ lead-shop {c5989c/fbf1c7}───────────────────────────── {9d0006/fbf1c7}◉ 1 worker waits {c5989c/fbf1c7}─╮   {427b58/fbf1c7}┃
 {bdae93/fbf1c7}│   {8f3f71/fbf1c7}◆ {3c3836/fbf1c7}lead-shop          {9d0006/fbf1c7}◉ {bdae93/fbf1c7}│{427b58/fbf1c7}┃   {c5989c/fbf1c7}│ {7c6f64/fbf1c7}missions 2  workers 3                                    38% {c5989c/fbf1c7}│   {427b58/fbf1c7}┃
 {bdae93/fbf1c7}│                          │{427b58/fbf1c7}┃   {c5989c/fbf1c7}│ {7c6f64/fbf1c7}shop                                                         {c5989c/fbf1c7}│   {427b58/fbf1c7}┃
