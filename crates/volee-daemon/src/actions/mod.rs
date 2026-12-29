@@ -1442,9 +1442,10 @@ pub(crate) async fn watch_auto_merge(
     let mut rules = actions.assessments.rules().subscribe();
     let mut merging = ByRepo::default();
     let mut over: Option<PathBuf> = None;
+    let mut held_only = false;
     let handle = tokio::runtime::Handle::current();
     loop {
-        let only = over.take();
+        let (only, held) = (over.take(), std::mem::take(&mut held_only));
         actions.look_again();
         // Work that moved since git was read is not finished in it.
         if let Some(Now {
@@ -1455,6 +1456,12 @@ pub(crate) async fn watch_auto_merge(
             actions.forget_held(&view.agents);
             view.agents
                 .retain(|agent| !unread.contains(&agent.session_id));
+            if held {
+                // Nothing changed for the others: asking git about them is for nothing.
+                let waiting = actions.waiting();
+                view.agents
+                    .retain(|agent| waiting.contains_key(&agent.session_id));
+            }
             let (actions, stopping) = (Arc::clone(&actions), stop.clone());
             let handle = handle.clone();
             merging.each(view.agents, only.as_deref(), move |cards| {
@@ -1466,7 +1473,7 @@ pub(crate) async fn watch_auto_merge(
         tokio::select! {
             root = merging.over() => over = Some(root),
             // Nothing says that a file is gone, nor that git answers again.
-            () = tokio::time::sleep(LOOKS_AGAIN), if waits => {}
+            () = tokio::time::sleep(LOOKS_AGAIN), if waits => held_only = true,
             moved = revisions.changed() => if moved.is_err() { return },
             // The checks of a pull request say nothing here when they are over.
             () = tokio::time::sleep(next.unwrap_or_default()), if next.is_some() => {}

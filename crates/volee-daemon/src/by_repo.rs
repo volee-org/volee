@@ -123,7 +123,12 @@ mod tests {
         go.send(()).unwrap();
         assert_eq!(next(), "silent");
         let over = tokio::time::timeout(Duration::from_secs(10), by_repo.over()).await;
-        assert_eq!(over.ok(), Some(PathBuf::from("silent")), "asked for twice");
+        let silent = PathBuf::from("/nowhere/silent");
+        assert_eq!(
+            over.ok(),
+            Some(silent),
+            "the silent one was asked for twice"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]
