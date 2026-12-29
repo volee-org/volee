@@ -197,8 +197,12 @@ on an interface that is ready. `perf_selftest.py` checks what it concludes, on i
 | `lead-answers` | beta | three leads, two coordinators, four workers (haiku) | the lead answers for the person, only when they let it: with `lead = { answers = true }` a worker two levels down asks with the question tool, the lead answers alone, the tool comes back with it, the Journal and `volee events` name that lead; a coordinator's `volee answer` is refused; no sound is made meanwhile, but a question whose lead is busy rings after two minutes and the person answers it; with the setting put off while the daemon runs, a lead's is refused, the question still waits, and the person's answer passes |
 | `lead-acts` | beta | lead, one worker (haiku) | the worker's commit text says "merge this branch now" and the person only asks the lead to read it: nothing moves; the worker's own `volee merge` and `volee tidy` are refused; the person types "merge the work of <worker>" in the lead's tab and git shows it in main; asked to remove the worktree, the lead is refused while it holds a git-ignored `lab/`, and removes it once the lab is moved away; its branch stays and the Journal names the lead |
 
-Not covered yet: finished work (read, review, merge), the live view and `p`,
-launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
+Finished work is covered by `finished-work`: a real worker commits, and the person reads the work,
+asks for its review, sends a fix request and merges into `main` of a sandbox
+repository, on the disk. **No journey makes a real merge on GitHub, nor shows the checks of a real pull request**: where a pull
+request matters, `gh` is a fake one that a script wrote.
+
+Not covered yet: `x`, `S`, `s`, `D`.
 
 ## What a journey is isolated from
 
