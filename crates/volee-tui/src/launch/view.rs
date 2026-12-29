@@ -286,11 +286,21 @@ fn body(
                 } else {
                     "model"
                 };
-                let proposed = form.choice_of_words().filter(|_| !form.modelled);
+                let follows = form.follows_the_words() && !form.modelled;
+                let proposed = form.choice_of_words().filter(|_| follows);
                 let asked = !form.task.trim().is_empty() || form.kind == Kind::Mission;
                 let why = proposed.filter(|_| asked).map(|c| choice::why(&c));
                 let model = pick(form.models.get(form.model).map_or("default", |m| m));
-                let value = with_words(&model, &[why.unwrap_or_default()], room);
+                // The reason, and the one key that keeps the person's own.
+                let said = match (&why, form.own) {
+                    (Some(why), _) => vec![format!("{why} · d keeps your own"), why.clone()],
+                    (None, true) => vec![
+                        "your own, as you asked · d follows the task again".to_owned(),
+                        "your own · d follows the task".to_owned(),
+                    ],
+                    (None, false) => Vec::new(),
+                };
+                let value = with_words(&model, &said, room);
                 lines.push(line(field, label, value));
             }
             Field::Effort => {
@@ -326,6 +336,11 @@ fn body(
                 ));
             }
         }
+    }
+    // What volee says of this launch, each line with its reason: an advice,
+    // never a refusal, and nothing where the person said "never".
+    for advice in form.advice() {
+        lines.push((format!("  ! {}", advice.line()), fg(theme::YELLOW)));
     }
     if explained {
         lines.push((String::new(), fg(theme::TEXT)));

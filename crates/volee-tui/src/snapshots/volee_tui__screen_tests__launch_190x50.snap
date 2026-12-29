@@ -22,7 +22,7 @@ expression: shown
 │                                │┃              ║    name         checkout-slow   from your words                                          ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃              ║    agents       ‹ one ›   or a coordinator that starts several                           ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃              ║    under        ‹ nobody ›                                                               ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
-│                                │┃              ║    model        ‹ opus ›   best: looks at something                                      ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃              ║    model        ‹ opus ›   best: looks at something · d keeps your own                   ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
 │                                │┃              ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║─────────┘ ┊   ◇ cart totals             2 min  ┃
 │                                │┃              ║                                                                                          ║           ┊   ◎ watch the build         4 min  ┃

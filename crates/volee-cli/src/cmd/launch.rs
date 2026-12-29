@@ -156,7 +156,13 @@ fn perform(asked: Asked) -> Result<()> {
         from_outside: false,
         questions_first: asked.questions_first,
     };
-    let chosen = launch::choose(&mut request, &setup);
+    // The advice of a launch (ADR 0079): never a refusal, and nothing of what
+    // the person said "never" to, where the model is then their own default.
+    let around = launch::advice::Around::of(&snapshot);
+    let (follows, advice) = launch::advice::for_request(&request, &setup, &around);
+    let chosen = follows
+        .then(|| launch::choose(&mut request, &setup))
+        .flatten();
     let adapters = adapters(&setup);
     let place = typed_in(&setup, &adapters);
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
@@ -165,6 +171,10 @@ fn perform(asked: Asked) -> Result<()> {
     if done.ok {
         let chosen = chosen.map(|line| format!("model      {line}"));
         done.report.lines.extend(chosen);
+        let advice = advice
+            .iter()
+            .map(|advice| format!("advice     {}", advice.line()));
+        done.report.lines.extend(advice);
     }
     say(&done)
 }

@@ -9,7 +9,7 @@ expression: shown
 ┃║    name         checkout-slow   from your words                            ║┃
 ┃║    agents       ‹ one ›   or a coordinator that starts several             ║┃
 ┃║    under        ‹ nobody ›                                                 ║┃
-┃║    model        ‹ opus ›   best: looks at something                        ║┃
+┃║    model        ‹ opus ›   best: looks at something · d keeps your own     ║┃
 ┃║    effort       ‹ medium ›                                                 ║┃
 ┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
 ┃║                                                                            ║┃
