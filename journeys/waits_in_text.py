@@ -171,7 +171,8 @@ def run(j):
     ui.keys("m", pause=0)
     j.check("a key of the tree says where it works", ui.sees("m works in the tree, not here", timeout=5),
             ui.screen())
-    j.check("none of these keys reached the agent", N.mode(ui, agent.name) == "NORMAL"
+    # What a key says takes the place of the mode, for a moment.
+    j.check("none of these keys reached the agent", j.wait(lambda: N.mode(ui, agent.name) == "NORMAL", 6, 0.3)
             and len(agent.prompts()) == before, agent.prompts()[-1:])
     j.require("esc goes back to the tree", N.leave(ui, agent.name) and C.up(ui), ui.screen())
 
