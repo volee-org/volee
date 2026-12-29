@@ -62,6 +62,19 @@ cherche les projets qu'il a manqués et met à part ce qui ressemble à un essai
 vous pose une question, trois au plus. À la fin, elle remet une seule liste : `ctrl+q` deux fois vous ramène dans
 volee, où vous la lisez.
 
+![Sur l'écran choose your AI, Claude Code est sélectionné, et Entrée ouvre sa session. La session a fini : elle propose shop-api, shop-web et shop-docs, et met old-test à part, parce que son README dit que c'est une copie qui ne sert plus. Ctrl+q deux fois ramène dans volee, sur l'écran your projects : trois projets sont cochés, old-test porte une croix. Entrée valide, et l'écran your sessions suit.](../../../../../public/films/first-start.webp)
+*L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai.*
+
+**La session s'ouvre en lecture** : la ligne du bas dit *NORMAL*, et vos touches restent à volee. Pour répondre à l'une de
+ses questions, tapez d'abord `i`, puis répondez. `↵` seul n'y fait rien.
+
+**Elle peut demander à lancer une commande**, par exemple `ps`, qui liste les programmes en cours, pour trouver vos autres
+sessions. C'est une question de Claude Code, et c'est à vous d'y répondre : *Yes* autorise cette commande une fois, *No* la
+refuse. **Ne choisissez pas *Yes, and switch to auto mode* (oui, et passer en mode auto) :** Claude Code ne demanderait
+plus.
+
+<!-- to try: what the session does after a no to that command. -->
+
 **Vous préférez vous en passer ?** `m` fait cette étape à la main, sans IA : vous cochez les projets vous-même.
 
 ### Ce qu'elle peut lire
@@ -127,8 +140,9 @@ principal, puis tapez `espace`, `a`, `k`, et `y`.
 
 ## 4. Vous validez chaque projet
 
-L'écran *your projects* (vos projets) a une ligne par projet, avec la raison de sa présence. Ce que l'IA propose est
-déjà coché : **lisez la liste avant de taper `↵`**.
+L'écran *your projects* (vos projets) a une ligne par projet, avec la raison de sa présence. Dans une fenêtre étroite,
+cette raison est coupée : lisez-la dans la session, avant de la quitter. Ce que l'IA propose est déjà coché : **lisez la
+liste avant de taper `↵`**.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
