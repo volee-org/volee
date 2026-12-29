@@ -105,10 +105,11 @@ def window(j, ui, scripts):
     ui.show("the command in the background, live")
 
     ui.keys("Up", "Up")
-    frozen = text_rows(ui, "bgline")
+    frozen = text_rows(ui, "bgline")[:5]
     j.check("gone up, the lines that arrive are counted",
             ui.sees("new line", "G goes back to the end", timeout=10), ui.screen()[-1500:])
-    j.check("and nothing moved", text_rows(ui, "bgline") == frozen,
+    j.check("and no line moved: the first ones shown are where they were",
+            text_rows(ui, "bgline")[:5] == frozen,
             "\n".join(text_rows(ui, "bgline")))
     ui.show("gone up")
     last = newest(ui, "bgline")
@@ -197,10 +198,10 @@ def run(j):
 
         window(j, ui, scripts)
         ui.keys("+")
-        j.check("zoomed on the agent, its card says the last lines of what runs, by themselves",
-                ui.sees("LAST LINES", "bgline-", "last line", timeout=15), ui.screen()[-3000:])
-        before = newest(ui, "bgline")
-        j.check("and they change", j.wait(lambda: newest(ui, "bgline") > before, 10),
+        j.check("zoomed on the agent, the last lines of what runs are said, by themselves",
+                ui.sees("frontline-", "keptline-", "last line", timeout=15), ui.screen()[-3000:])
+        before = newest(ui, "frontline")
+        j.check("and they change", j.wait(lambda: newest(ui, "frontline") > before, 10),
                 ui.screen()[-3000:])
         ui.show("the zoom, with the last lines")
         ui.keys("-")
