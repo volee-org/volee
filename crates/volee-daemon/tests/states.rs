@@ -732,18 +732,19 @@ async fn what_a_closed_mission_left_is_shown_when_the_sessions_cannot_be_listed(
     world.left_by_a_closed_mission();
     let mut client = common::client(&world.socket).await;
     let mut updates = client.take_notifications().unwrap();
-    client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    let shown = async {
-        loop {
-            let shown = read(updates.recv().await.unwrap());
-            let mut agents = shown.agents.iter();
-            if agents.any(|agent| agent.session_id == LEFT && agent.kept) {
-                return shown;
-            }
+    // What the interface is told first may say it already.
+    let mut shown = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let kept = |shown: &Snapshot| {
+        let mut agents = shown.agents.iter();
+        agents.any(|agent| agent.session_id == LEFT && agent.kept)
+    };
+    let listed = async {
+        while !kept(&shown) {
+            shown = read(updates.recv().await.unwrap());
         }
     };
-    let shown = tokio::time::timeout(LONG, shown).await;
-    let shown = shown.expect("it is never shown");
+    let listed = tokio::time::timeout(LONG, listed).await;
+    listed.expect("it is never shown");
     assert!(shown.error.is_some() && shown.unread, "{shown:?}");
 }
 
