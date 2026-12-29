@@ -21,6 +21,11 @@ h1#_top { font-family: var(--head); font-variant-ligatures: none; font-weight: 5
 .sl-markdown-content table { display: table; width: 100%; } .sl-markdown-content :is(th, td) { padding: .625rem .75rem .625rem 0; vertical-align: top; }
 /* On a phone, a table that stays too wide scrolls in its own frame (site/links.mjs). */
 .table-frame { overflow-x: auto; }
+@media (max-width: 599px) { /* one block for each row (site/loader.mjs) */
+  .sl-markdown-content .rows, .rows :is(tbody, tr, td) { display: block; } .table-frame:has(> .rows) { position: relative; } .rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sl-markdown-content .rows tr { margin: 0; padding: 1rem 0; border-top: 1px solid var(--line); } .sl-markdown-content .rows tr > td[data-title] { width: auto; margin: 0; padding: .5rem 0 0; border: 0; } .sl-markdown-content .rows tr > td[data-title]:first-child { padding: 0; font-weight: 600; } .rows td[data-title] .bird { width: var(--bird); }
+  .rows td:not(:first-child)::before { content: attr(data-title); content: attr(data-title) / ""; display: block; font-size: .875rem; color: var(--soft); } /* a screen reader has the title of the column already */
+}
 /* ---- the four drawings of the page "Roles" ---- */
 .pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: 1.5rem 0; padding: 1.25rem; background: var(--raise); } .pictures > div { margin: 0; display: grid; justify-items: center; gap: .75rem; } .pictures rect { fill: var(--ground); }
 .pictures.who { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; } .who .under { display: none; } .pictures .plug { fill: var(--accent); stroke: none; } .pictures figcaption { margin: 0; color: var(--soft); font-size: .9375rem; text-align: center; }
