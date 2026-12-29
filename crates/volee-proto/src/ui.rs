@@ -375,6 +375,11 @@ pub struct UiAgent {
     pub base_source: Option<String>,
     /// What git says of the branch against its base.
     pub changes: Option<Changes>,
+    /// Whether its finished work is what the declared check passed on (ADR
+    /// 0079, 5.4); `None` while it has none, or from a daemon that does not
+    /// say.
+    #[serde(default)]
+    pub proof: Option<crate::act::ProofView>,
     /// The commit that was merged into `base`, when the branch is merged and
     /// still points at it.
     #[serde(default)]
@@ -509,6 +514,10 @@ pub struct UiAgent {
     /// The newest change of its settings, while it is not old news.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub change: Option<crate::tune::Change>,
+    /// Where it stands with a fresh conversation, for a lead that has grown heavy
+    /// or goes on in one (ADR 0080). Out of line: few agents have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh: Option<Box<crate::fresh::Fresh>>,
     /// The number of the action of its mission it does now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,

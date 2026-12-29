@@ -7,17 +7,17 @@ use std::sync::{Arc, PoisonError};
 
 use volee_git::{Git as _, GitCli};
 use volee_mux::programs::ReadMachine;
-use volee_proto::records::{CloseParams, LaunchRecord};
+use volee_proto::records::{CloseParams, FailedParams, LaunchRecord, LaunchedFor};
 use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
-use volee_proto::work::{Origin, Step, frozen};
+use volee_proto::work::{Action, Origin, Step, frozen};
 
 use super::rights::open_one;
 use super::under_way::{Launches, STARTS_MS};
+use super::{GIVEN_UP, letter_key, put_back, record_of, who_is_told};
 use super::{
     add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
 };
-use super::{put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -177,7 +177,16 @@ impl Halves {
                 changed = true;
             } else {
                 for launch in gone {
-                    changed |= store.rewrite(&mission.id, |record| put_back(record, launch))?;
+                    // One it got from volee went by a letter.
+                    let mut new = Vec::new();
+                    for action in mission.actions.iter().filter(|a| a.state == Step::Next) {
+                        if store.letter_of(&letter_key(&mission.id, action))?.is_none() {
+                            new.push(action.id);
+                        }
+                    }
+                    changed |= store.rewrite(&mission.id, |record| {
+                        put_back(record, launch, |a| new.contains(&a.id));
+                    })?;
                 }
             }
         }
@@ -302,6 +311,16 @@ pub(crate) fn joined<'a>(
             if action.state != Step::Next || action.on_its_way() {
                 return Err(format!("the action {id} started already"));
             }
+            // Missed or not, it is that one's until somebody gives it again. Who starts it
+            // leaves it to nobody, and the one that is launched for it comes in.
+            let has = action.agent.as_ref().or(action.named.as_ref());
+            if let Some(other) = has.filter(|has| **has != worker.id) {
+                let other = launches.iter().find(|l| l.id == *other);
+                let other = other.map_or("another agent", |l| l.name.as_str());
+                return Err(format!(
+                    "the action {id} is {other}'s: `volee mission start {name} {id}` gives it again"
+                ));
+            }
             Some(action)
         }
     };
@@ -404,6 +423,16 @@ pub(crate) fn started(
     });
     begin(mission, id, &worker.id, by, at);
     id
+}
+
+/// The action `id` of `mission`, as the launch of its agent keeps it.
+pub(crate) fn launched_for(mission: &LaunchRecord, id: u32) -> Option<LaunchedFor> {
+    let action = mission.actions.iter().find(|a| a.id == id)?;
+    Some(LaunchedFor {
+        mission: mission.id.clone(),
+        action: id,
+        at: action.at,
+    })
 }
 
 /// What a role puts in the hands of whoever links it: a lead moves its own
@@ -522,37 +551,50 @@ async fn whole_mission(
         .cloned())
 }
 
-/// `records.close`: a client could not start what it launched.
+/// `records.close`: a client could not start what it launched. One whose agent may come
+/// all the same keeps its launch, and its action: nobody else is told to do it, and after
+/// the time a start takes it is judged as any other (ADR 0061).
 pub(crate) async fn not_started(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    params: CloseParams,
+    params: FailedParams,
 ) -> Result<volee_proto::methods::Empty, DaemonError> {
     let known = crate::ui::known_launch(shared, &params.id).await;
-    let done = crate::ui::close_record(shared, peer, params).await?;
+    let in_a_mission = |l: &LaunchRecord| l.kind == Place::Worker && l.mission.is_some();
+    if params.may_come && known.as_ref().is_some_and(in_a_mission) {
+        tracing::info!(
+            launch = params.id,
+            "a failed launch may still bring its agent"
+        );
+        return Ok(volee_proto::methods::Empty {});
+    }
+    let done = crate::ui::close_record(shared, peer, CloseParams { id: params.id }).await?;
     if let Some(worker) = known {
-        given_up(shared, worker).await?;
+        given_up(shared, worker, None).await?;
     }
     Ok(done)
 }
 
 /// The launch of `worker`, which never came, was closed. A mission that was only
-/// that is taken back with it; else what it was started for waits again.
+/// that is taken back with it; else what it was started for waits again. `by`
+/// gave it up: nothing failed.
 pub(crate) async fn given_up(
     shared: &Arc<Shared>,
     worker: LaunchRecord,
+    by: Option<Caller>,
 ) -> Result<(), DaemonError> {
     let (Place::Worker, Some(name)) = (worker.kind, worker.mission) else {
         return Ok(());
     };
     let (store, machine) = (crate::ui::launch_store(shared)?, shared.programs);
+    let now = crate::acts::now_ms();
     blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
         let Some(mission) = record_of(&launches, &name) else {
             return Ok(());
         };
-        let its = |a: &volee_proto::work::Action| a.agent.as_ref() == Some(&worker.id);
+        let its = |a: &Action| a.agent.as_ref() == Some(&worker.id);
         if mission.actions.iter().any(its)
             && is_only(mission, &worker.id, &launches)
             && crate::trees::take_back(mission, machine)
@@ -560,7 +602,25 @@ pub(crate) async fn given_up(
             return store.close(&mission.id);
         }
         store
-            .rewrite(&mission.id, |record| put_back(record, &worker.id))
+            .rewrite(&mission.id, |record| {
+                put_back(record, &worker.id, |a| worker.action == Some(a.id));
+                let Some(by) = &by else {
+                    return;
+                };
+                let told = who_is_told(record);
+                let knows = matches!(by, Caller::Agent(by) if told == Some(by.as_str()));
+                let its = |a: &&mut Action| {
+                    let nobody = a.agent.is_none() && a.missed.is_some();
+                    nobody && worker.action == Some(a.id)
+                };
+                for action in record.actions.iter_mut().filter(its) {
+                    action.missed = Some(GIVEN_UP.to_owned());
+                    if knows {
+                        // Else the next round of the daemon tells them.
+                        (action.lost_at, action.nobody_at) = (action.started_at, Some(now));
+                    }
+                }
+            })
             .map(|_| ())
     })
     .await?

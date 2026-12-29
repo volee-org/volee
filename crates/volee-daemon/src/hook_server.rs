@@ -201,6 +201,7 @@ async fn hook(
     if let Some(session) = &session {
         compare(&shared, session, &name, payload);
     }
+    crate::proof::observe(shared.actions.as_ref(), &name, payload, now_millis());
     // A role the person gave, and the reports on the agents under this
     // session, wait for a turn of it: this hook answer carries them, once.
     // A subagent's hooks have the session's id too, but their answers go to

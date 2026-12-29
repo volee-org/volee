@@ -38,7 +38,9 @@ front of the person, ready.
   `claude` with its task as the first prompt, or a background session
   (`claude --bg`) without one. A worker gets a worktree and a branch of its
   name (`claude -w`). Nothing is typed into a session once it runs, but what
-  the person types in the live view ([0017](0017-live-view.md)).
+  the person types in the live view ([0017](0017-live-view.md)). An agent that comes
+  once its action is somebody else's is told so by its own hook, and not stopped
+  ([0061](0061-all-work-is-a-mission.md)).
 - volee's hooks go with it through `--settings`, in a file of volee's state
   directory, since a new worktree has not got the repository's local
   settings. No file of the person is edited.

@@ -195,6 +195,29 @@ fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
 }
 
 #[test]
+fn the_report_of_a_worker_says_what_its_check_proves_when_volee_read_it() {
+    let said = |proof: Option<&str>| {
+        let mut worker = rested("api", "coord", 10_000);
+        worker.proof = proof.map(|says| volee_proto::act::ProofView {
+            key: "changed".to_owned(),
+            says: says.to_owned(),
+        });
+        let tree = mission_tree(worker);
+        let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        found[0].text.clone()
+    };
+    let changed = "changed since the test: `just check` passed, and 1 file differs from what \
+                   it ran on";
+    let text = said(Some(changed));
+    assert!(
+        text.contains(&format!("Its check, as volee saw it: {changed}.")),
+        "{text}"
+    );
+    // Not read yet, or a daemon that sees no check: the report says nothing of it.
+    assert!(!said(None).contains("Its check"), "{}", said(None));
+}
+
+#[test]
 fn a_stop_that_may_be_followed_or_that_leaves_tasks_running_is_not_an_end() {
     let young = mission_tree(rested("api", "coord", SETTLE_MS - 1));
     assert_eq!(
@@ -559,6 +582,26 @@ fn a_child_whose_session_dies_in_its_turn_is_reported_as_failed() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].what, What::Failed);
     assert!(found[0].text.contains("ended before its turn did"));
+    assert!(!found[0].text.contains("It leaves"), "{}", found[0].text);
+    // What it was doing is named, and what it did is not.
+    dead.launch = Some("l".to_owned());
+    let mut tree = mission_tree(dead.clone());
+    let action = |id, state| Action {
+        id,
+        goal: format!("Goal {id}"),
+        state,
+        agent: Some("l".to_owned()),
+        ..Action::default()
+    };
+    tree.missions.push(MissionCard {
+        name: "refunds".to_owned(),
+        actions: vec![action(1, ActionStep::Done), action(2, ActionStep::Doing)],
+        ..MissionCard::default()
+    });
+    let found = events(&tree, &open(DEAD_MS), &none, "volee", NOW);
+    let text = &found[0].text;
+    assert!(text.contains("It leaves action 2") && text.contains("without a result"));
+    assert!(!text.contains("Goal 1"), "{text}");
     // Alive, it is only at work.
     dead.state = Some(AgentState::Working);
     let tree = mission_tree(dead);

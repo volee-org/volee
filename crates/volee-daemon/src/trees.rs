@@ -685,16 +685,18 @@ pub(crate) async fn give_seat(
                 },
             )?;
             let (mut given, made) = given;
-            let by = missions::asker(&snapshot, &caller);
+            let (by, at) = (missions::asker(&snapshot, &caller), now());
             if let Some(of) = of {
                 // Its number is known before it is written: nobody else adds one.
                 let mut as_noted = of.clone();
-                given.action = Some(missions::started(&mut as_noted, &given, by.clone(), now()));
+                let id = missions::started(&mut as_noted, &given, by.clone(), at);
+                given.action = Some(id);
+                given.launched_for = missions::launched_for(&as_noted, id);
             }
             let begin = |record: &mut LaunchRecord| {
                 let mut begun = given.clone();
                 begun.action = asked;
-                missions::started(record, &begun, by, now());
+                missions::started(record, &begun, by, at);
             };
             if !store.join(&given, of.map(|record| record.id.as_str()), begin, peer)? {
                 if let Some(tree) = made {

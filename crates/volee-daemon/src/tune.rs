@@ -6,10 +6,10 @@
 //! asked ([`fixed`], [`valid`]) and what becomes of a request now ([`next`]).
 
 pub(crate) mod card;
-mod change;
-mod claude;
-mod kept;
-mod plan;
+pub(crate) mod change;
+pub(crate) mod claude;
+pub(crate) mod kept;
+pub(crate) mod plan;
 mod service;
 pub(crate) mod temporary;
 

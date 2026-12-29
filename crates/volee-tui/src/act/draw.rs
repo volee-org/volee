@@ -67,6 +67,17 @@ pub(crate) fn blank(lines: &mut Vec<Line>) {
     lines.push((String::new(), fg(theme::TEXT)));
 }
 
+/// The colour of what volee says of a proof: green only for what the check
+/// passed on, red for a check that failed, and a doubt is never green.
+fn proof_color(key: &str) -> theme::Role {
+    match key {
+        "tested" => theme::GREEN,
+        "failed" => theme::RED,
+        "changed" | "never" => theme::PEACH,
+        _ => theme::YELLOW,
+    }
+}
+
 fn title_line(lines: &mut Vec<Line>, title: &str) {
     lines.push((title.to_owned(), bold(theme::MAUVE)));
 }
@@ -336,6 +347,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let _ = write!(first, " · risk {}", risk.level);
             }
             wrapped(&mut lines, &first, width, fg(theme::TEXT));
+            if let Some(proof) = &work.proof {
+                wrapped(&mut lines, &proof.says, width, fg(proof_color(&proof.key)));
+            }
             let findings = work.review.findings.len();
             if findings > 0 {
                 wrapped(
@@ -895,6 +909,11 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
             }
         }
         None => title_line(&mut lines, "RISK unknown"),
+    }
+    if let Some(proof) = &work.proof {
+        blank(&mut lines);
+        title_line(&mut lines, "PROOF · seen, never run by volee");
+        wrapped(&mut lines, &proof.says, width, fg(proof_color(&proof.key)));
     }
     blank(&mut lines);
     title_line(&mut lines, "AI REVIEW · an opinion, never a gate");

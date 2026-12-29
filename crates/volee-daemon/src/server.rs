@@ -550,7 +550,7 @@ async fn start_hook_server(
         };
         match crate::actions::Actions::open(parts, &hook_config.database) {
             Ok(actions) => {
-                let actions = Arc::new(actions.following(Arc::clone(&shared.practice)));
+                let actions = Arc::new(crate::proof::wired(shared, &hook_config.database, actions));
                 merging = Some(tokio::spawn(crate::actions::watch_auto_merge(
                     Arc::clone(&actions),
                     agents,
@@ -595,6 +595,12 @@ fn spawn_tuner(
         let store = crate::ui::launch_store(shared).map_err(|error| error.to_string())?;
         store.open()
     });
+    tokio::spawn(crate::fresh::service::watch(
+        Arc::clone(shared),
+        path.with_file_name(crate::fresh::kept::FILE),
+        Arc::clone(actions),
+        stop.clone(),
+    ));
     tokio::spawn(crate::tune::watch(
         Arc::clone(shared),
         path,

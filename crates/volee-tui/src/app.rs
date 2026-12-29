@@ -1696,6 +1696,7 @@ impl App {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
             }
+            Act::Fresh => return self.fresh_key(),
             Act::SendReports => {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::SendReports(session)));
@@ -2195,6 +2196,9 @@ impl App {
                     Some(Effect::Call(Call::Link(session, role)))
                 }
             };
+        }
+        if let Some(yes) = self.fresh_yes(key) {
+            return Some(yes);
         }
         // A window that only reports a result gives way to the next key, and
         // that key does what it always does, but `esc` and `q`, which close it.

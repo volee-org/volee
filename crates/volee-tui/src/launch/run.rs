@@ -6,13 +6,14 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use volee_mux::exec::NoAnswer;
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{
-    CloseParams, LAUNCH_VARIABLE, LaunchRecord, LaunchStarts, NewBranch, RecordsClose, RecordsPut,
-    Seat,
+    CloseParams, FailedParams, LAUNCH_VARIABLE, LaunchRecord, LaunchStarts, NewBranch,
+    RecordsClose, RecordsPut, Seat,
 };
 use volee_proto::trees::MissionSeat;
 
@@ -91,8 +92,35 @@ fn put(setup: &Setup, record: LaunchRecord) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn close(setup: &Setup, id: &str) {
-    let params = CloseParams { id: id.to_owned() };
+/// Why no agent is known to have started, and whether one may come all the same, as
+/// [`FailedParams::may_come`] says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Unstarted {
+    pub(crate) why: String,
+    pub(crate) may_come: bool,
+}
+
+/// What fails before its program is started.
+impl From<String> for Unstarted {
+    fn from(why: String) -> Self {
+        Self {
+            why,
+            may_come: false,
+        }
+    }
+}
+
+impl From<Unstarted> for String {
+    fn from(unstarted: Unstarted) -> Self {
+        unstarted.why
+    }
+}
+
+fn close(setup: &Setup, id: &str, may_come: bool) {
+    let params = FailedParams {
+        id: id.to_owned(),
+        may_come,
+    };
     if let Err(error) = blocking::call::<RecordsClose>(&setup.socket, params, RECORD) {
         tracing::warn!(%error, "cannot close a launch record");
     }
@@ -152,13 +180,13 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             }
             Err(error) => {
                 // Without an answer in time, it may have been given since.
-                close(setup, &plan.record.id);
+                close(setup, &plan.record.id, false);
                 return failed(format!("not launched: {error}"));
             }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {
         // Without an answer in time, it may have been taken since.
-        close(setup, &plan.record.id);
+        close(setup, &plan.record.id, false);
         return failed(format!("the daemon did not take the record: {why}"));
     }
     let ready = match plan.record.seat.clone() {
@@ -172,6 +200,7 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     let plan = &plan;
     let outcome = ready
         .and_then(|()| super::prepare::before(plan, setup))
+        .map_err(Unstarted::from)
         .and_then(|waits| match waits {
             Some(lines) => Ok((lines, None)),
             None => place(plan, setup, adapters).map(|(mut lines, open)| {
@@ -186,9 +215,17 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             ended.open = open;
             ended
         }
-        Err(why) => {
-            close(setup, &plan.record.id);
-            failed(why)
+        Err(Unstarted { why, may_come }) => {
+            close(setup, &plan.record.id, may_come);
+            let mut lines = vec![why];
+            if may_come && plan.record.kind == volee_proto::ui::Place::Worker {
+                lines.push(
+                    "It may have started all the same: volee waits for it, and says so if \
+                     nobody comes. Do not launch another one for this yet."
+                        .to_owned(),
+                );
+            }
+            done(title, false, lines)
         }
     }
 }
@@ -227,14 +264,14 @@ pub(super) fn place(
     plan: &Plan,
     setup: &Setup,
     adapters: &[Box<dyn Multiplexer>],
-) -> Result<Placed, String> {
+) -> Result<Placed, Unstarted> {
     let params = CloseParams {
         id: plan.record.id.clone(),
     };
     match blocking::call::<LaunchStarts>(&setup.socket, params, RECORD) {
         // A daemon from before this cannot say.
         Ok(_) | Err(BlockingError::OlderDaemon) => {}
-        Err(error) => return Err(format!("no agent was started: {error}")),
+        Err(error) => return Err(format!("no agent was started: {error}").into()),
     }
     match plan.place {
         Where::Tab(name) => in_tab(plan, setup, adapters, name),
@@ -326,7 +363,7 @@ fn in_tab(
     setup: &Setup,
     adapters: &[Box<dyn Multiplexer>],
     name: &str,
-) -> Result<Placed, String> {
+) -> Result<Placed, Unstarted> {
     let adapter = adapters
         .iter()
         .find(|a| a.name() == name)
@@ -340,15 +377,20 @@ fn in_tab(
         argv: with_own_settings(plan, setup)?,
         ..plan.clone()
     };
+    let asked = Instant::now();
     let pane = adapter
         .open_tab("", &tab, &plan.cwd, &own.tab_argv())
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| Unstarted {
+            why: error.to_string(),
+            // A multiplexer that was too slow to answer may open it all the same.
+            may_come: asked.elapsed() >= exec::TIMEOUT,
+        })?;
     thread::sleep(SETTLE);
     if adapter.exists(&pane) == Ok(false) {
-        return Err(format!(
+        return Err(Unstarted::from(format!(
             "the new tab closed at once. Run it in a shell to see why:\n{}",
             plan.shown()
-        ));
+        )));
     }
     Ok((
         vec![
@@ -407,10 +449,30 @@ pub(crate) fn background(
     cwd: &Path,
     env: &[(String, String)],
     client: &volee_mux::Vars,
-) -> Result<String, String> {
-    let out = exec::run(background_command(argv, cwd, env, client), "", BACKGROUND)?;
-    background_id(&out)
-        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))
+) -> Result<String, Unstarted> {
+    let doubt = |why: String| Unstarted {
+        why,
+        may_come: true,
+    };
+    let command = background_command(argv, cwd, env, client);
+    let said = exec::attempt(command, "", BACKGROUND).map_err(|error| match error {
+        NoAnswer::NotStarted(why) => Unstarted::from(why),
+        NoAnswer::Unsaid(why) => doubt(why),
+    })?;
+    if !said.status.success() {
+        return Err(Unstarted {
+            why: String::from_utf8_lossy(&said.stderr).trim().to_owned(),
+            // It refused, unless something ended it before it could say so.
+            may_come: said.status.code().is_none(),
+        });
+    }
+    let out = String::from_utf8_lossy(&said.stdout);
+    background_id(&out).ok_or_else(|| {
+        doubt(format!(
+            "claude did not say the session it started: {}",
+            out.trim()
+        ))
+    })
 }
 
 /// The command of [`background`]. `env` is set last: it wins over what is
@@ -547,7 +609,7 @@ fn settings_with(
     serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())
 }
 
-fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
+fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, Unstarted> {
     let argv = with_own_settings(plan, setup)?;
     let id = background(&argv, &plan.cwd, &plan.env, &setup.env)?;
     let mut record = plan.record.clone();
@@ -901,6 +963,30 @@ mod tests {
         assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
     }
 
+    /// Only a session that Claude Code was asked for, and did not name, may still come.
+    #[test]
+    fn what_a_failed_start_says_of_an_agent_that_may_come() {
+        let dir = tempfile::tempdir().unwrap();
+        let of = |script: &str| {
+            let program = dir.path().join("claude");
+            write_brief(&program, &format!("#!/bin/sh\n{script}\n")).unwrap();
+            let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+            fs::set_permissions(&program, mode).unwrap();
+            let argv = [program.display().to_string()];
+            background(&argv, dir.path(), &[], &volee_mux::Vars::default())
+        };
+        assert_eq!(of("echo 'backgrounded 28ea197e'").unwrap(), "28ea197e");
+        let unnamed = of("echo started").unwrap_err();
+        assert!(unnamed.may_come, "{unnamed:?}");
+        let refused = of("echo 'no such option' >&2; exit 2").unwrap_err();
+        let said = (refused.why.as_str(), refused.may_come);
+        assert_eq!(said, ("no such option", false));
+        assert!(of("kill -9 $$").unwrap_err().may_come);
+        let gone = [dir.path().join("gone").display().to_string()];
+        let never = background(&gone, dir.path(), &[], &volee_mux::Vars::default());
+        assert!(!never.unwrap_err().may_come);
+    }
+
     /// Its mission was closed while its project was prepared.
     #[test]
     fn an_agent_nobody_waits_for_is_not_started() {
@@ -935,8 +1021,9 @@ mod tests {
             },
             fetch: None,
         };
-        let why = place(&plan, &setup, &[]).unwrap_err();
+        let Unstarted { why, may_come } = place(&plan, &setup, &[]).unwrap_err();
         assert!(why.contains("no agent was started: the mission cart was closed"));
+        assert!(!may_come, "nothing was started");
         let request = daemon.join().unwrap();
         assert_eq!(request["method"], "launch.starts");
         assert_eq!(request["params"]["id"], "l1");

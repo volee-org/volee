@@ -59,6 +59,9 @@ pub(crate) async fn dispatch(
         _ if method.starts_with(volee_proto::questions::FEEDBACK) => {
             crate::questions::feedback::dispatch(shared, peer, method, params).await
         }
+        _ if method.starts_with(volee_proto::fresh::PREFIX) => {
+            crate::fresh::service::dispatch(shared, peer, method, params).await
+        }
         ViewAgents::NAME => respond(view_agents(shared, parse::<ViewAgents>(params)?).await),
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {

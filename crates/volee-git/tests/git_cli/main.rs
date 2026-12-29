@@ -16,4 +16,5 @@ mod merge;
 mod mission;
 mod origin;
 mod repo_info;
+mod tree;
 mod worktrees;

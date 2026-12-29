@@ -276,10 +276,8 @@ enum Command {
         #[arg(long, conflicts_with_all = ["all", "agent"])]
         json: bool,
     },
-    /// Show the settings of an agent, or change them: it is stopped once it
-    /// rests, and goes on with its conversation. A lead changes the model and
-    /// the effort of the agents under it; the rest is yours.
-    Tune(TuneArgs),
+    #[command(flatten)]
+    One(OneAgent),
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -540,6 +538,15 @@ struct TuneArgs {
     json: bool,
 }
 
+/// `volee tune` (ADR 0067), `volee note` and `volee fresh` (ADR 0080).
+async fn fresh(command: OneAgent) -> anyhow::Result<()> {
+    match command {
+        OneAgent::Tune(args) => tune(args).await,
+        OneAgent::Note { words } => cmd::fresh::note(&words).await,
+        OneAgent::Fresh { lead, back } => cmd::fresh::run(&lead, back).await,
+    }
+}
+
 async fn tune(args: TuneArgs) -> anyhow::Result<()> {
     if args.cancel {
         return cmd::tune::cancel(&args.agent).await;
@@ -551,6 +558,34 @@ async fn tune(args: TuneArgs) -> anyhow::Result<()> {
         lead_answers: args.lead_answers,
     };
     cmd::tune::run(&args.agent, wanted, args.yes, args.json).await
+}
+
+/// What is asked about one agent: its settings, its notes, its conversation.
+#[derive(Debug, Subcommand)]
+enum OneAgent {
+    /// Show the settings of an agent, or change them: it is stopped once it
+    /// rests, and goes on with its conversation. A lead changes the model and
+    /// the effort of the agents under it; the rest is yours.
+    Tune(TuneArgs),
+    /// For a lead, from its own session: keep in its notes what the person
+    /// decided. The words go in its notes file and nowhere else; they are what
+    /// it starts from if its conversation is replaced by a fresh one.
+    Note {
+        /// What to keep, or "nothing to keep".
+        #[arg(required = true)]
+        words: Vec<String>,
+    },
+    /// Give a lead whose conversation has grown heavy a fresh one: same name,
+    /// same role, same agents under it, from a handover volee writes. It is
+    /// done once it rests and nothing waits; the earlier conversation is
+    /// stopped, stays readable, and `--back` returns to it.
+    Fresh {
+        /// The lead, by its name or the start of its session id.
+        lead: String,
+        /// Go back to its earlier conversation, which is read again in full.
+        #[arg(long)]
+        back: bool,
+    },
 }
 
 // What only the person chooses for an agent (ADR 0067).
@@ -762,6 +797,19 @@ enum ReposCommand {
     Rm {
         /// Its name, as `ls` prints it.
         name: String,
+    },
+    /// Declare the command that says whether work on a repository passes, or
+    /// print the one declared. volee never runs it: it sees an agent run it
+    /// from the root of its worktree, and says before a merge whether what is
+    /// delivered is what it passed on.
+    Check {
+        /// The name of the repository, as `ls` prints it.
+        name: String,
+        /// The command, in one argument: "cargo test --workspace".
+        command: Option<String>,
+        /// Take the declaration back.
+        #[arg(long, conflicts_with = "command")]
+        none: bool,
     },
 }
 
@@ -1032,6 +1080,11 @@ fn main() -> ExitCode {
             ReposCommand::Ls => cmd::repos::list(),
             ReposCommand::Add { path } => cmd::repos::add(&path),
             ReposCommand::Rm { name } => cmd::repos::remove(&name),
+            ReposCommand::Check {
+                name,
+                command,
+                none,
+            } => cmd::repos::check(&name, command.as_deref(), none),
         }),
         Command::Doctor {
             project,
@@ -1075,6 +1128,7 @@ fn main() -> ExitCode {
         Command::Sound(SoundCommand::Test { kind }) => report(cmd::sound::test(kind.as_deref())),
         Command::Sound(SoundCommand::Set { key, value }) => report(cmd::sound::set(&key, &value)),
         Command::Review(asked) => block_on(cmd::review::run(asked)),
+        Command::One(command) => block_on(fresh(command)),
         command => async_main(command),
     }
 }
@@ -1226,7 +1280,6 @@ fn async_main(command: Command) -> ExitCode {
                 yes,
                 json,
             } => cmd::resume::run(agent, all, yes, json).await,
-            Command::Tune(args) => tune(args).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Report {
                 action: ReportAction::Now { agent },
@@ -1270,7 +1323,8 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Sound(_)
             | Command::Practice { .. }
             | Command::Review(_)
-            | Command::Events { .. } => {
+            | Command::Events { .. }
+            | Command::One(_) => {
                 unreachable!("these commands run without the async runtime")
             }
         }

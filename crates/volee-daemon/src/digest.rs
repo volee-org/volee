@@ -308,6 +308,11 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// The ids the newest `Stop` that gave a list said still ran (ADR 0080).
+    pub(crate) fn left_running(&self) -> Option<&[String]> {
+        self.running.as_ref().map(|running| running.ids.as_slice())
+    }
+
     /// What it said last, for a card. A summary an older volee kept has only its
     /// last words.
     pub(crate) fn last_said(&self) -> Option<String> {

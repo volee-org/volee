@@ -14,6 +14,7 @@ pub mod finished;
 pub mod harness;
 pub mod parts;
 pub mod practice;
+pub mod proof;
 pub mod reading;
 pub mod reconcile;
 pub mod state;

@@ -245,6 +245,14 @@ impl Request<'_> {
         self
     }
 
+    /// Sets a variable for this command, over the fixed ones.
+    #[must_use]
+    pub(crate) fn env(mut self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) -> Self {
+        self.envs
+            .push((key.as_ref().to_owned(), value.as_ref().to_owned()));
+        self
+    }
+
     /// Reads at most `bytes` of the standard output, then stops git.
     #[must_use]
     pub(crate) fn max_stdout(mut self, bytes: usize) -> Self {

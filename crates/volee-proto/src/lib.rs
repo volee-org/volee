@@ -34,6 +34,7 @@ pub mod client;
 pub mod conversation;
 pub mod disk;
 pub mod film;
+pub mod fresh;
 pub mod history;
 pub mod letters;
 pub mod methods;

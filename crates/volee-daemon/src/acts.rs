@@ -561,6 +561,11 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
         (_, "failed") => "tests failed".to_owned(),
         _ => "tests ran, outcome unknown".to_owned(),
     };
+    let proof = (services.actions.as_ref())
+        .zip(target.as_ref())
+        .zip(tip.as_deref())
+        .and_then(|((actions, target), tip)| actions.proof(target, tip, &agent.session_id))
+        .map(|said| said.view());
     WorkView {
         session_id: agent.session_id.clone(),
         branch: work.diff.branch.clone(),
@@ -594,6 +599,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             })
             .collect(),
         tests,
+        proof,
         risk,
         review: review_view(services, target.as_ref(), None),
         pull_request: agent
