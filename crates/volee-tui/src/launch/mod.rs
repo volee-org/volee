@@ -10,6 +10,7 @@ mod action;
 pub mod advice;
 mod briefs;
 mod form;
+pub mod grow;
 mod lead;
 pub mod own;
 pub(crate) mod paths;
@@ -136,6 +137,9 @@ pub struct Request {
     /// Questions first: it asks the person its questions before it works. Off
     /// unless asked, and never for a lead.
     pub questions_first: bool,
+    /// It is the coordinator that joins the open mission of this name, whose
+    /// first agent has that name too (ADR 0084): no name is asked of it here.
+    pub joins: bool,
 }
 
 /// What launching needs from the program that was started.
@@ -274,6 +278,10 @@ pub struct Taken {
 /// already open, a lead with the name of a live one. Nothing is started
 /// before this passes.
 pub fn taken(request: &Request, setup: &Setup) -> Option<Taken> {
+    // The coordinator that joins an open mission has its name on purpose.
+    if request.joins {
+        return None;
+    }
     let name = request.name.as_str();
     let why = why_taken(request, setup, name)?;
     let instead = (2..100)

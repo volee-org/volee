@@ -681,6 +681,7 @@ impl Form {
             words: None,
             from_outside: false,
             questions_first: self.questions && self.kind != Kind::Lead,
+            joins: false,
         }
     }
 

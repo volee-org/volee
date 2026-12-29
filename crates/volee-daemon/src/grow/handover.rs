@@ -77,6 +77,7 @@ pub(crate) fn agents_of<'a>(snapshot: &'a Snapshot, mission: &str) -> Vec<&'a Ui
 /// The handover of the mission `record` makes, as `snapshot`, the `launches`,
 /// the last reports and the `journal` (newest first) say it. `above` is who
 /// asked for the mission, by name; nobody for the person.
+#[allow(clippy::too_many_lines)] // one part of the text after the other
 pub(crate) fn text(
     snapshot: &Snapshot,
     record: &LaunchRecord,
@@ -206,13 +207,13 @@ pub(crate) fn text(
     }
 
     out.push_str("\n## What the Journal says of it\n\n");
-    let names: Vec<String> = agents.iter().map(|agent| display_name(agent)).collect();
+    let called: Vec<String> = agents.iter().map(|agent| display_name(agent)).collect();
     let about = |entry: &&JournalEntry| {
         !entry.automatic
             && (entry.branch == name
                 || entry.branch == shown
                 || entry.branch == format!("mission/{name}")
-                || names.contains(&entry.branch))
+                || called.contains(&entry.branch))
     };
     let decided: Vec<_> = journal.iter().filter(about).take(DECIDED).collect();
     for entry in decided.iter().rev() {

@@ -324,6 +324,7 @@ fn advised(yes: bool) -> View {
         why: "it passes what a merge asks (low risk), and only waits for your key".to_owned(),
         yes: yes.then(|| "merges fix/cart into main now".to_owned()),
         always: Scope::Project("shop".to_owned()),
+        does: None,
     }));
     view
 }

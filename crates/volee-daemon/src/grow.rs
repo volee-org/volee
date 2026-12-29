@@ -142,9 +142,15 @@ fn now_of<'a>(
         |agent: &UiAgent| agent.alive && agent.ended.is_none() && display_name(agent) == wanted;
     when::Now {
         name,
-        closing: store.is_closing(name),
-        coordinated: !record.no_session && record.grew.is_none(),
-        growing: record.grew.is_some(),
+        state: if store.is_closing(name) {
+            when::State::Closing
+        } else if record.grew.is_some() {
+            when::State::Growing
+        } else if record.no_session {
+            when::State::Alone
+        } else {
+            when::State::Coordinated
+        },
         linked,
         agents,
         wanted,
@@ -585,26 +591,16 @@ impl Service {
             .unwrap_or_else(|| record.name.clone());
         let card = snapshot.missions.iter().find(|card| card.name == name);
         let about = card.map_or_else(|| name.clone(), |card| card.called().to_owned());
-        let (shared, mission) = (Arc::clone(&self.shared), name.clone());
-        // The client that reads the yes starts it, then answers: this only says
-        // whether it did.
+        // The daemon starts no agent (ADR 0015): the interface that reads the yes
+        // starts it right after this answer, and says so when it cannot.
+        let mission = name.clone();
         let yes: crate::practice::Act = Arc::new(move || {
-            let volee = crate::reports::program();
-            let store = crate::ui::launch_store(&shared).map_err(|error| error.to_string())?;
-            let launches = store.open()?;
-            let grew = record_of(&launches, &mission).and_then(|record| record.grew.as_ref());
-            match grew {
-                Some(_) => Ok(format!(
-                    "a fresh coordinator is started above its agents, and none was stopped. To \
-                     go back: {}",
-                    way_back(&volee, &mission)
-                )),
-                None => Err(format!(
-                    "no coordinator was started: volee's daemon starts no agent, the interface \
-                     that reads the yes does. From a terminal: {volee} mission coordinate \
-                     {mission}"
-                )),
-            }
+            Ok(format!(
+                "the interface that read the yes starts a fresh coordinator above its agents \
+                 now, and says so when it cannot. Nobody is stopped. From a terminal: {} mission \
+                 coordinate {mission}",
+                crate::reports::program()
+            ))
         });
         let agents: Vec<&str> = tasks.iter().map(|task| task.name.as_str()).collect();
         self.shared.practice.offer(crate::practice::Offer {

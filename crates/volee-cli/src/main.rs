@@ -982,6 +982,25 @@ enum MissionCommand {
         #[arg(long, value_name = "ACTION")]
         before: Option<u32>,
     },
+    /// Start a fresh coordinator above the agents of a mission that has none:
+    /// you, or the lead above it. Nobody is stopped: its agents go on, and are
+    /// told once, at their next step, that they report to it. It starts in
+    /// Claude Code's background, from what volee knows of the mission.
+    Coordinate {
+        /// The mission, by any of its names.
+        mission: String,
+        /// The way back: the mission is again under whoever asked for it. Its
+        /// agents are told once; the coordinator is told that it coordinates
+        /// nothing any more, and stays until you end it.
+        #[arg(long)]
+        back: bool,
+        /// The coordinator's model, Claude Code's `--model`.
+        #[arg(long, conflicts_with = "back")]
+        model: Option<String>,
+        /// The coordinator's effort, Claude Code's `--effort`.
+        #[arg(long, conflicts_with = "back")]
+        effort: Option<String>,
+    },
     /// Give a mission another name to show: you, or the lead above it. Its agents,
     /// its branch, its folder and its journal stay as they are, and every name it
     /// had still means it. The name it was opened with takes the other one away.
@@ -1223,6 +1242,12 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             before,
         } => cmd::work::act(mission, Change::Move { id, before }).await,
         MissionCommand::Rename { mission, name } => cmd::work::rename(mission, name).await,
+        MissionCommand::Coordinate {
+            mission,
+            back,
+            model,
+            effort,
+        } => cmd::mission::coordinate(mission, back, model, effort).await,
         MissionCommand::Version { mission, number } => {
             cmd::work::act(mission, Change::Version { number }).await
         }

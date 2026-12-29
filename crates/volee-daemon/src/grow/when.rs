@@ -58,17 +58,27 @@ pub(crate) fn fact(mission: &str, tasks: &[Task]) -> Option<Fact> {
     })
 }
 
+/// Where a mission is, for who would coordinate it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum State {
+    /// Open, and nobody coordinates it.
+    #[default]
+    Alone,
+    /// It is being closed.
+    Closing,
+    /// An agent coordinates it in a session of its own.
+    Coordinated,
+    /// It was given a coordinator since it was opened, which is to come.
+    Growing,
+}
+
 /// A mission, when somebody asks for a coordinator above its agents.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Now<'a> {
     /// The name it is called.
     pub(crate) name: &'a str,
-    /// It is being closed.
-    pub(crate) closing: bool,
-    /// An agent coordinates it in a session of its own.
-    pub(crate) coordinated: bool,
-    /// It was given a coordinator since it was opened, which is to come.
-    pub(crate) growing: bool,
+    /// Whether somebody coordinates it, or it ends.
+    pub(crate) state: State,
     /// The agent somebody linked as its coordinator, by name.
     pub(crate) linked: Option<String>,
     /// How many agents work in it, or are being started.
@@ -82,18 +92,19 @@ pub(crate) struct Now<'a> {
 /// sentence. Nothing was changed.
 pub(crate) fn may(now: &Now<'_>) -> Result<(), String> {
     let name = now.name;
-    if now.closing {
-        return Err(format!(
-            "the mission {name} is being closed: no coordinator is started in it"
-        ));
-    }
-    if now.growing {
-        return Err(format!(
-            "a coordinator is being started above the mission {name} already"
-        ));
-    }
-    if now.coordinated {
-        return Err(format!("the mission {name} has a coordinator already"));
+    match now.state {
+        State::Closing => {
+            return Err(format!(
+                "the mission {name} is being closed: no coordinator is started in it"
+            ));
+        }
+        State::Growing => {
+            return Err(format!(
+                "a coordinator is being started above the mission {name} already"
+            ));
+        }
+        State::Coordinated => return Err(format!("the mission {name} has a coordinator already")),
+        State::Alone => {}
     }
     if let Some(linked) = &now.linked {
         return Err(format!(
@@ -230,21 +241,21 @@ mod tests {
         };
         refused(
             Now {
-                closing: true,
+                state: State::Closing,
                 ..now()
             },
             "being closed",
         );
         refused(
             Now {
-                growing: true,
+                state: State::Growing,
                 ..now()
             },
             "being started",
         );
         refused(
             Now {
-                coordinated: true,
+                state: State::Coordinated,
                 ..now()
             },
             "has a coordinator already",
