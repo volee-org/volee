@@ -56,6 +56,8 @@ which are. The last picture stays a second at least.
 | `{ ask: ["commits", …], out: true }` | Asks `sandbox.py`, and cuts that wait out |
 | `{ still: true }` | The still picture is this one. Without it, the end |
 
+A scene may have a `note`: what is not on the screen and matters to who writes the caption. It goes in `films.json`.
+
 volee drops a key that comes too soon after a window opens: wait for what it shows, with `see`.
 
 ### With real agents

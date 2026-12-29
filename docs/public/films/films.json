@@ -35,6 +35,13 @@
     "seconds": 5.4,
     "volee": "volee 0.30.0 (9f98088)"
   },
+  "deliver": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 9.6,
+    "note": "Two real agents, on the haiku model, in the auto mode of Claude Code. The home of the trial allowed in advance: Edit, Write, Read, and the commands cd, git, grep, cat, head, tail, ls, volee, echo, printf, pwd, npm, node, wc, od, sed, sort, true, test. Without the last eleven, the auto mode refused the rebase volee asks for, two runs out of four, and the agent asked the person instead of delivering.",
+    "volee": "volee 0.30.0 (9f98088)"
+  },
   "first-start": {
     "width": 930,
     "height": 1102,

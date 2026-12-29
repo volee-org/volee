@@ -199,7 +199,7 @@ async function make(browser, name) {
     }
     console.log(`${name}: ${seconds.toFixed(1)} s, ${size.width} x ${size.height}, ${drawn.size} pictures`);
     for (const file of made) console.log(`  ${file.padEnd(name.length + 10)} ${Math.ceil(statSync(join(out, file)).size / 1024)} KB`);
-    return { ...size, seconds: Number(seconds.toFixed(1)) };
+    return { ...size, seconds: Number(seconds.toFixed(1)), ...(scene.note && { note: scene.note }) };
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 

@@ -45,7 +45,10 @@ def refused(path):
 
 # What the agents may do without asking: change the files of their own copy, commit, and tell volee.
 MAY = ["Edit", "Write", "Read"] + ["Bash({}:*)".format(word) for word in (
-    "cd", "git", "grep", "cat", "head", "tail", "ls", "volee")]
+    "cd", "git", "grep", "cat", "head", "tail", "ls", "volee",
+    # What a small agent adds to a line of git: when one word of it is not allowed, the whole line is judged
+    # again, and the rebase volee asks for was refused two times out of three.
+    "echo", "printf", "pwd", "npm", "node", "wc", "od", "sed", "sort", "true", "test")]
 
 
 class Sandbox:
@@ -120,12 +123,15 @@ class Sandbox:
     def _proposed(self):
         return os.path.exists(os.path.join(self.j.state_dir, "setup-proposal.json")) and self._rests("volee setup")
 
-    def settles(self):
-        """Until the AI of the first start asks the person something, or has handed over its list."""
+    def settles(self, permission=False):
+        """Until the AI of the first start asks the person something, or has handed over its list.
+        With `permission`, a command it asks a yes for settles it too."""
         def settled():
             screen = self.ui.screen()
             # A command it may not run without a yes: the scene has no answer to that.
             if "Do you want to proceed?" in screen:
+                if permission:
+                    return True
                 raise RuntimeError("the AI asks for a permission: " + screen)
             return "to navigate" in screen or self._proposed()
         if not self.j.wait(settled, 200, 1):
@@ -144,9 +150,19 @@ class Sandbox:
         self._git(project, "add", "--", *(files or ["."]))
         self._git(project, "commit", "-q", "-m", message)
 
-    def worker(self, project, name, task):
+    def worker(self, project, name, task, mission=None):
+        """One agent and its task: a mission of its name, or one more agent in an open `mission`."""
         self._volee("launch", "worker", self._path(project), name, task, "--model", "haiku",
-                    "--effort", "low", "--permission-mode", "auto")
+                    "--effort", "low", "--permission-mode", "auto", *(["--mission", mission] if mission else []))
+
+    def delivered(self, project, mission, count, *names):
+        """Until the branch of the mission has so many commits, and these agents rest."""
+        def there():
+            done = self.j.run(["git", "-C", self._path(project), "rev-list", "--count", "main..mission/" + mission],
+                              env=self.j.env)
+            return int(done.stdout or 0) >= int(count) and all(self._rests(name) for name in names)
+        if not self.j.wait(there, 220, 1):
+            raise RuntimeError("the work of {} was not delivered".format(mission))
 
     def commits(self, project, name, count):
         """Until the agent has made so many commits, and rests."""
