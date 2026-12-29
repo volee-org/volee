@@ -934,14 +934,16 @@ async fn a_start_shows_who_is_there_before_git_answers() {
 const ANY: &str = "return { auto_merge_repos = { '{REPO}' }, \
                    auto_merge = function() return true, 'any' end }";
 
-/// What the Journal has once it has something.
+/// What the Journal has of the works once it has something: not what a first start says
+/// of the settings.
 async fn journal(client: &Client) -> Vec<JournalLine> {
     for _ in 0..TRIES {
         let params = JournalParams {
             before: None,
             limit: 50,
         };
-        let said = client.call::<JournalList>(params).await.unwrap().entries;
+        let mut said = client.call::<JournalList>(params).await.unwrap().entries;
+        said.retain(|line| line.kind != "setting");
         if !said.is_empty() {
             return said;
         }
