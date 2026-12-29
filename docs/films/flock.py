@@ -122,13 +122,13 @@ def main():
     with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
         flock = Flock(bench, work)
-        print(json.dumps({"env": bench.env, "command": [binary]}), flush=True)
+        print("@@" + json.dumps({"env": bench.env, "command": [binary]}), flush=True)
         for line in sys.stdin:
             verb, *words = json.loads(line)
             if verb.startswith("_"):
                 raise ValueError(verb)
             getattr(flock, verb)(*words)
-            print("ok", flush=True)
+            print("@@{}", flush=True)
 
 
 main()

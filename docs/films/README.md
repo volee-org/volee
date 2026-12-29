@@ -32,12 +32,15 @@ interface changes.
   nothing goes faster than it did.
 - **Nothing private is shown.** A film is refused when a screen has an e-mail address, a folder of
   a person, an organization, a token, or a name of the machine that films. The home folder is a
-  new one, and the terminal has none of the variables of the person.
+  new one, and the terminal has none of the variables of the person. One folder may be read: the one
+  that the run has just made for its agents, by its exact name.
+- **The agents are invented, or real.** Most films show `volee demo`. A scene with `agents` starts small
+  real ones, on the test account of the [journeys](../../journeys/README.md) and with their harness.
 
 ## Write a scene
 
 One file in `scenes/`, whose name is the name of the film. 60 columns at most, or a phone
-cannot show it, and as few `rows` as the screen needs. The program is ready when the text of `start` is
+cannot show it (a scene that is only a `picture` may be wider), and as few `rows` as the screen needs. The program is ready when the text of `start` is
 on the screen. Then come the steps of `before`, which are not in the film, and those of `steps`,
 which are. The last picture stays a second at least.
 
@@ -46,11 +49,18 @@ which are. The last picture stays a second at least.
 | `{ key: "M" }` | Presses a key, with the name tmux gives it: `Enter`, `Escape`, `C-q` |
 | `{ write: "text" }` | Types a text, letter by letter. It is not in the strip: the screen shows it |
 | `{ hold: 1.2 }` | Waits, in seconds: the time to read |
+| `{ key: "m", unless: "text" }` | The same, but not when the screen has this text already |
 | `{ see: "text" }` | Waits until the screen has this text. The film fails when it never comes |
 | `{ cut: "text" }` | The same, and the wait is cut out |
 | `{ still: true }` | The still picture is this one. Without it, the end |
 
 volee drops a key that comes too soon after a window opens: wait for what it shows, with `see`.
+
+### With real agents
+
+`agents` is what is prepared before volee opens, and `{ ask: [...] }` the same in a step: see `sandbox.py`.
+It calls a model and lasts a minute or more. What the agents write is not the same twice: wait for the
+words of volee, not for theirs.
 
 ## The birds
 

@@ -18,7 +18,8 @@ export default [
       { hold: 2 }, { key: "b" }, { hold: 5 },
       state("resting"),
       { ask: ["commits", "refunds-api", "6"] }, { ask: ["works", "refunds-api"] }, { hold: 6 },
-      state("working"),
+      // The twig in the beak is what tells this state: the still picture has it.
+      { ...state("working"), still: "rare" },
       { ask: ["asks", "refunds-api", "make migrate"] }, { hold: 2 },
       // Somebody else asks after it: the bubble with the words of the question goes over there.
       { ask: ["asks", "search-spike", "make index"] }, { hold: 4 },

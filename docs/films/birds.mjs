@@ -2,14 +2,13 @@
 //   node docs/films/birds.mjs --volee <binary> [name…] [--out <folder>]
 // One point of volee is one pixel of the file; the site enlarges it. A picture that moves is `name-frames.webp`:
 // its pictures side by side, ten a second, which is the pace of volee. See README.md in this folder.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { THEMES, cellsOf, openTerminal, wordsOf } from "./screen.mjs";
+import { THEMES, cellsOf, helper, openTerminal, wordsOf } from "./screen.mjs";
 import takes from "./takes.mjs";
 
 const { values: options, positionals: asked } = parseArgs({
@@ -21,25 +20,6 @@ const volee = resolve(options.volee);
 const out = options.out ? resolve(options.out) : fileURLToPath(new URL("../public/birds/", import.meta.url));
 const PACE = 100, LONGEST = 16383;
 const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
-
-/** The invented agents of a real volee (flock.py): `ask("works", "refunds-api")`. */
-async function flock() {
-  const script = fileURLToPath(new URL("flock.py", import.meta.url));
-  const program = spawn("python3", [script, volee], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
-  const ended = new Promise((done) => program.on("close", done));
-  const lines = createInterface({ input: program.stdout })[Symbol.asyncIterator]();
-  const next = async () => {
-    const { value, done } = await lines.next();
-    if (done) throw new Error("flock.py ended");
-    return value;
-  };
-  const world = JSON.parse(await next());
-  return {
-    ...world,
-    ask: async (...words) => { program.stdin.write(`${JSON.stringify(words)}\n`); await next(); },
-    close: async () => { program.stdin.end(); await ended; },
-  };
-}
 
 /** The screens of so many seconds, one for each picture of volee. */
 async function watch(terminal, columns, seconds) {
@@ -124,14 +104,20 @@ function write(name, pictures, { width, height }) {
   return `${name}.webp ${across} x ${height}, ${(statSync(file).size / 1024).toFixed(1)} KB`;
 }
 
+/** The picture that is the least like the others: what the bird does from time to time. */
+function rarest(pictures) {
+  const unlike = pictures.map((one) => pictures.reduce((all, other) => all + apart(one, other), 0));
+  return unlike.indexOf(Math.max(...unlike));
+}
+
 mkdirSync(out, { recursive: true });
 for (const { columns, rows, demo, steps } of takes) {
   const named = steps.filter((step) => step.take).map((step) => step.take);
   if (asked.length && !named.some((name) => asked.includes(name))) continue;
-  const agents = demo ? undefined : await flock();
+  const agents = demo ? undefined : await helper("flock.py", volee);
   let terminal;
   try {
-    const { command, env } = agents ?? { command: [volee, "demo"] };
+    const { command, env } = agents?.world ?? { command: [volee, "demo"] };
     terminal = await openTerminal({ columns, rows, theme: "dark", command, env });
     for (const step of steps) {
       if (step.ask) await agents.ask(...step.ask);
@@ -155,7 +141,7 @@ for (const { columns, rows, demo, steps } of takes) {
         if ((!frames || step.once) && !pictures.every(Boolean)) throw new Error(`${name}: there is a letter in the picture`);
         if (!frames) { console.log(write(name, [pictures[0]], where)); continue; }
         const loop = step.once ? { pictures, jump: "it does not go round" } : round(pictures, frames, name);
-        console.log(write(name, [loop.pictures[still]], where));
+        console.log(write(name, [loop.pictures[still === "rare" ? rarest(loop.pictures) : still]], where));
         console.log(`  ${write(`${name}-frames`, loop.pictures, where)}, ${loop.pictures.length} pictures, points that jump: ${loop.jump}`);
       }
     }

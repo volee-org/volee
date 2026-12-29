@@ -1,10 +1,11 @@
 // A screen of a terminal, copied cell by cell and drawn with the font of the site.
 // Used by the films (make.mjs) and by the picture of the README (assets/readme/tree.mjs).
 // Nothing here writes a word or picks a color: both come from the program.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -40,12 +41,20 @@ export async function openTerminal({ columns, rows, theme, command, env = {} }) 
     // It has the PATH of its own world, and is not told that it is in tmux.
     await tmux("respawn-pane", "-k", "--", "/usr/bin/env", "-u", "TMUX", "-u", "TMUX_PANE", `PATH=${own.PATH}`, ...command);
   } catch (error) { await close(); throw error; }
-  const once = () => tmux("display-message", "-p", "#{cursor_flag} #{cursor_x} #{cursor_y}", ";", "capture-pane", "-epN");
+  return { home, close, ...handOn(tmux) };
+}
+
+/** A terminal that another program opened, in a tmux server of its own. */
+export function joinTerminal({ socket, window }) {
+  const tmux = async (...args) => (await run("tmux", ["-S", socket, ...args], { encoding: "utf8" })).stdout;
+  return { close: async () => {}, ...handOn(tmux, ["-t", window]) };
+}
+
+function handOn(tmux, target = []) {
+  const once = () => tmux("display-message", "-p", ...target, "#{cursor_flag} #{cursor_x} #{cursor_y}", ";", "capture-pane", ...target, "-epN");
   return {
-    home,
-    close,
-    press: (key) => tmux("send-keys", "--", key),
-    write: (text) => tmux("send-keys", "-l", "--", text),
+    press: (key) => tmux("send-keys", ...target, "--", key),
+    write: (text) => tmux("send-keys", ...target, "-l", "--", text),
     /** The screen as it is, never half drawn: two readings in a row say the same. */
     async read() {
       let last = await once();
@@ -55,6 +64,33 @@ export async function openTerminal({ columns, rows, theme, command, env = {} }) 
         last = now;
       }
       return last;
+    },
+  };
+}
+
+/** A program of python that prepares what is filmed. It is asked one thing at a time, `ask("works", "refunds-api")`,
+    and answers with a line that starts with `@@`: the others are its own words. */
+export async function helper(script, ...args) {
+  const program = spawn("python3", [fileURLToPath(new URL(script, import.meta.url)), ...args], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+  const ended = new Promise((done) => program.on("close", done));
+  const lines = createInterface({ input: program.stdout })[Symbol.asyncIterator](), said = [];
+  const next = async () => {
+    for (;;) {
+      const { value, done } = await lines.next();
+      if (done) throw new Error(`${script} ended. Its last words:\n${said.slice(-25).join("\n")}`);
+      if (value.startsWith("@@")) return JSON.parse(value.slice(2));
+      said.push(value);
+    }
+  };
+  const world = await next();
+  return {
+    world,
+    ask: async (...words) => { program.stdin.write(`${JSON.stringify(words)}\n`); return next(); },
+    /** Everything it started is stopped when this is over. */
+    close: async () => {
+      program.stdin.end();
+      for await (const line of { [Symbol.asyncIterator]: () => lines }) said.push(line);
+      if (await ended !== 0) throw new Error(`${script} did not end well:\n${said.slice(-25).join("\n")}`);
     },
   };
 }

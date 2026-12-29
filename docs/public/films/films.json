@@ -11,6 +11,12 @@
     "seconds": 9.2,
     "volee": "volee 0.29.0 (4342519)"
   },
+  "birds": {
+    "width": 2430,
+    "height": 1618,
+    "seconds": 9,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
   "close": {
     "width": 930,
     "height": 838,

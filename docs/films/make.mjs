@@ -4,11 +4,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { hostname, tmpdir, userInfo } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { cellsOf, draw, openTerminal, page, pictureSize, THEMES, wordsOf } from "./screen.mjs";
+import { refuse } from "./guard.mjs";
+import { cellsOf, draw, helper, joinTerminal, openTerminal, page, pictureSize, THEMES, wordsOf } from "./screen.mjs";
 
 const { values: options, positionals: asked } = parseArgs({
   allowPositionals: true,
@@ -35,27 +36,17 @@ const REST = 1;
 const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
 const now = () => performance.now() / 1000;
 
-/** What no film may show. The names of this machine are read here, and written nowhere. */
-const git = (key) => { try { return execFileSync("git", ["config", "--global", key], { encoding: "utf8" }).trim(); } catch { return ""; } };
-const own = [userInfo().username, hostname().replace(/\..*/, ""), git("user.name"), git("user.email")].filter((word) => word.length > 2);
-const literal = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const NEVER = [
-  /[\w.+-]+@[\w-]+(\.[\w-]+)+/, /\/Users\/|\/private\/|\/var\/folders\//, /sk-ant-|oauth/i, /organi[sz]ation/i,
-  ...own.map((word) => new RegExp(`(?<![\\p{L}\\d])${literal(word)}(?![\\p{L}\\d])`, "iu")),
-];
-function refuse(rows, name) {
-  const lines = wordsOf(rows).split("\n");
-  // A word cut at the end of a line goes on in the next one: the frames between them are left out.
-  const joined = lines.map((line) => line.replace(/^[\s│┃║|]+|[\s│┃║|]+$/g, "")).join("");
-  for (const word of NEVER) {
-    if (word.test(lines.join("\n")) || word.test(joined)) throw new Error(`${name}: the screen shows something private (${own.some((one) => word.source.includes(literal(one))) ? "a name of this machine" : word}). No film is made.`);
-  }
-}
-
 /** Plays a scene. Gives the screens that were seen, the keys and the cuts, each with its time. */
 async function record(name, scene) {
-  if (scene.columns > 60) throw new Error(`${name}: more than 60 columns cannot be read on a phone`);
-  const terminal = await openTerminal({ ...scene, theme: THEME, command: [volee, ...scene.command] });
+  if (scene.columns > 60 && !scene.picture) throw new Error(`${name}: more than 60 columns cannot be read on a phone`);
+  // With `agents`, real ones are there: what they do before volee opens is said in that list.
+  const sandbox = scene.agents && await helper("sandbox.py", "--volee", volee);
+  let terminal;
+  try {
+    for (const words of scene.agents ?? []) await sandbox.ask(...words);
+    terminal = sandbox ? joinTerminal(await sandbox.ask("opens", scene.columns, scene.rows, THEMES[THEME].theme))
+      : await openTerminal({ ...scene, theme: THEME, command: [volee, ...scene.command] });
+  } catch (error) { await sandbox?.close(); throw error; }
   const seen = [], keys = [], cuts = [];
   let goes = true, still, failed;
   const words = () => (seen.length ? wordsOf(seen.at(-1).rows) : "");
@@ -64,14 +55,15 @@ async function record(name, scene) {
       const at = now(), read = await terminal.read();
       if (read !== seen.at(-1)?.read) {
         const rows = cellsOf(read, scene.columns);
-        refuse(rows, name);
+        // While a scene is written, its screens are only printed: what is wrong must be read.
+        if (!options.words) refuse(wordsOf(rows), name, sandbox?.world.folder);
         seen.push({ at, read, rows });
       }
       await sleep(0.02);
     }
   })().catch((error) => { failed = error; });
   const until = async (text) => {
-    for (const end = now() + 30; !words().includes(text); await sleep(0.01)) {
+    for (const end = now() + (scene.agents ? 240 : 30); !words().includes(text); await sleep(0.01)) {
       if (failed) throw failed;
       if (now() > end) throw new Error(`${name}: "${text}" never came. The screen:\n${words()}`);
     }
@@ -81,10 +73,12 @@ async function record(name, scene) {
     for (const step of steps) {
       if (step.hold) await sleep(step.hold);
       else if (step.see) await until(step.see);
+      else if (step.unless && words().includes(step.unless)) continue;
       else if (step.key) { keys.push({ at: now(), key: step.key }); await terminal.press(step.key); }
       else if (step.write) for (const letter of step.write) { await terminal.write(letter); await sleep(0.06); }
       else if (step.cut) { const from = now(); cuts.push({ from, to: await until(step.cut) }); }
       else if (step.still) still = now();
+      else if (step.ask) await sandbox.ask(...step.ask);
       else throw new Error(`${name}: a step nobody knows: ${JSON.stringify(step)}`);
       if (failed) throw failed;
       if (options.words) console.log(`${JSON.stringify(step)}\n${words()}\n`);
@@ -102,7 +96,7 @@ async function record(name, scene) {
     await watch;
     if (failed) throw failed;
     return { start, end, still: still ?? end, seen, keys, cuts };
-  } finally { goes = false; await terminal.close(); }
+  } finally { goes = false; await watch; await terminal.close(); await sandbox?.close(); }
 }
 
 const SIGNS = { Enter: "↵", Escape: "esc", Space: "space", Tab: "tab", Up: "↑", Down: "↓", Left: "←", Right: "→" };
@@ -144,7 +138,7 @@ const VIDEO = {
 async function make(browser, name) {
   const scene = (await import(new URL(`scenes/${name}.mjs`, import.meta.url))).default;
   const { pictures, still } = montage(await record(name, scene));
-  const screen = pictureSize(scene.columns, scene.rows), size = { width: screen.width, height: screen.height + STRIP };
+  const screen = pictureSize(scene.columns, scene.rows), size = { width: screen.width, height: screen.height + (scene.picture ? 0 : STRIP) };
   size.height += size.height % 2;
   const work = mkdtempSync(join(realpathSync(tmpdir()), "volee-film-"));
   try {
