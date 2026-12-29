@@ -4,7 +4,7 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 2 wait for you  actions-daemon 4 min   +1                ◐ 1 opinion   ✓ 2 to read   1 at work · 3 missions
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  opinion 1  repo…  / ━━━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
 │   ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents                       tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║   TO ANSWER · 2                     │    O>     volee-0-25-0 · mission · volee                               ║   ┃
@@ -41,4 +41,4 @@ expression: "screen(&mut app, size)"
 │ ct║                                     │                                                                        ║   ┃
 │ wh╚═ ↵ go on   u undo   o its conversation   tab between agents ═════════════════════════════════════════════════╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

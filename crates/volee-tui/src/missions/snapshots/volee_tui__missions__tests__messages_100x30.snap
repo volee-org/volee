@@ -4,7 +4,7 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════ esc close ═╗   ┃
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════ esc close ═╗   ┃
 │   ║  ▌ For you  1 to read     Between agents                             tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║t? ┃
 │ ▾ ║   ✓ login-times                                                                          ║   ┃
@@ -31,4 +31,4 @@ expression: shown
 │   ║  This just came: read it first.                                                          ║   ┃
 │   ╚═ 1 choose   i write   o its conversation   tab between agents ═══════════════════════════╝   ┃
 ╰ ↵ open  d diff ──────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

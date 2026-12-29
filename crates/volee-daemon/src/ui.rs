@@ -1407,6 +1407,23 @@ pub(crate) async fn close_mission(
         .filter(|a| !keep.contains(&a.session_id))
         .map(|a| a.session_id.clone())
         .collect();
+    // What it was, for the page History: read before anything is written.
+    let detail = {
+        let (snapshot, name) = (Arc::clone(&snapshot), params.name.clone());
+        let (who, report, keep) = (who.clone(), params.report.clone(), keep.clone());
+        blocking(move || {
+            let said = crate::missions::past::Said {
+                by: who.as_deref(),
+                report: &report,
+                keep: &keep,
+            };
+            let web = crate::missions::past::web_of;
+            let closed = crate::missions::past::kept(&snapshot, &name, &said, &web);
+            crate::missions::past::written(&closed)
+        })
+        .await
+        .unwrap_or_default()
+    };
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
@@ -1450,6 +1467,7 @@ pub(crate) async fn close_mission(
             objective,
             closed_at: now,
             closed_on: String::new(),
+            detail,
         };
         said.lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -1766,8 +1784,27 @@ fn closed_card(mission: ClosedMission) -> MissionCard {
         closed_on: Some(mission.closed_on),
         closed_at: Some(mission.closed_at),
         summary: Some(mission.summary),
+        // One line of it: the rest is read when the person opens it.
+        history: crate::missions::past::read(mission.detail.as_deref()).map(|closed| closed.line()),
         ..MissionCard::default()
     }
+}
+
+/// `missions.past`: all that was kept of one closed mission.
+pub(crate) async fn mission_past(
+    shared: &Arc<Shared>,
+    params: volee_proto::history::PastParams,
+) -> Result<volee_proto::history::Closed, DaemonError> {
+    let unknown = format!("no closed mission is called {}", params.name);
+    let store = launch_store(shared)?;
+    let found = blocking(move || {
+        let closed = store.0.store()?.closed_missions(u32::MAX).ok()?;
+        let one = |m: &ClosedMission| m.name == params.name && m.closed_at == params.closed_at;
+        let mission = closed.into_iter().find(one)?;
+        Some(crate::missions::past::read(mission.detail.as_deref()).unwrap_or_default())
+    })
+    .await?;
+    found.ok_or(DaemonError::NotFound(unknown))
 }
 
 /// What the journal says of a closed mission: who, the line, what was done.

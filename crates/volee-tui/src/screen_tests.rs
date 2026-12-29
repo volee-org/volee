@@ -612,9 +612,12 @@ fn what_a_closed_mission_left_is_tidied_from_the_same_window() {
         }
     }
     app.take(closed);
-    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    // The mission is in History, and what it left is taken up from there.
+    app.overlay = None;
+    press(&mut app, &[KeyCode::Char('H')]);
+    assert!(screen(&mut app, 100, 30).contains("c take up what it left"));
     assert_eq!(
-        press(&mut app, &keys),
+        press(&mut app, &[KeyCode::Char('c')]),
         Some(Effect::PlanClose("checkout".to_owned()))
     );
     let fate = |name: &str, goes, why: &str| volee_proto::act::BranchFate {
@@ -805,29 +808,27 @@ fn x_outside_a_mission_of_volee_says_why() {
 }
 
 #[test]
-fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
+fn an_open_mission_keeps_its_ended_agents_and_closed_ones_are_in_history() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
     assert_eq!(app.hidden_parts(), (1, 0));
-    let folded = screen(&mut app, 190, 50);
-    assert!(folded.contains("web-checkout") && folded.contains("ended"));
-    assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
-    insta::assert_snapshot!("missions_folded_190x50", folded);
-    // The line is selected with the arrows of the rail, and `↵` unfolds it.
-    press(&mut app, &[KeyCode::BackTab, KeyCode::Char('G')]);
-    press(&mut app, &[KeyCode::Char('g')]);
-    while app.selected.as_deref() != Some(crate::app::CLOSED) {
-        press(&mut app, &[KeyCode::Down]);
-    }
-    // A new snapshot does not move the selection off the line.
-    app.take(resting());
-    assert_eq!(app.selected.as_deref(), Some(crate::app::CLOSED));
-    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
-    insta::assert_snapshot!("missions_unfolded_190x50", screen(&mut app, 190, 50));
-    press(&mut app, &[KeyCode::Enter]);
-    assert!(!app.closed_unfolded());
+    let work = screen(&mut app, 190, 50);
+    assert!(work.contains("web-checkout") && work.contains("ended"));
+    // Nothing of a closed mission is on the screen of the work in progress.
+    assert!(
+        !work.contains("closed (") && !work.contains("Passkeys"),
+        "{work}"
+    );
+    insta::assert_snapshot!("missions_folded_190x50", work);
+    // `.` lists the ended sessions, never the closed missions.
     press(&mut app, &[KeyCode::Char('.')]);
-    assert!(app.closed_unfolded(), "`.` unfolds them too");
+    assert!(!screen(&mut app, 190, 50).contains("Passkeys"));
+    press(&mut app, &[KeyCode::Char('H')]);
+    let history = screen(&mut app, 190, 50);
+    assert!(
+        history.contains("2 closed missions") && history.contains("Passkeys"),
+        "{history}"
+    );
 }
 
 #[test]
@@ -879,14 +880,11 @@ fn closed_missions_stay_reachable_once_every_session_is_gone() {
     snapshot.agents.clear();
     let mut app = app();
     app.take(snapshot);
-    screen(&mut app, 80, 24);
-    press(&mut app, &[KeyCode::Tab]);
-    while app.selected.as_deref() != Some(crate::app::CLOSED) {
-        press(&mut app, &[KeyCode::Down]);
-    }
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(app.overlay, Some(Overlay::Rail), "the rail stays open");
-    insta::assert_snapshot!("missions_closed_rail_80x24", screen(&mut app, 80, 24));
+    assert!(!screen(&mut app, 80, 24).contains("closed ("));
+    press(&mut app, &[KeyCode::Char('H')]);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("closed missions"), "{shown}");
+    insta::assert_snapshot!("missions_closed_rail_80x24", shown);
 }
 
 #[test]

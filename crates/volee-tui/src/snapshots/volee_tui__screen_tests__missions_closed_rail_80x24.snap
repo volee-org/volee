@@ -1,28 +1,28 @@
 ---
 source: crates/volee-tui/src/screen_tests.rs
-expression: "screen(&mut app, 80, 24)"
+expression: shown
 ---
  VOLEE   ✓ nothing waits for you
-┏ Tree  List  v ━ all 1  waits for you 0  at work 0  to read 0  repo…  / ━━━━━━┓
-┃                                          ╭─ ◆ checkout ─── ○ no agent yet ─╮ ┃
-┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓         │ Sell more than one thing per    │ ┃
-┃ ▾ MISSIONS ─────────────────── ┃         │ cart                            │ ┃
-┃   ◆ checkout                 ○ ┃         ╰─────────────────────────────────╯ ┃
-┃▸  ▾ closed (2)                 ┃                                             ┃
-┃     2027-01-14 search          ┃                                             ┃
-┃       Search finds a product … ┃                                             ┃
-┃     2027-01-02 login           ┃                                             ┃
-┃       Passkeys                 ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃                                             ┃
-┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   esc close
+╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════ esc close ═╗
+║  2 closed missions                                                           ║
+║  ▸ 2027-01-14 search            Search finds a product by its code           ║
+║    2027-01-02 login             Passkeys                                     ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║  Closed by a volee that kept only this line of it.                           ║
+║  Search finds a product by its code                                          ║
+║                                                                              ║
+╚═ ↵ the whole result   y copy the link   / filter   j k choose   g G ends ════╝
+ HISTORY   esc back to the tree  │ M Messages  J Journal  W Worktrees  │ ? keys

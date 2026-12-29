@@ -238,6 +238,10 @@ pub struct MissionCard {
     /// Whoever asked for it coordinates it: no agent was started for that.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_session: bool,
+    /// What it was when it was closed, for the page History. `None` while it is
+    /// open, and for one closed by a volee that kept none of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<crate::history::Closed>,
 }
 
 /// Where an agent stands in the tree of work.
@@ -302,6 +306,11 @@ pub struct UiAgent {
     /// that mission again takes it up.
     #[serde(default)]
     pub left_by: Option<String>,
+    /// When the person said they saw its finished work, in milliseconds since the
+    /// Unix epoch: it is no longer listed as to read, until it finishes something
+    /// else. Its worktree stays in Worktrees while its work is not in its base.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_at: Option<i64>,
     /// It stopped, it had no mission, and the lead that asked for it is no
     /// longer listed: the name of that lead, or the start of its session id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -879,6 +888,10 @@ pub struct Drone {
     /// Never sent.
     #[serde(skip)]
     pub shell: Option<u32>,
+    /// The file Claude Code said a command in the background writes to, for the daemon
+    /// itself (ADR 0074). Never sent: a client names a command by its id.
+    #[serde(skip)]
+    pub output: Option<String>,
 }
 
 /// What a held request asks.

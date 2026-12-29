@@ -10,7 +10,7 @@ expression: shown
 │                                │┃                                                  │ shop                                                         │                                                  ┃
 │ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
 │   ◆ auth-refactor            ● │┃                                                  │ Opus 5.5                                                     │                                                  ┃
-│   ◆ checkout        ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│   ◆ checkout        ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  ▌ For you  3 to answer · 1 to read     Between agents                                                                               tab the other part  ║                     ┃
 │ ▾ ON THEIR OWN ─────║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │   ● nightly-deps    ║   TO ANSWER · 3                               │    O>     api-orders · worker of checkout                                                                ║                     ┃
@@ -57,4 +57,4 @@ expression: shown
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

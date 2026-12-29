@@ -30,7 +30,7 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 - **The tree**, or [the list](#all-as-a-list) of the same agents: `v` goes from one to the
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
-- **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
+- **The bottom line** names the windows, `M`, `J`, `W` and `H`, with how many things
   Messages has for you, then the settings (`,`) when there is room, the menu, the help
   and `q`.
 
@@ -102,6 +102,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
 | `J` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `W` | **Worktrees** | The worktrees of your repositories |
+| `H` | **History** | The missions that are closed, the newest first, one line each: the day, the name, the project, the version or the pull request, who did it, and the line left when it was closed. `/` filters, `↵` opens all that was kept of it (what it was for, each action and what came of it, what was said when it was closed), `y` copies its link. A mission closed by an earlier volee has only its day, its name and its line |
 
 One is open at a time: the key of another replaces it, its own key closes it, and so do
 `esc` and `q`. The tree is then as you left it: the same agent, level, filter and folds.
@@ -121,7 +122,7 @@ Everywhere:
 | `v` | The tree as a list, and back |
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
-| `M`, `J`, `W` | [The three windows](#the-three-windows) |
+| `M`, `J`, `W`, `H` | [The windows](#the-three-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
 | `esc` | Close the window; on the tree, remove the filter |
 | `/` | [Filter](#the-filter) |
@@ -415,7 +416,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space ,` | [The settings](#settings) (also `,`) |
-| `space M`, `space J`, `space W` | Messages, Journal, Worktrees |
+| `space M`, `space J`, `space W`, `space H` | Messages, Journal, Worktrees, History |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
 
@@ -1100,21 +1101,26 @@ Closing tidies, and only by proof (ADR 0028):
   is merged or pushed.
 
 What stayed can be taken up later, once its reason is gone (the work landed,
-the program ended, the files were moved): select an agent the mission left and
-press `space a c` again, or run `volee mission close <name>` again. Only what
+the program ended, the files were moved): run `volee mission close <name>`
+again. Only what
 that mission left is looked at, by the same rules.
 
-Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
-`.`, lists them with their day and line. A stopped worker whose work is not proven
-to have landed is listed there, with the stopped coordinator, under the mission that left it, and in **All**
-under **Closed missions**: `/` finds it too. It is never there while it runs. The
-lead that asked for the mission does not hold it. It goes once its work is in the base, or in a pull
-request merged into the default branch.
+A closed mission leaves the screen of the work in progress: nothing of it is on
+the rail, in the tree, in the list, in the counts or in what is to read. It has one
+line in [**History**](#the-three-windows) (`H`), with its result.
 
-A stopped worker launched with no mission, whose lead is no longer listed, is there
-too, under the name of that lead: `lead-developer (gone)`. The line then says
-`closed (N) · leads (N)`, and it goes back under its lead when that one is
-resumed. The same close can be asked of a lead,
+Nothing is lost. A stopped worker whose work is not proven to have landed, and the
+stopped coordinator with it, are in **Worktrees** (`W`) under **left by** and the
+name of the mission, until you decide: remove it once its work landed, set it
+aside, or take the close up again. volee says so once, when the mission is closed,
+and History says it on the line of that mission. It is never there while it runs or
+waits for you: then it is in the tree like any session. The birds keep what the
+mission left on the oak.
+
+A stopped worker launched with no mission, whose lead is no longer listed, is
+folded in the rail under the name of that lead: `former leads (N)`, then
+`lead-developer (gone)`. It goes back under its lead when that one is resumed. The
+same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
 
 ### The missions that are over

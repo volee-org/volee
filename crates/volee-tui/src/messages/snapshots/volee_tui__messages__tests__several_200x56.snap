@@ -10,7 +10,7 @@ expression: "screen(&mut app, size)"
 │ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
 │   ◆ birds-nests              ◉ │┃                                                  │ Opus 5.5                                                     │                                                  ┃
 │   ◆ shop-design              ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
-│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  ▌ For you  3 to answer · 2 to read     Between agents                                                                               tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║   TO ANSWER · 3                               │    O>     birds-nests · mission · volee                                                                  ║                     ┃
@@ -57,4 +57,4 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 ╰ M answer  ↵ open ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

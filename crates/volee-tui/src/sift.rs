@@ -56,16 +56,6 @@ impl Filter {
         *self = Self::All;
     }
 
-    /// Whether it shows a closed mission called `name`.
-    pub(crate) fn names(&self, name: &str) -> bool {
-        match self {
-            Self::All => true,
-            Self::Mission(wanted) => name == wanted,
-            Self::Word(word) => name.to_lowercase().contains(&word.to_lowercase()),
-            _ => false,
-        }
-    }
-
     /// What it is called on the frame and in the list.
     pub(crate) fn words(&self) -> String {
         match self {

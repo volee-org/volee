@@ -7,6 +7,7 @@ mod again;
 pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
+mod history;
 mod journal;
 pub(crate) mod lists;
 pub(crate) mod over;
@@ -88,6 +89,8 @@ pub enum Call {
     Risk(String, Option<String>),
     /// The journal.
     Journal,
+    /// All that was kept of a closed mission: its name, and when it was closed.
+    Past(String, i64),
     /// The last messages between agents.
     Between(u32),
     /// One message between agents, by its id.
@@ -187,6 +190,9 @@ pub enum Reply {
     Review(String, ReviewView),
     /// The journal.
     Journal(Vec<JournalLine>),
+    /// All that was kept of the closed mission of this name, closed then, or
+    /// why it is not read.
+    Past(String, i64, Result<volee_proto::history::Closed, String>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
     /// The message of this id, alone on its page, or why it is not read.
@@ -411,6 +417,8 @@ pub struct Act {
     /// When it was last read again for that.
     pub(crate) work_read_at: i64,
     pub(crate) journal: Vec<JournalLine>,
+    /// All that was kept of the closed mission that is open in History.
+    pub(crate) past: Option<(history::Key, Result<volee_proto::history::Closed, String>)>,
     pub(crate) worktrees: WorktreeList,
     pub(crate) worktrees_read: bool,
     /// The projects window's rows.
@@ -1915,6 +1923,7 @@ impl App {
                 self.act.journal = entries;
                 self.settle_entry();
             }
+            Reply::Past(name, closed_at, read) => self.act.past = Some(((name, closed_at), read)),
             Reply::Worktrees(mut list) => {
                 self.act.reading = list.reading;
                 if let Some(path) = &self.act.removed {
@@ -1979,6 +1988,8 @@ impl App {
         self.leave_find();
         match self.drawer()? {
             Drawer::Journal => Some(Effect::Call(Call::Journal)),
+            // The snapshot has its lines.
+            Drawer::History => None,
             Drawer::Worktrees => self.read_worktrees(),
             Drawer::Messages => {
                 self.talk.on = false;

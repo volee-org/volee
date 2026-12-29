@@ -4,7 +4,7 @@ expression: shown
 ---
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
-╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════ esc close ═╗
+╔═ Journal ═ M Messages ═ W Worktrees ═ H History ═════════════════ esc close ═╗
 ║  40 entries                                                            ▾ 26  ║
 ║    ✓ <1 m    merge    feat/checkout-wit… Entry 0: the work was read whole,…  ║
 ║    ✓ 7 min   answer   feat/checkout-wit… Entry 1: the work was read whole,…  ║

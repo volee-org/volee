@@ -268,6 +268,10 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE questions ADD COLUMN letter INTEGER;
     CREATE INDEX questions_letter ON questions (letter) WHERE letter IS NOT NULL;
     ",
+    // 18: what a mission was when it was closed, for the page History.
+    "
+    ALTER TABLE closed_missions ADD COLUMN detail TEXT;
+    ",
 ];
 
 /// The newest schema version this build understands.

@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/act/history/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                ╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│ ▾ MISSIONS ────║                                                                                                                                                          ║                ┃
+│   ◆ auth-refact║    No mission was closed yet. One that is leaves the tree and comes here.                                                                                ║                ┃
+│   ◆ checkout   ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│ ▾ ON THEIR OWN ║                                                                                                                                                          ║                ┃
+│   ● nightly-dep║                                                                                                                                                          ║                ┃
+│   ○ try-ratatui║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║◉ permission ━┓ ┃
+│                ║                                                                                                                                                          ║s/orders -q   ┃ ┃
+│                ║                                                                                                                                                          ║              ┃ ┃
+│                ║                                                                                                                                                          ║ API behind … ┃ ┃
+│                ║                                                                                                                                                          ║              ┃ ┃
+│                ║                                                                                                                                                          ║              ┃ ┃
+│                ║                                                                                                                                                          ║r · ↵ open ━━━┛ ┃
+│                ║                                                                                                                                                          ║         2 min  ┃
+│                ║                                                                                                                                                          ║         4 min  ┃
+│                ║                                                                                                                                                          ║rkspace  5 min  ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║─ ✓ finished ─╮ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║ers endpoints │ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║──────────────╯ ┃
+│                ║                                                                                                                                                          ║                ┃
+╰─ ? keys ───────║                                                                                                                                                          ║                ┃
+╭─ api-orders ───║                                                                                                                                                          ║                ┃
+│ ◉ permission · ║                                                                                                                                                          ║                ┃
+│ Bash  pytest te║                                                                                                                                                          ║── ● working ─╮ ┃
+│ Run the order t║                                                                                                                                                          ║tsx           │ ┃
+│ repo     shop-a║                                                                                                                                                          ║              │ ┃
+│ branch   feat/o║                                                                                                                                                          ║kout page     │ ┃
+│ changes  +212 −║                                                                                                                                                          ║              │ ┃
+│ mission  checko║                                                                                                                                                          ║              │ ┃
+│ role     worker║                                                                                                                                                          ║              │ ┃
+│ model    Opus 5╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝──────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ HISTORY   esc back to the tree  │ M Messages 2  J Journal  W Worktrees  │ ? keys

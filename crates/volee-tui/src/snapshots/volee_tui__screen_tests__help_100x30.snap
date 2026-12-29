@@ -9,7 +9,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║      38% │   ┃
 │              ║    i            write to it here (? there: its own keys)           ║          │   ┃
 │ ▾ MISSIONS ──║    o  b         open: its request, work or card; b: the birds      ║──────────╯   ┃
-│   ◆ auth-refa║    M  J  W      Messages, Journal, Worktrees: open, close          ║              ┃
+│   ◆ auth-refa║    M  J  W  H   Messages, Journal, Worktrees, History: open, clo…  ║              ┃
 │   ◆ checkout ║    n  N         who waits for you: the next, the one before        ║ ◉ 1 waits ─╮ ┃
 │              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║ne thing p… │ ┃
 │ ▾ ON THEIR OW║    s            the list: most urgent, latest, by name             ║shed · …    │ ┃

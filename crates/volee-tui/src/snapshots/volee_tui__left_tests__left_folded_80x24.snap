@@ -1,28 +1,28 @@
 ---
 source: crates/volee-tui/src/left_tests.rs
-expression: shown
+expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
-┃   NAME              STATE        SINCE   WHAT IT DOES             REPOSITORY ┃
-┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0    shop       ┃
-┃ ╰── ◆ auth-refactor ● working    7 min                            shop-api   ┃
-┃ ▾ ON THEIR OWN                                                               ┃
-┃ ├── nightly-deps    ● working    1 h                              shop       ┃
-┃▌╰── try-ratatui     ○ idle       52 min  Try ratatui widgets on … sandbox    ┃
-┃ ▸ CLOSED MISSIONS · 1 agent                                                  ┃
+┏ Tree  List  v ━ all 4  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
+┃       ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮       ┃
+┃       │ missions 1  workers 0                                        │       ┃
+┃       │ shop                                                         │       ┃
+┃       │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │       ┃
+┃       │ Opus 5.5                                                     │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ┏━ try-ratatui ━ ○ idle · 52 min ━┓  ┃  ╭─ ◆ auth-refactor ─── ● working ─╮ ┃
+┃  ┃ Try ratatui widgets on a        ┃  ┃┈┈│ shop-api                        │ ┃
+┃  ┃ scratch project                 ┃     │ ctx ▰▰▰▱▱▱▱▱ 38%                │ ┃
+┃  ┃ main                            ┃     │ Opus 5.5                        │ ┃
+┃  ┗━ + zoom · o detail · ↵ open ━━━━┛     ╰─────────────────────────────────╯ ┃
 ┃                                                                              ┃
+┃  ╭─ nightly-deps ────── ● working ─╮                                         ┃
+┃  │ deps                            │                                         ┃
+┃  │ ctx ▰▰▰▱▱▱▱▱ 38%                │                                         ┃
+┃  │ Opus 5.5                        │                                         ┃
+┃  ╰─────────────────────────────────╯                                         ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

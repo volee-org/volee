@@ -10,14 +10,14 @@ expression: shown
 │                                │┃               ┃ +96 −4 ↑1                                                ┃                                                                               ┃
 │ ▾ MISSIONS ─────────────────── │┃               ┃ Rebuilds the checkout page                               ┃                                                                               ┃
 │   ◆ auth-refactor            ● │┃               ┃ feat/checkout                                            ┃                                                                               ┃
-│   ▾ closed (1)                 │┃               ┃ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%                                     ┃                                                                               ┃
-│     2026-12-23 checkout        │┃               ┃ Opus 5.5                                                 ┃                                                                               ┃
-│       Sell more than one thing │┃               ┗━ + zoom · o detail ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                               ┃
-│▸    ◌ web-checkout           ○ │┃                                                                                                                                                          ┃
+│   ▾ former leads (1)           │┃               ┃ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%                                     ┃                                                                               ┃
+│     lead-developer (gone)      │┃               ┃ Opus 5.5                                                 ┃                                                                               ┃
+│▸    ◌ web-checkout           ○ │┃               ┗━ + zoom · o detail ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                               ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
 │   ● nightly-deps             ● │┃                                                                                                                                                          ┃
 │   ○ try-ratatui              ○ │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -42,7 +42,7 @@ expression: shown
 │ repo     shop-web              │┃                                                                                                                                                          ┃
 │ branch   feat/checkout         │┃                                                                                                                                                          ┃
 │ changes  +96 −4 ↑1             │┃                                                                                                                                                          ┃
-│ left by  the mission checkout  │┃                                                                                                                                                          ┃
+│ left by  the former lead lead… │┃                                                                                                                                                          ┃
 │ role     worker                │┃                                                                                                                                                          ┃
 │ model    Opus 5.5              │┃                                                                                                                                                          ┃
 │ ctx      22%                   │┃                                                                                                                                                          ┃

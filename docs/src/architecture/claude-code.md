@@ -80,6 +80,29 @@ The last messages of an agent are read from the end of the same file
 (`conversation.tail`), only when you ask for them in an open interface. The
 answer is bounded, kept nowhere and never logged; an agent that asks is refused.
 
+## What a command writes
+
+What a command of an agent writes is read the same way
+([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)): when you look at it
+in an open interface, bounded, kept nowhere and never logged, and an agent that
+asks is refused. The interface names a command by the id volee lists it under,
+never by a path (`launched.output`, and `launched.tails` for the last lines of
+several). The daemon finds the file:
+
+- for a command in the background, the path Claude Code gave in the answer to
+  the call, believed only when it is whole and ends with the name of that id;
+- for a command the agent waits for and for a program left on its own, the file
+  the system says their process has open now (`lsof` on macOS, `/proc` on
+  Linux), believed only when the process is still the one volee listed.
+
+The file is opened for reading only, without following a link and without
+waiting on a pipe, and must be a plain file of the user volee runs as. Only its
+end is read: 256 KB when a window opens, then what is new. When nothing can be
+read volee says which case it is: thrown away, a pipe, a file removed, a monitor
+(which writes to the agent only), a subagent (which has a task, not an output).
+A path is never built: the day Claude Code moves these files, volee says that it
+cannot read them and shows the rest.
+
 ## A fix request
 
 The text you write is delivered to the agent's session

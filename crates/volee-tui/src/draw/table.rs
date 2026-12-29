@@ -513,20 +513,12 @@ fn hides(app: &App, item: &Item) -> Vec<(String, Style)> {
 }
 
 /// The words of a row that is no agent.
-fn heading(app: &App, id: &str) -> &'static str {
+fn heading(id: &str) -> &'static str {
     if let Some(section) = rows::heads(id) {
         return section.title();
     }
-    let closed = app.closed_missions();
-    let lead = |m: &crate::app::ClosedMission<'_>| matches!(m.from, crate::app::Left::Lead(_));
-    let with_agents = || closed.iter().filter(|m| !m.agents.is_empty());
-    if with_agents().all(lead) {
-        "FORMER LEADS"
-    } else if with_agents().any(lead) {
-        "CLOSED MISSIONS, FORMER LEADS"
-    } else {
-        "CLOSED MISSIONS"
-    }
+    // Nothing of a closed mission is listed: History has them (ADR 0082).
+    "FORMER LEADS"
 }
 
 /// What a folded heading says of what it hides: it has the whole line. The mark of
@@ -655,7 +647,7 @@ fn row(
         let x = put(buffer, folds, y, end - folds, sign, fg(theme::MAUVE));
         let words = fold_words(item);
         let room = (end - x).saturating_sub(size(&words));
-        let x = put(buffer, x, y, room, heading(app, &item.id), style);
+        let x = put(buffer, x, y, room, heading(&item.id), style);
         let style = if item.waiting > 0 {
             bold(app.pulse(theme::RED.into(), 1_000))
         } else if item.opinions > 0 {

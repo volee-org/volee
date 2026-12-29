@@ -4,31 +4,31 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                ┃
-│   ◆ lead-shop          ○ │┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0       ┃
-│                          │┃ ╰── ◆ auth-refactor ● working    7 min                               ┃
-│ ▾ MISSIONS ───────────── │┃ ▾ ON THEIR OWN                                                       ┃
-│   ◆ auth-refactor      ● │┃ ├── nightly-deps    ● working    1 h                                 ┃
-│   ▾ closed (1)           │┃ ╰── try-ratatui     ○ idle       52 min  Try ratatui widgets on a s… ┃
-│     2026-12-23 checkout  │┃ ▾ CLOSED MISSIONS                                                    ┃
-│       Sell more than on… │┃▌╰── web-checkout    ◌ ended      3 min   left by the mission checko… ┃
-│▸    ◌ web-checkout     ○ │┃                                                                      ┃
-│                          │┃                                                                      ┃
-│ ▾ ON THEIR OWN ───────── │┃                                                                      ┃
-│   ● nightly-deps       ● │┃                                                                      ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
-╭─ web-checkout ───────────╮┃                                                                      ┃
-│ ◌ ended · 3 min          │┃                                                                      ┃
-│ repo     shop-web        │┃                                                                      ┃
-│ branch   feat/checkout   │┃                                                                      ┃
-│ changes  +96 −4 ↑1       │┃                                                                      ┃
-│ left by  the mission ch… │┃                                                                      ┃
-│ role     worker          │┃                                                                      ┃
-│ model    Opus 5.5        │┃                                                                      ┃
-│ ctx      22%             │┃                                                                      ┃
-│                          │┃                                                                      ┃
-│                          │┃                                                                      ┃
-│                          │┃                                                                      ┃
-╰ d diff  o detail ────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   v tree  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════ esc close ═╗
+║  1 worktree                                                                                      ║
+║    ▾ left by checkout                                                                            ║
+║      shop-web                                                                                    ║
+║    ▸ feat/checkout                        ↑2           no proof that its work landed             ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  /work/shop-web                                                                                  ║
+║  against main                                                                                    ║
+║  no proof that its work landed                                                                   ║
+╚═ ↵ all of it   d diff   s set aside   p prepare   / filter ══════════════════════════════════════╝
+ WORKTREES   esc back to the tree  │ M Messages  J Journal  H History  │ ? keys

@@ -95,6 +95,10 @@ pub(crate) async fn dispatch(
             missions::resolve(shared, &mut params.mission);
             respond(missions::act(shared, peer, params).await)
         }
+        volee_proto::history::MissionPast::NAME => {
+            let params = parse::<volee_proto::history::MissionPast>(params)?;
+            respond(crate::ui::mission_past(shared, params).await)
+        }
         volee_proto::work::MissionRename::NAME => {
             let params = parse::<volee_proto::work::MissionRename>(params)?;
             respond(missions::rename(shared, peer, params).await)
@@ -228,6 +232,14 @@ pub(crate) async fn dispatch(
         volee_proto::conversation::ConversationTail::NAME => {
             let params = parse::<volee_proto::conversation::ConversationTail>(params)?;
             respond(crate::ui::conversation::tail(shared, peer, params).await)
+        }
+        volee_proto::output::LaunchedOutput::NAME => {
+            let params = parse::<volee_proto::output::LaunchedOutput>(params)?;
+            respond(crate::output::output(shared, peer, params).await)
+        }
+        volee_proto::output::LaunchedTails::NAME => {
+            let params = parse::<volee_proto::output::LaunchedTails>(params)?;
+            respond(crate::output::tails(shared, peer, params).await)
         }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)

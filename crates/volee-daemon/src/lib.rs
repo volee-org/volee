@@ -39,6 +39,7 @@ mod letters;
 mod missions;
 mod notices;
 mod notify;
+mod output;
 mod overlap;
 mod places;
 mod practice;

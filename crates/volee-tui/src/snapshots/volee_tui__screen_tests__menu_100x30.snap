@@ -12,18 +12,18 @@ expression: "screen(&mut app, width, height)"
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
-│   ● nightly-deps       ● │┃  ╰───╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│   ○ try-ratatui        ○ │┃      ║                                                              ║┃
-│                          │┃     ╭║  a agents…        lead, mission, link, end                   ║┃
-│                          │┃     │║  g git…           changes, review, fix, merge                ║┃
-╰─ ? keys ─────────────────╯┃     │║  o open           everything volee knows of it               ║┃
-╭─ api-orders ─────────────╮┃     ╰║  u interface…     theme, sound, setup, demo                  ║┃
-│ ◉ permission · 12 min    │┃     ╭║  , settings       who decides, sound, theme (also ,)         ║┃
-│ Bash  pytest             │┃     │║  k keys           every key of this screen (also ?)          ║┃
-│ tests/orders -q          │┃     │║  M Messages       who waits for you, and answering           ║┃
-│ Run the order tests      │┃     ╰║  J Journal        what happened, the newest first            ║┃
-│ repo     shop-api        │┃      ║  W Worktrees      what each one weighs, and tidying          ║┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ct╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│   ● nightly-deps       ● │┃  ╰───║                                                              ║┃
+│   ○ try-ratatui        ○ │┃      ║  a agents…        lead, mission, link, end                   ║┃
+│                          │┃     ╭║  g git…           changes, review, fix, merge                ║┃
+│                          │┃     │║  o open           everything volee knows of it               ║┃
+╰─ ? keys ─────────────────╯┃     │║  u interface…     theme, sound, setup, demo                  ║┃
+╭─ api-orders ─────────────╮┃     ╰║  , settings       who decides, sound, theme (also ,)         ║┃
+│ ◉ permission · 12 min    │┃     ╭║  k keys           every key of this screen (also ?)          ║┃
+│ Bash  pytest             │┃     │║  M Messages       who waits for you, and answering           ║┃
+│ tests/orders -q          │┃     │║  J Journal        what happened, the newest first            ║┃
+│ Run the order tests      │┃     ╰║  W Worktrees      what each one weighs, and tidying          ║┃
+│ repo     shop-api        │┃      ║  H History        the closed missions, and their result      ║┃
 │ branch   feat/orders     │┃      ║  v tree or list   the same agents, as a list                 ║┃
 │ changes  +212 −18 ↑3     │┃      ║  / filter         who the tree shows (also /)                ║┃
 │ mission  checkout        │┃      ║  q quit           the daemon keeps running                   ║┃

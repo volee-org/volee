@@ -205,8 +205,9 @@ fn who_ended_outside_a_mission_has_no_bird_and_all_still_lists_it() {
             words || !has(&alone) && !has(&left) && has(&kept),
             "{screen}"
         );
-        assert!(screen.contains("+2 in the list"), "{size:?}\n{screen}");
-        // Everybody in the list has a bird, or is counted: also under « closed ».
+        // What a closed mission left is in no list: Worktrees has it (ADR 0082).
+        assert!(screen.contains("+1 in the list"), "{size:?}\n{screen}");
+        // Everybody in the list has a bird, or is counted.
         for hidden in [false, true] {
             app.show_hidden = hidden;
             for id in app.snapshot.agents.iter().filter(|a| app.listed(a)) {

@@ -11,11 +11,11 @@ expression: shown
 │ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
 │   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
-│   ▸ closed (2)           │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
-│ ▾ ON THEIR OWN ───────── │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
-│   ● nightly-deps       ● │┃                                       ┊ ╭─ api-orders ──── ○ idle ─╮ ┃
-│   ○ try-ratatui        ○ │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +212 −18 ↑3          38% │ ┃
+│                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
+│   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│   ○ try-ratatui        ○ │┃                                       ┊ ╭─ api-orders ──── ○ idle ─╮ ┃
+│                          │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +212 −18 ↑3          38% │ ┃
 │                          │┃     │ Try ratatui widgets on … │      ┊ │ Builds the orders API b… │ ┃
 ╰─ ? keys ─────────────────╯┃     │ main                     │      ┊ ╰──────────────────────────╯ ┃
 ╭─ web-checkout ───────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃

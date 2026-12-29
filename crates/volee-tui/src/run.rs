@@ -674,6 +674,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     let act = Act::Open(what);
                     hand(act);
                 }
+                Some(Effect::Copy(text)) => hand(Act::Copy(text)),
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
@@ -1294,6 +1295,19 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 },
                 other => other,
             }),
+            Call::Past(name, closed_at) => {
+                let params = volee_proto::history::PastParams {
+                    name: name.clone(),
+                    closed_at,
+                };
+                let read =
+                    blocking::call::<volee_proto::history::MissionPast>(&socket, params, quick);
+                Ok(Reply::Past(
+                    name,
+                    closed_at,
+                    read.map_err(|e| e.to_string()),
+                ))
+            }
             Call::Journal => blocking::call::<JournalList>(
                 &socket,
                 JournalParams {

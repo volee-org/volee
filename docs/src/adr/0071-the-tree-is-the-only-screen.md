@@ -39,6 +39,8 @@ when there is no room, and to see what is running in the tree, but not what has 
    was. At 80x24 a window takes the whole screen but the top and bottom lines. The window of
    requests over a conversation ([0040](0040-requests-over-the-live-view.md)) is the only
    exception: it answers without losing the conversation.
+   History is a fourth one, `H`
+   ([0082](0082-closed-missions-have-a-page-of-their-own.md)).
 3. **There is no menu at the top.** One line names who waits for the person, then says who would
    like their opinion ([0072](0072-an-agent-asks-what-you-think.md)) and counts what is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
    and `W` with their names: that is where they are learned. In a conversation it says whose
