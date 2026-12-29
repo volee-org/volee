@@ -37,6 +37,37 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
 
+### How full a conversation is
+
+A card says how full the conversation of its agent is, as numbers volee read and never as
+a guess.
+
+- **The percentage is of the window that matters.** Claude Code compacts a conversation
+  near its auto-compact window, well before the context window of the model is full: by
+  default near 400k tokens on a model of one million. `ctx 38%` is the share of that
+  window. When auto-compaction is off, it is the share of the whole window. The detail of
+  the agent (`o`) names the window and where it was read: `stated by Claude Code` (a hook
+  of the session), `from your settings` (the project's `.claude/settings.local.json` and
+  `.claude/settings.json`, then your account's) or `Claude Code's default`.
+- **Tokens alone when the window is not known**: `ctx 152k`, with no percentage. That is
+  the case before the first tool call of a session, with a Claude Code older than
+  2.1.345, and for a model whose default window the documentation does not give.
+- **One quiet word for the cache**: `warm` while the last answer is younger than the
+  lifetime of the prompt cache, `cold` after, when the next request writes the whole
+  conversation again. The lifetime is read in the transcript (a one-hour or a
+  five-minute write), never assumed from the kind of account. The detail says `unknown`
+  when it could not be read.
+- The detail also says what Claude Code stated when the session was last resumed (how
+  much is read again, whether the cache had expired, what writing it again costs), how
+  many times the conversation was compacted, and how many instruction files it loaded.
+
+volee does not read managed settings, nor a variable set in the shell that started the
+session: a window named only there is not seen.
+
+An agent whose turn a usage limit stopped says `waits for quota` (`◔`), not `failed`:
+nothing is asked of you. When the limit was reset while the machine slept, Claude Code
+waits for a key in its terminal, and the card says that it waits for you.
+
 ### When nothing waits for you
 
 With no agent, the Tree says so: what will show up there (a permission to

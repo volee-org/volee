@@ -13,7 +13,7 @@ use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use super::windows::wrap;
-use super::{Frame, boxed, color, percent, place_of, put, role_in, since, size};
+use super::{Frame, boxed, color, context_line, place_of, put, role_in, since, size, weight_facts};
 use crate::act;
 use crate::app::{App, Status, TO_CLOSE};
 use crate::can::Do;
@@ -203,6 +203,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
             lines.push((rests.to_owned(), theme::DIM.into()));
         }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
+        Status::Quota => {
+            let why = agent.quota.map_or("the quota", |quota| quota.words());
+            lines.push((format!("Waits for {why}."), theme::YELLOW.into()));
+            let said = "It did not fail: nothing is asked of you.";
+            lines.push((said.to_owned(), theme::DIM.into()));
+        }
         Status::Gone => {
             lines.push(("Its process ended.".to_owned(), theme::DIM.into()));
             lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
@@ -302,6 +308,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
     let letter = agent.letter.as_ref();
     let left = left_by(app, agent).unwrap_or_default();
     let changes = u16::try_from(width.saturating_sub(FACT)).unwrap_or(u16::MAX);
+    let weight = weight_facts(app, agent);
     let facts = [
         ("repo", place_of(agent), text),
         (
@@ -318,7 +325,11 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
         ),
         ("role", role_line(app, agent), text),
         ("model", agent.model.clone().unwrap_or_default(), text),
-        ("ctx", percent(agent), text),
+        ("ctx", context_line(agent), text),
+        (weight[0].0, weight[0].1.clone(), text),
+        (weight[1].0, weight[1].1.clone(), text),
+        (weight[2].0, weight[2].1.clone(), text),
+        (weight[3].0, weight[3].1.clone(), text),
         ("where", place, text),
         (
             "told",

@@ -1808,3 +1808,107 @@ fn a_command_as_it_was_typed_is_only_where_the_person_judges_it() {
         assert!(!zoom.contains("TOKEN"), "{zoom}");
     }
 }
+
+/// The cards say how full a conversation is against the window that matters, its
+/// tokens alone when that window is not known, the state of its cache in one quiet
+/// word, and of an agent the quota stopped that it waits (ADR 0079, 5.1, 5.8, 5.9).
+#[test]
+fn the_weight_of_a_conversation_at_the_three_sizes() {
+    use volee_proto::weight::{
+        Cache, Compacted, ContextWindow, QuotaState, QuotaWait, Resumed, WindowKind, WindowSource,
+    };
+    let weighed = || {
+        let mut machine = snapshot();
+        let window = |source| ContextWindow {
+            tokens: 400_000,
+            kind: WindowKind::AutoCompact,
+            source,
+        };
+        for agent in &mut machine.agents {
+            let minutes = crate::fixture::minutes;
+            match agent.session_id.as_str() {
+                // Known window, warm cache.
+                "lead-shop" => {
+                    agent.context_tokens = Some(152_000);
+                    agent.context_window = Some(window(WindowSource::Default));
+                    agent.cache = Some(Cache::of(minutes(20), 3_600, NOW));
+                }
+                // No hook stated its window: tokens, and no share.
+                "auth-refactor" => {
+                    agent.context_percent = None;
+                    agent.context_tokens = Some(96_000);
+                    agent.cache = Some(Cache::unknown(Some(minutes(7))));
+                }
+                // A window from the settings, a cache gone cold, a resume and a compaction.
+                "nightly-deps" => {
+                    agent.context_percent = Some(71);
+                    agent.context_tokens = Some(284_000);
+                    agent.context_window = Some(window(WindowSource::Settings));
+                    agent.cache = Some(Cache::of(minutes(70), 300, NOW));
+                    agent.resumed = Some(Resumed {
+                        at: minutes(72),
+                        context_tokens: Some(182_340),
+                        cache_likely_expired: Some(true),
+                        cache_write_microusd: Some(1_139_600),
+                        rested_secs: Some(5_400),
+                    });
+                    agent.compacted = Some(Compacted {
+                        times: 2,
+                        last_at: minutes(95),
+                        auto: Some(true),
+                    });
+                    agent.instructions = Some(3);
+                }
+                // A usage limit stopped its turn.
+                "try-ratatui" => {
+                    agent.quota = Some(QuotaWait {
+                        since: minutes(20),
+                        state: QuotaState::Waiting,
+                    });
+                    agent.waiting_for = agent.quota.map(|quota| quota.words().to_owned());
+                    agent.since = Some(minutes(20));
+                }
+                "docs-api" => {
+                    agent.context_percent = None;
+                    agent.context_tokens = Some(61_000);
+                    agent.cache = Some(Cache::of(minutes(2), 300, NOW));
+                }
+                "web-checkout" => agent.cache = Some(Cache::of(minutes(3), 3_600, NOW)),
+                _ => {}
+            }
+        }
+        machine
+    };
+    for (width, height) in SIZES {
+        let mut app = new("volee-dev");
+        app.now = NOW;
+        app.inside = Some("rex");
+        app.take(weighed());
+        let tree = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("weight_tree_{width}x{height}"), tree);
+        // The detail of an agent says the window, where it was read, and the cache.
+        app.selected = Some("nightly-deps".to_owned());
+        app.overlay = None;
+        press(&mut app, &[KeyCode::Char('o')]);
+        let card = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("weight_card_{width}x{height}"), card);
+        press(&mut app, &[KeyCode::Esc]);
+        app.selected = Some("try-ratatui".to_owned());
+        let quota = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("weight_quota_{width}x{height}"), quota);
+    }
+    let mut app = new("volee-dev");
+    app.now = NOW;
+    app.take(weighed());
+    let tree = screen(&mut app, 190, 50);
+    assert!(
+        tree.contains("96k"),
+        "tokens alone when the window is unknown"
+    );
+    assert!(!tree.contains("96k%"));
+    assert!(tree.contains("38% warm") && tree.contains("71% cold"));
+    assert!(tree.contains("◔ quota"), "the word, never the sign alone");
+    // A warm cache turns cold with the clock, without a word of the daemon.
+    app.now = NOW + crate::fixture::minutes(-60).abs();
+    assert!(screen(&mut app, 190, 50).contains("38% cold"));
+}

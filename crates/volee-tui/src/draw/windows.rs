@@ -13,7 +13,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 
-use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
+use super::{Frame, age, boxed, context_line, panel, place_of, put, rail, since, weight_facts};
 use crate::app::{App, Overlay};
 use crate::launched;
 use crate::select::map;
@@ -642,6 +642,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let width = area.width.saturating_sub(10).min(110);
     let text = usize::from(width.saturating_sub(6));
     let status = app.status(agent);
+    let weight = weight_facts(app, agent);
     let fields = [
         (
             "about",
@@ -691,7 +692,11 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),
         ),
-        ("ctx", percent(agent)),
+        ("ctx", context_line(agent)),
+        (weight[0].0, weight[0].1.clone()),
+        (weight[1].0, weight[1].1.clone()),
+        (weight[2].0, weight[2].1.clone()),
+        (weight[3].0, weight[3].1.clone()),
         ("directory", agent.cwd.display().to_string()),
         (
             "process",
