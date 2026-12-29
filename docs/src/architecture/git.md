@@ -102,7 +102,8 @@ With the [GitHub CLI](https://cli.github.com) installed and signed in, the
 daemon looks up the pull request of each agent's branch, in the repository's
 directory so `gh` finds the GitHub repository from its remotes, and maps its
 state (draft, open, merged, closed) and its checks (passing, pending,
-failing). A branch is looked up at most once a minute, and again right after
+failing, none, not read, not known yet: see
+[ADR 0013](../adr/0013-merge-and-fix-requests.md)). A branch is looked up at most once a minute, and again right after
 its agent stopped. When `gh` is missing or signed out, pull requests stay
 unknown and `volee daemon status` says why. volee never sees a token: `gh`
 uses your own sign-in.
