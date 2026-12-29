@@ -1325,10 +1325,7 @@ mod tests {
         }
         let launched = || Way::Launch { heard: false };
         assert_eq!(of(launched(), action(None), true), Some(Need::Got(sent_at)));
-        assert_eq!(
-            of(launched(), action(None), false),
-            missed("the new agent asked for never came")
-        );
+        assert_eq!(of(launched(), action(None), false), missed(NEVER_CAME));
         assert_eq!(
             of(launched(), action(Some("late")), true),
             Some(Need::Got(sent_at))
