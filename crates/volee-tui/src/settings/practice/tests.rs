@@ -3,8 +3,8 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::practice::{
-    AUTO_MERGE, Entry, HEAVY_SESSION, KNOWN, PRACTICES, Position, QUIET_REPORTS, Said, Scope,
-    Source, Subject,
+    AUTO_MERGE, Entry, HEAVY_SESSION, KNOWN, OLD_GUESSED_WAITS, PRACTICES, Position, QUIET_REPORTS,
+    Said, Scope, Source, Subject,
 };
 use volee_proto::act::Acted;
 use volee_proto::practice::{About, SetParams, Silenced, View};
@@ -279,7 +279,7 @@ fn the_tab_at_three_sizes() {
         );
         // On the automatic merge, with the sentence on its limit.
         let line = |name: &str| PRACTICES.iter().position(|practice| practice.name == name);
-        let merge = line(volee_core::practice::AUTO_MERGE).unwrap();
+        let merge = line(AUTO_MERGE).unwrap();
         for _ in 0..=merge {
             key(&mut app, KeyCode::Down);
         }
@@ -288,7 +288,7 @@ fn the_tab_at_three_sizes() {
             screen(&mut app, width, height)
         );
         // On the old guessed waits, with what never leaves by itself.
-        let waits = line(volee_core::practice::OLD_GUESSED_WAITS).unwrap();
+        let waits = line(OLD_GUESSED_WAITS).unwrap();
         for _ in merge..waits {
             key(&mut app, KeyCode::Down);
         }
