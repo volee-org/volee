@@ -587,13 +587,11 @@ fn patch_of(output: &[u8], cut: bool) -> Patch {
     patch
 }
 
-/// How long a line may be for its words to be compared with those of the
-/// line it faces.
-const COMPARED_BYTES: usize = 2000;
-
-/// Says which line each changed line faces: in a run of removed lines
-/// followed by added ones, the first faces the first, and so on. The words
-/// that changed between the two are marked.
+/// Says which line each changed line faces, block by block: a run of
+/// removed lines followed by added ones is paired once
+/// ([`words::pair`]), and the words that changed are marked in the lines the
+/// pairing says to compare. What is shown side by side and what is marked
+/// come from that one pairing.
 fn face(hunk: &mut Hunk) {
     let lines = &mut hunk.lines;
     let mut at = 0;
@@ -606,11 +604,19 @@ fn face(hunk: &mut Hunk) {
         };
         let removed = run(at, LineKind::Removed);
         let added = run(at + removed, LineKind::Added);
-        for pair in 0..removed.min(added) {
-            let (old, new) = (at + pair, at + removed + pair);
+        let texts = |from: usize, count: usize| -> Vec<&str> {
+            lines[from..from + count]
+                .iter()
+                .map(|line| line.text.as_str())
+                .collect()
+        };
+        let pairs = words::pair(&texts(at, removed), &texts(at + removed, added));
+        for pair in pairs {
+            let (old, new) = (at + pair.old, at + removed + pair.new);
             lines[old].facing = lines[new].new;
             lines[new].facing = lines[old].old;
-            if lines[old].text.len().max(lines[new].text.len()) <= COMPARED_BYTES {
+            let longest = lines[old].text.len().max(lines[new].text.len());
+            if pair.compare && longest <= words::MOST_BYTES {
                 let (was, is) = words::changed(&lines[old].text, &lines[new].text);
                 (lines[old].changed, lines[new].changed) = (was, is);
             }
@@ -1250,6 +1256,34 @@ mod tests {
         raw(&["status", "--porcelain=v2", "--branch", "-z"]);
     }
 
+    /// What pairing the lines of one block costs, by the size of the block:
+    /// what [`words::MOST_LINE_PAIRS`] is set from. Run by hand.
+    ///
+    /// `cargo test -p volee-git --release -- --ignored --nocapture measure`
+    #[test]
+    #[ignore = "a measure, run by hand"]
+    fn measure_the_pairing_of_a_block() {
+        for size in [100usize, 300, 500, 1000, 2000] {
+            let line = |n: usize, how: &str| format!("    let value_{n} = compute({n}, {how});");
+            let old: Vec<String> = (0..size).map(|n| line(n, "old")).collect();
+            let new: Vec<String> = (0..size).map(|n| line(n, "new, more")).collect();
+            let old: Vec<&str> = old.iter().map(String::as_str).collect();
+            let new: Vec<&str> = new.iter().map(String::as_str).collect();
+            let mut times: Vec<std::time::Duration> = (0..5)
+                .map(|_| {
+                    let start = std::time::Instant::now();
+                    std::hint::black_box(words::pair(&old, &new).len());
+                    start.elapsed()
+                })
+                .collect();
+            times.sort_unstable();
+            println!(
+                "pairing a block of {size} lines against {size}: median {:.1} ms",
+                times[2].as_secs_f64() * 1000.0
+            );
+        }
+    }
+
     /// The size of a value once written as JSON, as the socket carries it.
     mod erased_size {
         pub(super) trait Sized {
@@ -1320,6 +1354,28 @@ mod tests {
         assert!(marked(of("old()")).is_empty() && marked(of("something_else")).is_empty());
         // A line that faces none.
         assert!(of("more").facing.is_none() && of("more").changed.is_empty());
+    }
+
+    #[test]
+    fn a_line_added_in_the_middle_of_a_block_faces_nothing() {
+        let bench = Bench::new();
+        bench.write("a.py", "one = load(1)\ntwo = load(2)\nthree = load(3)\n");
+        bench.commit("start");
+        bench.git(&["checkout", "-q", "-b", "work"]);
+        bench.write(
+            "a.py",
+            "one = load(1, strict)\ncheck(one)\ntwo = load(2, strict)\nthree = load(3, strict)\n",
+        );
+        bench.commit("work");
+        let diff = bench.file(&bench.tree(false), "a.py", 0, None);
+        let lines = &diff.hunks[0].lines;
+        let of = |text: &str| lines.iter().find(|line| line.text == text).unwrap();
+        assert_eq!(of("two = load(2)").facing, Some(3));
+        assert_eq!(of("two = load(2, strict)").facing, Some(2));
+        assert_eq!(of("three = load(3, strict)").facing, Some(3));
+        assert_eq!(of("check(one)").facing, None);
+        let marked = &of("two = load(2, strict)").changed;
+        assert_eq!(marked.len(), 1, "only what was added to that line");
     }
 
     #[test]

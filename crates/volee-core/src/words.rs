@@ -141,6 +141,140 @@ pub fn changed(old: &str, new: &str) -> (Vec<Span>, Vec<Span>) {
     (spans(&old_words, &kept_old), spans(&new_words, &kept_new))
 }
 
+/// A line longer than this many bytes is compared with no other: neither for
+/// the pairing nor for its words.
+pub const MOST_BYTES: usize = 2000;
+
+/// Above this many pairs of lines in one block (its removed lines times its
+/// added lines), the lines are paired by their rank and no pairing is looked
+/// for. Measured: a block of 500 lines against 500 takes about 10 ms.
+pub const MOST_LINE_PAIRS: usize = 250_000;
+
+/// How alike two lines must be to face each other because of it: half of
+/// their words in common.
+const ALIKE: f32 = 0.5;
+
+/// Two lines that face each other when old and new are shown side by side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Facing {
+    /// The index of the removed line, among the removed lines of the block.
+    pub old: usize,
+    /// The index of the added line, among the added lines of the block.
+    pub new: usize,
+    /// The two are alike, or nobody looked: their words are worth comparing.
+    /// Without it they only stand next to each other, one replaced by the
+    /// other, and share too little to mark anything.
+    pub compare: bool,
+}
+
+/// What a line is compared by: its words, sorted. A line with no word (a
+/// brace, a blank line) is compared by its signs.
+fn key(line: &str) -> Vec<&str> {
+    if line.len() > MOST_BYTES {
+        return Vec::new();
+    }
+    let all = texts(line, &words(line));
+    let is_word = |text: &&str| text.chars().next().is_some_and(|c| kind(c) == Kind::Word);
+    let mut key: Vec<&str> = all.iter().copied().filter(is_word).collect();
+    if key.is_empty() {
+        key = all
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
+        // A blank line is like another blank line.
+        if key.is_empty() {
+            key.push("");
+        }
+    }
+    key.sort_unstable();
+    key
+}
+
+/// How alike two lines are, from 0 to 1: the share of their words that both
+/// have.
+fn likeness(a: &[&str], b: &[&str]) -> f32 {
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    let (mut i, mut j, mut common) = (0, 0, 0u32);
+    while i < a.len() && j < b.len() {
+        match a[i].cmp(b[j]) {
+            std::cmp::Ordering::Less => i += 1,
+            std::cmp::Ordering::Greater => j += 1,
+            std::cmp::Ordering::Equal => (i, j, common) = (i + 1, j + 1, common + 1),
+        }
+    }
+    // Lines hold few words: nothing is lost in these numbers.
+    #[allow(clippy::cast_precision_loss)]
+    let share = 2.0 * common as f32 / (a.len() + b.len()) as f32;
+    share
+}
+
+/// Which removed line of a block faces which added line. `old` are the
+/// removed lines and `new` the added ones, in the order of the file.
+///
+/// Lines that are alike face each other, the pairing that keeps the most
+/// alike wins, and it never crosses: the order of the lines is kept on both
+/// sides. Between two such pairs, the lines left on both sides face each
+/// other by their rank, one replaced by the other, without being compared; a
+/// line with nothing left to face it stays alone. A block too large to look
+/// (see [`MOST_LINE_PAIRS`]) is paired by rank from its first line.
+#[must_use]
+pub fn pair(old: &[&str], new: &[&str]) -> Vec<Facing> {
+    let by_rank = |from_old: usize, from_new: usize, count: usize, compare: bool| {
+        (0..count).map(move |at| Facing {
+            old: from_old + at,
+            new: from_new + at,
+            compare,
+        })
+    };
+    if old.len().saturating_mul(new.len()) > MOST_LINE_PAIRS {
+        return by_rank(0, 0, old.len().min(new.len()), true).collect();
+    }
+    let old_keys: Vec<Vec<&str>> = old.iter().map(|line| key(line)).collect();
+    let new_keys: Vec<Vec<&str>> = new.iter().map(|line| key(line)).collect();
+    let alike = |i: usize, j: usize| {
+        let share = likeness(&old_keys[i], &new_keys[j]);
+        (share >= ALIKE).then_some(share)
+    };
+    // The most likeness the lines from i and from j on can keep.
+    let width = new.len() + 1;
+    let mut best = vec![0f32; (old.len() + 1) * width];
+    for i in (0..old.len()).rev() {
+        for j in (0..new.len()).rev() {
+            let apart = best[(i + 1) * width + j].max(best[i * width + j + 1]);
+            let together = alike(i, j).map_or(0.0, |share| share + best[(i + 1) * width + j + 1]);
+            best[i * width + j] = apart.max(together);
+        }
+    }
+    let mut pairs = Vec::new();
+    // Where the lines not yet paired start, on each side.
+    let (mut left_old, mut left_new) = (0, 0);
+    let (mut i, mut j) = (0, 0);
+    while i < old.len() && j < new.len() {
+        let here = best[i * width + j];
+        let together = alike(i, j).map(|share| share + best[(i + 1) * width + j + 1]);
+        if together.is_some_and(|together| together >= here) {
+            let between = (i - left_old).min(j - left_new);
+            pairs.extend(by_rank(left_old, left_new, between, false));
+            pairs.push(Facing {
+                old: i,
+                new: j,
+                compare: true,
+            });
+            (i, j) = (i + 1, j + 1);
+            (left_old, left_new) = (i, j);
+        } else if best[(i + 1) * width + j] >= here {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    let between = (old.len() - left_old).min(new.len() - left_new);
+    pairs.extend(by_rank(left_old, left_new, between, false));
+    pairs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,6 +358,123 @@ mod tests {
         assert_eq!((was.len(), is.len()), (1, 1));
         assert_eq!(&old[was[0].start as usize..was[0].end as usize], many("a"));
         assert_eq!(is[0].start, 6);
+    }
+
+    type Pairs = Vec<(usize, usize)>;
+
+    /// The pairs as (old, new), and those that are compared.
+    fn paired(old: &[&str], new: &[&str]) -> (Pairs, Pairs) {
+        let pairs = pair(old, new);
+        // Never crossing, never twice the same line.
+        for two in pairs.windows(2) {
+            assert!(
+                two[0].old < two[1].old && two[0].new < two[1].new,
+                "{pairs:?}"
+            );
+        }
+        let all = pairs.iter().map(|f| (f.old, f.new)).collect();
+        let compared = pairs
+            .iter()
+            .filter(|f| f.compare)
+            .map(|f| (f.old, f.new))
+            .collect();
+        (all, compared)
+    }
+
+    #[test]
+    fn a_line_added_in_the_middle_does_not_shift_the_others() {
+        let old = ["let a = first();", "let b = second();", "let c = third();"];
+        let new = [
+            "let a = first(1);",
+            "log::info!(\"between\");",
+            "let b = second(2);",
+            "let c = third(3);",
+        ];
+        let (all, compared) = paired(&old, &new);
+        assert_eq!(all, [(0, 0), (1, 2), (2, 3)]);
+        assert_eq!(compared, all, "the new line faces nothing");
+    }
+
+    #[test]
+    fn a_line_removed_in_the_middle_does_not_shift_the_others() {
+        let old = [
+            "alpha = load(path)",
+            "check(alpha)",
+            "beta = load(other)",
+            "gamma = join(alpha, beta)",
+        ];
+        let new = [
+            "alpha = load(path, strict)",
+            "beta = load(other, strict)",
+            "gamma = join(alpha, beta, 2)",
+        ];
+        let (all, compared) = paired(&old, &new);
+        assert_eq!(all, [(0, 0), (2, 1), (3, 2)]);
+        assert_eq!(compared, all);
+    }
+
+    #[test]
+    fn a_block_rewritten_whole_is_paired_by_rank_and_not_compared() {
+        let old = [
+            "for item in items:",
+            "    total += item.price",
+            "print(total)",
+        ];
+        let new = [
+            "values = map(cost, basket)",
+            "amount = sum(values)",
+            "return amount",
+            "# done",
+        ];
+        let (all, compared) = paired(&old, &new);
+        assert_eq!(all, [(0, 0), (1, 1), (2, 2)]);
+        assert_eq!(compared, []);
+    }
+
+    #[test]
+    fn lines_between_two_alike_pairs_face_each_other_by_rank() {
+        let old = ["fn start() {", "old body one", "old body two", "fn end() {"];
+        let new = [
+            "fn start(now: bool) {",
+            "something else",
+            "fn end(now: bool) {",
+        ];
+        let (all, compared) = paired(&old, &new);
+        assert_eq!(all, [(0, 0), (1, 1), (3, 2)]);
+        assert_eq!(compared, [(0, 0), (3, 2)]);
+    }
+
+    #[test]
+    fn the_pairing_that_keeps_the_most_alike_wins() {
+        // The first added line is a little like the first removed one, and
+        // exactly like the second: pairing it early would lose the rest.
+        let old = ["x = compute(a)", "y = compute(a, b)", "z = finish(y)"];
+        let new = ["y = compute(a, b)", "z = finish(y, 1)"];
+        let (all, _) = paired(&old, &new);
+        assert_eq!(all, [(1, 0), (2, 1)]);
+    }
+
+    #[test]
+    fn braces_and_blank_lines_are_alike_and_a_long_line_is_like_none() {
+        assert_eq!(paired(&["}", ""], &["", "}"]).0.len(), 1);
+        assert_eq!(paired(&["]"], &["}"]).1, []);
+        let long = "word ".repeat(MOST_BYTES);
+        let (all, compared) = paired(&[long.as_str()], &[long.as_str()]);
+        assert_eq!((all, compared), (vec![(0, 0)], vec![]));
+        assert!(pair(&[], &["a"]).is_empty() && pair(&["a"], &[]).is_empty());
+    }
+
+    #[test]
+    fn a_very_large_block_is_paired_by_rank() {
+        let old: Vec<String> = (0..600).map(|n| format!("line {n}")).collect();
+        let new: Vec<String> = (0..500).map(|n| format!("row {n}")).collect();
+        let old: Vec<&str> = old.iter().map(String::as_str).collect();
+        let new: Vec<&str> = new.iter().map(String::as_str).collect();
+        assert!(old.len() * new.len() > MOST_LINE_PAIRS);
+        let (all, compared) = paired(&old, &new);
+        assert_eq!(all.len(), 500);
+        assert!(all.iter().all(|(a, b)| a == b));
+        assert_eq!(compared, all, "nobody looked: the words are compared");
     }
 
     #[test]
