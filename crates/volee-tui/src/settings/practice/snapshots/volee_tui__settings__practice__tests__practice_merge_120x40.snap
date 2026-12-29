@@ -8,27 +8,27 @@ expression: "screen(&mut app, width, height)"
 │ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
 │   ◆ ╔═ settings of volee ═ good practice ═ settings of api-orders ═════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
-│ ▾ MI║  FOR EVERYTHING ─────────────────────────────────────────── │ an agent that is stuck                     ║     ┃
+│ ▾ MI║  FOR EVERYTHING ─────────────────────────────────────────── │ automatic merge                            ║     ┃
 │   ▣ ║    what volee does              looks after     chosen here │                                            ║     ┃
-│   ▣ ║                                                             │ After two failed tries on the same         ║     ┃
-│     ║  THE PRACTICES ──────────────────────────────────────────── │ problem an agent stops and says it (volee  ║     ┃
-│ ▾ ON║    a heavy session              does it          everything │ done --stuck). A third way in the same     ║s ─┐ ┃
-│   ⠋ ║    a model by kind of task      does it          everything │ conversation carries the two that failed.  ║   │ ┃
+│   ▣ ║                                                             │ Finished work whose checks all pass is     ║     ┃
+│     ║  THE PRACTICES ──────────────────────────────────────────── │ merged without a key. It is done only      ║     ┃
+│ ▾ ON║    a heavy session              does it          everything │ where you set it apart, project by         ║s ─┐ ┃
+│   ⠋ ║    a model by kind of task      does it          everything │ project.                                   ║   │ ┃
 │   ○ ║    quiet reports                nothing   apart, everything │                                            ║   │ ┃
-│     ║    a check in each brief        does it          everything │ Here: When that agent rests: "builder is   ║   │ ┃
-│     ║    agents at once               does it          everything │ stuck on action 3 after two tries:         ║   │ ┃
-│     ║    two agents on one file       always    protects the work │ propose a fresh agent with its lines? y    ║───┘ ┃
-│     ║    instructions too long        proposes         everything │ yes  n not now  a always"                  ║n ━┓ ┃
+│     ║    a check in each brief        does it          everything │ Here: Finished work waits for you, and m   ║   │ ┃
+│     ║    agents at once               does it          everything │ merges it.                                 ║   │ ┃
+│     ║    two agents on one file       always    protects the work │                                            ║───┘ ┃
+│     ║    instructions too long        proposes         everything │ Why: chosen for everything, in volee.      ║n ━┓ ┃
 │     ║    the right percentage         shown                a fact │                                            ║8% ┃ ┃
-│     ║    a stop by the quota          does it          everything │ Why: chosen for everything, in volee.      ║━━━┛ ┃
-│     ║    a command that only waits    always    protects the work │                                            ║min  ┃
-│     ║    a coordinator for one wor…   proposes         everything │                                            ║min  ┃
-│     ║    automatic merge              proposes         everything │                                            ║min  ┃
-│     ║  ▸ an agent that is stuck     ‹ proposes ›       everything │                                            ║n ─╮ ┃
-│     ║                                                             │                                            ║   │ ┃
-╰─ ? k║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-╭─ api║    a heavy session              builder       refused twice │                                            ║   │ ┃
-│ ◉ pe║                                                             │                                            ║   │ ┃
+│     ║    a stop by the quota          does it          everything │ Its limit: a check registered more than a  ║━━━┛ ┃
+│     ║    a command that only waits    always    protects the work │ minute after all the others passed is not  ║min  ┃
+│     ║    a coordinator for one wor…   proposes         everything │ waited for, unless GitHub requires it.     ║min  ┃
+│     ║  ▸ automatic merge            ‹ proposes ›       everything │ Never while a check is red or unknown,     ║min  ┃
+│     ║    old guessed waits            does it          everything │ and never work that a rule marks as        ║n ─╮ ┃
+│     ║    an agent that is stuck       proposes         everything │ risky.                                     ║   │ ┃
+╰─ ? k║                                                             │                                            ║   │ ┃
+╭─ api║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+│ ◉ pe║    a heavy session              builder       refused twice │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃

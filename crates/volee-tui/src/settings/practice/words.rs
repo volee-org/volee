@@ -3,8 +3,8 @@
 
 use volee_core::practice::{
     AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, COORDINATOR_WORTH, Class, HEAVY_SESSION, LONG_WAIT,
-    MODEL_BY_TASK, Position, Practice, QUIET_REPORTS, QUOTA_STOP, RIGHT_WINDOW, SAME_FILE,
-    SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
+    MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice, QUIET_REPORTS, QUOTA_STOP, RIGHT_WINDOW,
+    SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
 };
 
 /// The question, asked once.
@@ -188,6 +188,24 @@ pub(crate) fn of(name: &str) -> Option<Words> {
                 "Finished work waits for you, and m merges it.",
                 "Finished work waits for you, and m merges it. volee never offers to do it by \
                  itself.",
+            )
+        },
+        OLD_GUESSED_WAITS => Words {
+            limit: Some(
+                "Only a guess: a question, a permission and what an agent said itself with \
+                 `volee waits` never leave by themselves. Nothing is sent and nobody is \
+                 stopped. `volee waits --back <agent>` shows it again, and so does the agent \
+                 when it says it again.",
+            ),
+            ..words(
+                "old guessed waits",
+                "volee reads in the last words of an agent that it seems to wait for you. It \
+                 is a guess, and old ones pile up in front of you.",
+                "A guess older than 24 h is set aside, and the Journal says it with how to \
+                 get it back.",
+                "\"wren seems to wait for you for 2 days: set it aside? y yes  n not now  a \
+                 always\"",
+                "A guessed wait stays until you answer it or set it aside with x.",
             )
         },
         _ => return None,

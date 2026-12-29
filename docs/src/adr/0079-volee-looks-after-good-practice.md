@@ -478,6 +478,34 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   line of the Journal, how to declare one.
 - Class: **advised**.
 
+**5.13 Old guessed waits (`old_guessed_waits`).**
+- Page: none. It is volee's own: a wait read in the last words of an agent is a guess
+  (ADR 0065), it counts among what waits for the person, and nothing ever takes it away
+  but their answer or `x`. Old ones pile up in front of them.
+- Fact: an agent whose card says that it seems to wait (`waits_for_person` with
+  `declared` false, and no doubt on where its work went on), since longer than
+  `guessed_wait_old`.
+- Lever: what `x` does, and nothing more: that wait is set aside. Nothing is sent to the
+  agent and nobody is stopped.
+- The setting decides. `never`: as before. `propose`: an advice per agent, whose yes sets
+  that wait aside. `look_after`: volee sets it aside, and the Journal says whose wait,
+  its words, since when, and the way back.
+- **Only a guess.** A question volee holds, one whose hold ended, a permission, what an
+  agent said itself with `volee waits`, and the doubt of ADR 0063 are never set aside by
+  this practice, whatever their age. Each has a refusal with its sentence, or is never
+  seen by the function that judges.
+- **Nothing is lost.** The words stay in the conversation of the agent. The wait comes
+  back by itself when a later turn says it again: that is another wait, and it is old
+  only after `guessed_wait_old` again. `volee waits --back <agent>` (the daemon call
+  `waits.bring_back`) shows again what was set aside, by volee or by `x`; the person
+  brings back any, an agent only its own. A wait that was brought back is never set
+  aside by volee again. No window lists the waits set aside: the Journal does, under
+  `waits`.
+- What it changes for the mission of that agent (ADR 0065, point 10): a guess holds the
+  next action of its agent, so setting it aside frees that action, as `x` does. This is
+  the one effect beyond the screen, and the line of the Journal is its trace.
+- Class: **on by default**.
+
 **5.12 Two settings for the agents volee starts (proposed, not decided).**
 
 Both are documented settings of Claude Code, both would be passed only to the agents
@@ -504,7 +532,7 @@ by this record: they are named so that the trial can try them.
   stands behind it, and only where the fact is read: the window in force for the first,
   one-hour writes in a subagent's transcript for the second.
 
-**5.13 An agent that is stuck (`stuck_agent`).**
+**5.14 An agent that is stuck (`stuck_agent`).**
 - Page: "If you've corrected Claude more than twice on the same issue in one session, the
   context is cluttered with failed approaches", and a fresh session "almost always
   outperforms a long session with accumulated corrections"
@@ -559,8 +587,9 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.9 quota stops | no | Claude Code and its plans only |
 | 5.10 a command that only waits | yes | hooks for Claude Code; nothing elsewhere yet |
 | 5.11 a coordinator for one worker | yes | volee's own |
+| 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
-| 5.13 an agent that is stuck | yes | volee's own: the agent says it with a command |
+| 5.14 an agent that is stuck | yes | volee's own: the agent says it with a command |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -569,8 +598,8 @@ gets no advice: volee does not guess a size from a word count, nor a quota from 
 
 Somebody with one agent and no mission meets the question of section 1 once, and then:
 5.1 (the heavy session, said when the agent rests), 5.7 (their instructions), 5.8 (the
-right percentage), 5.9 (a stop by the quota shown for what it is) and 5.10 (a command
-that only waits); 5.2 and 5.4 when they start the agent from volee. Lines 5.3, 5.5 and
+right percentage), 5.9 (a stop by the quota shown for what it is), 5.10 (a command
+that only waits) and 5.13 (an old guess that leaves what waits for them); 5.2 and 5.4 when they start the agent from volee. Lines 5.3, 5.5 and
 5.6 need a second agent and are never
 seen. No word of this decision supposes a lead, a mission, a release or work in parallel,
 and with `never` volee is a viewer that shows right numbers.
@@ -655,6 +684,10 @@ in the transcript). When it cannot, it holds nothing and calls nothing cold.
 | `brief_max_lines` | none in lines: usage counts tokens and cannot split the start of a session into its files. Only the price of a line that every request carries | the pages' 200 lines for a file of the person; for volee's own briefs, a count of them as they are |
 | `quota_near` | none: no transcript carries a quota | the `rate_limits` of a status line (5.9), and the person's choice of a share; without that number, no advice |
 | `advice_gap` | none as a duration. Most turns start above the sizes of `heavy_session`, so an advice tied to size and repeated on a clock would be true at most rests of most agents | not a clock: an advice is tied to an event, said once per agent and per crossing of a threshold, and again only after a compaction and a new crossing |
+
+**`guessed_wait_old`** (5.13): 24 hours. Not measured: it is the value the person who
+asked for it gave for themselves, a constant in the code today, and a default that is to
+become the person's own.
 
 **`wait_too_long`** (5.10): study c did not measure it. The default is the person's
 choice, and the first trial says where a build stops looking like a wait.

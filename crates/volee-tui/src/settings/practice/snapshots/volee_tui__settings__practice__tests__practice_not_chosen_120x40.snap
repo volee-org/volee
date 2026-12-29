@@ -24,8 +24,8 @@ expression: "screen(&mut app, width, height)"
 │     ║    a command that only waits    always    protects the work │                                            ║min  ┃
 │     ║    a coordinator for one wor…   nothing          not chosen │                                            ║min  ┃
 │     ║    automatic merge              nothing          not chosen │                                            ║min  ┃
-│     ║    an agent that is stuck       nothing          not chosen │                                            ║n ─╮ ┃
-│     ║                                                             │                                            ║   │ ┃
+│     ║    old guessed waits            nothing          not chosen │                                            ║n ─╮ ┃
+│     ║    an agent that is stuck       nothing          not chosen │                                            ║   │ ┃
 ╰─ ? k║                                                             │                                            ║   │ ┃
 ╭─ api║                                                             │                                            ║   │ ┃
 │ ◉ pe║                                                             │                                            ║   │ ┃

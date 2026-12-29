@@ -28,8 +28,8 @@ expression: "screen(&mut app, width, height)"
 │                           ║    a command that only waits    always          protects the work │                                                                ║h the build         4 min  ┃
 │                           ║    a coordinator for one wor…   nothing                not chosen │                                                                ║o test --workspace  5 min  ┃
 │                           ║    automatic merge              nothing                not chosen │                                                                ║                           ┃
-│                           ║    an agent that is stuck       nothing                not chosen │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║                                                                   │                                                                ║ ↑1                      │ ┃
+│                           ║    old guessed waits            nothing                not chosen │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║    an agent that is stuck       nothing                not chosen │                                                                ║ ↑1                      │ ┃
 │                           ║                                                                   │                                                                ║nts the orders endpoints │ ┃
 │                           ║                                                                   │                                                                ║rders                    │ ┃
 │                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃

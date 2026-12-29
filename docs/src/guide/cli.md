@@ -313,6 +313,14 @@ without saying it again, and with `--over`, which it types for itself.
 A question asked with a question tool is better: it has
 choices, and volee carries the answer back.
 
+```sh
+volee waits --back <agent>
+```
+
+is yours: it shows again what that agent seemed to wait for, after you set it aside with
+`x` or volee did because the guess was [old](interface.md#an-agent-that-waits-in-its-words).
+volee does not set that one aside by itself again. An agent may type it for itself only.
+
 Only an agent volee lists can say it: a session of Claude Code, recognised by the process that
 types the command. Codex, OpenCode and the others are refused, with the reason. Their way is
 `ask_human`, of volee's [MCP server](../reference/mcp.md).

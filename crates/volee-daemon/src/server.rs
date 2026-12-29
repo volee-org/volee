@@ -586,14 +586,20 @@ async fn start_hook_server(
     ))
 }
 
-/// Starts what changes the settings of agents (ADR 0067). First of all, it holds
-/// those a daemon that was cut left stopped.
+/// Starts what volee does by itself where the person chose so (ADR 0079), and
+/// what changes the settings of agents (ADR 0067). First of all, the second
+/// holds those a daemon that was cut left stopped.
 fn spawn_tuner(
     shared: &Arc<Shared>,
     found: &crate::services::Services,
     actions: &Arc<crate::actions::Actions>,
     stop: &watch::Receiver<bool>,
 ) {
+    tokio::spawn(crate::by_itself::watch(
+        Arc::clone(shared),
+        Arc::clone(actions),
+        stop.clone(),
+    ));
     let Some(notices) = found.notices_file.as_ref() else {
         return;
     };

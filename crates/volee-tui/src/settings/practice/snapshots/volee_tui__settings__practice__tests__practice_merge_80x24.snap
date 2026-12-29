@@ -5,22 +5,22 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════╗
 ┏║                                                                            ║┓
-┃║    two agents on one file       always                  protects the work  ║┃
 ┃║    instructions too long        proposes                       everything  ║┃
 ┃║    the right percentage         shown                              a fact  ║┃
 ┃║    a stop by the quota          does it                        everything  ║┃
 ┃║    a command that only waits    always                  protects the work  ║┃
 ┃║    a coordinator for one wor…   proposes                       everything  ║┃
-┃║    automatic merge              proposes                       everything  ║┃
-┃║  ▸ an agent that is stuck     ‹ proposes ›                     everything  ║┃
+┃║  ▸ automatic merge            ‹ proposes ›                     everything  ║┃
+┃║    old guessed waits            does it                        everything  ║┃
+┃║    an agent that is stuck       proposes                       everything  ║┃
 ┃║  NO LONGER SAID ─────────────────────────────────────────────────────────  ║┃
 ┃║    a heavy session              builder                     refused twice  ║┃
 ┃║─────────────────────────────────────────────────────────────────────── ▴ ──║┃
-┃║  Here: When that agent rests: "builder is stuck on action 3 after two      ║┃
-┃║  tries: propose a fresh agent with its lines? y yes  n not now  a always"  ║┃
+┃║  Here: Finished work waits for you, and m merges it.                       ║┃
 ┃║  Why: chosen for everything, in volee.                                     ║┃
-┃║                                                                            ║┃
-┃║                                                                            ║┃
+┃║  Its limit: a check registered more than a minute after all the others     ║┃
+┃║  passed is not waited for, unless GitHub requires it. Never while a check  ║┃
+┃║  is red or unknown, and never work that a rule marks as risky.             ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close        ║┃

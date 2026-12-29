@@ -28,11 +28,11 @@ expression: "screen(&mut app, width, height)"
 │                           ║    a command that only waits    always          protects the work │ all three.                                                     ║h the build         4 min  ┃
 │                           ║    a coordinator for one wor…   proposes               everything │                                                                ║o test --workspace  5 min  ┃
 │                           ║    automatic merge              proposes               everything │                                                                ║                           ┃
-│                           ║    an agent that is stuck       proposes               everything │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║                                                                   │                                                                ║ ↑1                      │ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║nts the orders endpoints │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║rders                    │ ┃
-│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║    old guessed waits            does it                everything │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║    an agent that is stuck       proposes               everything │                                                                ║ ↑1                      │ ┃
+│                           ║                                                                   │                                                                ║nts the orders endpoints │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║rders                    │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃
 │                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
 │                           ║                                                                   │                                                                ║                           ┃
