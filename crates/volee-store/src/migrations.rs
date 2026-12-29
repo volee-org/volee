@@ -272,6 +272,25 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE closed_missions ADD COLUMN detail TEXT;
     ",
+    // 19: the runs of the declared check of a repository that volee saw, and
+    // the tree of the files each ran on (ADR 0079, 5.4).
+    "
+    CREATE TABLE check_runs (
+        id          INTEGER PRIMARY KEY,
+        repo        TEXT NOT NULL,
+        session_id  TEXT NOT NULL,
+        call_id     TEXT NOT NULL,
+        command     TEXT NOT NULL,
+        started_at  INTEGER NOT NULL,
+        ended_at    INTEGER,
+        ended       TEXT,
+        code        INTEGER,
+        tree_before TEXT,
+        tree        TEXT,
+        UNIQUE (session_id, call_id)
+    );
+    CREATE INDEX check_runs_repo ON check_runs (repo, command, id);
+    ",
 ];
 
 /// The newest schema version this build understands.
