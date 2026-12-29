@@ -57,10 +57,12 @@ impl Kind {
             Self::Elsewhere => ("◉", red, "asks in its own terminal"),
             Self::InWords { declared: true } => ("◉", red, "waits for you"),
             Self::InWords { declared: false } => ("◉", red, "seems to wait for you"),
+            Self::Interrupted => ("◉", red, "was interrupted"),
             Self::AsksAbove => ("◉", theme::YELLOW.into(), "asked the agent above it"),
             Self::Failed => ("◉", red, "stopped"),
             Self::Unstarted => ("◉", red, "did not start yet"),
             Self::ToRead => ("✓", theme::GREEN.into(), "has finished"),
+            Self::Unassigned => ("◌", theme::YELLOW.into(), "has an action nobody does"),
             Self::Opinion => ("◐", theme::YELLOW.into(), "asks your opinion, and goes on"),
         }
     }
@@ -718,7 +720,20 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
     };
     let here = matches!(
         does,
-        Some(Go::Read | Go::Open | Go::Merge | Go::Fix | Go::Later | Go::Seen | Go::NotWaiting(_))
+        Some(
+            Go::Read
+                | Go::Open
+                | Go::Merge
+                | Go::Fix
+                | Go::Later
+                | Go::Seen
+                | Go::Resume
+                | Go::NotWaiting(_)
+                | Go::Launch
+                | Go::Give
+                | Go::Drop
+                | Go::Release
+        )
     );
     if !here && item.card.is_some() && !app.inbox.read {
         return told("Read it to its end before you send: ctrl-d goes down.");

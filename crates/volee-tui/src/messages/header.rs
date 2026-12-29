@@ -15,12 +15,14 @@ pub(crate) fn many(n: usize, one: &str, several: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { several })
 }
 
-/// What « For you » holds: what waits, the opinions, what is finished.
+/// What « For you » holds: what waits, the actions nobody has, the opinions, what is
+/// finished.
 fn counts(app: &App) -> Vec<Span> {
-    let (mut waits, mut opinions, mut to_read) = (0, 0, 0);
+    let (mut waits, mut nobodys, mut opinions, mut to_read) = (0, 0, 0, 0);
     for line in app.requests() {
         match app.item(&line).map(|item| item.kind) {
             Some(Kind::ToRead) => to_read += 1,
+            Some(Kind::Unassigned) => nobodys += 1,
             Some(Kind::Opinion) => opinions += 1,
             // Seen in the list: it calls nobody.
             Some(Kind::AsksAbove) | None => {}
@@ -35,6 +37,9 @@ fn counts(app: &App) -> Vec<Span> {
     };
     if waits > 0 {
         add(format!("{waits} to answer"), bold(theme::RED));
+    }
+    if nobodys > 0 {
+        add(format!("{nobodys} nobody does"), bold(theme::YELLOW));
     }
     if opinions > 0 {
         add(many(opinions, "opinion", "opinions"), bold(theme::YELLOW));

@@ -177,7 +177,7 @@ unless `repos.<name>.versions = false`.
 - **A request sent twice is done once**: it has a key, and a client that had no answer
   sends it again. The same words typed twice are two requests. An action whose agent is
   being launched is not started again before two minutes: then that launch is taken for
-  dead, and what it left goes.
+  dead, what it left goes, and its action waits for somebody to give it again.
 - Words that copy the signature of volee are refused, as in
   [0051](0051-writing-to-an-agent.md).
 - The daemon alone writes actions, versions and what goes with them. What a client
@@ -195,12 +195,81 @@ unless `repos.<name>.versions = false`.
   - its folder is taken, for another launch of the same name too;
   - the client asks the daemon again (`launch.starts`) right before it starts the agent,
     and starts nothing when the launch was released or given up, when the mission is
-    closed or closes, or when that agent runs already.
+    closed or closes, when that agent runs already, or when its action is done or
+    another agent's by now. One believed lost whose action nobody took does start, and has
+    it again, also when it was asked for once more: whoever takes the place second is
+    refused. A launch that names no action, written by an earlier volee, starts as before;
+  - its action is not given again, `--now` included, and the refusal says why: that it is
+    prepared, or may run, and where;
+  - nobody else takes the place of its action, even once it is said missed, before
+    somebody gives that action again.
+- **What a new agent was asked for goes to no other agent in silence.** When its launch
+  fails or brings nobody, the action stays asked, and says that the new agent was not heard.
+  The coordinator, or the lead above when nobody coordinates, reads it once in a letter
+  with the two ways to go on, which the Journal keeps for the person:
+  `volee mission start <name> <number> --now` launches a new agent, and the same without
+  `--now` gives it to the one that is free. If the first agent comes after all while nobody
+  took the action, it has it, and a second letter says that nobody is to be launched. An
+  action whose agent was closed on it is said and given again the same way.
+  The person sees each of these actions in For you, under `NOBODY DOES IT`, and on the top
+  line: at once with nobody above, else when the coordinator or the lead did not settle it
+  within five minutes of that letter, the time a question has
+  ([0065](0065-an-agent-never-waits-in-silence.md), point 11), or is stopped. It says what was
+  asked, why nobody has it, and the answers. They launch a new agent, drop the action, or give it
+  to an agent that is free, when one is; the release of a version opens its own window. It is no
+  wait: no agent is held by it, and it makes no sound.
 
-  The agent is taken for not coming two minutes after it was to start, unless a program
-  still runs with its id: one that asks something in its terminal may not be listed yet.
-  One whose preparation failed or was stopped waits for the person, who gives it up before
-  the mission is closed.
+  The agent is taken for not coming two minutes after it was to start. volee only knows that
+  it was not heard, and says no more: its tab may be open on a question, such as whether its
+  folder is trusted. The letter says to look at that tab first: as long as its program is seen
+  to run, volee refuses to launch another agent. One whose preparation failed or was stopped waits for the person, who
+  gives it up before the mission is closed.
+
+  A client that could not start an agent says so, and says whether its program was started
+  without an answer: then the launch stays open, keeps its action, and is judged after two
+  minutes as any other. Else it is closed at once. When Claude Code says for five minutes that
+  an agent is starting, who is above reads it as a doubt, and not to give the action again.
+
+- **An agent that comes late is told so at its first words.** Nothing seen from outside says
+  for sure that no agent comes: a session in the background has nothing of its launch in its
+  command. So volee does not guess longer: it judges the agent when it speaks. The hook of its
+  own launch ([0059](0059-in-doubt-it-is-not-the-person.md)) runs before it reads its first
+  prompt, and gives the daemon the session and that prompt. When the prompt is exactly the task
+  volee launched it with, and that launch had no turn before:
+  - its action is still its own, free, only said to go to somebody, or given to another new
+    agent that read nothing yet: it does it, and its launch is open again if it was closed. The
+    first that speaks has it;
+  - another agent got it, by a letter or by its first words, or it is done, or was dropped, or
+    its mission is closed: it reads why, and to change nothing and end its turn. Who is above
+    reads once that it came too late;
+  - its mission was closed and one of that name is open, or another one asks for the same, or
+    another session of that launch read the same task and nothing says that it ended: volee
+    does not guess. The agent works, and who is above is told. A session that was cleared and is
+    asked the same again is the same agent, and nothing is said.
+
+  Its launch keeps which action it was for by its mission, its number and when it was written:
+  the number of a dropped action is given again. One launched by an earlier volee is not judged.
+
+  An agent that read anything else first, or that was resumed, cleared or moved, is never
+  judged, nor is one its hook does not prove. Of the first prompt, only the session and the
+  time are kept, on the launch. Nothing is read from git or from the running programs before the
+  answer.
+
+  The agent is told, never blocked: a model may pass over these words, which is why who is above
+  is told too. The hook waits one second. When the launches are held for longer, what it did not
+  hear goes with the next hook of that session, most often `PreToolUse`, before its first tool:
+  the words are read with the result of that tool, so that one tool may have run. With no daemon,
+  or with hooks turned off, it works and nobody is told.
+
+  A letter has one key for each thing it says, so that a daemon which dies in between does not
+  say it twice. Only a reason that takes the place of another is said by a letter of its own.
+  No letter tells that the launch of a release failed: whoever launched it reads that at once,
+  and the release waits for a new yes.
+
+  No letter says that something failed when somebody stopped the agent of an action before it
+  read it, or gave up its launch. The coordinator, or the lead above, reads that the action
+  waits and why, unless they did it themselves; with nobody above, the person did it, and
+  nothing is sent. Nor is anything sent while the mission is being closed.
 
 ### Where it is kept
 
@@ -230,8 +299,8 @@ the Journal.
   turn the reminder starts, and its mission is not said to rest before that, for a
   minute at most.
 - When the first launch of `volee launch worker` fails, its mission goes with it:
-  nothing was opened. Any other action whose launch fails waits again, and the answer
-  says how to start it: what was asked with `volee fix` is not lost with a terminal.
+  nothing was opened. Any other action whose launch fails waits for somebody to give it
+  again, and the answer says how: what was asked with `volee fix` is not lost with a terminal.
 - Work that nobody took ([0058](0058-work-nobody-proved.md)) is now in
   an open mission, which that decision refused. When nobody coordinates the mission,
   this work is all there is in it and nothing asked waits, setting it aside closes the

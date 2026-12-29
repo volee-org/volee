@@ -110,6 +110,9 @@ fn state(card: &AgentCard) -> String {
         };
         return format!("{ended}{says}: {short}{more}");
     }
+    if card.interrupted.is_some() {
+        return "interrupted: it did not go on after what you told it".to_owned();
+    }
     if let Some(asked) = &card.asks_above {
         let why: String = text::one_line(&asked.why).chars().take(WHY_WIDTH).collect();
         return format!("asks the agent above it: {why}");
@@ -232,6 +235,7 @@ mod tests {
             waiting_for: None,
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
             state,
             repo: None,
             git: None,

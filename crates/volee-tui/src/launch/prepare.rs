@@ -220,8 +220,11 @@ pub fn wait(setup: &Setup, launch: &str, adapters: &[Box<dyn Multiplexer>]) -> R
     let Some(taken) = take(&file(setup, launch)) else {
         return Ok(()); // Another one starts it.
     };
-    let started = read(&taken, setup, adapters)
-        .and_then(|plan| super::run::place(&plan, setup, adapters).map(drop));
+    let started = read(&taken, setup, adapters).and_then(|plan| {
+        super::run::place(&plan, setup, adapters)
+            .map(drop)
+            .map_err(String::from)
+    });
     if let Err(why) = started {
         let params = UnstartedParams {
             launch: launch.to_owned(),

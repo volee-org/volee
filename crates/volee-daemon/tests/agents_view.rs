@@ -285,6 +285,7 @@ fn start_configured(
                 base: Some(base.to_owned()),
                 merge: None,
                 versions: None,
+                check: None,
             },
         );
     }

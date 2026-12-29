@@ -457,7 +457,7 @@ End with this exact next step for the person, on its own line, and write nothing
         let env: Vec<(String, String)> = forwarded(&self.env);
         let id = match background(&self.argv(), &self.cwd, &env, &self.env) {
             Ok(id) => id,
-            Err(why) => return failed(why),
+            Err(error) => return failed(error.why),
         };
         let attach =
             crate::terminal::attach_background(&self.claude, &id, &self.cwd, SETUP_NAME, None);

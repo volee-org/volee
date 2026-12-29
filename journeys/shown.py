@@ -4,7 +4,7 @@ A real haiku worker is launched by volee. It is asked to run a command in the ba
 that writes coloured lines and rewrites one in place, to detach two scripts (one writes to a
 file, the other to nowhere), then to run a long command in the foreground and one that fails.
 
-`R` on the worker opens the window of what it launched. For each one the journey checks what
+`O` on the worker opens the window of what it launched. For each one the journey checks what
 a person sees: the lines of the command in the background arrive by themselves, without a
 colour code and without the state a line had before it was rewritten; going up freezes the
 text and counts what arrives, `G` follows again; the command in the foreground and the
@@ -87,8 +87,8 @@ def text_rows(ui, word):
 
 def window(j, ui, scripts):
     name = j.prefix + "-shown"
-    ui.keys("R")
-    j.require("R opens the window of what it launched",
+    ui.keys("O")
+    j.require("O opens the window of what it launched",
               ui.sees("launched by", "OUTPUT", "esc back", timeout=15), ui.screen()[-2500:])
 
     j.require("the command in the background is read: its lines are there",
@@ -143,7 +143,7 @@ def sizes(j, scripts):
         other = j.interface(cols=cols, rows=rows)
         j.require("a window of {}x{} is up".format(cols, rows), C.up(other))
         D.select(j, other, name)
-        other.keys("R")
+        other.keys("O")
         j.check("at {}x{} the output is read".format(cols, rows),
                 turn_to(j, other, "bgline-", "esc back"), other.screen()[-2500:])
         other.show("{}x{}".format(cols, rows))
@@ -159,8 +159,8 @@ def ended(j, ui, scripts):
     j.require("a command in the background fails",
               j.wait(lambda: not scripts.running("broken"), 60, 1))
     j.require("and volee hears of it", ui.sees("✗", timeout=60), ui.screen()[-1500:])
-    ui.keys("R")
-    j.check("R opens on the failure, with what it wrote",
+    ui.keys("O")
+    j.check("O opens on the failure, with what it wrote",
             ui.sees("launched by", "brokenline-", "failed", timeout=20), ui.screen()[-2500:])
     ui.show("a command in the background that failed")
     j.check("the command in the foreground, ended: its output is gone, said and not guessed",

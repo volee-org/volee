@@ -58,8 +58,20 @@ pub struct Action {
     pub started_at: Option<i64>,
     /// Why its agent did not get it, or gives no sign of it. It is still to do,
     /// and nothing hands it over again by itself: somebody starts it again.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "in_words_of_now"
+    )]
     pub missed: Option<String>,
+    /// The [`Self::started_at`] of the launch that was said to have brought nobody:
+    /// it is said once, and so is that its agent came after all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_at: Option<i64>,
+    /// When [`Self::missed`] was noted, and who is above told, if somebody is: they have
+    /// had since then to go on. `None` until it is, a few seconds after the loss.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nobody_at: Option<i64>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,
@@ -125,6 +137,24 @@ pub struct Asker {
     pub name: Option<String>,
 }
 
+/// What [`Action::missed`] says when a new agent was asked for, and none came: only that
+/// it was not heard. It may wait on a question of its terminal.
+pub const NEVER_CAME: &str = "volee has not heard from the new agent. If its tab is open, it may \
+                              ask something there";
+
+/// How volee said [`NEVER_CAME`] before: a database of then still has it.
+const NEVER_CAME_BEFORE: &str = "it was launched, and never came";
+
+/// Reads [`Action::missed`]: one reason has one text, whoever wrote it.
+fn in_words_of_now<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    let missed = Option::<String>::deserialize(from)?;
+    let is_before = |why: &str| why == NEVER_CAME_BEFORE;
+    Ok(match missed {
+        Some(why) if is_before(&why) => Some(NEVER_CAME.to_owned()),
+        missed => missed,
+    })
+}
+
 impl Action {
     /// Whether it is on its way to its agent, which did not get it yet.
     #[must_use]
@@ -143,6 +173,17 @@ impl Action {
     pub fn people(&mut self) -> impl Iterator<Item = &mut Asker> {
         let later = [&mut self.started_by, &mut self.done_by];
         std::iter::once(&mut self.by).chain(later.into_iter().flatten())
+    }
+
+    /// Why nobody has it, though an agent was asked for it, when that is sure: somebody
+    /// has to give it again. `None` while an agent may have it, or still come.
+    #[must_use]
+    pub fn nobody_has_it(&self) -> Option<&str> {
+        let why = self.missed.as_deref();
+        why.filter(|why| {
+            // Its launch may be open still: the agent it names is the one that never came.
+            self.state == Step::Next && (self.agent.is_none() || *why == NEVER_CAME)
+        })
     }
 
     /// Whether its agent is on it, or about to be: not once that agent rested
@@ -746,6 +787,27 @@ pub struct NewAgent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nobody_has_an_action_whose_new_agent_never_came() {
+        let of = |agent: Option<&str>, missed: Option<&str>, state| {
+            let action = Action {
+                agent: agent.map(str::to_owned),
+                missed: missed.map(str::to_owned),
+                state,
+                ..Action::default()
+            };
+            action.nobody_has_it().map(str::to_owned)
+        };
+        let never = Some(NEVER_CAME.to_owned());
+        assert_eq!(of(None, Some(NEVER_CAME), Step::Next), never);
+        assert_eq!(of(Some("w"), Some(NEVER_CAME), Step::Next), never);
+        assert!(of(None, Some("its agent is gone"), Step::Next).is_some());
+        // That one may have it.
+        assert_eq!(of(Some("w"), Some("it may run"), Step::Next), None);
+        assert_eq!(of(None, None, Step::Next), None, "it only waits");
+        assert_eq!(of(None, Some(NEVER_CAME), Step::Done), None);
+    }
 
     fn action(id: u32, origin: Origin, state: Step) -> Action {
         Action {

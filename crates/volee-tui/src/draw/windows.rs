@@ -437,7 +437,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
-        key("R", "what it launched, and what it writes"),
+        key("O", "what it launched, and what it writes"),
         key("x", "it does not wait for you: sets a guess aside"),
         key(",", "its settings: model, effort, permissions"),
         key("] [", "the next agent, the one before"),
@@ -562,7 +562,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  f m R        ask for a fix, merge, set the risk", text),
         ("WHAT AN AGENT LAUNCHED", head),
         (
-            "  R            what it launched, and what the one chosen writes",
+            "  O            what it launched, and what the one chosen writes",
             text,
         ),
         (

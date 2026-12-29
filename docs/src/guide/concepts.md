@@ -94,6 +94,10 @@ when, an agent, a state and, in the end, a result.
   the action cannot wait. It reads the last result in its task, and the agent
   before it is [released](cli.md#launching) first when it rests and delivered
   everything.
+- When volee does not hear from the new agent asked for an action, the action says so and no
+  other agent gets it by itself. `volee mission start <name> <number> --now` launches a new one,
+  and the same without `--now` gives it to one that is free.
+  [Messages](interface.md#an-agent-that-waits-in-its-words) lists it too, with the same answers.
 - When an action needs a new agent and no volee is open to launch it, it waits
   and says so: the daemon starts none.
 
@@ -180,6 +184,7 @@ lead, its mission goes under that lead with it.
 | `waits for you` | It says that only your word unblocks it, or something else in its terminal waits for you |
 | `seems to wait` | It ended its turn with words that wait for you and asked nothing: volee's guess ([more](interface.md#an-agent-that-waits-in-its-words)) |
 | `asked <who>` | It ended its turn with a question that the agent above it has first; it waits for you when nobody answers in five minutes |
+| `interrupted` | You stopped its turn after you told it something, and it did not go on ([more](interface.md#an-agent-that-waits-in-its-words)) |
 | `failed` | It stopped on an error, such as a rate limit, and needs you |
 | `working` | Running a turn |
 | `1 wait`, `2 wait` | Idle itself while agents under it wait for you |

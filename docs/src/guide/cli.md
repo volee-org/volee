@@ -18,6 +18,7 @@ volee demo                        # the interface on invented agents
 volee repos ls                    # the repositories, and which file each comes from
 volee repos add <path>            # add one to repos.json
 volee repos rm <name>             # forget one added that way
+volee repos check <name> "<cmd>"  # declare the check of a project (--none takes it back)
 ```
 
 ```sh
@@ -98,7 +99,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 `volee ls` and `volee agents` say `waits for you` for an agent that rests and says that it does, and
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
 `waits_for_person` is there beside it, with `declared: false` for a guess, or `asks_above` while
-the agent above it has its question first. `delivered` is
+the agent above it has its question first. `interrupted` is the time an agent was cut after you
+told it something, when it did not go on. `delivered` is
 how many commits an agent handed over to the branch of its mission, when it works on one of
 its own. An agent that `would like your opinion` says so beside its state; with `--json`,
 `opinions_asked` gives the subject and the time of each. No word of a message is printed.
@@ -237,7 +239,7 @@ change the number of the version, or give one to a mission that prepares none: i
 is then the mission of that version, as if `volee fix` had opened it, with a release that
 waits for a yes. That one is for you and the lead above the mission, and is refused
 when another open mission prepares that version or when it is out. `--now` does not wait for the agent at work: a
-new one starts beside it. They are for you, the lead above the mission and its
+new one starts beside it, or in place of one that never came. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
 A release whose tests are not known to pass is refused with why, and starts with
 `--untested`.

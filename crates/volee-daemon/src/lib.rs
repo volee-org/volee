@@ -46,6 +46,7 @@ mod places;
 mod practice;
 mod prepare;
 mod project_acts;
+mod proof;
 mod questions;
 mod reach;
 mod release;

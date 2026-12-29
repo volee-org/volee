@@ -108,6 +108,9 @@ pub(crate) struct Inbox {
     /// What the person acted on, a session or a mission: a window says what
     /// comes of it.
     mine: Vec<String>,
+    /// The request that volee itself just did what was chosen for: it leaves the
+    /// list for that, and nobody else answered it.
+    done: Option<String>,
     /// What the person has in front of them: the request, and its page.
     asked: Option<Asked>,
     page: Option<String>,
@@ -159,9 +162,9 @@ impl App {
     }
 
     /// The lines of « For you », in the order `n` goes: what waits for the
-    /// person, what they are asked an opinion on, what an agent above was asked,
-    /// what is to read. Each is the
-    /// session of its agent, but for an opinion, which has a line of its own.
+    /// person, the actions nobody has, what they are asked an opinion on, what an
+    /// agent above was asked, what is to read. Each is the session of its agent, but
+    /// for an action and an opinion, which have a line of their own.
     pub(crate) fn requests(&self) -> Vec<String> {
         let mut waits = Vec::new();
         let mut to_read = Vec::new();
@@ -174,6 +177,7 @@ impl App {
                 None => {}
             }
         }
+        waits.extend(self.unassigned());
         let opinions = self.opinions.iter().map(items::opinion_line);
         waits.extend(opinions.filter(|line| !self.inbox.out.answered(line)));
         waits.append(&mut above);
@@ -181,21 +185,24 @@ impl App {
         waits
     }
 
-    /// The line of `id`: itself, or that of the opinion its agent asks for.
+    /// The line of `id`: itself, or that of the action its mission has nobody for,
+    /// or of the opinion its agent asks for.
     pub(crate) fn inbox_line(&self, id: &str) -> Option<String> {
         let lines = self.requests();
         if lines.iter().any(|line| line == id) {
             return Some(id.to_owned());
         }
-        let of = |line: &&String| {
-            let card = self.opinion_on(line);
-            card.is_some_and(|card| card.session_id.as_deref() == Some(id))
-        };
+        let of = |line: &&String| self.whose_line(line).as_deref() == Some(id);
         lines.iter().find(of).cloned()
     }
 
-    /// The session of the agent whose line this is; itself, but for an opinion.
+    /// The session of the agent whose line this is; itself, but for an opinion and
+    /// for an action, which is on the line of its mission.
     pub(crate) fn whose_line(&self, line: &str) -> Option<String> {
+        if let Some((card, _)) = self.action_on(line) {
+            let mission = self.line_or_coordinator_of(&card.name)?;
+            return Some(mission.session_id.clone());
+        }
         match self.opinion_on(line) {
             Some(card) => card.session_id.clone(),
             None => Some(line.to_owned()),
@@ -398,7 +405,9 @@ impl App {
         if item.look.is_some() {
             key(3, "e see what it shows");
         }
+        // An action has no conversation, and is not set aside.
         let agent = self.agent(&item.session);
+        let agent = agent.filter(|_| item.kind != Kind::Unassigned);
         if item.kind == Kind::Opinion {
             key(3, "x set aside");
         } else if agent.is_some_and(|agent| self.may_set_aside(agent).is_some()) {
@@ -423,12 +432,16 @@ impl App {
     fn verb(&self, item: &Item) -> &'static str {
         match item.chosen() {
             Chosen::One(at) => match item.choices[at].go {
-                Go::Read | Go::Open => return "open",
+                Go::Read | Go::Open | Go::Release => return "open",
                 Go::Merge => return "read, then merge",
                 Go::Fix => return "write",
                 Go::Later => return "keep for later",
                 Go::Seen => return "put away",
                 Go::NotWaiting(_) => return "set aside",
+                Go::Resume => return "tell it",
+                Go::Launch => return "launch",
+                Go::Give => return "give it",
+                Go::Drop => return "drop it",
                 _ => {}
             },
             Chosen::All => return "send",

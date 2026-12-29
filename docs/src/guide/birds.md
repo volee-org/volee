@@ -50,7 +50,7 @@ side and its colors stay.
 | It weaves its nest | At work. Each commit of its branch is a twig |
 | Little ones in its nest | What it launched; a red one failed. A command you stopped shows as failed too, as in the other views |
 | It sleeps, a `z` above | At rest, or its session ended |
-| It turns red, flaps and calls | It waits for you; the bubble says for what, and `seems to wait` when volee only guessed it from its last words |
+| It turns red, flaps and calls | It waits for you; the bubble says for what, `seems to wait` when volee only guessed it from its last words, and `interrupted` when you stopped it and it did not go on |
 | Its feathers stand on end | It failed |
 | It stands proud, an egg in its nest | Finished, nobody waits: commits, or a result without one |
 | The egg opens, a chick wears half of the shell | Its work is in the base |

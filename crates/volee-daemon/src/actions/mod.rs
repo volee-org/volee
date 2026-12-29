@@ -129,6 +129,8 @@ pub(crate) struct Actions {
     projects: Option<PathBuf>,
     /// The setting of good practice, once the daemon gave it (ADR 0079).
     practices: std::sync::OnceLock<Arc<crate::practice::Practices>>,
+    /// What sees the runs of the declared checks (ADR 0079, 5.4).
+    pub(crate) proofs: std::sync::OnceLock<Arc<crate::proof::Proofs>>,
     /// The merges that were proposed as an advice.
     proposed: Mutex<by_setting::Proposed>,
     /// One merge at a time: two merges of one repository must not race.
@@ -497,6 +499,7 @@ impl Actions {
             agents: parts.agents,
             projects: parts.projects,
             practices: std::sync::OnceLock::new(),
+            proofs: std::sync::OnceLock::new(),
             proposed: Mutex::default(),
             merging: Mutex::new(()),
             handing: Handing::default(),
@@ -778,6 +781,7 @@ impl Actions {
         stop: &watch::Receiver<bool>,
     ) {
         self.withdraw_merges(cards);
+        self.look_at_proofs(cards);
         for agent in cards.iter().filter(|agent| agent.finished_work) {
             if *stop.borrow() {
                 return;
@@ -803,7 +807,8 @@ impl Actions {
                 continue;
             };
             // Never, propose or do it: the setting says, for this project.
-            let reason = match by_setting::decide(self.practices(), &target, &view) {
+            let asked = by_setting::decide(self.practices(), &target, &view);
+            let reason = match self.proven(agent, &target, &tip, asked) {
                 by_setting::Try::No => continue,
                 by_setting::Try::Merge(reason) => (reason, true),
                 by_setting::Try::Propose(reason) => (reason, false),

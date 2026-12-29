@@ -37,7 +37,7 @@ use volee_proto::act::{
 use volee_proto::methods::{Empty, Shutdown, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
-    CloseMissionParams, CloseParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
+    CloseMissionParams, FailedParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
     RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
@@ -193,6 +193,7 @@ async fn start_with(
             base: None,
             merge: None,
             versions: None,
+            check: None,
         },
     );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();
@@ -564,7 +565,8 @@ async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journa
     assert!(
         message.contains("docs only, low risk"),
         "the rule's reason: {message}"
-    );
+    ); // No check is declared here: the merge it had is kept, and says so once.
+    assert!(message.contains("declares no check"), "{message}");
 }
 
 #[tokio::test]
@@ -2704,9 +2706,16 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
     // Its task is an action of the mission, and nothing else changes.
     let noted = LaunchRecord {
         action: Some(1),
+        // Which action that is, told from any other of that number.
+        launched_for: given.launched_for.clone(),
         ..more
     };
     assert_eq!(given, noted, "launched as before");
+    let of = given
+        .launched_for
+        .as_ref()
+        .map(|of| (&*of.mission, of.action));
+    assert_eq!(of, Some(("s-coord", 1)));
     // Its workers leave when it is closed, as before.
     let refused = client
         .call::<MissionRelease>(ReleaseParams {
@@ -3151,7 +3160,7 @@ async fn a_launch_taken_back_before_it_was_read_is_not_written() {
     };
     let id = late.id.clone();
     client
-        .call::<RecordsClose>(CloseParams { id })
+        .call::<RecordsClose>(FailedParams::of(id))
         .await
         .unwrap();
     assert!(client.call::<RecordsPut>(late.clone()).await.is_err());

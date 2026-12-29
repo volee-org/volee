@@ -6,6 +6,7 @@
 
 mod actions;
 mod branches;
+mod checks;
 mod descriptions;
 mod error;
 mod history;
@@ -25,6 +26,7 @@ mod went_on;
 
 pub use actions::{Delivery, JournalEntry, NewJournalEntry};
 pub use branches::CachedPullRequest;
+pub use checks::CheckRun;
 pub use descriptions::StoredDescription;
 pub use error::StoreError;
 pub use history::{OldEvents, StoredDigest};

@@ -130,6 +130,7 @@ the files git ignores without a word: build output, and also local settings or a
 | --- | --- |
 | Summary | The agent's closing words, and one line of the change |
 | Risk | The level and its reasons |
+| Proof | Whether this very result is what the project's check passed on: see below |
 | AI review | The findings of `/code-review`, an opinion |
 | Left open | What the agent says it did not do, and what volee noticed: unfinished plan steps, a failed last test run, code changed with no test run, uncommitted changes |
 | Files | Each file, lines added and removed, and whether tests were touched |
@@ -149,6 +150,38 @@ it cannot be read, the screen shows what git and the hooks know.
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |
 | `j` `k`, `esc` | Move, scroll; close |
+
+### The proof
+
+A check that passed says nothing of files that changed after it. Declare the check of
+a project once, and volee says, in the finished work and above the merge key, one of:
+
+| It says | When |
+| --- | --- |
+| `tested on this result` | The check passed on exactly the files that are delivered |
+| `changed since the test` | It passed, and files differ since: how many is said |
+| `the check failed` | Its last run failed |
+| `never tested` | No run of it was seen |
+| `unknown` | volee cannot tell, and says why |
+
+```sh
+volee repos check shop "cargo test --workspace"   # declare it
+volee repos check shop                            # print it
+volee repos check shop --none                     # take it back
+```
+
+or `repos.shop.check` in `config.lua`. volee never runs the check: it sees an agent run
+it, through the hooks, and keeps how it ended with a fingerprint of the files then (a
+git tree, uncommitted changes included; the agent's index and files are not touched).
+Only a plain run counts: the declared words, from the root of the worktree, with at
+most a `cd` before and `&&` between commands. A pipe, `;`, a redirection, another
+folder, a run cut or sent to the background, files that changed while it ran: all of
+them say `unknown`, never `tested`. It forbids nothing, and you merge what you want.
+The automatic merge is stricter: in a project that declares a check it only merges, or
+proposes, what is `tested on this result`.
+
+The same word is in the detail of the agent, in `volee ls`, and in the report its
+coordinator or its lead gets.
 
 ## Merge
 

@@ -456,6 +456,42 @@ fn a_guessed_base_is_said_on_the_work_and_on_the_merge_confirmation() {
     insta::assert_snapshot!("merge_guess_100x30", screen(&mut app));
 }
 
+/// The work with what volee says of its proof.
+fn proven(key: &str, says: &str) -> WorkView {
+    let mut work = work();
+    work.proof = Some(volee_proto::act::ProofView {
+        key: key.to_owned(),
+        says: says.to_owned(),
+    });
+    work
+}
+
+#[test]
+fn the_proof_is_said_on_the_work_and_before_the_merge_key() {
+    let tested = "tested on this result: `just check` passed on exactly these files";
+    let changed =
+        "changed since the test: `just check` passed, and 2 files differ from what it ran on";
+    let mut app = reading();
+    // A daemon that does not say: nothing is drawn of it.
+    assert!(!screen(&mut app).contains("PROOF"));
+    app.reply(Reply::Work(Box::new(proven("tested", tested))));
+    let shown = screen(&mut app);
+    assert!(
+        shown.contains("PROOF · seen, never run by volee"),
+        "{shown}"
+    );
+    assert!(shown.contains(tested), "{shown}");
+    insta::assert_snapshot!("work_proof_100x30", shown);
+    // The read of `m` is a new one: what it says is what the window shows.
+    confirm(&mut app, proven("changed", changed));
+    let asked = screen(&mut app);
+    assert!(asked.contains("changed since the test"), "{asked}");
+    assert!(asked.contains("y merge"), "{asked}");
+    insta::assert_snapshot!("merge_proof_100x30", asked);
+    // It forbids nothing: `y` merges.
+    assert!(matches!(yes(&mut app), Some(Effect::Call(Call::Merge(..)))));
+}
+
 #[test]
 fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
     let mut app = reading();

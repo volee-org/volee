@@ -193,6 +193,7 @@ impl App {
                 Status::Question => "question",
                 Status::Permission => "permission",
                 Status::InWords { declared: false } => "seems to wait for you",
+                Status::Interrupted => "interrupted",
                 // Nothing volee can show, for the last one, but the person is
                 // waited for there.
                 Status::InWords { declared: true } | Status::Waiting => "waits for you",

@@ -52,8 +52,19 @@ pub(crate) fn is_wanted(action: &Action) -> bool {
 /// yet. Whoever launches it has the time a launch takes: then it is taken for
 /// dead.
 pub(crate) fn is_launching(action: &Action, now: i64) -> bool {
-    let since = action.started_at.filter(|_| action.agent.is_none());
+    let nobody = action.agent.is_none() && action.missed.is_none();
+    let since = action.started_at.filter(|_| nobody);
     is_wanted(action) && since.is_some_and(|at| now - at < STARTS_MS)
+}
+
+/// Why nobody has `action`, which an agent was started for: nobody else gets it until
+/// somebody gives it again. `None` too while that agent may still take its place.
+pub(crate) fn nobody_came(action: &Action, now: i64) -> Option<&str> {
+    if !is_wanted(action) || action.agent.is_some() || is_launching(action, now) {
+        return None;
+    }
+    let never = action.started_at.map(|_| super::NEVER_CAME);
+    action.missed.as_deref().or(never)
 }
 
 /// The value of `--effort` in the options of a launch.
@@ -113,8 +124,28 @@ fn is_free(snapshot: &Snapshot, agent: &UiAgent, action: &Action) -> bool {
             is_still(agent)
         }
         Some(_) => false,
-        None => is_still(agent),
+        None => is_still(agent) && !asks_first(snapshot, agent, action),
     }
+}
+
+/// Whether the agent above has a question of `agent` to answer before it gets `action`:
+/// its next turn would end that question. Not when the one above, or the person, asked
+/// for `action` or chose it since, which goes on from there; nor for an offer, which waits
+/// for nothing. The question is the person's after a while, and holds it as theirs do.
+fn asks_first(snapshot: &Snapshot, agent: &UiAgent, action: &Action) -> bool {
+    let Some(asked) = agent.asks_above.as_ref().filter(|asked| !asked.offer) else {
+        return false;
+    };
+    let above = crate::delegation::above(snapshot, &agent.session_id);
+    let answers = |by: &Asker| {
+        let is_above = |a: &&UiAgent| by.session.as_ref() == Some(&a.session_id);
+        by.is_person() || above.iter().any(is_above)
+    };
+    let asked_since =
+        action.origin == Origin::Asked && action.at >= asked.since && answers(&action.by);
+    let chosen_since = action.chosen_at.is_some_and(|at| at >= asked.since)
+        && action.started_by.as_ref().is_some_and(answers);
+    !asked_since && !chosen_since
 }
 
 /// Whether it does nothing, whatever it asked.
@@ -545,6 +576,77 @@ pub(crate) fn missed(
     )
 }
 
+/// What who is above reads of an action nobody has, though an agent was asked for it, and
+/// `why`. `who` would do it now.
+pub(crate) fn nobody(
+    mission: &LaunchRecord,
+    action: &Action,
+    why: &str,
+    who: &Who<'_>,
+    program: &str,
+) -> String {
+    // As long as its program runs, nobody else is launched for it.
+    let first = if why == super::NEVER_CAME {
+        "Look at its tab first. If no tab of it is open, "
+    } else {
+        ""
+    };
+    format!(
+        "From volee: {} of the mission \"{}\" did not start: {why}. It waits, and volee gives it \
+         to nobody by itself. {first}{}",
+        cited(action),
+        name_of(mission),
+        ways_on(mission, action, who, program)
+    )
+}
+
+/// The same when somebody stopped its agent, or gave up its launch: nothing failed.
+pub(crate) fn stopped(
+    mission: &LaunchRecord,
+    action: &Action,
+    why: &str,
+    who: &Who<'_>,
+    program: &str,
+) -> String {
+    format!(
+        "From volee: {} of the mission \"{}\" waits: {why}. Nothing failed, and volee gives it \
+         to nobody by itself. {}",
+        cited(action),
+        name_of(mission),
+        ways_on(mission, action, who, program)
+    )
+}
+
+/// What may be done with an action nobody has. `who` would do it now.
+fn ways_on(mission: &LaunchRecord, action: &Action, who: &Who<'_>, program: &str) -> String {
+    let (name, id) = (name_of(mission), action.id);
+    let start = format!("{program} mission start {name} {id}");
+    let how = match who {
+        Who::Free(launch) => format!(
+            "{start} --now launches a new agent for it, and {start} gives it to {}, which is \
+             free",
+            launch.name
+        ),
+        Who::Busy(launch) => format!(
+            "{start} --now launches a new agent for it, and {start} leaves it to {}, once that \
+             one is free",
+            launch.name
+        ),
+        Who::New(_) => format!("{start} launches a new agent for it"),
+    };
+    format!("{how}. {program} mission drop {name} {id} drops it.")
+}
+
+/// What who read [`nobody`], or [`missed`], reads once the agent came after all.
+pub(crate) fn there(mission: &LaunchRecord, action: &Action, agent: &str) -> String {
+    format!(
+        "From volee: {} of the mission \"{}\" is in progress after all: \"{agent}\", which gave \
+         no sign, is there. Launch nobody else for it.",
+        cited(action),
+        name_of(mission)
+    )
+}
+
 /// What becomes of an action whose agent does not get it: who was named, why, and
 /// who gets it now, or how a new one does.
 pub(crate) fn renamed(
@@ -648,6 +750,45 @@ mod tests {
             model: model.map(str::to_owned),
             effort: effort.map(str::to_owned),
             ..Action::default()
+        }
+    }
+
+    #[test]
+    fn a_question_the_agent_above_has_holds_the_next_action() {
+        let asking = |offer: bool| {
+            let mut api = agent("api", AgentState::Idle, "Opus 5.6");
+            api.parent = Some("boss".to_owned());
+            api.asks_above = Some(volee_proto::ui::AsksAbove {
+                since: 100,
+                why: "Which total?".to_owned(),
+                offer,
+            });
+            Snapshot {
+                agents: vec![api, agent("boss", AgentState::Idle, "Opus 5.6")],
+                ..Snapshot::default()
+            }
+        };
+        let asked = |by: &Asker, at: i64| Action {
+            origin: Origin::Asked,
+            by: by.clone(),
+            at,
+            ..named(None, None)
+        };
+        let chosen = |by: &Asker| Action {
+            started_by: Some(by.clone()),
+            chosen_at: Some(150),
+            ..asked(&Asker::person(), 50)
+        };
+        let [boss, api, sly] = ["boss", "api", "sly"].map(|name| Asker::agent(name, name));
+        let (m, crew) = (mission(vec![]), [launch("api", false)]);
+        let of = |action: &Action, offer| who(&asking(offer), &m, action, &crew, false);
+        let person = Asker::person();
+        for waits in [asked(&person, 50), asked(&sly, 150), chosen(&api)] {
+            assert_eq!(of(&waits, false), Who::Busy(&crew[0]), "{waits:?}");
+            assert_eq!(of(&waits, true), Who::Free(&crew[0]), "it only offers");
+        }
+        for goes in [asked(&person, 150), asked(&boss, 150), chosen(&boss)] {
+            assert_eq!(of(&goes, false), Who::Free(&crew[0]), "{goes:?}");
         }
     }
 
