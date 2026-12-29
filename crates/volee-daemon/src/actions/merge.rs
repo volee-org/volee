@@ -31,6 +31,8 @@ pub(crate) struct Ask {
     /// Refuse a pull request whose checks did not pass, or are not known, whatever
     /// the forge would accept.
     pub(crate) checks_passed: bool,
+    /// Wait for checks that pass to have been read twice: nobody looks at this merge.
+    pub(crate) checks_twice: bool,
     /// Check, and merge nothing.
     pub(crate) dry_run: bool,
 }
@@ -42,13 +44,16 @@ pub(crate) enum NotMerged {
     Refused(String),
     /// Not now, and nothing changed: the checks are not over, or not known yet.
     Waits(String),
+    /// The same, for checks that pass and are read once more before the merge.
+    Soon(String),
     /// Something was done, or may have been: only looking tells.
     Unconfirmed(String),
 }
 
 impl std::fmt::Display for NotMerged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (Self::Refused(why) | Self::Waits(why) | Self::Unconfirmed(why)) = self;
+        let (Self::Refused(why) | Self::Waits(why) | Self::Soon(why) | Self::Unconfirmed(why)) =
+            self;
         f.write_str(why)
     }
 }
@@ -176,7 +181,10 @@ fn may_merge(pull_request: &PullRequest, target: &Target, ask: Ask) -> Result<()
     }
     let checks = format!("the checks of the pull request #{number}");
     match pull_request.checks {
-        ChecksState::None | ChecksState::Passing => Ok(()),
+        ChecksState::PassingOnce if ask.checks_twice => Err(NotMerged::Soon(format!(
+            "{checks} pass: volee reads them once more in a minute, and merges if nothing changed"
+        ))),
+        ChecksState::None | ChecksState::PassingOnce | ChecksState::Passing => Ok(()),
         ChecksState::Failing => Err(NotMerged::Refused(format!("{checks} fail"))),
         ChecksState::Unread => Err(NotMerged::Refused(format!(
             "{checks} could not be read, which does not mean that there are none"
@@ -500,7 +508,7 @@ mod tests {
         with_origin(&target);
         let lead = Ask {
             checks_passed: true,
-            dry_run: false,
+            ..Ask::default()
         };
         let mut forge = FakeForge::new(PrState::Open);
         for (checks, says) in [

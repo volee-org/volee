@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-**A control tower for your coding agents, in your terminal.**
+**The control tower for your coding agents: a coding agent orchestrator for your terminal that shows who needs you.**
 
 [![CI](https://github.com/volee-org/volee/actions/workflows/ci.yml/badge.svg)](https://github.com/volee-org/volee/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-volee--org.github.io-8839ef)](https://volee-org.github.io/volee/)

@@ -199,4 +199,8 @@ return {
 }
 ```
 
+A repository listed there merges low risk work by itself once its checks passed. A check
+that GitHub lists more than a minute after all the others passed is not waited for: make
+it a required check.
+
 See [rules](../reference/rules.md) and [configuration](configuration.md).
