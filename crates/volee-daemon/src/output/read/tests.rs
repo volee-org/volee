@@ -21,18 +21,18 @@ fn add(path: &Path, text: &[u8]) {
 
 #[test]
 fn the_first_reading_gives_the_lines_and_the_next_only_what_is_new() {
-    let (_dir, path) = file(b"one\ntwo\nthr");
+    let (_dir, path) = file(b"one\ntwo\n3 of");
     let first = follow(&path, None).unwrap();
     assert_eq!(texts(&first.lines), ["one", "two"]);
     assert_eq!(
         first.open.as_ref().map(|line| line.text.as_str()),
-        Some("thr")
+        Some("3 of")
     );
     assert!(!first.again && !first.more && first.left_out == 0);
     assert!(first.wrote_at.is_some());
-    add(&path, b"ee\nfour\n");
+    add(&path, b" 4\nfour\n");
     let second = follow(&path, first.next.as_ref()).unwrap();
-    assert_eq!(texts(&second.lines), ["three", "four"]);
+    assert_eq!(texts(&second.lines), ["3 of 4", "four"]);
     assert_eq!(second.open, None);
     let third = follow(&path, second.next.as_ref()).unwrap();
     assert!(third.lines.is_empty() && third.open.is_none() && !third.again);
