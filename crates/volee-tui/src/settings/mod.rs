@@ -55,21 +55,23 @@ pub(crate) fn ask(socket: &Path, params: SetParams) -> Acted {
 
 impl App {
     /// Changes the setting `key` on screen at once and asks the daemon to keep
-    /// it; `None` puts its default back.
+    /// it; `None` takes the choice away: `config.lua` holds again, or the default.
     pub(crate) fn change_setting(&mut self, key: &str, value: Option<Value>) -> Option<Effect> {
         let before = find(&self.snapshot.settings, key)?.clone();
-        let source = if value.is_some() {
-            Source::Chosen
-        } else {
-            Source::Default
+        let below = before.config.clone();
+        let (source, config) = match (&value, &below) {
+            (Some(_), _) => (Source::Chosen, line_under(&before)),
+            (None, Some(_)) => (Source::ConfigLua, None),
+            (None, None) => (Source::Default, None),
         };
         let params = SetParams {
             key: key.to_owned(),
             value: value.clone(),
         };
         self.show_setting(Setting {
-            value: value.unwrap_or_else(|| before.default.clone()),
+            value: (value.or(below)).unwrap_or_else(|| before.default.clone()),
             source,
+            config,
             problem: None,
             read_from: None,
             ..before.clone()
@@ -120,6 +122,7 @@ impl App {
         let kept = Setting {
             value,
             source: Source::Chosen,
+            config: line_under(&row),
             problem: None,
             read_from: None,
             ..row
@@ -159,6 +162,15 @@ impl App {
     }
 }
 
+/// What `config.lua` says under a choice made on `setting`.
+fn line_under(setting: &Setting) -> Option<Value> {
+    if setting.source == Source::ConfigLua {
+        Some(setting.value.clone())
+    } else {
+        setting.config.clone()
+    }
+}
+
 /// The settings of a volee nobody changed, for the demo and the tests. The
 /// sounds have the names of no machine in particular.
 pub(crate) fn invented() -> Vec<Setting> {
@@ -191,6 +203,7 @@ fn invent(row: &Row) -> Setting {
         choices,
         up_to,
         refused: None,
+        config: None,
         problem: None,
         lines: Vec::new(),
         read_from: None,

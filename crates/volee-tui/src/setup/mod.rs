@@ -493,7 +493,7 @@ impl Wizard {
         if self.to_connect() {
             items.push((Item::Agents, was(Item::Agents).unwrap_or(true)));
         }
-        // What config.lua says wins, and is changed there only.
+        // What config.lua says is an answer already: the settings change it.
         if self.review_is_written().is_none() {
             // Unticked until somebody chose: it spends quota, so it waits for a
             // yes.

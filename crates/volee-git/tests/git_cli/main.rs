@@ -7,6 +7,7 @@
 mod fixture;
 
 mod base;
+mod checks;
 mod delivery;
 mod errors;
 mod forge;

@@ -30,7 +30,8 @@ none of volee's checks.
   list are refused.
 - **What a person could still decide is refused to a lead**, with the reason
   and the key: a base that is only a guess, a last test run that failed, a
-  pull request whose checks fail or still run, files git ignores that nothing
+  pull request whose checks fail, still run, were not read or are not known yet
+  ([0013](0013-merge-and-fix-requests.md)), files git ignores that nothing
   else keeps, a branch to delete. Unproven work, uncommitted changes and an
   agent still inside are refused to everyone. There is no option to pass over
   a refusal.
@@ -54,7 +55,13 @@ through this one.
 ## Consequences
 
 - "Merge it" is enough, and the person still sees who merged what.
-- A pull request with no checks at all is merged: nothing failed.
+- A pull request with no checks at all is merged: nothing failed. Since 0.31.0 that
+  is said only when the host was read, and still lists none two minutes after volee
+  first saw the commit there ([0013](0013-merge-and-fix-requests.md)). Before, checks
+  nobody had read counted as none.
+- A refusal that only asks to wait (checks that run, or are not known yet) is told to
+  the lead and leaves no line in the Journal: it would count as the one try of an
+  automatic merge.
 - The test result comes from the agent's transcript, when there is one. Work
   whose tests volee did not see run is not refused for that.
 - This guards against an agent that oversteps, not against a hostile program,

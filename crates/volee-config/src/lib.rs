@@ -157,8 +157,8 @@ pub struct Config {
     /// After how long without a key or the mouse the birds show by themselves;
     /// the interface chooses when unset.
     pub birds_after: Option<BirdsAfter>,
-    /// The theme of the terminal interface (`volee theme ls`). When set, it
-    /// wins over the one chosen in the interface.
+    /// The theme of the terminal interface (`volee theme ls`). One
+    /// chosen in volee over it wins (ADR 0066).
     pub theme: Option<String>,
 }
 
@@ -1016,6 +1016,8 @@ fn is_valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+#[cfg(test)]
+mod over_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

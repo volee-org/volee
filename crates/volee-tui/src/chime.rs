@@ -1,6 +1,6 @@
 //! The sound window (`space u n`): which sound plays when an agent needs you,
 //! how loud, and a way to hear it. `↵` keeps what was chosen in `sound.json`;
-//! what `config.lua` sets wins and is shown as locked.
+//! it wins over what `config.lua` sets, which is marked as such.
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
@@ -17,7 +17,7 @@ const WIDTH: u16 = 64;
 /// What the interface knows of the sound, filled when it starts.
 #[derive(Clone, Debug, Default)]
 pub struct Setup {
-    /// What `config.lua` says: it wins.
+    /// What `config.lua` says, without what was chosen over it.
     pub config: Sound,
     /// What `sound.json` says.
     pub chosen: Sound,
@@ -48,6 +48,8 @@ pub struct Window {
     at: usize,
     before: Sound,
     working: Sound,
+    /// What `config.lua` says, without what is changed here.
+    config: Sound,
 }
 
 /// What the window changed, to write only that: a command may have changed the
@@ -79,8 +81,8 @@ pub(crate) fn kind_mut(sound: &mut Sound, kind: Kind) -> &mut volee_config::Soun
 }
 
 impl Window {
-    fn settings(&self, config: &Sound) -> Settings {
-        Settings::merge(config, &self.working)
+    fn settings(&self) -> Settings {
+        Settings::merge(&self.config, &self.working)
     }
 }
 
@@ -107,6 +109,7 @@ impl App {
             at: 0,
             before: self.sound.chosen.clone(),
             working: self.sound.chosen.clone(),
+            config: self.sound.config.clone(),
         })));
     }
 
@@ -131,7 +134,7 @@ impl App {
                     Row::Kind(kind) => kind,
                     _ => Kind::Question,
                 };
-                let settings = window.settings(&self.sound.config);
+                let settings = window.settings();
                 self.overlay = Some(Overlay::Sound(window));
                 return Some(Effect::PlaySound {
                     name: settings.kind(kind).name.clone(),
@@ -149,38 +152,31 @@ impl App {
     }
 
     /// `step` moves a volume or a sound; 0 switches.
-    fn adjust(&mut self, window: &mut Window, row: Row, step: i16) {
-        let config = self.sound.config.clone();
-        let now = window.settings(&config);
-        let refuse = |app: &mut App, field: &str| {
-            app.note = Some(format!(
-                "config.lua sets sound.{field}, which wins: change it there"
-            ));
-        };
+    fn adjust(&self, window: &mut Window, row: Row, step: i16) {
+        let now = window.settings();
+        // What was chosen before under a line of `config.lua` had no effect: a choice
+        // of the same value is one all the same.
         match row {
             Row::Enabled => {
-                if locked(&config, row, "enabled") {
-                    return refuse(self, "enabled");
+                if window.config.enabled.take().is_some() {
+                    window.before.enabled = None;
                 }
                 window.working.enabled = Some(!now.enabled);
             }
             Row::Volume => {
-                if locked(&config, row, "volume") {
-                    return refuse(self, "volume");
+                if window.config.volume.take().is_some() {
+                    window.before.volume = None;
                 }
                 let volume = i16::from(now.volume) + step * 5;
                 window.working.volume = Some(u8::try_from(volume.clamp(0, 100)).unwrap_or(100));
             }
             Row::Kind(kind) if step == 0 => {
-                if locked(&config, row, "enabled") {
-                    return refuse(self, &format!("{}.enabled", kind.word()));
+                if kind_mut(&mut window.config, kind).enabled.take().is_some() {
+                    kind_mut(&mut window.before, kind).enabled = None;
                 }
                 kind_mut(&mut window.working, kind).enabled = Some(!now.kind(kind).enabled);
             }
             Row::Kind(kind) => {
-                if locked(&config, row, "name") {
-                    return refuse(self, &format!("{}.name", kind.word()));
-                }
                 let current = now.kind(kind).name.clone();
                 let mut names = self.sound.names.clone();
                 if !names.contains(&current) {
@@ -190,6 +186,9 @@ impl App {
                 let len = i16::try_from(names.len()).unwrap_or(1);
                 let to = (i16::try_from(at).unwrap_or(0) + step).rem_euclid(len);
                 if let Some(name) = names.get(usize::try_from(to).unwrap_or(0)) {
+                    if kind_mut(&mut window.config, kind).name.take().is_some() {
+                        kind_mut(&mut window.before, kind).name = None;
+                    }
                     kind_mut(&mut window.working, kind).name = Some(name.clone());
                 }
             }
@@ -198,8 +197,8 @@ impl App {
 }
 
 /// The window, in the middle.
-pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) {
-    let settings = window.settings(&app.sound.config);
+pub(crate) fn draw(window: &Window, buffer: &mut Buffer, area: Rect) {
+    let settings = window.settings();
     let width = WIDTH.min(area.width);
     let inner = usize::from(width.saturating_sub(6));
     let mut foot = vec!["The daemon plays it, whether or not this window is open.".to_owned()];
@@ -216,12 +215,12 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             Row::Enabled => (
                 "sound".to_owned(),
                 on(settings.enabled).to_owned(),
-                locked(&app.sound.config, *row, "enabled"),
+                locked(&window.config, *row, "enabled"),
             ),
             Row::Volume => (
                 "volume".to_owned(),
                 format!("{}%  {}", settings.volume, bar(settings.volume)),
-                locked(&app.sound.config, *row, "volume"),
+                locked(&window.config, *row, "volume"),
             ),
             Row::Kind(kind) => {
                 let one = settings.kind(kind);
@@ -229,8 +228,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
                 (
                     kind.word().to_owned(),
                     format!("{state}  {}", one.name),
-                    locked(&app.sound.config, *row, "enabled")
-                        || locked(&app.sound.config, *row, "name"),
+                    locked(&window.config, *row, "enabled") || locked(&window.config, *row, "name"),
                 )
             }
         };
@@ -395,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn what_config_lua_sets_cannot_be_changed_here() {
+    fn what_config_lua_sets_is_changed_here_too() {
         let mut app = app();
         app.sound.config = Sound {
             volume: Some(30),
@@ -409,20 +407,30 @@ mod tests {
         insta::assert_snapshot!("sound_config_100x30", screen(&mut app));
         press(&mut app, KeyCode::Down);
         press(&mut app, KeyCode::Right);
-        assert!(
-            app.note
-                .as_deref()
-                .is_some_and(|n| n.contains("config.lua"))
-        );
-        press(&mut app, KeyCode::Down);
-        press(&mut app, KeyCode::Right);
+        let shown = screen(&mut app);
+        assert!(shown.contains("35%") && !shown.contains("35%  ▮▮▮▮▯▯▯▯▯▯  (config"));
         let kept = press(&mut app, KeyCode::Enter);
-        // Only what the person could change is kept: the chosen names stay.
+        // Only what was changed is kept: the sound of a question stays theirs.
         let Some(Effect::KeepSound(kept)) = kept else {
             panic!("nothing kept: {kept:?}");
         };
-        let chosen = kept.after;
-        assert_eq!(chosen.volume, None);
-        assert_eq!(chosen.question.name.as_deref(), Some("Glass"));
+        assert_eq!((kept.before.volume, kept.after.volume), (None, Some(35)));
+        assert_eq!(kept.before.question, kept.after.question);
+    }
+
+    /// Kept before under a line of config.lua, it had no effect: chosen again, it is
+    /// written, so that it wins.
+    #[test]
+    fn the_value_an_older_volee_kept_is_a_choice_once_chosen_again() {
+        let mut app = app();
+        app.sound.config.volume = Some(30);
+        app.sound.chosen.volume = Some(35);
+        open(&mut app);
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::Right);
+        let Some(Effect::KeepSound(kept)) = press(&mut app, KeyCode::Enter) else {
+            panic!("nothing kept");
+        };
+        assert_eq!((kept.before.volume, kept.after.volume), (None, Some(35)));
     }
 }

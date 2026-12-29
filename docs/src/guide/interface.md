@@ -205,8 +205,9 @@ you as for a question:
 | `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
 
 `w` answers it without opening it, `o` opens its conversation. `x` says that it does not
-wait for you: the line goes, until the agent says it again in a later turn. `x` works on a
-guess, and on what an agent asked or said before its session ended: it may never be there
+wait for you: the line goes at once, until the agent says it again in a later turn, and
+volee says `Set aside`. In the conversation of the agent, in NORMAL, `x` does the same.
+It works on a guess, and on what an agent asked or said before its session ended: it may never be there
 again to take an answer. A wait ends when you speak to the agent, from volee or in its terminal. A guess
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
@@ -658,11 +659,14 @@ opens in INSERT.
 | `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
+| `x` | It does not wait for me: sets aside what volee [only guessed](#an-agent-that-waits-in-its-words), as in the tree |
 | `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
 | `?` | These keys |
+
+Another key of the tree, such as `m` or `w`, does nothing here, and volee says so.
 
 In INSERT, `esc` and `ctrl+c` go to the agent like the rest. Only `ctrl+q` is
 volee's ([`view.back`](configuration.md#view) changes the key): it goes back to
@@ -1312,14 +1316,14 @@ screen.
 | --- | --- |
 | `↑↓` | Another line |
 | `←→`, `space` | Change it. It holds at once, in every open interface. |
-| `r` | Back to its default, when you chose it |
+| `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
 | `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
-A line that `config.lua` sets does not change here: the window shows what is written
-there, to remove or to edit. Letting the lead answer for you asks `y` first, and says
+A line that `config.lua` sets changes here like any other: what you choose wins over it.
+The window then says both, and `r` goes back to what the file says. Letting the lead answer for you asks `y` first, and says
 what the lead can never do. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 

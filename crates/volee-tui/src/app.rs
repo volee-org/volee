@@ -580,6 +580,7 @@ impl App {
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
         self.opinions.clone_from(&self.snapshot.opinions);
+        self.hide_what_is_set_aside();
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);

@@ -116,8 +116,9 @@ def run(j):
             str(lines(played)))
     ui.keys("Down")
     ui.keys("Right")
-    j.check("a key that config.lua sets does not change, and says so",
-            ui.sees("config.lua sets sound.volume", timeout=5), ui.screen()[-500:])
+    j.check("a key that config.lua sets changes all the same",
+            ui.sees("45%", timeout=5) and "(config.lua)" not in ui.screen(), ui.screen()[-500:])
+    ui.keys("Left")
     ui.keys("Down", "Down", "Space")
     j.check("a line it does not set switches on (permission)",
             ui.sees("permission  on", timeout=5), ui.screen()[-800:])
@@ -131,8 +132,9 @@ def run(j):
     j.volee("sound", "test", "permission")
     j.check("volee sound test plays through the fake player too",
             j.wait(lambda: len(lines(played)) == 4, 10, 0.2), str(lines(played)))
-    j.check("volee sound set refuses a key config.lua sets",
-            j.volee("sound", "set", "volume", "20").returncode != 0)
+    done = j.volee("sound", "set", "volume", "20")
+    j.check("volee sound set changes a key config.lua sets", done.returncode == 0
+            and "20" in j.volee("sound", "status").stdout, done.stderr)
 
     j.check("q quits", C.quits(ui))
     j.check("no real player ran, ever", not os.path.exists(real), J.read_text(real))

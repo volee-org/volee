@@ -165,7 +165,7 @@ impl SetupHost for Host {
     fn write_config(&self) -> Result<PathBuf, String> {
         let file = self.paths.config_file();
         // The projects are in `repos.json`, and what is chosen in volee in its
-        // own files: a line written here would win over a later choice.
+        // own files: a line written here would be one the person never wrote.
         let text = starting_config(&[], &home(), true, &self.command);
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)
@@ -198,7 +198,10 @@ impl SetupHost for Host {
 
     fn write_theme(&self, chosen: &settings::Settings) -> Result<(), String> {
         let file = super::theme::file(&self.paths);
-        settings::save(&file, chosen)
+        let written = volee_config::Config::load(&self.paths.config_file(), &home()).ok();
+        let written = written.map(|config| config.written);
+        let held = |spec: &_| volee_config::chosen::holds(written.as_ref(), spec);
+        settings::save(&file, chosen, held)
             .map_err(|error| format!("cannot write {}: {error}", file.display()))
     }
 

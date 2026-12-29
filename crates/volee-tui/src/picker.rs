@@ -53,18 +53,13 @@ impl App {
         None
     }
 
-    /// `config.lua` wins over the picker: only the background is kept then.
+    /// Only what was changed: the theme of `config.lua`, left as it is, is no choice.
     fn keep_theme(&mut self, picker: &Picker) -> Effect {
         self.overlay = None;
-        let mut theme = Some(self.look.theme.clone());
-        if let Some(set) = self.look.config.clone() {
-            self.look.theme.clone_from(&picker.theme);
-            self.note = Some(format!(
-                "theme not kept: config.lua sets theme = \"{set}\", which wins"
-            ));
-            theme = None;
-        }
+        let left = self.look.config.is_some() && self.look.theme == picker.theme;
+        let theme = (!left).then(|| self.look.theme.clone());
         if let Some(theme) = &theme {
+            self.look.config = None;
             self.setting_kept("theme", theme.clone().into());
         }
         Effect::KeepLook(theme::settings::Settings {
@@ -91,7 +86,8 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
         foot.extend(wrap(&said, inner));
     }
     if let Some(set) = &app.look.config {
-        let said = format!("config.lua sets theme = \"{set}\": it wins, ↵ will not keep yours.");
+        let said =
+            format!("config.lua sets theme = \"{set}\": the one you keep here wins over it.");
         foot.extend(wrap(&said, inner));
     }
     // The frame, what is said under the list and the keys; then an empty line

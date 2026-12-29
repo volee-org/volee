@@ -143,6 +143,9 @@ impl App {
                     return None;
                 }
                 self.act.busy = Some("closing the missions, tidying what is done…");
+                for plan in &go {
+                    self.acts_on(&plan.mission);
+                }
                 return Some(Effect::CloseOver(go, left));
             }
             code => {
