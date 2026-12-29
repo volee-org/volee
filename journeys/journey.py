@@ -104,7 +104,10 @@ def readable(home, binaries=()):
              os.path.join(home, ".bun", "bin", "bun"),       # For `prepare`: a program.
              os.path.dirname(os.path.abspath(__file__)),     # The journeys, which are public.
              os.path.join(REPOSITORY, "Cargo.toml"),         # The version `cli` expects.
-             TOKEN_FILE]                                     # The run's own account: agents have it.
+             TOKEN_FILE,                                     # The run's own account: agents have it.
+             # Where macOS keeps which tool `/usr/bin/git` and `/usr/bin/python3` stand for, and
+             # nothing else: without it each call looks for them again, for three seconds.
+             os.path.join(TEMPORARY, "xcrun_db")]
     return found + [os.path.realpath(path) for path in binaries if path]
 
 
@@ -1045,7 +1048,8 @@ class Journey:
         self.require("the person's home and the sockets of their programs are closed to every session: "
                      "{} reads and {} calls refused by the system".format(asked - len(doors), len(doors)),
                      "home:" + self.home + "\n" in said and "READ" not in said and fence.WORDS.strip() not in said
-                     and said.count("Operation not permitted") == asked and said.endswith("over\n"), said)
+                     and said.count("Operation not permitted") == asked and said.endswith("over\n"),
+                     "" if said.count("Operation not permitted") == asked else said)
 
     def _write_allowed(self):
         write_text(os.path.join(self.workdir, "allowed.json"),
