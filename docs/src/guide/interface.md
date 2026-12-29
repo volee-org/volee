@@ -317,6 +317,39 @@ them wait for you: `▾ 31 more · 1 waits`.
 What has ended goes away. A failure stays, in red, until the agent launches something else or
 ends its turn.
 
+### What a command writes
+
+`R` opens what the selected agent launched, from the tree, the list and a
+conversation: what failed and it has not taken up, what runs, then what has
+ended. For the one chosen the window gives the whole command, how it stands in
+plain words (« runs, for 3 min », « failed, exit 2, 20 s ago », « ended, volee
+does not know how »), when it last wrote (« last line 3 s ago », « nothing
+written for 6 min »: a fact, volee does not say that a command hangs), and what
+it writes, live.
+
+| Key | What it does |
+| --- | --- |
+| `tab` `→`, `shift+tab` `←` | The next one, the one before |
+| `↑` `↓` `k` `j`, `page up` `page down` | Read back. Once you went up nothing moves, and the bottom line counts the lines that arrived |
+| `G`, `g` | The end again, where the text follows; the first line read |
+| `o` `↵` | The conversation of the agent |
+| `esc` `q` | Back where you were |
+
+Only the end of a long output is read, and the bottom line says how much of its
+start was left out. When there is nothing to read the window says which case it
+is: thrown away, written to another program, a file that was removed, a monitor
+(which writes to its agent only), a subagent (which has a task, not an output),
+or a command the agent waited for and that has ended, whose output Claude Code
+removes. Nothing in this window stops a command or writes to it. In the work
+screen `R` stays the risk. With a daemon older than this volee the window says
+to restart it. The output is read on your machine when you look at it and kept
+nowhere ([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)).
+
+Zoomed on an agent (`+`), its card says the last lines of each command and program that
+runs, at most three each, and when it last wrote, under `LAST LINES`: read once a second,
+only while the zoom is in sight, and the first thing a card leaves out when the room is
+short. `R` shows the rest.
+
 **A mission is said finished, in green, only once nobody works in it.** Until then it has the
 sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
 short; `3 at work` when its coordinator has finished its own turn, or `finished · 3 at work` where

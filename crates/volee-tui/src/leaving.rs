@@ -542,6 +542,8 @@ impl App {
             | Call::Journal
             | Call::Past(..)
             | Call::Between(_)
+            | Call::Output(_)
+            | Call::Tails(_)
             | Call::Message(_)
             | Call::Film(_)
             | Call::Worktrees

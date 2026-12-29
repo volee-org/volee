@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: drawn
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                                      ▣ checkout  ◉                                                                       ┃
+│   ◆ lead-shop                ◉ │┃                                                                             │                                                                            ┃
+│                                │┃                                         ┏━ api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                         ┃
+│ ▾ MISSIONS ─────────────────── │┃                                         ┃ ◉ permission · 12 min                                                ┃                                         ┃
+│   ▣ auth-refactor            ● │┃                                         ┃ Builds the orders API behind the cart                                ┃                                         ┃
+│   ▣ checkout                 ◉ │┃                                         ┃ Waits for you to allow a command.                                    ┃                                         ┃
+│                                │┃                                         ┃ 3 commits, not in main yet.                                          ┃                                         ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                         ┃ ◇ subagent: cart totals                                        2 min ┃                                         ┃
+│   ● nightly-deps             ● │┃                                         ┃ ◎ monitor: watch the build                                     4 min ┃                                         ┃
+│   ○ try-ratatui              ○ │┃                                         ┃ ▷ command: cargo test --workspace                              5 min ┃                                         ┃
+│                                │┃                                         ┃ ▫ program: gate.sh                                            30 min ┃                                         ┃
+│                                │┃                                         ┃ FINISHED                                                             ┃                                         ┃
+│                                │┃                                         ┃ ✓ subagent: pytest orders                          6 min · 3 min ago ┃                                         ┃
+│                                │┃                                         ┃ ✗ command: npm run lint                  failed, exit 2 · 19 min ago ┃                                         ┃
+│                                │┃                                         ┃ ✓ command: make migrate                           2 min · 38 min ago ┃                                         ┃
+│                                │┃                                         ┃ ✓ subagent: old search                              30 min · 1 h ago ┃                                         ┃
+│                                │┃                                         ┃ LAST LINES                                                           ┃                                         ┃
+│                                │┃                                         ┃ ▷ cargo test --workspace                           last line 4 s ago ┃                                         ┃
+│                                │┃                                         ┃   test orders::case_007 ... ok                                       ┃                                         ┃
+│                                │┃                                         ┃   test orders::case_008 ... ok                                       ┃                                         ┃
+│                                │┃                                         ┃   test orders::case_009 ... ok                                       ┃                                         ┃
+│                                │┃                                         ┗━ M answer · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                         ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
+╭─ api-orders ───────────────────╮┃                                                                                                                                                          ┃
+│ ◉ permission · 12 min          │┃                                                                                                                                                          ┃
+│ Bash  pytest tests/orders -q   │┃                                                                                                                                                          ┃
+│ Run the order tests            │┃                                                                                                                                                          ┃
+│ repo     shop-api              │┃                                                                                                                                                          ┃
+│ branch   feat/orders           │┃                                                                                                                                                          ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                                                          ┃
+│ mission  checkout              │┃                                                                                                                                                          ┃
+│ role     worker                │┃                                                                                                                                                          ┃
+│ model    Opus 5.5              │┃                                                                                                                                                          ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
