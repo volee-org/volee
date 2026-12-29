@@ -498,6 +498,31 @@ delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
 
+An agent a usage limit stopped makes one report that says so and wakes nobody: no
+agent has more quota than it, and a parent woken to hear it would spend what is left.
+
+#### Reports that ask nothing
+
+Waking an agent at rest sends its whole conversation again, and when its prompt cache
+is cold that conversation is written again at full price. So volee tells apart the
+reports that need the agent above (the end of a turn, a failure, a message, a question
+it may answer) from those that ask it nothing: a question only you answer, a turn that
+ended on a wait for you. When volee looks after good practice:
+
+- a report that needs the agent wakes it as before, and takes along what waits;
+- a report that asks nothing never wakes an agent whose cache is cold, nor one whose
+  cache could not be read under a conversation of 120k tokens or more: it goes with its
+  next turn. It is never given up while that agent exists;
+- to an agent whose cache is warm, the reports that ask nothing wait five minutes and
+  go together, and leave before the cache ends (after 55 minutes of rest for a cache
+  that lives one hour, 4 for one that lives five minutes: the lifetime is read in the
+  transcript, see [how full a conversation is](#how-full-a-conversation-is)).
+
+A held report is shown as held: the `report` line of the agent it is for says *report
+held*, and the Journal says each hold, why, and how to send it. `space a h` on that
+agent, or `volee report now <agent>`, sends now what volee holds for it. The rule is
+fixed: no model decides what waits.
+
 ## Writing to an agent
 
 `w` (or `space a s`) opens a window that writes to the selected agent without
