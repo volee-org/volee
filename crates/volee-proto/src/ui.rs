@@ -509,6 +509,10 @@ pub struct UiAgent {
     /// The newest change of its settings, while it is not old news.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub change: Option<crate::tune::Change>,
+    /// Where it stands with a fresh conversation, for a lead that has grown heavy
+    /// or goes on in one (ADR 0080). Out of line: few agents have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh: Option<Box<crate::fresh::Fresh>>,
     /// The number of the action of its mission it does now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,

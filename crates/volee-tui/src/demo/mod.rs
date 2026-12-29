@@ -457,6 +457,10 @@ impl App {
                 "send held reports",
                 "Sent (demo: nothing is sent).".to_owned(),
             ),
+            Call::Fresh(..) => self.done(
+                "a fresh conversation",
+                "Asked (demo: nothing is replaced).".to_owned(),
+            ),
             Call::TellRole(_) => self.done(
                 "tell its role",
                 "Told on its socket (demo: nothing is sent).".to_owned(),

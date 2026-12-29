@@ -35,7 +35,7 @@ impl Views {
     }
 
     /// The interfaces that show `session`.
-    fn of(&self, session: &str) -> Vec<u32> {
+    pub(crate) fn of(&self, session: &str) -> Vec<u32> {
         let views = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let shows = |(_, shown): &(&u32, &String)| shown.as_str() == session;
         views.iter().filter(shows).map(|(pid, _)| *pid).collect()

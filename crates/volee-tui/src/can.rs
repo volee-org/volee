@@ -71,6 +71,8 @@ pub(crate) enum Do {
     New,
     Link,
     Unlink,
+    /// A fresh conversation for a heavy lead, or the way back (ADR 0080).
+    Fresh,
     TellRole,
     /// Send now the reports volee holds for this agent.
     SendReports,
@@ -360,6 +362,7 @@ impl App {
                 }
                 Ok(())
             }
+            Do::Fresh => self.can_fresh(),
             Do::TellRole => {
                 let told = self.agent_here()?.role_notice.as_ref();
                 match told {

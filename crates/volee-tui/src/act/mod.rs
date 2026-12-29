@@ -117,6 +117,9 @@ pub enum Call {
     Tune(Box<volee_proto::tune::AskParams>),
     /// Let go of the change that waits for it.
     TuneCancel(String),
+    /// Give a heavy lead a fresh conversation, or (`true`) send it back to its
+    /// earlier one (ADR 0080).
+    Fresh(String, bool),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
