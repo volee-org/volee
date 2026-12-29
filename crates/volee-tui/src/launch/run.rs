@@ -175,7 +175,10 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
                     .collect();
                 plan.record = record;
                 if let Some((_, text)) = &mut plan.brief {
-                    text.push_str(&super::action_words(&plan.record, &super::launcher(setup)));
+                    super::briefs::add(
+                        text,
+                        &super::action_words(&plan.record, &super::launcher(setup)),
+                    );
                 }
             }
             Err(error) => {
@@ -284,7 +287,7 @@ pub(super) fn place(
 /// from the `HEAD` there, it makes one beside it at the tip of the mission.
 fn take_seat(plan: &mut Plan, seat: &Seat, setup: &Setup) -> Result<(), String> {
     if let Some((_, text)) = &mut plan.brief {
-        text.push_str(&super::seat_words(seat, &super::launcher(setup)));
+        super::briefs::add(text, &super::seat_words(seat, &super::launcher(setup)));
     }
     if seat.own {
         plan.cwd.clone_from(&seat.mission_folder);
