@@ -7,7 +7,6 @@ expression: "screen(&mut app, 100, 30)"
   ┏━ choose your AI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ✓ config.lua written                                                                        ┃
   ┃  ✓ volee is connected                                                                        ┃
-  ┃  ✓ automatic review: off                                                                     ┃
   ┃                                                                                              ┃
   ┃  An AI can look at your disk with you and list your projects in volee.                       ┃
   ┃  It asks when it is not sure, and proposes: nothing is written until you press Enter.        ┃
@@ -25,6 +24,7 @@ expression: "screen(&mut app, 100, 30)"
   ┃  it. volee follows the session here. It uses your account's quota.                           ┃
   ┃  It starts in an empty folder of volee's own: Claude Code asks once if you trust it.         ┃
   ┃  m  no AI: tick the projects yourself                                                        ┃
+  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

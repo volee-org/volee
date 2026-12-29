@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
 │   ◆ ║  ▸ the lead answers for me    ‹ off ›           chosen here │                                            ║     ┃
-│   ◆ ║    automatic review             on                  default │ When an agent asks you a question, the     ║     ┃
+│   ◆ ║    automatic review             off                 default │ When an agent asks you a question, the     ║     ┃
 │     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║     ┃
 │ ▾ ON║                                                             │ as yours, even to publish or to install.   ║s ─╮ ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
