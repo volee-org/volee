@@ -20,6 +20,8 @@ pub struct Leash {
     /// How many commands run on it.
     running: Mutex<usize>,
     ended: Condvar,
+    /// The leash this one is under: what ends that one ends this one too.
+    above: Option<Arc<Self>>,
 }
 
 impl Leash {
@@ -41,24 +43,48 @@ impl Leash {
         *waited.unwrap_or_else(PoisonError::into_inner).0 == 0
     }
 
+    /// A leash of its own for one piece of the work `above` holds: [`Self::cut`] ends that
+    /// piece alone, and what ends `above` ends it too, and waits for it.
+    #[must_use]
+    pub fn under(above: &Arc<Self>) -> Arc<Self> {
+        Arc::new(Self {
+            above: Some(Arc::clone(above)),
+            ..Self::default()
+        })
+    }
+
+    /// Ends the commands that run on this leash, and refuses those to come, without
+    /// waiting for them. Only for what reads.
+    pub fn cut(&self) {
+        let _running = self.running();
+        self.over.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether it was ended: itself, or the one it is under.
+    #[must_use]
+    pub fn is_over(&self) -> bool {
+        self.over.load(Ordering::SeqCst) || self.above.as_ref().is_some_and(|above| above.is_over())
+    }
+
     /// What this thread is held by, for the thread it starts.
     #[must_use]
     pub fn held() -> Option<Arc<Self>> {
         HELD.with_borrow(Clone::clone)
     }
 
-    pub(crate) fn is_over(&self) -> bool {
-        self.over.load(Ordering::SeqCst)
-    }
-
     /// A command starts, and runs until this is dropped. `None` once it is over.
     pub(crate) fn enter(&self) -> Option<Running<'_>> {
+        // The one above first: what pulls it waits for this command too.
+        let above = match &self.above {
+            Some(above) => Some(above.enter()?),
+            None => None,
+        };
         let mut running = self.running();
-        if self.is_over() {
+        if self.over.load(Ordering::SeqCst) {
             return None;
         }
         *running += 1;
-        Some(Running(self))
+        Some(Running(self, above.map(Box::new)))
     }
 
     fn running(&self) -> MutexGuard<'_, usize> {
@@ -67,12 +93,14 @@ impl Leash {
 }
 
 /// A command on a leash.
-pub(crate) struct Running<'a>(&'a Leash);
+pub(crate) struct Running<'a>(&'a Leash, Option<Box<Running<'a>>>);
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
         *self.0.running() -= 1;
         self.0.ended.notify_all();
+        // Then the one above, which waits for this one.
+        self.1.take();
     }
 }
 
@@ -82,5 +110,31 @@ struct Back(Option<Arc<Leash>>);
 impl Drop for Back {
     fn drop(&mut self) {
         HELD.set(self.0.take());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_leash_under_another_is_cut_alone_and_ends_with_it() {
+        let all = Arc::new(Leash::default());
+        let (one, other) = (Leash::under(&all), Leash::under(&all));
+        let running = other.enter();
+        assert!(running.is_some());
+        one.cut();
+        assert!(one.is_over() && one.enter().is_none());
+        assert!(!other.is_over() && !all.is_over());
+        // What pulls the one above waits for what runs under it.
+        std::thread::scope(|scope| {
+            let pulled = scope.spawn(|| all.pull());
+            while !other.is_over() {
+                std::thread::yield_now();
+            }
+            drop(running);
+            assert!(pulled.join().unwrap(), "nothing runs any more");
+        });
+        assert!(other.enter().is_none());
     }
 }

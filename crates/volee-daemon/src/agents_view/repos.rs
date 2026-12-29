@@ -23,6 +23,7 @@
 use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -241,6 +242,8 @@ struct Run {
     count: u64,
     /// Whether a reading waits for it.
     awaited: bool,
+    /// What ends the question asked now, and the run with it: an act waits behind it.
+    leash: Arc<Leash>,
 }
 
 impl Run {
@@ -415,6 +418,17 @@ pub(super) struct Repos {
     gives_up: Duration,
     /// What ends the commands that run when volee stops: these threads are nobody's.
     leash: Arc<Leash>,
+    /// How many acts wait for a reading now.
+    acts: AtomicUsize,
+}
+
+/// An act that waits for a reading, until it is dropped.
+pub(super) struct Acting(Arc<Repos>);
+
+impl Drop for Acting {
+    fn drop(&mut self) {
+        self.0.acts.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl Default for Repos {
@@ -425,6 +439,7 @@ impl Default for Repos {
             late: watch::channel(0).0,
             gives_up: GIVES_UP,
             leash: Arc::default(),
+            acts: AtomicUsize::new(0),
         }
     }
 }
@@ -572,14 +587,44 @@ impl Repos {
         long
     }
 
+    /// How long an act waits before it asks again whether git hangs where it waits.
+    pub(super) fn looks_again(&self) -> Duration {
+        self.gives_up
+    }
+
+    /// An act waits for a reading from now on, until what this gives is dropped.
+    pub(super) fn acting(self: &Arc<Self>) -> Acting {
+        self.acts.fetch_add(1, Ordering::SeqCst);
+        Acting(Arc::clone(self))
+    }
+
     /// Has git asked after `call` what an act on `folders` waits for and a reading has not
     /// `said`. Says whether another reading has more now: it finds the answer, or asks.
     /// Otherwise git is at something there, and [`Self::subscribe`] wakes.
+    ///
+    /// The question git is at there was asked before the act: its answer is of no use to
+    /// it, and it may hang for as long as git is given. Once it has kept the place of its
+    /// repository for as long as a question may, it is ended, alone, and the run with it,
+    /// so that what the act waits for is asked at once (ADR 0083). One that answers in
+    /// time is waited for, as ever: ending it would cost more than its answer. And when
+    /// another act waits too, maybe for that very answer, this one waits behind it.
     pub(super) fn urge(
         &self,
         folders: &[PathBuf],
         call: Call,
         said: &HashMap<Question, Answer>,
+    ) -> bool {
+        let alone = self.acts.load(Ordering::SeqCst) <= 1;
+        self.urge_and(folders, call, said, alone)
+    }
+
+    /// The same; `cuts`: whether the question git is at may be ended for it.
+    fn urge_and(
+        &self,
+        folders: &[PathBuf],
+        call: Call,
+        said: &HashMap<Question, Answer>,
+        cuts: bool,
     ) -> bool {
         let mut state = lock(&self.state);
         let now = Instant::now();
@@ -621,6 +666,12 @@ impl Repos {
                 // The next reading has it asked by the run under way.
                 more |= run.as_ref().is_none_or(|run| !alone && !run.has(&question));
                 if run.as_mut().is_none_or(|run| run.hurry(&question, call)) {
+                    let hangs = |run: &&Run| {
+                        cuts && run.from < call.at && run.from.elapsed() >= self.gives_up
+                    };
+                    if let Some(run) = run.as_ref().filter(hangs) {
+                        run.leash.cut();
+                    }
                     repo.urged.insert(question);
                 }
             }
@@ -634,7 +685,7 @@ impl Repos {
             at: Instant::now(),
             listed: 0,
         };
-        self.urge(&[folder.to_owned()], call, &HashMap::new());
+        self.urge_and(&[folder.to_owned()], call, &HashMap::new(), false);
     }
 
     /// Whether a reading that has `said` this knows of `folders` what an act made at `call`
@@ -742,9 +793,11 @@ impl Reading {
             bases: Arc::clone(&self.bases),
             count: self.count,
             awaited: kind == Kind::Awaited,
+            leash: Leash::under(&self.repos.leash),
             asks,
         };
         let job = Job {
+            leash: Arc::clone(&run.leash),
             repos: Arc::clone(&self.repos),
             sources: Arc::clone(&self.sources),
             root: root.to_owned(),
@@ -764,7 +817,7 @@ impl Reading {
         *slot = Some(run);
         let thread = std::thread::Builder::new().name("git-reading".to_owned());
         let started = thread.spawn(move || {
-            let leash = job.repos.leash();
+            let leash = Arc::clone(&job.leash);
             let ran = catch_unwind(AssertUnwindSafe(|| leash.hold(|| job.run())));
             job.end(ran.map_err(|why| {
                 let text = why.downcast_ref::<&str>().map(|text| (*text).to_owned());
@@ -789,6 +842,8 @@ struct Job {
     suspect: Option<Retry>,
     started: Instant,
     cache: Arc<Mutex<Cache>>,
+    /// Of this run alone, under the one of volee.
+    leash: Arc<Leash>,
 }
 
 impl Job {
@@ -827,6 +882,11 @@ impl Job {
                     &ask,
                 )
             };
+            // An act had it ended: whatever it said is of before, and the others are asked
+            // by the run that comes now.
+            if self.leash.is_over() {
+                return false;
+            }
             if self.note(&question, said, answered) {
                 return false;
             }
@@ -958,7 +1018,8 @@ impl Job {
                 repo.broke = Some(why);
             }
         }
-        if !awaited {
+        // What had it ended waits for the next run, whoever else waited for this one.
+        if !awaited || self.leash.is_over() {
             late.send_modify(|count| *count += 1);
         }
         ended.notify_all();
@@ -1082,6 +1143,7 @@ mod tests {
         fn settle(&self, folders: &[PathBuf], about: &[PathBuf], count: u64) -> Settled {
             let at = Instant::now();
             let call = Call { at, listed: count };
+            let _acting = self.repos.acting();
             let mut said = HashMap::new();
             Self::until("it is settled", || {
                 if self.repos.urge(about, call, &said) {
@@ -1240,9 +1302,8 @@ mod tests {
     /// of that question, which is of no use to it (it was asked before the act), and only
     /// then has its own asked. With the thirty seconds git is given, that is the merge that
     /// waits up to thirty seconds after a git that says nothing, seen at 27 s in a measure.
-    /// What it should do: not wait for a question asked before it.
+    /// It does not wait: the question that hangs is ended, and its own is asked at once.
     #[test]
-    #[ignore = "known: an act waits for the question that hangs to be given up, as 0.31.0 does"]
     fn an_act_does_not_wait_for_a_question_that_hangs_since_before_it() {
         const GIVEN: Duration = Duration::from_secs(4);
         let bench = Bench::new(GIVEN);
@@ -1261,6 +1322,40 @@ mod tests {
             waited < GIVEN / 2,
             "the act waited {waited:?}, the time left to the question that hung"
         );
+    }
+
+    /// Two acts wait: the second one does not end what the first one may be waiting for.
+    #[test]
+    fn an_act_ends_nothing_while_another_one_waits() {
+        const GIVEN: Duration = Duration::from_secs(4);
+        let bench = Bench::new(GIVEN);
+        let shop = [bench.repo("shop")];
+        bench.slow("shop", "600");
+        assert_eq!(of(&bench.read(&shop, 1), &shop[0]), None);
+        std::fs::remove_file(bench.path("shop.slow")).unwrap();
+        let _another = bench.repos.acting();
+        let asked = Instant::now();
+        let found = bench.settle(&shop, &shop, 1);
+        assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
+        assert!(asked.elapsed() > GIVEN / 2, "{:?}", asked.elapsed());
+    }
+
+    /// A question that has not kept its place for long is waited for: ending it would cost
+    /// more than its answer.
+    #[test]
+    fn an_act_ends_no_question_that_answers_in_time() {
+        let bench = Bench::waiting(Duration::from_secs(60), Duration::from_secs(30));
+        let shop = bench.repo("shop");
+        let folders = [shop.clone(), bench.worktree(&shop, "a")];
+        bench.slow("shop", "1");
+        let reading = std::thread::scope(|scope| {
+            let reading = scope.spawn(|| bench.read(&folders, 1));
+            Bench::until("git is at it", || bench.asked(&shop) > 0);
+            // The one that is asked now, and another one: neither ends it.
+            bench.settle(&folders, &folders, 1);
+            reading.join().unwrap()
+        });
+        assert_eq!(of(&reading, &shop), Some(Ok(1)), "it answered, to the end");
     }
 
     #[test]
