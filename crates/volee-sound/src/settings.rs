@@ -297,9 +297,8 @@ fn without(config: &Sound, over: &[&str]) -> Sound {
     if over.is_empty() {
         return config.clone();
     }
-    let mut table = match serde_json::to_value(config) {
-        Ok(Value::Object(table)) => table,
-        _ => return config.clone(),
+    let Ok(Value::Object(mut table)) = serde_json::to_value(config) else {
+        return config.clone();
     };
     for key in over {
         put(&mut table, key, None);
