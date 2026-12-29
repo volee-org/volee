@@ -5,7 +5,8 @@ expression: found
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  setup · nothing has been written
   ┏━ welcome to volee · what it found ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-  ┃  volee watches your coding agents and puts what needs you on one screen.                     ┃
+  ┃  volee is the control tower for your coding agents: a coding agent orchestrator for your     ┃
+  ┃  terminal that shows who needs you.                                                          ┃
   ┃                                                                                              ┃
   ┃  Connected to your agents, it lets you answer their permissions and questions from here,     ┃
   ┃  and shows you finished work with its diff, a review and the merge.                          ┃
@@ -18,7 +19,6 @@ expression: found
   ┃  ✓ git, delta      ok                                                                        ┃
   ┃  ○ gh              not found: no pull requests or checks on screen (optional)                ┃
   ┃  ✓ projects        3 where an AI left its marks or worked                                    ┃
-  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

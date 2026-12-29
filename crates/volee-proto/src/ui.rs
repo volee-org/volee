@@ -169,6 +169,19 @@ pub struct Snapshot {
     pub unreadable: Option<String>,
 }
 
+/// What the right of the lead does not change (ADR 0031): Claude Code has permissions of
+/// its own. Said wherever that right is shown.
+const STILL_ASKED: &str = "your lead can answer, but Claude Code may still ask you before a merge";
+
+impl Snapshot {
+    /// What to say of the lead that answers for the person: only while it counts, and
+    /// there is a lead.
+    pub fn still_asked(&self) -> Option<&'static str> {
+        let lead = |agent: &UiAgent| agent.alive && agent.place == Place::Lead;
+        (self.lead_answers && self.agents.iter().any(lead)).then_some(STILL_ASKED)
+    }
+}
+
 /// A held request that no longer waits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settled {
@@ -900,6 +913,33 @@ impl DecisionCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_claude_code_still_asks_is_said_only_with_a_lead_that_may_answer() {
+        let lead = |place, alive| UiAgent {
+            place,
+            alive,
+            ..UiAgent::default()
+        };
+        let of = |lead_answers, agents| Snapshot {
+            agents,
+            lead_answers,
+            ..Snapshot::default()
+        };
+        let said = of(
+            true,
+            vec![lead(Place::Worker, true), lead(Place::Lead, true)],
+        );
+        assert_eq!(said.still_asked(), Some(STILL_ASKED));
+        for none in [
+            of(false, vec![lead(Place::Lead, true)]),
+            of(true, vec![]),
+            of(true, vec![lead(Place::Mission, true)]),
+            of(true, vec![lead(Place::Lead, false)]),
+        ] {
+            assert_eq!(none.still_asked(), None);
+        }
+    }
 
     #[test]
     fn pane_headers_are_named_after_their_variable() {

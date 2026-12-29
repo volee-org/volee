@@ -14,7 +14,7 @@ expression: "screen(app, width, height)"
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ off ›                     default │                                                                ║                           ┃
-│   ○ try-ratatui           ║    automatic review             on                        default │ Let the lead answer in your place, even to publish or to       ║                           ┃
+│   ○ try-ratatui           ║    automatic review             off                       default │ Let the lead answer in your place, even to publish or to       ║                           ┃
 │                           ║    reports                      wake                      default │ install?                                                       ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │ It can never accept the permission of a tool, change this      ║rders ━ ▷1 ◉ permission ━┓ ┃

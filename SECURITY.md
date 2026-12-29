@@ -58,7 +58,10 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
 - A permission or a question is decided by you. When volee cannot answer,
   Claude Code asks in its own terminal.
 - volee merges when you confirm it, or by an automatic merge you turned on for
-  that repository, which never applies to a high risk change.
+  that repository, which never applies to a high risk change. An automatic
+  merge, and one a lead asks for, need the checks of the pull request: it is
+  refused when they fail or could not be read, and does not happen while they run
+  or are not known yet. Your own merge is not held by them.
 - volee never deletes branches, and removes a worktree only when you ask and
   there is evidence that nothing in it would be lost.
 - A repository's rules file is not trusted: it can raise the risk of a change,

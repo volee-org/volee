@@ -113,7 +113,7 @@ pub(crate) fn check() -> Result<()> {
     }
     println!("  lead              {}", lead_line(&config));
     println!(
-        "  settings          those chosen in volee come after this file: `{} config ls`",
+        "  settings          what is chosen in volee over a line of this file wins: `{} config ls`",
         super::name()
     );
     if config.repos.is_empty() {
@@ -131,9 +131,8 @@ pub(crate) fn check() -> Result<()> {
 /// Whether the lead answers for the person, in words.
 fn lead_line(config: &Config) -> &'static str {
     if config.lead.answers {
-        "answers the questions of its agents for you (lead.answers = true)"
-    } else if config.written.get_key("lead.answers").is_some() {
-        "answers nothing for you (lead.answers = false)"
+        "answers the questions of its agents for you (lead.answers = true), unless you chose \
+         otherwise in volee"
     } else {
         "answers nothing for you (lead.answers = false), unless you chose it in volee"
     }

@@ -1796,3 +1796,34 @@ fn a_mission_without_a_version_is_given_one_from_its_zoom() {
         }
     );
 }
+
+/// Seen on a real screen: a mission said `finished`, in green, while one of its two
+/// agents still worked.
+#[test]
+fn a_mission_where_somebody_works_is_not_said_finished() {
+    let mut app = app("index");
+    let mut machine = app.snapshot.clone();
+    let done = machine.agents.iter_mut().find(|a| a.session_id == "box");
+    done.unwrap().finished = true;
+    app.take(machine.clone());
+    let node = app.snapshot.agents.iter().find(|a| is_node(a)).unwrap();
+    assert_eq!(app.status(app.agent("box").unwrap()), Status::Finished);
+    assert_eq!(app.status(node), Status::Working);
+    assert_eq!(app.summary(node), "1 finished · 1 working");
+    // Where the count has no room, what is to read is still said, with its count.
+    assert_eq!(app.words(node, Status::Working), "1 finished");
+    for (width, height) in [(200, 56), (120, 40), (80, 24)] {
+        for list in [false, true] {
+            app.put_shape(if list { Shape::List } else { Shape::Tree });
+            let shown = screen(&mut app, width, height);
+            assert!(shown.contains("1 finished"), "{width} {list}\n{shown}");
+        }
+    }
+    // Once nobody works there, it is.
+    let works = machine.agents.iter_mut().find(|a| a.session_id == "index");
+    works.unwrap().state = Some(volee_core::AgentState::Idle);
+    app.take(machine);
+    let node = app.snapshot.agents.iter().find(|a| is_node(a)).unwrap();
+    assert_eq!(app.status(node), Status::Finished);
+    assert_eq!(app.words(node, Status::Finished), "finished");
+}

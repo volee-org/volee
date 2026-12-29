@@ -578,14 +578,6 @@ pub(super) fn journal(now: i64) -> Vec<JournalLine> {
         };
     vec![
         line(
-            3,
-            9,
-            "docs",
-            "docs-fix",
-            "finished",
-            "docs-fix left 1 commit.",
-        ),
-        line(
             2,
             26,
             "web",

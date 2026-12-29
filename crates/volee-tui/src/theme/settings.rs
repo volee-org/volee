@@ -6,7 +6,8 @@ use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value};
-use volee_config::chosen::{change, read};
+use volee_config::chosen::{change, choose, keep, read};
+use volee_config::settings::{Spec, find};
 
 use crate::idle::After;
 
@@ -99,19 +100,32 @@ pub fn load_birds_after(path: &Path) -> Option<After> {
     After::read(read(path).ok()?.get("birds_after")?)
 }
 
-/// Remembers that wait, keeping the other keys of the file.
-pub fn save_birds_after(path: &Path, after: After) -> io::Result<()> {
-    change(path, |map| {
-        map.insert("birds_after".to_owned(), after.written());
-    })
+/// Remembers that wait, keeping the other keys of the file. `held`: whether
+/// `config.lua` holds a setting, which the choice then wins over (ADR 0066).
+pub fn save_birds_after(path: &Path, after: After, held: impl Fn(&Spec) -> bool) -> io::Result<()> {
+    let written = after.written();
+    let spec = find("birds_after");
+    choose(
+        path,
+        &spec.map_or_else(Vec::new, |spec| vec![(spec, Some(&written))]),
+        held,
+    )
 }
 
-/// Writes `settings`, keeping the other keys of the file. A file that cannot
+/// Whether the setting `key`, kept in this file, was chosen over the line of
+/// `config.lua` that says it.
+pub fn is_over(path: &Path, key: &str) -> bool {
+    let table = Value::Object(read(path).unwrap_or_default());
+    find(key).is_some_and(|spec| volee_config::chosen::is_over(&table, spec))
+}
+
+/// Writes `settings`, keeping the other keys of the file. `held`: whether
+/// `config.lua` holds a setting, which the theme then wins over. A file that cannot
 /// be read is left as it is.
-pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
+pub fn save(path: &Path, settings: &Settings, held: impl Fn(&Spec) -> bool) -> io::Result<()> {
     change(path, |map| {
-        if let Some(theme) = &settings.theme {
-            map.insert("theme".to_owned(), Value::from(theme.as_str()));
+        if let (Some(theme), Some(spec)) = (&settings.theme, find("theme")) {
+            keep(map, spec, Some(&Value::from(theme.as_str())), held(spec));
         }
         map.insert(
             "background".to_owned(),
@@ -131,7 +145,7 @@ mod tests {
         assert_eq!(load_birds_after(&file), None, "nothing was chosen");
         save_diff(&file, "lazygit").expect("written");
         for choice in After::CHOICES {
-            save_birds_after(&file, choice).expect("written");
+            save_birds_after(&file, choice, |_| false).expect("written");
             // How they are drawn does not take it away.
             save_birds(&file, load_birds(&file)).expect("written");
             assert_eq!(load_birds_after(&file), Some(choice));
@@ -141,7 +155,8 @@ mod tests {
         assert_eq!(load_birds_after(&file), None, "no choice of ours");
         std::fs::write(&file, "{").expect("written");
         assert_eq!(load_birds_after(&file), None);
-        save_birds_after(&file, After::Never).expect_err("an unreadable file is left alone");
+        save_birds_after(&file, After::Never, |_| false)
+            .expect_err("an unreadable file is left alone");
         assert_eq!(std::fs::read_to_string(&file).expect("there"), "{");
     }
 }

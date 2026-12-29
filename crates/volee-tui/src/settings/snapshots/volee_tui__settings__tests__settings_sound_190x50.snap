@@ -13,8 +13,8 @@ expression: "screen(app, width, height)"
 │   ◆ checkout              ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ a permission                                                   ║                           ┃
-│   ⠋ nightly-deps          ║    the lead answers for me      on                     config.lua │                                                                ║                           ┃
-│   ○ try-ratatui           ║    automatic review             on                        default │ The sound of a tool that waits for your yes.                   ║                           ┃
+│   ⠋ nightly-deps          ║    the lead answers for me      off                   chosen here │                                                                ║                           ┃
+│   ○ try-ratatui           ║    automatic review             off                       default │ The sound of a tool that waits for your yes.                   ║                           ┃
 │                           ║    reports                      wake                      default │                                                                ║                           ┃
 │                           ║                                                                   │ Chosen here. The default is "none": r to go back to it.        ║                           ┃
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃

@@ -62,6 +62,13 @@ fn lines(settings: &[Setting]) -> Vec<String> {
             ))
             .into_owned(),
         );
+        if let Some(below) = &setting.config {
+            let line = (setting.lines.first())
+                .map_or_else(String::new, |line| format!(", line {}", line.number));
+            let below = rules::shown(below);
+            let line = format!("  chosen in volee; config.lua says {below}{line}");
+            lines.push(printable(&line).into_owned());
+        }
         if let Some(problem) = &setting.problem {
             lines.push(printable(&format!("  {problem}")).into_owned());
         }
@@ -69,7 +76,7 @@ fn lines(settings: &[Setting]) -> Vec<String> {
     lines
 }
 
-/// Changes `key`, or puts its default back.
+/// Changes `key`, or takes away what was chosen.
 pub(crate) fn choose(key: &str, value: Option<Value>) -> Result<()> {
     let done = ask::<SettingsSet>(SetParams {
         key: key.to_owned(),
@@ -117,6 +124,7 @@ mod tests {
             choices: vec![true.into(), false.into()],
             up_to: None,
             refused: None,
+            config: None,
             problem: None,
             lines: vec![Line {
                 number: 12,
@@ -134,9 +142,17 @@ mod tests {
             lines: Vec::new(),
             ..setting.clone()
         };
+        let over = Setting {
+            value: false.into(),
+            source: Source::Chosen,
+            config: Some(true.into()),
+            ..setting.clone()
+        };
         assert_eq!(
-            lines(&[setting, volume]),
+            lines(&[over, setting, volume]),
             [
+                "lead.answers           off          chosen in volee       on, off",
+                "  chosen in volee; config.lua says on, line 12",
                 "lead.answers           on           config.lua, line 12   on, off",
                 "sound.volume           70           default               0 to 100",
                 "  sound.json cannot be read",

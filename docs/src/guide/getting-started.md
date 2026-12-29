@@ -39,15 +39,23 @@ where you are.
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
    to the AIs it works with (today Claude Code: volee's hooks go in its own
    settings, once, for every session of your account), and the automatic AI
-   review of finished work (off: it uses your Claude quota; kept in `settings.json`,
-   like in [the settings](interface.md#settings)). A `config.lua` for you to fill is
+   review of finished work (off until you tick it: it uses your Claude quota; kept in
+   `settings.json`, like in [the settings](interface.md#settings)). A `config.lua` for you to fill is
    written when there is none; one that is there is never touched, and what it says of
-   the review wins. `o` reads the
+   the review holds. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
-   in this version. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
-   following the session), with a prompt that gives it what volee found. It reads your home without
-   asking each time (it cannot write anything), asks when it hesitates, and
+   in this version. The session starts in an empty folder of volee's own
+   (`first-start`, in its state directory), wherever you typed `volee`. Claude Code
+   does not start one in a folder you never said you trust: volee then shows its
+   reason whole, and `t` opens Claude Code there, in volee, for you to answer. Close
+   it, and the session starts. volee never answers for you. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
+   following the session), with a prompt that gives it what volee found. volee asks it
+   to read only the marks of projects (`README`, `CLAUDE.md`, `package.json` and the like)
+   and to stay out of keys, credentials, `.env` files and `~/.config`. Nothing prevents it
+   from reading more, with your rights and your settings: `m` does this step by hand, with
+   no AI. It has no tool to edit files, and Claude Code asks before a command unless your
+   settings allow it. It asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
    test or scratch folders it suggests to ignore. When it has
    handed the list over, the session says that it has finished, gives a short
@@ -190,5 +198,9 @@ return {
   auto_merge_repos = { "/home/me/code/docs" }, -- full paths
 }
 ```
+
+A repository listed there merges low risk work by itself once its checks passed. A check
+that GitHub lists more than a minute after all the others passed is not waited for: make
+it a required check.
 
 See [rules](../reference/rules.md) and [configuration](configuration.md).

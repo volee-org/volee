@@ -162,7 +162,9 @@ pub struct SetupSession {
     pub exit: Exit,
 }
 
-/// The only files the session reads without asking: the marks of a project.
+/// The files volee allows the session to read without a question: the marks of a project.
+/// Not a wall: Claude Code also reads the folder it starts in, and what the person's own
+/// settings allow.
 const READABLE: [&str; 9] = [
     "CLAUDE.md",
     "AGENTS.md",
@@ -291,7 +293,7 @@ the Glob tool anywhere under the home, which asks nothing: to find repositories 
 `<folder>/*/.git/HEAD` and `<folder>/*/*/.git/HEAD` (a plain `ls` of a folder asks the person, so do \
 not), and Read for the marks of a project only: CLAUDE.md, \
 AGENTS.md, GEMINI.md, README*, .git/HEAD, package.json, Cargo.toml, pyproject.toml, go.mod. \
-Anything else is refused, and keys, credentials, `.env` files and `~/.config` are closed: do not try. Never call a tool of an MCP server. \
+Read nothing else, and stay out of keys, credentials, `.env` files and `~/.config`: do not try. Never call a tool of an MCP server. \
 Nothing else is allowed, and a shell loop, `cd`, `;`, `&&`, a pipe or a `for` always stops to ask the person: use one simple command per call, or better the Glob tool, which asks nothing. No `find`, no `cat`. Look in the folders where the person works (the \
 paths above show where), never the whole disk, never `node_modules`, `Library` or hidden \
 folders. Say what you are looking at in one short line, not before each command.
@@ -300,9 +302,8 @@ folders. Say what you are looking at in one short line, not before each command.
 ## Write here
 
 Nothing yourself. You have no edit tool, and you never write or change a file with a shell \
-command (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that writes). You may \
-read anywhere under the person's home without asking. When you have looked, hand over the WHOLE \
-list in one command, once:
+command (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that writes). When \
+you have looked, hand over the WHOLE list in one command, once:
 
 `{volee} propose --project <absolute path> --because <a few words> --project <absolute path> \
 --because <a few words> --ignore <absolute path> --because <why>`

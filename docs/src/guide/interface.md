@@ -205,8 +205,9 @@ you as for a question:
 | `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
 
 `w` answers it without opening it, `o` opens its conversation. `x` says that it does not
-wait for you: the line goes, until the agent says it again in a later turn. `x` works on a
-guess, and on what an agent asked or said before its session ended: it may never be there
+wait for you: the line goes at once, until the agent says it again in a later turn, and
+volee says `Set aside`. In the conversation of the agent, in NORMAL, `x` does the same.
+It works on a guess, and on what an agent asked or said before its session ended: it may never be there
 again to take an answer. A wait ends when you speak to the agent, from volee or in its terminal. A guess
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
@@ -284,6 +285,11 @@ them wait for you: `▾ 31 more · 1 waits`.
 What has ended goes away. A failure stays, in red, until the agent launches something else or
 ends its turn.
 
+**A mission is said finished, in green, only once nobody works in it.** Until then it has the
+sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
+short; `3 at work` when its coordinator has finished its own turn, or `to read · 3 at work` where
+there is room.
+
 **With several leads**, the selection says whose mission is whose. Select a lead, and its missions
 and their agents light up. Select an agent, and its way up to its lead does.
 
@@ -324,6 +330,10 @@ knows: no model writes it.
 them, then the sessions ON THEIR OWN. Only the name moves with the depth: every other column
 is at the same place on every row.
 
+There is no column for the role. It is read where the row is: under which lead, under which
+mission, or under ON THEIR OWN. `◆` is before the name of what leads, a lead or a mission,
+and the detail of the selected row says its role in words.
+
 - `s` changes the order, and the lower edge of the frame says which one: most urgent first,
   latest first (whose state changed last), by name. It orders neighbours only, so a family
   is never split: an agent goes up with the most urgent, or the latest, of those under it.
@@ -334,7 +344,7 @@ is at the same place on every row.
   an opinion, or `▷2` things it runs.
 - What an agent runs is under it, with how it ended when it failed (`✗ failed, exit 101`).
   It is there to read only: a click selects the agent.
-- A mission whose coordinator rests while others work says how many: `● 3 at work`.
+- A mission whose coordinator rests, or has finished, while others work says how many: `● 3 at work`.
 - `◐` beside the state: the agent would like an opinion, and goes on without it.
 - In a narrow terminal the columns go one by one, the model first and what it does last. The
   name, the state and since when stay. A long name loses its middle. What git says of an
@@ -658,11 +668,14 @@ opens in INSERT.
 | `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
+| `x` | It does not wait for me: sets aside what volee [only guessed](#an-agent-that-waits-in-its-words), as in the tree |
 | `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
 | `?` | These keys |
+
+Another key of the tree, such as `m` or `w`, does nothing here, and volee says so.
 
 In INSERT, `esc` and `ctrl+c` go to the agent like the rest. Only `ctrl+q` is
 volee's ([`view.back`](configuration.md#view) changes the key): it goes back to
@@ -1312,15 +1325,16 @@ screen.
 | --- | --- |
 | `↑↓` | Another line |
 | `←→`, `space` | Change it. It holds at once, in every open interface. |
-| `r` | Back to its default, when you chose it |
+| `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
 | `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
-A line that `config.lua` sets does not change here: the window shows what is written
-there, to remove or to edit. Letting the lead answer for you asks `y` first, and says
-what the lead can never do. Everything else is in
+A line that `config.lua` sets changes here like any other: what you choose wins over it.
+The window then says both, and `r` goes back to what the file says. Letting the lead answer for you asks `y` first, and says
+what the lead can never do. While you have a lead and it may answer, the line, and `volee doctor`,
+remind you that Claude Code may still ask you before a merge: its permissions are its own. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
 `volee demo` opens the window too, and keeps nothing.

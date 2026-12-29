@@ -5,8 +5,8 @@ No agent: two interfaces side by side, a small one, the commands and the files.
   `settings.json`, and is in the Journal. `config.lua` is never written.
 - Letting the lead answer is asked: anything but `y` is no. No command does it. Written in
   `settings.json` by something else, it does not count, and the Journal says so.
-- A line `config.lua` sets shows what is written there and does not change; once it is removed,
-  the line changes again, with no restart.
+- A line `config.lua` sets shows what is written there and changes all the same: both are said,
+  and `r` goes back to the file. A choice made before the line was written does not win.
 - The theme chosen from a script with no terminal is on screen in both interfaces.
 - A `settings.json` that is broken is left as it is, and said.
 - The demo opens the same window and writes nothing.
@@ -62,7 +62,7 @@ def script(j, *args):
 
 def run(j):
     settings = os.path.join(j.config_dir, "settings.json")
-    # The journey's own config.lua says notifications, sounds and reviews: held lines.
+    # The journey's own config.lua says notifications, sounds and reviews.
     j.config()
     written = J.read_text(j.config_file)
     j.require("the journey's daemon starts", j.start_daemon())
@@ -131,10 +131,23 @@ def run(j):
     j.check("the line says config.lua, and what is written there",
             one.sees("reports = { wake = false }", timeout=20)
             and "config.lua" in line_of(one, "▸ reports"), one.screen())
-    one.keys("Right")
-    j.check("it does not change here, and says so", one.sees("which wins")
-            and row(j, "reports")[1:2] == ["wait"], row(j, "reports"))
+    one.keys("Right", "Right")
+    j.check("it changes here, and both are said", one.sees('config.lua says "wait"')
+            and j.wait(lambda: row(j, "reports")[1:4] == ["wake", "chosen", "in"], 10)
+            and "config.lua says wait" in j.volee("config", "ls").stdout, row(j, "reports"))
+    one.keys("r")
+    j.check("`r` goes back to what the file says", j.wait(
+        lambda: row(j, "reports")[1:3] == ["wait", "config.lua,"], 10), row(j, "reports"))
     held = J.read_text(j.config_file)
+    # The lead: a "no" there, and marks written by a hand that is not volee's.
+    j.config("  lead = { answers = false },\n")
+    kept = J.read_text(settings)
+    J.write_text(settings, json.dumps(dict(json.loads(kept or "{}"), lead={"answers": True},
+                                           over_config_lua={"lead.answers": True})))
+    j.check("a mark written by something else gives no right over it", j.wait(
+        lambda: row(j, "lead.answers")[1:2] == ["off"], 10)
+        and "not chosen in volee over" in j.volee("config", "ls").stdout, row(j, "lead.answers"))
+    J.write_text(settings, kept)
     j.config()
     j.check("volee wrote nothing in config.lua", "wake = false" in held
             and J.read_text(j.config_file) == written, held)

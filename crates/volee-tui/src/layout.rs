@@ -442,7 +442,8 @@ fn zoomed_with(app: &App, width: i32, parts: usize) -> Plan<'_> {
     };
     let left = ((width - own) / 2).max(i32::from(look == Look::Line));
     let centre = left + own / 2;
-    let above = tree::parent_of(app, on).filter(|_| on.place != Place::Mission);
+    // A mission has nothing above it; the other coordinator of one has that mission.
+    let above = tree::parent_of(app, on).filter(|_| on.place != Place::Mission || app.second(on));
     if let Some(above) = above {
         let wide = line_width(app, above).min(width - 1);
         let x = (centre - wide / 2).max(1);

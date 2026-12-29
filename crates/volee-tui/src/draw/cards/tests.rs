@@ -1618,3 +1618,46 @@ fn a_state_speaks_before_the_lineage_on_a_frame() {
     let (frame, _, _) = colors(&mut app, "hand-00-0");
     assert_eq!(frame, theme::RED.into());
 }
+
+/// A coordinator that ended its turn with something to read, while one of its agents
+/// works: the mission is not said finished, its frame is not green, and what is to
+/// read is still said where there is room.
+#[test]
+fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
+    let mut machine = led_by_two(2);
+    let chief = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "chief-00");
+    let chief = chief.unwrap();
+    (chief.finished, chief.state) = (true, Some(Idle));
+    // A short name: both are said only where the frame has room for them.
+    chief.name = Some("c0".to_owned());
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    hand.unwrap().state = Some(Working);
+    let mut app = on("lead", machine.clone());
+    let chief = app.agent("chief-00").unwrap().clone();
+    assert_eq!(app.status(&chief), Status::Finished);
+    assert!(
+        app.at_work(&chief)
+            .is_some_and(|said| said.ends_with("at work"))
+    );
+    let (frame, _, _) = colors(&mut app, "chief-00");
+    assert_ne!(frame, theme::GREEN.into());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(shown.contains("to read · 1 at work"), "{shown}");
+    // Once they all rest, it is finished, in green.
+    for agent in &mut machine.agents {
+        if agent.parent.as_deref() == Some("chief-00") {
+            agent.state = Some(Idle);
+        }
+    }
+    let mut app = on("lead", machine);
+    let chief = app.agent("chief-00").unwrap().clone();
+    assert_eq!(app.at_work(&chief), None);
+    let (frame, _, _) = colors(&mut app, "chief-00");
+    assert_eq!(frame, theme::GREEN.into());
+}

@@ -301,7 +301,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Wait(window)) => crate::saver::draw(app, window, buffer, area),
-        Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
+        Some(Overlay::Sound(window)) => crate::chime::draw(&window, buffer, area),
         Some(Overlay::Settings(window)) => crate::settings::draw(app, &window, buffer, area),
         Some(Overlay::AgentSettings(window)) => {
             crate::settings::agent::draw(app, &window, buffer, area);
@@ -427,6 +427,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
+        key("x", "it does not wait for you: sets a guess aside"),
         key(",", "its settings: model, effort, permissions"),
         key("] [", "the next agent, the one before"),
         key("f", "the whole screen, or a window: it is remembered"),

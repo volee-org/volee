@@ -384,20 +384,24 @@ fn the_oak_of_0_29_is_drawn_again_as_it_was() {
     let nowhere = tempfile::tempdir().unwrap();
     let mut other = starts(&view(&nowhere), machine.clone());
     let size = window_of(&oak(&mut other, SIZE));
-    // All those of the left are closed: the rule would never leave the others on one side.
+    // Then all those of the left are closed.
     for (side, key) in crate::birds::sides(&left_by_0_29(&story, size, None)) {
         if side < 0 {
             leaves(&mut machine, &key);
         }
     }
-    story.push(machine.clone());
-    let tree = left_by_0_29(&story, size, None);
+    let before = std::mem::replace(&mut machine, story[story.len() - 1].clone());
+    story.push(before);
     // Written by the program of 0.29.0 itself, which was shown the same story.
-    assert_eq!(tree, include_str!("tree-0.29.0"));
-    let there = crate::birds::sides(&tree).into_iter();
-    let there: Vec<_> = there.filter(|(_, key)| !key.starts_with(OWN)).collect();
-    assert!(there.len() >= 2, "{there:?}");
-    assert!(there.iter().all(|(side, _)| *side > 0), "{there:?}");
+    assert_eq!(
+        left_by_0_29(&story, size, None),
+        include_str!("tree-0.29.0")
+    );
+    // Decided for 0.31, and no longer what this test asks of the tree above: all its missions are
+    // on one side, so it is set aside (see `an_older_tree_with_an_empty_half_is_set_aside_once`).
+    // "Nobody moves" holds for every other tree: the same story, before those of the left are closed.
+    story.pop();
+    let tree = left_by_0_29(&story, size, None);
 
     for window in [SIZE, (280, 84), (120, 40), (80, 24)] {
         let dir = tempfile::tempdir().unwrap();
@@ -541,5 +545,151 @@ fn nobody_is_looked_for_again_once_everybody_has_a_side() {
         let keys = flock.missions.iter().map(|m| m.id.as_str());
         assert_eq!(app.without_a_side(keys), Vec::<String>::new());
         assert_eq!(app.zoom.sides, sides);
+    }
+}
+
+/// Written by the program of 0.30.0 itself: twelve sessions on their own, three of them
+/// that became coordinators one by one, three more that joined the last one, and six
+/// that stayed. It has all the missions on the right, and three sessions on the left.
+const ONE_SIDED: &str = include_str!("tree-0.30.0");
+
+/// Who was there.
+fn of_0_30() -> Snapshot {
+    let mut machine = four_missions();
+    let lead = lead(&machine);
+    machine.missions.clear();
+    for name in ["m0", "m1", "m2"] {
+        mission(&mut machine, name, &lead);
+    }
+    let hand = |a: &UiAgent| a.session_id == "hand-m2";
+    let hand = machine.agents.iter().find(|a| hand(a)).unwrap().clone();
+    machine.agents.retain(|a| {
+        a.session_id == lead || a.session_id.starts_with("chief-m") || a.session_id == "hand-m2"
+    });
+    for n in 0..8 {
+        let id = format!("one-{n}");
+        let own = n > 1;
+        machine.agents.push(UiAgent {
+            name: Some(id.clone()),
+            session_id: id,
+            place: if own { Place::Own } else { Place::Worker },
+            parent: hand.parent.clone().filter(|_| !own),
+            mission: hand.mission.clone().filter(|_| !own),
+            ..hand.clone()
+        });
+    }
+    machine
+}
+
+fn left_there(view: &Path, name: &str, text: &str) {
+    std::fs::create_dir_all(view.parent().unwrap()).unwrap();
+    std::fs::write(view.with_file_name(name), text).unwrap();
+}
+
+/// How many missions are on each side.
+fn halves(sides: &Kept) -> [usize; 2] {
+    [sides.left.len(), sides.right.len()]
+}
+
+#[test]
+fn an_older_tree_with_an_empty_half_is_set_aside_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let view = view(&dir);
+    left_there(&view, "tree", ONE_SIDED);
+    assert_eq!(halves(&of_the_birds(&view)), [0, 3]);
+    let mut first = starts(&view, of_0_30());
+    let sides = first.zoom.sides.clone();
+    assert_eq!(halves(&sides), [2, 1], "{sides:?}");
+    assert_eq!(read(&view).unwrap(), sides);
+    // The next one moves nobody, whether the birds were shown or not, and they have
+    // the same sides.
+    for birds in [false, true] {
+        let mut next = starts(&view, of_0_30());
+        assert_eq!(next.zoom.sides, sides, "birds: {birds}");
+        assert_eq!(cards(&next), cards(&first), "birds: {birds}");
+        assert_eq!(read(&view).unwrap(), sides);
+        assert_eq!(astray(&oak(&mut next, SIZE), &sides), Vec::<String>::new());
+        if !birds {
+            crate::aviary::keep_tree(&mut next, &view, true);
+            assert_eq!(halves(&of_the_birds(&view)), [2, 1]);
+        }
+    }
+    draws(&mut first, SIZE);
+    assert_eq!(first.zoom.sides, sides);
+}
+
+#[test]
+fn an_empty_half_that_was_kept_since_stays_and_so_does_one_mission_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let view = view(&dir);
+    left_there(&view, "tree", ONE_SIDED);
+    // `sides.json` is there: whatever it says, nobody moves.
+    let kept = Kept {
+        right: ["m0", "m1", "m2"].map(str::to_owned).to_vec(),
+        alone: Some(Side::Right),
+        ..Kept::default()
+    };
+    write(&view, &kept).unwrap();
+    let app = starts(&view, of_0_30());
+    assert_eq!(app.zoom.sides, kept);
+    assert_eq!(read(&view).unwrap(), kept);
+    // Damaged, the tree of the birds says it, as it did.
+    left_there(&view, FILE, "{ \"left\": [\"a\"");
+    assert_eq!(halves(&starts(&view, of_0_30()).zoom.sides), [0, 3]);
+    // One mission leaves the other half empty: it does not move for that.
+    let one = Kept {
+        right: vec!["m0".to_owned()],
+        ..Kept::default()
+    };
+    assert!(!one.leaves_a_half_empty());
+    assert!(!Kept::default().leaves_a_half_empty());
+}
+
+/// What a mission that comes costs, once, with forty agents there.
+/// `cargo test --release -p volee-tui --lib sides::tests::cost -- --ignored --nocapture`
+#[test]
+#[ignore = "measures, in release"]
+fn cost() {
+    let mut machine = four_missions();
+    let lead = lead(&machine);
+    for n in 0.. {
+        if machine.agents.len() >= 40 {
+            break;
+        }
+        mission(&mut machine, &format!("more-{n}"), &lead);
+    }
+    for birds in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = starts(&view(&dir), machine.clone());
+        if birds {
+            oak(&mut app, SIZE);
+        }
+        let sides = app.zoom.sides.clone();
+        let time = |what: &str, app: &mut App, f: &dyn Fn(&mut App)| {
+            let mut ms: Vec<f64> = (0..200)
+                .map(|_| {
+                    app.zoom.sides.clone_from(&sides);
+                    let start = std::time::Instant::now();
+                    f(app);
+                    start.elapsed().as_secs_f64() * 1e3
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            println!(
+                "{} agents, birds {birds}, {what}: {:.3} ms, at worst {:.3} ms",
+                app.snapshot.agents.len(),
+                ms[ms.len() / 2],
+                ms[ms.len() - 1]
+            );
+        };
+        time("one mission comes", &mut app, &|app| {
+            app.zoom.sides.right.pop();
+            app.settle_sides(vec!["more-0".to_owned()]);
+        });
+        time("every mission", &mut app, &|app| {
+            app.zoom.sides = Kept::default();
+            app.settle_sides(vec!["more-0".to_owned()]);
+        });
+        time("a whole screen", &mut app, &|app| draws(app, SIZE));
     }
 }

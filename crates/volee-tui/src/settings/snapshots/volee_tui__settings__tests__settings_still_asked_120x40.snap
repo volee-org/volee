@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ the lead answers for you (in config.lua: , changes it) · ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
+│     ║                                                             │                                            ║     ┃
+│ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
+│   ◆ ║  ▸ the lead answers for me    ‹ on ›             config.lua │                                            ║     ┃
+│   ◆ ║    automatic review             off                 default │ When an agent asks you a question, the     ║     ┃
+│     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║     ┃
+│ ▾ ON║                                                             │ as yours, even to publish or to install.   ║s ─╮ ┃
+│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
+│   ○ ║    sounds                       on                  default │ your lead can answer, but Claude Code may  ║   │ ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ still ask you before a merge               ║   │ ┃
+│     ║      a question                 Glass               default │                                            ║   │ ┃
+│     ║      a permission               Ping            chosen here │ Written in config.lua. What you choose     ║───╯ ┃
+│     ║      an opinion                 none                default │ here wins over it:                         ║n ━┓ ┃
+│     ║      finished work              none                default │                                            ║   ┃ ┃
+│     ║    system notification          when unseen         default │ 12  lead = { answers = true },             ║8% ┃ ┃
+│     ║    remind me after              30 min              default │                                            ║━━━┛ ┃
+│     ║    quiet hours                  none                default │ It can never accept the permission of a    ║min  ┃
+│     ║                                                             │ tool, change this setting, or answer for   ║min  ┃
+│     ║  HOW IT LOOKS ───────────────────────────────────────────── │ the agent of another lead.                 ║n ─╮ ┃
+│     ║    theme                        auto                default │                                            ║   │ ┃
+╰─ ? k║    animations                   on                  default │ No agent that volee knows can turn it on.  ║   │ ┃
+╭─ api║    birds at rest                after 5 min         default │ Written by a program, it counts in         ║   │ ┃
+│ ◉ pe║    plumage                      swallow             default │ config.lua only, and the Journal says so.  ║   │ ┃
+│ Bash║                                                             │                                            ║───╯ ┃
+│ test║                                                             │                                            ║n ─╮ ┃
+│ Run ║                                                             │                                            ║   │ ┃
+│ repo║                                                             │                                            ║2% │ ┃
+│ bran║                                                             │                                            ║   │ ┃
+│ chan║                                                             │                                            ║   │ ┃
+│ miss║                                                                                                          ║───╯ ┃
+│ role║  ↑↓ line   ←→ change   e open it   tab agent   esc close                                                 ║     ┃
+│ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

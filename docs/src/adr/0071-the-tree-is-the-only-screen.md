@@ -90,6 +90,11 @@ when there is no room, and to see what is running in the tree, but not what has 
    from one start to the next. When the oak has no room for a mission on its side, it puts it on
    the other one in its own drawing, for that moment: nothing is written, and the cards do not
    move. When the oak shows a mission before the tree does, the side it chose is kept for both.
+   At the first start after an older volee, its oak gives the sides. If it has several missions,
+   all on one side, that half would stay empty for good: only then, once, every mission is given
+   a side again by the rule above, and the oak follows. An oak with all of its missions on one
+   side is set aside at the next starts too when the kept sides have them on both. So one that
+   put them there for want of room is drawn afresh at the next start.
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.
@@ -140,7 +145,10 @@ when there is no room, and to see what is running in the tree, but not what has 
     fainter, on the frame of its card when no state speaks there. The list has it on the name.
     This replaces point 4 of ADR 0062, as in the mock-up the person accepted: an agent is then
     the same on its card, in its messages and among the birds. The frame is red when it waits
-    for the person, yellow when it asks for an opinion, green when its work is finished. Red
+    for the person, yellow when it asks for an opinion, green when its work is finished. A
+    mission is not finished while one of its agents works: it has the sign of work then, never a
+    green frame, and says what is to read with its count (`1 finished`, `to read · 1 at work`),
+    since a mission once said `finished`, in green, while an agent of it still worked. Red
     stays for who waits and for what failed: a colour that a theme draws too close to its red is
     not used on a card, name included. One that a theme draws close to its green or its yellow
     is not used on the frame, which is grey then; the name and the link keep it. The full tones
@@ -169,6 +177,8 @@ when there is no room, and to see what is running in the tree, but not what has 
     far as the selected row needs, as the tree does: a click never moves the rows under it.
     On a narrow screen whole columns leave, in this order: model, activity, context, branch,
     diff, repository, what it does; the name, the state and since when stay.
+    The role has no column: the place of a row says it, `◆` marks what leads, and the
+    detail of the selected row says it in words.
 
 ### Only facts
 

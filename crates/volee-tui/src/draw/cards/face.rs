@@ -167,7 +167,8 @@ pub(in crate::draw) fn counts(app: &App, agent: &UiAgent, width: usize) -> Strin
 /// Its branch, unless it is that of its mission; else where it works, unless who
 /// is above it works there too.
 fn branch(app: &App, agent: &UiAgent) -> Option<String> {
-    if agent.place == Place::Mission {
+    // The other coordinator of a mission is one of its agents: its own branch.
+    if agent.place == Place::Mission && !app.second(agent) {
         let under = app.under(&agent.session_id);
         let mut repos: Vec<&str> = under.iter().filter_map(|a| a.repo.as_deref()).collect();
         repos.sort_unstable();
@@ -482,7 +483,13 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
     if let Some(words) = app.at_work(agent) {
         let sign = glyph(app, Status::Working);
         let long = format!("{sign} {words}");
-        return [long.clone(), long.clone(), long, sign.to_owned()];
+        // What its coordinator left to read is not hidden by who works.
+        let both = if status.is_to_read() {
+            format!("{sign} {} · {words}", Status::Result.words())
+        } else {
+            long.clone()
+        };
+        return [both, long.clone(), long, sign.to_owned()];
     }
     let sign = glyph(app, status);
     let words = app.words(agent, status);
@@ -535,7 +542,13 @@ fn edge(app: &App, agent: &UiAgent, status: Status, lit: bool) -> Color {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),
         Some(call) => call,
-        None if status.is_to_read() && !app.was_opened(&agent.session_id) => theme::GREEN.into(),
+        // Green says that a work is finished: not while somebody works in the mission.
+        None if status.is_to_read()
+            && app.at_work(agent).is_none()
+            && !app.was_opened(&agent.session_id) =>
+        {
+            theme::GREEN.into()
+        }
         None if Some(&agent.session_id) == app.selected.as_ref() => theme::LAVENDER.into(),
         None if lit => bright(agent),
         None => pale(agent),

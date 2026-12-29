@@ -9,24 +9,24 @@ expression: "screen(app, width, height)"
 │   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
-│   ◆ ║  ▸ the lead answers for me      on               config.lua │                                            ║     ┃
-│   ◆ ║    automatic review             on                  default │ When an agent asks you a question, the     ║     ┃
+│   ◆ ║  ▸ the lead answers for me    ‹ on ›             config.lua │                                            ║     ┃
+│   ◆ ║    automatic review             off                 default │ When an agent asks you a question, the     ║     ┃
 │     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║     ┃
 │ ▾ ON║                                                             │ as yours, even to publish or to install.   ║s ─╮ ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
-│   ○ ║    sounds                       on                  default │ Written in config.lua, which always wins:  ║   │ ┃
-│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ volee never changes that file. To change   ║   │ ┃
-│     ║      a question                 Glass               default │ it here, remove this:                      ║   │ ┃
-│     ║      a permission               Ping            chosen here │                                            ║───╯ ┃
-│     ║      an opinion                 none                default │ 12  lead = { answers = true },             ║n ━┓ ┃
-│     ║      finished work              none                default │                                            ║   ┃ ┃
-│     ║    system notification          when unseen         default │ It can never accept the permission of a    ║8% ┃ ┃
-│     ║    remind me after              30 min              default │ tool, change this setting, or answer for   ║━━━┛ ┃
-│     ║    quiet hours                  none                default │ the agent of another lead.                 ║min  ┃
-│     ║                                                             │                                            ║min  ┃
-│     ║  HOW IT LOOKS ───────────────────────────────────────────── │ No agent that volee knows can turn it on.  ║n ─╮ ┃
-│     ║    theme                        auto                default │ Written by a program, it counts in         ║   │ ┃
-╰─ ? k║    animations                   on                  default │ config.lua only, and the Journal says so.  ║   │ ┃
+│   ○ ║    sounds                       on                  default │ Written in config.lua. What you choose     ║   │ ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ here wins over it:                         ║   │ ┃
+│     ║      a question                 Glass               default │                                            ║   │ ┃
+│     ║      a permission               Ping            chosen here │ 12  lead = { answers = true },             ║───╯ ┃
+│     ║      an opinion                 none                default │                                            ║n ━┓ ┃
+│     ║      finished work              none                default │ It can never accept the permission of a    ║   ┃ ┃
+│     ║    system notification          when unseen         default │ tool, change this setting, or answer for   ║8% ┃ ┃
+│     ║    remind me after              30 min              default │ the agent of another lead.                 ║━━━┛ ┃
+│     ║    quiet hours                  none                default │                                            ║min  ┃
+│     ║                                                             │ No agent that volee knows can turn it on.  ║min  ┃
+│     ║  HOW IT LOOKS ───────────────────────────────────────────── │ Written by a program, it counts in         ║n ─╮ ┃
+│     ║    theme                        auto                default │ config.lua only, and the Journal says so.  ║   │ ┃
+╰─ ? k║    animations                   on                  default │                                            ║   │ ┃
 ╭─ api║    birds at rest                after 5 min         default │                                            ║   │ ┃
 │ ◉ pe║    plumage                      swallow             default │                                            ║   │ ┃
 │ Bash║                                                             │                                            ║───╯ ┃
@@ -36,7 +36,7 @@ expression: "screen(app, width, height)"
 │ bran║                                                             │                                            ║   │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║                                                                                                          ║───╯ ┃
-│ role║  ↑↓ line   e open config.lua   tab agent   esc close                                                     ║     ┃
+│ role║  ↑↓ line   ←→ change   e open it   tab agent   esc close                                                 ║     ┃
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
