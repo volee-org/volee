@@ -29,7 +29,7 @@ def setup_process(j):
 
 
 def run(j):
-    sandbox = j.sandbox.path
+    sandbox = N.project(j)
     repos_file = os.path.join(j.config_dir, "repos.json")
     compound = os.path.join(j.workdir, "vj-compound-" + j.id)
     settings = os.path.join(J.CLAUDE_DIR, "settings.json")
