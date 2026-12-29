@@ -763,5 +763,8 @@ pub(crate) fn role_in(app: &App, agent: &UiAgent) -> &'static str {
     if app.is_mission(agent) {
         return "mission";
     }
+    if app.second(agent) {
+        return "coordinator";
+    }
     role(agent)
 }
