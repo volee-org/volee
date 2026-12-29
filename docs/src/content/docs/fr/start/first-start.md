@@ -42,7 +42,7 @@ fermé à ce fichier.
 Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
 choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
 
-<!-- re-read with 0.30.2: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. -->
 
 :::caution
 **Allez jusqu'à `↵` puis `y` sur l'écran *your choices* (vos choix) avant de quitter.** La relecture automatique, une
@@ -84,7 +84,7 @@ Code](https://code.claude.com/docs/en/permissions) (en anglais) :
   refus. Dans le dossier où vous avez tapé `volee`, une telle recherche se lance sans question. Ailleurs, Claude Code vous
   demande, sauf si vos réglages l'autorisent déjà. **Quand il demande, refusez.**
 
-<!-- re-read with 0.30.2: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 **La première fois, tapez donc `volee` dans un dossier vide** : il n'y a rien à y lire. Vous n'y perdez rien, car la
 recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.

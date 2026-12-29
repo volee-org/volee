@@ -53,7 +53,7 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 
 ## Ouvrir volee pour la première fois
 
-<!-- re-read with 0.30.2: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 Sur l'un des écrans, une IA peut vous aider. Commencez dans un dossier vide, où elle n'a rien à lire
 ([pourquoi](first-start.md#ce-quelle-peut-lire)) :
@@ -230,7 +230,7 @@ là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 `1 to read` : c'est maintenant le compte rendu de l'agent. Ouvrez-le avec `M`, `1`, `↵`, et `✓ merged` s'affiche
 à côté de l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche.
 
-<!-- remove with 0.30.2: the wrong words on the bottom line after a merge opened from Messages. -->
+<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
 
 Avec la 0.30.0, la ligne du bas peut dire *That request is gone... Nothing was sent.* (cette demande n'est plus
 là, rien n'a été envoyé). **Votre travail est quand même fusionné** si la fenêtre dit `Merged`, ou si le Journal

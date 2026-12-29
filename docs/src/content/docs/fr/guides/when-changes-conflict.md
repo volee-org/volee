@@ -41,6 +41,9 @@ Votre branche principale a pu bouger depuis le départ de l'agent : vous avez fu
 - **Sur GitHub :** GitHub refuse, et volee affiche sa raison. La page de la pull request montre le conflit.
 - **Chez un autre hébergeur de code :** vous fusionnez là-bas, c'est donc là que vous le voyez.
 
+![Sur un travail fini, m puis y demandent la fusion. volee répond : Not merged, nothing changed, un conflit dans README.md. La fenêtre se ferme, f en ouvre une autre, une phrase demande à l'agent de fusionner main et de régler le conflit, et elle part.](../../../../../public/films/conflict.webp)
+*Cherchez _Not merged, nothing changed_ (pas fusionné, rien n'a changé). La suite est la commande git qui a échoué : vous pouvez la passer. Ensuite, `f` envoie votre demande à l'agent. C'est un vrai agent, dans un projet d'essai.*
+
 Demandez alors à l'agent de le régler :
 
 1. Revenez à son travail : `M` (`maj` et `m`), puis choisissez-le sous **TO READ** (à lire) et ouvrez-le avec `↵`.
@@ -56,6 +59,12 @@ Demandez alors à l'agent de le régler :
 3. `↵` envoie. Quand il y a plusieurs workers, c'est le coordinateur qui reçoit la demande et la transmet.
 4. Le travail revient sous **TO READ**. Il a un nouveau commit : relisez-le, avec `d` pour les changements.
 5. `m`, puis `y`.
+
+![Le même travail est ouvert à nouveau, avec un nouveau commit. Son résumé dit comment le conflit a été réglé. Après m puis y, volee dit qu'il est fusionné dans main.](../../../../../public/films/conflict-solved.webp)
+*L'agent a travaillé environ une minute entre les deux films. Vous relisez son travail, puis `m` et `y` : cette fois, il est fusionné.*
+
+**Lisez ce que l'agent a choisi avant de fusionner.** Ici, un côté disait `npm` et l'autre `pnpm` : il a gardé `pnpm`, et vous demande
+de vérifier. git ne peut pas savoir si c'est ce que vous vouliez.
 
 Chez un autre hébergeur de code, arrêtez-vous après l'étape 4 et fusionnez là-bas.
 

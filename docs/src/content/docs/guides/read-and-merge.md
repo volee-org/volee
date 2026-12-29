@@ -80,7 +80,7 @@ before you merge.
 No branch is deleted, and nothing is ever forced. The Journal (`J`, that is `shift` and `j`) keeps the trace. [What volee does, step by
 step](who-does-what.md#what-happens-when-you-merge)
 
-<!-- remove with 0.30.2: the wrong words on the bottom line after a merge opened from Messages. -->
+<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
 
 With 0.30.0, when you opened the work from Messages, the bottom line may say *That request is gone... Nothing was
 sent.* after a merge. **It is merged all the same** if the window says `Merged`, or if the Journal does.

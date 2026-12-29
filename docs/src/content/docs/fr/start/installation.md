@@ -112,7 +112,7 @@ peut pas marcher si une ligne dit `MISSING` (absent). Les autres manques ne l'en
 
 ## Relier votre agent
 
-<!-- re-read with 0.30.2: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 **Vous n'avez rien à faire ici** : [la première fois que vous tapez `volee`](first-start.md), il le fait avec vous.
 Tapez-le dans un dossier vide : [les commandes à copier](first-steps.md#ouvrir-volee-pour-la-première-fois).

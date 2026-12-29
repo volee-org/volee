@@ -84,7 +84,7 @@ regardez-les là-bas avant de fusionner.
 Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`, c'est-à-dire `maj` et `j`) garde la trace de la
 fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-quand-vous-fusionnez)
 
-<!-- remove with 0.30.2: the wrong words on the bottom line after a merge opened from Messages. -->
+<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
 
 Avec la 0.30.0, si vous avez ouvert le travail depuis Messages, la ligne du bas peut dire après une fusion *That
 request is gone... Nothing was sent.* (cette demande n'est plus là, rien n'a été envoyé). **Le travail est quand

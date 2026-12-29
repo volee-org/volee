@@ -41,7 +41,7 @@ is closed to this file.
 Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
 is in the First steps. No AI has been used yet.
 
-<!-- re-read with 0.30.2: the review that is on when the choices were not written. -->
+<!-- re-read with the next release: the review that is on when the choices were not written. -->
 
 :::caution
 **Go as far as `↵` then `y` on *your choices* before you leave.** The *automatic review*, a second AI that reads each
@@ -80,7 +80,7 @@ Code lets a session read the other files without asking you, with its reading to
   the folder where you typed `volee`, such a search runs without a question. Elsewhere, you are asked, unless your
   settings already allow it. **When it asks, say no.**
 
-<!-- re-read with 0.30.2: where to type volee the first time. -->
+<!-- re-read with the next release: where to type volee the first time. -->
 
 **So the first time, type `volee` in an empty folder**: there is nothing in it to read. You lose nothing, since the search
 for your projects starts from your home folder wherever you type it.
