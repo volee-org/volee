@@ -8,4 +8,6 @@ pub(crate) mod sheet;
 pub(crate) mod window;
 
 #[cfg(test)]
+mod one_line;
+#[cfg(test)]
 mod tests;
