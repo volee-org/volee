@@ -106,3 +106,72 @@ fn of_two_coordinators_the_same_one_is_always_the_line_of_the_mission() {
         assert!(shown.contains("second"), "it is reached: {shown}");
     }
 }
+
+/// The mission `cart` with two coordinators: `coord` is its line and `second` is under
+/// it, with the agent it launched itself.
+fn two() -> Snapshot {
+    let mut snapshot = linked(2);
+    let first = snapshot.agents.iter().find(|a| a.session_id == "coord");
+    let mut second = first.expect("in the fixture").clone();
+    second.session_id = "second".to_owned();
+    second.name = Some("second".to_owned());
+    second.branch = Some("cart-second".to_owned());
+    (second.state, second.last_said) = (Some(AgentState::Idle), None);
+    snapshot.agents.push(second);
+    for agent in &mut snapshot.agents {
+        match agent.session_id.as_str() {
+            "cart-web" => agent.parent = Some("second".to_owned()),
+            "cart-api" => agent.state = Some(AgentState::Idle),
+            _ => {}
+        }
+    }
+    snapshot
+}
+
+/// In the tree the other coordinator is an agent of the mission: its card says its own
+/// branch, not the repositories of a mission.
+#[test]
+fn a_second_coordinator_has_the_card_of_an_agent_under_its_mission() {
+    let mut app = at(two());
+    let second = app.agent("second").expect("in the mission").clone();
+    assert!(app.second(&second) && !app.is_mission(&second));
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("cart-second"), "its own branch: {shown}");
+    insta::assert_snapshot!("second_coordinator_190x50", shown);
+}
+
+/// The zoom on it has the line of its mission above it, as for any agent of a mission.
+#[test]
+fn the_zoom_on_a_second_coordinator_has_its_mission_above() {
+    let mut app = at(two());
+    app.selected = Some("second".to_owned());
+    app.zoom.on = vec!["second".to_owned()];
+    let shown = screen(&mut app, 190, 50);
+    let plan = crate::layout::zoomed(&app, 150);
+    let above = plan.find("coord").map(|node| node.look);
+    assert_eq!(above, Some(crate::layout::Look::Line), "{shown}");
+    insta::assert_snapshot!("second_coordinator_zoom_190x50", shown);
+}
+
+/// A card never says its work finished while the agents under it work: the other
+/// coordinator says how many do, as the line of the mission above it.
+#[test]
+fn a_second_coordinator_that_rests_says_how_many_of_its_agents_work() {
+    for finished in [false, true] {
+        let mut snapshot = two();
+        for agent in &mut snapshot.agents {
+            if agent.session_id == "second" {
+                agent.finished = finished;
+            }
+        }
+        let mut app = at(snapshot);
+        let second = app.agent("second").expect("in the mission").clone();
+        let said = app.at_work(&second);
+        assert_eq!(said.as_deref(), Some("1 at work"), "finished: {finished}");
+        let coord = app.agent("coord").expect("in the mission").clone();
+        let said = app.at_work(&coord);
+        assert_eq!(said.as_deref(), Some("1 at work"), "finished: {finished}");
+        let shown = screen(&mut app, 190, 50);
+        assert!(!shown.contains("✓ finished"), "{shown}");
+    }
+}

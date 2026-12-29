@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/one_line.rs
+expression: shown
+---
+ VOLEE   ✓ nothing waits for you · 1 next                                                                                                                              1 at work · 1 mission
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮                                             ┃
+│   ◆ lead                     ○ │┃                                             │ missions 1  workers 2                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ coord                    ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│                                │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃  ╭─ ◆ coord ────────── ● 1 at work ─╮   ╭─ second ───────── ● 1 at work ─╮ ┃
+│                                │┃                                                                             ┃┈┈│ Make the cart of 0.27.0 fast on  │┈•┈│ 1 working                      │ ┃
+│                                │┃                                                                                │ a slow network.                  │ ┊ │ Make the cart of 0.27.0 fast   │ ┃
+│                                │┃                                                                                │ Last said: The two halves work   │ ┊ │ on a slow network.             │ ┃
+│                                │┃                                                                                │ together. The page of the order… │ ┊ │ cart-second                    │ ┃
+│                                │┃                                                                                │ 1 working · 2 idle               │ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃                                                                                │ shop-api                         │ ┊ │ Opus 5.5                       │ ┃
+│                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃                                                                                │ Opus 5.5                         │ ┊                                    ┃
+│                                │┃                                                                                ╰──────────────────────────────────╯ ┊                                    ┃
+│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃                                                                                                                     ┊ ┏━ cart-web ━━━━━━━━━ ● working ━┓ ┃
+│                                │┃                                                                                                                     •┈┃ SendMessage                    ┃ ┃
+│                                │┃                                                                                                                     ┊ ┃ Does its part: cart-web        ┃ ┃
+│                                │┃                                                                                                                     ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃                                                                                                                     ┊ ┃ Opus 5.5                       ┃ ┃
+│                                │┃                                                                                                                     ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
+╭─ cart-web ─────────────────────╮┃                                                                                                                     ┊                                    ┃
+│ ● working · 12 min             │┃                                                                                                                     ┊                                    ┃
+│ repo     shop-api              │┃                                                                                                                     ┊                                    ┃
+│ branch   mission/cart          │┃                                                                                                                     ┊                                    ┃
+│ mission  cart                  │┃                                                                                                                     ┊ ╭─ cart-api ─── ○ idle · 12 min ─╮ ┃
+│ role     worker                │┃                                                                                                                     •┈│ Last said: The cart reads its  │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       │ products in one query, which … │ ┃
+│ ctx      38%                   │┃                                                                                                                       │ +60 −4 ↑2                      │ ┃
+│ where    a terminal            │┃                                                                                                                       │ Does its part: cart-api        │ ┃
+│                                │┃                                                                                                                       │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│                                │┃                                                                                                                         ◇ reads the page of the … 2 min  ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

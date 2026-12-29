@@ -726,7 +726,9 @@ impl App {
             self.status(mission),
             Status::Idle | Status::Merged | Status::Finished | Status::Result
         );
-        if !rests || !self.is_mission(mission) || is_node(mission) {
+        // The other coordinator of a mission has agents of its own under it too.
+        let leads = self.is_mission(mission) || self.second(mission);
+        if !rests || !leads || is_node(mission) {
             return None;
         }
         let under = self.under(&mission.session_id);

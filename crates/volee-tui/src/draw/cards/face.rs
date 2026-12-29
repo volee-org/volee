@@ -167,7 +167,8 @@ pub(in crate::draw) fn counts(app: &App, agent: &UiAgent, width: usize) -> Strin
 /// Its branch, unless it is that of its mission; else where it works, unless who
 /// is above it works there too.
 fn branch(app: &App, agent: &UiAgent) -> Option<String> {
-    if agent.place == Place::Mission {
+    // The other coordinator of a mission is one of its agents: its own branch.
+    if agent.place == Place::Mission && !app.second(agent) {
         let under = app.under(&agent.session_id);
         let mut repos: Vec<&str> = under.iter().filter_map(|a| a.repo.as_deref()).collect();
         repos.sort_unstable();
