@@ -31,6 +31,7 @@ pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
 use seat::{action_words, seat_words};
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
+#[cfg(test)]
 use together::SHARING;
 pub(crate) use view::draw;
 

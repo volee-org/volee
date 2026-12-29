@@ -121,8 +121,8 @@ once, when the agent starts, and that agent keeps it: on a resume (ADR 0052), on
 change of its settings (ADR 0067) and after a compaction. volee sends no message about
 it and restarts nobody. `volee instructions` says so, and so does the settings window.
 
-A fresh conversation for a heavy lead (ADR 0080) is a new launch: it reads the files as
-they are then.
+A fresh conversation for a heavy lead (ADR 0080) is not a new launch for this: the
+daemon gives it the brief its lead had, with its handover, and reads no file again.
 
 **One exception, through a door that exists.** A session the person names lead or
 coordinator with `L` was not launched by volee, so it has no brief. It gets the text of

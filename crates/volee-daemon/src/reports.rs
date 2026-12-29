@@ -1210,8 +1210,7 @@ pub(crate) fn letter(reports: &[&Report], nonce: Option<&str>, program: &str) ->
     }
     let _ = write!(
         text,
-        "Act on it if it is yours to act on (`{program} ls` shows every agent; tell the person \
-         what waits for them; launch the next step); if nothing is left to do, end your turn."
+        "Act on it if it is yours to act on, or end your turn (`{program} ls` shows every agent)."
     );
     if let Some(nonce) = nonce {
         let _ = write!(text, "\n(volee report {nonce})");
