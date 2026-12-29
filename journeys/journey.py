@@ -1682,9 +1682,12 @@ def play(journey, run, sandbox=None, keep=False):
     return stopped
 
 
-def main(name, run, sandbox=None, description=None, rex=False):
+def main(name, run, sandbox=None, description=None, rex=False, lists_tmp=False):
     """Runs one journey, `run(journey)`, cleans up and exits: 0 when every check
-    passed. It runs inside the fence where there is one, unless it opens panes in `rex`."""
+    passed. It runs inside the fence where there is one, unless it opens panes in `rex`. With
+    `lists_tmp` it may see the names in /tmp, above the home of the run: for one with no agent."""
+    if lists_tmp:
+        PROTECTED.unlisted.remove("/tmp")
     args = arguments(description)
     if fence.inside():
         if not fence.VARIABLE in os.environ or not fence.try_canary():
