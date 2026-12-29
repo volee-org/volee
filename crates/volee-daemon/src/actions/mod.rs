@@ -712,9 +712,9 @@ impl Actions {
                 if let merge::NotMerged::Waits(words) | merge::NotMerged::Soon(words) = &why {
                     // Green checks and nothing that moves would look like a breakdown: said
                     // once for this tip, as another kind than the try.
-                    if matches!(why, merge::NotMerged::Soon(_))
-                        && let Ok(false) = self.lock().journal_has(&target.repo_key(), &tip, SOON)
-                    {
+                    // Asked in a statement of its own: `write` takes the same lock.
+                    let said = self.lock().journal_has(&target.repo_key(), &tip, SOON);
+                    if matches!(why, merge::NotMerged::Soon(_)) && matches!(said, Ok(false)) {
                         self.write(&target, &tip, SOON, true, automatic, words);
                     }
                     if matches!(by, By::Rule(_)) {
