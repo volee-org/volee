@@ -198,6 +198,8 @@ pub(crate) struct Proofs {
     started: Mutex<HashMap<String, Calls>>,
     /// One record at a time: the start of a call is written before its end.
     one: Mutex<()>,
+    /// The projects that were told how to declare a check.
+    told: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Proofs {
@@ -224,7 +226,15 @@ impl Proofs {
             counter: AtomicU64::new(0),
             started: Mutex::default(),
             one: Mutex::new(()),
+            told: Mutex::default(),
         }
+    }
+
+    /// Whether `project` is named here for the first time since the daemon
+    /// started: what is said once is said after this.
+    pub(crate) fn first(&self, project: &str) -> bool {
+        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        told.insert(project.to_owned())
     }
 
     fn store(&self) -> std::sync::MutexGuard<'_, Store> {
@@ -426,6 +436,102 @@ impl Proofs {
             check: Some(check),
             project,
             files,
+        }
+    }
+}
+
+/// The actions with what sees the checks of this daemon. A daemon that
+/// cannot open its runs says no proof, and does everything else.
+pub(crate) fn wired(
+    shared: &crate::server::Shared,
+    database: &Path,
+    actions: crate::actions::Actions,
+) -> crate::actions::Actions {
+    let scratch = database.with_file_name("proof");
+    match Proofs::open(shared.settings.clone(), database, scratch) {
+        Ok(proofs) => actions.proving(std::sync::Arc::new(proofs)),
+        Err(error) => {
+            tracing::warn!(%error, "the runs of the checks are not kept");
+            actions
+        }
+    }
+}
+
+/// One hook, once it is stored: counts the call, and when it is a step of a
+/// Bash call keeps what it says in a task of its own. The hook is answered
+/// without waiting for it.
+pub(crate) fn observe(
+    actions: Option<&std::sync::Arc<crate::actions::Actions>>,
+    event: &str,
+    payload: &str,
+    at: i64,
+) {
+    let Some(actions) = actions.filter(|actions| actions.proofs.get().is_some()) else {
+        return;
+    };
+    // Only the hooks of a tool call, and the ends of a turn, say something.
+    if !matches!(
+        event,
+        "PreToolUse"
+            | "PostToolUse"
+            | "PostToolUseFailure"
+            | "Stop"
+            | "UserPromptSubmit"
+            | "SessionStart"
+    ) {
+        return;
+    }
+    let Ok(payload) = serde_json::from_str::<Value>(payload) else {
+        return;
+    };
+    let Some(proofs) = actions.proofs.get() else {
+        return;
+    };
+    let Some(noticed) = proofs.notice(event, &payload) else {
+        return;
+    };
+    let actions = std::sync::Arc::clone(actions);
+    tokio::task::spawn_blocking(move || {
+        if let Some(proofs) = actions.proofs.get() {
+            proofs.record(&noticed, at);
+        }
+    });
+}
+
+impl crate::actions::Actions {
+    /// Lets the actions say what the declared checks prove.
+    pub(crate) fn proving(self, proofs: std::sync::Arc<Proofs>) -> Self {
+        let _ = self.proofs.set(proofs);
+        self
+    }
+
+    /// What volee says of the finished work of `target` at `tip`; `None` in
+    /// a daemon that sees no check. Blocking.
+    pub(crate) fn proof(
+        &self,
+        target: &crate::review::Target,
+        tip: &str,
+        session: &str,
+    ) -> Option<Said> {
+        let proofs = self.proofs.get()?;
+        let mut sessions = self.crew(session);
+        sessions.push(session.to_owned());
+        Some(proofs.of(
+            &target.repo_name,
+            &target.repo_root,
+            &target.cwd,
+            tip,
+            &sessions,
+        ))
+    }
+}
+
+impl Said {
+    /// What a client is given.
+    pub(crate) fn view(&self) -> volee_proto::act::ProofView {
+        volee_proto::act::ProofView {
+            key: self.verdict.key().to_owned(),
+            says: self.sentence(),
         }
     }
 }

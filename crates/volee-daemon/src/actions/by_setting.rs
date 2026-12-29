@@ -26,6 +26,40 @@ use volee_proto::methods::AgentCard;
 /// setting of the project is that switch.
 const RULE_OFF: &str = "automatic merge is off";
 
+/// The kind of the Journal line that says why a work was not merged by itself:
+/// its check did not pass on what is delivered.
+const NOT_PROVEN: &str = "proof";
+
+/// The kind of the Journal line that says, once, how to declare a check.
+const NO_CHECK: &str = "check";
+
+/// What the Journal is to say of a try the proof was read for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Say {
+    /// How to declare a check, once: this merge goes on without one.
+    Declare,
+    /// Why this work is not merged by itself.
+    NotProven,
+}
+
+/// What is left of `asked` with what `said` of the work, and what to say.
+/// Only a project that declares a check is asked for the proof: one that
+/// declares none keeps the merge it had (an update changes nobody's
+/// behaviour), and nothing but "tested on this result" passes.
+fn with_proof(asked: Try, said: &crate::proof::Said) -> (Try, Option<Say>) {
+    if asked == Try::No {
+        return (asked, None);
+    }
+    if !said.declared() {
+        let say = matches!(asked, Try::Merge(_)).then_some(Say::Declare);
+        return (asked, say);
+    }
+    if said.verdict == volee_core::proof::Verdict::Tested {
+        return (asked, None);
+    }
+    (Try::No, Some(Say::NotProven))
+}
+
 /// What to do with a finished work that could be merged.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Try {
@@ -111,6 +145,52 @@ impl Actions {
 
     pub(super) fn practices(&self) -> Option<&Practices> {
         self.practices.get().map(Arc::as_ref)
+    }
+
+    /// What is left of `asked` once the proof of the work is read (ADR 0079,
+    /// 5.4): in a project that declares a check, nothing is merged or
+    /// proposed by itself but what that check passed on, exactly. A project
+    /// that declares none keeps what it had, and the Journal says once how to
+    /// declare one. The person merges what they want, whatever it says.
+    pub(super) fn proven(&self, agent: &AgentCard, target: &Target, tip: &str, asked: Try) -> Try {
+        if asked == Try::No {
+            return asked;
+        }
+        let Some(said) = self.proof(target, tip, &agent.session_id) else {
+            return asked;
+        };
+        let told = |kind: &str| {
+            let said = self.lock().journal_has(&target.repo_key(), tip, kind);
+            said.unwrap_or(true)
+        };
+        match with_proof(asked, &said) {
+            (left, None) => left,
+            (left, Some(Say::Declare)) => {
+                let first = (self.proofs.get()).is_some_and(|proofs| proofs.first(&said.project));
+                if first && !told(NO_CHECK) {
+                    let words = format!(
+                        "{} declares no check: volee merges it by itself without knowing whether \
+                         it was tested. `volee repos check {} \"<command>\"` declares one, and the \
+                         automatic merge then asks for \"tested on this result\".",
+                        said.project, said.project
+                    );
+                    self.write(target, tip, NO_CHECK, true, true, &words);
+                }
+                left
+            }
+            (left, Some(Say::NotProven)) => {
+                // Said once for this tip: the same tree, checked later, merges.
+                if !told(NOT_PROVEN) {
+                    let words = format!(
+                        "Not merged by itself, nothing changed: {}. Once the check passes on \
+                         these very files it is; you can merge it yourself at any time.",
+                        said.sentence()
+                    );
+                    self.write(target, tip, NOT_PROVEN, true, true, &words);
+                }
+                left
+            }
+        }
     }
 
     /// Withdraws the advice of a merge whose fact is no longer true: the work
@@ -255,6 +335,41 @@ mod tests {
             crate::practice::By::Interface,
         );
         assert!(done.ok, "{}", done.message);
+    }
+
+    #[test]
+    fn only_a_project_that_declares_a_check_is_asked_for_the_proof() {
+        use volee_core::proof::{Doubt, Verdict};
+        let said = |verdict: Verdict, check: Option<&str>| crate::proof::Said {
+            verdict,
+            check: check.map(str::to_owned),
+            project: "shop".to_owned(),
+            files: None,
+        };
+        let merge = || Try::Merge("low risk".to_owned());
+        let propose = || Try::Propose("low risk".to_owned());
+        // No check declared: as before, and how to declare one is said.
+        let none = said(Verdict::Unknown(Doubt::NotDeclared), None);
+        assert_eq!(with_proof(merge(), &none), (merge(), Some(Say::Declare)));
+        assert_eq!(with_proof(propose(), &none), (propose(), None));
+        assert_eq!(with_proof(Try::No, &none), (Try::No, None));
+        // Declared: tested on this result, and nothing else.
+        let tested = said(Verdict::Tested, Some("just check"));
+        assert_eq!(with_proof(merge(), &tested), (merge(), None));
+        assert_eq!(with_proof(propose(), &tested), (propose(), None));
+        for verdict in [
+            Verdict::Changed("a".to_owned()),
+            Verdict::Failed(false),
+            Verdict::Failed(true),
+            Verdict::Never,
+            Verdict::Unknown(Doubt::Hidden),
+            Verdict::Unknown(Doubt::NoAnswer),
+        ] {
+            let not = said(verdict, Some("just check"));
+            assert_eq!(with_proof(merge(), &not), (Try::No, Some(Say::NotProven)));
+            assert_eq!(with_proof(propose(), &not), (Try::No, Some(Say::NotProven)));
+            assert_eq!(with_proof(Try::No, &not), (Try::No, None));
+        }
     }
 
     #[test]

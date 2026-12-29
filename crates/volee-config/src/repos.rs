@@ -90,10 +90,6 @@ pub fn read_added(file: &Path, home: &Path) -> Result<Added, ConfigError> {
 /// Writes the list, whole, beside its final place and renamed over it: a
 /// crash never leaves half a file.
 pub fn write_added(file: &Path, repos: &BTreeMap<String, PathBuf>) -> Result<(), ConfigError> {
-    let error = |source| ConfigError::Write {
-        path: file.to_owned(),
-        source,
-    };
     // The checks are not this caller's: they stay as the file has them.
     let checks = fs::read_to_string(file)
         .ok()
