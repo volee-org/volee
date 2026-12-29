@@ -793,7 +793,7 @@ impl Actions {
                 if let merge::NotMerged::Waits(why) = &why {
                     if matches!(by, By::Rule(_)) {
                         self.waits()
-                            .insert((target.repo_key(), tip), Instant::now());
+                            .insert((target.repo_key(), tip.to_owned()), Instant::now());
                     }
                     return fail(format!("Not merged{who}, nothing changed: {why}"));
                 }

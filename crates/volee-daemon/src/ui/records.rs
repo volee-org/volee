@@ -535,7 +535,9 @@ mod tests {
         }
         assert_eq!(agents[2].may_be, None);
         // It is still looked at once it stopped.
-        keep(std::slice::from_ref(&worker), &mut agents, &|_| false);
+        keep(std::slice::from_ref(&worker), &mut agents, false, &|_| {
+            false
+        });
         assert_eq!(agents.iter().filter(|a| a.kept).count(), 2);
         // What the person said of one settles it.
         let mut agents = both();
@@ -714,7 +716,7 @@ mod tests {
         let kept: Vec<_> = lasting(&records).map(|r| r.name.as_str()).collect();
         assert_eq!(kept, ["boss", "refunds", "cart", "solo-boss"]);
         let mut agents = vec![agent("l", "boss", "/work"), agent("s", "solo", "/work")];
-        keep(&records, &mut agents, &|_| false);
+        keep(&records, &mut agents, false, &|_| false);
         assert!(agents[0].kept && !agents[1].kept);
         assert_eq!(
             open_missions(&records),
@@ -737,9 +739,9 @@ mod tests {
         link(&records, &mut agents);
         assert_eq!(agents[0].left_by.as_deref(), Some("refunds"));
         assert_eq!(agents[0].mission, None);
-        keep(&records, &mut agents, &|_| true);
+        keep(&records, &mut agents, false, &|_| true);
         assert!(agents[0].kept);
-        keep(&records, &mut agents, &|_| false);
+        keep(&records, &mut agents, false, &|_| false);
         assert!(!agents[0].kept);
         // Its work landed: only what it did not commit keeps it.
         let changes = |dirty| volee_proto::ui::Changes {
@@ -748,10 +750,10 @@ mod tests {
             ..volee_proto::ui::Changes::default()
         };
         agents[0].changes = Some(changes(true));
-        keep(&records, &mut agents, &|_| true);
+        keep(&records, &mut agents, false, &|_| true);
         assert!(agents[0].kept);
         agents[0].changes = Some(changes(false));
-        keep(&records, &mut agents, &|_| true);
+        keep(&records, &mut agents, false, &|_| true);
         assert!(!agents[0].kept);
     }
 
