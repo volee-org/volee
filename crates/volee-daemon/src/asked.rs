@@ -109,6 +109,8 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | questions::OpenFeedback::NAME
         | letters::LettersList::NAME
         | act::WorkGet::NAME
+        | volee_proto::change::Tree::NAME
+        | volee_proto::change::File::NAME
         | act::ReviewGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME

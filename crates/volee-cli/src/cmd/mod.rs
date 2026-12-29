@@ -23,6 +23,7 @@ pub(crate) mod practice;
 pub(crate) mod prepare;
 pub(crate) mod repos;
 pub(crate) mod resume;
+pub(crate) mod review;
 pub(crate) mod settings;
 pub(crate) mod setup;
 pub(crate) mod setup_host;

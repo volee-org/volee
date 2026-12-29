@@ -156,6 +156,37 @@ with 0.
 Run by an agent (a lead you asked to close it), the journal names that agent;
 it never stops the session that runs it.
 
+### The change of an agent
+
+```sh
+volee review <agent> [--all] [--since <commit>] [--json]
+volee review <agent> --file <path> [--offset <line>] [--lines <count>] [--json]
+```
+
+`volee review` prints what the branch of an agent changes against its base, as a pull
+request shows it. It only reads: nothing is marked, sent or merged.
+
+The files come in the order they are best read in: tests, interfaces and data (schemas,
+migrations, API descriptions), code, documentation, configuration. Lock files and
+generated files hold on one line each group, with the reason volee put them there (`lock
+file`, `linguist-generated in .gitattributes`, `in a folder named dist`), and their lines
+are counted apart. A file is put in its group by its name;
+`linguist-generated` and `gitlab-generated` in `.gitattributes` win over the name, in both
+directions. Each line says how the file changed (`A` added, `M` modified, `D` deleted,
+`R` renamed with the name it had, `C` copied, `T` became another kind of thing), its
+lines added and removed, `binary`, a mode that changed, and `edited, not committed` for
+a file that differs in the worktree from what was committed. Above 300 files the folders
+are folded with their counts; `--all` lists every file. `--since` gives only what came
+after a commit.
+
+`--file` prints the diff of one file, each line with its number in the old and in the new
+file. The first 2000 lines of a diff are printed; the last line then says how many are
+left and the command that prints them (`--offset`; `--lines 0` prints them all). A line
+longer than 4096 bytes is cut and says by how much.
+
+`--json` prints what the daemon answers: the tree, or the diff, as the interface receives
+them (`change.tree` and `change.file` on the socket).
+
 ## Launching
 
 ```sh

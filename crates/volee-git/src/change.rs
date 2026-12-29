@@ -38,6 +38,10 @@ pub struct TreeQuery<'a> {
     /// Also say which files differ in the worktree at `dir`, when it is at
     /// the commit the change ends at.
     pub worktree: bool,
+    /// Count the lines added and removed in each file. It is most of the
+    /// time a large change takes: without it the tree comes ten times
+    /// sooner, and says that it is not counted.
+    pub counts: bool,
 }
 
 /// What the diff of one file is asked with.
@@ -100,7 +104,8 @@ impl GitCli {
         };
         let listed = self
             .git(dir)
-            .args(["diff", "--raw", "--numstat", "-z", "--no-abbrev", "-M"])
+            .args(["diff", "--raw", "-z", "--no-abbrev", "-M"])
+            .args(query.counts.then_some("--numstat"))
             .args(["--no-ext-diff", "--no-textconv", "--no-color"])
             .args(["--end-of-options", &from, &to])
             .run()?
@@ -144,6 +149,7 @@ impl GitCli {
             from,
             to,
             since: query.since.is_some(),
+            uncounted: !query.counts,
             folders_folded: files.len() > limits.files_unfolded as usize,
             files,
             groups,
@@ -186,9 +192,11 @@ impl GitCli {
         (file.group, file.reason) = tables.group_of(&file.path, marked);
 
         let context = query.context.map(|lines| format!("-U{lines}"));
+        // The path is a name, never a pattern.
         let patch = self
             .git(dir)
-            .args(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M"])
+            .args(["--literal-pathspecs", "diff", "--no-color", "-M"])
+            .args(["--no-ext-diff", "--no-textconv"])
             .args(context.as_deref())
             .args(["--end-of-options", query.from, query.to, "--"])
             .args(file.old_path.as_deref())
@@ -713,6 +721,7 @@ mod tests {
                 to: "work",
                 since: None,
                 worktree,
+                counts: true,
             };
             Self::cli()
                 .change_tree(self.path(), &query, &Tables::default(), Limits::default())
@@ -999,6 +1008,7 @@ mod tests {
             to: "work",
             since: Some(&read),
             worktree: false,
+            counts: true,
         };
         let tree = Bench::cli()
             .change_tree(bench.path(), &query, &Tables::default(), Limits::default())
@@ -1044,6 +1054,26 @@ mod tests {
     }
 
     #[test]
+    fn a_tree_without_its_counts_says_so() {
+        let bench = every_kind();
+        let query = TreeQuery {
+            base: "main",
+            to: "work",
+            since: None,
+            worktree: false,
+            counts: false,
+        };
+        let tree = Bench::cli()
+            .change_tree(bench.path(), &query, &Tables::default(), Limits::default())
+            .unwrap();
+        assert!(tree.uncounted);
+        assert_eq!(tree.counts.files, 11);
+        assert!(tree.files.iter().all(|file| file.added.is_none()));
+        assert_eq!(tree.files[0].path, "tests/api.rs", "the order is the same");
+        assert!(!bench.tree(false).uncounted);
+    }
+
+    #[test]
     fn more_files_than_the_limits() {
         let bench = Bench::new();
         bench.write("keep.rs", "a\n");
@@ -1058,6 +1088,7 @@ mod tests {
             to: "work",
             since: None,
             worktree: false,
+            counts: true,
         };
         let limits = Limits {
             files_unfolded: 5,
@@ -1085,11 +1116,135 @@ mod tests {
             to: "nowhere",
             since: None,
             worktree: false,
+            counts: true,
         };
         let error = Bench::cli()
             .change_tree(bench.path(), &query, &Tables::default(), Limits::default())
             .unwrap_err();
         assert!(matches!(error, GitError::UnknownRevision { .. }), "{error}");
+    }
+
+    /// The measure the limits of ADR 0084 are set from. Not a test: it
+    /// prints times, and is run by hand.
+    ///
+    /// `cargo test -p volee-git --release -- --ignored --nocapture measure`
+    #[test]
+    #[ignore = "a measure, run by hand"]
+    fn measure_a_large_change() {
+        use std::time::Instant;
+
+        let bench = Bench::new();
+        let body = |seed: u32| {
+            let lines: Vec<String> = (0..200)
+                .map(|n| format!("    let value_{n} = compute({seed}, {n}); // {seed}"))
+                .collect();
+            lines.join("\n") + "\n"
+        };
+        for n in 0..3000u32 {
+            bench.write(
+                &format!("crates/part{:02}/src/file{n:04}.rs", n % 40),
+                body(n),
+            );
+        }
+        bench.write("big/old.rs", numbered(10_000));
+        bench.commit("start");
+        bench.git(&["checkout", "-q", "-b", "work"]);
+        for n in 0..1000u32 {
+            let text = body(n)
+                .replace("value_7 ", "changed_7 ")
+                .replace("value_90 ", "other_90 ");
+            bench.write(&format!("crates/part{:02}/src/file{n:04}.rs", n % 40), text);
+        }
+        bench.write("big/new.rs", numbered(10_000));
+        bench.write("big/old.rs", numbered(10_000).replace("line ", "row "));
+        bench.commit("a thousand files");
+
+        let timed = |what: &str, run: &mut dyn FnMut() -> usize| {
+            let mut times: Vec<std::time::Duration> = (0..7)
+                .map(|_| {
+                    let start = Instant::now();
+                    let size = run();
+                    std::hint::black_box(size);
+                    start.elapsed()
+                })
+                .collect();
+            times.sort_unstable();
+            let size = run();
+            println!(
+                "{what:<46} median {:>7.1} ms  min {:>7.1}  max {:>7.1}  ({size})",
+                times[3].as_secs_f64() * 1000.0,
+                times[0].as_secs_f64() * 1000.0,
+                times[6].as_secs_f64() * 1000.0
+            );
+        };
+        let json = |value: &dyn erased_size::Sized| value.bytes();
+        let tree = bench.tree(false);
+        println!("files in the change: {}", tree.files.len());
+        timed("tree, 1002 files", &mut || json(&bench.tree(false)));
+        timed("tree, 1002 files, not counted", &mut || {
+            let query = TreeQuery {
+                base: "main",
+                to: "work",
+                since: None,
+                worktree: false,
+                counts: false,
+            };
+            let cli = Bench::cli();
+            json(
+                &cli.change_tree(bench.path(), &query, &Tables::default(), Limits::default())
+                    .unwrap(),
+            )
+        });
+        timed("tree, 1002 files, with the worktree", &mut || {
+            json(&bench.tree(true))
+        });
+        timed("one small file, whole", &mut || {
+            json(&bench.file(&tree, "crates/part00/src/file0000.rs", 0, None))
+        });
+        for lines in [400, 2000, 5000] {
+            timed(
+                &format!("new file of 10000 lines, first {lines}"),
+                &mut || json(&bench.file(&tree, "big/new.rs", 0, Some(lines))),
+            );
+        }
+        timed("new file of 10000 lines, whole", &mut || {
+            json(&bench.file(&tree, "big/new.rs", 0, None))
+        });
+        timed(
+            "file rewritten, 20000 lines of diff, first 2000",
+            &mut || json(&bench.file(&tree, "big/old.rs", 0, Some(2000))),
+        );
+        timed("file rewritten, 20000 lines of diff, whole", &mut || {
+            json(&bench.file(&tree, "big/old.rs", 0, None))
+        });
+        let raw = |args: &[&str]| {
+            let start = Instant::now();
+            let out = bench.git(args);
+            println!(
+                "git {:<42} {:>7.1} ms  ({} bytes)",
+                args[..args.len().min(3)].join(" "),
+                start.elapsed().as_secs_f64() * 1000.0,
+                out.len()
+            );
+        };
+        raw(&["diff", "--raw", "-z", "-M", "main", "work"]);
+        raw(&["diff", "--raw", "--numstat", "-z", "-M", "main", "work"]);
+        raw(&["diff", "-M", "main", "work"]);
+        raw(&["diff", "main", "work", "--", "big/new.rs"]);
+        raw(&["status", "--porcelain=v2", "--branch", "-z"]);
+    }
+
+    /// The size of a value once written as JSON, as the socket carries it.
+    mod erased_size {
+        pub(super) trait Sized {
+            fn bytes(&self) -> usize;
+        }
+
+        impl<T: serde::Serialize> Sized for T {
+            fn bytes(&self) -> usize {
+                serde_json::to_vec(self).map_or(0, |bytes| bytes.len())
+            }
+        }
     }
 
     #[test]

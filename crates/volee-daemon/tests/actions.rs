@@ -808,6 +808,58 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
 }
 
 #[tokio::test]
+async fn the_socket_gives_the_tree_of_a_change_and_the_diff_of_one_file() {
+    use volee_proto::change::{File, FileParams, Tree, TreeParams};
+
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let work = read_work(&daemon).await;
+    let client = client(&daemon.socket).await;
+    let tree = client
+        .call::<Tree>(TreeParams {
+            session_id: ID.to_owned(),
+            ..TreeParams::default()
+        })
+        .await
+        .unwrap();
+    // The same change as the finished work, at the same commit.
+    assert_eq!(Some(&tree.to), work.tip.as_ref());
+    assert_eq!(tree.base, "main");
+    let mut listed: Vec<&str> = tree.files.iter().map(|file| file.path.as_str()).collect();
+    let mut known: Vec<&str> = work.files.iter().map(|file| file.path.as_str()).collect();
+    listed.sort_unstable();
+    known.sort_unstable();
+    assert_eq!(listed, known);
+    assert!(tree.counts.added > 0);
+
+    let path = tree.files[0].path.clone();
+    let diff = client
+        .call::<File>(FileParams {
+            session_id: ID.to_owned(),
+            path: path.clone(),
+            from: Some(tree.from.clone()),
+            to: Some(tree.to.clone()),
+            ..FileParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(diff.file.path, path);
+    assert!(!diff.hunks.is_empty() && diff.rest.is_none());
+
+    let missing = client
+        .call::<File>(FileParams {
+            session_id: ID.to_owned(),
+            path: "not/in/the/change.rs".to_owned(),
+            ..FileParams::default()
+        })
+        .await;
+    assert!(missing.is_err());
+}
+
+#[tokio::test]
 #[allow(clippy::too_many_lines)] // One change, from the merge to the tidying.
 async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proof() {
     let daemon = start(Options {

@@ -316,16 +316,20 @@ pub struct Limits {
 }
 
 impl Default for Limits {
-    /// The values measured for volee 0.33.0 (see the limits page of the
-    /// architecture book): a change of a thousand files and a file of ten
-    /// thousand lines open without a wait.
+    /// The values set for volee 0.33.0, from a measure on a change of a
+    /// thousand files and a file of ten thousand lines (`measure_a_large_change`
+    /// in `volee-git`). The time to read a diff does not depend on how many
+    /// of its lines are sent (55 to 80 ms for 400 lines or for 20,000, on a
+    /// loaded machine): what the limit of lines bounds is what crosses the
+    /// socket and what an interface holds, about 46 bytes a line. A file of
+    /// the tree is about 290 bytes, and counting its lines about 0.3 ms.
     fn default() -> Self {
         Self {
             lines_per_file: 2000,
             files_unfolded: 300,
-            files: 20_000,
+            files: 5000,
             line_bytes: 4096,
-            diff_bytes: 32 * 1024 * 1024,
+            diff_bytes: 16 * 1024 * 1024,
         }
     }
 }
@@ -344,6 +348,11 @@ pub struct ChangeTree {
     /// whole branch.
     #[serde(default)]
     pub since: bool,
+    /// The lines were not counted: `added` and `removed` are absent in
+    /// every file, and nothing says yet which ones are binary. The tree was
+    /// asked that way, to come sooner.
+    #[serde(default)]
+    pub uncounted: bool,
     /// The files, by group in reading order, then by path.
     pub files: Vec<FileChange>,
     /// What each group holds, in reading order; empty groups are left out.

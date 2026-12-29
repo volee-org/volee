@@ -152,6 +152,12 @@ pub(crate) async fn dispatch(
         }
         act::Extend::NAME => respond(acts::extend(shared, &parse::<act::Extend>(params)?)),
         act::WorkGet::NAME => respond(acts::work(shared, parse::<act::WorkGet>(params)?).await),
+        volee_proto::change::Tree::NAME => respond(
+            crate::work::change::tree(shared, parse::<volee_proto::change::Tree>(params)?).await,
+        ),
+        volee_proto::change::File::NAME => respond(
+            crate::work::change::file(shared, parse::<volee_proto::change::File>(params)?).await,
+        ),
         act::SetRisk::NAME => {
             respond(acts::set_risk(shared, peer, parse::<act::SetRisk>(params)?).await)
         }
