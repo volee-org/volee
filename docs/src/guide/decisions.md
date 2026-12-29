@@ -155,6 +155,12 @@ so for a low risk change, in a repository you listed in `auto_merge_repos`, and 
 while something asked of its mission has no result (`volee done`). The Journal says it was
 a rule.
 
+It also needs the checks of the pull request. While they run, volee waits and looks
+again every minute. When they fail, or cannot be read, it does not merge and the Journal
+says why: the merge is then yours. Right after a push the host may not list any check
+yet, so volee says that there are none only after two minutes. A merge you ask for
+yourself is not held by the checks.
+
 ## Asking for a fix
 
 `f` opens an empty request: write it, then send it. The findings of the review stay

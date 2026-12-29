@@ -28,8 +28,8 @@ pub(crate) struct Merged {
 /// How a merge is asked for.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Ask {
-    /// Refuse a pull request whose checks fail or still run, whatever the
-    /// forge would accept.
+    /// Refuse a pull request whose checks did not pass, or are not known, whatever
+    /// the forge would accept.
     pub(crate) checks_passed: bool,
     /// Check, and merge nothing.
     pub(crate) dry_run: bool,
@@ -40,13 +40,15 @@ pub(crate) struct Ask {
 pub(crate) enum NotMerged {
     /// Refused, and nothing changed.
     Refused(String),
+    /// Not now, and nothing changed: the checks are not over, or not known yet.
+    Waits(String),
     /// Something was done, or may have been: only looking tells.
     Unconfirmed(String),
 }
 
 impl std::fmt::Display for NotMerged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (Self::Refused(why) | Self::Unconfirmed(why)) = self;
+        let (Self::Refused(why) | Self::Waits(why) | Self::Unconfirmed(why)) = self;
         f.write_str(why)
     }
 }
@@ -149,8 +151,8 @@ pub(crate) fn merge(
 }
 
 /// Whether this pull request is what was asked for: into the base that was
-/// announced, and for a lead with checks that pass.
-fn may_merge(pull_request: &PullRequest, target: &Target, ask: Ask) -> Result<(), String> {
+/// announced, and for a lead or a rule with checks that pass.
+fn may_merge(pull_request: &PullRequest, target: &Target, ask: Ask) -> Result<(), NotMerged> {
     let number = pull_request.number;
     match pull_request.base.as_deref() {
         Some(base) if base == target.base => {}
@@ -159,23 +161,32 @@ fn may_merge(pull_request: &PullRequest, target: &Target, ask: Ask) -> Result<()
                 "the pull request #{number} goes into {base}, not into {}: change its base on \
                  the forge, or the base of this repository in config.lua",
                 target.base
-            ));
+            )
+            .into());
         }
         None => {
             return Err(format!(
                 "the forge does not say which branch the pull request #{number} goes into"
-            ));
+            )
+            .into());
         }
     }
-    let what = match pull_request.checks {
-        ChecksState::Failing => "fail",
-        ChecksState::Pending => "still run",
-        ChecksState::None | ChecksState::Passing => return Ok(()),
-    };
-    if ask.checks_passed {
-        return Err(format!("the checks of the pull request #{number} {what}"));
+    if !ask.checks_passed {
+        return Ok(());
     }
-    Ok(())
+    let checks = format!("the checks of the pull request #{number}");
+    match pull_request.checks {
+        ChecksState::None | ChecksState::Passing => Ok(()),
+        ChecksState::Failing => Err(NotMerged::Refused(format!("{checks} fail"))),
+        ChecksState::Unread => Err(NotMerged::Refused(format!(
+            "{checks} could not be read, which does not mean that there are none"
+        ))),
+        ChecksState::Pending => Err(NotMerged::Waits(format!("{checks} still run"))),
+        ChecksState::Unknown => Err(NotMerged::Waits(format!(
+            "{checks} are not known yet: none is listed, and its commit is new there. Ask again \
+             in two minutes"
+        ))),
+    }
 }
 
 fn local(git: &dyn Git, target: &Target, tip: &str, short: &str) -> Result<Merged, NotMerged> {
