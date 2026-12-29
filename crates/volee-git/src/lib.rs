@@ -70,6 +70,7 @@ use volee_core::delivery::Delivery;
 
 pub mod builds;
 pub mod carry;
+pub mod change;
 mod cli;
 mod command;
 mod error;
