@@ -306,7 +306,7 @@ def selected(ui):
     for line in view(ui):
         if line.startswith(("▸", "▌")):
             # Who is under another has a branch of the tree before its name.
-            return next((word for word in line[1:].split() if len(word) > 1 and word.strip("╰├─│")), "")
+            return next((word for word in line[1:].split() if len(word) > 1 and word.strip("╰├─│▾▸")), "")
     return ""
 
 
