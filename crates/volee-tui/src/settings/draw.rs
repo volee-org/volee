@@ -231,7 +231,9 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     if window.asks && current.key == ANSWERS {
         asks(buffer, room, current, beside);
     } else {
-        detail(buffer, room, current, beside);
+        let asked = app.snapshot.still_asked();
+        let asked = asked.filter(|_| current.key == ANSWERS);
+        detail(buffer, room, current, asked, beside);
         foot(buffer, whole, current, agent.is_some());
     }
     if let Some((kept, text)) = &window.said {
@@ -381,8 +383,8 @@ impl Column<'_> {
 }
 
 /// What the line does, what `config.lua` says of it, and why it does not change here
-/// when it does not.
-fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
+/// when it does not. `asked`: what Claude Code still asks the person.
+fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, asked: Option<&str>, beside: bool) {
     let words = words(&setting.key);
     let most = if beside { usize::MAX } else { UNDER };
     let mut column = Column {
@@ -401,11 +403,14 @@ fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
     if let Some(problem) = &setting.problem {
         column.say(problem, most, fg(theme::YELLOW));
     }
-    if beside || !(config || setting.problem.is_some()) {
+    if beside || !(config || setting.problem.is_some() || asked.is_some()) {
         let about = words.as_ref().map_or("", |words| words.about);
         let limits = words.as_ref().is_some_and(|words| !words.limits.is_empty());
         let most = if beside || !limits { most } else { 2 };
         column.say(about, most, fg(theme::TEXT));
+    }
+    if let Some(asked) = asked {
+        column.say(asked, most, fg(theme::YELLOW));
     }
     if let Some(refused) = &setting.refused {
         column.say(refused, most, fg(theme::PEACH));
@@ -419,7 +424,9 @@ fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
             None => "Written in config.lua. What you choose here wins over it:".to_owned(),
         };
         column.say(&why, most, fg(theme::PEACH));
-        for line in &setting.lines {
+        // On a small screen, `e` shows it: no limit of the lead goes for it.
+        let lines = setting.lines.iter().filter(|_| beside || asked.is_none());
+        for line in lines {
             let text = format!("  {}  {}", line.number, line.text);
             column.say(&text, 1, bold(theme::TEXT));
         }

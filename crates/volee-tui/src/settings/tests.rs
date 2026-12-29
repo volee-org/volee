@@ -386,3 +386,23 @@ fn the_window_at_three_sizes() {
         shot(&mut app, "asks");
     }
 }
+
+/// Beside the limits of the lead, which all stay on a small screen.
+#[test]
+fn what_claude_code_still_asks_is_on_the_line_of_a_lead_that_answers() {
+    for (width, height) in [(190, 50), (120, 40), (80, 24)] {
+        let mut app = with(rows());
+        on(&mut app, "lead.answers");
+        let says = "your lead can answer, but Claude Code";
+        let shown = screen(&mut app, width, height);
+        assert!(!shown.contains(says), "it does not count: {shown}");
+        app.snapshot.lead_answers = true;
+        assert!(app.snapshot.still_asked().is_some(), "a lead is there");
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(says), "{shown}");
+        assert!(shown.contains("Journal says"), "{shown}");
+        insta::assert_snapshot!(format!("settings_still_asked_{width}x{height}"), shown);
+        key(&mut app, KeyCode::Down);
+        assert!(!screen(&mut app, width, height).contains(says));
+    }
+}
