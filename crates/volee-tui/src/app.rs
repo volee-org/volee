@@ -2182,7 +2182,8 @@ impl App {
             return self.wait_key(window, key.code);
         }
         if self.overlay == Some(Overlay::Output) {
-            return self.output_key(key.code);
+            let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+            return self.output_key(key.code, ctrl);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
@@ -2454,6 +2455,12 @@ impl App {
                         self.zone = Zone::Rail;
                     }
                     self.turn_section(section);
+                } else if let Some((session, id)) = row.as_deref().and_then(crate::output::line_of)
+                {
+                    // A line about something an agent launched: what it writes.
+                    self.selected = Some(session.to_owned());
+                    let effect = self.open_output(Some(id));
+                    return self.played(effect);
                 } else if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                     self.zoom.turned = None;

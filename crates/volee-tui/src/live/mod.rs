@@ -730,7 +730,7 @@ impl App {
             (Some(Overlay::Practice(window)), code) if plain && code != KeyCode::Char('q') => {
                 return self.practice_key(window, code);
             }
-            (Some(Overlay::Output), code) if plain => return self.output_key(code),
+            (Some(Overlay::Output), code) if plain => return self.output_key(code, false),
             (Some(Overlay::Help), KeyCode::Down | KeyCode::Char('j')) => self.help_scroll += 1,
             (Some(Overlay::Help), KeyCode::Up | KeyCode::Char('k')) => {
                 self.help_scroll = self.help_scroll.saturating_sub(1);

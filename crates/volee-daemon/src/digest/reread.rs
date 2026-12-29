@@ -165,7 +165,7 @@ fn did(events: &[HookEvent]) -> Vec<Did> {
     all
 }
 
-/// The commands in front that ended and were long enough to be shown: each looks for
+/// The commands in front that ended and were long enough to be shown, or failed: each looks for
 /// the first event after it that ends it.
 fn in_front(events: &[HookEvent]) -> Vec<Drone> {
     let mut found = Vec::new();
@@ -221,9 +221,11 @@ fn in_front(events: &[HookEvent]) -> Vec<Drone> {
             let lasted = said.get("duration_ms").and_then(Value::as_i64);
             let began = lasted.map(|lasted| end.received_at - lasted);
             let began = began.or((!asked).then_some(event.received_at));
-            let Some(began) = began.filter(|at| end.received_at - at >= 3000) else {
+            // When the person was asked first, when it began is not known.
+            let began = began.unwrap_or(end.received_at);
+            if end.received_at - began < 3000 && how != How::Failed {
                 break;
-            };
+            }
             let name = command.map(str::to_owned);
             found.push(Drone {
                 id,

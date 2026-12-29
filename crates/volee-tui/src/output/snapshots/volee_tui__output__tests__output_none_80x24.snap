@@ -23,6 +23,6 @@ expression: "screen(&mut app, width, height)"
 ┃ ║                                                                          ║ ┃
 ┃ ║                                                                          ║ ┃
 ┃ ║                                                                          ║ ┃
-┃ ║  tab next   ↑↓ read   G end   o conversation   esc back                  ║ ┃
+┃ ║  tab next   ↑↓ read   v select   G end   o conversation   esc back       ║ ┃
 ┗━╚══════════════════════════════════════════════════════════════════════════╝━┛
  OUTPUT   esc back

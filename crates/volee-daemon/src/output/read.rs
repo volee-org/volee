@@ -69,6 +69,17 @@ fn line(line: clean::Line) -> Line {
     }
 }
 
+/// Takes away the line Claude Code adds after what a command in the background wrote,
+/// `[exited with code N]`, and gives `N`: it is not a line of the command. Only the
+/// last line read counts, and only when nothing follows it.
+pub(super) fn exited(lines: &mut Vec<Line>, more: bool) -> Option<i32> {
+    let last = lines.last().filter(|line| !more && !line.cut)?;
+    let code = last.text.strip_prefix("[exited with code ")?;
+    let code = code.strip_suffix(']')?.parse().ok()?;
+    lines.pop();
+    Some(code)
+}
+
 /// Reads what `path` holds after `from`, or its end when `from` is absent or is not
 /// about this file as it is now: another file, or one that got shorter.
 pub(super) fn follow(path: &Path, from: Option<&Place>) -> Result<Output, NoOutput> {

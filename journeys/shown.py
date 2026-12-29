@@ -11,7 +11,8 @@ text and counts what arrives, `G` follows again; the command in the foreground a
 detached script that writes to a file are read too; the one that writes nowhere says so, and
 that it does run; zoomed on, the card of the agent says the last lines of what runs; a
 command in the background that failed is the first one shown, with what
-it wrote; the one in the foreground, once ended, says that its output is gone. The window is
+it wrote; the one in the foreground, once ended, shows what Claude Code gave its agent, read
+from the event volee stored, and says so; `V` then `y` copy a line of it. The window is
 drawn at four sizes of terminal.
 
 Nothing volee does there stops a command nor writes to it: every script runs, under the same
@@ -163,8 +164,18 @@ def ended(j, ui, scripts):
     j.check("O opens on the failure, with what it wrote",
             ui.sees("launched by", "brokenline-", "failed", timeout=20), ui.screen()[-2500:])
     ui.show("a command in the background that failed")
-    j.check("the command in the foreground, ended: its output is gone, said and not guessed",
-            turn_to(j, ui, "output is gone"), ui.screen()[-2500:])
+    j.check("the command in the foreground, ended: what Claude Code gave its agent is read, and said",
+            turn_to(j, ui, "frontline-", "what Claude Code gave its agent"), ui.screen()[-2500:])
+    ui.keys("V")
+    j.check("V selects a line of it", ui.sees("VISUAL LINE", "1 line", timeout=10),
+            ui.screen()[-1500:])
+    ui.keys("k")
+    j.check("k takes the line above too", ui.sees("2 lines", timeout=10), ui.screen()[-1500:])
+    ui.show("selecting, from the keyboard")
+    ui.keys("y")
+    j.check("y copies and leaves the selection, the window still open",
+            ui.sees("Copied 2 lines", "launched by", timeout=10)
+            and ui.lacks("VISUAL", timeout=10), ui.screen()[-1500:])
     ui.show("a command in the foreground that ended")
     scripts.go("bg")
     j.require("the command in the background ends", j.wait(lambda: not scripts.running("bg"), 60, 1))

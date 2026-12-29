@@ -100,6 +100,12 @@ waiting on a pipe, and must be a plain file of the user volee runs as. Only its
 end is read: 256 KB when a window opens, then what is new. When nothing can be
 read volee says which case it is: thrown away, a pipe, a file removed, a monitor
 (which writes to the agent only), a subagent (which has a task, not an output).
+Claude Code removes the file of a command the agent waited for when it ends:
+what it gave the agent then is read from the `PostToolUse` or
+`PostToolUseFailure` event volee stored, found by its `tool_use_id`, with the
+same bound and for the same caller. The line `[exited with code N]` Claude Code
+adds at the end of the file of a command in the background is told apart from
+what the command wrote.
 A path is never built: the day Claude Code moves these files, volee says that it
 cannot read them and shows the rest.
 

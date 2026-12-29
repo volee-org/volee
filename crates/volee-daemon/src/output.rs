@@ -9,6 +9,7 @@
 mod clean;
 mod find;
 mod read;
+mod told;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -80,6 +81,14 @@ fn file_of(
     }
 }
 
+/// What Claude Code gave the agent when the command of `params` ended, when volee
+/// stored it. A store that cannot be read gives nothing: the output is then gone.
+fn stored(database: Option<&std::path::Path>, params: &OutputParams) -> Option<Output> {
+    let store = volee_store::Store::open(database?).ok()?;
+    let event = store.end_of_call(&params.session, &params.id).ok()??;
+    told::told(&event, &params.id, params.from.as_ref())
+}
+
 /// Answers `launched.output`.
 pub(crate) async fn output(
     shared: &Arc<Shared>,
@@ -88,6 +97,8 @@ pub(crate) async fn output(
 ) -> Result<Output, DaemonError> {
     let snapshot = snapshot_for(shared, peer).await?;
     let now = shared.now();
+    let services = shared.services.get();
+    let database = services.and_then(|services| services.database.clone());
     blocking(move || {
         let none = |why| Output {
             none: Some(why),
@@ -98,11 +109,22 @@ pub(crate) async fn output(
         };
         let launched = find::locate(&snapshot, &params.session, &params.id);
         let (file, runs) = file_of(&launched, (&params.session, &params.id), now);
+        let given = matches!(launched.place, Place::Given(_));
         let read = file.and_then(|path| read::follow(&path, params.from.as_ref()));
+        let mut read = match read {
+            // Claude Code removed the file: what it gave the agent then may be stored.
+            Err(NoOutput::Gone) => {
+                stored(database.as_deref(), &params).unwrap_or_else(|| none(NoOutput::Gone))
+            }
+            read => read.unwrap_or_else(none),
+        };
+        if given {
+            read.exited = read::exited(&mut read.lines, read.open.is_some() || read.more);
+        }
         Output {
             command: launched.command,
             runs,
-            ..read.unwrap_or_else(none)
+            ..read
         }
     })
     .await

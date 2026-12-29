@@ -36,7 +36,9 @@ Measured with Claude Code 2.1.358 on macOS:
    under a card opens that one. `O` as in output: `R` is the risk in the work screen, and is kept
    free elsewhere for a review.
 2. The text follows its end. Once the person went up nothing moves, the bottom line counts what
-   arrived, and `G` goes back. It is read, searched and copied with the keys of ADR 0073.
+   arrived, and `G` goes back. It is read and copied with the keys of ADR 0073: `v` or `V` selects,
+   the keys of Vim move, `y` copies and `esc` leaves the selection, the window staying open. Its
+   search is not wired here yet.
 3. **`+` on a mission stays a tree.** Same trunk, same links and points: the mission on top, its
    agents, and **one card per thing that runs, linked to the agent that launched it**. The sign and
    the colour of the frame say its kind. The card of a command says what it does, the command, since
@@ -64,16 +66,25 @@ Measured with Claude Code 2.1.358 on macOS:
    it cannot be read.
 10. **Nothing is kept.** The text is in no database, no log and no error. The daemon reads when it is
     asked, and nobody asks when neither the window nor a card is on the screen.
+
+    One source is not a file. When a command the agent waited for ends, Claude Code removes its
+    file, and what it gave the agent is in the hook event of that end, which volee stores as it
+    stores every hook event. The window reads it from there when it is asked: the same caller only,
+    the same bound, the same cleaning, and nothing more is stored for it. The window says that the
+    text is what Claude Code gave its agent, since Claude Code may have shortened it.
 11. It reads the end only, with a bound: 256 KB when the window opens, then what is new; for the
     cards of `+`, three lines from the last 4 KB, 24 commands at most, all in one request, once a
     second.
 12. Colours and terminal codes are removed, a line rewritten in place shows its last state, and no
-    control character reaches the terminal of the person.
+    control character reaches the terminal of the person. The line Claude Code adds after what a
+    command in the background wrote, `[exited with code N]`, is not a line of the command: it is
+    taken out of the text and its code is said beside the state, as said by Claude Code.
 13. **volee stops nothing and writes nothing to a command**: there is no key for it.
 
 ### What it says when it does not know
 
-14. When the output cannot be read, volee says why: thrown away, removed, a pipe. When a process is
+14. A command the agent waited for that failed is listed however short it was: a failure is what
+    the person looks for. When the output cannot be read, volee says why: thrown away, removed, a pipe. When a process is
     gone and nothing said how, it says « ended, volee does not know how », never « done ».
 15. « Nothing written for 6 min » is a fact and is written as one. volee does not say that a command
     hangs.

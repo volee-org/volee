@@ -745,6 +745,7 @@ fn drawn(
     }
     let mut hits = Vec::new();
     for (at, node) in nodes.iter().enumerate() {
+        let mut under = Vec::new();
         // A new card waits for its link, then draws its border.
         let root = linked && at == 0;
         let wait = if linked { EDGE_MS } else { 0 };
@@ -757,12 +758,16 @@ fn drawn(
             }
             _ => match node.look {
                 Look::Line => super::zoom::line(app, window, buffer, node),
-                Look::Large | Look::Whole => super::zoom::card(app, window, buffer, node),
+                Look::Large | Look::Whole => {
+                    under = super::zoom::card(app, window, buffer, node);
+                }
             },
         }
         if let Some(rect) = window.on_screen(node.x, node.y, node.width, node.height) {
             hits.push((rect, node.agent.session_id.clone()));
         }
+        // After the card: a click on one of these lines is found first.
+        hits.append(&mut under);
     }
     hits
 }

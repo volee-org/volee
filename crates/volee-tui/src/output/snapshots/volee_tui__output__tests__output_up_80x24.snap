@@ -23,6 +23,6 @@ expression: "screen(&mut app, width, height)"
 ┃ ║  test orders::case_077 ... ok                                            ║ ┃
 ┃ ║  ↓ 12 new lines · G goes back to the end                                 ║ ┃
 ┃ ║                                                                          ║ ┃
-┃ ║  tab next   ↑↓ read   G end   o conversation   esc back                  ║ ┃
+┃ ║  tab next   ↑↓ read   v select   G end   o conversation   esc back       ║ ┃
 ┗━╚══════════════════════════════════════════════════════════════════════════╝━┛
  OUTPUT   esc back

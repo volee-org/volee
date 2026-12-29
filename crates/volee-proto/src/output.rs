@@ -143,6 +143,14 @@ pub struct Output {
     /// Where this reading stopped: the `from` of the next request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<Place>,
+    /// The code Claude Code said the command ended with, in a line it adds after what
+    /// the command wrote: that line is not among `lines`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exited: Option<i32>,
+    /// The text is what Claude Code gave the agent when the command ended, read from
+    /// the event volee stored: the file itself is gone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub told: bool,
 }
 
 /// Reads what a command writes, from where the last answer stopped. Only an open

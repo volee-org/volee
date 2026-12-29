@@ -11,7 +11,7 @@ use volee_proto::ui::{CALLS, Did, Drone, DroneEnd, DroneSource, How};
 
 use super::{exit_code, text, words};
 
-/// A command in front that ended sooner than this is not listed: it was never shown.
+/// A command in front that ended well sooner than this is not listed: it was never shown.
 pub(super) const SHOWN_MS: i64 = 3_000;
 
 /// A tool call of the main thread.
@@ -97,7 +97,8 @@ impl Lately {
         self.stays.iter().any(|one| one == id)
     }
 
-    /// The commands in front that ended and lasted long enough to be shown. When one
+    /// The commands in front that ended and lasted long enough to be shown, and those
+    /// that failed. When one
     /// nobody told the end of stopped is not known here: only the process table saw it
     /// ([`crate::ui::programs::wait`]).
     pub(super) fn ended(&self) -> impl Iterator<Item = Drone> {
@@ -105,7 +106,11 @@ impl Lately {
             .fronts
             .iter()
             .filter(|front| front.how != Some(How::Unknown))
-            .filter(|front| front.ended_at.is_some_and(|end| end - front.at >= SHOWN_MS));
+            // A failure is listed however short it was: it is what the person looks for.
+            .filter(|front| {
+                let shown = |end: i64| end - front.at >= SHOWN_MS;
+                front.ended_at.is_some_and(shown) || front.how == Some(How::Failed)
+            });
         over.map(|front| Drone {
             ended_at: front.ended_at,
             how: front.how,
