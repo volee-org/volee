@@ -103,6 +103,7 @@
   - [0072. An agent can ask what you think, and go on](adr/0072-an-agent-asks-what-you-think.md)
   - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
   - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
+  - [0078. Each role has instructions of its own](adr/0078-each-role-has-instructions-of-its-own.md)
   - [Template](adr/template.md)
 
 # Project
