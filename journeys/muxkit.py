@@ -267,6 +267,16 @@ def named_on_top(screen, agent, multiplexer):
     return bool(said) and said[1].split("  ·  ")[-1] == "in " + multiplexer
 
 
+def hears(ui):
+    """Whether `/` opens the filter, which is closed again. herdr 0.8.2 loses the keys of the first
+    second in a pane that has just come in front, before volee gets them: a person presses again."""
+    ui.keys("/")
+    if not ui.sees("║  / ", timeout=1):
+        return False
+    ui.keys("Escape")
+    return ui.lacks("║  / ", timeout=3)
+
+
 def steps(j, mux):
     ui = mux.screen
     agent = start_agent(j, mux, "one")
@@ -274,6 +284,7 @@ def steps(j, mux):
     j.require("the agent rests", K.rest(j, agent))
     volee = start_volee(j, mux)
     j.require("volee lists the agent", ui.sees(agent.name[:12], timeout=40))
+    j.require("the keyboard reaches volee", j.wait(lambda: hears(ui), 20), ui.screen())
 
     # ---- Enter: in volee ----------------------------------------------------------------
     j.require("Enter opens the agent in volee", K.open_view(j, ui, agent))
