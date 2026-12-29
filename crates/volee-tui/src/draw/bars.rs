@@ -276,7 +276,12 @@ fn under(app: &App) -> Option<Vec<Part>> {
         let words = format!("the lead answers for you ({how})");
         add(&mut parts, words, fg(theme::PEACH), press);
     }
-    let without = app.without_role().len();
+    // Outside the first start, the sessions nobody ranked are counted.
+    let without = if app.newcomer() {
+        0
+    } else {
+        app.without_role().len()
+    };
     let again = app.to_resume();
     // What the counts after the advice take, at most.
     let counts = if again > 0 { 24 } else { 0 } + if without > 0 { 38 } else { 0 };
@@ -301,7 +306,7 @@ fn under(app: &App) -> Option<Vec<Part>> {
     }
     // Outside the first start, the sessions nobody ranked are counted, with the
     // key that ranks them.
-    if without > 0 && !app.newcomer() {
+    if without > 0 {
         let mut words = format!("◇ {without} without a role");
         if app.can_press(Do::Link).is_ok() {
             words = format!("{words} · {} links them", crate::gestures::LINK.label());

@@ -12,12 +12,12 @@ expression: shown
 ┃ ║  practice: auto_merge                                                    ║ ┃
 ┃ ║                                                                          ║ ┃
 ┃ ║  Seen: builder is done: fix/cart can merge into main.                    ║ ┃
-┃ ║  Why: its checks pass (low risk), and it only waits for your key.        ║ ┃
+┃ ║  Why: it passes what a merge asks (low risk), and only waits for your    ║ ┃
+┃ ║  key.                                                                    ║ ┃
 ┃ ║                                                                          ║ ┃
 ┃ ║  y  yes: volee merges fix/cart into main now.                            ║ ┃
 ┃ ║  a  always: volee looks after it by itself, for the project shop.        ║ ┃
 ┃ ║  n  not now: a second one for this project ends this advice.             ║ ┃
-┃ ║                                                                          ║ ┃
 ┃ ║                                                                          ║ ┃
 ┃ ║  y yes   n not now   a always   esc later                                ║ ┃
 ┃ ╚══════════════════════════════════════════════════════════════════════════╝ ┃

@@ -20,12 +20,12 @@ expression: shown
 │                     ║  practice: auto_merge                                                    ║───────────────────╯ ┃
 │                     ║                                                                          ║━ ▷1 ◉ permission ━┓ ┃
 │                     ║  Seen: builder is done: fix/cart can merge into main.                    ║               38% ┃ ┃
-│                     ║  Why: its checks pass (low risk), and it only waits for your key.        ║er · o detail ━━━━━┛ ┃
-│                     ║                                                                          ║              2 min  ┃
-│                     ║  y  yes: volee merges fix/cart into main now.                            ║d             4 min  ┃
-│                     ║  a  always: volee looks after it by itself, for the project shop.        ║orkspace      5 min  ┃
-│                     ║  n  not now: a second one for this project ends this advice.             ║finished · 26 min ─╮ ┃
-│                     ║                                                                          ║                   │ ┃
+│                     ║  Why: it passes what a merge asks (low risk), and only waits for your    ║er · o detail ━━━━━┛ ┃
+│                     ║  key.                                                                    ║              2 min  ┃
+│                     ║                                                                          ║d             4 min  ┃
+│                     ║  y  yes: volee merges fix/cart into main now.                            ║orkspace      5 min  ┃
+│                     ║  a  always: volee looks after it by itself, for the project shop.        ║finished · 26 min ─╮ ┃
+│                     ║  n  not now: a second one for this project ends this advice.             ║                   │ ┃
 ╰─ ? keys ────────────║                                                                          ║ders endpoints     │ ┃
 ╭─ api-orders ────────║  y yes   n not now   a always   esc later                                ║                   │ ┃
 │ ◉ permission · 12 mi╚══════════════════════════════════════════════════════════════════════════╝                   │ ┃

@@ -321,7 +321,7 @@ fn advised(yes: bool) -> View {
         subject: Subject::Project("shop".to_owned()),
         about: "builder, in shop".to_owned(),
         seen: "builder is done: fix/cart can merge into main".to_owned(),
-        why: "its checks pass (low risk), and it only waits for your key".to_owned(),
+        why: "it passes what a merge asks (low risk), and only waits for your key".to_owned(),
         yes: yes.then(|| "merges fix/cart into main now".to_owned()),
         always: Scope::Project("shop".to_owned()),
     });
@@ -352,7 +352,7 @@ fn the_why_is_shortened_before_the_fact() {
     let advice = advised(true).advice.unwrap();
     let narrow = super::advice::line(&advice, 60);
     assert!(narrow.contains(&advice.seen), "{narrow}");
-    assert!(!narrow.contains("its checks"), "{narrow}");
+    assert!(!narrow.contains("it passes"), "{narrow}");
     assert!(narrow.ends_with("! answers"), "{narrow}");
     let wide = super::advice::line(&advice, 170);
     assert!(wide.contains(&advice.why), "{wide}");

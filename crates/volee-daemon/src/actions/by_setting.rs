@@ -165,14 +165,15 @@ impl Actions {
                 "{name} is done: {} can merge into {}",
                 target.branch, target.base
             ),
-            why: format!("its checks pass ({reason}), and it only waits for your key"),
+            why: format!("it passes what a merge asks ({reason}), and only waits for your key"),
             cost: 0,
             yes: Some((
                 format!("merges {} into {} now", target.branch, target.base),
                 Arc::new(move || {
                     let done = actions.merge(&card, By::Advice(&why), false);
                     if done.ok {
-                        Ok(done.message)
+                        let undo = "To undo it: revert that merge on its base";
+                        Ok(format!("{} {undo}", done.message))
                     } else {
                         Err(done.message)
                     }

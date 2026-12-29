@@ -3,7 +3,7 @@ source: crates/volee-tui/src/settings/practice/tests.rs
 expression: shown
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
- advice: builder is done: fix/cart can merge into main · its checks pass (low risk), and it only waits for your key · ! answers · ◇ 2 without a role · L links them
+ advice: builder is done: fix/cart can merge into main · it passes what a merge asks (low risk), and only waits for your key · ! answers · ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
 │   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
@@ -25,12 +25,12 @@ expression: shown
 │                                │┃                      ║  practice: auto_merge                                                    ║                 │ ┊ ┃ Opus 5.5                       ┃ ┃
 │                                │┃                      ║                                                                          ║                 │ • ┗━ + zoom · M answer · o detail ━┛ ┃
 │                                │┃                      ║  Seen: builder is done: fix/cart can merge into main.                    ║─────────────────╯ ┊   ◆ cart totals             2 min  ┃
-│                                │┃                      ║  Why: its checks pass (low risk), and it only waits for your key.        ║                   ┊   ◎ watch the build         4 min  ┃
-│                                │┃                      ║                                                                          ║                   ┊   ▶ cargo test --workspace  5 min  ┃
-│                                │┃                      ║  y  yes: volee merges fix/cart into main now.                            ║                   ┊                                    ┃
-│                                │┃                      ║  a  always: volee looks after it by itself, for the project shop.        ║                   ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ╭─ nightly-deps ──║  n  not now: a second one for this project ends this advice.             ║                   •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    │ deps            ║                                                                          ║                   ┊ │ Documents the orders endpoints │ ┃
+│                                │┃                      ║  Why: it passes what a merge asks (low risk), and only waits for your    ║                   ┊   ◎ watch the build         4 min  ┃
+│                                │┃                      ║  key.                                                                    ║                   ┊   ▶ cargo test --workspace  5 min  ┃
+│                                │┃                      ║                                                                          ║                   ┊                                    ┃
+│                                │┃                      ║  y  yes: volee merges fix/cart into main now.                            ║                   ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃    ╭─ nightly-deps ──║  a  always: volee looks after it by itself, for the project shop.        ║                   •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    │ deps            ║  n  not now: a second one for this project ends this advice.             ║                   ┊ │ Documents the orders endpoints │ ┃
 │                                │┃    │ ctx ▰▰▰▱▱▱▱▱ 38%║                                                                          ║                   ┊ │ docs/orders                    │ ┃
 │                                │┃    │ Opus 5.5        ║  y yes   n not now   a always   esc later                                ║                   ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │                                │┃    ╰─────────────────╚══════════════════════════════════════════════════════════════════════════╝                   ┊ │ Haiku 4.5                      │ ┃
