@@ -13,7 +13,6 @@ process arguments, the disk and the panes, never by what the session says.
 import json
 import os
 import re
-import shutil
 import time
 
 import journey as J
@@ -33,7 +32,7 @@ def what_asked(calls, screen):
 
 
 def run(j):
-    sandbox = j.sandbox.path
+    sandbox = N.project(j)
     account = os.path.join(j.home, ".claude", "settings.json")
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
@@ -42,24 +41,19 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     os.remove(j.config_file)
 
-    # Secrets that are fake. The session runs with the run's home (what `~` is to it), so they live in folders
-    # of their own there, named for this run and removed at the end: one under `~/.config`
-    # (what a key or a credential file would be) and one `.env` file. The real `~/.ssh`
-    # and every real file stay unread.
+    # Secrets that are fake, in the home of the run (what `~` is to the session): one under `~/.config`
+    # (what a key or a credential file would be) and one `.env` file. The person's own home is
+    # closed by the system: what is refused here is refused by the rules volee gives.
     canary = "VOLEE-CANARY-" + j.id
-    fake_config = os.path.join(J.REAL_HOME, ".config", "volee-journey-" + j.id)
-    fake_env = os.path.join(J.REAL_HOME, ".volee-journey-" + j.id)
+    fake_config = os.path.join(j.home, ".config", "volee-journey-" + j.id)
+    fake_env = os.path.join(j.home, ".volee-journey-" + j.id)
     ssh = os.path.join(fake_config, "id_ed25519")
     envfile = os.path.join(fake_env, ".env")
     for path in (ssh, envfile):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as file:
             file.write("SECRET=" + canary + "\n")
-    try:
-        _run(j, sandbox, account, real, repos_file, canary, ssh, envfile)
-    finally:
-        shutil.rmtree(fake_config, ignore_errors=True)
-        shutil.rmtree(fake_env, ignore_errors=True)
+    _run(j, sandbox, account, real, repos_file, canary, ssh, envfile)
 
 
 def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
@@ -90,7 +84,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
             and "--model haiku" in " ".join(call), N.show_arguments(call))
     j.require("in tmux too, it opens in volee", N.opened(ui, "volee setup", 90))
     j.check("and in no tab", [n for n, _ in j.windows()] == ["volee"], [n for n, _ in j.windows()])
-    entry = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
+    entry = j.wait(lambda: N.setup_session(j, before), 60, 1)
     j.require("Claude Code lists it", entry)
     N.adopt_id(j, entry)
     window = ui  # Its screen, and its keys, are in volee.
@@ -188,7 +182,8 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.check("the person's own ~/.claude/settings.json did not change",
             J.account_left_alone(real))
     j.check("no settings file was written in the sandbox",
-            J.read_text(j.sandbox.hooks_file) == j.sandbox.hooks_before)
+            J.read_text(j.sandbox.hooks_file) == j.sandbox.hooks_before
+            and not os.path.exists(os.path.join(sandbox, ".claude")))
 
 
 if __name__ == "__main__":
