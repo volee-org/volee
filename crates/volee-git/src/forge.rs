@@ -1099,23 +1099,23 @@ mod tests {
             pr.checks
         };
         let (once, passing) = (ChecksState::PassingOnce, ChecksState::Passing);
-        let (one, two) = (Some(&["a"][..]), Some(&["a", "b"][..]));
-        assert_eq!(read_at("x", passing, one, 0), once);
-        assert_eq!(read_at("x", passing, one, 59), once);
+        let (alone, both) = (Some(&["a"][..]), Some(&["a", "b"][..]));
+        assert_eq!(read_at("x", passing, alone, 0), once);
+        assert_eq!(read_at("x", passing, alone, 59), once);
         // A reading that did not ask for the checks changes nothing.
         read_at("x", ChecksState::Unread, None, 59);
-        assert_eq!(read_at("x", passing, one, 60), passing);
+        assert_eq!(read_at("x", passing, alone, 60), passing);
         // Another check, as many under other names, one that runs, a new commit: each
         // starts again.
-        assert_eq!(read_at("x", passing, two, 200), once);
+        assert_eq!(read_at("x", passing, both, 200), once);
         assert_eq!(read_at("x", passing, Some(&["a", "c"]), 300), once);
         assert_eq!(
-            read_at("x", ChecksState::Pending, two, 400),
+            read_at("x", ChecksState::Pending, both, 400),
             ChecksState::Pending
         );
-        assert_eq!(read_at("x", passing, two, 500), once);
-        assert_eq!(read_at("y", passing, two, 600), once);
-        assert_eq!(read_at("y", passing, two, 660), passing);
+        assert_eq!(read_at("x", passing, both, 500), once);
+        assert_eq!(read_at("y", passing, both, 600), once);
+        assert_eq!(read_at("y", passing, both, 660), passing);
     }
 
     #[test]
