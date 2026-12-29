@@ -108,14 +108,6 @@ def readable(home, binaries=()):
     return found + [os.path.realpath(path) for path in binaries if path]
 
 
-def tried():
-    """The volee programs a run is given, by its words and by its environment."""
-    words = sys.argv[1:]
-    given = [word.split("=", 1)[1] for word in words if word.startswith("--volee=")]
-    given += [after for word, after in zip(words, words[1:]) if word == "--volee"]
-    return given + [os.environ.get("VOLEE_JOURNEY_OLDER")]
-
-
 def protected(home, sockets=(), unlisted=(), **more):
     """What a journey can neither write to, call nor run while it is inside the fence, for the
     person whose home is `home`. `more` says what it cannot read (`fence.Protected`)."""
@@ -144,7 +136,7 @@ HOMES = os.path.dirname(REAL_HOME)
 SESSIONS = "^/private/tmp/claude-{}/{}".format(os.getuid(), re.escape(re.sub(r"[^A-Za-z0-9]", "-", REAL_HOME)))
 PROTECTED = protected(REAL_HOME, sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
                       unlisted=[DAEMON_ROOT, "/tmp"] + ([os.path.dirname(SANDBOXES)] if os.environ.get(LANE) else []),
-                      closed=[HOMES, "/Volumes"], readable=readable(REAL_HOME, tried()), writable=[SANDBOXES],
+                      closed=[HOMES, "/Volumes"], readable=readable(REAL_HOME, [os.environ.get("VOLEE_JOURNEY_OLDER")]), writable=[SANDBOXES],
                       secret=[SESSIONS])
 
 
@@ -1650,12 +1642,15 @@ def main(name, run, sandbox=None, description=None, rex=False):
         proofs = os.environ.get("VOLEE_JOURNEY_PROOFS")
         if proofs:
             os.makedirs(proofs, exist_ok=True)
-        if not args.volee:  # Nothing is built inside: neither the sources nor cargo can be read.
-            sys.argv += ["--volee", build()]
-            PROTECTED.readable.append(os.path.realpath(sys.argv[-1]))
+            proofs = os.environ["VOLEE_JOURNEY_PROOFS"] = os.path.abspath(proofs)
+        # Nothing is built inside: neither the sources nor cargo can be read. The last word wins.
+        binary = os.path.abspath(args.volee) if args.volee else build()
+        PROTECTED.readable.append(os.path.realpath(binary))
         fence.witness(TOKEN_DIR)
         sys.stdout.flush()
-        sys.exit(fence.run([sys.executable] + sys.argv, PROTECTED, [proofs] if proofs else []))
+        # From a folder that is open: Python does not start in one it cannot read.
+        sys.exit(fence.run([sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:], "--volee", binary],
+                           PROTECTED, [proofs] if proofs else [], cwd=os.path.dirname(os.path.abspath(__file__))))
     elif os.environ.get("VOLEE_JOURNEY_UNFENCED") != "1":
         raise SystemExit("not run: {}. Nothing would refuse what touches your own Claude Code; "
                          "VOLEE_JOURNEY_UNFENCED=1 runs it all the same".format(
