@@ -447,3 +447,21 @@ fn a_daemon_that_does_not_know_the_last_lines_is_not_asked_again() {
     let drawn = screen(&mut app, 190, 50);
     assert!(!drawn.contains("LAST LINES"), "{drawn}");
 }
+
+#[test]
+fn the_page_of_a_mission_says_the_last_lines_under_what_its_agent_runs() {
+    let mut app = zoomed();
+    let on = launcher(&app);
+    let chief = app
+        .agent(&on)
+        .and_then(|agent| crate::tree::chief_of(&app, agent));
+    let chief = chief.map(|chief| chief.session_id.clone());
+    app.zoom.on = vec![chief.unwrap_or(on)];
+    let wanted = app.tails_wanted();
+    assert!(wanted.iter().any(|which| which.id == "c1"), "{wanted:?}");
+    let read = tails(&app);
+    app.tails_read(Ok(read));
+    let drawn = screen(&mut app, 190, 50);
+    assert!(drawn.contains("test orders::case_009 ... ok"), "{drawn}");
+    assert!(drawn.contains("last line 4 s ago"), "{drawn}");
+}

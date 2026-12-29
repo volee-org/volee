@@ -652,21 +652,39 @@ impl App {
         else {
             return Vec::new();
         };
-        crate::tree::drones(self, agent)
-            .into_iter()
-            .map(|at| {
-                let (what, state, style) =
-                    crate::draw::cards::subagent_line(self, &agent.drones[at]);
-                Row {
-                    left: vec![
-                        (format!("{}◇ ", " ".repeat(UNDER)), fg(style)),
-                        (honest(&what), fg(theme::DIM)),
-                    ],
-                    right: vec![(state, fg(style))],
+        let mut rows = Vec::new();
+        for at in crate::tree::drones(self, agent) {
+            let drone = &agent.drones[at];
+            let (what, state, style) = crate::draw::cards::subagent_line(self, drone);
+            rows.push(Row {
+                left: vec![
+                    (format!("{}◇ ", " ".repeat(UNDER)), fg(style)),
+                    (honest(&what), fg(theme::DIM)),
+                ],
+                right: vec![(state, fg(style))],
+                of: Some(action.id),
+            });
+            // Its last lines, while it runs and the daemon reads them (ADR 0074).
+            let tail = self.tail_of(&agent.session_id, &drone.id);
+            let tail = tail.filter(|_| drone.ended_at.is_none());
+            for (line, said) in tail
+                .into_iter()
+                .flat_map(|tail| tail.lines.iter().enumerate())
+            {
+                let wrote = tail
+                    .filter(|_| line == 0)
+                    .and_then(|tail| crate::output::wrote(self.now, tail.wrote_at, true));
+                rows.push(Row {
+                    left: vec![(
+                        format!("{}{}", " ".repeat(UNDER + 2), honest(&said.text)),
+                        fg(theme::TEXT),
+                    )],
+                    right: wrote.into_iter().map(|w| (w, fg(theme::DIM))).collect(),
                     of: Some(action.id),
-                }
-            })
-            .collect()
+                });
+            }
+        }
+        rows
     }
 
     /// What a version waits for, or what can be done now that it does not.
