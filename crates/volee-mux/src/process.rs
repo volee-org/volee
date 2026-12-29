@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::BuildHasher;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
@@ -103,6 +103,81 @@ pub fn commands() -> Option<HashMap<u32, String>> {
         Some((pid.parse().ok()?, command.trim().to_owned()))
     };
     Some(out.lines().filter_map(read).collect())
+}
+
+/// One running program by its pid, with its age and its start. `None` when it
+/// no longer runs, or `ps` did not answer.
+#[must_use]
+pub fn row_of(pid: u32) -> Option<Row> {
+    let mut command = ps();
+    command.args(["-ww", "-o", "pid=,ppid=,etime=,lstart=", "-p"]);
+    command.arg(pid.to_string());
+    let out = exec::run(command, "", TIMEOUT).ok()?;
+    let mut found = rows(&out);
+    if cfg!(target_os = "linux") {
+        read_proc(&mut found, Path::new("/proc"), false);
+    }
+    found.into_iter().find(|row| row.pid == pid)
+}
+
+/// Where a program writes its standard output.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Writes {
+    /// To a file that is still there.
+    File(PathBuf),
+    /// To a file that has no name left: it was removed.
+    Removed,
+    /// To another program.
+    Pipe,
+    /// Nowhere: what it writes is thrown away.
+    Nowhere,
+    /// To something else, such as a terminal or a socket.
+    Other,
+}
+
+/// Where `pid` writes its standard output, as the system says now. `None` when
+/// it does not say: the program ended, is another user's, or the tool that
+/// tells is missing. Only the name is asked for, nothing is opened.
+#[must_use]
+pub fn writes_to(pid: u32) -> Option<Writes> {
+    if cfg!(target_os = "linux") {
+        let link = std::fs::read_link(format!("/proc/{pid}/fd/1")).ok()?;
+        return Some(writes_in_link(&link.to_string_lossy()));
+    }
+    let mut command = Command::new("lsof");
+    command.args(["-a", "-p", &pid.to_string(), "-d", "1", "-Fnkt"]);
+    let out = exec::run(command, "", TIMEOUT).ok()?;
+    writes_in_lsof(&out)
+}
+
+/// Reads what `/proc/<pid>/fd/1` points to.
+fn writes_in_link(target: &str) -> Writes {
+    if target == "/dev/null" {
+        Writes::Nowhere
+    } else if target.starts_with("pipe:") {
+        Writes::Pipe
+    } else if target.starts_with('/') && target.ends_with(" (deleted)") {
+        Writes::Removed
+    } else if target.starts_with('/') && !target.starts_with("/dev/") {
+        Writes::File(PathBuf::from(target))
+    } else {
+        Writes::Other
+    }
+}
+
+/// Reads `lsof -a -p <pid> -d 1 -Fnkt`: the type of the file, how many names it
+/// has left and its name. `None` when no descriptor is told.
+fn writes_in_lsof(out: &str) -> Option<Writes> {
+    let field = |letter: char| out.lines().find_map(|line| line.strip_prefix(letter));
+    let kind = field('t')?;
+    let name = field('n').unwrap_or_default();
+    Some(match kind {
+        "REG" if field('k') == Some("0") => Writes::Removed,
+        "REG" if name.starts_with('/') => Writes::File(PathBuf::from(name)),
+        "PIPE" | "FIFO" => Writes::Pipe,
+        "CHR" if name == "/dev/null" => Writes::Nowhere,
+        _ => Writes::Other,
+    })
 }
 
 /// What Linux says better than its `ps`: when a program started, counted by
@@ -515,6 +590,45 @@ pub(crate) mod tests {
             lineage(&parse(table), &[25879]),
             [25879, 25878, 25876, 24525, 24524]
         );
+    }
+
+    #[test]
+    fn where_a_program_writes_is_read_from_lsof() {
+        let file = "p10\nf1\ntREG\nk1\nn/tmp/run/tasks/b1.output\n";
+        let expected = Writes::File(PathBuf::from("/tmp/run/tasks/b1.output"));
+        assert_eq!(writes_in_lsof(file), Some(expected));
+        let removed = "p10\nf1\ntREG\nk0\nn/tmp/run/tasks/b1.output\n";
+        assert_eq!(writes_in_lsof(removed), Some(Writes::Removed));
+        let pipe = "p10\nf1\ntPIPE\nn->0x81500d89e2e1a834\n";
+        assert_eq!(writes_in_lsof(pipe), Some(Writes::Pipe));
+        let null = "p10\nf1\ntCHR\nk1\nn/dev/null\n";
+        assert_eq!(writes_in_lsof(null), Some(Writes::Nowhere));
+        let terminal = "p10\nf1\ntCHR\nk1\nn/dev/ttys004\n";
+        assert_eq!(writes_in_lsof(terminal), Some(Writes::Other));
+        assert_eq!(writes_in_lsof(""), None);
+        assert_eq!(writes_in_lsof("p10\n"), None);
+    }
+
+    #[test]
+    fn where_a_program_writes_is_read_from_proc() {
+        let file = Writes::File(PathBuf::from("/tmp/run/b1.output"));
+        assert_eq!(writes_in_link("/tmp/run/b1.output"), file);
+        assert_eq!(
+            writes_in_link("/tmp/run/b1.output (deleted)"),
+            Writes::Removed
+        );
+        assert_eq!(writes_in_link("pipe:[4242]"), Writes::Pipe);
+        assert_eq!(writes_in_link("/dev/null"), Writes::Nowhere);
+        assert_eq!(writes_in_link("/dev/pts/3"), Writes::Other);
+        assert_eq!(writes_in_link("socket:[77]"), Writes::Other);
+    }
+
+    #[test]
+    fn this_very_program_has_a_row_and_one_start() {
+        let me = std::process::id();
+        let row = row_of(me).expect("ps lists the test");
+        assert_eq!(row.pid, me);
+        assert_eq!(row_of(me).map(|again| again.start), Some(row.start));
     }
 
     #[test]

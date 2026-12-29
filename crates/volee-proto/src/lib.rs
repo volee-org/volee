@@ -37,6 +37,7 @@ pub mod letters;
 pub mod methods;
 pub mod mission;
 pub mod notice;
+pub mod output;
 pub mod paths;
 pub mod plumage;
 pub mod practice;
