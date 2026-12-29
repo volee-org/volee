@@ -3592,7 +3592,9 @@ async fn comes_too_late(world: &World, late: NewAgent, launch: &str) {
     let refused = world.follow(late, "late", common::a_process()).await;
     let why = refused.expect_err("two agents have the action");
     assert!(why.contains("the action 2 started already"), "{why}");
-    let card = world.mission("cart", |_| true).await;
+    // The card follows what is written a moment later.
+    let has = |m: &MissionCard| of(m, 2).agent.as_deref() == Some(launch);
+    let card = world.mission("cart", has).await;
     assert_eq!(of(&card, 2).agent.as_deref(), Some(launch), "{card:?}");
 }
 
