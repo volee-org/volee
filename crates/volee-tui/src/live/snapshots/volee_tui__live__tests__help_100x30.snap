@@ -12,23 +12,23 @@ expression: "screen(&mut app, width, height)"
 │ ║line 6 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
 │ ║line 7 ─────║    n            what waits for you elsewhere                       ║──────────›║╮ ┃
 │ ║line 8 ─────║    d            the diff of its work                               ║──────────›║│ ┃
-│ ║line 9 ─────║    x            it does not wait for you: sets a guess aside       ║──────────›║│ ┃
-│ ║line 10 ────║    ,            its settings: model, effort, permissions           ║──────────›║╯ ┃
-│ ║line 11 ────║    ] [          the next agent, the one before                     ║──────────›║┓ ┃
-│ ║line 12 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║┃ ┃
-│ ║line 13 ────║    q  esc       close: the agent goes on                           ║──────────›║┃ ┃
-╰─║line 14 ────║  INSERT: EVERY KEY GOES TO THE AGENT                               ║──────────›║┛ ┃
-╭─║line 15 ────║    ctrl+q       stop writing (NORMAL); again: close                ║──────────›║╮ ┃
-│ ║line 16 ────║    esc          no way out: the agent's, it interrupts its turn    ║──────────›║│ ┃
-│ ║line 17 ────║    ctrl+c       the agent's too, as in its own terminal            ║──────────›║│ ┃
-│ ║line 18 ────║  IN BOTH                                                           ║──────────›║╯ ┃
-│ ║line 19 ────║    wheel        move in what it wrote before                       ║──────────›║╮ ┃
-│ ║line 20 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║│ ┃
-│ ║line 21 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║│ ┃
-│ ║line 22 ────║                                                                    ║──────────›║╯ ┃
-│ ║line 23 ────║  esc close                                                         ║──────────›║  ┃
-│ ║line 24 ────║                                                                    ║──────────›║  ┃
-│ ║line 25 ────╚════════════════════════════════════════════════════════════════════╝──────────›║  ┃
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ ║line 9 ─────║    R            what it launched, and what it writes               ║──────────›║│ ┃
+│ ║line 10 ────║    x            it does not wait for you: sets a guess aside       ║──────────›║╯ ┃
+│ ║line 11 ────║    ,            its settings: model, effort, permissions           ║──────────›║┓ ┃
+│ ║line 12 ────║    ] [          the next agent, the one before                     ║──────────›║┃ ┃
+│ ║line 13 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║┃ ┃
+╰─║line 14 ────║    q  esc       close: the agent goes on                           ║──────────›║┛ ┃
+╭─║line 15 ────║  INSERT: EVERY KEY GOES TO THE AGENT                               ║──────────›║╮ ┃
+│ ║line 16 ────║    ctrl+q       stop writing (NORMAL); again: close                ║──────────›║│ ┃
+│ ║line 17 ────║    esc          no way out: the agent's, it interrupts its turn    ║──────────›║│ ┃
+│ ║line 18 ────║    ctrl+c       the agent's too, as in its own terminal            ║──────────›║╯ ┃
+│ ║line 19 ────║  IN BOTH                                                           ║──────────›║╮ ┃
+│ ║line 20 ────║    wheel        move in what it wrote before                       ║──────────›║│ ┃
+│ ║line 21 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║│ ┃
+│ ║line 22 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║╯ ┃
+│ ║line 23 ────║                                                                    ║──────────›║  ┃
+│ ║line 24 ────║  esc close                                                         ║──────────›║  ┃
+│ ║line 25 ────║                                                                    ║──────────›║  ┃
+│ ╚════════════╚════════════════════════════════════════════════════════════════════╝═══════════╝  ┃
 ╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   NORMAL   a window over api-orders: it has your keys

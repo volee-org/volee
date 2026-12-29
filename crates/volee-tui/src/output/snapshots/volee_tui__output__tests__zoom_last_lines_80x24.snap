@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: drawn
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
+┃                                ◆ checkout  ◉                                 ┃
+┃                                       │                                      ┃
+┃   ┏━ api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
+┃   ┃ ◉ permission · 12 min                                                ┃   ┃
+┃   ┃ Builds the orders API behind the cart                                ┃   ┃
+┃   ┃ Waits for you to allow a command.                                    ┃   ┃
+┃   ┃ 3 commits, not in main yet.                                          ┃   ┃
+┃   ┃ ◇ subagent: cart totals                                        2 min ┃   ┃
+┃   ┃ ◎ monitor: watch the build                                     4 min ┃   ┃
+┃   ┃ ▷ command: cargo test --workspace                              5 min ┃   ┃
+┃   ┃ ▫ program: gate.sh                                            30 min ┃   ┃
+┃   ┃ FINISHED                                                             ┃   ┃
+┃   ┃ ✓ subagent: pytest orders                          6 min · 3 min ago ┃   ┃
+┃   ┃ ✗ command: npm run lint                  failed, exit 2 · 19 min ago ┃   ┃
+┃   ┃ ✓ command: make migrate                           2 min · 38 min ago ┃   ┃
+┃   ┃ ✓ subagent: old search                              30 min · 1 h ago ┃   ┃
+┃   ┗━ M answer · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

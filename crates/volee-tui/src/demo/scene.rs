@@ -762,3 +762,37 @@ pub(super) fn worktrees() -> Vec<WorktreeRow> {
         worktree("docs", "old-links", 0, None, Some("merged into main")),
     ]
 }
+
+/// What a command of the demo writes: made up, and the same at each reading.
+pub(crate) fn output(now: i64, again: bool) -> volee_proto::output::Output {
+    use volee_proto::output::{Line, Output, Place};
+    let said = [
+        "   Compiling shop-api v0.4.2",
+        "    Finished `test` profile in 41.30s",
+        "     Running tests/orders.rs",
+        "running 18 tests",
+        "test orders::a_cart_keeps_its_lines ... ok",
+        "test orders::a_coupon_is_used_once ... ok",
+        "test orders::an_order_is_paid_once ... ok",
+    ];
+    let line = |text: &&str| Line {
+        text: (*text).to_owned(),
+        cut: false,
+    };
+    Output {
+        command: Some("cargo test --locked -- orders".to_owned()),
+        lines: if again {
+            Vec::new()
+        } else {
+            said.iter().map(line).collect()
+        },
+        open: Some(line(&"test orders::a_refund_goes_back_to_the_card ...")),
+        wrote_at: Some(now - 2_000),
+        next: Some(Place {
+            at: 1,
+            file: "demo".to_owned(),
+            in_line: false,
+        }),
+        ..Output::default()
+    }
+}

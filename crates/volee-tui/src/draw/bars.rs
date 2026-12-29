@@ -521,6 +521,7 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::Link(_))) => ("LINK", theme::YELLOW),
         (_, Some(Overlay::Diff(_))) => ("DIFF", theme::YELLOW),
         (_, Some(Overlay::Update(_))) => ("UPDATE", theme::YELLOW),
+        (_, Some(Overlay::Output)) => ("OUTPUT", theme::YELLOW),
         _ if app.filtering => ("FILTER", theme::YELLOW),
         _ => {
             if let Some((mode, color, _)) = acting {
@@ -544,6 +545,7 @@ fn over(app: &App) -> Option<&'static str> {
     if let Some(overlay) = &app.overlay {
         return Some(match overlay {
             Overlay::Leader(_) => "esc close   ⌫ back",
+            Overlay::Output => "esc back",
             Overlay::Themes(_) | Overlay::Sound(_) | Overlay::Wait(_) => "↵ keep   esc back",
             _ => "esc close",
         });

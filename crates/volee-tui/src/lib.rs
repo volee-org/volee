@@ -53,6 +53,7 @@ mod markdown;
 mod messages;
 mod missions;
 mod motion;
+mod output;
 mod picker;
 mod popup;
 mod portrait;
