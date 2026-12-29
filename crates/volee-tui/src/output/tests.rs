@@ -539,3 +539,63 @@ fn where_the_text_comes_from_is_said_and_the_code_claude_code_gave_is_apart() {
     let drawn = screen(&mut app, 190, 50);
     assert!(drawn.contains("exited with code 2"), "{drawn}");
 }
+
+// ---- selecting from the keyboard (ADR 0073) -------------------------------------
+
+#[test]
+fn v_selects_in_what_was_written_and_y_copies_it() {
+    let mut app = opened();
+    answer(&mut app, read(lines(0..10), 10));
+    screen(&mut app, 190, 50);
+    // A whole line, then the one above it too.
+    assert_eq!(key(&mut app, KeyCode::Char('V')), None);
+    for (width, height) in SIZES {
+        insta::assert_snapshot!(
+            format!("output_visual_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+    let drawn = screen(&mut app, 190, 50);
+    assert!(drawn.contains("VISUAL LINE · 1 line"), "{drawn}");
+    key(&mut app, KeyCode::Char('k'));
+    let drawn = screen(&mut app, 190, 50);
+    assert!(drawn.contains("VISUAL LINE · 2 lines"), "{drawn}");
+    // What arrives meanwhile moves nothing.
+    answer(&mut app, read(lines(10..14), 20));
+    assert_eq!(
+        screen(&mut app, 190, 50).replace("0 s ago", ""),
+        drawn.replace("0 s ago", "")
+    );
+    let copied = key(&mut app, KeyCode::Char('y'));
+    let texts: Vec<String> = lines(8..10).into_iter().map(|line| line.text).collect();
+    assert_eq!(copied, Some(Effect::Copy(texts.join("\n"))));
+    // The window is still open, and the selection is over.
+    assert_eq!(app.overlay, Some(Overlay::Output));
+    assert!(!screen(&mut app, 190, 50).contains("VISUAL"));
+}
+
+#[test]
+fn esc_leaves_the_selection_first_and_the_window_then() {
+    let mut app = opened();
+    answer(&mut app, read(lines(0..10), 10));
+    screen(&mut app, 190, 50);
+    key(&mut app, KeyCode::Char('v'));
+    assert!(screen(&mut app, 190, 50).contains("VISUAL · 1 line, 1 characters"));
+    // No key of the window acts while selecting: tab does not go to the next one.
+    let chosen = app.output.id.clone();
+    assert_eq!(key(&mut app, KeyCode::Tab), None);
+    assert_eq!(app.output.id, chosen);
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, Some(Overlay::Output));
+    assert!(!screen(&mut app, 190, 50).contains("VISUAL"));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, None);
+}
+
+#[test]
+fn nothing_is_selected_where_there_is_no_text() {
+    let mut app = opened();
+    screen(&mut app, 190, 50);
+    key(&mut app, KeyCode::Char('v'));
+    assert!(!screen(&mut app, 190, 50).contains("VISUAL"));
+}

@@ -2170,7 +2170,8 @@ impl App {
             return self.wait_key(window, key.code);
         }
         if self.overlay == Some(Overlay::Output) {
-            return self.output_key(key.code);
+            let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+            return self.output_key(key.code, ctrl);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);

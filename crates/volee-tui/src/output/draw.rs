@@ -19,7 +19,7 @@ const LIST: usize = 6;
 const COMMAND: usize = 3;
 
 /// `text` cut in rows of `width` columns at most, one at least.
-fn chop(text: &str, width: usize) -> Vec<&str> {
+pub(super) fn chop(text: &str, width: usize) -> Vec<&str> {
     let mut rows = Vec::new();
     let (mut start, mut used) = (0, 0);
     for (at, character) in text.char_indices() {
@@ -206,6 +206,10 @@ fn written(
         says(&["What it writes is not text.".to_owned()], fg(theme::DIM));
         return (String::new(), None);
     }
+    if let Some(selecting) = &app.output.selecting {
+        selecting.draw(buffer, text);
+        return (selecting.under(), None);
+    }
     let (shown, first) = rows(&app.output, wide, high);
     if shown.is_empty() {
         says(&["It wrote nothing yet.".to_owned()], fg(theme::DIM));
@@ -269,6 +273,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let bottom = room.bottom();
     let text = Rect::new(room.x, y, room.width, bottom.saturating_sub(y + 1));
     let (under, view) = written(app, buffer, text, drone);
+    let selecting = app.output.selecting.is_some();
     put(
         buffer,
         room.x,
@@ -277,12 +282,15 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
         &under,
         fg(theme::FAINT),
     );
-    let keys = if all.len() > 1 {
-        "tab next   ↑↓ read   G end   o conversation   esc back"
+    let keys = if selecting {
+        "h j k l w b move   v V kind   y copy   esc leave"
+    } else if all.len() > 1 {
+        "tab next   ↑↓ read   v select   G end   o conversation   esc back"
     } else {
-        "↑↓ read   G end   o conversation   esc back"
+        "↑↓ read   v select   G end   o conversation   esc back"
     };
     foot(buffer, inside, keys);
+    app.output.wide = usize::from(text.width);
     if let Some(view) = view {
         app.output.view = view;
     }

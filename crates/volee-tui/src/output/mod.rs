@@ -6,6 +6,7 @@
 //! is no key for it.
 
 mod draw;
+mod select;
 #[cfg(test)]
 mod tests;
 
@@ -74,6 +75,10 @@ pub(crate) struct Shown {
     seen: usize,
     /// The first line and the height of the text, as last drawn.
     view: (usize, usize),
+    /// The columns of the text, as last drawn.
+    wide: usize,
+    /// The selection being made with the keys of ADR 0073.
+    selecting: Option<select::Selecting>,
 }
 
 impl Shown {
@@ -289,7 +294,10 @@ impl App {
     }
 
     /// A key in the window. Nothing here reaches the command.
-    pub(crate) fn output_key(&mut self, code: KeyCode) -> Option<Effect> {
+    pub(crate) fn output_key(&mut self, code: KeyCode, ctrl: bool) -> Option<Effect> {
+        if self.output.selecting.is_some() {
+            return self.output_selecting_key(code, ctrl);
+        }
         let page = isize::try_from(self.output.view.1.max(2) - 1).unwrap_or(1);
         match code {
             KeyCode::Esc | KeyCode::Char('q') => {
@@ -310,6 +318,8 @@ impl App {
                 self.output.top = Some(self.output.dropped);
             }
             KeyCode::Char('G') | KeyCode::End => self.output.top = None,
+            KeyCode::Char('v') => self.output_select(crate::visual::Kind::Characters),
+            KeyCode::Char('V') => self.output_select(crate::visual::Kind::Lines),
             KeyCode::Char('o') | KeyCode::Enter => {
                 let session = self.output.session.clone();
                 self.overlay = None;

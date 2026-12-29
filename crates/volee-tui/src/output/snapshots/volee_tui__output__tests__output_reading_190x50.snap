@@ -49,6 +49,6 @@ expression: "screen(&mut app, width, height)"
 │ model    Opus║                                                                                                                                                              ║────────────╯ ┃
 │ ctx      38% ║                                                                                                                                                              ║              ┃
 │ where    a te║                                                                                                                                                              ║              ┃
-│ ◇ cart totals║  tab next   ↑↓ read   G end   o conversation   esc back                                                                                                      ║              ┃
+│ ◇ cart totals║  tab next   ↑↓ read   v select   G end   o conversation   esc back                                                                                           ║              ┃
 ╰ M answer  ↵ o╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝den · . show ━┛
  OUTPUT   esc back
