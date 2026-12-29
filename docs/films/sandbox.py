@@ -17,10 +17,11 @@ import journey as J  # noqa: E402
 import nomux  # noqa: E402
 
 REPOSITORY = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
-# All that a trial may read in the home of the person: this checkout, the programs, the test token,
-# and the files whose prints the harness compares.
-NEEDED = [REPOSITORY, *J.INSTALLED_FILES, J.TOKEN_DIR, J.ACCOUNT_SETTINGS,
-          *(os.path.join(J.REAL_HOME, ".local", name) for name in ("bin", "share/claude"))]
+# All that a trial may read in the home of the person: this checkout, Claude Code, the test token.
+NEEDED = [REPOSITORY, J.TOKEN_FILE, os.path.join(J.REAL_HOME, ".local", "share", "claude")]
+# What each run tries to read first, and may not.
+PRIVATE = [J.REAL_HOME, *(os.path.join(J.REAL_HOME, name) for name in (
+    "Documents", "Developer", ".claude", ".config/volee", ".local/state/volee"))]
 
 
 def closed(protected, tag, canary, allowed=(), rules=fence.rules):
@@ -35,9 +36,10 @@ fence.rules = closed
 
 
 def refused(path):
+    """The system refuses to read it, or it is not there."""
     try:
         os.listdir(path)
-    except PermissionError:
+    except (PermissionError, FileNotFoundError):
         return True
     return False
 
@@ -88,8 +90,12 @@ class Sandbox:
         if not pane.sees("trust", timeout=40):
             raise RuntimeError("no question of trust: " + pane.screen())
         # The first answer is to leave.
-        pane.keys("Down", "Enter")
-        self.j.wait(lambda: "trust" not in pane.screen(), 20)
+        pane.keys("Down")
+        if not self.j.wait(lambda: "❯ Yes" in pane.screen(), 10):
+            raise RuntimeError("yes is not chosen: " + pane.screen())
+        pane.keys("Enter")
+        if not self.j.wait(lambda: "~/" + folder in pane.screen(), 20):
+            raise RuntimeError("claude did not start: " + pane.screen())
         time.sleep(3)
         pane.type("/exit")
         pane.keys("Enter")
@@ -154,8 +160,7 @@ class Sandbox:
 
 
 def run(j):
-    j.require("the home of the person cannot be read", all(map(refused, (
-        J.REAL_HOME, os.path.join(J.REAL_HOME, "Documents"), os.path.join(J.REAL_HOME, "Developer")))))
+    j.require("the home of the person cannot be read", all(map(refused, PRIVATE)))
     # `~` is the home of the trial for the agents too, where the journeys leave them the person's.
     J.render_shim(j.claude_program, j.claude_real, os.path.join(j.workdir, "allowed.json"), j.workdir, home=j.home)
     # The names of the agents are read in the films: they carry no mark of the journeys.
