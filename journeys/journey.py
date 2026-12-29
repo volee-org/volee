@@ -345,6 +345,18 @@ def clean_environment():
     return env
 
 
+def real_tools(path):
+    """`path` with the tools of Apple before `/usr/bin`, where `git`, `python3` and `make` only look for
+    them: each look wants to write in the person's temporary files, which are closed."""
+    chosen = subprocess.run(["xcode-select", "-p"], capture_output=True, text=True, check=False) if (
+        shutil.which("xcode-select")) else None
+    tools = os.path.join(chosen.stdout.strip(), "usr", "bin") if chosen and chosen.stdout.strip() else ""
+    parts = path.split(os.pathsep)
+    if os.path.isdir(tools) and "/usr/bin" in parts:
+        parts.insert(parts.index("/usr/bin"), tools)
+    return os.pathsep.join(parts)
+
+
 def cargo_path(env):
     """`env` with the places a Rust toolchain may be added to its PATH."""
     more = ["/opt/homebrew/opt/rustup/bin", os.path.join(REAL_HOME, ".cargo", "bin")]
@@ -944,6 +956,7 @@ class Journey:
         # A shell as a person has one, in the home of the run: for Claude Code, git and the
         # multiplexers.
         self.person = dict(clean_environment(), HOME=self.home, TMPDIR=os.path.join(self.workdir, "tmp"))
+        self.person["PATH"] = real_tools(self.person.get("PATH", os.defpath))
         for name in ("tmp", "claude"):  # The second is for Claude Code: see the shim.
             os.makedirs(os.path.join(self.workdir, name), mode=0o700)
         self.binary = os.path.abspath(binary)
