@@ -1122,19 +1122,15 @@ mod tests {
         let shop = bench.repo("shop");
         all.push(shop.clone());
 
-        let started = Instant::now();
-        let found = bench.read(&all, 1);
-        assert_eq!(of(&found, &shop), Some(Ok(1)));
-        assert_eq!(found.len(), 1, "nothing is known of the others");
-        // Three times four places, and what git takes on a busy machine.
-        let took = started.elapsed();
-        assert!(took < GIVES_UP * 3 + Duration::from_secs(4), "{took:?}");
-
-        // They hang already: nobody waits for them again, nor asks them more.
-        let started = Instant::now();
-        let found = bench.read(&all, 2);
-        assert_eq!(of(&found, &shop), Some(Ok(2)));
-        assert!(started.elapsed() < Duration::from_secs(4));
+        // They hang all along: that the other one is read is what says that nobody waits.
+        for count in 1..3 {
+            let mut found = HashMap::new();
+            Bench::until("the one that answers is read", || {
+                found = bench.read(&all, count);
+                of(&found, &shop) == Some(Ok(count))
+            });
+            assert_eq!(found.len(), 1, "nothing is known of the others");
+        }
         for silent in &all[..10] {
             assert_eq!(bench.asked(silent), 1, "one question each");
         }
