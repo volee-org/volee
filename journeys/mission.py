@@ -19,8 +19,11 @@ from common import REST, launch, listed, new_lead, rest_for_good, say_done, stat
 
 
 def rail(ui):
-    """The text of the rail, the left column of the screen."""
-    return "\n".join(line[:34] for line in ui.screen().splitlines())
+    """The text of the rail, the left column of the screen down to the end of its frame: the
+    card under it is of the agent under the cursor, and may quote a question that names anything."""
+    lines = [line[:34] for line in ui.screen().splitlines()]
+    end = next((at for at, line in enumerate(lines) if line.startswith("╰")), len(lines) - 1)
+    return "\n".join(lines[:end + 1])
 
 
 def run(j):
