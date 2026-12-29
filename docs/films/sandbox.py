@@ -93,8 +93,13 @@ class Sandbox:
         if not pane.sees("trust", timeout=40):
             raise RuntimeError("no question of trust: " + pane.screen())
         # The first answer is to leave.
-        pane.keys("Down")
-        if not self.j.wait(lambda: "❯ Yes" in pane.screen(), 10):
+        # A key that comes while the question is being drawn is lost: press until yes is chosen.
+        for _ in range(10):
+            if "❯ Yes" in pane.screen():
+                break
+            pane.keys("Down")
+            time.sleep(0.7)
+        else:
             raise RuntimeError("yes is not chosen: " + pane.screen())
         pane.keys("Enter")
         if not self.j.wait(lambda: "~/" + folder in pane.screen(), 20):
@@ -112,10 +117,17 @@ class Sandbox:
         """Once volee wrote its choices: no sound and no notification of a trial."""
         self.j.config()
 
+    def _proposed(self):
+        return os.path.exists(os.path.join(self.j.state_dir, "setup-proposal.json")) and self._rests("volee setup")
+
+    def settles(self):
+        """Until the AI of the first start asks the person something, or has handed over its list."""
+        if not self.j.wait(lambda: "to navigate" in self.ui.screen() or self._proposed(), 200, 1):
+            raise RuntimeError("the AI neither asked nor handed over a list")
+
     def proposed(self):
         """Until the AI of the first start has handed over its list, and rests."""
-        file = os.path.join(self.j.state_dir, "setup-proposal.json")
-        if not self.j.wait(lambda: os.path.exists(file) and self._rests("volee setup"), 150, 1):
+        if not self.j.wait(self._proposed, 150, 1):
             raise RuntimeError("no list was handed over")
 
     def commit(self, project, files, message):
@@ -153,6 +165,7 @@ class Sandbox:
         self.j.tmux("set", "-g", "status", "off")
         self.j.tmux("set", "-sg", "escape-time", "0")
         self.j.tmux("resize-window", "-t", pane.window, "-x", str(columns), "-y", str(rows))
+        self.ui = pane
         socket = self.j.tmux("display-message", "-p", "#{socket_path}").stdout.strip()
         return {"socket": socket, "window": pane.window}
 
