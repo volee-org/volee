@@ -100,7 +100,7 @@ fn of_two_coordinators_the_same_one_is_always_the_line_of_the_mission() {
         assert_eq!(lines(&app).len(), 1, "{:?}", lines(&app));
         assert_eq!(app.section(Section::Missions)[0].session_id, "coord");
         assert_eq!(app.under("coord").len(), 3);
-        assert!(app.under("second").is_empty());
+        assert_eq!(app.under("second").len(), 0);
         let shown = screen(&mut app, 190, 50);
         assert!(shown.contains("missions 1  workers 2"), "{shown}");
         assert!(shown.contains("second"), "it is reached: {shown}");
