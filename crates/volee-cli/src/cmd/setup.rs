@@ -163,7 +163,7 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
     line(
         &mut out,
         "  it may",
-        "read; it cannot edit files (--disallowedTools)",
+        "read, with your rights; it has no tool to edit files (--disallowedTools)",
     );
     line(
         &mut out,
@@ -862,7 +862,7 @@ mod tests {
         let tab = offer(&found, Some("Rex"), "sonnet");
         assert!(tab.contains("a new Rex tab, \"volee setup\""), "{tab}");
         assert!(tab.contains("one list, you read it and say yes"), "{tab}");
-        assert!(tab.contains("it cannot edit files"), "{tab}");
+        assert!(tab.contains("it has no tool to edit files"), "{tab}");
         let alone = offer(&found, None, "haiku");
         assert!(alone.contains("this terminal"), "{alone}");
         assert!(alone.contains("one list"), "{alone}");
