@@ -38,11 +38,12 @@ def team(j, workers):
 
 
 def column(ui, name):
-    """Where the row of `name` starts in the list or in the overview, or None."""
+    """How deep the row of `name` is in the list, which is the tree in lines, or None: where it
+    starts, and half a step more when a branch leads to it."""
     for line in ui.screen().splitlines():
-        found = re.search(r"┃.*?(?:[◆●○✓◉◌✗]|[╰├]──) " + re.escape(name), line)
-        if found:
-            return found.end() - len(name)
+        row = line.partition("┃")[2][1:]  # After the mark of the chosen one.
+        if re.search(r"(?<!\S)" + re.escape(name) + r"(?!\S)", row):
+            return len(row) - len(row.lstrip()) + (0.5 if row.lstrip()[0] in "╰├" else 0)
     return None
 
 
@@ -72,13 +73,13 @@ def run(j):
     # ---- fold, while someone waits ------------------------------------------------------
     ui.keys("g", "Down", "Left")
     j.check("the left arrow folds the mission, which says what it hides",
-            ui.sees(coord.name + " · 2 agents"), ui.screen())
+            ui.sees(coord.name + " +2"), ui.screen())
     j.check("its workers are not listed", column(ui, one.name) is None)
     j.check("the fold is written", j.wait(lambda: folded() == [coord.session_id], 5), folded())
     one.pane.type("Run with Bash exactly: touch asked.txt")
     one.pane.keys("Enter")
     j.require("the folded row says that one waits",
-              ui.sees(coord.name + " · 2 agents, 1 waits", timeout=90), ui.screen())
+              ui.sees(coord.name + " +2 ◉1", "1 under it waits for you", timeout=90), ui.screen())
     ui.show("folded, one waits")
 
     # ---- closed and opened again --------------------------------------------------------
