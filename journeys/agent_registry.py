@@ -36,7 +36,7 @@ def run(j):
     C.to_list(ui)
     for name in (lead_name, worker_name):
         j.check("volee says of each that it is on its own", C.find(ui, name)
-                and j.wait(lambda: C.told(ui, "role").startswith("on its own"), 5), ui.screen())
+                and j.wait(lambda: C.panel(ui, "role").startswith("on its own"), 5), ui.screen())
     ui.keys("Escape")
     j.check("and has both under that heading", ui.sees("ON THEIR OWN") and ui.lacks("LEADS", timeout=1),
             ui.screen())
@@ -69,7 +69,7 @@ def run(j):
     for name in (lead_name, worker_name):
         C.find(ui, name)
         j.wait(lambda: C.about(ui) == name, 5)
-        said[name] = (C.told(ui, "role"), C.told(ui, "mission"))
+        said[name] = (C.panel(ui, "role"), C.panel(ui, "mission"))
     ui.keys("Escape")
     j.check("volee gives the roles lead and worker, and the mission of the worker",
             said[lead_name][0].startswith("lead") and said[worker_name][0].startswith("worker")

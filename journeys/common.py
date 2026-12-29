@@ -319,7 +319,7 @@ def about(ui):
     return ""
 
 
-def told(ui, label):
+def panel(ui, label):
     """What the panel under the rail says after `label` of the selected agent (`role`, `mission`), cut
     as it is there, or ''."""
     for line in ui.screen().splitlines():
