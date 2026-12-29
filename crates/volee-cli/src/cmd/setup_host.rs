@@ -95,6 +95,10 @@ impl SetupHost for Host {
         super::setup::start().map_err(|e| said(&e))
     }
 
+    fn ask_there(&self) -> Result<volee_tui::Attach, String> {
+        super::setup::ask_there().map_err(|e| said(&e))
+    }
+
     fn command(&self) -> &str {
         &self.command
     }

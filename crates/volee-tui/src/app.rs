@@ -1722,6 +1722,7 @@ impl App {
             Outcome::Quit => Some(Effect::Quit),
             Outcome::Demo => Some(Effect::Demo),
             Outcome::Ask(ask) => Some(Effect::Setup(ask)),
+            Outcome::Terminal(attach) => Some(self.open_terminal(attach, None)),
             Outcome::Reopen(attach) => Some(self.open_terminal(attach, Some(Ask::Follow))),
         }
     }
@@ -1847,7 +1848,12 @@ impl App {
         {
             self.overlay = None;
         }
+        // Claude Code did not open: nothing was closed, so nothing starts again.
+        let asked = self.live.is_some();
         let mut effect = self.take_key(key);
+        if effect.is_none() && self.live.is_none() {
+            effect = self.start_the_session_again(asked);
+        }
         if effect == Some(Effect::Quit)
             && !told
             && let Some(undone) = self.undone()
@@ -1859,6 +1865,18 @@ impl App {
         self.note_confirm();
         self.carry_the_hold();
         effect
+    }
+
+    /// The person closed Claude Code, opened so that it could ask what it had to: the
+    /// session of the setup starts again.
+    fn start_the_session_again(&mut self, closed: bool) -> Option<Effect> {
+        let wizard = self.setup.as_mut()?;
+        if !std::mem::take(&mut wizard.asking) || !closed {
+            return None;
+        }
+        wizard.busy = true;
+        wizard.note = Some("Starting the session again…".to_owned());
+        Some(Effect::Setup(Ask::Claude))
     }
 
     /// What quitting now would leave undone: the interface asks for it one after

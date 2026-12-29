@@ -43,7 +43,7 @@ def run(j):
     before = N.session_ids(j)
     ui.keys("Enter")
     j.require("the setup session opens in volee", N.opened(ui, SETUP, 90))
-    session = j.wait(lambda: N.find_session(j, SETUP, sandbox, before), 60, 1)
+    session = j.wait(lambda: N.find_session(j, SETUP, N.first_start(j), before), 60, 1)
     j.require("Claude Code lists the setup session", session)
     N.adopt_id(j, session)
     agent = J.Agent(j, SETUP, session["sessionId"], None)

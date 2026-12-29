@@ -60,6 +60,12 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// background, to open in volee. What to tell the person, or why there is none.
     fn open_claude(&self) -> Result<Launched, String>;
 
+    /// `claude` where that session starts, to open in volee's own terminal: when the
+    /// session did not start, Claude Code can ask there what it has to ask.
+    fn ask_there(&self) -> Result<Attach, String> {
+        Err("this build cannot open Claude Code".to_owned())
+    }
+
     /// How the person calls this program.
     fn command(&self) -> &str;
 

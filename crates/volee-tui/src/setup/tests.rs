@@ -1,5 +1,6 @@
 //! The guided start against a machine of its own: no file, no program.
 
+use crate::terminal::claude_there;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -245,6 +246,10 @@ impl SetupHost for Fake {
             attach: None,
         })
     }
+    fn ask_there(&self) -> Result<crate::terminal::Attach, String> {
+        self.did("ask there".to_owned());
+        Ok(claude_there("/bin/claude", Path::new("/state/first-start")))
+    }
     fn command(&self) -> &'static str {
         "volee"
     }
@@ -316,7 +321,7 @@ fn app(host: &Arc<Fake>) -> App {
     app
 }
 
-fn screen(app: &mut App, width: u16, height: u16) -> String {
+pub(super) fn screen(app: &mut App, width: u16, height: u16) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
     draw(app, &mut buffer);
     (0..height)
@@ -328,7 +333,7 @@ fn screen(app: &mut App, width: u16, height: u16) -> String {
         .join("\n")
 }
 
-fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
+pub(super) fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
     keys.iter().fold(None, |_, key| {
         // A yes comes once its question was looked at.
         if *key == KeyCode::Char('y') {
@@ -387,7 +392,7 @@ fn next_ask(effect: Effect) -> Ask {
     }
 }
 
-fn opened(configured: bool) -> (App, Arc<Fake>) {
+pub(super) fn opened(configured: bool) -> (App, Arc<Fake>) {
     let host = Arc::new(Fake {
         configured: Mutex::new(configured),
         ..Fake::default()
@@ -406,18 +411,18 @@ fn done(host: &Fake) -> Vec<String> {
     host.done.lock().unwrap().clone()
 }
 
-fn step(app: &App) -> Option<Step> {
+pub(super) fn step(app: &App) -> Option<Step> {
     app.setup.as_ref().map(|s| s.step)
 }
 
 /// Through the colors, to the choices.
-fn to_choices(app: &mut App) {
+pub(super) fn to_choices(app: &mut App) {
     press(app, &[KeyCode::Enter, KeyCode::Esc]);
     assert_eq!(step(app), Some(Step::Choices));
 }
 
 /// `↵` then `y` on the choices, answered; the AI step is next.
-fn write_choices(app: &mut App, host: &Fake) {
+pub(super) fn write_choices(app: &mut App, host: &Fake) {
     let effect = press(app, &[KeyCode::Enter, KeyCode::Char('y')]);
     answer(app, host, effect);
 }

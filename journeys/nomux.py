@@ -200,6 +200,13 @@ def find_session(j, name, folder, exclude=()):
     return max(found, key=lambda s: s.get("startedAt") or 0) if found else None
 
 
+def first_start(j):
+    """The empty folder of volee's own in which the session of the guided start runs. It is
+    in the run's directory, which the harness trusted: `never_trusted` is the journey that
+    has to answer Claude Code's question there."""
+    return os.path.join(j.state_dir, "first-start")
+
+
 def adopt_id(j, session):
     """Tells the harness the session is the journey's, so that it lists it, ends it at the
     end, and never reads another one."""
