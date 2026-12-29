@@ -196,6 +196,7 @@ it never stops the session that runs it.
 ```sh
 volee review <agent> [--all] [--since <commit>] [--json]
 volee review <agent> --file <path> [--offset <line>] [--lines <count>] [--json]
+volee review <agent> --parts [--json]
 ```
 
 `volee review` prints what the branch of an agent changes against its base, as a pull
@@ -219,8 +220,14 @@ file. The first 2000 lines of a diff are printed; the last line then says how ma
 left and the command that prints them (`--offset`; `--lines 0` prints them all). A line
 longer than 4096 bytes is cut and says by how much.
 
-`--json` prints what the daemon answers: the tree, or the diff, as the interface receives
-them (`change.tree` and `change.file` on the socket).
+`--parts` prints the parts of the repository the change touches: each package a
+`Cargo.toml` or a `package.json` declares, with its files and its lines, then the links
+their manifests declare between them, and which ones this change adds or removes. These
+are facts from git and the manifests, read at the two commits of the change. The folders
+`node_modules`, `vendor`, `target` and `third_party` are not read.
+
+`--json` prints what the daemon answers: the tree, the diff or the parts, as the interface
+receives them (`change.tree`, `change.file` and `change.parts` on the socket).
 
 ## Launching
 

@@ -120,6 +120,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | act::WorkGet::NAME
         | volee_proto::change::Tree::NAME
         | volee_proto::change::File::NAME
+        | volee_proto::change::TouchedParts::NAME
         | act::ReviewGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME

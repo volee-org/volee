@@ -14,6 +14,8 @@ pub use volee_core::change::{
     RemarkState, Rest, Said, Side, Span, Status, folders,
 };
 
+pub use volee_core::parts::{Link, LinkChange, Part, PartKind, Parts};
+
 use crate::methods::Method;
 
 /// Parameters of [`Tree`].
@@ -87,6 +89,33 @@ impl Method for File {
     type Output = FileDiff;
 }
 
+/// Parameters of [`TouchedParts`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartsParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The commit the change starts from, as the tree gave it. Absent, the
+    /// merge base with the base branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// The commit the change ends at, as the tree gave it. Absent, the tip
+    /// of the branch now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+}
+
+/// The parts of the repository a change touches, the links they declare and
+/// the links the change adds or removes: facts from git and the manifests,
+/// for a drawing (ADR 0084, point 9).
+#[derive(Debug, Clone, Copy)]
+pub struct TouchedParts;
+
+impl Method for TouchedParts {
+    const NAME: &'static str = "change.parts";
+    type Params = PartsParams;
+    type Output = Parts;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,5 +137,6 @@ mod tests {
     fn the_methods_have_names_of_their_own() {
         assert_eq!(Tree::NAME, "change.tree");
         assert_eq!(File::NAME, "change.file");
+        assert_eq!(TouchedParts::NAME, "change.parts");
     }
 }

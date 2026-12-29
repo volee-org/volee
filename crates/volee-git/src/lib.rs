@@ -83,6 +83,7 @@ mod leash;
 pub mod left;
 mod mission;
 mod parse;
+pub mod parts;
 mod place;
 mod refs;
 mod remote;

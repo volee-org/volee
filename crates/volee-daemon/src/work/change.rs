@@ -9,7 +9,7 @@ use volee_core::change::Limits;
 use volee_core::reading::Tables;
 use volee_git::change::{FileQuery, TreeQuery};
 use volee_git::{GitCli, GitError};
-use volee_proto::change::{ChangeTree, FileDiff, FileParams, TreeParams};
+use volee_proto::change::{ChangeTree, FileDiff, FileParams, Parts, PartsParams, TreeParams};
 
 use crate::acts::{one_shown, services};
 use crate::error::DaemonError;
@@ -43,6 +43,12 @@ pub(crate) async fn file(
 ) -> Result<FileDiff, DaemonError> {
     let target = target(shared, &params.session_id).await?;
     blocking(move || read_file(&GitCli::new(), &target, &params)).await?
+}
+
+/// `change.parts`.
+pub(crate) async fn parts(shared: &Arc<Shared>, params: PartsParams) -> Result<Parts, DaemonError> {
+    let target = target(shared, &params.session_id).await?;
+    blocking(move || read_parts(&GitCli::new(), &target, &params)).await?
 }
 
 /// A commit a client names: the whole name git gave, never a revision to
@@ -140,6 +146,27 @@ fn read_file(git: &GitCli, target: &Target, params: &FileParams) -> Result<FileD
                 params.path, target.branch
             ))
         })
+}
+
+fn read_parts(git: &GitCli, target: &Target, params: &PartsParams) -> Result<Parts, DaemonError> {
+    let to = match commit("to", params.to.as_deref())? {
+        Some(to) => to.to_owned(),
+        None => tip(target)?,
+    };
+    let from = commit("from", params.from.as_deref())?;
+    // The files and their counts, then what the manifests say at both ends.
+    let query = TreeQuery {
+        base: &target.base,
+        to: &to,
+        since: from,
+        worktree: false,
+        counts: true,
+    };
+    let tree = git
+        .change_tree(&target.cwd, &query, &Tables::default(), Limits::default())
+        .map_err(|error| unread(&error))?;
+    git.change_parts(&target.cwd, &tree.from, &tree.to, &tree.files)
+        .map_err(|error| unread(&error))
 }
 
 #[cfg(test)]
@@ -254,6 +281,15 @@ mod tests {
             ..TreeParams::default()
         };
         assert!(read_tree(&cli, &target, &uncounted).unwrap().uncounted);
+    }
+
+    #[test]
+    fn a_repository_without_manifests_has_no_parts() {
+        let (_dir, target) = work();
+        let parts = read_parts(&cli(), &target, &PartsParams::default()).unwrap();
+        assert!(parts.parts.is_empty() && !parts.worth_drawing());
+        assert_eq!((parts.declared, parts.outside), (0, 2));
+        assert_eq!(parts.to, git(&target.cwd, &["rev-parse", "feat/x"]));
     }
 
     #[test]
