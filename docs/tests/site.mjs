@@ -30,7 +30,7 @@ export const test = base.extend({
     context.on("console", (message) => {
       if (message.type() === "error") say(`console error: ${message.text()}`);
     });
-    context.on("weberror", (error) => say(`error in the page: ${error.error()?.stack ?? error.error()}`));
+    context.on("weberror", (error) => say(`error in the page: ${error.error()?.stack || error.error()}`));
     context.on("request", (request) => {
       const url = new URL(request.url());
       if (/^(https?|wss?):$/.test(url.protocol) && url.origin !== origin) say(`asked another site: ${url.href}`);

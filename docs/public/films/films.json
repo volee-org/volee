@@ -23,6 +23,18 @@
     "seconds": 10.2,
     "volee": "volee 0.29.0 (4342519)"
   },
+  "conflict": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 14.9,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "conflict-solved": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 5.4,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
   "fix": {
     "width": 930,
     "height": 970,
