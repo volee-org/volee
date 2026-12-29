@@ -144,7 +144,9 @@ pull request through `gh` when the repository's `origin` is on GitHub (method fr
 repository's `merge` in `config.lua`), else a merge commit into the base in
 the main checkout, which must be clean. A pull request is merged by a rule only when
 its checks pass at two readings a minute apart, or when there are none: volee waits while they run, and refuses when
-they fail or cannot be read. See
+they fail or cannot be read. With no check at all, it merges only once the list has stayed
+empty for two minutes after volee first saw the commit in the pull request: right after
+a push, the host may not list any yet. See
 [ADR 0013](../adr/0013-merge-and-fix-requests.md).
 
 ### Editors
