@@ -3859,7 +3859,7 @@ async fn a_second_session_with_the_same_task_is_not_stopped() {
     assert_eq!(reads("two").await, None);
     assert_eq!(first(), "two");
     let doubt = "goes on, and volee cannot tell";
-    assert!(said_to_boss(&world, doubt).await.is_empty());
+    assert_eq!(said_to_boss(&world, doubt).await, Vec::<String>::new());
     assert_eq!(reads("three").await, None);
     assert_eq!(said_to_boss(&world, doubt).await.len(), 1);
     assert_eq!(first(), "two", "the first one stays");
@@ -4172,7 +4172,8 @@ async fn gives_up_the_launch(world: &World, by_boss: bool) {
     assert!(said.ok, "{said:?}");
     let noted = |m: &MissionCard| of(m, 2).nobody_at.is_some();
     let card = world.mission("cart", noted).await;
-    let why = of(&card, 2).nobody_has_it();
+    let action = of(&card, 2);
+    let why = action.nobody_has_it();
     assert!(why.is_some_and(|why| why.contains("given up")), "{card:?}");
 }
 

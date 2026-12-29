@@ -270,7 +270,7 @@ async fn launched(agent: NewAgent) -> Result<()> {
         bail!(
             "{}\n{}",
             printable(&text),
-            printable(&waits(super::name(), &mission, action)),
+            printable(&waits(&super::name(), &mission, action)),
         );
     }
     println!("{}", printable(&text));
