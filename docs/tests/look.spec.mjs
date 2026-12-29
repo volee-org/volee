@@ -119,3 +119,27 @@ test("the words of the home page never touch its drawing", async ({ page }, test
     expect(await sideways(page), where).toEqual([]);
   }
 });
+
+test("a table of sentences is read row by row on a phone, and stays a table for a screen reader", async ({ page }) => {
+  for (const path of ["guides/your-way/", "fr/guides/your-way/", "reference/signs/", "fr/reference/signs/"]) {
+    await page.goto(path);
+    for (const [width, blocks] of [[320, true], [390, true], [800, false]]) {
+      await page.setViewportSize({ width, height: 800 });
+      const table = page.locator("table.rows");
+      await expect(table, path).toHaveCount(1);
+      const { titles, cells, frame } = await table.evaluate((one) => ({
+        titles: [...one.querySelectorAll("th")].map(({ textContent }) => textContent.trim()),
+        cells: [...one.querySelectorAll("tbody tr")].map((row) => [...row.cells].map((cell) => ({ title: cell.dataset.title, wide: cell.offsetWidth, top: cell.offsetTop }))),
+        frame: one.parentElement.clientWidth < one.parentElement.scrollWidth ? "slides" : one.parentElement.clientWidth,
+      }));
+      expect(cells.length, path).toBeGreaterThan(3);
+      for (const row of cells) {
+        expect(row.map(({ title }) => title), path).toEqual(titles);
+        expect(new Set(row.map(({ top }) => top)).size, `${path} at ${width}`).toBe(blocks ? 4 : 1);
+        if (blocks) expect(row.every(({ wide }) => wide === frame), `${path} at ${width}: each cell has the whole width`).toBe(true);
+      }
+      await expect(page.getByRole("table").first().getByRole("columnheader")).toHaveCount(4);
+      expect(await page.getByRole("table").first().getByRole("cell").count()).toBe(cells.length * 4);
+    }
+  }
+});
