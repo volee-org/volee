@@ -272,6 +272,10 @@ pub enum Overlay {
     Settings(crate::settings::Window),
     /// The settings of one agent.
     AgentSettings(Box<crate::settings::agent::Window>),
+    /// What volee does of good practice by itself (ADR 0079).
+    Practice(crate::settings::practice::Window),
+    /// The same, asked once of somebody who updated.
+    PracticeQuestion(crate::settings::practice::Question),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -357,6 +361,8 @@ pub enum Effect {
     KeepWait(crate::idle::After),
     /// Ask the daemon to change a setting.
     Setting(volee_proto::settings::SetParams),
+    /// Ask the daemon to change what volee does of good practice.
+    Practice(crate::settings::practice::Ask),
     /// Write the sound chosen.
     KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
@@ -592,6 +598,7 @@ impl App {
         self.follow_missions(missions);
         self.follow_selected(on);
         self.connection = Connection::Online;
+        self.ask_practice_once();
         self.talk_is_old();
         self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -1611,6 +1618,10 @@ impl App {
         }
         wizard.review =
             volee_proto::settings::find(&self.snapshot.settings, "review.auto").cloned();
+        let practice = &self.snapshot.practice;
+        wizard.ask_practice(
+            practice.known && !practice.said.answered() && practice.said.unreadable.is_none(),
+        );
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -1973,6 +1984,12 @@ impl App {
         }
         if let Some(Overlay::AgentSettings(window)) = self.overlay.clone() {
             return self.agent_settings_key(*window, key.code);
+        }
+        if let Some(Overlay::Practice(window)) = self.overlay.clone() {
+            return self.practice_key(window, key.code);
+        }
+        if let Some(Overlay::PracticeQuestion(question)) = self.overlay {
+            return self.practice_question_key(question, key.code);
         }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);

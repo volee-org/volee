@@ -36,7 +36,7 @@ expression: "screen(app, width, height)"
 │ bran║                                                             │                                            ║   │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║  ✓ the lead answers for me: off                                                                          ║───╯ ┃
-│ role║  ↑↓ line   ←→ change   r config.lua   e open it   tab agent   esc close                                  ║     ┃
+│ role║  ↑↓ line   ←→ change   r config.lua   e open it   tab next   esc close                                   ║     ┃
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃

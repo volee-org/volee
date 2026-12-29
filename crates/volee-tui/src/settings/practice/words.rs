@@ -1,0 +1,239 @@
+//! The words of the setting: the three positions as they are asked, and each
+//! practice in plain words, with what will happen and an example.
+
+use volee_core::practice::{
+    AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, COORDINATOR_WORTH, Class, HEAVY_SESSION, LONG_WAIT,
+    MODEL_BY_TASK, Position, Practice, QUIET_REPORTS, QUOTA_STOP, RIGHT_WINDOW, SAME_FILE,
+    SHORT_INSTRUCTIONS, Verdict,
+};
+
+/// The question, asked once.
+pub(crate) const QUESTION: &str = "Good practice with your agents: what does volee do by itself?";
+
+/// What no position changes, said under the three.
+pub(crate) const NEVER_AUTOMATIC: &str = "Whatever you choose, volee never deletes work, merges on \
+     red or publishes without your yes.";
+
+/// Where it is changed later.
+pub(crate) const LATER: &str = "You change it in the settings (,), for everything, a project or a \
+     mission.";
+
+/// Said to somebody who updated: nothing moves until they answer.
+pub(crate) const UPDATED: &str =
+    "New in this version. Until you answer, nothing changes: volee does and says nothing new.";
+
+/// A position as it is asked: what volee does, and one example.
+pub(crate) const fn position(position: Position) -> (&'static str, &'static str) {
+    match position {
+        Position::LookAfter => (
+            "It does what costs you nothing, and tells you in the Journal with how to undo it.",
+            "A report that asks nothing waits for your lead's next turn instead of waking it.",
+        ),
+        Position::Propose => (
+            "It does nothing by itself: it advises at a calm moment, and one key does it.",
+            "\"3 reports woke your lead in 5 minutes: group them? y yes  n not now  a always\"",
+        ),
+        Position::Never => (
+            "Nothing is done, nothing is said. volee shows your agents and right numbers.",
+            "Reports, models and merges stay exactly as you drive them.",
+        ),
+    }
+}
+
+/// What a person reads of a practice.
+pub(crate) struct Words {
+    /// Its name.
+    pub(crate) name: &'static str,
+    /// What it is about.
+    pub(crate) about: &'static str,
+    /// What happens when volee does it.
+    pub(crate) does: &'static str,
+    /// What happens when volee proposes it, with an example.
+    pub(crate) proposes: &'static str,
+    /// What happens when volee does nothing.
+    pub(crate) nothing: &'static str,
+    /// What it never does, when that must be said.
+    pub(crate) limit: Option<&'static str>,
+}
+
+/// The words of `name`; none for a practice this interface is too old to know.
+#[allow(clippy::too_many_lines)] // one arm per practice
+pub(crate) fn of(name: &str) -> Option<Words> {
+    let words = |name, about, does, proposes, nothing| Words {
+        name,
+        about,
+        does,
+        proposes,
+        nothing,
+        limit: None,
+    };
+    Some(match name {
+        HEAVY_SESSION => words(
+            "a heavy session",
+            "A long conversation is sent whole with every message. Past a size, a fresh agent \
+             costs less.",
+            "When Claude Code compacts a session, volee names what the summary must keep and \
+             gives the agent back its role, its mission and the action in hand. A fresh agent is \
+             only proposed.",
+            "\"builder weighs 260k: start the next action in a fresh agent? y yes  n not now  a \
+             always\"",
+            "Nothing is done or said. The size stays on the card.",
+        ),
+        MODEL_BY_TASK => words(
+            "a model by kind of task",
+            "At launch, the model and the effort follow the kind of task, and the reason is \
+             printed. Neither is changed in the middle of a task to save.",
+            "A launch picks them: a small fix starts on a small model, a design on a large one. \
+             The one you name always wins.",
+            "The launch shows what it would pick and why: \"a small fix: start it on the small \
+             model? y yes  n your default\"",
+            "Every launch uses your own default.",
+        ),
+        QUIET_REPORTS => words(
+            "quiet reports",
+            "A report wakes the agent above, which then sends its whole context again.",
+            "A report that asks nothing waits for the next turn of the agent above, and the \
+             reports of 5 minutes go together. One that needs it wakes it. A held report is \
+             shown, and one key sends it.",
+            "\"3 reports woke lead in 5 minutes: hold those that ask nothing? y yes  n not now  \
+             a always\"",
+            "Reports leave as they did before.",
+        ),
+        CHECK_IN_BRIEF => words(
+            "a check in each brief",
+            "An agent that can run a check that passes or fails goes on alone.",
+            "A task has a field for its check, written in the brief before the work. A task \
+             without one starts all the same, and the launch says so once.",
+            "At launch: \"no check named: add one, such as your test command? y yes  n start \
+             without\"",
+            "The brief is your words only.",
+        ),
+        AGENTS_AT_ONCE => words(
+            "agents at once",
+            "Every agent at work draws on the same quota.",
+            "Beyond the number you set, a launch asks for your yes before it starts one more.",
+            "A launch beyond that number says how many already work: \"6 agents work: start one \
+             more? y yes  n not now\"",
+            "Any number starts.",
+        ),
+        SAME_FILE => words(
+            "two agents on one file",
+            "Two agents that edit the same file overwrite each other.",
+            "Both read a notice at their next turn, once per file. It decides nothing.",
+            "",
+            "",
+        ),
+        SHORT_INSTRUCTIONS => words(
+            "instructions too long",
+            "An instruction file is loaded by every agent, and paid at every turn.",
+            "The file opens in your editor when it is loaded too long.",
+            "\"CLAUDE.md is 412 lines, loaded by 4 agents: open it? y yes  n not now\"",
+            "Nothing is said.",
+        ),
+        RIGHT_WINDOW => words(
+            "the right percentage",
+            "The card shows the context against the window where Claude Code compacts, or \
+             tokens when that window is not known.",
+            "It is a display.",
+            "",
+            "",
+        ),
+        QUOTA_STOP => words(
+            "a stop by the quota",
+            "An agent stopped by the quota goes on by itself after the reset.",
+            "It is shown as waiting for the quota, not as failed, and the agent above is not \
+             woken to hear that there is no quota.",
+            "\"builder stopped on the quota: hold its report until the reset? y yes  n not now  \
+             a always\"",
+            "It reports as any stop does.",
+        ),
+        LONG_WAIT => words(
+            "a command that only waits",
+            "An agent that only sleeps and looks again never ends its turn, and no message \
+             reaches it.",
+            "Its card and the Journal say since when it has only waited. volee stops nothing.",
+            "",
+            "",
+        ),
+        COORDINATOR_WORTH => words(
+            "a coordinator for one worker",
+            "A coordinator adds about four tenths to the cost of a single worker, by what was \
+             measured on few missions. What it brings beyond tokens is in no figure.",
+            "A mission of one worker starts its worker under the lead.",
+            "At launch: \"one worker: start it under the lead instead? y yes  n as asked\". The \
+             launch goes on as asked on any answer but yes.",
+            "Nothing is said.",
+        ),
+        AUTO_MERGE => Words {
+            limit: Some(
+                "Its limit: a check registered more than a minute after all the others passed \
+                 is not waited for, unless GitHub requires it. Never while a check is red or \
+                 unknown, and never work that a rule marks as risky.",
+            ),
+            ..words(
+                "automatic merge",
+                "Finished work whose checks all pass is merged without a key. It is done only \
+                 where you set it apart, project by project.",
+                "Finished work that passes is merged by itself, and the Journal says it.",
+                "Finished work waits for you, and m merges it.",
+                "Finished work waits for you, and m merges it. volee never offers to do it by \
+                 itself.",
+            )
+        },
+        _ => return None,
+    })
+}
+
+/// The name of `practice` as a person reads it.
+pub(crate) fn name(practice: &str) -> &str {
+    of(practice).map_or(practice, |words| words.name)
+}
+
+/// A position in a word or two, for the line of a scope.
+pub(crate) const fn brief(position: Position) -> &'static str {
+    match position {
+        Position::LookAfter => "looks after",
+        Position::Propose => "proposes",
+        Position::Never => "never",
+    }
+}
+
+/// What a line says volee does, in a word or two.
+pub(crate) const fn short(practice: &Practice, verdict: Verdict) -> &'static str {
+    match (practice.class, verdict) {
+        (Class::Forced, _) => "always",
+        (Class::Fact, _) => "shown",
+        (_, Verdict::Do) => "does it",
+        (_, Verdict::Propose) => "proposes",
+        (_, Verdict::Nothing) => "nothing",
+    }
+}
+
+/// Why the arrows change nothing on the line of `practice`.
+pub(crate) const fn unchanged(practice: &Practice) -> &'static str {
+    match practice.class {
+        Class::Forced => "it protects the work: no setting turns it off",
+        _ => "it is a fact, shown to everybody: there is nothing to choose",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_core::practice::PRACTICES;
+
+    use super::*;
+
+    #[test]
+    fn every_practice_has_its_words_and_what_can_be_chosen_has_an_example_for_each_answer() {
+        for practice in PRACTICES {
+            let words = of(practice.name).unwrap_or_else(|| panic!("{}", practice.name));
+            assert!(!words.about.is_empty() && !words.does.is_empty());
+            if practice.is_chosen() {
+                assert!(!words.proposes.is_empty(), "{}", practice.name);
+                assert!(!words.nothing.is_empty(), "{}", practice.name);
+            }
+        }
+        // The automatic merge says its limit.
+        assert!(of(AUTO_MERGE).unwrap().limit.unwrap().contains("a minute"));
+    }
+}

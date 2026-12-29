@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════╗
+┏║                                                                            ║┓
+┃║    agents at once               does it                        everything  ║┃
+┃║    two agents on one file       always                  protects the work  ║┃
+┃║    instructions too long        proposes                       everything  ║┃
+┃║    the right percentage         shown                              a fact  ║┃
+┃║    a stop by the quota          does it                        everything  ║┃
+┃║    a command that only waits    always                  protects the work  ║┃
+┃║    a coordinator for one wor…   proposes                       everything  ║┃
+┃║  ▸ automatic merge            ‹ proposes ›                     everything  ║┃
+┃║  NO LONGER SAID ─────────────────────────────────────────────────────────  ║┃
+┃║    a heavy session              builder                     refused twice  ║┃
+┃║─────────────────────────────────────────────────────────────────────── ▴ ──║┃
+┃║  Here: Finished work waits for you, and m merges it.                       ║┃
+┃║  Why: chosen for everything, in volee.                                     ║┃
+┃║  Its limit: a check registered more than a minute after all the others     ║┃
+┃║  passed is not waited for, unless GitHub requires it. Never while a check  ║┃
+┃║  is red or unknown, and never work that a rule marks as risky.             ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close        ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

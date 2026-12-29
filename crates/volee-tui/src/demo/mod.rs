@@ -216,6 +216,10 @@ impl App {
                     ok: true,
                     message: String::new(),
                 }),
+                Effect::Practice(ask) => {
+                    crate::settings::practice::pretend(&mut self.snapshot.practice, ask);
+                    None
+                }
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)

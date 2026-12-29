@@ -306,6 +306,12 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::AgentSettings(window)) => {
             crate::settings::agent::draw(app, &window, buffer, area);
         }
+        Some(Overlay::Practice(window)) => {
+            crate::settings::practice::draw(app, &window, buffer, area);
+        }
+        Some(Overlay::PracticeQuestion(question)) => {
+            crate::settings::practice::draw_question(question, buffer, area);
+        }
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),

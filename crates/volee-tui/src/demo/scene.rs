@@ -329,7 +329,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         settled: Vec::new(),
         lead_answers: false,
         settings: crate::settings::invented(),
-        practice: volee_proto::practice::View::default(),
+        practice: crate::settings::practice::invented(),
         lead_first: BTreeMap::new(),
         disk_low: None,
         unreadable: None,

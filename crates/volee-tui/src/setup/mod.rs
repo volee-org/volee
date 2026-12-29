@@ -9,6 +9,7 @@
 //! before (`theme` holds it).
 
 pub(crate) mod host;
+mod practice;
 mod sessions;
 mod theme;
 pub(crate) mod view;
@@ -41,6 +42,8 @@ pub(crate) enum Step {
     Found,
     /// The choice of the colors.
     Theme,
+    /// What volee does of good practice by itself, asked once (ADR 0079).
+    Practice,
     /// The few choices, and what would be written.
     Choices,
     /// Which AI registers the projects.
@@ -79,6 +82,9 @@ pub enum Task {
     /// Whether finished work is reviewed by itself, kept by the daemon in
     /// `settings.json` (ADR 0066).
     Review(bool),
+    /// What volee does of good practice by itself, kept by the daemon in
+    /// `settings.json` (ADR 0079).
+    Practice(volee_core::practice::Position),
     /// The connection to the AIs found (`volee agents setup`).
     Agents,
     /// The theme chosen, in `tui.json`.
@@ -213,6 +219,8 @@ pub struct Wizard {
     pub(crate) wrote: Vec<(Task, Result<(), String>)>,
     /// The theme step, once it was shown.
     pub(crate) theme: Option<ThemeStep>,
+    /// The line chosen on the question of good practice, when this setup asks it.
+    pub(crate) practice: Option<usize>,
     /// What the AI's session opening said.
     pub(crate) told: Vec<String>,
     /// How the session is doing, once it was seen at least once.
@@ -281,6 +289,7 @@ impl Wizard {
             prompt: None,
             wrote: Vec::new(),
             theme: None,
+            practice: None,
             told: Vec::new(),
             session: None,
             seen_session: false,
@@ -308,7 +317,7 @@ impl Wizard {
     pub(crate) fn nothing_written(&self) -> bool {
         matches!(
             self.step,
-            Step::Looking | Step::Found | Step::Theme | Step::Choices
+            Step::Looking | Step::Found | Step::Theme | Step::Practice | Step::Choices
         )
     }
 
@@ -686,6 +695,7 @@ impl Wizard {
 
     fn lines(&self) -> usize {
         match self.step {
+            Step::Practice => volee_core::practice::Position::ALL.len(),
             Step::Choices => self.items.len(),
             Step::Ai => self.ais().len(),
             Step::Projects => self.candidates().len(),
@@ -725,6 +735,7 @@ impl Wizard {
                 Item::Agents | Item::Review | Item::Lazygit | Item::Theme => {}
             }
         }
+        tasks.extend(self.chosen_practice().map(Task::Practice));
         tasks
     }
 
@@ -806,10 +817,12 @@ impl Wizard {
                 self.step = Step::Found;
                 self.cursor = 0;
             }
-            (Step::Choices, KeyCode::Left) => {
+            (Step::Practice, KeyCode::Left) => {
                 self.step = Step::Theme;
                 self.cursor = 0;
             }
+            (Step::Practice, KeyCode::Enter) => self.keep_practice(),
+            (Step::Choices, KeyCode::Left) => self.before_choices(),
             (Step::Choices, KeyCode::Char(' ')) => {
                 if let Some((_, ticked)) = self.items.get_mut(self.cursor) {
                     *ticked = !*ticked;
@@ -1010,6 +1023,11 @@ impl Wizard {
                 Task::Review(on) => lines.push(format!(
                     "{}: review.auto = {on}",
                     volee_config::chosen::Kept::Settings.file()
+                )),
+                Task::Practice(position) => lines.push(format!(
+                    "{}: practice.position = \"{}\"",
+                    volee_config::chosen::Kept::Settings.file(),
+                    position.word()
                 )),
                 Task::Theme(chosen) => lines.push(format!(
                     "{}: theme = \"{}\"",

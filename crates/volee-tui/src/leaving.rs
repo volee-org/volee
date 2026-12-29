@@ -291,6 +291,7 @@ fn why_not(message: &Message) -> Option<String> {
             Reply::Sent { acted, .. }
             | Reply::Acted { acted, .. }
             | Reply::Setting(acted)
+            | Reply::Practice(acted)
             | Reply::Tuned(_, acted)
             | Reply::LetterBack(_, _, acted)
             | Reply::Prepare(Ok(Said::Done(acted))) => refused(acted),

@@ -36,6 +36,12 @@ where you are.
    elsewhere it is `space u d`.
 2. **Colors** (`2 of 4`). The list of themes, previewed on the whole screen.
    `↵` keeps one, `b` paints the theme's background, `←` goes back.
+
+   Then, once, **good practice**: what volee does by itself. Three positions in plain
+   words, each with an example, the first one preselected: volee looks after it, volee
+   proposes, never. `↵` keeps one, and it is written with the choices that follow. It is
+   one more step (`3 of 5`), asked only while nobody answered; you change it later in
+   [the settings](interface.md#good-practice).
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
    to the AIs it works with (today Claude Code: volee's hooks go in its own
    settings, once, for every session of your account), and the automatic AI
